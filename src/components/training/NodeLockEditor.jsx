@@ -69,7 +69,7 @@ function TreeNode({ node, depth, selectedNode, onSelect, locks, onToggleLock, on
   const lockedFreq = locks[node.id]?.freq;
   const displayFreq = lockedFreq !== undefined ? lockedFreq : node.freq;
   const isBoard = node.player === 'BOARD';
-  const playerColor = node.player === 'BTN' ? '#3b82f6' : node.player === 'BB' ? '#ef4444' : '#f59e0b';
+  const playerColor = node.player === 'BTN' ? '#3b82f6' : node.player === 'BB' ? '#ef4444' : '#38bdf8';
 
   return (
     <div style={{ marginLeft: depth * 20 }}>
@@ -82,14 +82,14 @@ function TreeNode({ node, depth, selectedNode, onSelect, locks, onToggleLock, on
         style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
           marginBottom: 2, borderRadius: 6, cursor: 'pointer',
-          background: isSelected ? 'rgba(59,130,246,0.15)' : isLocked ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.02)',
-          border: isSelected ? '1px solid rgba(59,130,246,0.3)' : isLocked ? '1px solid rgba(245,158,11,0.2)' : '1px solid transparent',
+          background: isSelected ? 'rgba(59,130,246,0.15)' : isLocked ? 'rgba(56, 189, 248,0.08)' : 'rgba(255,255,255,0.02)',
+          border: isSelected ? '1px solid rgba(59,130,246,0.3)' : isLocked ? '1px solid rgba(56, 189, 248,0.2)' : '1px solid transparent',
           transition: 'all 0.15s',
         }}
       >
         {/* Lock indicator */}
         {isLocked && (
-          <span style={{ color: '#f59e0b', fontSize: 12 }}>■</span>
+          <span style={{ color: '#86daff', fontSize: 12 }}>■</span>
         )}
 
         {/* Player badge */}
@@ -104,8 +104,8 @@ function TreeNode({ node, depth, selectedNode, onSelect, locks, onToggleLock, on
 
         {/* Action */}
         <span style={{
-          color: isBoard ? '#f59e0b' : '#f1f5f9', fontSize: 12,
-          fontWeight: isBoard ? 700 : 500, fontFamily: isBoard ? 'monospace' : 'inherit',
+          color: isBoard ? '#86daff' : '#f1f5f9', fontSize: 12,
+          fontWeight: isBoard ? 700 : 500, fontFamily: isBoard ? "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" : 'inherit',
         }}>
           {node.action}
         </span>
@@ -113,7 +113,7 @@ function TreeNode({ node, depth, selectedNode, onSelect, locks, onToggleLock, on
         {/* Frequency */}
         {!isBoard && node.freq !== undefined && (
           <span style={{
-            marginLeft: 'auto', color: isLocked ? '#f59e0b' : '#64748b',
+            marginLeft: 'auto', color: isLocked ? '#86daff' : '#64748b',
             fontSize: 12, fontWeight: 600,
           }}>
             {displayFreq}%
@@ -180,14 +180,14 @@ export default function NodeLockEditor() {
   const lockCount = Object.keys(locks || {}).length;
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>
           Node Lock Editor
         </h3>
         {lockCount > 0 && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span style={{ color: '#f59e0b', fontSize: 12, fontWeight: 600 }}>
+            <span style={{ color: '#86daff', fontSize: 12, fontWeight: 600 }}>
               {lockCount} node{lockCount !== 1 ? 's' : ''} Locked
             </span>
             <button onClick={() => setLocks({})} style={{
@@ -233,10 +233,10 @@ export default function NodeLockEditor() {
                           if (!locks[selected.id]) toggleLock(selected.id);
                           updateLockedFreq(selected.id, parseInt(e.target.value));
                         }}
-                        style={{ flex: 1, accentColor: locks[selected.id] ? '#f59e0b' : '#3b82f6' }}
+                        style={{ flex: 1, accentColor: locks[selected.id] ? '#38bdf8' : '#3b82f6' }}
                       />
                       <span style={{
-                        color: locks[selected.id] ? '#f59e0b' : '#f1f5f9',
+                        color: locks[selected.id] ? '#86daff' : '#f1f5f9',
                         fontSize: 16, fontWeight: 800, minWidth: 40, textAlign: 'right',
                       }}>
                         {locks[selected.id]?.freq ?? selected.freq ?? 50}%
@@ -273,8 +273,8 @@ export default function NodeLockEditor() {
                   {/* Lock/Unlock button */}
                   <button onClick={() => toggleLock(selected.id)} style={{
                     width: '100%', padding: '8px', borderRadius: 6, border: 'none', cursor: 'pointer',
-                    background: locks[selected.id] ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
-                    color: locks[selected.id] ? '#ef4444' : '#f59e0b',
+                    background: locks[selected.id] ? 'rgba(239,68,68,0.15)' : 'rgba(56, 189, 248,0.15)',
+                    color: locks[selected.id] ? '#ef4444' : '#86daff',
                     fontSize: 12, fontWeight: 700,
                   }}>
                     {locks[selected.id] ? 'Unlock Node' : 'Lock Node'}
@@ -290,7 +290,7 @@ export default function NodeLockEditor() {
                         {[0, 25, 50, 75, 100].map(f => (
                           <button key={f} onClick={() => updateLockedFreq(selected.id, f)} style={{
                             flex: 1, padding: '4px', borderRadius: 4, border: 'none', cursor: 'pointer',
-                            background: locks[selected.id]?.freq === f ? '#f59e0b' : 'rgba(255,255,255,0.06)',
+                            background: locks[selected.id]?.freq === f ? '#38bdf8' : 'rgba(255,255,255,0.06)',
                             color: locks[selected.id]?.freq === f ? '#000' : '#94a3b8',
                             fontSize: 12, fontWeight: 700,
                           }}>

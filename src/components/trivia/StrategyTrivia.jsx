@@ -12,6 +12,7 @@
  */
 
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -28,13 +29,26 @@ import {
     getCategoryName,
 } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
+import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
+import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
+import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
 import GTOScenarioDisplay from './GTOScenarioDisplay';
 import ReportQuestionButton from './ReportQuestionButton';
+import TriviaCardText from './TriviaCardText';
+import { isCardOnlyHandOption } from '../../lib/trivia/pokerCardText.mjs';
+import TriviaQuestionProgress from './TriviaQuestionProgress';
+import TriviaNetworkBanner from './TriviaNetworkBanner';
 import TriviaSkeleton from './TriviaSkeleton';
+import * as triviaAudio from '../../lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import TriviaConsole from './console/TriviaConsole';
+import TriviaHelpButton from './TriviaHelpButton';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import TriviaResultSummaryCard from './TriviaResultSummaryCard';
+import { VipUpgradePrompt } from '../vip/VipKit';
 import ResponsiveModeArt from './console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_CASH, TRIVIA_INTRO_ART_GTO, TRIVIA_INTRO_ART_ICM, TRIVIA_INTRO_ART_MTT } from '../../config/triviaIntroArt.mjs';
 import {
@@ -89,6 +103,14 @@ function getEntryCost(mode) {
 }
 
 const QUESTIONS_PER_GAME = 20;
+const FINAL_ANSWER_LOCK_MS = 350;
+
+/** True when the OS asks for reduced motion (SSR-safe). */
+function prefersReducedMotion() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    catch { return false; }
+}
 
 // Strategy mode configuration - display only. The question draw itself is
 // server-side: /api/trivia/session-start resolves each mode through
@@ -116,8 +138,8 @@ const STRATEGY_MODES = {
     },
     gto: {
         title: 'GTO Master',
-        subtitle: 'Solver-Based Spots',
-        station: 'Solver Analysis Booth',
+        subtitle: 'Game Theory Spots',
+        station: 'Game Theory Booth',
         description: 'Lock Your Decision First, Then Read The Server-Released Frequency Mix, Range Distribution And EV Without Invented Solver Numbers.'
     }
 };
@@ -262,8 +284,26 @@ export default function StrategyTrivia({ mode }) {
     const [questions, setQuestions] = useState([]);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [selectedAnswer, setSelectedAnswer] = useState(null);
+    const [lockingAnswerIndex, setLockingAnswerIndex] = useState(null);
     const [showResult, setShowResult] = useState(false);
     const [correctCount, setCorrectCount] = useState(0);
+    const [streak, setStreak] = useState(0);
+    const [questionOutcomes, setQuestionOutcomes] = useState([]);
+    const [reduceMotion] = useState(prefersReducedMotion);
+    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const isMountedRef = useRef(true);
+    const lockTimeoutRef = useRef(null);
+    const lastHeartbeatTickRef = useRef(null);
+
+    useEffect(() => () => {
+        isMountedRef.current = false;
+        if (lockTimeoutRef.current) {
+            clearTimeout(lockTimeoutRef.current);
+            lockTimeoutRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
 
     // Current question's server verdict (wasCorrect / correctDisplayIndex /
     // explanation); null until session-answer resolves, cleared on advance.
@@ -397,8 +437,11 @@ export default function StrategyTrivia({ mode }) {
             setQuestions([]);
             setCurrentQuestionIndex(0);
             setSelectedAnswer(null);
+            setLockingAnswerIndex(null);
             setShowResult(false);
             setCorrectCount(0);
+            setStreak(0);
+            setQuestionOutcomes([]);
             setVerdict(null);
             setAnswerPending(false);
             setAnswerFailure(null);
@@ -476,6 +519,14 @@ export default function StrategyTrivia({ mode }) {
         soloRunLifecycleRef.current = { active: true, settled: false, mode, state: 'playing' };
         const progress = strategyResumeProgress(set);
         const restoredCorrect = set.filter(question => question?.answerState?.wasCorrect === true).length;
+        let restoredStreak = 0;
+        for (const question of set) {
+            const state = question?.answerState || question?.answer || null;
+            if (!state) break;
+            if (state?.voided === true || state?.outcome === 'voided') continue;
+            if (state?.wasCorrect === true) restoredStreak += 1;
+            else restoredStreak = 0;
+        }
         answersRef.current = set.map(question => {
             const state = question?.answerState || question?.answer || null;
             const displayIndex = Number(state?.storedDisplayIndex);
@@ -517,6 +568,15 @@ export default function StrategyTrivia({ mode }) {
         setGameState('playing');
         setCurrentQuestionIndex(progress.firstUnanswered >= 0 ? progress.firstUnanswered : Math.max(0, set.length - 1));
         setCorrectCount(restoredCorrect);
+        setStreak(restoredStreak);
+        setLockingAnswerIndex(null);
+        setQuestionOutcomes(set.map((question) => {
+            const state = question?.answerState || question?.answer || null;
+            if (!state) return null;
+            if (state?.voided === true || state?.outcome === 'voided') return null;
+            if (typeof state?.wasCorrect === 'boolean') return state.wasCorrect ? 'correct' : 'wrong';
+            return null;
+        }));
         setVerdict(null);
         setSelectedAnswer(null);
         setAnswerPending(false);
@@ -683,7 +743,10 @@ export default function StrategyTrivia({ mode }) {
         }
         const q = questions[currentQuestionIndex];
         if (!q || typeof q.id !== 'string') return;
-        if (!isOnline) {
+        const currentlyOnline = typeof window !== 'undefined'
+            ? window.navigator.onLine !== false
+            : isOnline;
+        if (!currentlyOnline) {
             setAnswerFailure({
                 questionId: q.id,
                 displayIndex,
@@ -700,6 +763,13 @@ export default function StrategyTrivia({ mode }) {
         answerOperationRef.current = answerOperation;
         setAnswerPending(true);
         setAnswerFailure(null);
+        const shouldTensionLock = !reduceMotion && displayIndex >= 0 && !invalidQuestion;
+        const lockStartedAt = shouldTensionLock ? Date.now() : 0;
+        if (shouldTensionLock) setLockingAnswerIndex(displayIndex);
+        if (displayIndex >= 0 && !invalidQuestion) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         if (displayIndex >= 0) setSelectedAnswer(displayIndex); // instant visual lock on the tap
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex, invalidQuestion });
@@ -712,6 +782,20 @@ export default function StrategyTrivia({ mode }) {
                 receiptError.code = 'answer_receipt_mismatch';
                 throw receiptError;
             }
+            if (lockStartedAt > 0) {
+                const remainingLockMs = FINAL_ANSWER_LOCK_MS - (Date.now() - lockStartedAt);
+                if (remainingLockMs > 0) {
+                    await new Promise((resolve) => {
+                        if (lockTimeoutRef.current) clearTimeout(lockTimeoutRef.current);
+                        lockTimeoutRef.current = setTimeout(() => {
+                            lockTimeoutRef.current = null;
+                            resolve();
+                        }, remainingLockMs);
+                    });
+                }
+            }
+            if (!isMountedRef.current || !accountOperationScopeRef.current.isCurrent(operationScope)) return;
+            setLockingAnswerIndex(null);
             const storedDisplayIndex = Number.isInteger(v?.storedDisplayIndex)
                 ? v.storedDisplayIndex
                 : displayIndex;
@@ -727,9 +811,45 @@ export default function StrategyTrivia({ mode }) {
             if (v?.voided === true || v?.outcome === 'voided') {
                 setResumeNotice('The Server Verified This Question As Unavailable. It Was Voided And Does Not Count Against The Run.');
             } else if (v?.wasCorrect === true) {
+                const nextCorrectCount = correctCount + 1;
+                const nextStreak = streak + 1;
+                setQuestionOutcomes((prev) => {
+                    const next = [...prev];
+                    next[currentQuestionIndex] = 'correct';
+                    return next;
+                });
                 setCorrectCount(prev => prev + 1);
-                busEmit.decisionCorrect(correctCount + 1);
+                setStreak(nextStreak);
+                if (nextStreak > 0 && nextStreak % 5 === 0) {
+                    triviaAudio.milestoneFanfare();
+                    triggerTriviaHaptic('streak');
+                } else {
+                    triviaAudio.dramaticRevealCorrect(nextStreak);
+                    triggerTriviaHaptic(nextStreak >= 3 ? 'streak' : 'correct');
+                }
+                busEmit.decisionCorrect(nextCorrectCount);
+                // Millionaire celebratory confetti burst (lazy-loaded, reduced-motion safe)
+                import('canvas-confetti')
+                    .then((mod) => {
+                        const confetti = mod.default || mod;
+                        confetti({
+                            particleCount: nextStreak >= 3 ? 32 : 16,
+                            spread: 58,
+                            origin: { y: 0.68 },
+                            colors: ['#4ade80', '#86daff', '#f2f7ff'],
+                            disableForReducedMotion: true,
+                        });
+                    })
+                    .catch(() => {});
             } else {
+                setQuestionOutcomes((prev) => {
+                    const next = [...prev];
+                    next[currentQuestionIndex] = 'wrong';
+                    return next;
+                });
+                setStreak(0);
+                triviaAudio.dramaticRevealWrong();
+                triggerTriviaHaptic('wrong');
                 busEmit.decisionIncorrect(correctCount);
                 busEmit.screenShake('light');
             }
@@ -737,6 +857,7 @@ export default function StrategyTrivia({ mode }) {
             console.warn('[StrategyTrivia] Answer grading failed:', e?.message || e);
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(e)) return;
+            setLockingAnswerIndex(null);
             const serverCode = e?.payload?.error || e?.code || e?.message;
             const requiresRefresh = invalidQuestion
                 && serverCode === 'question_still_valid'
@@ -767,6 +888,24 @@ export default function StrategyTrivia({ mode }) {
         }
     }
 
+    function retryPendingStrategyAnswer() {
+        if (gameState !== 'playing' || showResult || answerPending || answerLockRef.current) return;
+        if (!answerFailure || answerFailure.requiresRefresh) return;
+        if (answerFailure.questionId !== currentQuestion?.id) return;
+        if (
+            hasAuthoritativeShotClock
+            && Number.isFinite(timerDeadlineMs)
+            && Date.now() >= timerDeadlineMs
+            && answerFailure.displayIndex >= 0
+        ) {
+            return;
+        }
+        gradeAnswer(answerFailure.displayIndex, {
+            retry: true,
+            invalidQuestion: Boolean(answerFailure.invalidQuestion),
+        });
+    }
+
     // Strategy tables are untimed unless the server-issued run contract says
     // otherwise. A shot clock is rendered and enforced only from its absolute
     // server deadline; the client never invents a 60-second rule or pauses an
@@ -790,6 +929,17 @@ export default function StrategyTrivia({ mode }) {
         return () => window.clearInterval(intervalId);
     }, [currentQuestion?.id, gameState, hasAuthoritativeShotClock, showResult, timerDeadlineMs]);
 
+    useEffect(() => {
+        if (!hasAuthoritativeShotClock || gameState !== 'playing' || showResult || timerSeconds == null || timerSeconds <= 0) {
+            lastHeartbeatTickRef.current = null;
+            return;
+        }
+        if (timerSeconds <= 5 && lastHeartbeatTickRef.current !== timerSeconds) {
+            lastHeartbeatTickRef.current = timerSeconds;
+            triviaAudio.clockHeartbeatTick(timerSeconds);
+        }
+    }, [hasAuthoritativeShotClock, gameState, showResult, timerSeconds]);
+
     function nextQuestion() {
         // Double-clicking Next used to run setCurrentQuestionIndex(prev+1)
         // twice, skipping a question with no answer recorded and misaligning
@@ -801,9 +951,12 @@ export default function StrategyTrivia({ mode }) {
             finishGame();
             return;
         }
+        triviaAudio.questionSpotlightDeal();
+        triggerTriviaHaptic('deal');
         setCurrentQuestionIndex(prev => prev + 1);
         setVerdict(null);
         setSelectedAnswer(null);
+        setLockingAnswerIndex(null);
         setAnswerFailure(null);
         setAnswerPending(false);
         setShowResult(false);
@@ -963,28 +1116,32 @@ export default function StrategyTrivia({ mode }) {
     // Keyboard shortcuts are scoped to the focused strategy surface. A key
     // pressed in the global header, report dialog or any interactive control
     // can never answer or advance a question behind that control.
-    function handleGameKeyDown(event) {
-        if (gameState !== 'playing' || event.metaKey || event.ctrlKey || event.altKey) return;
-        const target = event.target;
-        if (!gameSurfaceRef.current?.contains(target)) return;
-        if (target?.closest?.('button, a, input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+    useTriviaKeyboardControls({
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: !showResult && selectedAnswer === null && !answerFailure && currentQuestionIntegrity.ok && !answerPending,
+        canAdvance: showResult && Boolean(verdict),
+        onSelectOption: (index) => {
+            void gradeAnswer(index);
+        },
+        onAdvance: () => {
+            void nextQuestion();
+        },
+    });
 
-        if (!showResult && selectedAnswer === null && !answerFailure && currentQuestionIntegrity.ok) {
-            let index = -1;
-            if (/^[1-9]$/.test(event.key)) index = Number(event.key) - 1;
-            else if (/^[a-jA-J]$/.test(event.key)) index = event.key.toLowerCase().charCodeAt(0) - 97;
-            if (index >= 0 && index < (currentQuestion?.options?.length || 0)) {
-                event.preventDefault();
-                gradeAnswer(index);
-            }
-            return;
-        }
+    useEffect(() => {
+        if (gameState !== 'playing') return;
+        preloadTriviaDeckAhead(questions, currentQuestionIndex);
+    }, [gameState, questions, currentQuestionIndex]);
 
-        if (showResult && (event.key === 'Enter' || event.key === ' ')) {
-            event.preventDefault();
-            nextQuestion();
-        }
-    }
+    useEffect(() => {
+        if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
+        if (!isTriviaAutoAdvanceEnabled()) return undefined;
+        const timer = window.setTimeout(() => {
+            void nextQuestion();
+        }, 1100);
+        return () => window.clearTimeout(timer);
+    }, [gameState, showResult, verdict, currentQuestionIndex]);
 
 
     if (isLoading) {
@@ -1002,7 +1159,7 @@ export default function StrategyTrivia({ mode }) {
         );
     }
 
-    const timerInk = hasAuthoritativeShotClock && timerSeconds != null && timerSeconds <= 10 ? 'red' : 'gold';
+    const timerInk = hasAuthoritativeShotClock && timerSeconds != null && timerSeconds <= 10 ? 'red' : 'cyan';
     const timerDisplay = showResult
         ? 'Locked'
         : hasAuthoritativeShotClock && timerSeconds != null
@@ -1019,7 +1176,12 @@ export default function StrategyTrivia({ mode }) {
     const primaryAction = gameState === 'lobby'
         ? lobbyPrimaryAction
         : gameState === 'playing' && showResult
-            ? { label: currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question', onClick: nextQuestion }
+            ? {
+                label: currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question',
+                onClick: nextQuestion,
+                ink: 'green',
+                borderTone: 'green',
+            }
             : gameState === 'results'
                 ? resultAwardError
                     ? {
@@ -1033,13 +1195,22 @@ export default function StrategyTrivia({ mode }) {
                     : { label: isPreparing ? 'Dealing In' : 'Play Again', onClick: startGame, disabled: isPreparing || vipInitializing || !isOnline }
                 : undefined;
 
+    const playingSecondaryAction = gameState === 'playing' && showResult
+        ? {
+            label: 'Leave And Save',
+            onClick: () => router.push('/hub/trivia'),
+            ink: 'red',
+            borderTone: 'red',
+        }
+        : undefined;
+
     return (
         <PageTransition>
             <Head>
                 <title>{config.title} - Smarter.Poker Trivia</title>
             </Head>
 
-            <div className="strategy-trivia" data-strategy-mode={mode} data-game-state={gameState}>
+            <div className="smarterdesign strategy-trivia" data-strategy-mode={mode} data-game-state={gameState}>
                 <UniversalHeader pageDepth={2} />
 
                 <TriviaConsoleDialog
@@ -1049,7 +1220,7 @@ export default function StrategyTrivia({ mode }) {
                     title="Not Enough Diamonds"
                     subtitle={`This Table Requires ${entryCost} Diamonds`}
                     pill="Balance"
-                    pillInk="gold"
+                    pillInk="blue"
                     secondaryAction={{ label: 'Close', onClick: () => setShowOutOfDiamonds(false) }}
                     primaryAction={{ label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }}
                 >
@@ -1068,6 +1239,17 @@ export default function StrategyTrivia({ mode }) {
                             </li>
                         </ul>
                     ) : null}
+                    {/* A non-VIP account that has not claimed the phone
+                        verification reward sees that offer here first; Skip
+                        shows the VIP price (Dan, 2026-11-27). */}
+                    {userId && isVip === false && !vipInitializing ? (
+                        <VipUpgradePrompt
+                            accountId={userId}
+                            enabled={showOutOfDiamonds}
+                            title="Play Unlimited With VIP"
+                            copy="VIP Members Play Every Trivia Mode Free."
+                        />
+                    ) : null}
                 </TriviaConsoleDialog>
 
                 <main className="content">
@@ -1076,21 +1258,73 @@ export default function StrategyTrivia({ mode }) {
                         eyebrow="Strategy Table"
                         title={config.title}
                         subtitle={config.subtitle}
-                        pill={gameState === 'lobby' ? (isPreparing ? 'Dealing' : 'Ready') : gameState === 'playing' ? 'Live' : 'Results'}
+                        pill={gameState === 'lobby' ? (isPreparing ? 'Dealing' : serverRun.hasRecoverableSession ? 'Resume' : 'Ready') : gameState === 'playing' ? 'Live' : 'Results'}
                         pillInk={gameState === 'playing' ? 'green' : 'blue'}
+                        onPillClick={gameState === 'lobby' && serverRun.hasRecoverableSession && !isPreparing && isOnline ? resumeGame : undefined}
+                        onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
+                        headerAction={(
+                            <TriviaHelpButton
+                                ariaLabel={`${config.title} Help`}
+                                eyebrow="Strategy Table"
+                                title={`About ${config.title}`}
+                                subtitle={config.subtitle}
+                            >
+                                <p>{config.description || 'Test Your Poker Strategy Across Server-Scored Scenarios With Detailed Coaching Explanations.'}</p>
+                                <p>Every Run Confirms Entry Terms And VIP Eligibility Upfront And Records Verified Results To Your Stats And Study Deck.</p>
+                                {gameState === 'playing' && (runExpiryLabel || entryReceipt) && (
+                                    <ul className="tc-rows" aria-label="Run Contract">
+                                        <li className="tc-row">
+                                            <span className="tc-row__label">Entry State</span>
+                                            <span className="tc-row__value">{toTitleCase(entryReceipt?.entryState || 'Confirmed')}</span>
+                                        </li>
+                                        {runExpiryLabel && (
+                                            <li className="tc-row">
+                                                <span className="tc-row__label">Session Expires</span>
+                                                <span className="tc-row__value">{runExpiryLabel}</span>
+                                            </li>
+                                        )}
+                                    </ul>
+                                )}
+                                {gameState === 'playing' && currentContext?.items?.length > 0 && (
+                                    <ul className="tc-rows" aria-label={currentContext.heading}>
+                                        {currentContext.items
+                                            .filter((item) => item?.value && item.value !== 'Not Stated In This Spot')
+                                            .map((item) => (
+                                                <li className="tc-row" key={item.label}>
+                                                    <span className="tc-row__label">{item.label}</span>
+                                                    <span className={`tc-row__value${item.ink ? ` tc-ink--${item.ink}` : ''}`}>{item.value}</span>
+                                                </li>
+                                            ))}
+                                    </ul>
+                                )}
+                            </TriviaHelpButton>
+                        )}
                         titleAs="h1"
-                        secondaryAction={gameState === 'results'
+                        secondaryAction={playingSecondaryAction || ((gameState === 'lobby' || gameState === 'results')
                             ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
-                            : undefined}
+                            : undefined)}
                         primaryAction={primaryAction}
+                        inlineFoot={Boolean(playingSecondaryAction)}
                     >
                     {entryError && (
                         <p className="strategy-alert tc-ink--red" role="alert">
                             {entryError}
                         </p>
                     )}
+                    <TriviaNetworkBanner
+                        hasPendingRetry={Boolean(
+                            gameState === 'playing'
+                            && !showResult
+                            && answerFailure
+                            && !answerFailure.requiresRefresh
+                            && answerFailure.questionId === currentQuestion?.id
+                        )}
+                        isRetrying={answerPending}
+                        onRetryNow={retryPendingStrategyAnswer}
+                        onReconnect={retryPendingStrategyAnswer}
+                    />
                     {!isOnline && (
-                        <p className="strategy-alert tc-ink--gold" role="status">
+                        <p className="strategy-alert tc-ink--cyan" role="status">
                             Offline. Your Current Run Identity Is Preserved. Reconnect To Continue.
                         </p>
                     )}
@@ -1112,7 +1346,7 @@ export default function StrategyTrivia({ mode }) {
                                 <p className="strategy-station tc-label">{config.station}</p>
                                 <p className="strategy-description">{config.description}</p>
                                 {serverRun.hasRecoverableSession && (
-                                    <p className="strategy-recovery tc-ink--gold" role="status">
+                                    <p className="strategy-recovery tc-ink--cyan" role="status">
                                         A Previous Run Is Ready To Resume. Its Locked Answers And Entry Receipt Stay Binding.
                                     </p>
                                 )}
@@ -1154,7 +1388,7 @@ export default function StrategyTrivia({ mode }) {
                                 {userId && (
                                     <li className="tc-row">
                                         <span className="tc-row__label">Your Balance</span>
-                                        <span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
+                                        <span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
                                     </li>
                                 )}
                                 </ul>
@@ -1168,74 +1402,46 @@ export default function StrategyTrivia({ mode }) {
                             ref={gameSurfaceRef}
                             className="game-area"
                             tabIndex={-1}
-                            onKeyDown={handleGameKeyDown}
                         >
-                            {/* The contract rail never invents a clock. These
-                                four strategy modes are untimed today; a live
-                                countdown appears only for a server-issued
-                                shot-clock deadline. */}
-                            <div className="game-header">
-                                <div className="progress tc-label" role="status" aria-live="polite">
-                                    Question {currentQuestionIndex + 1} Of {questions.length}
+                            {/* Clean, minimal top strip: Question counter, optional live server
+                                countdown (never an "Untimed" placeholder), and slim 20-step ticker. */}
+                            <div className="game-top-bar">
+                                <div className="game-header">
+                                    <div className="progress tc-label" role="status" aria-live="polite">
+                                        Question {currentQuestionIndex + 1} Of {questions.length}
+                                    </div>
+                                    {hasAuthoritativeShotClock && (
+                                        <div className="strategy-clock" data-warning={timerInk === 'red' ? 'true' : 'false'}>
+                                            <span className={`strategy-clock__value tc-ink--${timerInk}${!showResult && timerSeconds != null && timerSeconds <= 5 && timerSeconds > 0 ? ' trivia-clock-urgent' : ''}`} aria-hidden="true">
+                                                {timerDisplay}
+                                            </span>
+                                            <span className="sr-only" role="timer" aria-live="assertive">
+                                                {showResult
+                                                    ? 'Decision Locked'
+                                                    : [30, 10, 5, 0].includes(timerSeconds)
+                                                    ? `${timerSeconds} seconds remaining`
+                                                    : ''}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
-                                <div className="strategy-clock" data-warning={timerInk === 'red' ? 'true' : 'false'}>
-                                    <span className="strategy-clock__label">Decision Clock</span>
-                                    <span className={`strategy-clock__value tc-ink--${timerInk}`} aria-hidden="true">
-                                        {timerDisplay}
-                                    </span>
-                                    <span className="sr-only" role="timer" aria-live="assertive">
-                                        {showResult
-                                            ? 'Decision Locked'
-                                            : hasAuthoritativeShotClock && [30, 10, 5, 0].includes(timerSeconds)
-                                            ? `${timerSeconds} seconds remaining`
-                                            : 'Untimed Decision'}
-                                    </span>
-                                </div>
+
+                                <TriviaQuestionProgress
+                                    total={questions.length}
+                                    currentIndex={currentQuestionIndex}
+                                    outcomes={questionOutcomes}
+                                    streak={streak}
+                                    label={`Question ${currentQuestionIndex + 1} Of ${questions.length}`}
+                                />
                             </div>
 
-                            {(runExpiryLabel || entryReceipt) && (
-                                <ul className="tc-rows strategy-run-contract" aria-label="Run Contract">
-                                    <li className="tc-row">
-                                        <span className="tc-row__label">Entry State</span>
-                                        <span className="tc-row__value">{toTitleCase(entryReceipt?.entryState || 'Confirmed')}</span>
-                                    </li>
-                                    {runExpiryLabel && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Session Expires</span>
-                                            <span className="tc-row__value">{runExpiryLabel}</span>
-                                        </li>
-                                    )}
-                                </ul>
-                            )}
-
-                            <section className="strategy-context" aria-labelledby="strategy-context-heading">
-                                <h2 id="strategy-context-heading" className="strategy-context__heading tc-label">
-                                    {currentContext.heading}
-                                </h2>
-                                <ul className="tc-rows">
-                                    {currentContext.items.map(item => (
-                                        <li className="tc-row" key={item.label}>
-                                            <span className="tc-row__label">{item.label}</span>
-                                            <span className={`tc-row__value${item.ink ? ` tc-ink--${item.ink}` : ''}`}>{item.value}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-
                             <div className="question-content-area">
-                                <p className="category-badge tc-label">
-                                    {toTitleCase(getCategoryName(currentQuestion.category))}
-                                </p>
-
                                 <h2 ref={questionHeadingRef} className="question-text" tabIndex={-1}>
-                                    {/* Card detection runs on the RAW text and the
-                                        title-caser is applied to the remaining
-                                        fragments — title-casing first turned every
-                                        mid-sentence "as" into the ace of spades. */}
-                                    {renderTextWithCards(
-                                        currentQuestion.question,
-                                        s => formatPokerText(toTitleCase(s))
-                                    )}
+                                    <TriviaCardText
+                                        text={currentQuestion.question}
+                                        formatText={s => formatPokerText(toTitleCase(s))}
+                                        structured
+                                    />
                                 </h2>
                             </div>
 
@@ -1277,7 +1483,12 @@ export default function StrategyTrivia({ mode }) {
                                         is nothing to leak. */}
                                     {currentQuestion.options.map((option, index) => {
                                         const revealCorrectIndex = (showResult && verdict) ? verdict.correctDisplayIndex : null;
-                                        let optionClass = 'option';
+                                        const isCardHand = isCardOnlyHandOption(option);
+                                        const isLocking = lockingAnswerIndex === index && !showResult;
+                                        let optionClass = isCardHand ? 'option trivia-answer-option--hole-cards' : 'option';
+                                        if (isLocking) {
+                                            optionClass += ' trivia-option--locking';
+                                        }
                                         if (revealCorrectIndex != null) {
                                             if (index === revealCorrectIndex) {
                                                 optionClass += ' correct';
@@ -1295,6 +1506,7 @@ export default function StrategyTrivia({ mode }) {
                                                 onClick={() => gradeAnswer(index)}
                                                 disabled={showResult || selectedAnswer !== null || answerPending || Boolean(answerFailure)}
                                                 data-trivia-answer
+                                                data-card-option={isCardHand ? 'true' : undefined}
                                                 aria-pressed={selectedAnswer === index}
                                                 aria-label={`Answer ${letter}: ${option}`}
                                             >
@@ -1302,7 +1514,11 @@ export default function StrategyTrivia({ mode }) {
                                                     {letter}
                                                 </span>
                                                 <span className="option-text">
-                                                    {renderTextWithCards(option, s => formatPokerText(toTitleCase(s)))}
+                                                    <TriviaCardText
+                                                        text={option}
+                                                        formatText={s => formatPokerText(toTitleCase(s))}
+                                                        cardStyle={isCardHand ? 'hole' : 'mini'}
+                                                    />
                                                 </span>
                                                 {revealCorrectIndex != null && index === revealCorrectIndex && (
                                                     <span className="sr-only">Correct Answer</span>
@@ -1375,88 +1591,146 @@ export default function StrategyTrivia({ mode }) {
                                     : '';
 
                                 return (
-                                    <div className="answer-analysis">
-                                        {/* Result verdict */}
-                                        <p
-                                            className={`answer-verdict tc-ink--${wasVoided ? 'blue' : wasCorrect ? 'green' : 'red'}`}
-                                            data-correct={wasVoided ? 'voided' : wasCorrect ? 'true' : 'false'}
-                                            role="status"
-                                        >
-                                            {wasVoided ? 'Question Voided' : wasCorrect ? 'Correct' : 'Incorrect'}
-                                        </p>
+                                    <TriviaConsoleDialog
+                                        open={true}
+                                        onClose={nextQuestion}
+                                        closeOnBackdrop={false}
+                                        eyebrow={config.title}
+                                        title={wasVoided ? 'Question Voided' : wasCorrect ? 'Correct!' : 'Incorrect'}
+                                        subtitle={`Question ${currentQuestionIndex + 1} Of ${questions.length}`}
+                                        pill={wasVoided ? 'Voided' : wasCorrect ? 'Correct' : 'Missed'}
+                                        pillInk={wasVoided ? 'blue' : wasCorrect ? 'green' : 'red'}
+                                        secondaryAction={{
+                                            label: 'Leave And Save',
+                                            onClick: () => router.push('/hub/trivia'),
+                                            ink: 'red',
+                                            borderTone: 'red',
+                                        }}
+                                        primaryAction={{
+                                            label: currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question',
+                                            onClick: nextQuestion,
+                                            ink: 'green',
+                                            borderTone: 'green',
+                                        }}
+                                        inlineFoot={true}
+                                    >
+                                        <div className="answer-analysis trivia-reveal-modal-body" data-reveal-modal="true">
+                                            {/* Result verdict */}
+                                            <p
+                                                className={`answer-verdict tc-ink--${wasVoided ? 'blue' : wasCorrect ? 'green' : 'red'}`}
+                                                data-correct={wasVoided ? 'voided' : wasCorrect ? 'true' : 'false'}
+                                                role="status"
+                                            >
+                                                {wasVoided ? 'Question Voided' : wasCorrect ? 'Correct' : 'Incorrect'}
+                                            </p>
 
-                                        {wasVoided ? (
-                                            <div className="coaching-notes">
-                                                <p className="coaching-notes__head tc-label">Authoritative Review</p>
-                                                <p className="coaching-notes__body">
-                                                    The Server Verified That This Question Is Unavailable. It Is Excluded From The Graded Total And Does Not Affect Your Score.
-                                                </p>
-                                            </div>
-                                        ) : hasSolverData ? (
-                                            <GTOScenarioDisplay
-                                                key={`${userId}:${serverRun.sessionId}:${currentQuestion.id}`}
-                                                questionId={currentQuestion.id}
-                                                sessionId={serverRun.sessionId}
-                                                accountId={userId}
-                                                mode={mode}
-                                                category={currentQuestion.category}
-                                                accessToken={getAccessToken()}
-                                                action={solver.preferredAction || correctText}
-                                                preferredFrequency={solver.preferredFrequency}
-                                                explanation={verdict.explanation}
-                                                evAnalysis={solver.evAnalysis}
-                                                alternateLines={solver.alternateLines}
-                                                frequencyRows={solver.frequencyRows}
-                                                rangeSummary={solver.rangeSummary}
-                                                isCorrectAnswer={wasCorrect}
-                                                showDetails={true}
-                                            />
-                                        ) : (
-                                            /* No solver metadata on this question: show the
-                                               question's own coaching notes rather than an
-                                               invented EV number and confidence figure. */
-                                            <div className="coaching-notes">
-                                                <p className="coaching-notes__head tc-label">Coaching Notes</p>
-                                                <ul className="tc-rows">
-                                                    <li className="tc-row">
-                                                        <span className="tc-row__label">Best Line</span>
-                                                        <span className="tc-row__value coaching-notes__answer">
-                                                            {renderTextWithCards(
-                                                                correctText,
-                                                                s => formatPokerText(toTitleCase(s))
-                                                            )}
-                                                        </span>
-                                                    </li>
-                                                </ul>
-                                                {verdict.explanation && (
+                                            {wasVoided ? (
+                                                <div className="coaching-notes">
+                                                    <p className="coaching-notes__head tc-label">Authoritative Review</p>
                                                     <p className="coaching-notes__body">
-                                                        {renderTextWithCards(
-                                                            verdict.explanation,
-                                                            s => formatPokerText(s)
-                                                        )}
+                                                        The Server Verified That This Question Is Unavailable. It Is Excluded From The Graded Total And Does Not Affect Your Score.
                                                     </p>
-                                                )}
-                                                {!verdict.explanation && (
-                                                    <p className="coaching-notes__body tc-ink--muted">
-                                                        No Solver Frequency, Range Or EV Data Was Released For This Question.
-                                                    </p>
-                                                )}
+                                                </div>
+                                            ) : hasSolverData ? (
+                                                <GTOScenarioDisplay
+                                                    key={`${userId}:${serverRun.sessionId}:${currentQuestion.id}`}
+                                                    questionId={currentQuestion.id}
+                                                    questionText={currentQuestion.question}
+                                                    sessionId={serverRun.sessionId}
+                                                    accountId={userId}
+                                                    mode={mode}
+                                                    category={currentQuestion.category}
+                                                    action={solver.preferredAction || correctText}
+                                                    preferredFrequency={solver.preferredFrequency}
+                                                    explanation={verdict.explanation}
+                                                    evAnalysis={solver.evAnalysis}
+                                                    alternateLines={solver.alternateLines}
+                                                    frequencyRows={solver.frequencyRows}
+                                                    rangeSummary={solver.rangeSummary}
+                                                    isCorrectAnswer={wasCorrect}
+                                                    showDetails={true}
+                                                />
+                                            ) : (
+                                                <div className="coaching-notes">
+                                                    <p className="coaching-notes__head tc-label">Coaching Notes</p>
+                                                    <ul className="tc-rows">
+                                                        <li className="tc-row">
+                                                            <span className="tc-row__label">Best Line</span>
+                                                            <span className="tc-row__value coaching-notes__answer">
+                                                                <TriviaCardText
+                                                                    text={correctText}
+                                                                    formatText={s => formatPokerText(toTitleCase(s))}
+                                                                    cardStyle={isCardOnlyHandOption(correctText) ? 'hole' : 'mini'}
+                                                                />
+                                                            </span>
+                                                        </li>
+                                                    </ul>
+                                                    {verdict.explanation && (
+                                                        <p className="coaching-notes__body">
+                                                            <TriviaCardText
+                                                                text={verdict.explanation}
+                                                                formatText={s => formatPokerText(toTitleCase(s))}
+                                                                cardStyle="mini"
+                                                            />
+                                                        </p>
+                                                    )}
+                                                    {!verdict.explanation && (
+                                                        <p className="coaching-notes__body tc-ink--muted">
+                                                            No Solver Frequency, Range Or EV Data Was Released For This Question.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            <div className="trivia-coaching-actions" data-train-similar-spot={!wasCorrect ? 'true' : undefined}>
+                                                {!wasCorrect && (() => {
+                                                    const trainingSpot = getTrainingSpotForCategory(currentQuestion.category);
+                                                    return (
+                                                        <>
+                                                            <Link
+                                                                href={trainingSpot.href}
+                                                                className="tc-word tc-ink--blue trivia-coaching-btn"
+                                                            >
+                                                                Train Similar Spot: {trainingSpot.label}
+                                                            </Link>
+                                                            <Link
+                                                                href="/hub/trivia/study"
+                                                                className="tc-word trivia-coaching-btn"
+                                                            >
+                                                                Study My Misses
+                                                            </Link>
+                                                        </>
+                                                    );
+                                                })()}
+                                                <ReportQuestionButton
+                                                    key={currentQuestion.id}
+                                                    questionId={currentQuestion.id}
+                                                    sessionId={serverRun.sessionId}
+                                                    accountId={userId}
+                                                    userToken={getAccessToken()}
+                                                    onDone={(report) => soloJourneyTrackerRef.current.track(mode, 'report', {
+                                                        surface: 'strategy',
+                                                        report_outcome: report?.deduped === true ? 'deduped' : 'recorded',
+                                                    })}
+                                                />
                                             </div>
-                                        )}
-                                        <ReportQuestionButton
-                                            key={currentQuestion.id}
-                                            questionId={currentQuestion.id}
-                                            sessionId={serverRun.sessionId}
-                                            accountId={userId}
-                                            userToken={getAccessToken()}
-                                            onDone={(report) => soloJourneyTrackerRef.current.track(mode, 'report', {
-                                                surface: 'strategy',
-                                                report_outcome: report?.deduped === true ? 'deduped' : 'recorded',
-                                            })}
-                                        />
-                                    </div>
+                                        </div>
+                                    </TriviaConsoleDialog>
                                 );
                             })()}
+
+                            {/* Consistent 1-tap Sound On/Off toggle during gameplay */}
+                            <div className="strategy-play-actions">
+                                <button
+                                    type="button"
+                                    className="mute-toggle tc-word"
+                                    onClick={() => triviaAudio.toggleMute()}
+                                    aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
+                                    aria-pressed={muted}
+                                    title={muted ? 'Turn Sound On' : 'Turn Sound Off'}
+                                >
+                                    {muted ? 'Sound Off' : 'Sound On'}
+                                </button>
+                            </div>
 
                             {/* The next action lives in the console foot. */}
                         </div>
@@ -1467,150 +1741,49 @@ export default function StrategyTrivia({ mode }) {
                         from diamondsAwarded (already cap-clamped and paid). */}
                     {gameState === 'results' && (() => {
                         const summary = resultSummary || { correct: correctCount, total: questions.length };
-                        const settlementPending = summary.pending === true || resultAwardError;
-                        const pct = !settlementPending && summary.total > 0 ? summary.correct / summary.total : 0;
+                        const settlementPending = summary.pending === true || Boolean(resultAwardError);
                         const awarded = resultActualAwarded;
+                        const hasMissedQuestions = !settlementPending && (summary.total - summary.correct > 0);
                         return (
                             <div className="results">
-                                <p className="result-status tc-label">
-                                    {settlementPending ? 'Settlement Pending' : pct >= 0.8 ? 'Expert Result' : pct >= 0.5 ? 'Strong Result' : 'Session Complete'}
-                                </p>
-                                <h2>{settlementPending ? 'Run Complete' : 'Challenge Complete!'}</h2>
-
-                                <p className="score-main" aria-label={settlementPending ? 'Score Pending Authoritative Settlement' : `${summary.correct} Of ${summary.total} Correct`}>
-                                    <span className={`score-num tc-ink--${!settlementPending && pct >= 0.7 ? 'green' : 'silver'}`}>
-                                        {settlementPending ? '--' : summary.correct}
-                                    </span>
-                                    <span className="score-total tc-ink--muted">{settlementPending ? 'Pending' : `/ ${summary.total}`}</span>
-                                </p>
-
-                                <ul className="tc-rows">
-                                    <li className="tc-row">
-                                        <span className="tc-row__label">Correct Answers</span>
-                                        <span className="tc-row__value">
-                                            {settlementPending ? 'Pending Server Receipt' : `${summary.correct} Of ${summary.total}`}
-                                        </span>
-                                    </li>
-                                    <li className="tc-row">
-                                        <span className="tc-row__label">Diamonds Awarded</span>
-                                        <span className={`tc-row__value diamonds-earned tc-ink--${awarded == null ? 'red' : awarded > 0 ? 'gold' : 'muted'}`}>
-                                            {awarded == null ? 'Pending Authoritative Settlement' : `+${formatTriviaDisplayNumber(awarded)} Diamonds`}
-                                        </span>
-                                    </li>
-                                    {entryReceipt && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Entry Receipt</span>
-                                            <span className="tc-row__value">
-                                                {entryReceipt.entryState === 'charged'
-                                                    ? `${formatTriviaDisplayNumber(entryReceipt.entryCost)} Diamonds Charged`
-                                                    : ['free', 'vip', 'continuation'].includes(entryReceipt.entryState)
-                                                        ? 'No Entry Charge'
-                                                        : 'Confirmed In Settlement Receipt'}
-                                            </span>
-                                        </li>
-                                    )}
-                                    {entryReceipt?.sessionId && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Run Receipt</span>
-                                            <span className="tc-row__value strategy-receipt-id" data-preserve-case="true">{entryReceipt.sessionId}</span>
-                                        </li>
-                                    )}
-                                    {settlementReceipt?.settlementReference && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Settlement Reference</span>
-                                            <span className="tc-row__value strategy-receipt-id" data-preserve-case="true">{settlementReceipt.settlementReference}</span>
-                                        </li>
-                                    )}
-                                    {settlementReceipt?.scoreId && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Score Record</span>
-                                            <span className="tc-row__value strategy-receipt-id" data-preserve-case="true">{settlementReceipt.scoreId}</span>
-                                        </li>
-                                    )}
-                                    {settlementReceipt?.requestId && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Settlement Request</span>
-                                            <span className="tc-row__value strategy-receipt-id" data-preserve-case="true">{settlementReceipt.requestId}</span>
-                                        </li>
-                                    )}
-                                    {settlementReceipt?.resultHash && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Result Hash</span>
-                                            <span className="tc-row__value strategy-receipt-id" data-preserve-case="true">{settlementReceipt.resultHash}</span>
-                                        </li>
-                                    )}
-                                    {settlementReceipt?.submittedAt && Number.isFinite(Date.parse(settlementReceipt.submittedAt)) && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Settled At</span>
-                                            <span className="tc-row__value">{new Date(settlementReceipt.submittedAt).toLocaleString()}</span>
-                                        </li>
-                                    )}
-                                    {settlementReplayed && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Settlement State</span>
-                                            <span className="tc-row__value tc-ink--blue">Recovered From Existing Receipt</span>
-                                        </li>
-                                    )}
-                                    {userId && !settlementPending && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Your Balance</span>
-                                            <span className="tc-row__value">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
-                                        </li>
-                                    )}
-                                    {/* The Play Again plate is too narrow for the
-                                        price, so the next entry is printed here. */}
-                                    {!settlementPending && (
-                                        <li className="tc-row">
-                                            <span className="tc-row__label">Next Entry</span>
-                                            <span className="tc-row__value">{isVip ? 'Free With VIP' : <>{entryCost} Diamonds</>}</span>
-                                        </li>
-                                    )}
-                                </ul>
-
-                                {Array.isArray(settlementReceipt?.transactions) && settlementReceipt.transactions.length > 0 && (
-                                    <section className="strategy-transactions" aria-labelledby="strategy-transactions-heading">
-                                        <h3 id="strategy-transactions-heading" className="tc-label">Diamond Transaction Record</h3>
-                                        <ul className="tc-rows">
-                                            {settlementReceipt.transactions.map((transaction, index) => (
-                                                <li className="tc-row" key={transaction?.id || transaction?.referenceId || index}>
-                                                    <span className="tc-row__label">
-                                                        {toTitleCase(String(transaction?.role || 'Transaction').replace(/_/g, ' '))}
-                                                    </span>
-                                                    <span className="tc-row__value strategy-transaction-value" data-preserve-case="true">
-                                                        {transaction?.amount !== null
-                                                            && transaction?.amount !== undefined
-                                                            && Number.isFinite(Number(transaction.amount))
-                                                            ? `${Number(transaction.amount) > 0 ? '+' : ''}${formatTriviaDisplayNumber(Number(transaction.amount))} Diamonds`
-                                                            : 'Recorded'}
-                                                        {transaction?.referenceId ? ` | ${transaction.referenceId}` : ''}
-                                                        {transaction?.id ? ` | ID ${transaction.id}` : ''}
-                                                        {transaction?.balanceAfter !== null
-                                                            && transaction?.balanceAfter !== undefined
-                                                            && Number.isFinite(Number(transaction.balanceAfter))
-                                                            ? ` | Balance ${formatTriviaDisplayNumber(Number(transaction.balanceAfter))}`
-                                                            : ''}
-                                                    </span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                )}
+                                <TriviaResultSummaryCard
+                                    modeTitle={config.title}
+                                    correct={summary.correct}
+                                    total={summary.total}
+                                    diamondsAwarded={awarded ?? 0}
+                                    userDiamonds={userId ? userDiamonds : null}
+                                    nextEntryLabel={isVip ? 'Free With VIP' : `${entryCost} Diamonds`}
+                                    settlementPending={settlementPending}
+                                    verifiedLabel={settlementReplayed ? 'Synced' : 'Verified'}
+                                    sessionId={settlementReceipt?.sessionId || entryReceipt?.sessionId}
+                                    resultHash={settlementReceipt?.resultHash}
+                                >
+                                    {hasMissedQuestions ? (
+                                        <Link
+                                            href="/hub/trivia/study"
+                                            className="tc-word tc-ink--blue"
+                                            data-strategy-study-misses="true"
+                                        >
+                                            Study Your Misses
+                                        </Link>
+                                    ) : null}
+                                </TriviaResultSummaryCard>
 
                                 {resultCapped && (
-                                    <p className="results-note tc-ink--gold">
+                                    <p className="results-note tc-ink--cyan">
                                         Daily Reward Cap Reached For {config.title}. Play For The Score, Come Back Tomorrow For More Diamonds.
                                     </p>
                                 )}
 
                                 {balanceRefreshDelayed && !settlementPending && (
-                                    <p className="results-note tc-ink--gold" role="status">
-                                        Settlement Is Confirmed, But The Wallet Balance Refresh Is Delayed. The Transaction Receipt Above Remains Authoritative.
+                                    <p className="results-note tc-ink--cyan" role="status">
+                                        Settlement Is Confirmed, But The Wallet Balance Refresh Is Delayed. Your Verified Score And Reward Are Saved.
                                     </p>
                                 )}
 
                                 {resultAwardError && (
                                     <p className="strategy-alert tc-ink--red" role="alert">
-                                        The Settlement Receipt Is Still Pending ({toTitleCase(String(resultAwardError).replace(/_/g, ' '))}). Retry The Same Run; Do Not Start A New Entry.
+                                        Your Run Settlement Is Still Pending ({toTitleCase(String(resultAwardError).replace(/_/g, ' '))}). Retry The Same Run; Do Not Start A New Entry.
                                         {/* finishGame reopened finishedRef on failure and
                                             the console action retries the same run. */}
                                     </p>

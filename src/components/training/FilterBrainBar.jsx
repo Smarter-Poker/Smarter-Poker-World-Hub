@@ -57,7 +57,7 @@ export default function FilterBrainBar({
                     <span style={styles.statLabel}>MASTERY</span>
                     <span style={{
                         ...styles.statValue,
-                        color: overallMastery >= 85 ? '#4CAF50' : overallMastery >= 70 ? '#FFD700' : '#FF6B35',
+                        color: overallMastery >= 85 ? '#4CAF50' : overallMastery >= 70 ? '#86daff' : '#ff7a86',
                     }}>
                         {overallMastery}%
                     </span>
@@ -112,7 +112,7 @@ const styles = {
         fontWeight: 600,
         fontFamily: 'Arial, sans-serif',
         letterSpacing: 1,
-        borderRadius: 20,
+        borderRadius: 0,
         cursor: 'pointer',
         transition: 'all 0.2s ease',
         textTransform: 'uppercase',

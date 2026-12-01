@@ -26,7 +26,7 @@ const RIVER_IMPACTS = [
     valueLine: 'Continue your story. If you barreled flop+turn, bet river for thin value.',
     bluffLine: 'Missed draws need to bluff now or give up. Choose combos with no showdown value.',
     trapAlert: 'Brick rivers = straightforward spots. Trust your read from earlier streets.' },
-  { card: 'Straight Completing River', icon: '5→9', color: '#f59e0b',
+  { card: 'Straight Completing River', icon: '5→9', color: '#86daff',
     whoItHelps: 'Player in position (wider calling range on earlier streets)',
     valueLine: 'Bet for value with made straights. Size up if board is not flush-possible.',
     bluffLine: 'If you can credibly represent the straight, overbet as a bluff.',
@@ -39,7 +39,7 @@ export default function RiverCardImpact() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         River Card Impact
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Each River Card Type Changes Your Decision Tree.</p>
@@ -56,14 +56,14 @@ export default function RiverCardImpact() {
       </div>
 
       <motion.div key={cardIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: card.color, marginBottom: 4 }}>{card.card}</div>
         <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>Favors: {card.whoItHelps}</div>
 
         <div style={{ display: 'grid', gap: 8 }}>
           {[
             { label: 'Value Line', text: card.valueLine, color: '#22c55e' },
-            { label: 'Bluff Line', text: card.bluffLine, color: '#f59e0b' },
+            { label: 'Bluff Line', text: card.bluffLine, color: '#86daff' },
             { label: 'Trap Alert', text: card.trapAlert, color: '#ef4444' },
           ].map((s, i) => (
             <div key={i} style={{ background: `${s.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${s.color}` }}>

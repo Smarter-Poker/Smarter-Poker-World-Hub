@@ -15,13 +15,13 @@ const STAKES = [
   { name: 'NL10', bb: '$0.10', bi: '$10', color: '#3b82f6', skill: 'Intermediate',
     moveUp: ['30+ buy-ins for NL25 ($750)', 'Winning at 3+ bb/100 over 75k hands', 'Comfortable with 3-bet pots and postflop play'],
     expect: 'First real stake. Some regs study. Need solid fundamentals and position awareness.' },
-  { name: 'NL25', bb: '$0.25', bi: '$25', color: '#f59e0b', skill: 'Intermediate+',
+  { name: 'NL25', bb: '$0.25', bi: '$25', color: '#86daff', skill: 'Intermediate+',
     moveUp: ['30+ buy-ins for NL50 ($1500)', 'Winning at 3+ bb/100 over 100k hands', 'HUD usage and opponent profiling'],
     expect: 'Regs get tougher. Fish are fewer. Need to actively table select and exploit specific players.' },
   { name: 'NL50', bb: '$0.50', bi: '$50', color: '#ef4444', skill: 'Advanced',
     moveUp: ['30+ buy-ins for NL100 ($3000)', 'Winning at 2+ bb/100 over 150k hands', 'Solver-informed strategy'],
     expect: 'Serious stakes. Most players study. You need a clear edge and strong mental game.' },
-  { name: 'NL100+', bb: '$1.00+', bi: '$100+', color: '#8b5cf6', skill: 'Expert',
+  { name: 'NL100+', bb: '$1.00+', bi: '$100+', color: '#86daff', skill: 'Expert',
     moveUp: ['Continuous improvement', 'Coaching / study groups', 'Elite mental game'],
     expect: 'The big leagues. Small edges, high variance. Rakeback matters. Network with other winners.' },
 ];
@@ -32,7 +32,7 @@ export default function StakesLadderGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Stakes Ladder Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When You're Ready To Move Up - And When To Move Down.</p>
@@ -56,7 +56,7 @@ export default function StakesLadderGuide() {
       </div>
 
       <motion.div key={stakeIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: `${stake.color}08`, border: `1px solid ${stake.color}25`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: `${stake.color}08`, border: `1px solid ${stake.color}25`, borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 18, fontWeight: 800, color: stake.color }}>{stake.name}</span>
           <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 4, background: `${stake.color}20`, color: stake.color }}>{stake.skill}</span>

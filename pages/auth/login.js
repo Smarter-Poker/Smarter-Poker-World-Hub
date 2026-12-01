@@ -1,4 +1,6 @@
+import { useSignInOpening } from '../../src/world/components/CinematicIntro';
 import AuthEntryChoices from '../../src/components/auth/AuthEntryChoices';
+import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    ACCESS NODE — CANONICAL SIGN-IN PAGE
    URL: /auth/login  (this is the ONLY sign-in page)
@@ -73,6 +75,7 @@ function navigateWithFreshAuth(destination, router) {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -164,14 +167,16 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady]);
 
-  // Honor ?redirect= param from useRequireAuth() — send user back to the page they came from
+  // Honor ?redirect= (or ?next=) param from useRequireAuth() or SEO CTAs,
+  // preserving internal query strings such as ?hand=<uuid>.
   const getRedirectUrl = useCallback(() => {
-    const r = router.query.redirect;
+    const raw = router.query.redirect ?? router.query.next;
+    const r = Array.isArray(raw) ? raw[0] : raw;
     // Only allow internal redirects (prevent open redirect attacks).
     // '//evil.com' is protocol-relative and WOULD leave the site — block it.
     if (r && typeof r === 'string' && isSafeRelativePath(r)) return r;
     return '/hub';
-  }, [router.query.redirect]);
+  }, [router.query.redirect, router.query.next]);
 
   // /auth/callback with ?next= when this page was given somewhere to return
   // to (a club invite join page, a protected page), so a magic link or OAuth
@@ -179,10 +184,10 @@ export default function LoginPage() {
   // relative path.
   const callbackUrl = useCallback(() => {
     const base = `${window.location.origin}/auth/callback`;
-    if (!router.query.redirect) return base;
+    if (!router.query.redirect && !router.query.next) return base;
     const target = getRedirectUrl();
     return `${base}?next=${encodeURIComponent(target)}`;
-  }, [getRedirectUrl, router.query.redirect]);
+  }, [getRedirectUrl, router.query.redirect, router.query.next]);
 
   // ── [2026-08-04] Server-side error visibility ────────────────────────────
   // Local-only errors were invisible after the tab closed and looked
@@ -210,14 +215,14 @@ export default function LoginPage() {
     async function checkSession() {
       const user = await getAuthUser();
       if (user) {
-        // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= param)
+        // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
         // If they explicitly navigated to /auth/login, let them see the form
-        if (router.query.redirect) {
+        if (router.query.redirect || router.query.next) {
           sessionStorage.setItem('just_authenticated', 'true');
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {
           // Show "already signed in" banner instead of auto-redirecting
-          setExistingUser(user?.email || 'your account');
+          setExistingUser(user?.email || 'Your Account');
         }
       }
     }
@@ -270,6 +275,8 @@ export default function LoginPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (isLoading || oauthLoading) return;
+    const opening = beginOpening();
     setIsLoading(true);
     setError(null);
 
@@ -323,14 +330,20 @@ export default function LoginPage() {
       // ── Step 2: second factor, if this browser isn't already trusted ──
       if (await needsMfaChallenge(data?.session?.access_token)) {
         const dest = getRedirectUrl();
-        navigateWithFreshAuth(`/auth/mfa?redirect=${encodeURIComponent(dest)}`, router);
+        await opening;
+        navigateWithFreshAuth(
+          `/auth/mfa?next=${encodeURIComponent(dest)}&redirect=${encodeURIComponent(dest)}`,
+          router
+        );
         return;
       }
 
-      // Set flag so hub plays intro animation
+      await opening;
+      // The gesture opening has already played before authenticated navigation.
       sessionStorage.setItem('just_authenticated', 'true');
       navigateWithFreshAuth(await withPhoneWelcome(getRedirectUrl(), data?.user), router);
     } catch (err) {
+      cancelOpening();
       console.warn('Login error:', err);
       reportAuthError('login_form_submit', err);
 
@@ -383,7 +396,7 @@ export default function LoginPage() {
     //      with email pre-filled instead of creating a half-built account.
     const pwCheck = await validatePassword(safePassword);
     if (!pwCheck.ok) {
-      setError(pwCheck.reason || 'Please choose a stronger password.');
+      setError(pwCheck.reason || 'Please Choose A Stronger Password.');
       setIsLoading(false);
       return;
     }
@@ -420,11 +433,11 @@ export default function LoginPage() {
 
       if (authError) throw authError;
 
-      setMessage('Magic link sent! Check your email.');
+      setMessage('Magic Link Sent! Check Your Email.');
     } catch (err) {
       console.warn('Magic link error:', err);
       reportAuthError('magic_link_send', err);
-      setError(err.message || 'Failed to send magic link');
+      setError(err.message || 'Failed To Send Magic Link');
     } finally {
       setIsLoading(false);
     }
@@ -434,6 +447,8 @@ export default function LoginPage() {
   // OAUTH SIGN IN (Google, Facebook)
   // ─────────────────────────────────────────────────────────────────────────
   const handleOAuthSignIn = async (provider) => {
+    if (isLoading || oauthLoading) return;
+    const opening = beginOpening();
     setError(null);
     setErrorDetail(null);
     setOauthLoading(provider);
@@ -468,10 +483,14 @@ export default function LoginPage() {
     // longer auto-launches anything it was not clicked for.
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      // A new Google account can be created from this page too; bind any
+      // campaign to this exact flow (src/lib/acquisition/firstTouch.mjs).
+      const attributionNonce = beginOAuthAttribution();
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: callbackUrl(),
+          redirectTo: withAttributionNonce(callbackUrl(), attributionNonce),
+          skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // ASK FACEBOOK FOR A NAME AND A PICTURE, NOT JUST AN ADDRESS.
           // Supabase's Facebook default is `email` alone, so the session came
@@ -483,16 +502,21 @@ export default function LoginPage() {
         },
       });
       if (error) throw error;
+      if (!data?.url) throw new Error('Unable To Start Sign In.');
+      await opening;
+      window.location.assign(data.url);
     } catch (err) {
+      cancelOpening();
       console.warn(`${provider} sign in error:`, err);
       reportAuthError('login_oauth_init', err);
-      setError(err.message || `Failed to sign in with ${provider}`);
+      setError(err.message || `Failed To Sign In With ${provider}`);
       setOauthLoading('');
     }
   };
 
   return (
     <>
+      {OpeningComponent}
       <AuthEntryChoices current="login" query={router.query} />
       <Head>
         <title>Sign In | Smarter.Poker</title>
@@ -512,7 +536,7 @@ export default function LoginPage() {
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: '#000',
+        backgroundColor: '#060d1a',
         overflowY: 'auto',
         overflowX: 'hidden',
       }}
@@ -700,7 +724,8 @@ export default function LoginPage() {
           >
             {/* Continue To Hub — covers the blue button */}
             <button
-              onClick={() => {
+              onClick={async () => {
+                await beginOpening();
                 sessionStorage.setItem('just_authenticated', 'true');
                 router.push('/hub');
               }}
@@ -1034,7 +1059,7 @@ export default function LoginPage() {
                 zIndex: 10,
                 outline: 'none',
               }}
-              onFocus={(e) => (e.target.style.boxShadow = '0 0 10px 2px rgba(255,215,0,0.5)')}
+              onFocus={(e) => (e.target.style.boxShadow = '0 0 10px 2px rgba(56,189,248,0.55)')}
               onBlur={(e) => (e.target.style.boxShadow = 'none')}
             />
           )}

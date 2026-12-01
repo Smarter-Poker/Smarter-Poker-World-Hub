@@ -50,6 +50,16 @@ RUNTIME_LOG_MAX_BYTES = 8 * 1024 * 1024
 RUNTIME_LOG_RETAIN_BYTES = 2 * 1024 * 1024
 RUNTIME_LOG_CHECK_SECONDS = 1.0
 RUNTIME_LOG_BOUNDARY = b'[runtime] older output discarded at size bound\n'
+# A FAULT THAT HEALED IS RESOLVED (2026-11-13). This runner queued one firing
+# LocalScraperRuntimeFailure per exit and never said when the collector was
+# back, so every fault stayed open forever and an episode could not clear,
+# even though launchd's restart had recovered the collector (the 2026-11-13
+# tournaments exit was healthy again within ten minutes). Once a restarted
+# collector stays up this long, or a one-shot component exits cleanly, every
+# open fault of this runtime gets its resolved twin and a new episode begins,
+# so a later failure is a new incident instead of a repeat the inbox drops.
+HEALTHY_SECONDS = 15 * 60
+RESOLVE_RETRY_SECONDS = 5 * 60
 
 
 class RuntimeFault(RuntimeError):
@@ -168,9 +178,29 @@ def inspect_release(root):
     return release, manifest, config
 
 
+def current_episode(root):
+    """Episode 0 is every fault queued before resolution existed."""
+    path = root / 'episode'
+    if not path.exists():
+        return 0
+    try:
+        value = int(path.read_text().strip())
+    except (OSError, ValueError):
+        raise RuntimeFault('episode_invalid') from None
+    if value < 0:
+        raise RuntimeFault('episode_invalid')
+    return value
+
+
+def fault_key(revision, code, episode=0):
+    identity = revision + ':' + code + (':' + str(episode) if episode else '')
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
 def queue_fault(root, code, revision='unknown', component='pokeratlas'):
-    # The same failed release/startup condition is one incident across retries.
-    key = hashlib.sha256((revision + ':' + code).encode()).hexdigest()
+    # The same failed release/startup condition is one incident across the
+    # retries of one episode. A resolved episode never swallows a new failure.
+    key = fault_key(revision, code, current_episode(root))
     event = {'p_source': 'local.' + component + '-runtime', 'p_event_key': key,
              'p_alertname': 'LocalScraperRuntimeFailure', 'p_status': 'firing',
              'p_severity': 'critical',
@@ -181,6 +211,45 @@ def queue_fault(root, code, revision='unknown', component='pokeratlas'):
     if not path.exists():
         atomic_write(path, json_bytes(event))
     return path
+
+
+def resolve_faults(root):
+    """Queue the resolved twin of every open fault and start a new episode.
+
+    The twin's key is the fault's key plus ':resolved' and its payload names
+    the fault it resolves, which is how the operational inbox and the
+    reliability controller pair a resolve with its firing row.
+    """
+    outbox = root / 'outbox'
+    if not outbox.is_dir():
+        return 0
+    queued = 0
+    for path in sorted(outbox.glob('*.json')):
+        if path.name.endswith('.resolved.json'):
+            continue
+        event = read_json(path, 'outbox_unreadable')
+        if (not isinstance(event, dict) or event.get('p_status') != 'firing'
+                or not isinstance(event.get('p_event_key'), str)):
+            raise RuntimeFault('outbox_invalid')
+        twin = outbox / (path.name[:-len('.json')] + '.resolved.json')
+        if twin.exists():
+            continue
+        fault = event.get('p_payload') if isinstance(event.get('p_payload'), dict) else {}
+        resolved = {
+            'p_source': event.get('p_source'), 'p_event_key': event['p_event_key'] + ':resolved',
+            'p_alertname': event.get('p_alertname'), 'p_status': 'resolved',
+            'p_severity': event.get('p_severity'),
+            'p_payload': addressed({
+                'resolves': event['p_event_key'],
+                'failure_code': fault.get('failure_code'),
+                'release_revision': fault.get('release_revision'),
+                'resolved_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                'evidence': 'collector healthy after restart'})}
+        atomic_write(twin, json_bytes(resolved))
+        queued += 1
+    if queued:
+        atomic_write(root / 'episode', (str(current_episode(root) + 1) + '\n').encode())
+    return queued
 
 
 def flush_outbox(root, opener=urllib.request.urlopen):
@@ -216,6 +285,29 @@ def flush_outbox(root, opener=urllib.request.urlopen):
     return len(pending)
 
 
+# A PRODUCTION RUNTIME NEVER LIVES IN SCRATCH (2026-11-17, incidents 10dabbbe
+# and the SSD1 agent-work loss). Between 22:45 and 23:35 Chicago on
+# 2026-11-16, 498 of the 501 folders the SSD1 agent-work tree links to were
+# deleted, and with them the series, tours and tournaments runtimes installed
+# at /Volumes/SmarterWork/agent-work/pnm-production-runtimes-20261009. That
+# tree is task scratch by owner policy: tasks delete their own scratch there,
+# and storage upkeep moves and prunes it. The collector could not even report
+# its own death (the runner was among the deleted files) and stayed down for
+# eleven hours. A production install therefore refuses a root, state or
+# Python path whose given or resolved spelling passes through a scratch tree.
+SCRATCH_TREES = ('agent-work', '.agent-trees')
+
+
+def refuse_scratch_location(*paths):
+    for path in paths:
+        if path is None:
+            continue
+        path = Path(path)
+        for spelling in (path.absolute(), path.resolve()):
+            if any(part in SCRATCH_TREES for part in spelling.parts):
+                raise RuntimeFault('production_runtime_in_scratch_agent_work')
+
+
 def verify_python(python):
     check = subprocess.run([str(python), '-c',
         'import sys, scrapling, dotenv, playwright, patchright; '
@@ -242,10 +334,21 @@ def install(repository, revision, root, state, inputs, python,
     for name, blob in blobs.items():
         compile(blob, name, 'exec')
     # Validate all inputs before publishing code or changing a live pointer.
+    # CATALOG INPUTS COME FROM THE RELEASE (2026-11-29). They are repository
+    # data (data/<name> at this revision), read but never written by the
+    # collectors. The state copy used to win whenever it existed and was only
+    # ever written when missing, so the first install froze it: on 2026-11-29
+    # the PokerAtlas runtime was still reading the 2026-09-13 all-venues.json,
+    # which carried operator contact fields that main had removed on 11-11.
+    # The revision's own copy now wins, then the --inputs copy, and a state
+    # copy only when neither exists (an input the repository no longer has).
     static = {}
     for name in input_names:
-        source = state / name if (state / name).exists() else inputs / name
-        data = source.read_bytes()
+        try:
+            data = git('show', revision + ':data/' + name)
+        except subprocess.CalledProcessError:
+            source = inputs / name if (inputs / name).exists() else state / name
+            data = source.read_bytes()
         if not isinstance(json.loads(data), (dict, list)) or not json.loads(data):
             raise RuntimeFault('catalog_input_empty')
         static[name] = data
@@ -258,7 +361,7 @@ def install(repository, revision, root, state, inputs, python,
         atomic_write(root / 'credential-store.json', json_bytes({'root': str(store)}))
     state.mkdir(parents=True, exist_ok=True)
     for name, blob in static.items():
-        if not (state / name).exists():
+        if not (state / name).exists() or (state / name).read_bytes() != blob:
             atomic_write(state / name, blob)
     releases = root / 'releases'
     releases.mkdir(exist_ok=True)
@@ -266,9 +369,12 @@ def install(repository, revision, root, state, inputs, python,
     if final.is_symlink():
         raise RuntimeFault('existing_release_is_symlink')
     # Preserve the venv entrypoint. Resolving its symlink would launch base
-    # Python without the installed scraper packages.
+    # Python without the installed scraper packages. Keep the state path as
+    # given too: when macOS mounts the SSD as "SmarterWork 1" behind a
+    # /Volumes/SmarterWork shim, the resolved spelling stops existing the day
+    # the volume mounts under its own name again.
     manifest = {'revision': revision,
-                'runtime': {'state_dir': str(state.resolve()), 'python': str(python.absolute())},
+                'runtime': {'state_dir': str(state.absolute()), 'python': str(python.absolute())},
                 'files': {
         name: hashlib.sha256(blob).hexdigest() for name, blob in blobs.items()}}
     if component != 'pokeratlas':
@@ -277,7 +383,7 @@ def install(repository, revision, root, state, inputs, python,
     try:
         for name, blob in blobs.items():
             atomic_write(staging / name, blob, 0o444)
-        os.symlink(str(state.resolve()), staging / 'data')
+        os.symlink(str(state.absolute()), staging / 'data')
         atomic_write(staging / 'manifest.json', json_bytes(manifest), 0o444)
         fsync_dir(staging)
         if final.exists():
@@ -305,11 +411,19 @@ def install(repository, revision, root, state, inputs, python,
     return manifest
 
 
-def supervise(argv, cwd, env, grace_seconds=10, log_maintenance=None):
-    """Own one process group, including a stop arriving during child startup."""
+def supervise(argv, cwd, env, grace_seconds=10, log_maintenance=None,
+              on_healthy=None, healthy_seconds=HEALTHY_SECONDS,
+              retry_seconds=RESOLVE_RETRY_SECONDS):
+    """Own one process group, including a stop arriving during child startup.
+
+    on_healthy runs once the child has stayed up for healthy_seconds, and again
+    every retry_seconds until it reports success.
+    """
     child = None
     termination = None
     log_failed = False
+    started = time.monotonic()
+    healthy_due = started + healthy_seconds
     def stop(signum, _frame):
         nonlocal termination
         if termination is None:
@@ -332,6 +446,16 @@ def supervise(argv, cwd, env, grace_seconds=10, log_maintenance=None):
                     raise RuntimeFault('runtime_log_unavailable')
                 return code, termination is not None
             except subprocess.TimeoutExpired:
+                if (on_healthy is not None and termination is None
+                        and time.monotonic() >= healthy_due):
+                    try:
+                        done = on_healthy()
+                    except Exception:
+                        done = False
+                    if done:
+                        on_healthy = None
+                    else:
+                        healthy_due = time.monotonic() + retry_seconds
                 if log_maintenance is not None and not log_failed:
                     try:
                         log_ok = log_maintenance()
@@ -439,13 +563,44 @@ def runtime_output(root, max_bytes=RUNTIME_LOG_MAX_BYTES,
             raise RuntimeFault('runtime_log_unavailable')
 
 
+def report(message):
+    """Write one runner diagnostic to file descriptor 2.
+
+    runtime_output() points descriptor 2 at runtime.log. ``print(...,
+    file=sys.stderr)`` only reaches it while sys.stderr is the real stream:
+    under pytest's capture (or any replaced sys.stderr) the fault code never
+    reached the log, so a runner failure could be invisible in it.
+    """
+    line = (str(message) + '\n').encode('utf-8', 'replace')
+    try:
+        sys.stderr.flush()
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        while line:
+            line = line[os.write(2, line):]
+    except OSError:
+        pass
+
+
 def run(root):
     try:
         with runtime_output(root) as output:
             return run_logged(root, output.maintain)
     except (OSError, RuntimeFault):
-        print('runtime_log_unavailable', file=sys.stderr, flush=True)
+        report('runtime_log_unavailable')
         return 1
+
+
+def deliver_resolution(root):
+    """Resolve open faults; report whether every twin has been delivered."""
+    resolve_faults(root)
+    try:
+        flush_outbox(root)
+    except RuntimeFault as error:
+        report(str(error))
+        return False
+    return True
 
 
 def run_logged(root, log_maintenance=None):
@@ -469,17 +624,19 @@ def run_logged(root, log_maintenance=None):
             try:
                 flush_outbox(root)
             except RuntimeFault as error:
-                print(str(error), file=sys.stderr, flush=True)
+                report(str(error))
             files, _ = COMPONENTS[component]
             argv = [config['python'], str(release / files[0])]
             if component == 'series':
                 argv.append('--daemon')
             code, terminating = supervise(
                 argv, release, env, log_maintenance=log_maintenance,
+                on_healthy=lambda: deliver_resolution(root),
             )
             if terminating:
                 return 0
             if component == 'tours' and code == 0:
+                deliver_resolution(root)
                 return 0
             raise RuntimeFault('daemon_exited_' + str(code))
         except (OSError, ValueError, TypeError, KeyError):
@@ -490,8 +647,8 @@ def run_logged(root, log_maintenance=None):
         try:
             flush_outbox(root)
         except RuntimeFault as error:
-            print(str(error), file=sys.stderr, flush=True)
-        print(code, file=sys.stderr, flush=True)
+            report(str(error))
+        report(code)
         return 1
 
 
@@ -511,8 +668,11 @@ def main():
         if args.action == 'install':
             if not all([args.repository, args.revision, args.state, args.inputs, args.python]):
                 parser.error('install requires repository, revision, state, inputs and python')
+            # Checked before anything is written, so a refused install leaves
+            # no directory, release or pointer behind.
+            refuse_scratch_location(args.root, args.state, args.python)
             result = install(args.repository, args.revision, args.root.resolve(),
-                             args.state.resolve(), args.inputs.resolve(), args.python,
+                             args.state.absolute(), args.inputs.resolve(), args.python,
                              args.component, args.credential_store)
             print(json.dumps({'installed_revision': result['revision'], 'files': len(result['files'])}))
         elif args.action == 'check':

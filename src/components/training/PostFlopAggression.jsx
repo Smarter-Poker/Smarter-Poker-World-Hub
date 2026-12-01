@@ -11,7 +11,7 @@ const AGGRESSION_SPOTS = [
     why: 'Dry boards favor the raiser. Few draws possible. Your range has all the overpairs and big kings.',
     sizing: '33% pot - small c-bet. You want to deny equity cheaply with your entire range.',
     mistake: 'Checking back too much. On K72r, you should be c-betting nearly everything.' },
-  { spot: 'OOP as PFR on Wet Flop', aggFreq: '35-45%', color: '#f59e0b', icon: '⌁',
+  { spot: 'OOP as PFR on Wet Flop', aggFreq: '35-45%', color: '#86daff', icon: '⌁',
     board: 'J♥T♥8♣',
     why: 'Connected wet boards hit both ranges. Being OOP makes aggression riskier - you face raises.',
     sizing: '50-66% pot - you need to charge draws. Small bets don\'t accomplish enough.',
@@ -21,7 +21,7 @@ const AGGRESSION_SPOTS = [
     why: 'When PFR checks, their range is capped. Stab with any piece of equity. Dead money is free.',
     sizing: '50% pot - standard delayed stab. Big enough to push out weak hands.',
     mistake: 'Checking back marginal hands. When they check to you, bet with 66+ and any draw.' },
-  { spot: 'Turn After Check-Calling Flop', aggFreq: '20-30%', color: '#8b5cf6', icon: '◆',
+  { spot: 'Turn After Check-Calling Flop', aggFreq: '20-30%', color: '#86daff', icon: '◆',
     board: 'A♠9♥4♣ → 2♦',
     why: 'After check-calling, your range is defined as medium strength. Lead selectively for balance.',
     sizing: '66-75% pot - probe bets should be meaningful. Small probes don\'t accomplish anything.',
@@ -39,7 +39,7 @@ export default function PostFlopAggression() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Postflop Aggression Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know When To Fire And When To Slow Down.</p>
@@ -56,7 +56,7 @@ export default function PostFlopAggression() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: spot.color }}>{spot.spot}</div>
           <div style={{ background: `${spot.color}20`, borderRadius: 8, padding: '4px 12px' }}>
@@ -66,7 +66,7 @@ export default function PostFlopAggression() {
 
         <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, marginBottom: 10, textAlign: 'center' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Board</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#e2e8f0', fontFamily: 'monospace' }}>{spot.board}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#e2e8f0', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{spot.board}</div>
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{spot.why}</p>

@@ -30,7 +30,7 @@ export default function RiverOverbetGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         River Overbet Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Overbetting The River = Maximum Pressure. Use Wisely.</p>
@@ -39,7 +39,7 @@ export default function RiverOverbetGuide() {
         {OVERBET_SPOTS.map((s, i) => (
           <button key={i} onClick={() => setSpotIdx(i)}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: spotIdx === i ? 'linear-gradient(135deg, #ef4444, #f59e0b)' : 'rgba(255,255,255,0.06)',
+              background: spotIdx === i ? 'linear-gradient(135deg, #ef4444, #38bdf8)' : 'rgba(255,255,255,0.06)',
               color: spotIdx === i ? '#fff' : '#94a3b8' }}>
             {s.scenario.substring(0, 25)}...
           </button>
@@ -47,10 +47,10 @@ export default function RiverOverbetGuide() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 4, background: `${typeColor}15`, color: typeColor }}>{spot.type}</span>
-          <span style={{ fontSize: 16, fontWeight: 800, color: '#f59e0b' }}>{spot.sizing}</span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: '#86daff' }}>{spot.sizing}</span>
         </div>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 8 }}>{spot.scenario}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{spot.reason}</p>

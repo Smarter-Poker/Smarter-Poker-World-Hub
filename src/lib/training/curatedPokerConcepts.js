@@ -8,6 +8,7 @@
  * contains four meaningful alternatives.
  */
 
+import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 
 const FACTS = {
@@ -109,11 +110,27 @@ const FACTS = {
     inputs: 'Every relevant stack, remaining players, positions, blinds, antes, and payouts',
     principle: 'Risk premiums can make a profitable chip decision lose tournament prize equity',
   },
+  plo8_scoop: {
+    label: 'PLO8 Two-Way Scoop & Quartering Defense', street: 'flop',
+    definition: 'Evaluating both High and 8-or-better Low pot halves in 4-card Omaha Hi-Lo split pots',
+    sequence: 'Three low-eligible flop cards appear in PLO8 and players contest both the High and Low halves of the pot',
+    inputs: 'Nut-low counterfeiting risk, high redraws, two-hole-card requirement, and pot-limit geometry',
+    principle: 'Never commit stack equity with a bare dry nut-low without counterfeiting protection or high equity redraws',
+  },
+  fixed_limit_cap: {
+    label: 'Fixed-Limit Small/Big Bet & 4-Raise Cap Geometry', street: 'turn',
+    definition: 'Navigating Fixed-Limit betting transitions where the structured bet doubles from 1 Small Bet to 1 Big Bet on the Turn',
+    sequence: 'Flop action closes in small bets and Turn action opens at double increment with a 4-raise street cap',
+    inputs: 'Pot odds in big bets, 4-raise cap boundary, implied odds to the river, and showdown equity requirement',
+    principle: 'Protect equity on the Flop-to-Turn big-bet transition and recognize when pot odds mandate a river showdown call',
+  },
 };
 
 const ALIASES = {
   '3bet': 'vs3bet',
   river_bluff_catcher: 'river_bluff_catcher',
+  plo8_hilo: 'plo8_scoop',
+  fixed_limit: 'fixed_limit_cap',
 };
 
 const STREET_BOARD = {
@@ -156,34 +173,17 @@ const VARIANT_HERO_CARDS = {
     ['Qd', 'Qc', '7h', '7c', 'Ac', 'Kc'],
     ['8h', '6c', '5d', '3h', '2d', '9c'],
   ],
+  plo8: [
+    ['As', '2s', '3h', 'Kh'],
+    ['Ah', '2h', '4c', 'Kc'],
+    ['Ad', '2d', '5c', 'Jc'],
+    ['As', '3s', '4h', 'Qh'],
+    ['Ah', '2c', '3c', 'Td'],
+    ['Ac', '2d', '6c', 'Kd'],
+  ],
 };
 
-const VARIANT_ACTION_CHOICES = {
-  plo_preflop: [
-    'Fold',
-    'Call Pot-Sized Open',
-    'Raise 50% Pot',
-    'Raise Pot (100% Max)',
-  ],
-  plo_postflop: [
-    'Check / Fold',
-    'Call / Check Back',
-    'Bet 50% Pot',
-    'Bet Pot (100% Max)',
-  ],
-  nlh_preflop: [
-    'Fold',
-    'Call Open',
-    'Raise To 2.5 BB',
-    '3-Bet / Jam All-In',
-  ],
-  nlh_postflop: [
-    'Check / Fold',
-    'Call / Check Back',
-    'Bet 33% Pot',
-    'Bet 75% Pot / Overbet',
-  ],
-};
+
 
 function normalizedTopic(topic) {
   const key = String(topic || '').toLowerCase();
@@ -264,16 +264,18 @@ export function generateCuratedPokerConceptBatch({
 }) {
   const family = String(gameConfig?.pioGameType || 'unknown');
   const explicitVariant = String(gameConfig?.variant || '').trim().toLowerCase();
-  const hasExplicitVariant = ['nlh', 'plo4', 'plo5', 'plo6'].includes(explicitVariant);
+  const hasExplicitVariant = ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(explicitVariant);
   const effectiveVariant = hasExplicitVariant
     ? explicitVariant
     : family === 'plo_5card'
       ? 'plo5'
       : family === 'plo_6card'
         ? 'plo6'
-        : (family.includes('plo') || ['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)))
-          ? 'plo4'
-          : 'nlh';
+        : family === 'plo8' || family === 'plo_hilo'
+          ? 'plo8'
+          : (family.includes('plo') || ['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)))
+            ? 'plo4'
+            : 'nlh';
   const isPloVariant = effectiveVariant.startsWith('plo');
   const requestedStreet = String(targetStreet || '').toLowerCase();
   const forcedStreet = ['preflop', 'flop', 'turn', 'river'].includes(requestedStreet)
@@ -310,19 +312,29 @@ export function generateCuratedPokerConceptBatch({
     const heroPosition = effectivePositions[index % Math.max(effectivePositions.length, 1)] || (topic === 'bb_defense' ? 'BB' : 'BTN');
     const villainPosition = heroPosition === 'BB' ? 'BTN' : 'BB';
     const stackDepth = Number(stackDepths[index % Math.max(stackDepths.length, 1)] || gameConfig?.pioStackDepth || 100);
-    const pot = street === 'preflop' ? (['rfi', 'icm'].includes(topic) ? 1.5 : 4.5)
+    const gIdLower = String(gameId || '').toLowerCase();
+    const isPkoGame = gIdLower === 'mtt-005' || gIdLower === 'mtt-020' || family.includes('pko');
+    const isIcmGame = ['mtt-001', 'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-011', 'mtt-012', 'mtt-013', 'mtt-017', 'mtt-023'].includes(gIdLower)
+      || gIdLower.startsWith('sng-')
+      || family.includes('_icm');
+    const isTournamentConcept = isPkoGame
+      || isIcmGame
+      || gIdLower.startsWith('mtt-')
+      || gIdLower.startsWith('spins-')
+      || gIdLower === 'final-table-sim'
+      || gIdLower === 'tournament-prep'
+      || topic === 'icm'
+      || ['mtt', 'tournament', 'sng', 'spins'].includes(String(gameConfig?.format || '').toLowerCase());
+    const tournamentAnteBb = isTournamentConcept ? 1 : 0;
+    const basePot = street === 'preflop' ? (['rfi', 'icm'].includes(topic) ? 1.5 : 4.5)
       : street === 'flop' ? 6 : street === 'turn' ? 14 : 30;
+    const pot = Number((basePot + tournamentAnteBb).toFixed(1));
 
     const cardPresets = VARIANT_HERO_CARDS[effectiveVariant] || VARIANT_HERO_CARDS.nlh;
     const heroCards = isPloVariant || hasExplicitVariant
       ? cardPresets[index % cardPresets.length]
       : ['As', 'Kd'];
 
-    const gIdLower = String(gameId || '').toLowerCase();
-    const isPkoGame = gIdLower === 'mtt-005' || gIdLower === 'mtt-020' || family.includes('pko');
-    const isIcmGame = ['mtt-001', 'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-011', 'mtt-012', 'mtt-013', 'mtt-017', 'mtt-023'].includes(gIdLower)
-      || gIdLower.startsWith('sng-')
-      || family.includes('_icm');
     const isExploitGame = ['adv-003', 'adv-015', 'adv-016', 'cash-020'].includes(gIdLower);
 
     const pkoBountyBb = isPkoGame ? [5, 7.5, 10, 12.5, 15][index % 5] : null;
@@ -347,8 +359,12 @@ export function generateCuratedPokerConceptBatch({
       ? (street === 'preflop' ? 2.5 : Number((pot * 0.5).toFixed(1)))
       : 0;
 
+    const explicitStructure = String(gameConfig?.bettingStructure || '').trim().toLowerCase();
+    const isFixedLimit = explicitStructure === 'fixed_limit';
     const brainEval = evaluateTrainingSpotWithHorseBrain({
       variant: effectiveVariant,
+      bettingStructure: explicitStructure || undefined,
+      format: gameConfig?.format || undefined,
       street,
       heroCards,
       board: boardCards,
@@ -366,53 +382,58 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
-    const useActionChoices = isPloVariant || hasExplicitVariant;
-    const actionPool = isPloVariant
-      ? (street === 'preflop' ? VARIANT_ACTION_CHOICES.plo_preflop : VARIANT_ACTION_CHOICES.plo_postflop)
-      : (street === 'preflop' ? VARIANT_ACTION_CHOICES.nlh_preflop : VARIANT_ACTION_CHOICES.nlh_postflop);
-    const fallbackAnswer = useActionChoices
-      ? actionPool[(index + style) % actionPool.length]
-      : fact[field];
-    const fallbackChoices = useActionChoices
-      ? rotateOptions(actionPool, fallbackAnswer, index + level)
-      : rotateOptions([fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level);
-
-    const useBrainActionChoices = useActionChoices
-      && brainEval?.ok
-      && Array.isArray(brainEval.options)
-      && brainEval.options.length === 4;
+    // The horse brain plays hands; it does not know the solved answer to
+    // one. It used to supply the answer key here whenever a session named
+    // its variant, which is how a 20 BB button raise with AJo was marked
+    // wrong against an all-in (2026-11-29). A graded action decision needs a
+    // solver row or a computed chart. Without one, this bank asks the concept
+    // question, whose answer is a definition and is true.
+    const useBrainActionChoices = false;
+    const fallbackAnswer = fact[field];
+    const fallbackChoices = rotateOptions(
+      [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
+    );
     const finalOptions = useBrainActionChoices ? brainEval.options : fallbackChoices.options;
     const finalCorrectAnswer = useBrainActionChoices ? brainEval.correctAnswer : fallbackChoices.correctAnswer;
     const finalAnswerText = useBrainActionChoices ? brainEval.correctAnswerText : fallbackAnswer;
 
     const variantSuffix = hasExplicitVariant ? `_${effectiveVariant}` : '';
+    const structSuffix = isFixedLimit ? '_fl' : '';
     const posSuffix = Array.isArray(effectivePositions) && effectivePositions.length === 1
       ? `_${String(heroPosition).toLowerCase()}`
       : '';
-    const id = `curated_${gameId}${variantSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
+    const id = `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
     if (excludedIds.has(id)) continue;
-    const variantTitle = effectiveVariant === 'plo6'
-      ? '6-Card PLO (Pot-Limit)'
-      : effectiveVariant === 'plo5'
-        ? '5-Card PLO (Pot-Limit)'
-        : effectiveVariant === 'plo4'
-          ? '4-Card PLO (Pot-Limit)'
-          : "No-Limit Hold'em";
+    const variantTitle = isFixedLimit
+      ? `Fixed-Limit ${effectiveVariant.toUpperCase()} (1 BB / 2 BB Cap 4)`
+      : effectiveVariant === 'plo8'
+        ? 'PLO8 (Hi-Lo 8-or-Better)'
+        : effectiveVariant === 'plo6'
+          ? '6-Card PLO (Pot-Limit)'
+          : effectiveVariant === 'plo5'
+            ? '5-Card PLO (Pot-Limit)'
+            : effectiveVariant === 'plo4'
+              ? '4-Card PLO (Pot-Limit)'
+              : "No-Limit Hold'em";
+    const resolvedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(explicitStructure)
+      ? explicitStructure
+      : (isPloVariant ? 'pot_limit' : 'no_limit');
     questions.push({
       id,
       type: 'PIO',
       source: 'CURATED_SCENARIO',
       dataQuality: 'CURATED',
       evidenceDisclosure: 'Expert-authored poker concept; no solver-exact frequency or EV is claimed.',
-      question: useActionChoices
-        ? `[${variantTitle}] ${buildPrompt(fact, style, variant)}`
-        : buildPrompt(fact, style, variant),
+      question: useBrainActionChoices
+        ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
+        : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
       scenario: {
         isConceptQuestion: true,
+        isActionDrill: Boolean(useBrainActionChoices),
         street,
         variant: effectiveVariant,
         holeCardCount: heroCards.length,
-        bettingStructure: isPloVariant ? 'pot_limit' : 'no_limit',
+        bettingStructure: resolvedBettingStructure,
         board: boardCards.join(''),
         boardCards,
         action: fact.sequence,
@@ -424,6 +445,7 @@ export function generateCuratedPokerConceptBatch({
         villainStack: stackDepth,
         stackDepth,
         pot,
+        toCall: toCallBb,
         gameType: family,
         spotType: topic,
         ...(brainEval?.ok
@@ -467,8 +489,8 @@ export function generateCuratedPokerConceptBatch({
       correctAnswerText: finalAnswerText,
       explanation: useBrainActionChoices
         ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
-        : `${finalAnswerText}. ${fact.principle}. (${variantTitle} - ${isPloVariant ? 'Pot-Limit sizing rules apply; max bet/raise is 100% pot' : 'No-Limit sizing rules apply'}). This answer comes from the curated concept curriculum.`,
-      ...(brainEval?.structuredExplanation ? { structuredExplanation: brainEval.structuredExplanation } : {}),
+        : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
+      ...(useBrainActionChoices ? { structuredExplanation: brainEval.structuredExplanation } : {}),
       level,
     });
   }

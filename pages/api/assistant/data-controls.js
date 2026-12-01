@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { openDeletionChallenge, retentionDays, sealDeletionChallenge } from '../../../src/lib/personal-assistant/dataLifecycle.mjs';
+import { openDeletionChallenge, retentionDays, sanitizeExportHandRow, sealDeletionChallenge } from '../../../src/lib/personal-assistant/dataLifecycle.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 
@@ -10,6 +10,9 @@ const DELETE_CONFIRMATION = 'DELETE MY PERSONAL ASSISTANT DATA';
 const PAGE_SIZE = 1000;
 const MAX_EXPORT_ROWS_PER_SOURCE = 50_000;
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+  _supabase = client;
+}
 
 function db() {
   if (!_supabase) {
@@ -41,9 +44,11 @@ async function linkedRows(table, column, ids) {
   const rows = [];
   for (let index = 0; index < ids.length; index += 100) {
     const batch = ids.slice(index, index + 100);
-    const { data, error } = await db().from(table).select('*').in(column, batch);
-    if (error) throw error;
-    rows.push(...(data || []));
+    const batchRows = await readAll(
+      () => db().from(table).select('*').in(column, batch),
+      table,
+    );
+    rows.push(...batchRows);
   }
   return rows;
 }
@@ -55,20 +60,88 @@ async function clubArenaHands(userId) {
     readAll(() => db().from('hand_history').select('*')
       .contains('players', JSON.stringify([{ id: userId }])).order('created_at', { ascending: true }), 'Club Arena Hands'),
   ]);
-  return [...new Map([...modern, ...legacy].map(row => [String(row.id), row])).values()]
-    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  return [...new Map([...modern, ...legacy].map(row => [String(row.id), sanitizeExportHandRow(row, userId)])).values()]
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id || '').localeCompare(String(b.id || '')));
+}
+
+async function syncedHandHistoryRows(userId) {
+  const rows = await readAll(
+    () => db()
+      .from('training_tool_records')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('tool_id', 'synced-hand-history')
+      .order('id', { ascending: true }),
+    'Synced Hand History',
+  );
+  return rows.map((row) => {
+    const cleanRow = sanitizeExportHandRow(row, userId);
+    if (cleanRow && cleanRow.data && typeof cleanRow.data === 'object') {
+      return {
+        ...cleanRow,
+        data: sanitizeExportHandRow(cleanRow.data, userId),
+      };
+    }
+    return cleanRow;
+  });
+}
+
+async function purgeSyncedHandHistoryRecords(userId) {
+  const table = db().from('training_tool_records');
+  if (!table || typeof table.delete !== 'function') {
+    return { deleted: 0 };
+  }
+  const res = await table
+    .delete({ count: 'exact' })
+    .eq('user_id', userId)
+    .eq('tool_id', 'synced-hand-history');
+  if (res?.error) throw res.error;
+  const deleted = typeof res?.count === 'number'
+    ? res.count
+    : (Array.isArray(res?.data) ? res.data.length : 0);
+  return { deleted };
+}
+
+async function pruneSyncedHandHistoryRecords(userId, days) {
+  const retentionNum = Number(days);
+  if (!Number.isFinite(retentionNum) || retentionNum <= 0) {
+    return { deleted: 0, cutoffIso: null };
+  }
+  const cutoffIso = new Date(Date.now() - retentionNum * 86_400_000).toISOString();
+  const table = db().from('training_tool_records');
+  if (!table || typeof table.delete !== 'function') {
+    return { deleted: 0, cutoffIso };
+  }
+  let query = table
+    .delete({ count: 'exact' })
+    .eq('user_id', userId)
+    .eq('tool_id', 'synced-hand-history');
+  if (typeof query?.lt === 'function') {
+    query = query.lt('updated_at', cutoffIso);
+  } else if (typeof query?.lte === 'function') {
+    query = query.lte('updated_at', cutoffIso);
+  }
+  const res = await query;
+  if (res?.error) throw res.error;
+  const deleted = typeof res?.count === 'number'
+    ? res.count
+    : (Array.isArray(res?.data) ? res.data.length : 0);
+  return { deleted, cutoffIso };
 }
 
 async function buildExport(userId) {
   const [
-    leaks, decisions, reviews, auditJobs, drillSessions, drillAnswers, drillAttempts,
+    leaks, trainingLeaks, assistantStats, decisions, reviews, reviewOperations, auditJobs, drillSessions, drillAnswers, drillAttempts,
     goals, feedback, preferences, lifecycleReceipts, sandboxSessions, savedHands,
     sandboxAnalytics, sandboxQuizResults, coachResults, bookmarks, equityHistory,
-    templates, sharedScenarios, solutionBookmarks, sourceHands, privateHandFacts,
+    templates, sharedScenarios, solutionBookmarks, sourceHands, privateHandFacts, syncedHands,
   ] = await Promise.all([
     ownerRows('user_leaks', userId),
+    ownerRows('user_training_leaks', userId),
+    db().from('user_assistant_stats').select('*').eq('user_id', userId).maybeSingle(),
     ownerRows('hand_audit_decisions', userId),
     ownerRows('leak_review_state', userId),
+    ownerRows('leak_review_operations', userId),
     ownerRows('pa_leak_audit_jobs', userId),
     ownerRows('leak_drill_sessions', userId, '*', 'batch_id'),
     ownerRows('leak_drill_answers', userId),
@@ -89,15 +162,30 @@ async function buildExport(userId) {
     ownerRows('solution_bookmarks', userId),
     clubArenaHands(userId),
     ownerRows('ca_hand_facts', userId, '*', 'hand_id'),
+    syncedHandHistoryRows(userId),
   ]);
   if (preferences.error) throw preferences.error;
+  if (assistantStats.error) throw assistantStats.error;
   const [handExamples, sandboxResults] = await Promise.all([
     linkedRows('leak_hand_examples', 'leak_id', leaks.map(row => row.id)),
     linkedRows('sandbox_results', 'session_id', sandboxSessions.map(row => row.id)),
   ]);
   const data = {
     coaching: { goals, feedback, preferences: preferences.data || null },
-    analysis: { leaks, decisions, reviews, auditJobs, drillSessions, drillAnswers, drillAttempts, handExamples },
+    analysis: {
+      leaks,
+      trainingLeaks,
+      assistantStats: assistantStats.data || null,
+      decisions,
+      reviews,
+      reviewOperations,
+      auditJobs,
+      drillSessions,
+      drillAnswers,
+      drillAttempts,
+      handExamples,
+      syncedHands,
+    },
     sandbox: {
       sessions: sandboxSessions,
       results: sandboxResults,
@@ -112,6 +200,7 @@ async function buildExport(userId) {
       solutionBookmarks,
     },
     clubArena: { hands: sourceHands, privateHandFacts },
+    syncedHands,
     lifecycleReceipts,
   };
   const counts = Object.fromEntries(Object.entries(data).flatMap(([group, value]) => (
@@ -119,8 +208,12 @@ async function buildExport(userId) {
       ? [[group, value.length]]
       : Object.entries(value || {}).filter(([, rows]) => Array.isArray(rows)).map(([name, rows]) => [`${group}.${name}`, rows.length])
   )));
+  const serialized = JSON.stringify(data);
+  if (Buffer.byteLength(serialized, 'utf8') > 7_500_000) {
+    throw new RangeError('Personal Assistant Export Exceeds The 8 MB Response Limit. Contact Support For A Full Archive.');
+  }
   const generatedAt = new Date().toISOString();
-  const fingerprint = createHash('sha256').update(JSON.stringify(data)).digest('hex');
+  const fingerprint = createHash('sha256').update(serialized).digest('hex');
   const receipt = await db().from('pa_data_lifecycle_receipts').insert({
     user_id: userId,
     action: 'export',
@@ -139,40 +232,56 @@ async function buildExport(userId) {
   };
 }
 
-async function countOwnerRows(table, userId) {
-  const { count, error } = await db().from(table).select('id', { count: 'exact', head: true }).eq('user_id', userId);
+async function countOwnerRows(table, userId, pk = 'id') {
+  const { count, error } = await db().from(table).select(pk, { count: 'exact', head: true }).eq('user_id', userId);
   if (error) throw error;
   return count || 0;
 }
 
 async function summary(userId) {
   const [
-    leaks, decisions, reviews, goals, feedback, sandboxSessions, savedHands,
-    coachResults, bookmarks, equityHistory, templates, sharedScenarios,
-    solutionBookmarks, preference, receipts,
+    leaks, trainingLeaks, decisions, reviews, reviewOperations, auditJobs,
+    drillSessions, drillAnswers, drillAttempts, goals, feedback, sandboxSessions, savedHands,
+    sandboxAnalytics, sandboxQuizResults, coachResults, bookmarks, equityHistory, templates, sharedScenarios,
+    solutionBookmarks, assistantStats, syncedHands, preference, receipts,
   ] = await Promise.all([
     countOwnerRows('user_leaks', userId),
+    countOwnerRows('user_training_leaks', userId),
     countOwnerRows('hand_audit_decisions', userId),
     countOwnerRows('leak_review_state', userId),
+    countOwnerRows('leak_review_operations', userId),
+    countOwnerRows('pa_leak_audit_jobs', userId),
+    countOwnerRows('leak_drill_sessions', userId, 'batch_id'),
+    countOwnerRows('leak_drill_answers', userId),
+    countOwnerRows('leak_drill_attempts', userId),
     countOwnerRows('pa_coaching_goals', userId),
     countOwnerRows('pa_coach_feedback', userId),
     countOwnerRows('sandbox_sessions', userId),
     countOwnerRows('sandbox_saved_hands', userId),
+    countOwnerRows('sandbox_analytics', userId),
+    countOwnerRows('sandbox_quiz_results', userId),
     countOwnerRows('sandbox_coach_results', userId),
     countOwnerRows('sandbox_bookmarks', userId),
     countOwnerRows('sandbox_equity_history', userId),
     countOwnerRows('sandbox_templates', userId),
     db().from('sandbox_shared_scenarios').select('id', { count: 'exact', head: true }).eq('creator_id', userId),
     countOwnerRows('solution_bookmarks', userId),
+    countOwnerRows('user_assistant_stats', userId, 'user_id'),
+    db().from('training_tool_records').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('tool_id', 'synced-hand-history'),
     db().from('pa_coaching_preferences').select('retention_days, last_retention_run_at').eq('user_id', userId).maybeSingle(),
     db().from('pa_data_lifecycle_receipts').select('id, action, scope, item_counts, receipt_fingerprint, created_at')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
   ]);
-  if (sharedScenarios.error || preference.error || receipts.error) throw sharedScenarios.error || preference.error || receipts.error;
+  if (sharedScenarios.error || syncedHands.error || preference.error || receipts.error) {
+    throw sharedScenarios.error || syncedHands.error || preference.error || receipts.error;
+  }
   return {
     counts: {
-      leaks, decisions, reviews, goals, feedback, sandboxSessions, savedHands,
-      coachResults, bookmarks, equityHistory, templates,
+      leaks, trainingLeaks, decisions, reviews, reviewOperations, auditJobs,
+      drillSessions, drillAnswers, drillAttempts, assistantStats,
+      syncedHands: syncedHands.count || 0,
+      goals, feedback, sandboxSessions, savedHands,
+      sandboxAnalytics, sandboxQuizResults, coachResults, bookmarks, equityHistory, templates,
       sharedScenarios: sharedScenarios.count || 0,
       solutionBookmarks,
     },
@@ -185,7 +294,7 @@ async function summary(userId) {
 
 async function saveRetention(userId, value) {
   const days = retentionDays(value);
-  const current = await db().from('pa_coaching_preferences').select('saved_view, analysis_depth, panel_layout')
+  const current = await db().from('pa_coaching_preferences').select('saved_view, analysis_depth, panel_layout, last_retention_run_at')
     .eq('user_id', userId).maybeSingle();
   if (current.error) throw current.error;
   const { data, error } = await db().from('pa_coaching_preferences').upsert({
@@ -194,7 +303,7 @@ async function saveRetention(userId, value) {
     analysis_depth: current.data?.analysis_depth || 'guided',
     panel_layout: current.data?.panel_layout || {},
     retention_days: days,
-    last_retention_run_at: null,
+    last_retention_run_at: current.data?.last_retention_run_at ?? null,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' }).select('retention_days, last_retention_run_at').maybeSingle();
   if (error || !data) throw error || new Error('Retention Preference Could Not Be Saved.');
@@ -202,16 +311,22 @@ async function saveRetention(userId, value) {
 }
 
 export default async function handler(req, res) {
-  const limit = req.method === 'GET' ? (LIMITS.read || { max: 60, windowMs: 60_000 }) : LIMITS.write;
-  if (!applyRateLimit(req, res, limit)) return;
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST, DELETE');
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
-  res.setHeader('Cache-Control', 'private, no-store');
+  const limit = req.method === 'GET' ? (LIMITS.read || { max: 60, windowMs: 60_000 }) : LIMITS.write;
+  if (!applyRateLimit(req, res, limit)) return;
   try {
-    const { user, error } = await getServerUserWithFallback(req, db());
-    if (error || !user) return res.status(401).json({ success: false, error: 'Authentication Required' });
+    const { user, error, status: authStatus } = await getServerUserWithFallback(req, db());
+    if (error || !user) {
+      return res.status(authStatus === 503 ? 503 : 401).json({
+        success: false,
+        error: authStatus === 503 ? 'Session Verification Temporarily Unavailable' : 'Authentication Required',
+      });
+    }
 
     if (req.method === 'GET') return res.status(200).json({ success: true, ...(await summary(user.id)) });
 
@@ -224,23 +339,80 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && body.action === 'save_retention') {
       const preference = await saveRetention(user.id, body.retentionDays);
       const retention = await db().rpc('apply_personal_assistant_retention', { p_user_id: user.id });
-      if (retention.error) throw retention.error;
-      return res.status(200).json({ success: true, preference, retention: retention.data });
+      if (retention.error || !retention.data || retention.data.error || retention.data.success === false) {
+        throw retention.error || new Error('Retention Policy Could Not Be Applied.');
+      }
+      const syncedRetention = await pruneSyncedHandHistoryRecords(user.id, preference.retention_days ?? body.retentionDays);
+      const retentionData = {
+        ...retention.data,
+        counts: {
+          ...(retention.data.counts && typeof retention.data.counts === 'object' ? retention.data.counts : {}),
+          synced_hands: syncedRetention.deleted,
+          syncedHands: syncedRetention.deleted,
+        },
+        syncedHandsDeleted: syncedRetention.deleted,
+      };
+      return res.status(200).json({
+        success: true,
+        preference,
+        retention: retentionData,
+        syncedHandsDeleted: syncedRetention.deleted,
+      });
     }
     if (req.method === 'POST' && body.action === 'request_deletion') {
-      const scope = String(body.scope || '').toLowerCase();
-      const challenge = sealDeletionChallenge({ userId: user.id, scope });
-      return res.status(200).json({ success: true, scope, challenge, confirmation: DELETE_CONFIRMATION, expiresInSeconds: 600 });
+      const rawScope = String(body.scope || '').toLowerCase();
+      const challengeScope = rawScope === 'audits' ? 'analysis' : rawScope;
+      const challenge = sealDeletionChallenge({ userId: user.id, scope: challengeScope });
+      return res.status(200).json({ success: true, scope: rawScope, challenge, confirmation: DELETE_CONFIRMATION, expiresInSeconds: 600 });
     }
     if (req.method === 'DELETE') {
-      const scope = String(body.scope || '').toLowerCase();
+      const rawScope = String(body.scope || '').toLowerCase();
+      const rpcScope = rawScope === 'audits' ? 'analysis' : rawScope;
       if (body.confirmation !== DELETE_CONFIRMATION) {
         return res.status(400).json({ success: false, error: 'Deletion Confirmation Does Not Match.' });
       }
-      openDeletionChallenge(body.challenge, { userId: user.id, scope });
-      const result = await db().rpc('purge_personal_assistant_data', { p_user_id: user.id, p_scope: scope });
-      if (result.error) throw result.error;
-      return res.status(200).json({ success: true, scope, receipt: result.data, sourceHandsDeleted: false });
+      try {
+        openDeletionChallenge(body.challenge, { userId: user.id, scope: rawScope });
+      } catch (challengeError) {
+        if (rawScope === 'audits') {
+          openDeletionChallenge(body.challenge, { userId: user.id, scope: rpcScope });
+        } else {
+          throw challengeError;
+        }
+      }
+      const result = await db().rpc('purge_personal_assistant_data', { p_user_id: user.id, p_scope: rpcScope });
+      if (
+        result.error
+        || !result.data
+        || result.data.error
+        || result.data.success === false
+        || (!result.data.receipt_id && !result.data.receipt_fingerprint && !result.data.fingerprint)
+      ) {
+        throw result.error || new Error('Personal Assistant Data Purge Could Not Be Verified.');
+      }
+      let syncedHandsDeleted = 0;
+      if (['all', 'analysis', 'audits'].includes(rawScope)) {
+        const purgedSynced = await purgeSyncedHandHistoryRecords(user.id);
+        syncedHandsDeleted = purgedSynced.deleted;
+      }
+      const receiptData = {
+        ...result.data,
+        counts: {
+          ...(result.data.counts && typeof result.data.counts === 'object' ? result.data.counts : {}),
+          ...(['all', 'analysis', 'audits'].includes(rawScope)
+            ? { synced_hands: syncedHandsDeleted, syncedHands: syncedHandsDeleted }
+            : {}),
+        },
+        syncedHandsDeleted,
+      };
+      return res.status(200).json({
+        success: true,
+        scope: rawScope,
+        receipt: receiptData,
+        deletedCounts: receiptData.counts,
+        syncedHandsDeleted,
+        sourceHandsDeleted: false,
+      });
     }
     return res.status(400).json({ success: false, error: 'Unsupported Data Control Action.' });
   } catch (error) {

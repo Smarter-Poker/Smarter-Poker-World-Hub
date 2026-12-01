@@ -22,6 +22,7 @@
 import React, { useState, useMemo, useCallback, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { detectLeaks } from '../../engines/LeakDetector';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●● Time Range Selector ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
@@ -134,7 +135,7 @@ const PositionHeatmap = memo(({ sessions, positionAccuracy }) => {
         <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
             {posData.map(p => {
                 const acc = p.accuracy;
-                const color = acc >= 0.75 ? '#22c55e' : acc >= 0.6 ? '#f59e0b' : acc >= 0.4 ? '#fb923c' : '#ef4444';
+                const color = acc >= 0.75 ? '#22c55e' : acc >= 0.6 ? '#86daff' : acc >= 0.4 ? '#86daff' : '#ef4444';
                 return (
                     <div key={p.position} style={{
                         flex: 1, maxWidth: 65,
@@ -145,11 +146,11 @@ const PositionHeatmap = memo(({ sessions, positionAccuracy }) => {
                         <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', marginBottom: 2 }}>
                             {p.position}
                         </div>
-                        <div style={{ fontSize: 16, fontWeight: 700, color, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, color, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {(acc * 100).toFixed(0)}%
                         </div>
                         <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                            {p.total} Hands
+                            {countLabel(p.total, 'Hand')}
                         </div>
                     </div>
                 );
@@ -164,8 +165,8 @@ const SpotTypeBreakdown = memo(({ sessions, spotAccuracy }) => {
     const spotData = useMemo(() => {
         const spots = {
             cbet: { label: 'C-Bet', correct: 0, total: 0, color: '#3b82f6' },
-            checkraise: { label: 'Check-Raise', correct: 0, total: 0, color: '#a855f7' },
-            facing_bet: { label: 'Facing Bet', correct: 0, total: 0, color: '#f59e0b' },
+            checkraise: { label: 'Check-Raise', correct: 0, total: 0, color: '#86daff' },
+            facing_bet: { label: 'Facing Bet', correct: 0, total: 0, color: '#86daff' },
             turn_barrel: { label: 'Turn Barrel', correct: 0, total: 0, color: '#22d3ee' },
             river_vbet: { label: 'River Value', correct: 0, total: 0, color: '#ef4444' },
         };
@@ -204,7 +205,7 @@ const SpotTypeBreakdown = memo(({ sessions, spotAccuracy }) => {
                     <div key={spot.label} style={{ marginBottom: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
                             <span style={{ fontSize: 12, fontWeight: 600, color: spot.color }}>{spot.label}</span>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                                 {(acc * 100).toFixed(0)}%
                             </span>
                         </div>
@@ -313,23 +314,23 @@ const MilestoneBadges = memo(({ sessions }) => {
 
         // Session count milestones
         if (totalSessions >= 1) earned.push({ icon: '◆', label: 'First Session', color: '#3b82f6' });
-        if (totalSessions >= 10) earned.push({ icon: '▲', label: '10 Sessions', color: '#f59e0b' });
-        if (totalSessions >= 25) earned.push({ icon: '◆', label: '25 Sessions', color: '#a855f7' });
+        if (totalSessions >= 10) earned.push({ icon: '▲', label: '10 Sessions', color: '#86daff' });
+        if (totalSessions >= 25) earned.push({ icon: '◆', label: '25 Sessions', color: '#86daff' });
         if (totalSessions >= 50) earned.push({ icon: '★', label: '50 Sessions', color: '#22d3ee' });
 
         // Score milestones
         if (bestScore !== null && bestScore >= 70) earned.push({ icon: '★', label: 'Score 70+', color: '#22c55e' });
-        if (bestScore !== null && bestScore >= 80) earned.push({ icon: '★', label: 'Score 80+', color: '#f59e0b' });
+        if (bestScore !== null && bestScore >= 80) earned.push({ icon: '★', label: 'Score 80+', color: '#86daff' });
         if (bestScore !== null && bestScore >= 90) earned.push({ icon: '▲', label: 'Score 90+', color: '#ef4444' });
 
         // Hand count milestones
         if (totalHands >= 100) earned.push({ icon: '◇', label: '100 Hands', color: '#818cf8' });
         if (totalHands >= 500) earned.push({ icon: '●', label: '500 Hands', color: '#22c55e' });
-        if (totalHands >= 1000) earned.push({ icon: '★', label: '1K Hands', color: '#f59e0b' });
+        if (totalHands >= 1000) earned.push({ icon: '★', label: '1K Hands', color: '#86daff' });
 
         // Average score milestones
         if (avgScore !== null && avgScore >= 65 && verifiedScores.length >= 5) earned.push({ icon: '▲', label: 'Consistent B+', color: '#3b82f6' });
-        if (avgScore !== null && avgScore >= 75 && verifiedScores.length >= 10) earned.push({ icon: '★', label: 'Master Student', color: '#a855f7' });
+        if (avgScore !== null && avgScore >= 75 && verifiedScores.length >= 10) earned.push({ icon: '★', label: 'Master Student', color: '#86daff' });
 
         return earned;
     }, [sessions]);
@@ -346,7 +347,7 @@ const MilestoneBadges = memo(({ sessions }) => {
                     transition={{ delay: i * 0.05 }}
                     style={{
                         display: 'flex', alignItems: 'center', gap: 3,
-                        padding: '3px 8px', borderRadius: 12,
+                        padding: '3px 8px', borderRadius: 0,
                         background: `${m.color}10`,
                         border: `1px solid ${m.color}22`,
                     }}
@@ -421,7 +422,7 @@ const RecentSessionsList = memo(({ sessions }) => {
             {recent.map((s, i) => {
                 const hasVerifiedScore = Number.isFinite(s.gtoScore);
                 const score = hasVerifiedScore ? Math.round(s.gtoScore) : null;
-                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#22c55e' : score >= 0 ? '#f59e0b' : '#ef4444';
+                const scoreColor = score === null ? '#64748b' : score >= 50 ? '#22c55e' : score >= 0 ? '#38bdf8' : '#ef4444';
                 const accRaw = s.accuracy;
                 const acc = accRaw === null || accRaw === undefined
                     ? null
@@ -438,7 +439,7 @@ const RecentSessionsList = memo(({ sessions }) => {
                         <span style={{ flex: 1, fontSize: 12, color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'normal' }}>
                             {s.gameName || s.gameId || 'Training'}
                         </span>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: scoreColor, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace", width: 38, textAlign: 'right' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: scoreColor, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)", width: 38, textAlign: 'right' }}>
                             {score === null ? '-' : score > 0 ? `+${score}` : score}
                         </span>
                         <span style={{ fontSize: 12, color: '#e2e8f0', width: 34, textAlign: 'right' }}>
@@ -532,7 +533,7 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -577,8 +578,8 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Avg Score</div>
                         <div style={{
                             fontSize: 18, fontWeight: 700,
-                            color: metrics.avgScore === null ? '#64748b' : metrics.avgScore >= 70 ? '#22c55e' : metrics.avgScore >= 55 ? '#f59e0b' : '#ef4444',
-                            fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                            color: metrics.avgScore === null ? '#64748b' : metrics.avgScore >= 70 ? '#22c55e' : metrics.avgScore >= 55 ? '#86daff' : '#ef4444',
+                            fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}>
                             {metrics.avgScore === null ? '-' : metrics.avgScore.toFixed(0)}
                         </div>
@@ -593,25 +594,25 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
                     </div>
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Best</div>
-                        <div style={{ fontSize: 18, fontWeight: 700, color: '#f59e0b', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: '#86daff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {metrics.bestScore ?? '-'}
                         </div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Sessions</div>
-                        <div style={{ fontSize: 18, fontWeight: 700, color: '#3b82f6', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: '#3b82f6', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {metrics.sessionCount}
                         </div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Hands</div>
-                        <div style={{ fontSize: 18, fontWeight: 700, color: '#818cf8', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: '#818cf8', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {metrics.totalHands}
                         </div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>EV Lost</div>
-                        <div style={{ fontSize: 18, fontWeight: 700, color: '#ef4444', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: '#ef4444', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                             {metrics.totalEV === null ? '-' : `-${metrics.totalEV.toFixed(0)}`}
                         </div>
                     </div>
@@ -659,7 +660,7 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
                 </DashSection>
 
                 {/* Spot Type Breakdown */}
-                <DashSection title="Spot Accuracy" icon="●" color="#a855f7">
+                <DashSection title="Spot Accuracy" icon="●" color="#86daff">
                     <SpotTypeBreakdown sessions={filteredSessions} spotAccuracy={analytics?.spotAccuracy} />
                 </DashSection>
 
@@ -676,13 +677,13 @@ export default function CrossSessionAnalytics({ sessionHistory = [], analytics =
                 {/* Leak Timeline -- needs per-hand moves; hidden for
                     API-shaped history where "no leaks" would be a lie */}
                 {hasMoveData && (
-                    <DashSection title="Leak Detection" icon="○" color="#f59e0b">
+                    <DashSection title="Leak Detection" icon="○" color="#86daff">
                         <LeakTimeline sessions={filteredSessions} />
                     </DashSection>
                 )}
 
                 {/* Milestones */}
-                <DashSection title="Milestones" icon="★" color="#f59e0b">
+                <DashSection title="Milestones" icon="★" color="#86daff">
                     <MilestoneBadges sessions={filteredSessions} />
                 </DashSection>
             </div>

@@ -81,9 +81,9 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   assert.doesNotMatch(src, /useDiscoveryGestureController|handleTouchStart|handlePullStart/, 'the gesture controller is gone');
   assert.doesNotMatch(src, /const renderContent = /, 'no active-tab switch');
   assert.doesNotMatch(src, /role="tabpanel"|role="tablist"/, 'the anchor row is not a tab bar');
-  assert.match(src, /\{stackedSections\.map\}\s*\{PRIMARY_SECTIONS\.filter\(\(tab\) => tab\.key !== 'map'\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the map renders first and every other section remains in document order');
+  assert.match(src, /orderedPrimarySections\(entrySlug\)\.map\(\(tab\) => \(\s*<React\.Fragment key=\{tab\.key\}>\{stackedSections\[tab\.key\]\}/, 'the requested route section renders first and every other section remains in document order');
   assert.match(src, /<details className="pnm-discovery-controls">\s*<summary>Search Filters And Sections<\/summary>/, 'native disclosure keeps navigation and filters reachable without consuming the default map viewport');
-  assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary map');
+  assert.ok(src.indexOf('className="pnm-ssr-directory"') > src.indexOf('className="pnm-layout"'), 'server-rendered featured venue links follow the primary sections');
   for (const key of ['venues', 'events', 'live', 'map', 'saved', 'more']) {
     assert.match(src, new RegExp(`id=\\{sectionId\\('${key}'\\)\\}`), `section ${key} is on the page`);
   }
@@ -92,7 +92,7 @@ test('the discovery page has no swipe navigation and no tab that hides content',
   }
   assert.match(src, /scrollToSurface\(/, 'a tab tap scrolls to its section');
   assert.match(src, /pushDiscoverySurface\(/, 'the URL still names the surface');
-  assert.match(src, /const landingSection = 'map';/, 'entry keeps the main map in view while route filters retain their state');
+  assert.match(src, /const landingSection = initialRouteSlug === 'map' \? 'map' : null;/, 'only /map auto-scrolls to anchor the map; all other routes land cleanly at scrollY = 0');
   assert.match(src, /const routeSection = sectionForSlug\(routeTab\);/, 'explicit subsequent section navigation still resolves its route');
   assert.match(src, /<LazyPanel/, 'heavy panels mount when scrolled near');
   const more = stripComments(read(`${COMPONENT_DIR}/MoreTabPanel.jsx`));
@@ -138,7 +138,7 @@ test('every overlay the pages open is a back-gesture sheet with a 44px close', (
     // and the 44px close is the console's own printed Close control.
     'src/components/poker-near-me/VenueReviews.jsx': [/useModalHistory\(!!isOpen, onClose\)/, /useScrimDismiss\(onClose\)/, /<PokerNearMeConsole[\s\S]*?titleId="pnm-venue-reviews-title"/, /className="pnm-console-dialog__close"/],
     'src/components/poker-near-me/VenueCard.js': [/useModalHistory\(checkinModal, closeCheckin\)/, /useScrimDismiss\(closeCheckin\)/, /<PokerNearMeConsole[\s\S]*?titleId="pnm-venue-checkin-title"/, /className="pnm-console-dialog__close"/],
-    'src/components/poker-near-me/ReportGameModal.jsx': [/useModalHistory\(!!isOpen, onClose\)/, /useScrimDismiss\(onClose\)/, /@media \(max-width: 600px\)/, /\.rgm-handle \{ display: block; width: 44px; height: 4px;/, /width: 44, height: 44, minWidth: 44, minHeight: 44/],
+    'src/components/poker-near-me/ReportGameModal.jsx': [/useModalHistory\(!!isOpen, onClose\)/, /useScrimDismiss\(onClose\)/, /@media \(max-width: 600px\)/, /\.rgm-handle \{ display: block; width: 44px; height: 4px;/, /aria-label="Close report game dialog"[\s\S]*?minWidth: 44, minHeight: 44[\s\S]*?<span>Close<\/span>/],
     'src/components/poker-near-me/SocialLayer.jsx': [/useModalHistory\(!!inviteModal, closeInvite\)/, /useScrimDismiss\(closeInvite\)/, /<PokerNearMePanelShell[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/, /<PokerNearMeConsoleIcon name="close" \/>/],
     'src/components/poker-near-me/GlobalSearchOverlay.jsx': [/useModalHistory\(!!isOpen, onClose\)/, /safe-area-inset-top/],
   };
@@ -157,8 +157,13 @@ test('every overlay the pages open is a back-gesture sheet with a 44px close', (
     /useModalHistory\(showLoginPrompt, closeLoginPrompt\)/,
     /useModalHistory\(showEnablePopup, closeEnablePopup\)/,
     /useModalHistory\(showManualLocation, closeManualLocation\)/,
-    /paddingTop: 'calc\(env\(safe-area-inset-top, 0px\) \+ 12px\)'/,
+    // #SMARTERDESIGN (2026-11-27): the sheet's top bar is .pnm-sd-panel-bar,
+    // whose safe-area top padding lives in poker-near-me-smarterdesign.css.
+    /className="pnm-sd-panel-bar"/,
   ]) assert.match(lobby, pin, `lobby ${pin}`);
+  assert.match(read('src/styles/worlds/poker-near-me-smarterdesign.css'),
+    /\.pnm-sd-panel-bar \{[^}]*padding: calc\(env\(safe-area-inset-top, 0px\) \+ 10px\)/,
+    'the feature sheet bar clears the status bar');
   assert.doesNotMatch(lobby, /showVoiceSearch|voiceScrim|voiceDialogRef/, 'retired voice sheets must not retain history or focus handlers');
   assert.match(read(TAB_PAGE), /useModalHistory\(iframeModal\.isOpen, closeIframeModal\)/);
   const css = read('styles/poker-near-me.css');

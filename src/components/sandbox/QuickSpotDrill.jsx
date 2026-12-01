@@ -25,7 +25,8 @@ import { authedFetch } from '../../lib/authUtils';
 import { lockedDrillResult } from '../../lib/personal-assistant/lockedDrillResult';
 import { readPersistenceResponse } from '../../lib/personal-assistant/persistenceContract';
 import { gradeReview, migrateRecord, SCHEMA_VERSION as REVIEW_SCHEMA_VERSION } from '../../lib/sandbox/leakReview';
-import { T, F, S, R, btn, pill, numeric } from './paTokens';
+import { PA_ANALYSIS_DEFAULTS, resolveDrillTiming } from '../../lib/personal-assistant/assistantDefaults.mjs';
+import { T, F, S, R, btn, pill, numeric, SUITS, SUIT_COLORS } from './paTokens';
 import {
     BottomSheet, PAStyles, Skeleton, EmptyState, ErrorState,
     safeStorage, usePrefersReducedMotion,
@@ -35,6 +36,361 @@ const DEFAULT_OPTIONS = ['Fold', 'Call', 'Raise', 'Check'];
 const DISTRACTORS = ['Fold', 'Check', 'Call', 'Bet', 'Raise', 'All-In'];
 const DURATION = 15;
 const LEVEL_KEY = 'sandbox-drill-level';
+
+const SUIT_SYMBOL_TO_KEY = Object.freeze({
+    c: 'c', d: 'd', h: 'h', s: 's',
+    '♣': 'c', '♦': 'd', '♥': 'h', '♠': 's',
+});
+
+/**
+ * Pure desktop keyboard-shortcut resolver for an active drill spot.
+ * Guards strictly against modifier chords, form fields, repeat events,
+ * and inactive drill states (loading / finished / confirmQuit / submitting).
+ * Returns `{ type: 'pick', index }` for keys 1-4 while !revealed,
+ * `{ type: 'next' }` for Enter or Space while revealed, or null.
+ */
+export function resolveDrillShortcutAction(event, {
+    active = false,
+    revealed = false,
+    isSubmitting = false,
+    optionCount = 0,
+} = {}) {
+    if (!active || !event || event.repeat) return null;
+    if (event.metaKey || event.ctrlKey || event.altKey) return null;
+    const targetTag = String(event.target?.tagName || '').toUpperCase();
+    if (
+        targetTag === 'INPUT'
+        || targetTag === 'TEXTAREA'
+        || targetTag === 'SELECT'
+        || event.target?.isContentEditable
+    ) {
+        return null;
+    }
+    const key = event.key;
+    if (!revealed) {
+        if (isSubmitting) return null;
+        if (key === '1' || key === '2' || key === '3' || key === '4') {
+            const index = Number(key) - 1;
+            if (index >= 0 && index < optionCount) {
+                return { type: 'pick', index };
+            }
+        }
+        return null;
+    }
+    if (key === 'Enter' || key === ' ') {
+        return { type: 'next' };
+    }
+    return null;
+}
+
+const CARD_SUIT_ASSET_NAME = Object.freeze({
+    s: 'spades',
+    h: 'hearts',
+    d: 'diamonds',
+    c: 'clubs',
+});
+
+const CARD_RANK_ASSET_NAME = Object.freeze({
+    A: 'a', K: 'k', Q: 'q', J: 'j', T: '10',
+    '9': '9', '8': '8', '7': '7', '6': '6', '5': '5', '4': '4', '3': '3', '2': '2',
+});
+
+const CARD_SUIT_LABEL = Object.freeze({
+    s: 'Spades',
+    h: 'Hearts',
+    d: 'Diamonds',
+    c: 'Clubs',
+});
+
+const FOUR_COLOR_CARD_INK = Object.freeze({
+    s: '#111827',
+    h: '#dc2626',
+    d: '#2563eb',
+    c: '#15803d',
+});
+
+function buildCardDescriptor(rawRank, rawSuit) {
+    const upRank = String(rawRank || '').toUpperCase();
+    const canonicalRank = upRank === '10' ? 'T' : upRank;
+    if (!CARD_RANK_ASSET_NAME[canonicalRank]) return null;
+    const displayRank = canonicalRank === 'T' ? '10' : canonicalRank;
+    const suitKey = SUIT_SYMBOL_TO_KEY[String(rawSuit || '').toLowerCase()] || SUIT_SYMBOL_TO_KEY[rawSuit];
+    if (!suitKey) return null;
+    return {
+        rank: displayRank,
+        canonicalRank,
+        suitKey,
+        suit: SUITS[suitKey] || '?',
+        color: SUIT_COLORS[suitKey] || '#F1F5FC',
+        code: `${canonicalRank}${suitKey}`,
+    };
+}
+
+/**
+ * Parse a concrete 2-card combo (e.g., "As Kd", "AhKh", "10s 10d", "A♠ K♦")
+ * into two 4-color card descriptors. Returns null for range notation ("AKs", "QQ", "T9o")
+ * or invalid/duplicate cards so callers that distinguish concrete combos remain intact.
+ */
+export function parseDrillHeroHandCards(rawHand) {
+    if (!rawHand || typeof rawHand !== 'string') return null;
+    const trimmed = rawHand.trim();
+    const match = trimmed.match(/^(10|[2-9TJQKA])([cdhs♣♦♥♠])\s*[,/\s-]*\s*(10|[2-9TJQKA])([cdhs♣♦♥♠])$/i);
+    if (!match) return null;
+    const c1 = buildCardDescriptor(match[1], match[2]);
+    const c2 = buildCardDescriptor(match[3], match[4]);
+    if (!c1 || !c2 || c1.code === c2.code) return null;
+    return [c1, c2];
+}
+
+/**
+ * Resolve any hero hand representation (concrete combo like "AhKd", range notation
+ * like "66", "AKs", "AKo", or an embedded hand inside scenario text like "You Hold AhKd")
+ * into concrete playing card descriptors so Quick Drill always renders real cards.
+ */
+export function resolveDrillVisualCards(rawHand, scenarioText = '') {
+    const tryParseToken = (token) => {
+        if (!token || typeof token !== 'string') return null;
+        const trimmed = token.trim();
+        const concrete = parseDrillHeroHandCards(trimmed);
+        if (concrete) return concrete;
+        // Pocket pair (e.g., "66", "AA", "TT")
+        const pairMatch = trimmed.match(/^([2-9TJQKA])\1$/i);
+        if (pairMatch) {
+            const r = pairMatch[1].toUpperCase();
+            return [buildCardDescriptor(r, 's'), buildCardDescriptor(r, 'h')].filter(Boolean);
+        }
+        // Suited or offsuit two-rank notation (e.g., "AKs", "QJo", "T9s", "AK")
+        const rangeMatch = trimmed.match(/^([2-9TJQKA])([2-9TJQKA])([so])?$/i);
+        if (rangeMatch) {
+            const r1 = rangeMatch[1].toUpperCase();
+            const r2 = rangeMatch[2].toUpperCase();
+            if (r1 === r2) {
+                return [buildCardDescriptor(r1, 's'), buildCardDescriptor(r2, 'h')].filter(Boolean);
+            }
+            const suited = String(rangeMatch[3] || '').toLowerCase() === 's';
+            return [
+                buildCardDescriptor(r1, 's'),
+                buildCardDescriptor(r2, suited ? 's' : 'h'),
+            ].filter(Boolean);
+        }
+        return null;
+    };
+
+    const fromProp = tryParseToken(rawHand);
+    if (fromProp && fromProp.length === 2) return fromProp;
+
+    if (typeof scenarioText === 'string' && scenarioText.trim()) {
+        // Match explicit "You Hold AhKd", "Holding As Kd", "With AhKd", "With 66", "With AKs"
+        const explicitCombo = scenarioText.match(/\b(?:you\s+hold|holding|with|hand[:\s]+)\s*((?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠])\b/i);
+        if (explicitCombo) {
+            const parsed = parseDrillHeroHandCards(explicitCombo[1]);
+            if (parsed) return parsed;
+        }
+        const explicitRange = scenarioText.match(/\b(?:you\s+hold|holding|with)\s+([2-9TJQKA]{2}[so]?)\b/i);
+        if (explicitRange) {
+            const parsed = tryParseToken(explicitRange[1]);
+            if (parsed && parsed.length === 2) return parsed;
+        }
+    }
+    return null;
+}
+
+/**
+ * Extract concrete board cards from structured board prop or embedded text
+ * (e.g., "Board: Kh 7c 2d", "Flop Is Qs 8h 3d").
+ */
+export function resolveDrillBoardCards(rawBoard, scenarioText = '', excludeCodes = []) {
+    const excluded = new Set(excludeCodes);
+    const out = [];
+    const pushToken = (tok) => {
+        if (!tok || typeof tok !== 'string') return;
+        const m = tok.trim().match(/^(10|[2-9TJQKA])([cdhs♣♦♥♠])$/i);
+        if (!m) return;
+        const card = buildCardDescriptor(m[1], m[2]);
+        if (card && !excluded.has(card.code) && !out.some((c) => c.code === card.code)) {
+            out.push(card);
+        }
+    };
+
+    if (Array.isArray(rawBoard)) {
+        rawBoard.forEach(pushToken);
+    } else if (typeof rawBoard === 'string') {
+        const matches = rawBoard.match(/(?:10|[2-9TJQKA])[cdhs♣♦♥♠]/gi) || [];
+        matches.forEach(pushToken);
+    }
+
+    if (out.length === 0 && typeof scenarioText === 'string') {
+        const boardSection = scenarioText.match(/\b(?:board|flop|turn|river)(?:\s+is|\s+comes|\s+runs\s+out|\s*:)?\s+((?:(?:10|[2-9TJQKA])[cdhs♣♦♥♠][\s,/-]*){3,5})/i);
+        if (boardSection) {
+            const matches = boardSection[1].match(/(?:10|[2-9TJQKA])[cdhs♣♦♥♠]/gi) || [];
+            matches.forEach(pushToken);
+        }
+    }
+    return out.slice(0, 5);
+}
+
+/**
+ * Clean raw shorthand like "You Hold AhKd." from drill prose when crisp visual cards
+ * are already rendered right above the prompt.
+ */
+export function formatDrillScenarioText(scenarioText, hasVisualHeroCards) {
+    if (typeof scenarioText !== 'string') return '';
+    if (!hasVisualHeroCards) return scenarioText;
+    let cleaned = scenarioText
+        .replace(/\bYou\s+hold\s+(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*[.,]?\s*/gi, '')
+        .replace(/\bwith\s+(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\s*(?:10|[2-9TJQKA])[cdhs♣♦♥♠]\b/gi, 'With Your Hand')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    return cleaned || scenarioText;
+}
+
+function DrillPlayingCard({ card, size = 'md' }) {
+    const [fallbackTier, setFallbackTier] = useState(0);
+    useEffect(() => { setFallbackTier(0); }, [card?.code]);
+    if (!card) return null;
+
+    const dims = size === 'sm' ? { w: 35, h: 49, r: 4 } : { w: 45, h: 63, r: 6 };
+    const suitName = CARD_SUIT_ASSET_NAME[card.suitKey];
+    const rankName = CARD_RANK_ASSET_NAME[card.canonicalRank];
+    const showText = fallbackTier >= 2 || !suitName || !rankName;
+    const src = fallbackTier === 0
+        ? `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`
+        : `/cards/${suitName}_${rankName}.png`;
+
+    return (
+        <span
+            data-card={card.code}
+            data-drill-playing-card={card.code}
+            data-pa-verbatim="true"
+            aria-label={`${card.rank} Of ${CARD_SUIT_LABEL[card.suitKey] || 'Cards'}`}
+            style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: dims.w,
+                height: dims.h,
+                borderRadius: dims.r,
+                background: '#ffffff',
+                border: '1px solid rgba(15, 23, 42, 0.24)',
+                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.54), 0 1px 2px rgba(0, 0, 0, 0.42)',
+                overflow: 'hidden',
+                flexShrink: 0,
+                boxSizing: 'border-box',
+            }}
+        >
+            {showText ? (
+                <span style={{
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: FOUR_COLOR_CARD_INK[card.suitKey] || '#111827',
+                    fontWeight: 900,
+                    lineHeight: 1,
+                    fontFamily: "'Inter', Arial, sans-serif",
+                }}>
+                    <span style={{ fontSize: size === 'sm' ? 13 : 16 }}>{card.rank}</span>
+                    <span style={{ fontSize: size === 'sm' ? 12 : 14 }} aria-hidden="true">{card.suit}</span>
+                </span>
+            ) : (
+                <>
+                    <img
+                        src={src}
+                        alt={`${card.rank} Of ${CARD_SUIT_LABEL[card.suitKey] || 'Cards'}`}
+                        decoding="async"
+                        onError={() => setFallbackTier((prev) => prev + 1)}
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            background: '#ffffff',
+                            display: 'block',
+                            imageRendering: 'auto',
+                            WebkitBackfaceVisibility: 'hidden',
+                            transform: 'translateZ(0)',
+                        }}
+                    />
+                    <span className="pa-vh">{card.rank}{card.suit}</span>
+                </>
+            )}
+        </span>
+    );
+}
+
+function HeroHandBadge({ hand, scenarioText = '', board = null, size = 'md', testId = null }) {
+    const heroCards = resolveDrillVisualCards(hand, scenarioText);
+    const boardCards = resolveDrillBoardCards(board, scenarioText, heroCards ? heroCards.map((c) => c.code) : []);
+
+    if (heroCards && heroCards.length > 0) {
+        return (
+            <div
+                data-testid={testId || undefined}
+                data-hand-notation={parseDrillHeroHandCards(hand) ? 'combo' : 'visual'}
+                aria-label={hand ? `Your Hand ${hand}` : 'Your Hand'}
+                style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: size === 'sm' ? 8 : 14,
+                    padding: size === 'sm' ? '6px 8px' : '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(112, 168, 148, 0.34)',
+                    background: 'radial-gradient(ellipse at 50% 25%, rgba(20, 88, 62, 0.65) 0%, rgba(10, 44, 32, 0.85) 62%, rgba(5, 22, 17, 0.96) 100%)',
+                    boxShadow: 'inset 0 2px 10px rgba(0, 0, 0, 0.55)',
+                }}
+            >
+                <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                        Your Hand
+                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        {heroCards.map((card, idx) => (
+                            <DrillPlayingCard key={`${card.code}-${idx}`} card={card} size={size} />
+                        ))}
+                    </div>
+                </div>
+                {boardCards.length > 0 && (
+                    <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#b8dfcf', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.1 }}>
+                            Board
+                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            {boardCards.map((card, idx) => (
+                                <DrillPlayingCard key={`b-${card.code}-${idx}`} card={card} size={size} />
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (!hand) return null;
+    return (
+        <span
+            data-testid={testId || undefined}
+            data-hand-notation="range"
+            style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 32,
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: 'linear-gradient(165deg, #0D1E32 0%, #07111C 72%, #040B13 100%)',
+                border: '1px solid rgba(86, 216, 255, 0.45)',
+                borderTopColor: '#86daff',
+                fontSize: F.h3,
+                fontWeight: 800,
+                color: T.warn,
+                ...numeric,
+            }}
+        >
+            {hand}
+        </span>
+    );
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LOCAL REVIEW SCHEDULE (fallback store)
@@ -174,6 +530,9 @@ function shuffle(list) {
 function mapDrillRow(row) {
     if (!row) return null;
     const meta = (row.metadata && typeof row.metadata === 'object') ? row.metadata : {};
+    const scenario = (row.scenario && typeof row.scenario === 'object')
+        ? row.scenario
+        : ((meta.scenario && typeof meta.scenario === 'object') ? meta.scenario : {});
     const rawOptions = Array.isArray(row.options) && row.options.length
         ? row.options
         : (Array.isArray(meta.options) && meta.options.length ? meta.options : DEFAULT_OPTIONS);
@@ -181,10 +540,15 @@ function mapDrillRow(row) {
     return {
         id: row.id ?? null,
         scenario_text: row.scenario_text || row.context || row.question || meta.scenario_text || 'What is the GTO play here?',
-        hero_hand: row.hero_hand || meta.hero_hand || null,
-        hero_position: row.hero_position || meta.hero_position || null,
-        street: (row.street || meta.street || 'preflop'),
-        options: rawOptions.map(o => String(o).trim()).filter(Boolean),
+        hero_hand: row.hero_hand || meta.hero_hand || scenario.heroHand || null,
+        board: row.board || row.board_cards || meta.board || meta.board_cards || scenario.board || null,
+        hero_position: row.hero_position || meta.hero_position || scenario.heroPosition || null,
+        street: (row.street || meta.street || scenario.street || 'preflop'),
+        pot: row.pot ?? row.pot_size ?? meta.pot ?? meta.pot_size ?? scenario.potSize ?? null,
+        options: rawOptions
+            .map(o => (typeof o === 'object' && o !== null ? (o.text ?? o.label ?? o.id ?? '') : o))
+            .map(o => String(o).trim())
+            .filter(Boolean),
         correct_answer: row.correct_answer ?? meta.correct_answer ?? null,
         gto_explanation: row.gto_explanation || meta.gto_explanation || meta.explanation || row.explanation || null,
         answer_locked: row.answer_locked === true,
@@ -217,8 +581,16 @@ function ensureAnswerable(q) {
     return { ...q, options: shuffle(repaired.slice(0, 4)), correct_answer: correct };
 }
 
-export default function QuickSpotDrill({ onClose, onReviewComplete, customParams, reviewLeakId = null }) {
+export default function QuickSpotDrill({
+    onClose,
+    onReviewComplete,
+    customParams,
+    reviewLeakId = null,
+    practiceDifficulty = PA_ANALYSIS_DEFAULTS.practiceDifficulty,
+}) {
     const reduce = usePrefersReducedMotion();
+    const drillTiming = useMemo(() => resolveDrillTiming(practiceDifficulty), [practiceDifficulty]);
+    const spotDuration = drillTiming.durationSeconds || DURATION;
 
     const [questions, setQuestions] = useState([]);
     const [currentIdx, setCurrentIdx] = useState(0);
@@ -227,7 +599,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
     const [score, setScore] = useState({ correct: 0, total: 0 });
     const [misses, setMisses] = useState([]);
     const [streak, setStreak] = useState(0);
-    const [timer, setTimer] = useState(DURATION);
+    const [timer, setTimer] = useState(spotDuration);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(null);
     const [loadErrorPermanent, setLoadErrorPermanent] = useState(false);
@@ -243,51 +615,86 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
     const [drillToken, setDrillToken] = useState(null);
     const [practiceDisclosure, setPracticeDisclosure] = useState(null);
     const [answerError, setAnswerError] = useState(null);
+    const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
+    const [timerRestartNonce, setTimerRestartNonce] = useState(0);
 
-    const deadlineRef = useRef(DURATION * 1000);
-    const remainingRef = useRef(DURATION);
+    const deadlineRef = useRef(spotDuration * 1000);
+    const remainingRef = useRef(spotDuration);
     const pausedRef = useRef(false);
+    const confirmQuitRef = useRef(false);
+    const timerQuestionKeyRef = useRef(null);
     const currentIdxRef = useRef(0);
     const questionsRef = useRef([]);
     const abortRef = useRef(null);
+    const answerAbortRef = useRef(null);
+    const reviewAbortRef = useRef(null);
+    const runIdRef = useRef(0);
     const lastOutcomeRef = useRef(null);
     const answerLockedRef = useRef(false);
+    const nextButtonRef = useRef(null);
+
+    useEffect(() => {
+        if (!loading && !confirmQuit && !finished && revealed && questions.length > 0) {
+            try {
+                nextButtonRef.current?.focus?.();
+            } catch (_) {}
+        }
+    }, [loading, confirmQuit, finished, revealed, questions.length]);
 
     useEffect(() => { currentIdxRef.current = currentIdx; }, [currentIdx]);
     useEffect(() => { questionsRef.current = questions; }, [questions]);
-    useEffect(() => () => { try { abortRef.current?.abort(); } catch (e) { /* noop */ } }, []);
+    useEffect(() => { confirmQuitRef.current = confirmQuit; }, [confirmQuit]);
+    useEffect(() => () => {
+        runIdRef.current += 1;
+        try { abortRef.current?.abort(); } catch (e) { /* noop */ }
+        try { answerAbortRef.current?.abort(); } catch (e) { /* noop */ }
+        try { reviewAbortRef.current?.abort(); } catch (e) { /* noop */ }
+    }, []);
 
     const activeParams = ignoreFilters ? null : customParams;
 
     // ── load ──────────────────────────────────────────────────────────────
     const load = useCallback(async () => {
+        const myRunId = ++runIdRef.current;
+        try { answerAbortRef.current?.abort(); } catch (e) { /* noop */ }
+        setIsSubmittingAnswer(false);
+        setLevelChange(null);
         setLoading(true);
         setLoadError(null);
         setLoadErrorPermanent(false);
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         try {
             const savedLevel = parseInt(safeStorage.get(LEVEL_KEY, '1'), 10);
             const startLevel = Number.isFinite(savedLevel) && savedLevel > 0 ? savedLevel : 1;
             setLevel(startLevel);
 
-            let fetchUrl = '/api/training/hand-of-the-day';
-            if (activeParams) {
-                const reviewParams = reviewLeakId ? { ...activeParams, leak: reviewLeakId } : activeParams;
-                const query = new URLSearchParams(reviewParams).toString();
-                fetchUrl = `/api/sandbox/custom-drill?${query}`;
-            } else if (startLevel > 1) {
-                fetchUrl = `/api/training/hand-of-the-day?level=${startLevel}`;
+            const cleanedParams = {};
+            if (activeParams && typeof activeParams === 'object') {
+                for (const [k, v] of Object.entries(activeParams)) {
+                    if (v !== undefined && v !== null && String(v).trim() !== '') {
+                        cleanedParams[k] = String(v);
+                    }
+                }
             }
+            if (!cleanedParams.limit) cleanedParams.limit = '10';
+            if (!ignoreFilters && reviewLeakId && String(reviewLeakId).trim() !== '') {
+                cleanedParams.leak = String(reviewLeakId).trim();
+            }
+            const query = new URLSearchParams(cleanedParams).toString();
+            const fetchUrl = `/api/sandbox/custom-drill?${query}`;
 
             try { abortRef.current?.abort(); } catch (e) { /* noop */ }
-            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             abortRef.current = ctrl;
 
             const requestOptions = ctrl ? { signal: ctrl.signal } : {};
             const res = await authedFetch(fetchUrl, requestOptions);
             const json = await res.json().catch(() => null);
+            if (myRunId !== runIdRef.current) return;
             if (!res.ok || json?.success === false) {
                 const error = new Error(json?.error || `Drill request failed (${res.status})`);
                 error.reason = json?.reason;
+                error.status = res.status;
+                error.blocked = json?.blocked === true;
                 throw error;
             }
 
@@ -303,11 +710,16 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
             const cap = typeof json?.drillToken === 'string'
                 ? mapped.length
                 : Math.max(1, Math.min(Number(activeParams?.limit) || 10, 20));
+            timerQuestionKeyRef.current = null;
             setQuestions(shuffle(mapped).slice(0, cap));
             setDrillToken(typeof json?.drillToken === 'string' ? json.drillToken : null);
-            setPracticeDisclosure(json?.practiceOnly === true && typeof json?.evidenceDisclosure === 'string'
-                ? json.evidenceDisclosure
-                : null);
+            setPracticeDisclosure(
+                json?.practiceOnly === true && typeof json?.evidenceDisclosure === 'string'
+                    ? json.evidenceDisclosure
+                    : (!json?.drillToken
+                        ? 'Practice Mode Does Not Change Leak Mastery Or Unlock Rewards. A Verified Corrective Drill Requires A Signed Solver Batch.'
+                        : null),
+            );
             setCurrentIdx(0);
             setAnswer(null);
             setRevealed(false);
@@ -320,24 +732,37 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
             lastOutcomeRef.current = null;
             answerLockedRef.current = false;
         } catch (e) {
-            if (e?.name === 'AbortError') return;
+            if (e?.name === 'AbortError' || myRunId !== runIdRef.current) return;
             console.warn('[QuickSpotDrill] Load error:', e?.message || e);
-            setLoadError(['insufficient_verified_questions', 'no_practice_questions'].includes(e?.reason)
+            const isPermanentOrBlocked =
+                e?.blocked === true
+                || [401, 403, 422].includes(e?.status)
+                || ['insufficient_verified_questions', 'no_practice_questions'].includes(e?.reason);
+            setLoadError(isPermanentOrBlocked && e?.message
                 ? e.message
                 : 'Could not load drills. Check your connection and try again.');
-            setLoadErrorPermanent(['insufficient_verified_questions', 'no_practice_questions'].includes(e?.reason));
+            setLoadErrorPermanent(isPermanentOrBlocked);
             setQuestions([]);
+            setDrillToken(null);
             setPracticeDisclosure(null);
         } finally {
-            setLoading(false);
+            if (myRunId === runIdRef.current && (!ctrl || abortRef.current === ctrl)) {
+                setLoading(false);
+            }
         }
-    }, [activeParams, reviewLeakId]);
+    }, [activeParams, ignoreFilters, reviewLeakId]);
 
     useEffect(() => { load(); }, [load]);
 
     // ── persistence ───────────────────────────────────────────────────────
     const persistResult = useCallback(async (q, pick, isCorrect) => {
+        const sessionId = q?.session_id ?? q?.sessionId ?? null;
+        // /api/sandbox/coach-result requires a verified server sessionId (422 otherwise).
+        // Verified leak drills already persist their locked answers via /api/assistant/leaks/drill-answer,
+        // and practice-only drills must not spam guaranteed 422 requests.
+        if (!sessionId) return;
         const payload = {
+            sessionId,
             hand: q?.hero_hand || 'drill',
             position: q?.hero_position || null,
             street: (q?.street || 'preflop'),
@@ -374,16 +799,14 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
 
     // ── spaced-repetition outcome (review runs only) ──────────────────────
     /**
-     * Posts { leakId, outcome } and shows the resulting interval.
-     *
-     * The schedule is computed SERVER-SIDE and echoed back even when it could
-     * not be stored (table not migrated, demo leak, signed out) · in that case
-     * `persisted:false` comes back and we keep the record locally instead.
-     * If the request fails outright we grade locally so the drill still ends
-     * with a real, honest next-review date rather than a dead end.
+     * Posts { leakId, outcome, drillToken } when a server-verified drill token
+     * is present and shows the resulting interval. For practice-only drills
+     * (no drillToken), skips the guaranteed-400 server post and grades locally
+     * so the drill ends cleanly with an honest device-local next-review date.
      */
     const submitReview = useCallback(async (correct, total) => {
         if (!reviewLeakId || !(total > 0)) return;
+        const submitRunId = runIdRef.current;
         const priorAttempt = lastOutcomeRef.current;
         const reviewId = priorAttempt?.correct === correct && priorAttempt?.total === total && priorAttempt?.reviewId
             ? priorAttempt.reviewId
@@ -394,37 +817,46 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         let serverState = null;
         let persisted = false;
         let reached = false;
-        const reviewController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const hasVerifiedDrillToken = typeof drillToken === 'string' && drillToken.length > 0;
+        try { reviewAbortRef.current?.abort(); } catch (e) { /* noop */ }
+        const reviewController = hasVerifiedDrillToken && typeof AbortController !== 'undefined'
+            ? new AbortController()
+            : null;
+        reviewAbortRef.current = reviewController;
         const reviewDeadline = reviewController
             ? setTimeout(() => reviewController.abort(), 15000)
             : null;
 
-        try {
-            const outcome = { correct, total, reviewId };
-            const requestBody = { leakId: reviewLeakId, outcome };
-            if (typeof drillToken === 'string' && drillToken) requestBody.drillToken = drillToken;
-            const res = await authedFetch('/api/assistant/leaks/review', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody),
-                ...(reviewController ? { signal: reviewController.signal } : {}),
-            });
-            const ct = res.headers.get('content-type') || '';
-            if (ct.includes('application/json')) {
-                const json = await res.json().catch(() => null);
-                if (res.ok && json && json.success) {
-                    reached = true;
-                    serverState = json.state || json.record || null;
-                    persisted = json.persisted === true;
+        if (hasVerifiedDrillToken) {
+            try {
+                const outcome = { correct, total, reviewId };
+                const requestBody = { leakId: reviewLeakId, outcome, drillToken };
+                const res = await authedFetch('/api/assistant/leaks/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody),
+                    ...(reviewController ? { signal: reviewController.signal } : {}),
+                });
+                const ct = res.headers.get('content-type') || '';
+                if (ct.includes('application/json')) {
+                    const json = await res.json().catch(() => null);
+                    if (res.ok && json && json.success) {
+                        reached = true;
+                        serverState = json.state || json.record || null;
+                        persisted = json.persisted === true;
+                    }
                 }
+            } catch (e) {
+                console.warn('[QuickSpotDrill] review post failed:', e?.message || e);
+            } finally {
+                if (reviewDeadline) clearTimeout(reviewDeadline);
+                if (reviewAbortRef.current === reviewController) reviewAbortRef.current = null;
             }
-        } catch (e) {
-            console.warn('[QuickSpotDrill] review post failed:', e?.message || e);
-        } finally {
-            if (reviewDeadline) clearTimeout(reviewDeadline);
         }
 
-        if (drillToken && !reached) {
+        if (submitRunId !== runIdRef.current) return;
+
+        if (hasVerifiedDrillToken && !reached) {
             setReview({ status: 'error', intervalDays: null, persisted: false, verificationPending: true });
             return;
         }
@@ -515,32 +947,46 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
             const isCorrect = !timedOut && String(pick).toLowerCase() === String(question?.correct_answer || '').toLowerCase();
             return { ...question, isCorrect, selectedAnswer: timedOut ? null : pick, timedOut: timedOut === true };
         }
-        const response = await authedFetch('/api/assistant/leaks/drill-answer', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                leakId: reviewLeakId,
-                drillToken,
-                questionId: String(question.id),
-                selectedAnswer: timedOut ? null : String(pick),
-                timedOut: timedOut === true,
-            }),
-        });
-        const json = await response.json().catch(() => null);
-        if (!response.ok || !json?.success || !json?.result) throw new Error(json?.error || 'Answer could not be verified');
-        const result = json.result;
-        const updated = {
-            ...question,
-            correct_answer: result.correctAnswer,
-            gto_explanation: result.explanation,
-            answer_locked: false,
-            isCorrect: result.correct === true,
-            selectedAnswer: result.selectedAnswer,
-            timedOut: result.timedOut === true,
-        };
-        setQuestions(prev => prev.map((item, index) => index === currentIdxRef.current ? updated : item));
-        questionsRef.current = questionsRef.current.map((item, index) => index === currentIdxRef.current ? updated : item);
-        return updated;
+        const myRunId = runIdRef.current;
+        const targetIdx = currentIdxRef.current;
+        try { answerAbortRef.current?.abort(); } catch (e) { /* noop */ }
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        answerAbortRef.current = ctrl;
+        const deadline = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+        setIsSubmittingAnswer(true);
+        try {
+            const response = await authedFetch('/api/assistant/leaks/drill-answer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    leakId: reviewLeakId,
+                    drillToken,
+                    questionId: String(question.id),
+                    selectedAnswer: timedOut ? null : String(pick),
+                    timedOut: timedOut === true,
+                }),
+                ...(ctrl ? { signal: ctrl.signal } : {}),
+            });
+            const json = await response.json().catch(() => null);
+            if (myRunId !== runIdRef.current) return null;
+            if (!response.ok || !json?.success || !json?.result) throw new Error(json?.error || 'Answer could not be verified');
+            const result = json.result;
+            const updated = {
+                ...question,
+                correct_answer: result.correctAnswer,
+                gto_explanation: result.explanation,
+                answer_locked: false,
+                isCorrect: result.correct === true,
+                selectedAnswer: result.selectedAnswer,
+                timedOut: result.timedOut === true,
+            };
+            setQuestions(prev => prev.map((item, index) => index === targetIdx ? updated : item));
+            questionsRef.current = questionsRef.current.map((item, index) => index === targetIdx ? updated : item);
+            return updated;
+        } finally {
+            if (deadline) clearTimeout(deadline);
+            if (myRunId === runIdRef.current) setIsSubmittingAnswer(false);
+        }
     }, [drillToken, reviewLeakId]);
 
     // A retry may arrive through a different interaction than the answer that
@@ -557,11 +1003,11 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         setStreak(prev => (locked.correct ? prev + 1 : 0));
         if (!locked.correct) recordMiss(graded, locked.pick);
         setAnnouncement(locked.timedOut
-            ? `Time up. The solver prefers ${graded?.correct_answer || 'another line'}.`
+            ? `Time Expired · The Solver Prefers ${graded?.correct_answer || 'Another Line'}.`
             : locked.correct
-                ? 'Correct · this action is inside the solver range.'
-                : `Incorrect. You picked ${locked.pick}; the solver prefers ${graded?.correct_answer}.`);
-        try { navigator.vibrate?.(locked.correct ? 10 : 30); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+                ? 'Correct · This Action Is Inside The Solver Range.'
+                : `Incorrect · You Picked ${locked.pick}; The Solver Prefers ${graded?.correct_answer}.`);
+        try { navigator.vibrate?.(locked.correct ? 10 : 30); } catch (_) { /* vibrate unsupported or blocked */ }
         persistResult(graded, locked.timedOut ? 'timeout' : locked.pick, locked.correct);
     }, [persistResult, recordMiss]);
 
@@ -573,24 +1019,30 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         let graded;
         try {
             graded = await lockVerifiedAnswer(q, null, true);
+            if (!graded) return;
             setAnswerError(null);
         } catch (error) {
             answerLockedRef.current = false;
             pausedRef.current = false;
             setAnswerError(error?.message || 'Could not verify the timeout. Retrying the timer.');
+            setTimerRestartNonce((n) => n + 1);
             setAnnouncement('Timeout was not recorded. The timer has restarted.');
             return;
         }
         applyLockedResult(graded, null);
     }, [applyLockedResult, lockVerifiedAnswer]);
 
-    // ── countdown (wall-clock, pauses while hidden) ───────────────────────
+    // ── countdown (wall-clock, pauses while hidden or confirmQuit) ───────
     useEffect(() => {
         if (loading || revealed || finished || confirmQuit || questions.length === 0) return undefined;
-        deadlineRef.current = Date.now() + DURATION * 1000;
-        remainingRef.current = DURATION;
+        const qKey = `${runIdRef.current}:${currentIdx}:${questions.length}:${spotDuration}`;
+        if (timerQuestionKeyRef.current !== qKey || remainingRef.current <= 0) {
+            timerQuestionKeyRef.current = qKey;
+            remainingRef.current = spotDuration;
+            setTimer(spotDuration);
+        }
+        deadlineRef.current = Date.now() + remainingRef.current * 1000;
         pausedRef.current = false;
-        setTimer(DURATION);
 
         const id = setInterval(() => {
             if (pausedRef.current) return;
@@ -604,7 +1056,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         }, 250);
 
         return () => clearInterval(id);
-    }, [currentIdx, loading, revealed, finished, confirmQuit, questions.length, handleTimeout, answerError]);
+    }, [currentIdx, loading, revealed, finished, confirmQuit, questions.length, handleTimeout, answerError, spotDuration, timerRestartNonce]);
 
     // Backgrounding a phone for ten seconds must not auto-fail the question.
     useEffect(() => {
@@ -612,7 +1064,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         const onVisibility = () => {
             if (document.visibilityState === 'hidden') {
                 pausedRef.current = true;
-            } else {
+            } else if (!answerLockedRef.current && !confirmQuitRef.current) {
                 pausedRef.current = false;
                 deadlineRef.current = Date.now() + remainingRef.current * 1000;
             }
@@ -634,6 +1086,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
         let graded;
         try {
             graded = await lockVerifiedAnswer(question, option, false);
+            if (!graded) return;
             setAnswerError(null);
         } catch (error) {
             answerLockedRef.current = false;
@@ -682,7 +1135,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
             // Safari private mode throws on setItem · never inside a click path.
             safeStorage.set(LEVEL_KEY, newLevel);
             if (newLevel > level) {
-                try { navigator.vibrate?.([20, 20, 20]); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+                try { navigator.vibrate?.([20, 20, 20]); } catch (_) { /* vibrate unsupported or blocked */ }
                 celebrate();
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new CustomEvent('sandbox-drill-level-up', { detail: { level: newLevel } }));
@@ -726,39 +1179,92 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
 
     const optionRows = useMemo(() => (q?.options?.length ? q.options : DEFAULT_OPTIONS), [q]);
 
+    // Desktop keyboard shortcuts: 1-4 pick an action while !revealed; Enter / Space advances while revealed.
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const spotActive = !loading && !finished && !confirmQuit && !loadError && questions.length > 0;
+        if (!spotActive) return undefined;
+        const onKeyDown = (e) => {
+            const action = resolveDrillShortcutAction(e, {
+                active: spotActive,
+                revealed,
+                isSubmitting: isSubmittingAnswer,
+                optionCount: optionRows.length,
+            });
+            if (!action) return;
+            if (action.type === 'pick') {
+                const chosen = optionRows[action.index];
+                if (chosen) {
+                    e.preventDefault();
+                    handlePick(chosen);
+                }
+            } else if (action.type === 'next') {
+                e.preventDefault();
+                handleNext();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [loading, finished, confirmQuit, loadError, questions.length, revealed, isSubmittingAnswer, optionRows, handlePick, handleNext]);
+
     // ── render helpers ────────────────────────────────────────────────────
     const headerRight = (streak > 0 && !finished && !loading) ? (
-        <span style={{ ...pill('warn'), ...numeric }} aria-label={`${streak} in a row`}>
-            <Flame size={12} strokeWidth={2.5} /> {streak}
+        <span style={{ ...pill('warn'), ...numeric }} aria-label={`${streak} In A Row`}>
+            <Flame size={12} strokeWidth={2.5} aria-hidden="true" /> {streak}
         </span>
     ) : null;
 
-    let subtitle = 'Loading spots…';
-    if (loadError) subtitle = 'Could not load';
+    let subtitle = 'Loading Spots…';
+    if (loadError) subtitle = 'Could Not Load';
     else if (finished) subtitle = `Level ${level}`;
-    else if (questions.length > 0) subtitle = `Spot ${currentIdx + 1} of ${questions.length} · Level ${level}`;
-    else if (!loading) subtitle = 'No spots available';
+    else if (questions.length > 0) subtitle = `Spot ${currentIdx + 1} Of ${questions.length} · Level ${level}`;
+    else if (!loading) subtitle = 'No Spots Available';
+
+    const potDisplay = q?.pot != null && String(q.pot).trim() !== ''
+        ? (typeof q.pot === 'number' ? `${q.pot} BB` : String(q.pot))
+        : null;
+    const isAnsweredCorrect = revealed && answer && String(answer).toLowerCase() === String(q?.correct_answer || '').toLowerCase();
 
     return (
         <BottomSheet
             open
+            centered
             onClose={requestClose}
-            title="Quick drill"
-            titleIcon={<Zap size={18} strokeWidth={2} color={T.accent} />}
+            title="Quick Drill"
+            titleIcon={<Zap size={18} strokeWidth={2} color={T.accent} aria-hidden="true" />}
             subtitle={subtitle}
             headerRight={headerRight}
-            ariaLabel="Quick spot drill"
+            ariaLabel="Quick Spot Drill"
             dismissOnBackdrop={!reviewSaving && (!inProgress || answeredSoFar === 0)}
             hideClose={reviewSaving}
-            closeLabel="Close drill"
-            footer={!loading && !confirmQuit && questions.length > 0 && !finished && revealed ? (
-                <button type="button" className="pa-btn" onClick={handleNext} style={{ ...btn('primary', { block: true }) }}>
-                    {currentIdx + 1 >= questions.length ? 'See results' : 'Next spot'}
-                </button>
-            ) : null}
+            closeLabel="Close Drill"
         >
             <PAStyles />
-            <span className="pa-vh" role="status" aria-live="polite">{announcement}</span>
+            <style>{`
+                .pa-drill-keycap {
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 22px;
+                    height: 22px;
+                    padding: 0 5px;
+                    border-radius: 4px;
+                    border: 1px solid rgba(140, 161, 180, 0.34);
+                    background: rgba(5, 8, 12, 0.72);
+                    color: #9eb4c8;
+                    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                    font-size: 12px;
+                    font-weight: 700;
+                    line-height: 1;
+                    flex-shrink: 0;
+                }
+                @media (pointer: fine) {
+                    .pa-drill-keycap {
+                        display: inline-flex;
+                    }
+                }
+            `}</style>
+            <span className="pa-vh" role="status" aria-live="polite" data-testid="drill-outcome-announcement">{announcement}</span>
 
             {practiceDisclosure && !loading && !loadError && (
                 <div
@@ -781,8 +1287,9 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                 <div style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
                     <h4 style={{ fontSize: F.h3, fontWeight: 800, color: T.text, margin: 0 }}>Quit This Drill?</h4>
                     <p style={{ fontSize: F.bodySm, color: T.textMuted, margin: 0, lineHeight: 1.45 }}>
-                        You Have Answered {answeredSoFar} Of {questions.length} Spots. Answered Spots Are Already Saved,
-                        But The Rest Of This Run Will Be Discarded.
+                        {drillToken
+                            ? `You Have Answered ${answeredSoFar} Of ${questions.length} Spots. Verified Answers Are Already Locked, But The Rest Of This Run Will Be Discarded.`
+                            : `You Have Answered ${answeredSoFar} Of ${questions.length} Practice Spots. Practice Mode Progress Is Local To This Run And Will Be Discarded.`}
                     </p>
                     <div style={{ display: 'flex', gap: S.sm, flexWrap: 'wrap' }}>
                         <button
@@ -820,8 +1327,8 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                 />
             ) : questions.length === 0 ? (
                 <EmptyState
-                    icon={<AlertTriangle size={22} strokeWidth={2} />}
-                    title="No spots match yet"
+                    icon={<AlertTriangle size={22} strokeWidth={2} aria-hidden="true" />}
+                    title="No Spots Match Yet"
                     body={activeParams
                         ? 'Nothing in the question pool fits these filters. Try the unfiltered pool instead.'
                         : 'The drill pool is empty right now. Check back after the next content drop.'}
@@ -838,7 +1345,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                                 </button>
                             )}
                             <button type="button" className="pa-btn" onClick={load} style={btn('secondary')}>
-                                <RotateCcw size={18} strokeWidth={2} /> Retry
+                                <RotateCcw size={18} strokeWidth={2} aria-hidden="true" /> Retry
                             </button>
                         </div>
                     )}
@@ -895,9 +1402,11 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                                             <span style={{ fontSize: F.caption, color: T.success }}>
                                                 Result Verified Against The Server-Owned Solver Batch.
                                             </span>
-                                            <span style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
-                                                Corrective Mastery Is Recorded. The Leak Signal Stays Open Until Fresh Club Arena Hands Confirm The Fix.
-                                            </span>
+                                            {review.remediationMastered === true && (
+                                                <span style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
+                                                    Corrective Mastery Is Recorded. The Leak Signal Stays Open Until Fresh Club Arena Hands Confirm The Fix.
+                                                </span>
+                                            )}
                                         </>
                                     )}
                                     {review.verified === false && (
@@ -910,7 +1419,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
 
                             {review.status === 'skipped' && (
                                 <span style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
-                                    Filters Were Off For This Run, So It Has Not Changed This Leak&apos;S Review Schedule.
+                                    Filters Were Off For This Run, So It Has Not Changed The Review Schedule For This Leak.
                                 </span>
                             )}
 
@@ -920,7 +1429,9 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                                         Could Not Update Your Review Schedule
                                     </span>
                                     <span style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
-                                        Your Answers Were Still Saved. Try Again, Or Carry On · The Leak Stays In Your Queue.
+                                        {drillToken
+                                            ? 'Your Verified Answers Were Still Saved On The Server. Try Again, Or Carry On · The Leak Stays In Your Queue.'
+                                            : 'This Practice Run Was Not Saved. Try Again, Or Carry On · The Leak Stays In Your Queue.'}
                                     </span>
                                     <button
                                         type="button"
@@ -962,14 +1473,26 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                             <span style={numeric}>{target}% To Promote</span>
                         </div>
                         <div style={{ height: 8, borderRadius: R.pill, background: T.surface2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${ladderPct}%`, background: pctTone(accuracy) }} />
+                            <div
+                                className="pa-progress-fill"
+                                data-testid="drill-level-ladder-fill"
+                                style={{
+                                    height: '100%',
+                                    width: '100%',
+                                    borderRadius: R.pill,
+                                    background: pctTone(accuracy),
+                                    transform: `scaleX(${Math.max(0, Math.min(1, ladderPct / 100))})`,
+                                    transformOrigin: 'left center',
+                                    transition: reduce ? 'none' : 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease',
+                                }}
+                            />
                         </div>
                     </div>
 
                     {misses.length > 0 && (
                         <div>
                             <h4 style={{ fontSize: F.label, fontWeight: 700, color: T.textDim, textTransform: 'uppercase', letterSpacing: 0.6, margin: `0 0 ${S.sm}px` }}>
-                                Review Your {misses.length} miss{misses.length === 1 ? '' : 'es'}
+                                Review Your {misses.length} Miss{misses.length === 1 ? '' : 'es'}
                             </h4>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
                                 {misses.map((m, i) => (
@@ -981,11 +1504,11 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                                         }}
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: S.sm, flexWrap: 'wrap', marginBottom: S.xs }}>
-                                            {m.hand && <span style={{ fontSize: F.bodySm, fontWeight: 800, color: T.text, ...numeric }}>{m.hand}</span>}
+                                            {m.hand && <HeroHandBadge hand={m.hand} size="sm" />}
                                             {m.position && <span style={pill('accent')}>{m.position}</span>}
                                         </div>
                                         <div style={{ fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
-                                            You Picked <strong style={{ color: T.danger }}>{m.pick}</strong> · Solver plays{' '}
+                                            You Picked <strong style={{ color: T.danger }}>{m.pick}</strong> · Solver Plays{' '}
                                             <strong style={{ color: T.success }}>{m.correct}</strong>
                                         </div>
                                         {m.explanation && (
@@ -1007,7 +1530,7 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                             disabled={reviewLeakId && review?.status === 'saving'}
                             style={{ ...btn('secondary', { disabled: reviewLeakId && review?.status === 'saving' }), flex: '1 1 140px' }}
                         >
-                            <RotateCcw size={18} strokeWidth={2} /> Drill Again
+                            <RotateCcw size={18} strokeWidth={2} aria-hidden="true" /> Drill Again
                         </button>
                         <button
                             type="button"
@@ -1024,19 +1547,30 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                 /* ── question ─────────────────────────────────────────── */
                 <div style={{ display: 'flex', flexDirection: 'column', gap: S.md }}>
                     <div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.sm, marginBottom: S.xs }}>
+                            <span style={{ fontSize: F.caption, fontWeight: 700, color: T.textMuted, ...numeric }}>
+                                Spot {Math.min(currentIdx + 1, Math.max(1, questions.length))} Of {Math.max(1, questions.length)}
+                            </span>
+                            <span style={pill('neutral')}>{drillTiming.label}</span>
+                        </div>
                         <div style={{ height: 6, borderRadius: R.pill, background: T.surface2, overflow: 'hidden' }}>
                             <div
+                                className="pa-progress-fill"
+                                data-testid="drill-timer-fill"
                                 style={{
-                                    height: '100%', borderRadius: R.pill,
+                                    height: '100%',
+                                    width: '100%',
+                                    borderRadius: R.pill,
                                     background: timer <= 5 ? T.danger : T.accent,
-                                    width: `${(timer / DURATION) * 100}%`,
-                                    transition: reduce ? 'none' : 'width 0.25s linear, background 0.3s',
+                                    transform: `scaleX(${Math.min(1, Math.max(0, timer / spotDuration))})`,
+                                    transformOrigin: 'left center',
+                                    transition: reduce ? 'none' : 'transform 0.25s linear, background 0.3s ease',
                                 }}
                             />
                         </div>
                         <div
                             role="timer"
-                            aria-label={`${timer} seconds remaining`}
+                            aria-label={`${timer} Seconds Remaining`}
                             style={{
                                 textAlign: 'right', fontSize: F.caption, marginTop: S.xs, ...numeric,
                                 color: timer <= 5 ? T.danger : T.textDim,
@@ -1046,55 +1580,51 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                         </div>
                     </div>
 
-                    <p style={{ fontSize: F.bodySm, color: T.text, lineHeight: 1.45, margin: 0 }}>
-                        {q?.scenario_text}
-                    </p>
+                    {/* Spot Context: Cards, Pot, Question Prompt, and Selected Answer stay clearly visible above the thumb-zone bar */}
+                    <div
+                        data-testid="drill-spot-context"
+                        style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: S.sm,
+                            padding: S.md,
+                            background: '#081018',
+                            border: '1px solid rgba(140, 161, 180, 0.24)',
+                            borderRadius: R.sm,
+                        }}
+                    >
+                        {(q?.hero_hand || resolveDrillVisualCards(q?.hero_hand, q?.scenario_text)) && (
+                            <HeroHandBadge
+                                hand={q?.hero_hand}
+                                scenarioText={q?.scenario_text}
+                                board={q?.board}
+                                testId="drill-hero-cards"
+                            />
+                        )}
 
-                    {(q?.hero_hand || q?.hero_position) && (
-                        <div style={{ display: 'flex', gap: S.sm, alignItems: 'center', flexWrap: 'wrap' }}>
-                            {q?.hero_hand && (
-                                <span style={{ fontSize: F.h3, fontWeight: 800, color: T.warn, ...numeric }}>{q.hero_hand}</span>
-                            )}
-                            {q?.hero_position && <span style={pill('accent')}>{q.hero_position}</span>}
-                            {q?.street && <span style={pill('neutral')}>{String(q.street).replace(/_/g, ' ')}</span>}
-                        </div>
-                    )}
+                        {(q?.hero_position || q?.street || potDisplay || revealed || answer) && (
+                            <div style={{ display: 'flex', gap: S.sm, alignItems: 'center', flexWrap: 'wrap' }}>
+                                {q?.hero_position && <span style={pill('accent')}>{q.hero_position}</span>}
+                                {q?.street && <span style={pill('neutral')}>{String(q.street).replace(/_/g, ' ')}</span>}
+                                {potDisplay && (
+                                    <span data-testid="drill-pot-badge" style={{ ...pill('neutral'), ...numeric }}>
+                                        Pot: {potDisplay}
+                                    </span>
+                                )}
+                                {(revealed || answer) && (
+                                    <span
+                                        data-testid="drill-selected-answer"
+                                        style={pill(revealed ? (isAnsweredCorrect ? 'success' : 'danger') : 'accent')}
+                                    >
+                                        Selected: {answer || 'Time Expired'}
+                                    </span>
+                                )}
+                            </div>
+                        )}
 
-                    {/* Single column of thumb-zone answers */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: S.sm }}>
-                        {optionRows.map(opt => {
-                            const isCorrectOpt = String(opt).toLowerCase() === String(q?.correct_answer || '').toLowerCase();
-                            const isUserPick = opt === answer;
-                            let background = T.surface2;
-                            let borderColor = T.borderHi;
-                            let colour = T.text;
-
-                            if (revealed) {
-                                if (isCorrectOpt) { background = T.successSoft; borderColor = 'rgba(77,224,165,0.5)'; colour = T.success; }
-                                else if (isUserPick) { background = T.dangerSoft; borderColor = 'rgba(255,107,122,0.5)'; colour = T.danger; }
-                                else { colour = T.textDim; }
-                            }
-
-                            return (
-                                <button
-                                    key={opt}
-                                    type="button"
-                                    className="pa-btn"
-                                    onClick={() => handlePick(opt)}
-                                    disabled={revealed}
-                                    style={{
-                                        ...btn('secondary', { block: true }),
-                                        minHeight: 48, fontSize: F.body, justifyContent: 'space-between',
-                                        background, borderColor, color: colour,
-                                        ...(revealed ? { cursor: 'default', opacity: 1, pointerEvents: 'none' } : null),
-                                    }}
-                                >
-                                    <span>{opt}</span>
-                                    {revealed && isCorrectOpt && <Check size={18} strokeWidth={2.5} />}
-                                    {revealed && isUserPick && !isCorrectOpt && <X size={18} strokeWidth={2.5} />}
-                                </button>
-                            );
-                        })}
+                        <p data-testid="drill-question-prompt" style={{ fontSize: F.bodySm, color: T.text, lineHeight: 1.45, margin: 0 }}>
+                            {formatDrillScenarioText(q?.scenario_text, Boolean(resolveDrillVisualCards(q?.hero_hand, q?.scenario_text)))}
+                        </p>
                     </div>
 
                     {answerError && (
@@ -1108,11 +1638,18 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                     )}
 
                     {revealed && q?.gto_explanation && (
-                        <p style={{
-                            fontSize: F.caption, color: T.textMuted, lineHeight: 1.45, margin: 0,
-                            background: T.surface2, border: `1px solid ${T.border}`,
-                            borderRadius: R.sm, padding: S.md,
-                        }}>
+                        <p
+                            className="pa-feedback-reveal"
+                            data-testid="drill-gto-explanation"
+                            style={{
+                                fontSize: F.caption, color: T.textMuted, lineHeight: 1.45, margin: 0,
+                                background: T.surface2, border: `1px solid ${T.border}`,
+                                borderTopColor: T.borderHi,
+                                borderRadius: R.sm, padding: S.md,
+                                animation: reduce ? 'none' : undefined,
+                                transition: reduce ? 'none' : 'opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+                            }}
+                        >
                             {q.gto_explanation}
                         </p>
                     )}
@@ -1121,6 +1658,95 @@ export default function QuickSpotDrill({ onClose, onReviewComplete, customParams
                         <span style={{ color: T.success }}>{score.correct} Correct</span>
                         <span style={{ color: T.danger }}>{score.total - score.correct} Missed</span>
                         <span style={{ color: pctTone(accuracy) }}>{accuracy}%</span>
+                    </div>
+
+                    {/* Thumb-zone sticky bottom bar: 2-column responsive answer grid + docked Next Spot / See Results CTA */}
+                    <div
+                        data-testid="drill-thumb-zone"
+                        style={{
+                            position: 'sticky',
+                            bottom: 0,
+                            zIndex: 5,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: S.sm,
+                            paddingTop: S.sm,
+                            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+                            background: 'linear-gradient(180deg, rgba(5, 8, 12, 0.92) 0%, #05080c 22%, #081018 100%)',
+                            borderTop: '1px solid rgba(140, 161, 180, 0.24)',
+                        }}
+                    >
+                        <div
+                            data-testid="drill-answer-grid"
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                gap: S.sm,
+                            }}
+                        >
+                            {optionRows.map((opt, idx) => {
+                                const isCorrectOpt = String(opt).toLowerCase() === String(q?.correct_answer || '').toLowerCase();
+                                const isUserPick = opt === answer;
+                                let background = '#0d141c';
+                                let borderColor = 'rgba(140, 161, 180, 0.24)';
+                                let colour = T.text;
+
+                                if (revealed) {
+                                    if (isCorrectOpt) { background = T.successSoft; borderColor = 'rgba(77,224,165,0.5)'; colour = T.success; }
+                                    else if (isUserPick) { background = T.dangerSoft; borderColor = 'rgba(255,107,122,0.5)'; colour = T.danger; }
+                                    else { colour = T.textDim; }
+                                }
+
+                                return (
+                                    <button
+                                        key={`${opt}-${idx}`}
+                                        type="button"
+                                        className="pa-btn"
+                                        onClick={() => handlePick(opt)}
+                                        disabled={revealed || isSubmittingAnswer}
+                                        aria-busy={isSubmittingAnswer || undefined}
+                                        style={{
+                                            ...btn('secondary', { block: true }),
+                                            minHeight: 48,
+                                            padding: '6px 12px',
+                                            fontSize: F.bodySm,
+                                            justifyContent: 'space-between',
+                                            background,
+                                            borderColor,
+                                            color: colour,
+                                            ...(revealed ? { cursor: 'default', opacity: 1, pointerEvents: 'none' } : null),
+                                        }}
+                                    >
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                            {idx < 4 && (
+                                                <kbd
+                                                    className="pa-drill-keycap"
+                                                    aria-hidden="true"
+                                                    data-testid={`drill-keycap-${idx + 1}`}
+                                                >
+                                                    {idx + 1}
+                                                </kbd>
+                                            )}
+                                            <span>{opt}</span>
+                                        </span>
+                                        {revealed && isCorrectOpt && <Check size={18} strokeWidth={2.5} aria-hidden="true" />}
+                                        {revealed && isUserPick && !isCorrectOpt && <X size={18} strokeWidth={2.5} aria-hidden="true" />}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {revealed && (
+                            <button
+                                ref={nextButtonRef}
+                                type="button"
+                                className="pa-btn"
+                                onClick={handleNext}
+                                style={{ ...btn('primary', { block: true }), minHeight: 48 }}
+                            >
+                                {currentIdx + 1 >= questions.length ? 'See Results' : 'Next Spot'}
+                            </button>
+                        )}
                     </div>
                 </div>
             )}

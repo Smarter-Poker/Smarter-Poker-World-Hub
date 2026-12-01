@@ -21,12 +21,12 @@ const EQUITY_BOARDS = [
     strategy: 'High-frequency small bets. Villain almost never has trips, so they fold a lot.',
     imbalance: 'Massive range advantage for PFR. Caller must fold most of their range.',
     sizing: '25-33% pot. Range bet the whole board - your Qx crushes and your air gets folds.' },
-  { board: '6♠5♦4♣ (Low, Connected)', type: 'Dynamic', color: '#f59e0b', icon: '·',
+  { board: '6♠5♦4♣ (Low, Connected)', type: 'Dynamic', color: '#86daff', icon: '·',
     distribution: 'Caller has MORE equity here! Low connected boards favor the BB/caller\'s range.',
     strategy: 'PFR should check frequently. Caller has 67s, 78s, 54s, sets of low pairs.',
     imbalance: 'PFR\'s overpairs (AA-TT) have equity but are vulnerable. BB has the range advantage.',
     sizing: 'When PFR does bet, go large (66%+) to protect overpairs and deny equity.' },
-  { board: 'K♠9♥3♦ (Rainbow, Mid)', type: 'Static', color: '#8b5cf6', icon: '◇',
+  { board: 'K♠9♥3♦ (Rainbow, Mid)', type: 'Static', color: '#86daff', icon: '◇',
     distribution: 'PFR has clear range advantage (all Kx). Caller has some Kx but mostly mid-pairs.',
     strategy: 'Standard c-bet frequency (55-65%). Value bet Kx, bluff with overcards and backdoors.',
     imbalance: 'Caller has 99, 33 for sets. PFR has KK, K9s rarely. Respect check-raises.',
@@ -39,7 +39,7 @@ export default function EquityDistribution() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Equity Distribution
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Equity Spreads Across Your Range By Board Type.</p>
@@ -56,7 +56,7 @@ export default function EquityDistribution() {
       </div>
 
       <motion.div key={boardIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: board.color }}>{board.board}</div>
           <div style={{ background: `${board.color}20`, borderRadius: 6, padding: '3px 10px' }}>
@@ -76,8 +76,8 @@ export default function EquityDistribution() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>Range Imbalance</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.imbalance}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Sizing</div>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Sizing</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{board.sizing}</div>
           </div>
         </div>

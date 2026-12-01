@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import yaml from 'js-yaml';
 
 const ROOT = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8');
+
+test('reviewed offline context-repair software contracts pass without private data or solver execution', () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/context-repair/test_source_contract.py'], {
+    cwd: ROOT, encoding: 'utf8', timeout: 120_000,
+    env: { ...process.env, OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' },
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stderr, /Ran 25 tests/);
+  assert.match(result.stderr, /OK/);
+});
+
+test('ROOT replacement source contracts pass without private inputs or native solving', () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/root-replacement/test_source_contract.py'], {
+    cwd: ROOT, encoding: 'utf8', timeout: 120_000,
+    env: { ...process.env, OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' },
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stderr, /Ran 8 tests/);
+  assert.match(result.stderr, /OK/);
+});
 
 test('the authenticated immutable input approval guards pass', () => {
   const result = spawnSync(process.execPath, ['--test', '__tests__/horse-v31-input-approval.test.mjs'], {
@@ -171,4 +194,84 @@ test('required TypeScript setup keeps cache failures outside dependency and comp
   assert.equal(npmCache.if, undefined);
   assert.equal(modules.if, undefined);
   assert.doesNotMatch(install.if, /outcome|conclusion|npm-cache-location/);
+});
+
+
+test('TRAIN context repair contracts preserve exact-state exclusion, conditional targets and native gates', () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/root-context-repair/test_source_contract.py'], {
+    cwd: ROOT, encoding: 'utf8', timeout: 120_000,
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stderr, /Ran 12 tests/);
+  assert.match(result.stderr, /OK/);
+});
+
+
+for (const [suite, count] of [['test_source_contract.py',12], ['test_runtime.py',5], ['test_range_profile.py',5]]) {
+  test(`Dormant context qualification ${suite} preserves its source contracts`, () => {
+    const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+    const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/context-qualification/' + suite], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, new RegExp('Ran ' + count + ' tests'));
+    assert.match(result.stderr, /OK/);
+  });
+}
+
+
+test('sealed context fallback preserves independent JD and original candidate provenance contracts', () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/context-qualification/fallback/test_source_contract.py'], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stderr, /Ran 12 tests/);
+  assert.match(result.stderr, /OK/);
+});
+
+for (const folder of ['pot-depth-repair', 'pot-repair136']) {
+test(`dormant ${folder} preserves admission and durable native failure contracts`, () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  for (const suite of ['test_source_contract.py', 'driver/test_native_telemetry.py']) {
+    const result = spawnSync(python, ['-I', '-B', 'scripts/horse-solver-v31/' + folder + '/' + suite], {
+      cwd: ROOT, encoding: 'utf8', timeout: 120_000,
+      env: { ...process.env, OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' },
+    });
+    assert.equal(result.status, 0, `${suite}\n${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /Ran \d+ tests/);
+    assert.match(result.stderr, /OK/);
+    assert.doesNotMatch(result.stderr, /skipped=/);
+  }
+});
+
+test(`${folder} publication contains its exact maintained source and no private inputs`, () => {
+  const base = 'scripts/horse-solver-v31/' + folder + '/';
+  const manifest = JSON.parse(read(base + 'source-manifest.json'));
+  assert.equal(manifest.live_play, false);
+  assert.equal(manifest.private_inputs_included, false);
+  assert.ok(Object.keys(manifest.source_files).length > 0);
+  for (const [path, expected] of Object.entries(manifest.source_files)) {
+    assert.ok(!path.startsWith('/') && !path.split('/').includes('..'));
+    const actual = createHash('sha256').update(readFileSync(new URL(base + path, ROOT))).digest('hex');
+    assert.equal(actual, expected, `published source drift: ${path}`);
+  }
+});
+}
+
+test('bounded operational partition continuation preserves the original experiment and cumulative budget', () => {
+  const python = process.env.V31_NUMERIC_PYTHON || process.env.PYTHON_BIN || 'python3';
+  const base = 'scripts/horse-solver-v31/pot136-operational-continuation/';
+  const result = spawnSync(python, ['-I', '-B', base + 'test_contracts.py'], {
+    cwd: ROOT, encoding: 'utf8', timeout: 120_000,
+    env: { ...process.env, OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' },
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stderr, /Ran 12 tests/);
+  assert.match(result.stderr, /OK/);
+  assert.doesNotMatch(result.stderr, /skipped=/);
+  const manifest = JSON.parse(read(base + 'source-manifest.json'));
+  assert.equal(manifest.live_play, false);
+  assert.equal(manifest.private_inputs_included, false);
+  for (const [path, expected] of Object.entries(manifest.source_files)) {
+    assert.ok(!path.startsWith('/') && !path.split('/').includes('..'));
+    assert.equal(createHash('sha256').update(readFileSync(new URL(base + path, ROOT))).digest('hex'), expected, path);
+  }
 });

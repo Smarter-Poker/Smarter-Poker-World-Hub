@@ -277,8 +277,18 @@ V2_APPENDED = (
     "opponent_position=UTG",
 )
 FEATURE_DESCRIPTOR_V2_SHA256 = "c37e7aa2b2dde3f71cde7d224594de637ab66c928c6dffd94661fec3f7ac80c4"
+# Feature contract v3 (holdem-public-hist215-v3, cell contract v3, 2026-11-13):
+# the unchanged v2 246 features, then two one-hots (indices 246..247): the
+# overbet facing bucket and the v3 "donk" role. v2 has no category for a node
+# facing a bet of 1.1 pot or more (the turn/river pilot's 1.5-pot flop bet
+# could not be encoded at all) and no role for a lead into the previous
+# street's aggressor. Nothing uses v3 until a dataset declares it.
+FEATURE_CONTRACT_V3 = "holdem-public-hist215-v3"
+V3_APPENDED = ("facing_size_bucket=big", "node_role=donk")
+FEATURE_DESCRIPTOR_V3_SHA256 = "26d9271d8b1b1b2400476e9cb1c22662e0086bf5111b1f2e1ce7281ef131b784"
 FEATURE_CONTRACTS = {FEATURE_CONTRACT_V1: (FEATURE_DESCRIPTOR_SHA256, 215),
-                     FEATURE_CONTRACT_V2: (FEATURE_DESCRIPTOR_V2_SHA256, 215 + len(V2_APPENDED))}
+                     FEATURE_CONTRACT_V2: (FEATURE_DESCRIPTOR_V2_SHA256, 215 + len(V2_APPENDED)),
+                     FEATURE_CONTRACT_V3: (FEATURE_DESCRIPTOR_V3_SHA256, 215 + len(V2_APPENDED) + len(V3_APPENDED))}
 FEATURE_COUNT_BY_SCHEMA = {sha: count for sha, count in FEATURE_CONTRACTS.values()}
 
 
@@ -300,6 +310,17 @@ def feature_descriptor_v2(v1: dict) -> dict:
     return v2
 
 
+def feature_descriptor_v3(v1: dict) -> dict:
+    """The v3 descriptor: the v2 descriptor with the v3 block appended, nothing else."""
+    v2 = feature_descriptor_v2(v1)
+    v3 = dict(v2)
+    v3.update({"format": "holdem-public-hist215-feature-schema-v3", "feature_count": v2["feature_count"] + len(V3_APPENDED),
+               "feature_order": [*v2["feature_order"], *V3_APPENDED],
+               "feature_groups": [*v2["feature_groups"], {"count": len(V3_APPENDED), "name": "v3_appended_public_categories", "offset": v2["feature_count"]}],
+               "predecessor_schema_sha256": FEATURE_DESCRIPTOR_V2_SHA256})
+    return v3
+
+
 def maintained_feature_descriptor(version: Any) -> dict:
     """The maintained descriptor of a contract, each checked against its pinned digest."""
     from pathlib import Path
@@ -310,21 +331,42 @@ def maintained_feature_descriptor(version: Any) -> dict:
     value = json.loads(raw)
     if version == FEATURE_CONTRACT_V2:
         value = feature_descriptor_v2(value)
+    elif version == FEATURE_CONTRACT_V3:
+        value = feature_descriptor_v3(value)
     if digest(value) != sha or value["feature_count"] != count:
         raise ContractError("public215 maintained feature descriptor differs")
     return value
 CONTEXT_KEYS = {"street", "game_family", "objective", "utility_context", "table_size", "pot_type",
                 "hero_position", "opponent_position", "depth_bucket", "texture_class", "node_role",
                 "facing_kind", "facing_size_bucket"}
+# Cell contract v3 (pio_upi.target_context of a scenario declaring cell_contract
+# v3): the 13 keys plus the declaration and the size-bucketed betting line.
+CONTEXT_KEYS_V3 = CONTEXT_KEYS | {"cell_contract", "line_class"}
+FEATURE_CONTRACT_BY_SCHEMA = {sha: version for version, (sha, _) in FEATURE_CONTRACTS.items()}
+
+
+def context_cell_contract(context: Any) -> str | None:
+    """None for a 13-key (v2) approved context, "v3" for a well-formed v3 context; ContractError otherwise.
+
+    The same rule as registration_cell_contract: a v3 context carries
+    cell_contract "v3" and a line_class that matches its street, and only it may
+    use depth bucket 200. A v2 context is accepted exactly as before.
+    """
+    if isinstance(context, dict) and set(context) == CONTEXT_KEYS:
+        return None
+    if isinstance(context, dict) and set(context) == CONTEXT_KEYS_V3:
+        return registration_cell_contract(context)
+    raise ContractError("public215 exact object keys required")
 
 
 def validate_context_metadata(entries: Any) -> None:
     if not isinstance(entries, list) or not entries:
         raise ContractError("public215 approved context metadata required")
-    order = []
+    order, contracts = [], []
     for entry in entries:
         _keys(entry, {"context", "expected_children", "model_action_order", "template_checksum", "feature_schema_checksum"})
-        c = _keys(entry["context"], CONTEXT_KEYS)
+        c = entry["context"]
+        contracts.append(context_cell_contract(c))
         if not _integer(c["table_size"], 2, 10) or not _integer(c["depth_bucket"], 1, (1 << 53)-1):
             raise ContractError("public215 context integers")
         if any(not isinstance(c[k], str) or not c[k] or len(c[k]) > 96 for k in CONTEXT_KEYS - {"table_size", "depth_bucket"}):
@@ -339,6 +381,11 @@ def validate_context_metadata(entries: Any) -> None:
         order.append(canonical_bytes(c))
     if order != sorted(set(order)):
         raise ContractError("public215 context order/uniqueness")
+    # Feature contract hist215-v3 and cell contract v3 are tied both ways
+    # (contract.require_feature_and_cell_contracts_agree): v3 contexts only
+    # under the v3 descriptor, and the v3 descriptor only over v3 contexts.
+    from contract import require_feature_and_cell_contracts_agree
+    require_feature_and_cell_contracts_agree(FEATURE_CONTRACT_BY_SCHEMA[entries[0]["feature_schema_checksum"]], contracts)
 
 
 def validate_manifest_metadata(manifest: dict, root: Any, combo_order: tuple[str, ...], *, verify_inputs: bool) -> None:
@@ -350,7 +397,7 @@ def validate_manifest_metadata(manifest: dict, root: Any, combo_order: tuple[str
     from decimal import Decimal
     from pathlib import Path
     from contract import _json_bytes, _verify_file, _safe_relative_path
-    from pio_upi import target_context, analyze_node
+    from pio_upi import target_context, analyze_node, scenario_cell_contract
     schema, _ = feature_contract(manifest.get("feature_contract_version"))
     maintained_feature_descriptor(manifest["feature_contract_version"])
     entries = manifest["public215_contexts"]
@@ -409,7 +456,7 @@ def validate_manifest_metadata(manifest: dict, root: Any, combo_order: tuple[str
             if not verify_inputs:
                 continue
             t = templates[declared[key]["template_checksum"]]
-            actor = analyze_node(target["node"], root_pot_chips=scenario["pot_chips"], effective_stack_chips=scenario["effective_stack_chips"], preflop_aggressor=scenario["preflop_aggressor_solver_player"]).actor
+            actor = analyze_node(target["node"], root_pot_chips=scenario["pot_chips"], effective_stack_chips=scenario["effective_stack_chips"], preflop_aggressor=scenario["preflop_aggressor_solver_player"], cell_contract=scenario_cell_contract(scenario)).actor
             geometry = {"pot_chips_f64": encode_f64(scenario["pot_chips"]), "effective_stack_chips_f64": encode_f64(scenario["effective_stack_chips"]), "chips_per_bb_f64": encode_f64(scenario["chips_per_bb"]), "rake_f64": [encode_f64(v) for v in (scenario["rake"] or [0, 0])], "ip_range_checksum": scenario["ip_range_checksum"], "oop_range_checksum": scenario["oop_range_checksum"]}
             if t["context"] != context or t["root_actor"] != ("IP" if actor == 1 else "OOP") or t["scenario"] != geometry:
                 raise ContractError("public215 template actual context/actor/geometry differs")
@@ -521,7 +568,7 @@ def validate_protocols(protocols: Any, contexts: list[dict]) -> None:
     actual=[]
     for group in p["contexts"]:
         _keys(group,{"context","cases"})
-        _keys(group["context"],CONTEXT_KEYS)
+        context_cell_contract(group["context"])
         actual.append(canonical_bytes(group["context"]))
         if not isinstance(group["cases"],list) or not 2 <= len(group["cases"]) <= 32:
             raise ContractError("public215 pre-capture case census")
@@ -709,17 +756,40 @@ def make_m2_selection_receipt(manifest: dict, *, dataset_id: str, model_builds: 
 REGISTRATION_CONTEXT_KEYS = ("street", "game_family", "objective", "utility_context", "table_size", "pot_type",
                              "hero_position", "opponent_position", "depth_bucket", "texture_class", "node_role",
                              "facing_kind", "facing_size_bucket")
+# Cell contract v3 (pio_upi.CELL_CONTRACT_V3): the 13 keys plus the contract
+# declaration and the size-bucketed betting line. One registration is all v2
+# or all v3; Club Arena's registration guard enforces the same.
+REGISTRATION_CONTEXT_KEYS_V3 = (*REGISTRATION_CONTEXT_KEYS, "cell_contract", "line_class")
+
+
+def registration_cell_contract(cell: Any) -> str | None:
+    """None for a 13-key v2 cell, "v3" for a well-formed v3 cell; ContractError otherwise."""
+    from pio_upi import LINE_CLASS_V3, V3_DEPTH_BUCKETS
+    if isinstance(cell, dict) and set(cell) == set(REGISTRATION_CONTEXT_KEYS):
+        return None
+    if (isinstance(cell, dict) and set(cell) == set(REGISTRATION_CONTEXT_KEYS_V3) and cell["cell_contract"] == "v3"
+            and isinstance(cell["line_class"], str) and LINE_CLASS_V3.fullmatch(cell["line_class"])
+            and cell["street"] in ("flop", "turn", "river")
+            and cell["line_class"].count("/") == ("flop", "turn", "river").index(cell["street"])
+            and type(cell["depth_bucket"]) is int and cell["depth_bucket"] in V3_DEPTH_BUCKETS):
+        return "v3"
+    raise ContractError("registration cell must be one 13-key V31 context (v2) or one v3 context with cell_contract v3 "
+                        "and a line_class that matches its street")
 
 
 def cell_composition(cells: Any) -> dict:
-    """{"flop": n, "turn": n, "river": n} of a list of 13-key cell contexts."""
+    """{"flop": n, "turn": n, "river": n} of a list of 13-key (v2) or v3 cell contexts, never mixed."""
     if not isinstance(cells, list) or not cells:
         raise ContractError("registration cells must be a non-empty list")
     out = {"flop": 0, "turn": 0, "river": 0}
+    contracts = set()
     for cell in cells:
-        if not isinstance(cell, dict) or set(cell) != set(REGISTRATION_CONTEXT_KEYS) or cell["street"] not in out:
+        if not isinstance(cell, dict) or cell.get("street") not in out:
             raise ContractError("registration cell must be one 13-key V31 context")
+        contracts.add(registration_cell_contract(cell))
         out[cell["street"]] += 1
+    if len(contracts) != 1:
+        raise ContractError("registration cells mix cell contracts v2 and v3")
     return out
 
 
@@ -736,7 +806,125 @@ def _composition_text(c: dict) -> str:
     return f"{c['flop']} flop / {c['turn']} turn / {c['river']} river"
 
 
-def verify_round_registration(registration: Any, manifest: dict) -> dict:
+def manifest_range_constructions(manifest: dict) -> dict[bytes, str]:
+    """Each harvested cell's declared range_construction, keyed by its canonical 13-key context.
+
+    Refuses a manifest that cannot be registered (Club Arena migration
+    20261112185251): a harvest scenario that does not declare how its ranges
+    were produced, one that declares "forced" (conditional_history /
+    conditional_root_action: earlier actions fixed, full input ranges kept),
+    and a cell whose scenarios disagree. Forced scenarios remain solvable for
+    research; they can never be part of a registered round.
+    """
+    from contract import REGISTRABLE_RANGE_CONSTRUCTIONS, scenario_range_construction
+    from pio_upi import PioError, target_context
+    out: dict[bytes, str] = {}
+    for scenario in manifest.get("scenarios", []):
+        if scenario.get("purpose", "harvest") != "harvest":
+            continue
+        declared = scenario_range_construction(scenario)
+        conditioned = "conditional_history" in scenario or "conditional_root_action" in scenario
+        if declared == "forced" or conditioned:
+            raise ContractError(
+                f"scenario {scenario.get('scenario_id')} is a forced-line (conditional) solve that keeps unnarrowed "
+                "ranges after earlier decisions; it cannot be registered")
+        if declared not in REGISTRABLE_RANGE_CONSTRUCTIONS:
+            raise ContractError(
+                f"scenario {scenario.get('scenario_id')} does not declare range_construction (root, natural or "
+                "subgame); a round with an unstated range assumption cannot be registered")
+        for target in scenario["targets"]:
+            try:
+                key = canonical_bytes(target_context(scenario, target))
+            except PioError as error:
+                raise ContractError(f"range construction target is invalid: {error}") from error
+            if out.setdefault(key, declared) != declared:
+                raise ContractError("one cell is harvested under two different range constructions")
+    return out
+
+
+UNNARROWED_SEAT_KEYS = ("reason", "seat", "upstream_evidence_checksum")
+
+
+def _cell_label(cell: dict) -> str:
+    return f"{cell['street']} {cell['node_role']} {cell['hero_position']} v {cell['opponent_position']} {cell['texture_class']}"
+
+
+def build_cell_provenance(manifest: dict, manifest_checksum: str, *,
+                          unnarrowed_seats: dict[bytes, list] | None = None) -> list[dict]:
+    """The cell_provenance block of a round registration, generated from the manifest (never hand-written).
+
+    One entry per harvested cell (Club Arena migration 20261112185251):
+    range_construction as the scenario declares it; public_history exactly as
+    the solved node records it, each step carrying available_actions counted
+    from the scenario's own tree_lines (contract.tree_available_actions);
+    upstream_solve_checksum from a subgame scenario's subgame_inputs; the game
+    assumptions; and the runtime mapping (the cell's key components, the
+    acting solver seat and the seat positions). `unnarrowed_seats` (canonical
+    cell bytes -> list) carries the only part the manifest cannot know: a seat
+    that, in the solved data, took one action with every hand. It is accepted
+    only for a seat that made a real earlier decision; the database confirms
+    it on the data at seal. Refuses forced, undeclared or inconsistent cells.
+    """
+    from contract import _nonzero_hex, require_feature_and_cell_contracts_agree, scenario_public_history
+    from pio_upi import PioError, analyze_node, scenario_cell_contract, target_context
+    _nonzero_hex(manifest_checksum, 64, "manifest checksum")
+    require_feature_and_cell_contracts_agree(
+        manifest.get("feature_contract_version"),
+        [s.get("cell_contract") for s in manifest.get("scenarios", []) if s.get("purpose", "harvest") == "harvest"])
+    manifest_range_constructions(manifest)  # refuses forced, undeclared and doubly declared cells
+    seats_by_cell = unnarrowed_seats or {}
+    out: dict[bytes, dict] = {}
+    for scenario in manifest.get("scenarios", []):
+        if scenario.get("purpose", "harvest") != "harvest":
+            continue
+        declared = scenario["range_construction"]
+        for target in scenario["targets"]:
+            try:
+                cell = target_context(scenario, target)
+                actor = analyze_node(target["node"], root_pot_chips=scenario["pot_chips"],
+                                     effective_stack_chips=scenario["effective_stack_chips"],
+                                     preflop_aggressor=scenario["preflop_aggressor_solver_player"],
+                                     cell_contract=scenario_cell_contract(scenario)).actor
+            except PioError as error:
+                raise ContractError(f"range provenance target is invalid: {error}") from error
+            key = canonical_bytes(cell)
+            history = scenario_public_history(scenario, target)
+            decided = {("OOP", "IP")[step["solver_player"]] for step in history if step["available_actions"] > 1}
+            seats = seats_by_cell.get(key, [])
+            if not isinstance(seats, list):
+                raise ContractError(f"cell {_cell_label(cell)} unnarrowed seats must be a list")
+            for seat in seats:
+                if (not isinstance(seat, dict) or tuple(sorted(seat)) != UNNARROWED_SEAT_KEYS
+                        or seat["reason"] != "pure_prior_action" or seat["seat"] not in decided or declared == "root"):
+                    raise ContractError(
+                        f"cell {_cell_label(cell)} may declare a seat unnarrowed only for a natural or subgame cell, "
+                        "a seat that made an earlier decision with more than one available action, reason pure_prior_action")
+                _nonzero_hex(seat["upstream_evidence_checksum"], 64, "upstream_evidence_checksum")
+            entry = {
+                "cell": cell,
+                "range_construction": declared,
+                "public_history": history,
+                "upstream_solve_checksum": (scenario["subgame_inputs"]["upstream_solve_checksum"]
+                                            if declared == "subgame" else None),
+                "unnarrowed_seats": seats,
+                "game": {"variant": "nlh", "players_to_flop": 2, "pot_type": scenario["pot_type"],
+                         "depth_bucket": scenario["depth_bucket"], "chips_per_bb": scenario["chips_per_bb"],
+                         "effective_stack_chips": scenario["effective_stack_chips"],
+                         "root_pot_chips": scenario["pot_chips"],
+                         "rake": [0, 0] if scenario["objective"] == "icm" else scenario["rake"],
+                         "betting_tree_checksum": manifest_checksum},
+                "runtime_mapping": {**{k: v for k, v in cell.items() if k != "texture_class"},
+                                    "hero_solver_player": actor,
+                                    "solver_positions": [scenario["oop_position"], scenario["ip_position"]]},
+            }
+            if out.setdefault(key, entry) != entry:
+                raise ContractError(
+                    f"cell {_cell_label(cell)} is harvested under two different provenances (public history, tree "
+                    "actions, game or seats differ between its scenarios); one registered cell has one provenance")
+    return [out[key] for key in sorted(out)]
+
+
+def verify_round_composition(registration: Any, manifest: dict) -> dict:
     """The manifest's contexts are exactly the round's registered cells.
 
     `registration` is the gto_v31_round_registrations row exported by the round
@@ -762,4 +950,56 @@ def verify_round_registration(registration: Any, manifest: dict) -> dict:
             f"round {registration['round_key']} composition differs from its registration: registered "
             f"{_composition_text(registration['composition'])} ({len(cells)} cells), manifest "
             f"{_composition_text(declared)} ({len(contexts)} cells); no cell may be substituted")
+    return registration
+
+
+def verify_round_registration(registration: Any, manifest: dict, *, manifest_checksum: str) -> dict:
+    """The manifest's contexts are exactly the round's registered cells, with exactly the generated provenance.
+
+    After verify_round_composition, the registration's cell_provenance must
+    equal build_cell_provenance(manifest, manifest_checksum) entry for entry
+    (the registration's own unnarrowed_seats are the only input taken from
+    it, and are validated there). A hand-written, edited or stale provenance,
+    a forced or undeclared cell, or a one-action step the tree does not show
+    is refused, naming the cell and the field that differs.
+    """
+    verify_round_composition(registration, manifest)
+    cells = registration["cells"]
+    from contract import require_feature_and_cell_contracts_agree
+    require_feature_and_cell_contracts_agree(manifest.get("feature_contract_version"),
+                                             [registration_cell_contract(c) for c in cells])
+    provenance = registration.get("cell_provenance")
+    if not isinstance(provenance, list) or len(provenance) != len(cells) or any(
+            not isinstance(entry, dict) or not isinstance(entry.get("cell"), dict) for entry in provenance):
+        raise ContractError(
+            f"round {registration['round_key']} registration has no range provenance for every cell")
+    registered = {canonical_bytes(entry["cell"]): entry for entry in provenance}
+    if set(registered) != {canonical_bytes(cell) for cell in cells}:
+        raise ContractError(
+            f"round {registration['round_key']} range provenance does not cover exactly the registered cells")
+    for key, entry in registered.items():
+        if entry.get("range_construction") not in ("root", "natural", "subgame"):
+            raise ContractError(
+                f"round {registration['round_key']} cell {_cell_label(entry['cell'])} is registered as "
+                f"{entry.get('range_construction')!r}: only root, natural or subgame ranges can be registered, never forced")
+    generated = build_cell_provenance(
+        manifest, manifest_checksum,
+        unnarrowed_seats={key: entry.get("unnarrowed_seats", []) for key, entry in registered.items()})
+    by_cell = {canonical_bytes(entry["cell"]): entry for entry in generated}
+    for key, entry in registered.items():
+        label = _cell_label(entry["cell"])
+        if key not in by_cell:
+            raise ContractError(
+                f"round {registration['round_key']} cell {label} has no harvest scenario declaring its range construction")
+        expected = by_cell[key]
+        if entry != expected:
+            fields = sorted(field for field in set(entry) | set(expected) if entry.get(field) != expected.get(field))
+            if fields == ["range_construction"]:
+                raise ContractError(
+                    f"round {registration['round_key']} cell {label} range construction differs from its registration: "
+                    f"registered {entry['range_construction']}, manifest {expected['range_construction']}")
+            raise ContractError(
+                f"round {registration['round_key']} cell {label} cell_provenance differs from the provenance generated "
+                f"from the manifest ({', '.join(fields)}); cell_provenance is generated by build_cell_provenance, "
+                "never written by hand")
     return registration

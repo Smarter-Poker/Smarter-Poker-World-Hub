@@ -156,6 +156,61 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertFalse(matched)
         self.assertEqual(reason, "room_name_identity_mismatch")
 
+    @staticmethod
+    def _pa_place_page(name: str, state: str, city: str, street: str = "") -> str:
+        entity = {"@type": "Casino", "name": name,
+                  "address": {"addressRegion": state, "addressLocality": city,
+                              "streetAddress": street}}
+        return (f"<html><head><title>{name} {city}, {state} Poker Tournaments</title></head>"
+                f"<body><h1>{name}</h1><script type=\"application/ld+json\">{json.dumps(entity)}"
+                "</script></body></html>")
+
+    def test_apostrophes_do_not_split_a_room_name(self):
+        # Binion's and Cadillac Jack's failed identity every day until 2026-11-29.
+        self.assertEqual(DAEMON._name_tokens("Binion’s"), DAEMON._name_tokens("Binions"))
+        matched, _o, _r = DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Cadillac Jack's", "SD", "Deadwood"), "Cadillac Jacks", "SD")
+        self.assertTrue(matched)
+
+    def test_a_stored_page_can_prove_itself_by_place(self):
+        page = self._pa_place_page("Peppermill Casino", "NV", "Reno")
+        self.assertEqual(
+            (True, "matched_configured_place"),
+            DAEMON.pokeratlas_room_page_identity(page, "Peppermill Resort Spa Casino", "NV",
+                                                 city="Reno", configured=True)[::2])
+        # The same page is not enough for a guessed slug.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "Peppermill Resort Spa Casino", "NV", city="Reno")[0])
+
+    def test_a_room_named_only_in_common_words_proves_itself_by_place(self):
+        page = self._pa_place_page("The Casino at Dania Beach", "FL", "Dania Beach")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "The Casino", "FL", city="Dania", configured=True)[0])
+        self.assertEqual(
+            "venue_name_has_no_identity_tokens",
+            DAEMON.pokeratlas_room_page_identity(page, "The Casino", "FL", city="Dania")[2])
+
+    def test_a_renamed_room_at_the_same_address_is_accepted_and_another_is_not(self):
+        # SA Poker Club is listed on PokerAtlas as SA Card House, same street
+        # address and phone (13400 San Pedro Avenue), checked 2026-11-29.
+        page = self._pa_place_page("SA Card House", "TX", "San Antonio", "13400 San Pedro Avenue")
+        self.assertTrue(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="13400 San Pedro Avenue")[0])
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            page, "SA Poker Club", "TX", city="San Antonio", configured=True,
+            street_address="7616 Culebra Rd., Suite 117")[0])
+
+    def test_place_never_admits_another_city_or_a_contradicting_name(self):
+        # Gray Wolf Peak Casino's stored URL points at a room in Eureka.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("93 Casino & Liquor", "MT", "Eureka"),
+            "Gray Wolf Peak Casino", "MT", city="Missoula", configured=True)[0])
+        # Two rooms in one city: the shared city word is not identity.
+        self.assertFalse(DAEMON.pokeratlas_room_page_identity(
+            self._pa_place_page("Rivers Casino Philadelphia", "PA", "Philadelphia"),
+            "Harrahs Philadelphia", "PA", city="Philadelphia", configured=True)[0])
+
     def test_pokeratlas_identity_rejects_cross_state_room(self):
         matched, _origins, reason = DAEMON.pokeratlas_room_page_identity(
             self._pa_page("Bellagio", "NV"), "Del Lago Resort", "NY",
@@ -386,7 +441,9 @@ class GenericTournamentFallbackTests(unittest.TestCase):
             )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["event_date"], "2026-10-11")
-        self.assertIsNone(rows[0]["day_of_week"])
+        # day_of_week is NOT NULL in production; a dated row carries the
+        # weekday of its own date (2026-10-11 is a Sunday).
+        self.assertEqual(rows[0]["day_of_week"], "Sunday")
         self.assertFalse(rows[0]["is_recurring"])
 
     def test_future_dated_pdf_at_old_upload_path_remains_a_fact(self):
@@ -406,7 +463,9 @@ class GenericTournamentFallbackTests(unittest.TestCase):
             )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["event_date"], "2026-10-11")
-        self.assertIsNone(rows[0]["day_of_week"])
+        # day_of_week is NOT NULL in production; a dated row carries the
+        # weekday of its own date (2026-10-11 is a Sunday).
+        self.assertEqual(rows[0]["day_of_week"], "Sunday")
         self.assertFalse(rows[0]["is_recurring"])
 
     def test_dom_json_and_truncated_names_are_rejected(self):
@@ -602,6 +661,35 @@ class GenericTournamentFallbackTests(unittest.TestCase):
         self.assertFalse(dated["is_recurring"])
         self.assertTrue(recurring["is_recurring"])
 
+    def test_dated_event_without_day_label_carries_its_own_weekday(self):
+        # 2026-11-26 production: three inserts refused with
+        # 'null value in column "day_of_week"' because a dated listing with
+        # no day label was written with day_of_week=None (column is NOT NULL).
+        row = DAEMON.make_rec(
+            "Players Casino", 2884, "offline-batch", None, "2026-11-29",
+            "12:00 PM", 180, "NLH", "Bounty", None, None,
+            "https://example.com/tournaments", "website", "a" * 64, state="CA",
+        )
+        self.assertIsNotNone(row)
+        self.assertEqual(row["day_of_week"], "Sunday")
+        self.assertEqual(row["event_date"], "2026-11-29")
+        self.assertFalse(row["is_recurring"])
+
+    def test_every_make_rec_shape_has_a_non_null_day_of_week(self):
+        for day in (None, "", "Daily", "Friday"):
+            for event_date in (None, "", "2026-10-02"):
+                with self.subTest(day=day, event_date=event_date):
+                    row = DAEMON.make_rec(
+                        "Verified Room", 99, "offline-batch", day, event_date,
+                        "7:00 PM", 150, "NLH", None, None, "Evening Event",
+                        "https://example.com/tournaments", "website", "c" * 64, state="NV",
+                    )
+                    self.assertIsNotNone(row)
+                    self.assertTrue(row["day_of_week"])
+        self.assertIsNone(DAEMON.weekday_label("1970-01-01"))
+        self.assertEqual(DAEMON.weekday_label("2026-10-02"), "Friday")
+        self.assertIsNone(DAEMON.weekday_label("not-a-date"))
+
     def test_valid_empty_requires_explicit_source_marker(self):
         self.assertTrue(DAEMON.source_confirms_valid_empty(
             '<section class="schedule no-tournaments">No events</section>',
@@ -614,8 +702,10 @@ class GenericTournamentFallbackTests(unittest.TestCase):
     def test_identity_checked_empty_schedule_is_wired_to_venue_result(self, _sleep):
         page = self._pa_page("Verified Room", "NV").replace(
             "</body>", '''
-              <section class="tournament-schedule">
-                <p class="no-tournaments">No recurring tournament schedule.</p>
+              <section class="tournament-schedule"><h2>Tournament Schedule</h2>
+                <p class="no-tournaments">
+                  Bad beat! We are told that Verified Room does not currently run any poker tournaments.
+                </p>
               </section>
               <table><tr class="live-tournament">
                 <td>Oct 9 10:00am $300 Buy In No Limit Hold'em Tournament</td>
@@ -999,8 +1089,9 @@ class PatchRetryTests(unittest.TestCase):
 
     def test_past_event_sweep_uses_bounded_exact_id_updates(self):
         row_id = "10000000-0000-0000-0000-000000000001"
+        row = {"id": row_id, "event_date": "2000-01-01", "timezone": "America/New_York"}
         with mock.patch.object(
-            DAEMON, "sb_get_checked", side_effect=[[{"id": row_id}], []],
+            DAEMON, "sb_get_checked", side_effect=[[row], []],
         ), mock.patch.object(DAEMON, "sb_patch_rows", return_value=True) as patch_rows:
             self.assertTrue(DAEMON.deactivate_past_events(max_rows=2))
 
@@ -1034,6 +1125,71 @@ class SessionTruthTests(unittest.TestCase):
             self.status = status
             self.html_content = html
             self.body = body
+
+    def test_slow_browser_start_is_a_logged_retry_not_a_silent_hard_kill(self):
+        """2026-11-13: the 90s hard-kill timer raced the 90s start timeout and
+        killed the process (daemon_exited_1) instead of retrying."""
+        import sys, types
+        fetchers = types.ModuleType("scrapling.fetchers")
+        fetchers.AsyncStealthySession = mock.Mock()
+        timers = []
+
+        class _Timer:
+            def __init__(self, interval, function, args=()):
+                self.interval, self.function, self.args = interval, function, args
+                self.daemon = False
+                self.cancelled = False
+                timers.append(self)
+            def start(self):
+                pass
+            def cancel(self):
+                self.cancelled = True
+
+        manager = DAEMON.DaemonSessionManager()
+        lines = []
+        def _timeout(coro, timeout=120):
+            coro.close()
+            self.assertEqual(timeout, DAEMON.CONNECT_TIMEOUT_SECONDS)
+            raise TimeoutError()
+        with mock.patch.dict(sys.modules, {"scrapling": types.ModuleType("scrapling"),
+                                           "scrapling.fetchers": fetchers}), \
+             mock.patch.object(DAEMON, "_browser_heal", None), \
+             mock.patch.object(DAEMON, "_kill_zombie_browsers") as kill, \
+             mock.patch.object(DAEMON, "_network_available", return_value=True), \
+             mock.patch.object(DAEMON.threading, "Timer", _Timer), \
+             mock.patch.object(DAEMON, "log", side_effect=lines.append), \
+             mock.patch.object(manager, "_await", side_effect=_timeout):
+            self.assertFalse(manager.connect())
+        self.assertEqual(len(timers), 1)
+        self.assertGreater(timers[0].interval, DAEMON.CONNECT_TIMEOUT_SECONDS)
+        self.assertTrue(timers[0].cancelled)
+        self.assertTrue(any("start failed: no session within" in line for line in lines))
+        self.assertGreaterEqual(kill.call_count, 2)
+
+    def test_timed_out_await_cancels_the_abandoned_coroutine(self):
+        import asyncio, threading
+        cancelled = threading.Event()
+        async def _slow():
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+        manager = DAEMON.DaemonSessionManager()
+        with self.assertRaises(TimeoutError):
+            manager._await(_slow(), timeout=0.05)
+        self.assertTrue(cancelled.wait(2))
+        manager._loop.call_soon_threadsafe(manager._loop.stop)
+
+    def test_hard_kill_says_why_before_it_exits(self):
+        lines = []
+        with mock.patch.object(DAEMON, "log", side_effect=lines.append), \
+             mock.patch.object(DAEMON, "_kill_zombie_browsers") as kill, \
+             mock.patch.object(DAEMON.os, "_exit") as exit_:
+            DAEMON._hard_kill_on_hang("connect() did not return 150s after it started")
+        exit_.assert_called_once_with(1)
+        kill.assert_called_once()
+        self.assertTrue(any("HARD KILL: connect() did not return" in line for line in lines))
 
     def test_access_blocks_count_as_errors_but_guessed_404s_do_not(self):
         manager = DAEMON.DaemonSessionManager()
@@ -1202,6 +1358,1240 @@ class HeartbeatTruthTests(unittest.TestCase):
             payload = json.loads((Path(temp_dir) / "heartbeat.json").read_text())
         self.assertEqual(payload["source_errors"], 3)
         self.assertEqual(payload["venue_exceptions"], 2)
+
+
+class ConfirmedEmptyPersistenceTests(unittest.TestCase):
+    """A source-confirmed empty schedule is a current read, not silence.
+
+    Regression for venue 1828 (Lodge Austin): PokerAtlas returned its explicit
+    "does not currently run any poker tournaments" marker every day from
+    2026-09-13 to 2026-11-27, the daemon recognised it, and nothing was
+    written, so the public page kept the 2026-09-06 freshness stamp.
+    """
+
+    PA_URL = "https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments"
+
+    def _empty(self, **extra):
+        result = {"name": "Lodge Poker Club", "vid": 1828, "found": False,
+                  "records": [], "valid_empty": True,
+                  "primary_url": self.PA_URL, "source": "pokeratlas"}
+        result.update(extra)
+        return result
+
+    def test_valid_empty_venue_is_stamped_even_when_chunk_has_no_rows(self):
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "deactivate_stale_rows", return_value=True) as retire, \
+                mock.patch.object(DAEMON, "sb_upsert") as upsert:
+            outcome = DAEMON.flush_chunk([self._empty()], "batch-1")
+
+        upsert.assert_not_called()
+        self.assertEqual(outcome["confirmed_empty_venues"], 1)
+        self.assertEqual(outcome["persisted"], 0)
+        vid, patch = patch_venue.call_args.args
+        self.assertEqual(vid, 1828)
+        self.assertEqual(patch["scrape_status"], "no_tournaments")
+        self.assertEqual(patch["schedule_scrape_url"], self.PA_URL)
+        self.assertEqual(patch["scrape_source"], "pokeratlas")
+        self.assertEqual(patch["schedule_last_scraped_at"], patch["last_scraped_at"])
+        self.assertNotIn("has_tournaments", patch)
+        retire.assert_called_once_with(1828, "batch-1", superseded_sources=())
+
+    def test_failed_read_is_never_stamped_fresh_or_retired(self):
+        failed = self._empty(valid_empty=False, primary_url="", source="")
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True), \
+                mock.patch.object(DAEMON, "deactivate_stale_rows", return_value=True) as retire:
+            outcome = DAEMON.flush_chunk([failed], "batch-1")
+
+        # The failure is recorded, but no success stamp is written.
+        patch_venue.assert_called_once_with(1828, {"scrape_status": "error"})
+        retire.assert_not_called()
+        self.assertEqual(outcome["confirmed_empty_venues"], 0)
+
+    def test_venue_with_rows_is_not_treated_as_empty(self):
+        found = self._empty(found=True, valid_empty=False,
+                            records=[{"venue_id": 1828}])
+        self.assertEqual(DAEMON.persist_confirmed_empty_schedules([found], "b"), 0)
+
+    def test_rejected_patch_does_not_retire_rows(self):
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=False), \
+                mock.patch.object(DAEMON, "deactivate_stale_rows") as retire:
+            self.assertEqual(DAEMON.persist_confirmed_empty_schedules([self._empty()], "b"), 0)
+        retire.assert_not_called()
+
+
+# Trimmed from the saved PokerAtlas page for Lodge Card Club Austin (venue
+# 1828), the only saved copy of PokerAtlas' empty-schedule markup. Reviews,
+# member names, phone, street address, tokens and scripts are removed; the
+# head identity, the room heading, the calendar and the schedule section are
+# kept as served.
+LODGE_EMPTY_PAGE = """
+<html><head><title>Lodge Austin Round Rock, TX Poker Tournaments</title>
+<link rel="canonical" href="https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Casino",
+ "@id": "https://thelodgepokerclub.com/austin/", "name": "Lodge Card Club Austin",
+ "url": "https://thelodgepokerclub.com/austin/",
+ "address": {"@type": "PostalAddress", "addressLocality": "Round Rock", "addressRegion": "TX",
+             "addressCountry": "United States"}}</script>
+</head><body><main><header><div class="venue-header temporarily-closed"><div class="primary">
+  <div class="main-info"><div class="venue-name"><h1>
+    <span class="current-name">Lodge Card Club Austin</span>
+  </h1></div></div></div></div>
+<nav class="venue-nav tournaments"><a class="tournaments nav-link" id="tournaments-tab"
+  href="/poker-room/lodge-card-club-austin-round-rock/tournaments"><div class="nav-wrapper">
+  <span class="nav-label">Tournaments</span></div></a></nav></header>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2>
+  <div class="simple-calendar"><div class="calendar-heading">
+    <span class="calendar-title">April 2026</span></div>
+  <table class="table table-striped"><tbody><tr>
+    <td class="day wday-0 future current-month">19</td>
+    <td class="day wday-1 future current-month">20</td>
+  </tr></tbody></table>
+  <div class="popover-container"><div class="popover-body"><div class="popover-close"></div></div></div></div>
+</section><section class="tournament-schedule"><h2>Tournament Schedule</h2>
+  <p class="no-tournaments">
+    Bad beat! We are told that Lodge Austin does not currently run any poker tournaments.
+      Find other <a href="/poker-tournaments/texas/upcoming">nearby poker tournaments here</a>.
+    Have a question about Lodge Austin?
+    <a href="/table-talk">Ask our community!</a>
+  </p>
+</section></main><aside class="sidebar"><section class="panel live-info-panel">
+  <h2 class="panel-header">Games in Progress</h2></section></aside></body></html>
+"""
+
+LODGE_URL = "https://www.pokeratlas.com/poker-room/lodge-card-club-austin-round-rock/tournaments"
+
+
+def _pa_block(name, hour, price, active=(4,)):
+    days = "".join(
+        f'<li class="{"active" if i in active else ""}">{d}</li>'
+        for i, d in enumerate("MTWTFSS")
+    )
+    return (
+        f'<li><a><div class="tournament"><h2><span class="name"><span>{name}</span></span></h2>'
+        f'<div class="details"><div class="time"><span class="hour">{hour}</span>'
+        f'<div class="days"><ul>{days}</ul></div></div>'
+        f'<div class="game"><span class="buy-in">${price}</span>'
+        f'<span class="type">NL Holdem</span></div></div></div></a></li>'
+    )
+
+
+class ConfirmedEmptyMarkerTests(unittest.TestCase):
+    """A confirmed empty needs PokerAtlas' own statement about this room.
+
+    2026-11-28 audit: 222 of 446 rooms were "confirmed empty" daily, among
+    them Wynn, The Venetian, The Bicycle Casino, Thunder Valley and WinStar.
+    The old rule matched a ``no-tournaments`` class anywhere in the page.
+    """
+
+    def test_saved_lodge_page_is_a_real_room_owned_empty_statement(self):
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(LODGE_EMPTY_PAGE, "Lodge Poker Club"),
+            (True, "matched"),
+        )
+        ok, _origins, reason = DAEMON.pokeratlas_room_page_identity(
+            LODGE_EMPTY_PAGE, "Lodge Card Club Austin", "TX",
+        )
+        self.assertTrue(ok, reason)
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_response_identity(LODGE_URL, LODGE_EMPTY_PAGE, LODGE_URL),
+            (True, "matched"),
+        )
+
+    def test_marker_naming_another_room_is_not_this_rooms_empty(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin", "We are told that Golden Spur Saloon",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club"),
+            (False, "empty_marker_names_another_room"),
+        )
+
+    def test_a_room_named_only_in_common_words_can_be_confirmed_empty(self):
+        # "We are told that The D does not currently run any poker tournaments"
+        # used to read as naming another room: "The D" has no identity token.
+        page = LODGE_EMPTY_PAGE.replace("We are told that Lodge Austin", "We are told that The D")
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The D"),
+                         (True, "matched_full_name"))
+        self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The Dunes"),
+                         (False, "empty_marker_names_another_room"))
+
+    def test_marker_outside_the_schedule_section_does_not_count(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            '<p class="no-tournaments">', '<p class="schedule-note">', 1,
+        ).replace(
+            '<div class="popover-close"></div>',
+            '<div class="popover-close"></div><p class="no-tournaments">'
+            'We are told that Lodge Austin does not currently run any poker tournaments.</p>',
+        )
+        self.assertFalse(DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0])
+
+    def test_generic_or_blocked_page_with_the_class_is_never_empty(self):
+        for page in (
+            '<html><title>Poker Rooms</title><p class="no-tournaments">'
+            'We are told that Lodge Austin does not currently run any poker tournaments.</p></html>',
+            '<html><title>Access denied</title><section class="tournament-schedule">'
+            '<p class="no-tournaments"></p></section></html>',
+            '<section class="tournament-schedule"><p class="no-tournaments">'
+            'No recurring tournament schedule.</p></section>',
+        ):
+            with self.subTest(page=page[:40]):
+                self.assertFalse(
+                    DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0],
+                )
+
+    def test_populated_schedule_with_a_stray_empty_widget_is_parsed_not_emptied(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            '<p class="no-tournaments">',
+            '<ol>' + _pa_block("Friday Deep Stack", "7:00pm", 150) + '</ol><p class="hidden-note">',
+            1,
+        ).replace(
+            '<h2 class="panel-header">Games in Progress</h2>',
+            '<p class="no-tournaments">No tournaments today.</p>',
+        )
+        self.assertFalse(DAEMON.pokeratlas_schedule_confirms_empty(page, "Lodge Poker Club")[0])
+        rows = DAEMON.parse_pa_html(page, "Lodge Poker Club", 1828, "b", LODGE_URL, "TX")
+        self.assertEqual([(r["day_of_week"], r["buy_in"]) for r in rows], [("Friday", 150)])
+
+    def test_schedule_with_nested_sections_is_read_to_its_own_close(self):
+        page = (
+            '<section class="tournament-schedule"><h2>Tournament Schedule</h2>'
+            '<section class="day-group"><ol>' + _pa_block("Monday Turbo", "11:00am", 80, (0,))
+            + '</ol></section><section class="day-group"><ol>'
+            + _pa_block("Friday Main", "7:00pm", 200, (4,))
+            + '</ol></section></section><section class="sidebar"></section>'
+        )
+        rows = DAEMON.parse_pa_html(page, "Verified Room", 1, "b", LODGE_URL, "NV")
+        self.assertEqual(sorted((r["day_of_week"], r["buy_in"]) for r in rows),
+                         [("Friday", 200), ("Monday", 80)])
+
+    def test_only_the_schedule_section_itself_is_read(self):
+        page = ('<section class="tournament-schedule-header"><p>Header</p></section>'
+                '<section class="panel tournament-schedule"><ol>'
+                + _pa_block("Friday Main", "7:00pm", 200) + '</ol></section>')
+        section = DAEMON.pokeratlas_schedule_section(page)
+        self.assertIn("Friday Main", section)
+        self.assertNotIn("Header", section)
+
+    def test_website_marker_needs_words_not_only_a_class(self):
+        self.assertFalse(DAEMON.page_marker_confirms_empty(
+            '<div class="no-tournaments" hidden></div>'))
+        self.assertFalse(DAEMON.page_marker_confirms_empty(
+            '<div class="no-tournaments">Check back soon</div>'))
+        self.assertTrue(DAEMON.page_marker_confirms_empty(
+            '<div class="event-list no-tournaments">There are no tournaments scheduled.</div>'))
+
+    def test_schedule_shape_is_reported_for_evidence(self):
+        page = ('<section class="tournament-schedule">'
+                + _pa_block("A", "7:00pm", 100)
+                + '<div class="tournament"><li class="exception">with an exception</li></div>'
+                + '</section>')
+        self.assertEqual(DAEMON.pokeratlas_schedule_shape(page),
+                         {"schedule_section": True, "schedule_blocks": 2, "exception_blocks": 1})
+        self.assertEqual(DAEMON.pokeratlas_schedule_shape("<html></html>")["schedule_section"], False)
+
+
+class PokerAtlasProbeAccountingTests(unittest.TestCase):
+    """Guessed slugs that do not exist are answers, not source errors."""
+
+    FOXWOODS = {
+        "id": 1835, "name": "Foxwoods Resort Casino", "city": "Mashantucket", "state": "CT",
+        "pokeratlas_slug": "foxwoods-resort-casino-mashantucket",
+        "pokeratlas_url": "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments",
+        "scrape_url": "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments",
+    }
+
+    def test_verified_urls_come_before_the_seeded_slug_and_guesses(self):
+        urls = DAEMON.pokeratlas_candidate_urls(self.FOXWOODS)
+        self.assertEqual(urls[0], (
+            "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments", True))
+        self.assertEqual(urls[1], (
+            "https://www.pokeratlas.com/poker-room/foxwoods-resort-casino-mashantucket/tournaments",
+            True))
+        self.assertTrue(all(not configured for _url, configured in urls[2:]))
+        self.assertEqual(len({u for u, _c in urls}), len(urls))
+
+    class Session:
+        def __init__(self, pages):
+            self.pages = pages
+            self.fetched = []
+            self.source_errors = 0
+            self.failure_causes = {}
+            self.probe_outcomes = {}
+            self.last_fetch_status = 0
+            self.last_fetch_final_url = ""
+
+        def note_source_error(self):
+            self.source_errors += 1
+
+        def record_failure_cause(self, cause):
+            self.failure_causes[cause] = self.failure_causes.get(cause, 0) + 1
+
+        def record_probe_outcome(self, kind):
+            self.probe_outcomes[kind] = self.probe_outcomes.get(kind, 0) + 1
+
+        def fetch_page(self, url, **_kwargs):
+            self.fetched.append(url)
+            page = self.pages.get(url)
+            self.last_fetch_final_url = url
+            self.last_fetch_status = 200 if page else 404
+            return page or ""
+
+    def _scrape(self, venue, session):
+        with mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "save_evidence", return_value="x.json"), \
+                mock.patch.object(DAEMON, "save_html_snapshot", return_value=None):
+            return DAEMON.scrape_venue(venue, session, "b", {}, {})
+
+    def test_empty_room_is_read_once_and_guessed_404s_are_not_errors(self):
+        venue = {"id": 1828, "name": "Lodge Poker Club", "city": "Austin", "state": "TX",
+                 "pokeratlas_slug": "lodge-poker-club-austin", "scrape_url": LODGE_URL}
+        session = self.Session({LODGE_URL: LODGE_EMPTY_PAGE})
+        result = self._scrape(venue, session)
+        self.assertTrue(result["valid_empty"])
+        self.assertEqual(result["primary_url"], LODGE_URL)
+        pa_fetches = [u for u in session.fetched if "pokeratlas.com" in u]
+        self.assertEqual(pa_fetches, [LODGE_URL])
+        self.assertEqual(session.source_errors, 0)
+
+    def test_unknown_room_guesses_are_counted_as_probes(self):
+        venue = {"id": 7, "name": "Nowhere Card Room", "city": "Reno", "state": "NV"}
+        session = self.Session({})
+        result = self._scrape(venue, session)
+        self.assertFalse(result["found"])
+        self.assertFalse(result["valid_empty"])
+        self.assertEqual(session.source_errors, 0)
+        self.assertGreaterEqual(session.probe_outcomes.get("pa_guessed_slug_not_found", 0), 3)
+        self.assertTrue(result["source_unresolvable"])
+
+    def test_stored_slug_404_is_a_catalog_finding_not_an_outage(self):
+        venue = dict(self.FOXWOODS, scrape_url="", pokeratlas_url="")
+        session = self.Session({})
+        self._scrape(venue, session)
+        self.assertEqual(session.probe_outcomes.get("pa_configured_url_not_found"), 1)
+        self.assertEqual(session.source_errors, 0)
+        self.assertFalse(DAEMON.venue_has_no_configured_source(venue))
+
+    def test_real_fetch_failure_is_still_an_error_with_its_cause(self):
+        venue = {"id": 7, "name": "Blocked Room", "city": "Reno", "state": "NV",
+                 "scrape_url": "https://www.pokeratlas.com/poker-room/blocked-room/tournaments"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def blocked(url, **kwargs):
+            html = original(url, **kwargs)
+            if url.endswith("/blocked-room/tournaments"):
+                session.last_fetch_status = 403
+                session.note_source_error()
+                session.record_failure_cause("http_403_blocked")
+            return html
+
+        session.fetch_page = blocked
+        self._scrape(venue, session)
+        self.assertEqual(session.source_errors, 1)
+        self.assertEqual(session.failure_causes, {"http_403_blocked": 1})
+
+    def test_website_page_of_another_room_is_a_probe_not_an_error(self):
+        venue = {"id": 9, "name": "Victim Casino", "city": "Reno", "state": "NV",
+                 "website": "https://victim.test"}
+        other = ("<html><head><title>Other Casino Poker</title></head>"
+                 "<body><h1>Other Casino</h1></body></html>")
+        pages = {f"https://victim.test{p}": other for p in (
+            "/poker/tournaments", "/poker-room/tournaments", "/gaming/poker/tournaments",
+            "/tournaments", "/events", "/poker", "/poker-room", "")}
+        session = self.Session(pages)
+        self._scrape(venue, session)
+        self.assertEqual(session.source_errors, 0)
+        self.assertEqual(session.probe_outcomes.get("website_room_name_identity_mismatch"), 8)
+
+    def test_a_website_that_does_not_answer_is_asked_once_not_for_every_path(self):
+        # 2026-11-29: lilaclanes.net timed out on all eight guessed paths at
+        # about 75 s each and held the cycle for ten minutes.
+        venue = {"id": 10, "name": "Lilac Lanes & Casino", "city": "Spokane", "state": "WA",
+                 "website": "https://dead.test"}
+        session = self.Session({})
+        original = session.fetch_page
+
+        def timing_out(url, **kwargs):
+            html = original(url, **kwargs)
+            session.last_fetch_cause = "timeout" if url.startswith("https://dead.test") else ""
+            return html
+
+        session.fetch_page = timing_out
+        self._scrape(venue, session)
+        self.assertEqual(["https://dead.test/poker/tournaments"],
+                         [u for u in session.fetched if u.startswith("https://dead.test")])
+
+    def test_a_website_that_answers_404_still_gets_every_guessed_path(self):
+        venue = {"id": 11, "name": "Quiet Casino", "city": "Reno", "state": "NV",
+                 "website": "https://quiet.test"}
+        session = self.Session({})
+        session.last_fetch_cause = ""
+        self._scrape(venue, session)
+        self.assertEqual(8, len([u for u in session.fetched if u.startswith("https://quiet.test")]))
+
+    def test_the_session_remembers_why_its_last_fetch_failed(self):
+        manager = DAEMON.DaemonSessionManager()
+        self.assertEqual("", manager.last_fetch_cause)
+        manager._record_fetch_error("dns_dead_host")
+        self.assertEqual("dns_dead_host", manager.last_fetch_cause)
+        self.assertIn("dns_dead_host", DAEMON.UNREACHABLE_FETCH_CAUSES)
+        self.assertNotIn("http_404", DAEMON.UNREACHABLE_FETCH_CAUSES)
+
+
+class SourcelessVenueStatusTests(unittest.TestCase):
+    def test_pending_sourceless_venue_is_labelled_no_url_without_freshness(self):
+        vr = {"vid": 3485, "found": False, "records": [], "valid_empty": False,
+              "source_unresolvable": True, "scrape_status": "pending"}
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue:
+            self.assertEqual(DAEMON.persist_unresolvable_sources([vr]), 1)
+        patch_venue.assert_called_once_with(3485, {"scrape_status": "no_url"})
+
+    def test_labelled_or_resolvable_venues_are_left_alone(self):
+        rows = [
+            {"vid": 1, "source_unresolvable": True, "scrape_status": "no_url"},
+            {"vid": 2, "source_unresolvable": False, "scrape_status": "pending"},
+            {"vid": 3, "source_unresolvable": True, "scrape_status": "pending", "valid_empty": True},
+        ]
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue:
+            self.assertEqual(DAEMON.persist_unresolvable_sources(rows), 0)
+        patch_venue.assert_not_called()
+
+
+class FetchRetryAndCauseTests(unittest.TestCase):
+    class _Response:
+        def __init__(self, status, html=""):
+            self.status = status
+            self.html_content = html
+            self.body = b""
+
+    PAGE = "<html><h1>Verified Room</h1><p>Schedule</p></html>"
+
+    def _manager(self):
+        manager = DAEMON.DaemonSessionManager()
+        manager.session = mock.Mock()
+        manager.session.fetch.return_value = object()
+        return manager
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_one_transient_5xx_is_retried_inside_the_request(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(503), self._Response(200, self.PAGE)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), self.PAGE)
+        self.assertEqual(manager.source_errors, 0)
+        self.assertEqual(manager.fetch_attempts, 2)
+        sleep.assert_called_once_with(2.0)
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_rate_limit_backs_off_longer_and_a_second_failure_counts(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(429), self._Response(429)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), "")
+        self.assertEqual(manager.source_errors, 1)
+        self.assertEqual(manager.failure_causes, {"http_429_rate_limited": 1})
+        sleep.assert_called_once_with(5.0)
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_timeout_is_retried_once_then_classified(self, _sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                TimeoutError("Timeout 25000ms exceeded"), self._Response(200, self.PAGE)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), self.PAGE)
+        self.assertEqual(manager.source_errors, 0)
+        with mock.patch.object(manager, "_await", side_effect=[
+                TimeoutError("Timeout 25000ms exceeded"), TimeoutError("Timeout 25000ms exceeded")]):
+            self.assertEqual(manager.fetch_page("https://example.test/b"), "")
+        self.assertEqual(manager.failure_causes, {"timeout": 1})
+
+    @mock.patch.object(DAEMON.time, "sleep")
+    def test_blocks_and_not_found_are_never_retried(self, sleep):
+        manager = self._manager()
+        with mock.patch.object(manager, "_await", side_effect=[
+                self._Response(403), self._Response(404)]):
+            self.assertEqual(manager.fetch_page("https://example.test/a"), "")
+            self.assertEqual(manager.fetch_page("https://example.test/b"), "")
+        sleep.assert_not_called()
+        self.assertEqual(manager.failure_causes, {"http_403_blocked": 1})
+        self.assertEqual(manager.source_errors, 1)
+
+    def test_cause_names(self):
+        self.assertEqual(DAEMON.http_status_cause(0), "http_status_0")
+        self.assertEqual(DAEMON.http_status_cause(502), "http_5xx")
+        self.assertEqual(DAEMON.fetch_exception_cause("net::ERR_NAME_NOT_RESOLVED"), "dns_dead_host")
+        self.assertEqual(DAEMON.fetch_exception_cause("Target page, context or browser has been closed"),
+                         "browser_closed")
+        self.assertEqual(DAEMON.format_cause_counts({"b": 1, "a": 3, "c": 1}), "a:3,b:1,c:1")
+
+
+class HtmlSnapshotTests(unittest.TestCase):
+    def test_snapshot_is_gzipped_bounded_and_overwritten(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                mock.patch.object(DAEMON, "EVIDENCE_DIR", Path(temp_dir)):
+            DAEMON.save_html_snapshot("pokeratlas_foxwoods-mashantucket", "<html>one</html>")
+            name = DAEMON.save_html_snapshot("pokeratlas_foxwoods-mashantucket", "<html>two</html>")
+            files = list((Path(temp_dir) / "snapshots").iterdir())
+            self.assertEqual([f.name for f in files], [name])
+            with gzip.open(files[0], "rb") as handle:
+                self.assertEqual(handle.read(), b"<html>two</html>")
+
+
+class RetryCohortTests(unittest.TestCase):
+    def test_confirmed_empty_unproven_rooms_are_reread_daily(self):
+        calls = []
+
+        def fake_get(_table, params):
+            calls.append(params)
+            return []
+
+        with mock.patch.object(DAEMON, "sb_get_checked", side_effect=fake_get):
+            DAEMON.load_venues()
+        retry = calls[1]
+        self.assertIn("has_tournaments=not.is.true", retry)
+        self.assertIn("scrape_status.eq.no_tournaments", retry)
+        self.assertIn("schedule_last_scraped_at.is.null", retry)
+        self.assertNotIn("+", retry)
+        self.assertIn("scrape_status", calls[0])
+
+
+# Trimmed from real PokerAtlas room pages read in a browser on 2026-11-29.
+# Wynn: no recurring schedule, series events on the calendar, PokerAtlas test
+# entries ("test-1a" at $10,400 and a $0 test), aggregated busy days, and the
+# next month appended by PA_NEXT_MONTH_CALENDAR_JS.
+WYNN_CALENDAR_PAGE = '''<html><head><title>Wynn Las Vegas, NV Poker Tournaments - PokerAtlas</title>
+<link rel="canonical" href="https://www.pokeratlas.com/poker-room/wynn-las-vegas/tournaments"></head><body>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Casino","name":"Wynn Las Vegas","address":{"@type":"PostalAddress","addressLocality":"Las Vegas","addressRegion":"NV"}}</script>
+<h1><span class="current-name">Wynn Las Vegas</span></h1>
+<section class="tournament-schedule"><h2>Tournament Schedule</h2><p class="no-tournaments"> Although Wynn does not have a daily (recurring) tournament schedule, it does host some tournaments. See the "Upcoming Tournaments" list on this page. </p></section>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2><div class="simple-calendar"><div class="calendar-heading"><a class="prev-month-control" data-remote="true" href="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-10-01"></a><span class="calendar-title">November 2026</span><a class="next-month-control" data-remote="true" href="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-12-06"></a></div><table class="table table-striped"><tbody><tr>
+<td class="day wday-6 past current-month has-events"> 07 <div class="calendar-date" style=""><h2 style="display: none;">Saturday Nov 07, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-10400-1153am-nl-holdem-test-1a-poker-tournament?topid=310677-2026-11-07"><b>11:53am</b> $10,400NL
+</a><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-200-1200pm-nl-holdem-25-000-gtd-200-nlh-poker-tournament-293527?topid=293527-2026-11-07"><b>12:00pm</b> $200NL
+</a></div></div></td>
+<td class="day wday-6 past current-month has-events"> 28 <div class="date-aggregate live">4<div class="calendar-date popover-content past" style="display: none"><h2>Saturday Nov 28, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-600-nlh-1c-400k-gtd-wynn?topid=300256"><b>11:00am</b> $600NL
+</a></div></div></div></td>
+<td class="day wday-0 today start-date current-month has-events"> 29 <div class="calendar-date" style=""><h2 style="display: none;">Sunday Nov 29, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-600-nlh-1e-400k-gtd-wynn?topid=300255"><b>11:00am</b> $600NL
+</a><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-709pm-nl-holdem-test-poker-tournament?topid=313224-2026-11-29"><b>7:09pm</b> $0NL
+</a></div></div></td>
+<td class="day wday-1 future current-month has-events"> 30 <div class="date-aggregate live">4<div class="calendar-date popover-content" style="display: none"><h2>Monday Nov 30, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-5-800-nl-holdem-800-nlh-1a-1m-gtd-wynn?topid=300264"><b>11:00am</b> $800NL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-6-600-fl-m-600-limit-omaha-8-wynn?topid=300271"><b>12:00pm</b> $600FL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-1-600-nl-holdem-nlh-day-2-400k-gtd-wynn?topid=300262"><b>1:00pm</b> $600NL
+</a></div></div></div></td>
+</tr></tbody></table></div></section>
+<section class="pnm-next-month-calendar" hidden="" data-source="/poker-room/wynn-las-vegas/tournaments_calendar?start_date=2026-12-06"><div class="simple-calendar"><div class="calendar-heading"><span class="calendar-title">December 2026</span></div><table class="table table-striped"><tbody><tr>
+<td class="day wday-1 future prev-month"> 30
+</td>
+<td class="day wday-2 future current-month has-events"> 01 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 01, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-8-1100-pl-omaha-1-100-plo-wynn?topid=300274"><b>1:00pm</b> $1,100PL
+</a></div></div></td>
+<td class="day wday-1 future current-month has-events"> 07 <div class="calendar-date" style="display: none"><h2>Monday Dec 07, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-15-1100-horse-1-100-horse-wynn?topid=300541"><b>11:00am</b> $1,100
+</a></div></div></td>
+<td class="day wday-6 future current-month has-events"> 12 <div class="calendar-date" style="display: none"><h2>Saturday Dec 12, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-1100-nl-holdem-1-100-milestone-satellite-to-wpt-world-championship-1a-b-75-prizes-gtd-wynn?topid=301810"><b>2:00pm</b> $1,100NL
+</a><a class="tournament-link live" href="/poker-tournament/2026-2026-wpt-world-championship-event-11-1100-nl-holdem-prime-championship-final-table-5m-gtd-wynn?topid=300452"><b>2:00pm</b> $1,100NL
+</a></div></div></td>
+<td class="day wday-2 future current-month has-events"> 22 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 22, 2026</h2><div class="tournaments-in-date"><a class="tournament-link live" href="/poker-tournament/wynn-las-vegas-160-600pm-nl-holdem-10k-gtd-160-nightly-poker-tournament-3fcb5311-5d9c-4e6c-92b4-bd75347f6926?topid=303813-2026-12-22"><b>6:00pm</b> $160NL
+</a></div></div></td>
+</tr></tbody></table></div></section></body></html>'''
+
+# Foxwoods: every weekly block carries "with an exception". One block here is
+# made exception-free to prove its own calendar occurrences are not listed
+# twice (the weekly projection owns them).
+FOXWOODS_CALENDAR_PAGE = '''<html><head><title>Foxwoods Mashantucket, CT Poker Tournaments - PokerAtlas</title></head><body>
+<h1><span class="current-name">Foxwoods Casino</span></h1>
+<section class="tournament-schedule"><h2>Tournament Schedule</h2><ol>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-135-1010am-nl-holdem-nlh-w-re-entries-poker-tournament"><div class="tournament"><h2><span class="name"><span>NLH w/Re-Entries</span></span></h2><div class="details"><div class="time"><span class="hour">10:10am</span><div class="week-days"><div class="days"><ul><li class=""> M </li><li class="active"> T </li><li class=""> W </li><li class=""> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li><li class="exception" title="Some days excluded."> with an exception </li></ul></div></div></div><div class="game"><span class="buy-in">$135</span><span class="type">NL Holdem</span></div></div></div></a></li>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-195-510pm-nl-holdem-nlh-poker-tournament"><div class="tournament"><h2><span class="name"><span>NLH</span></span></h2><div class="details"><div class="time"><span class="hour">5:10pm</span><div class="week-days"><div class="days"><ul><li class=""> M </li><li class=""> T </li><li class=""> W </li><li class="active"> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li><li class="exception" title="Some days excluded."> with an exception </li></ul></div></div></div><div class="game"><span class="buy-in">$195</span><span class="type">NL Holdem</span></div></div></div></a></li>
+<li class=""><a href="/poker-tournament/foxwoods-mashantucket-155-1110am-nl-holdem-nlh-monday-deepstack-poker-tournament"><div class="tournament"><h2><span class="name"><span>Monday Deepstack</span></span></h2><div class="details"><div class="time"><span class="hour">11:10am</span><div class="week-days"><div class="days"><ul><li class="active"> M </li><li class=""> T </li><li class=""> W </li><li class=""> T </li><li class=""> F </li><li class=""> S </li><li class=""> S </li></ul></div></div></div><div class="game"><span class="buy-in">$155</span><span class="type">NL Holdem</span></div></div></div></a></li>
+</ol></section>
+<section class="tournament-calendar"><h2>Tournament Calendar</h2><div class="simple-calendar"><table class="table table-striped"><tbody><tr>
+<td class="day wday-1 future current-month has-events"> 30 <div class="calendar-date" style=""><h2 style="display: none;">Monday Nov 30, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-155-1110am-nl-holdem-nlh-monday-deepstack-poker-tournament?topid=299523-2026-11-30"><b>11:10am</b> $155NL
+</a><a class="tournament-link " href="/poker-tournament/2026-2026-holiday-stack-490-nl-holdem-holiday-stack-foxwoods?topid=309465-37674"><b>10:10am</b> $490NL
+</a></div></div></td>
+</tr></tbody></table></div></section>
+<section class="pnm-next-month-calendar" hidden=""><div class="simple-calendar"><table class="table table-striped"><tbody><tr>
+<td class="day wday-2 future current-month has-events"> 08 <div class="calendar-date" style="display: none"><h2>Tuesday Dec 08, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-135-1010am-nl-holdem-nlh-w-re-entries-poker-tournament?topid=191155-2026-12-08"><b>10:10am</b> $135NL
+</a></div></div></td>
+<td class="day wday-4 future current-month has-events"> 10 <div class="calendar-date" style="display: none"><h2>Thursday Dec 10, 2026</h2><div class="tournaments-in-date"><a class="tournament-link " href="/poker-tournament/foxwoods-mashantucket-195-510pm-nl-holdem-nlh-poker-tournament?topid=280045-2026-12-10"><b>5:10pm</b> $195NL
+</a></div></div></td>
+</tr></tbody></table></div></section></body></html>'''
+
+WYNN_URL = "https://www.pokeratlas.com/poker-room/wynn-las-vegas/tournaments"
+FOXWOODS_URL = "https://www.pokeratlas.com/poker-room/foxwoods-mashantucket/tournaments"
+CALENDAR_TODAY = DAEMON.date(2026, 11, 29)
+
+
+class PokerAtlasCalendarTests(unittest.TestCase):
+    def _rows(self, page, url, name, state):
+        return DAEMON.parse_pa_calendar(
+            page, name, 42, "00000000-0000-4000-8000-000000000000", url, state,
+            today=CALENDAR_TODAY,
+        )
+
+    def test_series_room_with_no_weekly_schedule_lists_its_dated_events(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        by_key = {(r["event_date"], r["start_time"], r["buy_in"]): r for r in rows}
+        self.assertEqual(len(rows), 8)
+        first = by_key[("2026-11-29", "11:00AM", 600)]
+        self.assertEqual(
+            first["tournament_name"],
+            "WPT World Championship Event #1: $600 NLH 1E $400K GTD",
+        )
+        self.assertEqual(first["guaranteed"], 400000)
+        self.assertEqual(first["game_type"], "NLH")
+        self.assertEqual(first["day_of_week"], "Sunday")
+        self.assertEqual(first["data_quality"], "scraped_verified")
+        self.assertFalse(first["is_recurring"])
+        self.assertTrue(first["is_special_event"])
+        self.assertEqual(first["series_name"], "WPT World Championship")
+        self.assertEqual(first["series_event_number"], "1")
+        self.assertIn("pa_calendar", first["flags"])
+        self.assertEqual(first["source_url"], WYNN_URL)
+        self.assertEqual(by_key[("2026-11-30", "11:00AM", 800)]["guaranteed"], 1000000)
+        self.assertEqual(
+            by_key[("2026-11-30", "1:00PM", 600)]["tournament_name"],
+            "WPT World Championship Event #1: NLH Day 2 $400K GTD",
+        )
+
+    def test_past_days_and_pokeratlas_test_entries_are_never_rows(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        dates = {r["event_date"] for r in rows}
+        self.assertNotIn("2026-11-07", dates)
+        self.assertNotIn("2026-11-28", dates)
+        self.assertFalse(any(r["buy_in"] in (0, 10400) for r in rows))
+        self.assertFalse(any("Test" in (r["tournament_name"] or "") for r in rows))
+
+    def test_next_month_section_and_game_mapping(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        by_key = {(r["event_date"], r["start_time"], r["buy_in"]): r for r in rows}
+        plo = by_key[("2026-12-01", "1:00PM", 1100)]
+        self.assertEqual(plo["game_type"], "PLO")
+        self.assertEqual(plo["tournament_name"], "WPT World Championship Event #8: $1,100 PLO")
+        self.assertEqual(by_key[("2026-12-07", "11:00AM", 1100)]["game_type"], "Mixed")
+        self.assertEqual(by_key[("2026-11-30", "12:00PM", 600)]["game_type"], "Mixed")
+        nightly = by_key[("2026-12-22", "6:00PM", 160)]
+        self.assertEqual(nightly["tournament_name"], "$10K GTD $160 Nightly")
+        self.assertEqual(nightly["guaranteed"], 10000)
+        self.assertFalse(nightly["is_special_event"])
+
+    def test_a_ten_dollar_calendar_event_is_kept(self):
+        # House of Kings, El Paso lists only $10 events and served none while
+        # the $20 text-parser floor applied to PokerAtlas' own price field.
+        page = (WYNN_CALENDAR_PAGE
+                .replace("wynn-las-vegas-160-600pm", "wynn-las-vegas-10-600pm")
+                .replace("<b>6:00pm</b> $160NL", "<b>6:00pm</b> $10NL"))
+        rows = self._rows(page, WYNN_URL, "Wynn Las Vegas", "NV")
+        self.assertIn(("2026-12-22", "6:00PM", 10),
+                      {(r["event_date"], r["start_time"], r["buy_in"]) for r in rows})
+
+    def test_the_text_floor_still_applies_to_unlabelled_prices(self):
+        def block(price, labelled):
+            buy = (f'<span class="buy-in">${price}</span>' if labelled
+                   else f'<span class="note">Bring ${price}</span>')
+            days = ''.join(f'<li class="{"active" if i == 2 else ""}">{d}</li>'
+                           for i, d in enumerate("MTWTFSS"))
+            return (f'<div class="tournament"><h2><span class="name"><span>NLH Bounty</span></span></h2>'
+                    f'<span class="hour">7:00pm</span><div class="days"><ul>{days}</ul></div>'
+                    f'{buy}<span class="type">NL Holdem</span></div>')
+        url = "https://www.pokeratlas.com/poker-room/house-of-kings-card-club-el-paso/tournaments"
+        labelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, True) + '</section>',
+                                        "House of Kings Card Club", 2019, "t", url, "TX")
+        unlabelled = DAEMON.parse_pa_html('<section class="tournament-schedule">' + block(10, False) + '</section>',
+                                          "House of Kings Card Club", 2019, "t", url, "TX")
+        self.assertEqual([10], [r["buy_in"] for r in labelled])
+        self.assertEqual([], unlabelled)
+
+    def test_shared_slot_keeps_the_event_over_its_satellite(self):
+        rows = self._rows(WYNN_CALENDAR_PAGE, WYNN_URL, "Wynn Las Vegas", "NV")
+        slot = [r for r in rows if r["event_date"] == "2026-12-12"]
+        self.assertEqual(len(slot), 1)
+        self.assertEqual(
+            slot[0]["tournament_name"],
+            "WPT World Championship Event #11: Prime Championship Final Table $5M GTD",
+        )
+        self.assertEqual(slot[0]["guaranteed"], 5000000)
+        keys = [DAEMON.upsert_key(r) for r in rows]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_exception_blocks_become_their_listed_dates_only(self):
+        weekly = DAEMON.parse_pa_html(
+            FOXWOODS_CALENDAR_PAGE, "Foxwoods Resort Casino", 1835, "batch",
+            FOXWOODS_URL, "CT",
+        )
+        self.assertEqual([(r["day_of_week"], r["buy_in"]) for r in weekly], [("Monday", 155)])
+        rows = DAEMON.parse_pa_calendar(
+            FOXWOODS_CALENDAR_PAGE, "Foxwoods Resort Casino", 1835,
+            "00000000-0000-4000-8000-000000000000", FOXWOODS_URL, "CT",
+            recurring=weekly, today=CALENDAR_TODAY,
+        )
+        by_date = {r["event_date"]: r for r in rows}
+        self.assertEqual(sorted(by_date), ["2026-11-30", "2026-12-08", "2026-12-10"])
+        self.assertEqual(by_date["2026-11-30"]["buy_in"], 490)
+        self.assertEqual(by_date["2026-11-30"]["tournament_name"], "Holiday Stack")
+        self.assertEqual(by_date["2026-12-08"]["tournament_name"], "NLH w/Re-Entries")
+        self.assertEqual(by_date["2026-12-08"]["start_time"], "10:10AM")
+        self.assertEqual(
+            by_date["2026-12-10"]["tournament_name"], "No Limit Hold'em 5:10PM $195 Buy In",
+        )
+        self.assertFalse(any(r["buy_in"] == 155 for r in rows))
+
+    def test_horizon_bounds_the_rows(self):
+        rows = DAEMON.parse_pa_calendar(
+            WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL, "NV",
+            today=DAEMON.date(2026, 12, 2),
+        )
+        self.assertEqual(
+            sorted({r["event_date"] for r in rows}), ["2026-12-07", "2026-12-12", "2026-12-22"],
+        )
+        far = DAEMON.parse_pa_calendar(
+            WYNN_CALENDAR_PAGE, "Wynn Las Vegas", 42, "batch", WYNN_URL, "NV",
+            today=DAEMON.date(2026, 8, 1),
+        )
+        self.assertEqual(far, [])
+
+    def test_page_without_calendar_is_unchanged(self):
+        page = WYNN_CALENDAR_PAGE.split('<section class="tournament-calendar">')[0] + "</body></html>"
+        self.assertEqual(self._rows(page, WYNN_URL, "Wynn Las Vegas", "NV"), [])
+
+    def test_scrape_venue_reads_the_calendar_and_asks_for_next_month(self):
+        seen_kwargs = []
+
+        class Session:
+            source_errors = 0
+            last_fetch_status = 200
+            last_fetch_final_url = ""
+
+            def note_source_error(self):
+                self.source_errors += 1
+
+            def fetch_page(self, url, **kwargs):
+                if url == WYNN_URL:
+                    seen_kwargs.append(kwargs)
+                    self.last_fetch_final_url = url
+                    return WYNN_CALENDAR_PAGE
+                self.last_fetch_final_url = url
+                return ""
+
+        venue = {"id": 3361, "name": "Wynn Las Vegas", "city": "Las Vegas", "state": "NV",
+                 "pokeratlas_url": WYNN_URL, "scrape_url": WYNN_URL}
+        with mock.patch.object(DAEMON.time, "sleep"), mock.patch.object(
+            DAEMON, "save_evidence", return_value="offline.json",
+        ), mock.patch.object(DAEMON, "local_today", return_value=CALENDAR_TODAY):
+            result = DAEMON.scrape_venue(venue, Session(), "00000000-0000-4000-8000-000000000000", {}, {})
+        self.assertTrue(result["found"])
+        self.assertEqual(result["source"], "pokeratlas")
+        self.assertEqual(len(result["records"]), 8)
+        self.assertIs(seen_kwargs[0].get("page_action"), DAEMON.pa_calendar_page_action)
+
+    def test_event_details_from_slug_shapes(self):
+        details = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-27-10400-nl-holdem-10-400-wpt-1a-wynn?topid=300455",
+            "wynn-las-vegas", 10400,
+        )
+        self.assertEqual(details["name"], "WPT World Championship Event #27: $10,400 WPT 1A")
+        self.assertEqual(details["event_number"], "27")
+        mixed = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-4-600-fl-m-600-mixed-triple-draw-a-5-2-7-badugi-wynn?topid=300261",
+            "wynn-las-vegas", 600,
+        )
+        self.assertEqual(
+            mixed["name"], "WPT World Championship Event #4: $600 Mixed Triple Draw A-5 2-7 Badugi",
+        )
+        six_max = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-event-48-10100-nl-holdem-10-500-nlh-6-max-wynn?topid=301584",
+            "wynn-las-vegas", 10100,
+        )
+        self.assertEqual(six_max["name"], "WPT World Championship Event #48: $10,500 NLH 6-Max")
+        seats = DAEMON.pa_calendar_event_details(
+            "/poker-tournament/2026-2026-wpt-world-championship-200-nl-holdem-200-milestone-satellite-to-prime-championship-50-seats-gtd-wynn?topid=301795",
+            "wynn-las-vegas", 200,
+        )
+        self.assertIsNone(seats["guaranteed"])
+        self.assertEqual(
+            seats["name"],
+            "WPT World Championship: $200 Milestone Satellite To Prime Championship 50 Seats GTD",
+        )
+
+    def test_page_action_returns_the_page_and_swallows_failures(self):
+        import asyncio
+
+        class Page:
+            def __init__(self, fail):
+                self.fail = fail
+                self.scripts = []
+
+            async def evaluate(self, script):
+                self.scripts.append(script)
+                if self.fail:
+                    raise RuntimeError("navigation lost")
+                return "appended"
+
+        for fail in (False, True):
+            page = Page(fail)
+            self.assertIs(asyncio.run(DAEMON.pa_calendar_page_action(page)), page)
+            self.assertEqual(page.scripts, [DAEMON.PA_NEXT_MONTH_CALENDAR_JS])
+        self.assertIn("tournaments_calendar", DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
+        self.assertIn(DAEMON.PA_NEXT_MONTH_SECTION_CLASS, DAEMON.PA_NEXT_MONTH_CALENDAR_JS)
+
+
+class RetiredGlobalSourcesTests(unittest.TestCase):
+    def test_cycle_no_longer_fetches_hendonmob_or_cardplayer(self):
+        source = Path(DAEMON.__file__).read_text()
+        cycle = source[source.index("def main("):]
+        self.assertNotIn("fetch_hendonmob(session_mgr)", cycle)
+        self.assertNotIn("fetch_cardplayer(session_mgr)", cycle)
+        self.assertIn("hm_map: dict = {}", cycle)
+
+
+class NonSchedulePdfTests(unittest.TestCase):
+    def test_rules_menus_payouts_and_forms_are_not_schedules(self):
+        page = """
+        <a href="/uploads/2016/04/poker-payout-structure-2016.pdf">Payouts</a>
+        <a href="/uploads/2019/04/poker-rules-04-2019.pdf">Rules</a>
+        <a href="https://x.com/wp-content/uploads/2019/01/Domestic-International-Wiring-Instructions.pdf">Wire</a>
+        <a href="https://x.com/wp-content/uploads/2019/07/19-SHRH-5755_Poker-forms_of_ID_scroll-1080x1920.pdf">ID</a>
+        <a href="https://x.com/wp-content/uploads/2025/05/Poker-Cafe-Bol-Menu-5-7-25.pdf">Menu</a>
+        <a href="https://x.com/wp-content/uploads/2021/07/21-SHRH-04277-Tournament-Poker-Rules_8.5x11.pdf">Rules</a>
+        <a href="https://x.com/wp-content/uploads/2026/10/wsop-points-race-2.pdf">Race</a>
+        <a href="https://x.com/wp-content/uploads/2026/09/2026-RRPO-Event34-3500-MSPT-Championship-Event-2M-GTD.pdf">Event 34</a>
+        <a href="https://x.com/wp-content/uploads/2026/11/dec-poker-promos.pdf">December</a>
+        <a href="https://x.com/schedules/weekly-tournament-schedule.pdf">Weekly Tournament Schedule</a>
+        """
+        found = DAEMON.find_pdfs(page, "https://x.com/poker/")
+        self.assertEqual([
+            "https://x.com/wp-content/uploads/2026/09/2026-RRPO-Event34-3500-MSPT-Championship-Event-2M-GTD.pdf",
+            "https://x.com/wp-content/uploads/2026/11/dec-poker-promos.pdf",
+            "https://x.com/schedules/weekly-tournament-schedule.pdf",
+        ], found)
+        self.assertFalse(DAEMON.pdf_is_not_a_schedule("https://x.com/tournaments.pdf"))
+
+
+class AntiHallucinationGuardTests(unittest.TestCase):
+    """2026-11-29: Wynn's 157 PokerAtlas calendar dates were dropped whole
+    because 95.5% of its real buy-ins are round hundreds."""
+
+    @staticmethod
+    def _rows(buyins, quality):
+        return [{"buy_in": b, "data_quality": quality, "day_of_week": "Monday",
+                 "event_date": f"2026-12-{(i % 28) + 1:02d}", "start_time": f"{10 + i % 10}:00",
+                 "tournament_name": f"NLH Event {i}"} for i, b in enumerate(buyins)]
+
+    def test_round_prices_from_a_structured_source_are_kept(self):
+        wynn = [1100] * 37 + [1600] * 25 + [600] * 20 + [800] * 15 + [400] * 14 + [250] * 2
+        self.assertTrue(DAEMON.anti_hallucination_ok(self._rows(wynn, "scraped_verified")))
+
+    def test_round_prices_a_text_parser_guessed_are_still_refused(self):
+        self.assertFalse(DAEMON.anti_hallucination_ok(
+            self._rows([100, 200, 300, 400, 500, 600], "scraped_inferred")))
+
+    def test_guessed_rows_are_judged_even_beside_structured_ones(self):
+        rows = (self._rows([140, 235, 160], "scraped_verified")
+                + self._rows([100, 200, 300, 400, 500], "scraped_inferred"))
+        self.assertFalse(DAEMON.anti_hallucination_ok(rows))
+
+
+class _FixedDatetime(DAEMON.datetime):
+    """datetime whose now() is pinned, for date-boundary tests."""
+
+    FIXED = DAEMON.datetime(2026, 11, 30, 2, 0, tzinfo=DAEMON.timezone.utc)
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.FIXED.astimezone(tz) if tz else cls.FIXED.replace(tzinfo=None)
+
+
+class CollectorRootCauseTests(unittest.TestCase):
+    """Regressions for the 2026-11-29 collector audit (PR pnm/collector-root-causes)."""
+
+    # ── 1. stalest first, and a restart keeps what was read ─────────────────
+    def test_cycle_order_is_stalest_first_with_never_read_venues_leading(self):
+        rows = [
+            {"id": 1, "name": "Graton", "schedule_last_scraped_at": "2026-11-29T20:00:00+00:00"},
+            {"id": 3367, "name": "Bay 101", "schedule_last_scraped_at": "2026-09-06T12:00:00+00:00"},
+            {"id": 3348, "name": "The Venetian", "schedule_last_scraped_at": None},
+            {"id": 2, "name": "Late", "schedule_last_scraped_at": "2026-11-28T08:00:00Z"},
+        ]
+        ordered = [row["id"] for row in DAEMON.order_stalest_first(rows)]
+        self.assertEqual(ordered, [3348, 3367, 2, 1])
+
+    def test_daemon_cohort_is_read_stalest_first_but_batches_keep_id_order(self):
+        cohort = [
+            {"id": 10, "name": "A", "schedule_last_scraped_at": "2026-11-29T00:00:00Z"},
+            {"id": 20, "name": "B", "schedule_last_scraped_at": "2026-09-06T00:00:00Z"},
+        ]
+        with mock.patch.object(DAEMON, "sb_get_checked", side_effect=[list(cohort), []]) as get:
+            self.assertEqual([v["id"] for v in DAEMON.load_venues()], [20, 10])
+        self.assertIn("order=schedule_last_scraped_at.asc.nullsfirst,id.asc", get.call_args_list[0].args[1])
+        with mock.patch.object(DAEMON, "sb_get_checked", side_effect=[list(cohort), []]):
+            self.assertEqual([v["id"] for v in DAEMON.load_venues(1)], [10, 20])
+
+    def test_partial_chunk_is_saved_once_its_oldest_venue_has_waited(self):
+        self.assertFalse(DAEMON.chunk_flush_due(0, None, 1000.0))
+        self.assertFalse(DAEMON.chunk_flush_due(3, 1000.0, 1000.0 + DAEMON.CHUNK_MAX_AGE_S - 1))
+        self.assertTrue(DAEMON.chunk_flush_due(3, 1000.0, 1000.0 + DAEMON.CHUNK_MAX_AGE_S))
+        self.assertTrue(DAEMON.chunk_flush_due(DAEMON.CHUNK_SIZE, 1000.0, 1000.0))
+
+    def test_shutdown_guard_waits_for_a_save_in_progress(self):
+        guard = DAEMON.ShutdownGuard()
+        with self.assertRaises(DAEMON.ShutdownRequested):
+            guard.handler(15)
+        guard = DAEMON.ShutdownGuard()
+        saved = []
+        with self.assertRaises(DAEMON.ShutdownRequested):
+            with guard.deferred():
+                guard.handler(15)          # arrives mid-save: recorded, not raised
+                saved.append("flushed")
+        self.assertEqual(saved, ["flushed"])
+
+    class _Session:
+        source_errors = 0
+        failure_causes: dict = {}
+        probe_outcomes: dict = {}
+
+        def connect(self):
+            return True
+
+        def disconnect(self):
+            pass
+
+        def ensure_connected(self):
+            return True
+
+    def _run_cycle(self, scrape_side_effect, venues, *, argv=("daemon",), sleep_until=None):
+        flushed = []
+
+        def flush(chunk, _batch):
+            flushed.append([vr["vid"] for vr in chunk])
+            return {"attempted": 0, "persisted": 0, "rejected": 0}
+
+        patches = [
+            mock.patch.object(DAEMON, "network_ok", return_value=True),
+            mock.patch.object(DAEMON, "DaemonSessionManager", self._Session),
+            mock.patch.object(DAEMON, "load_venues", return_value=venues),
+            mock.patch.object(DAEMON, "scrape_venue", side_effect=scrape_side_effect),
+            mock.patch.object(DAEMON, "flush_chunk", side_effect=flush),
+            mock.patch.object(DAEMON, "write_heartbeat"),
+            mock.patch.object(DAEMON, "persist_scraper_metric", side_effect=lambda _s, o, *_a: (o, False)),
+            mock.patch.object(DAEMON, "sb_audit", return_value=True),
+            mock.patch.object(DAEMON, "alert_push", return_value=True),
+            mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
+            mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", return_value=True),
+            mock.patch.object(DAEMON, "log"),
+            mock.patch.object(DAEMON.time, "sleep"),
+            mock.patch.object(DAEMON.ShutdownGuard, "install"),
+            mock.patch.object(DAEMON.sys, "argv", ["tournament-schedule-daemon.py"]),
+        ]
+        if sleep_until is not None:
+            patches.append(mock.patch.object(DAEMON, "sleep_until", side_effect=sleep_until))
+        for patcher in patches:
+            patcher.start()
+        try:
+            with self.assertRaises(SystemExit) as stopped:
+                DAEMON.main()
+        finally:
+            for patcher in reversed(patches):
+                patcher.stop()
+        return stopped.exception.code, flushed
+
+    def test_stop_signal_mid_cycle_saves_every_finished_venue(self):
+        venues = [{"id": n, "name": f"Room {n}"} for n in (101, 102, 103)]
+
+        def scrape(venue, *_args, **_kwargs):
+            if venue["id"] == 103:
+                raise DAEMON.ShutdownRequested(15)   # SIGTERM while reading venue 3
+            return {"vid": venue["id"], "name": venue["name"], "found": True,
+                    "records": [{"venue_id": venue["id"]}], "valid_empty": False}
+
+        code, flushed = self._run_cycle(scrape, venues)
+        self.assertEqual(code, 0)
+        self.assertEqual(flushed, [[101, 102]])
+
+    # ── 2. a cycle starts every 24 h from the previous START ────────────────
+    def test_next_cycle_is_scheduled_from_the_previous_cycle_start(self):
+        start = 1_000_000.0
+        self.assertEqual(DAEMON.seconds_until_next_cycle(start, start + 6 * 3600), 18 * 3600)
+        self.assertEqual(DAEMON.seconds_until_next_cycle(start, start + 30 * 3600), 0.0)
+
+    def test_daemon_sleeps_until_start_plus_24h_not_24h_after_the_end(self):
+        clock = {"now": 5_000_000.0}
+        deadlines = []
+
+        def fake_time():
+            return clock["now"]
+
+        def scrape(venue, *_args, **_kwargs):
+            clock["now"] += 5 * 3600          # the cycle takes five hours
+            return {"vid": venue["id"], "name": "R", "found": True,
+                    "records": [{"venue_id": venue["id"]}], "valid_empty": False}
+
+        def stop_in_sleep(deadline, **_kwargs):
+            deadlines.append(deadline)
+            raise DAEMON.ShutdownRequested(15)
+
+        with mock.patch.object(DAEMON.time, "time", side_effect=fake_time):
+            code, _flushed = self._run_cycle(
+                scrape, [{"id": 1, "name": "R"}], sleep_until=stop_in_sleep,
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(deadlines, [5_000_000.0 + DAEMON.CYCLE_SLEEP])
+
+    def test_sleep_until_does_not_drift_on_slow_ticks(self):
+        clock = {"now": 0.0}
+
+        def slow_sleep(seconds):
+            clock["now"] += seconds * 1.02 + 0.01   # every tick overshoots
+
+        DAEMON.sleep_until(21600.0, clock=lambda: clock["now"], sleeper=slow_sleep)
+        self.assertGreaterEqual(clock["now"], 21600.0)
+        self.assertLess(clock["now"], 21600.0 + 61.3)
+
+    # ── 3. only our faults fail a cycle ─────────────────────────────────────
+    NOV_28_WORLD = {
+        "dns_dead_host": 87, "network_error": 57, "access_challenge": 49,
+        "http_403_blocked": 34, "pdf_image_only_no_text": 25, "timeout": 16,
+        "tls_error": 16, "pa_configured_url_final_room_path_mismatch": 10,
+        "http_400": 8, "anti_hallucination_drop": 1, "http_5xx": 1, "fetch_exception": 1,
+    }
+
+    def _classify(self, **overrides):
+        args = dict(attempted=3106, persisted=3106, rejected=0, write_failures=0,
+                    venue_exceptions=0, failure_causes=dict(self.NOV_28_WORLD),
+                    venues_processed=446, venues_failed=76)
+        args.update(overrides)
+        return DAEMON.classify_tournament_cycle(**args)
+
+    def test_third_party_site_errors_are_reported_not_failed(self):
+        outcome = self._classify()
+        self.assertEqual(outcome["run_status"], DAEMON.RUN_SUCCESS if hasattr(DAEMON, "RUN_SUCCESS") else "success")
+        self.assertEqual(outcome["errors"], 0)
+        self.assertIn("third_party_source_errors=305", outcome["status_reason"])
+        self.assertIn("dns_dead_host:87", outcome["status_reason"])
+
+    def test_our_faults_still_fail_the_cycle(self):
+        self.assertEqual(self._classify(write_failures=1)["run_status"], "partial")
+        self.assertEqual(self._classify(venue_exceptions=2)["run_status"], "partial")
+        crash = dict(self.NOV_28_WORLD, pa_page_exception=1)
+        outcome = self._classify(failure_causes=crash)
+        self.assertEqual(outcome["run_status"], "partial")
+        self.assertIn("own_causes=pa_page_exception:1", outcome["status_reason"])
+        self.assertEqual(self._classify(persisted=0, attempted=0)["run_status"], "failed")
+        self.assertEqual(self._classify(no_venues_loaded=True)["run_status"], "partial")
+
+    def test_most_venues_failing_is_a_failed_cycle_even_if_every_error_is_third_party(self):
+        outcome = self._classify(venues_failed=300)
+        self.assertEqual(outcome["run_status"], "partial")
+        self.assertIn("venues_failed=300/446", outcome["status_reason"])
+
+    def test_all_confirmed_empty_targeted_run_is_valid_empty(self):
+        outcome = self._classify(attempted=0, persisted=0, failure_causes={},
+                                 venues_processed=2, venues_failed=0, valid_empty_venues=2)
+        self.assertEqual(outcome["run_status"], "valid_empty")
+
+    # ── 4. sleep/wake detection ─────────────────────────────────────────────
+    def test_normal_slow_venues_never_look_like_a_sleep(self):
+        clock = {"wall": 0.0, "mono": 0.0}
+        detector = DAEMON.SleepWakeDetector(wall=lambda: clock["wall"], mono=lambda: clock["mono"])
+        fired = 0
+        for _venue in range(400):                  # 400 venues at 45 s each
+            clock["wall"] += 45.0
+            clock["mono"] += 45.0
+            fired += bool(detector.slept())
+        self.assertEqual(fired, 0)
+        clock["wall"] += 1800.0                    # the Mac sleeps 30 minutes
+        clock["mono"] += 3.0
+        self.assertGreater(detector.slept(), 1700)
+        clock["wall"] += 45.0
+        clock["mono"] += 45.0
+        self.assertEqual(detector.slept(), 0.0)
+
+    # ── 5. silent zero-row PokerAtlas pages are logged; banner is current ───
+    def test_identity_checked_pokeratlas_page_with_no_rows_is_logged(self):
+        page = LODGE_EMPTY_PAGE.replace(
+            "Bad beat! We are told that Lodge Austin does not currently run any poker tournaments.",
+            "",
+        ).replace('<p class="no-tournaments">', "<p>")
+        venue = {"id": 1828, "name": "Lodge Poker Club", "city": "Austin", "state": "TX",
+                 "scrape_url": LODGE_URL}
+        session = PokerAtlasProbeAccountingTests.Session({LODGE_URL: page})
+        with mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "save_evidence", return_value="x.json"), \
+                mock.patch.object(DAEMON, "save_html_snapshot", return_value=None), \
+                mock.patch.object(DAEMON, "log") as log:
+            result = DAEMON.scrape_venue(venue, session, "b", {}, {})
+        self.assertFalse(result["found"])
+        lines = [str(call.args[0]) for call in log.call_args_list]
+        zero = [line for line in lines if "PA ZERO ROWS" in line]
+        self.assertEqual(len(zero), 1, lines)
+        self.assertIn("venue 1828", zero[0])
+        self.assertIn("empty_section_empty_marker_missing", zero[0])
+
+    def test_startup_banner_names_only_the_live_sources(self):
+        self.assertNotIn("5-Source", DAEMON.STARTUP_BANNER)
+        self.assertIn("HendonMob and CardPlayer retired", DAEMON.STARTUP_BANNER)
+
+    # ── 6. failed reads are recorded; confirmed-empty retires its rows ──────
+    def test_failed_read_records_error_state_and_time_without_success_stamps(self):
+        failed = {"vid": 3367, "name": "Bay 101", "found": False, "records": [],
+                  "valid_empty": False, "source_unresolvable": False,
+                  "scrape_status": "complete", "last_success_at": "2026-09-06T12:00:00+00:00",
+                  "read_causes": {"pa_configured_url_not_found": 1}}
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True) as audit, \
+                mock.patch.object(DAEMON, "deactivate_stale_rows") as retire:
+            DAEMON.flush_chunk([failed], "batch-9")
+        patch_venue.assert_called_once_with(3367, {"scrape_status": "error"})
+        retire.assert_not_called()
+        (row,), = audit.call_args.args
+        self.assertEqual(row["record_id"], "poker_venues:3367")
+        self.assertEqual(row["old_data"], {"scrape_status": "complete"})
+        self.assertEqual(row["new_data"]["scrape_status"], "error")
+        self.assertTrue(row["new_data"]["schedule_read_failed_at"])
+        self.assertEqual(row["new_data"]["causes"], {"pa_configured_url_not_found": 1})
+        self.assertEqual(row["new_data"]["schedule_last_scraped_at"], "2026-09-06T12:00:00+00:00")
+
+    def test_failed_read_after_a_confirmed_empty_read_keeps_that_statement(self):
+        failed = {"vid": 1828, "name": "Lodge", "found": False, "records": [],
+                  "valid_empty": False, "scrape_status": "no_tournaments"}
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True) as patch_venue, \
+                mock.patch.object(DAEMON, "sb_insert_audit_rows", return_value=True) as audit:
+            DAEMON.persist_failed_reads([failed], "batch-9")
+        patch_venue.assert_not_called()
+        (row,), = audit.call_args.args
+        self.assertTrue(row["new_data"]["schedule_read_failed_at"])
+
+    def test_source_less_venue_is_not_marked_as_a_failed_read(self):
+        nothing = {"vid": 3485, "found": False, "records": [], "valid_empty": False,
+                   "source_unresolvable": True, "scrape_status": "no_url"}
+        self.assertFalse(DAEMON.venue_read_failed(nothing))
+
+    def test_pokeratlas_confirmed_empty_page_is_a_complete_read(self):
+        venue = {"id": 1969, "name": "Lodge Poker Club", "city": "Austin", "state": "TX",
+                 "scrape_url": LODGE_URL}
+        session = PokerAtlasProbeAccountingTests.Session({LODGE_URL: LODGE_EMPTY_PAGE})
+        with mock.patch.object(DAEMON.time, "sleep"), \
+                mock.patch.object(DAEMON, "save_evidence", return_value="x.json"), \
+                mock.patch.object(DAEMON, "save_html_snapshot", return_value=None):
+            result = DAEMON.scrape_venue(venue, session, "b", {}, {})
+        self.assertTrue(result["valid_empty"])
+        self.assertEqual(result["complete_sources"], ["pokeratlas"])
+
+    def test_confirmed_empty_retires_that_sources_rows_now(self):
+        empty = {"vid": 1969, "name": "Muskegon Poker Room", "found": False, "records": [],
+                 "valid_empty": True, "primary_url": LODGE_URL, "source": "pokeratlas",
+                 "complete_sources": ["pokeratlas"]}
+        with mock.patch.object(DAEMON, "sb_patch_venue", return_value=True), \
+                mock.patch.object(DAEMON, "deactivate_stale_rows", return_value=True) as retire:
+            DAEMON.persist_confirmed_empty_schedules([empty], "batch-2")
+        retire.assert_called_once_with(1969, "batch-2", superseded_sources=["pokeratlas"])
+
+    # ── (b) a complete read retires its own source's unconfirmed rows ──────
+    def test_complete_read_retires_same_source_rows_at_any_age(self):
+        young = DAEMON.datetime.now(DAEMON.timezone.utc).isoformat()
+        rows = [
+            {"id": "a1", "scrape_batch_id": "old", "last_scraped": young, "scrape_source": "pokeratlas"},
+            {"id": "a2", "scrape_batch_id": "now", "last_scraped": young, "scrape_source": "pokeratlas"},
+            {"id": "a3", "scrape_batch_id": "old", "last_scraped": young, "scrape_source": "website"},
+        ]
+        with mock.patch.object(DAEMON, "sb_get_checked", return_value=rows), \
+                mock.patch.object(DAEMON, "sb_patch_rows", return_value=True) as patch_rows:
+            self.assertTrue(DAEMON.deactivate_stale_rows(
+                1969, "now", superseded_sources=["pokeratlas"]))
+        patch_rows.assert_called_once_with(
+            "venue_daily_tournaments", "?id=in.(a1)&is_active=eq.true", {"is_active": False})
+
+    def test_a_page_without_both_calendar_months_is_a_partial_read(self):
+        page = ('<section class="tournament-schedule"><div class="tournament"></div></section>'
+                '<section class="tournament-calendar"><table></table></section>')
+        full = page + f'<section class="{DAEMON.PA_NEXT_MONTH_SECTION_CLASS}"></section>'
+        kwargs = dict(schedule_rows=5, calendar_rows=3, fallback_rows=0, confirmed_empty=False)
+        self.assertTrue(DAEMON.pokeratlas_read_is_complete(full, **kwargs))
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(page, **kwargs))
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(
+            full, schedule_rows=0, calendar_rows=0, fallback_rows=4, confirmed_empty=False))
+        # Parser silence, or weekly blocks the parser did not read, is never complete.
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(
+            full, schedule_rows=0, calendar_rows=0, fallback_rows=0, confirmed_empty=False))
+        self.assertFalse(DAEMON.pokeratlas_read_is_complete(
+            full, schedule_rows=0, calendar_rows=3, fallback_rows=0, confirmed_empty=False))
+
+    # ── (a) one venue is one schedule whatever it is called ────────────────
+    def test_renamed_venue_rows_collapse_on_venue_id(self):
+        base = {"venue_id": 2967, "event_date": "2026-12-05", "day_of_week": "Saturday",
+                "start_time": "12:00 PM", "buy_in": 120, "game_type": "NLH"}
+        rows = [dict(base, venue_name="Island Casino"),
+                dict(base, venue_name="Island Resort & Casino")]
+        self.assertEqual(len(DAEMON.collapse_occurrence_duplicates(rows)), 1)
+
+    # ── 7. today's one-offs survive an evening read ─────────────────────────
+    def test_tonights_dated_event_is_kept_after_7pm_eastern(self):
+        # 2026-11-30 02:00 UTC is 9 pm Eastern and 6 pm Pacific on Nov 29.
+        with mock.patch.object(DAEMON, "datetime", _FixedDatetime):
+            self.assertTrue(DAEMON.generic_event_date_is_current_or_future(
+                "2026-11-29", "America/Los_Angeles"))
+            self.assertTrue(DAEMON.generic_event_date_is_current_or_future("2026-11-29"))
+            self.assertFalse(DAEMON.generic_event_date_is_current_or_future(
+                "2026-11-28", "America/Los_Angeles"))
+
+    # ── (c) the past-event sweep is hourly and uses each row's own date ────
+    def test_past_event_sweep_uses_each_rows_local_date(self):
+        # 2026-11-30 05:30 UTC: 00:30 Nov 30 Eastern, 21:30 Nov 29 Pacific.
+        fixed = DAEMON.datetime(2026, 11, 30, 5, 30, tzinfo=DAEMON.timezone.utc)
+
+        class Fixed(_FixedDatetime):
+            FIXED = fixed
+
+        rows = [
+            {"id": "p1", "event_date": "2026-11-29", "timezone": "America/Los_Angeles"},
+            {"id": "e1", "event_date": "2026-11-29", "timezone": "America/New_York"},
+            {"id": "n1", "event_date": "2026-11-29", "timezone": None},
+            {"id": "p0", "event_date": "2026-11-28", "timezone": "America/Los_Angeles"},
+        ]
+        with mock.patch.object(DAEMON, "datetime", Fixed), \
+                mock.patch.object(DAEMON, "sb_get_checked", side_effect=[rows]) as get, \
+                mock.patch.object(DAEMON, "sb_patch_rows", return_value=True) as patch_rows:
+            self.assertTrue(DAEMON.deactivate_past_events())
+        self.assertIn("event_date=lt.2026-11-30", get.call_args.args[1])
+        patch_rows.assert_called_once_with(
+            "venue_daily_tournaments", "?id=in.(e1,n1,p0)&is_active=eq.true", {"is_active": False})
+
+    def test_past_event_sweep_runs_at_most_hourly(self):
+        clock = {"now": 0.0}
+        sweeps = []
+        sweep = DAEMON.PastEventSweepClock(clock=lambda: clock["now"], sweep=lambda: sweeps.append(clock["now"]))
+        for minute in range(0, 181, 5):
+            clock["now"] = minute * 60.0
+            sweep.run_if_due()
+        self.assertEqual(sweeps, [0.0, 3600.0, 7200.0, 10800.0])
+
+    def test_inter_cycle_sleep_keeps_sweeping(self):
+        clock = {"now": 0.0}
+        sweeps = []
+        sweep = DAEMON.PastEventSweepClock(clock=lambda: clock["now"], sweep=lambda: sweeps.append(clock["now"]))
+
+        def sleeper(seconds):
+            clock["now"] += seconds
+
+        DAEMON.sleep_until(5 * 3600.0, clock=lambda: clock["now"], sleeper=sleeper,
+                           between=sweep.run_if_due)
+        self.assertEqual(len(sweeps), 5)
+
+
+
+class TestNamespaceHoldsOnlyTestsTests(unittest.TestCase):
+    """L6, 2026-11-29: scripts/test_venue.py and scripts/test_pa_parser.py were
+    live-scrape probes named like tests, so a plain ``pytest scripts/`` started
+    a stealth browser against PokerAtlas. A probe now lives under probe_*."""
+
+    def test_every_scripts_test_file_defines_tests(self):
+        scripts = Path(__file__).resolve().parent
+        offenders = []
+        for path in sorted(scripts.glob("test_*.py")):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            if "def test_" not in text and "TestCase" not in text:
+                offenders.append(path.name)
+        self.assertEqual(offenders, [])
+        for probe in ("probe_pokeratlas_venue_status.py", "probe_pokeratlas_schedule_parser.py"):
+            text = (scripts / probe).read_text(encoding="utf-8")
+            self.assertIn('if __name__ == "__main__":', text)
 
 
 if __name__ == "__main__":

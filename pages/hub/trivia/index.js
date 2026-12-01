@@ -5,13 +5,16 @@
 
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/router';
 import { supabase } from '../../../src/lib/supabase';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
+import * as wireCatalog from '../../../src/lib/newsletter/weeklyWireCatalog.mjs';
 
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
+import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
@@ -21,7 +24,13 @@ import styles from '../../../src/styles/trivia/TriviaHub.module.css';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { isTriviaPvpReleased } from '../../../src/lib/trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
+import {
+    getTriviaMode,
+    getTriviaModeRoute,
+    resolveTriviaModeAvailability,
+} from '../../../src/config/triviaModeRegistry.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import {
     createTriviaLobbyAccountRequestGuard,
@@ -29,6 +38,12 @@ import {
 } from '../../../src/lib/trivia/lobbyAccountIsolation.mjs';
 
 const GAME_SETTINGS_KEY = 'trivia_settings';
+const FREE_PREFETCH_ROUTES = Object.freeze([
+    '/hub/trivia/daily',
+    '/hub/trivia/history',
+    '/hub/trivia/rules',
+    '/hub/trivia/pro',
+]);
 
 function mirrorGamePreference(key, value) {
     if (typeof window === 'undefined') return;
@@ -42,12 +57,134 @@ function mirrorGamePreference(key, value) {
     }
 }
 
+function WeeklyWireTriviaBanner({ router }) {
+    const rawQ = Array.isArray(router?.query?.wire_q) ? router.query.wire_q[0] : router?.query?.wire_q;
+    const rawPick = Array.isArray(router?.query?.pick) ? router.query.pick[0] : router?.query?.pick;
+    const cleanSlug = typeof rawQ === 'string' ? rawQ.trim().toLowerCase() : '';
+
+    const catalog = wireCatalog.TRIVIA_OF_THE_WEEK_CATALOG || [];
+    const matchedTrivia = cleanSlug
+        ? catalog.find((item) => String(item.slug || '').toLowerCase() === cleanSlug)
+        : null;
+
+    // The pick is stored with the slug it answers, so moving to another ?wire_q= question can never
+    // show the previous question's pick against the new options.
+    const [pickState, setPickState] = useState({ slug: '', key: '' });
+    const userPick = pickState.slug === cleanSlug ? pickState.key : '';
+    const optionKeys = (matchedTrivia?.options || []).map((opt) => String(opt.key));
+
+    useEffect(() => {
+        if (!cleanSlug || typeof rawPick !== 'string') return;
+        const upper = rawPick.trim().toUpperCase();
+        if (['A', 'B', 'C', 'D'].includes(upper) && optionKeys.includes(upper)) {
+            setPickState({ slug: cleanSlug, key: upper });
+        }
+        // optionKeys derives from cleanSlug, so the slug and pick are the complete dependency set.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cleanSlug, rawPick]);
+
+    if (!matchedTrivia) return null;
+
+    const isCorrect = userPick && userPick === matchedTrivia.answerKey;
+
+    return (
+        <section
+            data-weekly-wire-trivia-card="true"
+            aria-label="Weekly Wire Trivia Of The Week"
+            className="smarterdesign sd-panel"
+            style={{
+                marginBottom: 20,
+                padding: '18px 20px',
+                color: 'var(--sd-text, #f2f7ff)',
+            }}
+        >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <span style={{ color: 'var(--sd-ice, #86daff)', fontSize: 13, fontWeight: 700, letterSpacing: '0.03em' }}>
+                    Weekly Wire Trivia Of The Week
+                </span>
+                {matchedTrivia.categoryLabel && (
+                    <span style={{ color: 'var(--sd-ice, #86daff)', fontSize: 12, fontWeight: 700, background: 'rgba(134, 218, 255, 0.12)', border: '1px solid rgba(134, 218, 255, 0.35)', padding: '2px 10px', borderRadius: 4 }}>
+                        {matchedTrivia.categoryLabel}
+                    </span>
+                )}
+            </div>
+            <h2 style={{ margin: '0 0 12px 0', fontSize: 18, fontWeight: 700, color: 'var(--sd-text, #f2f7ff)', lineHeight: 1.35 }}>
+                {matchedTrivia.question}
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 12 }}>
+                {(matchedTrivia.options || []).map((opt) => {
+                    const isSelected = userPick === opt.key;
+                    const isTheAnswer = userPick && opt.key === matchedTrivia.answerKey;
+                    return (
+                        <button
+                            key={opt.key}
+                            type="button"
+                            className={`sd-button${isSelected ? ' sd-primary' : ''}`}
+                            aria-pressed={isSelected}
+                            onClick={() => setPickState({ slug: cleanSlug, key: opt.key })}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 10,
+                                minHeight: 44,
+                                padding: '10px 14px',
+                                textAlign: 'left',
+                                fontSize: 14,
+                                fontWeight: 700,
+                                borderColor: isTheAnswer ? '#4ade80' : undefined,
+                            }}
+                        >
+                            <span>{`${opt.key}. ${opt.label}`}</span>
+                            {isTheAnswer && (
+                                <span style={{ color: '#4ade80', fontSize: 12, fontWeight: 700 }}>
+                                    Correct
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+            {userPick && (
+                <div
+                    role="status"
+                    style={{
+                        marginTop: 14,
+                        padding: '12px 16px',
+                        background: 'var(--sd-ink, #040d18)',
+                        border: isCorrect ? '1px solid #4ade80' : '1px solid #86daff',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        {isCorrect ? (
+                            <span style={{ color: '#4ade80', fontSize: 13, fontWeight: 700 }}>
+                                Correct Solver Pick
+                            </span>
+                        ) : (
+                            <span style={{ color: '#86daff', fontSize: 13, fontWeight: 700 }}>
+                                {`Missed - Option ${matchedTrivia.answerKey} Is Correct`}
+                            </span>
+                        )}
+                    </div>
+                    {matchedTrivia.explanation && (
+                        <p style={{ margin: 0, color: 'var(--sd-silver, #bdd0e2)', fontSize: 13, lineHeight: 1.5 }}>
+                            {matchedTrivia.explanation}
+                        </p>
+                    )}
+                </div>
+            )}
+        </section>
+    );
+}
+
 export default function TriviaHubPage({ modeAvailability }) {
+    const router = useRouter();
     useTrainingBus('trivia-hub');
     const { user, loading: authLoading } = useAvatar();
     const userId = user?.id;
     const [userDiamonds, setUserDiamonds] = useState(0);
     const [isVip, setIsVip] = useState(false);
+    const [arcadeTicketCount, setArcadeTicketCount] = useState(0);
     const [dailyCompleted, setDailyCompleted] = useState(false);
     const [currentStreak, setCurrentStreak] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
@@ -63,14 +200,57 @@ export default function TriviaHubPage({ modeAvailability }) {
     }
     const latestUserIdRef = useRef(userId || null);
     latestUserIdRef.current = userId || null;
+    const inFlightFetchKeyRef = useRef(null);
+    const lastCompletedFetchKeyRef = useRef(null);
+    const deepLinkHandledRef = useRef('');
 
-    // Account-owned values must never survive an identity transition. This
-    // runs before the data-loading effect below and invalidates every pending
-    // completion from the prior account.
+    // Prefetch free Trivia routes on mount/idle for fast 1-tap launch.
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        let cancelled = false;
+        const runPrefetch = () => {
+            if (cancelled) return;
+            FREE_PREFETCH_ROUTES.forEach((route) => {
+                router.prefetch(route).catch(() => {});
+            });
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+            const idleId = window.requestIdleCallback(runPrefetch, { timeout: 1200 });
+            return () => {
+                cancelled = true;
+                window.cancelIdleCallback?.(idleId);
+            };
+        }
+        const timerId = window.setTimeout(runPrefetch, 250);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timerId);
+        };
+    }, [router]);
+
+    // Deep-link support: honor ?mode=<slug> cleanly once router is ready.
+    useEffect(() => {
+        if (!router.isReady) return;
+        const rawMode = Array.isArray(router.query.mode) ? router.query.mode[0] : router.query.mode;
+        const cleanMode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : '';
+        if (!cleanMode || deepLinkHandledRef.current === cleanMode) return;
+        const matched = getTriviaMode(cleanMode);
+        if (!matched) return;
+        const availability = resolveTriviaModeAvailability(matched.id, modeAvailability);
+        deepLinkHandledRef.current = cleanMode;
+        if (availability.enabled) {
+            void router.replace(getTriviaModeRoute(matched.id));
+        }
+    }, [modeAvailability, router, router.isReady, router.query.mode]);
+
+    // Account-owned values must never survive an identity transition.
     useEffect(() => {
         playerDataRequestGuardRef.current.invalidate();
+        inFlightFetchKeyRef.current = null;
+        lastCompletedFetchKeyRef.current = null;
         setUserDiamonds(0);
         setIsVip(false);
+        setArcadeTicketCount(0);
         setDailyCompleted(false);
         setCurrentStreak(0);
         setPlayerDataStatus({
@@ -88,9 +268,6 @@ export default function TriviaHubPage({ modeAvailability }) {
         hintsEnabled: false,
     });
 
-    // Load preferences from localStorage on mount.
-    // Phase 71: track unmount via ref so the resolved-after-unmount setState
-    // doesn't fire on a dead component (React 18 warning).
     useEffect(() => {
         let cancelled = false;
         if (userId) {
@@ -105,11 +282,6 @@ export default function TriviaHubPage({ modeAvailability }) {
         return () => { cancelled = true; };
     }, [userId]);
 
-    // Phase 71: rollback on save failure so local state doesn't drift from
-    // server. User toggling a preference shouldn't see it 'stick' locally
-    // while the server actually has the old value (next page load reverts).
-    // Resolves true when the value is durable, false when the server rejected it
-    // (callers that keep a second copy of the value need to roll theirs back too).
     const updatePreference = useCallback(async (key, value) => {
         const previousValue = preferences[key];
         const newPrefs = { ...preferences, [key]: value };
@@ -140,20 +312,17 @@ export default function TriviaHubPage({ modeAvailability }) {
         setTimerEnabled: (val) => updatePreference('timerEnabled', val),
     });
 
-    // Using existing supabase instance from lib
-
-    const loadUserData = useCallback(async () => {
+    const loadUserData = useCallback(async ({ force = false } = {}) => {
+        if (authLoading) return;
         const requestUserId = userId || null;
         if (requestUserId !== latestUserIdRef.current) return;
-        const request = playerDataRequestGuardRef.current.begin(requestUserId);
-        const requestIsCurrent = () => playerDataRequestGuardRef.current
-            .isCurrent(request, latestUserIdRef.current);
 
         if (!userId) {
-            // Wait for auth to populate or fail
-            if (!authLoading && requestIsCurrent()) {
+            const request = playerDataRequestGuardRef.current.begin(null);
+            if (playerDataRequestGuardRef.current.isCurrent(request, latestUserIdRef.current)) {
                 setUserDiamonds(0);
                 setIsVip(false);
+                setArcadeTicketCount(0);
                 setDailyCompleted(false);
                 setCurrentStreak(0);
                 setPlayerDataStatus({
@@ -165,6 +334,16 @@ export default function TriviaHubPage({ modeAvailability }) {
             }
             return;
         }
+
+        // Deduplicate concurrent and recently completed identical reads for the same signed-in user.
+        const fetchKey = `${requestUserId}:${getTodayCST()}`;
+        if (!force && (inFlightFetchKeyRef.current === fetchKey || lastCompletedFetchKeyRef.current === fetchKey)) return;
+        inFlightFetchKeyRef.current = fetchKey;
+
+        const request = playerDataRequestGuardRef.current.begin(requestUserId);
+        const requestIsCurrent = () => playerDataRequestGuardRef.current
+            .isCurrent(request, latestUserIdRef.current);
+
         if (!requestIsCurrent()) return;
         setIsLoading(true);
         setPlayerDataStatus((previous) => ({
@@ -175,16 +354,9 @@ export default function TriviaHubPage({ modeAvailability }) {
         try {
             const today = getTodayCST();
 
-            // Run the three independent reads in parallel — was three
-            // sequential awaits, ~2 extra round trips before the lobby showed.
-            // Each result is applied independently. A streak outage must not
-            // erase a valid balance or make a completed Daily attempt playable.
-            const [profileRead, dailyPlayRead, streakRead] = await Promise.allSettled([
+            // Run independent reads in a single parallel batch.
+            const [profileRead, dailyPlayRead, streakRead, ticketRead] = await Promise.allSettled([
                 readOwnProfile(supabase, 'diamonds, is_vip', { expectId: userId }),
-                // NOTE: multiple daily_trivia_plays rows per (user, date) are
-                // possible (replays), so .maybeSingle() errored with 2+ rows
-                // and the lobby re-offered an already-completed daily. Use
-                // .limit(1) like [mode].js does.
                 supabase
                     .from('daily_trivia_plays')
                     .select('id')
@@ -196,6 +368,12 @@ export default function TriviaHubPage({ modeAvailability }) {
                     .select('current_streak')
                     .eq('user_id', userId)
                     .maybeSingle(),
+                supabase
+                    .from('trivia_user_items')
+                    .select('item_type, quantity')
+                    .eq('user_id', userId)
+                    .eq('item_type', 'arcade_ticket')
+                    .maybeSingle(),
             ]);
 
             if (!requestIsCurrent()) return;
@@ -203,6 +381,7 @@ export default function TriviaHubPage({ modeAvailability }) {
             const profileProjection = projectTriviaLobbyProfileRead(profileRead);
             const dailyPlayRes = dailyPlayRead.status === 'fulfilled' ? dailyPlayRead.value : null;
             const streakRes = streakRead.status === 'fulfilled' ? streakRead.value : null;
+            const ticketRes = ticketRead.status === 'fulfilled' ? ticketRead.value : null;
             const nextStatus = {
                 profile: profileProjection.status,
                 daily: dailyPlayRead.status === 'fulfilled' && dailyPlayRes && !dailyPlayRes.error ? 'ready' : 'error',
@@ -214,27 +393,33 @@ export default function TriviaHubPage({ modeAvailability }) {
                 setIsVip(profileProjection.isVip);
             }
 
-            // A successful null owner profile is authoritative. Clear every
-            // account-scoped value instead of retaining data from a previous
-            // account or a profile that was removed mid-session.
             if (profileProjection.applyValue && !profileProjection.profileExists) {
                 setDailyCompleted(false);
                 setCurrentStreak(0);
-            } else if (nextStatus.daily === 'ready') {
-                const dailyPlay = dailyPlayRes?.data;
-                setDailyCompleted(!!(dailyPlay && dailyPlay.length > 0));
-            }
-
-            if (!(profileProjection.applyValue && !profileProjection.profileExists)
-                && nextStatus.streak === 'ready') {
-                const streakData = streakRes?.data;
-                setCurrentStreak(streakData?.current_streak || 0);
+                setArcadeTicketCount(0);
+            } else {
+                if (nextStatus.daily === 'ready') {
+                    const dailyPlay = dailyPlayRes?.data;
+                    setDailyCompleted(!!(dailyPlay && dailyPlay.length > 0));
+                }
+                if (nextStatus.streak === 'ready') {
+                    const streakData = streakRes?.data;
+                    setCurrentStreak(streakData?.current_streak || 0);
+                }
+                if (ticketRes && !ticketRes.error) {
+                    setArcadeTicketCount(Math.max(0, Number(ticketRes.data?.quantity) || 0));
+                }
             }
             setPlayerDataStatus(nextStatus);
+            lastCompletedFetchKeyRef.current = fetchKey;
         } catch (error) {
             if (!requestIsCurrent()) return;
             console.warn('Error loading user data:', error);
             setPlayerDataStatus({ profile: 'error', daily: 'error', streak: 'error' });
+        } finally {
+            if (inFlightFetchKeyRef.current === fetchKey) {
+                inFlightFetchKeyRef.current = null;
+            }
         }
         if (requestIsCurrent()) setIsLoading(false);
     }, [userId, authLoading]);
@@ -245,7 +430,7 @@ export default function TriviaHubPage({ modeAvailability }) {
 
     // BUS LISTENER: Keep diamond balance in sync with other pages via EventBus
     useEffect(() => {
-        const handleBalanceRefresh = () => { loadUserData(); };
+        const handleBalanceRefresh = () => { loadUserData({ force: true }); };
         const unsubEarned = eventBus.on(EventType.DIAMONDS_EARNED, handleBalanceRefresh);
         const unsubSpent = eventBus.on(EventType.DIAMONDS_SPENT, handleBalanceRefresh);
         return () => { unsubEarned(); unsubSpent(); };
@@ -256,8 +441,8 @@ export default function TriviaHubPage({ modeAvailability }) {
         if (!user?.id) return;
         const _ch = supabase
             .channel(`trivia-hub:${user?.id}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'daily_trivia_plays', filter: `user_id=eq.${user?.id}` }, () => { loadUserData(); })
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trivia_streaks', filter: `user_id=eq.${user?.id}` }, () => { loadUserData(); })
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'daily_trivia_plays', filter: `user_id=eq.${user?.id}` }, () => { loadUserData({ force: true }); })
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trivia_streaks', filter: `user_id=eq.${user?.id}` }, () => { loadUserData({ force: true }); })
             .subscribe();
         return () => { supabase.removeChannel(_ch); };
     }, [user?.id, loadUserData]);
@@ -266,15 +451,12 @@ export default function TriviaHubPage({ modeAvailability }) {
         <PageTransition>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
-                description="Put Your Poker Knowledge To The Test With Multiple Game Modes: Endless, Survival, Time Attack, Mixed, PvP, And Tournaments."
+                description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
                 canonical="/hub/trivia"
-            >
+            />
+            <HubPageSummarySchema page="trivia" />
 
-            </SEOHead>
-
-            {/* Black-first page (Trivia console standard); the shared hub
-                module still owns layout and the overflow clip. */}
-            <div className={styles.page} style={{ background: 'var(--tc-black)' }}>
+            <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
                 <UniversalHeader
                     pageDepth={1}
                     commandMenuOpen={menuOpen}
@@ -282,7 +464,6 @@ export default function TriviaHubPage({ modeAvailability }) {
                     onMenuClick={() => setMenuOpen(true)}
                 />
 
-                {/* Hamburger Menu */}
                 <HamburgerMenu
                     isOpen={menuOpen}
                     onClose={() => setMenuOpen(false)}
@@ -295,10 +476,11 @@ export default function TriviaHubPage({ modeAvailability }) {
                 />
 
                 <main className={styles.content}>
-                    <h1 className="sr-only">Smarter Poker Trivia</h1>
+                    <WeeklyWireTriviaBanner router={router} />
                     <TriviaLobby
                         userDiamonds={userDiamonds}
                         isVip={isVip}
+                        arcadeTicketCount={arcadeTicketCount}
                         dailyCompleted={dailyCompleted}
                         currentStreak={currentStreak}
                         modeAvailability={modeAvailability}
@@ -306,16 +488,14 @@ export default function TriviaHubPage({ modeAvailability }) {
                         accountKey={userId || null}
                         playerDataLoading={isLoading}
                         playerDataStatus={playerDataStatus}
-                        onRetryPlayerData={loadUserData}
+                        onRetryPlayerData={() => loadUserData({ force: true })}
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
+                        helpSummary={<HubPageSummary page="trivia" />}
                     />
+                    <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>
-
-      {/* Server rendered: measured on production this page returned
-          only chrome to a crawler (AEO phase 3, 2026-09-17). */}
-      <HubPageSummary page="trivia" />
-    </PageTransition>
+        </PageTransition>
     );
 }
 

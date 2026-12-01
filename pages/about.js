@@ -20,14 +20,74 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import Link from 'next/link';
-import SEOHead, { schemas } from '../src/components/seo/SEOHead';
+import SEOHead, { schemas, FOUNDER } from '../src/components/seo/SEOHead';
+import FaqSection from '../src/components/seo/FaqSection';
+import SmarterConversionCta from '../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { LANDING_PRODUCTS } from '../src/components/landing/LandingProductSummary';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../src/lib/server/venueStats.mjs';
+
+const ABOUT_FAQS = [
+  {
+    question: 'What Is Smarter.Poker?',
+    answer:
+      'Smarter.Poker Is A Free Online Poker Platform Built And Operated By Smarter Software Inc., Combining Five Free Daily Poker Tournaments, 52 Free Poker Calculators, GTO Training, Private Poker Clubs In Poker Arena, Live Venue Discovery In Poker Near Me, Home Games, Bankroll Tracking, And Club Commander Room Management Software.',
+  },
+  {
+    question: 'Is Smarter.Poker Real-Money Gambling?',
+    answer:
+      'No. There Is No Real-Money Gambling On Smarter.Poker. Club Chips Are Play Credits With No Cash Value, Diamonds Are A Promotional Rewards Currency, And The Platform Is 100% Free To Play With Zero Deposit Required. Funded Diamond Games Are Not Open For Play Yet.',
+  },
+  {
+    question: 'Who Founded And Operates Smarter.Poker?',
+    answer:
+      'Smarter.Poker Was Founded By Daniel Bekavac In October 2025 And Is Operated By Smarter Software Inc. Official Support Is Available At Support@Smarter.Poker.',
+  },
+  {
+    question: 'What Free Poker Tools Does Smarter.Poker Include?',
+    // Read at render time: the page renders ABOUT_FAQS inside its room-count read.
+    get answer() {
+      return `Smarter.Poker Includes 52 Browser-Native Poker Calculators (Odds, ICM, Push/Fold, Preflop Ranges, Bankroll, Form W-2G Tax Ledger), Over 100 GTO Training Scenario Games, A ${currentRoomLabel()} Room US Live Poker Directory, And Free Club Commander Cardroom Management Software.`;
+    },
+  },
+];
+
+function aboutFaqSchema(faqs) {
+  return {
+    '@type': 'FAQPage',
+    '@id': 'https://smarter.poker/about#faq',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}
+
+// This page states the company identity. Software repositories, datasets and
+// archived code identify its works, not alternate identities of the company.
+// Select the supported fields instead of inheriting unrelated global claims.
+const ABOUT_ORGANIZATION_SCHEMA = {
+  '@type': 'Organization',
+  '@id': schemas.organization['@id'],
+  name: schemas.organization.name,
+  alternateName: schemas.organization.alternateName,
+  legalName: schemas.organization.legalName,
+  url: schemas.organization.url,
+  logo: schemas.organization.logo,
+  contactPoint: schemas.organization.contactPoint,
+  foundingDate: schemas.organization.foundingDate,
+  founder: schemas.organization.founder,
+  sameAs: ['https://github.com/Smarter-Poker'],
+};
 
 const ABOUT_PAGE_SCHEMA = {
   '@type': 'AboutPage',
   '@id': 'https://smarter.poker/about#page',
   url: 'https://smarter.poker/about',
-  name: 'About Smarter Poker',
+  name: 'About Smarter.Poker',
   mainEntity: { '@id': 'https://smarter.poker/#organization' },
   isPartOf: { '@id': 'https://smarter.poker/#website' },
   breadcrumb: {
@@ -54,7 +114,11 @@ const ABOUT_PAGE_SCHEMA = {
   },
 };
 
-export default function AboutPage() {
+function AboutPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const aboutFaqs = withPageStats(() => ABOUT_FAQS.map((item) => ({ ...item })));
   return (
     <>
       <SEOHead
@@ -62,9 +126,17 @@ export default function AboutPage() {
         description="Smarter.Poker Is A Free Online Poker Platform From Smarter Software Inc. Read What It Is, What It Is Not, Which Products It Runs And How To Reach Support."
         canonical="/about"
         ogImage="/api/og/tool-card?tool=about&title=About+Smarter.Poker&subtitle=Free+Online+Poker+Platform+Operated+By+Smarter+Software+Inc&statLabel=OPERATOR&statValue=SMARTER+SOFTWARE"
-        jsonLd={[schemas.organization, ABOUT_PAGE_SCHEMA]}
+        jsonLd={[ABOUT_ORGANIZATION_SCHEMA, ABOUT_PAGE_SCHEMA]}
         markdownUrl="https://smarter.poker/about.md"
-      />
+      >
+        <script
+          key="about-faq-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({ '@context': 'https://schema.org', ...aboutFaqSchema(aboutFaqs) }).replace(/</g, '\\u003c'),
+          }}
+        />
+      </SEOHead>
 
       <main style={styles.page}>
         <article style={styles.article}>
@@ -111,6 +183,17 @@ export default function AboutPage() {
             .
           </p>
 
+          <h2 style={styles.h2}>The Founder</h2>
+          <p style={styles.body}>
+            Smarter.Poker Was Founded By {FOUNDER.name} In October 2025 And Is Operated By Smarter Software
+            Inc. The Idea Is Older: In 2008, {FOUNDER.firstName} Wanted One Place For Everything Poker, Instead Of
+            Ten Different Apps And Websites For Information And Data.{' '}
+            <a href={FOUNDER.linkedin} style={styles.inlineLink} rel="noopener noreferrer">
+              Connect With {FOUNDER.firstName} On LinkedIn
+            </a>
+            .
+          </p>
+
           <h2 style={styles.h2}>Policies</h2>
           <p style={styles.body}>
             <Link href="/terms" style={styles.inlineLink}>
@@ -126,6 +209,27 @@ export default function AboutPage() {
               Responsible Gaming
             </Link>
           </p>
+
+          <SmarterConversionCta
+            eyebrow="Free Smarter.Poker Account"
+            title="Start Playing And Training Free On Smarter.Poker"
+            description={`Join Free To Access 107 Interactive GTO Training Games, ${roomLabel} Live Poker Rooms, Bankroll Tracking, And Private Poker Clubs.`}
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=/hub&src=about"
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login?redirect=/hub"
+          />
+
+          <div style={{ margin: '24px 0' }}>
+            <SmarterAccountUnlockGate
+              variant="study-deck"
+              context="about-page"
+              title="Unlock Full GTO Training, Live Venue Directory & Bankroll Ledger Free"
+              redirectPath="/hub"
+            />
+          </div>
+
+          <FaqSection title="Frequently Asked Questions About Smarter.Poker" faqs={aboutFaqs} />
 
           <p style={styles.compliance}>Free To Play. 18+. Diamonds And Chips Have No Cash Value.</p>
         </article>
@@ -163,9 +267,9 @@ const styles = {
   body: { fontSize: 15, lineHeight: 1.7, color: '#b8c4d6', margin: '0 0 8px' },
   list: { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 },
   item: {
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(0, 198, 255, 0.18)',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px 16px 14px',
   },
   link: {
@@ -198,5 +302,10 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
-  return { props: {} };
+  const { setPublicSeoHtmlCache } = await import('../src/lib/seo/edgeCacheHeaders.mjs');
+  setPublicSeoHtmlCache(res);
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(AboutPage);

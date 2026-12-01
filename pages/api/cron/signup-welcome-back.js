@@ -6,6 +6,10 @@
  * hours ago and has not played a hand is paid 25 free chips from the Midway
  * Union promo wallet and told by push, email and text.
  *
+ * Only for players who have never received a chip (Dan, 2026-11-14): anyone
+ * ever sent chips by an agent, a club, the union or any system is skipped
+ * (fn_sp_player_has_received_chips, migration 20261114163112).
+ *
  * The database pays and raises the push (fn_sp_signup_welcome_back_run, Club
  * Arena migration 20261104145956, idempotent per player); this route sends the
  * email through Resend and the text through Twilio and records each channel's
@@ -34,6 +38,9 @@ import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mj
 import { runWelcomeBack } from '../../../src/lib/welcomeBack/run.mjs';
 import { runRelaunchNotice } from '../../../src/lib/tournamentRelaunch/notice.mjs';
 import { runPlayerAnnouncements } from '../../../src/lib/playerAnnouncements/notice.mjs';
+import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
+import { notify } from '../../../src/lib/notify';
 
 export const config = { maxDuration: 300 };
 
@@ -70,6 +77,80 @@ async function handler(req, res) {
             console.error('[player-announcements]', announcements.error);
         }
 
+        // Daily player retention lifecycle triggers (16:00 UTC, max once per 20h).
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let lifecycle = null;
+        try {
+            if (new Date().getUTCHours() === 16) {
+                lifecycle = await runLifecycleRetention(sb, {
+                    dryRun: false,
+                    dailyGate: true,
+                    deadline: startedAt + 290_000,
+                });
+            } else {
+                lifecycle = { skipped: true, reason: 'outside_16h_utc_window' };
+            }
+        } catch (e) {
+            lifecycle = { error: String(e?.message || e) };
+            console.error('[lifecycle-retention]', lifecycle.error);
+        }
+
+        // Idempotent Day-0 organic activation welcome drip + Phase B Day-1 behavioral
+        // activation nudge + Phase C Day-3 unverified VIP urgency + Phase D upcoming
+        // saved series event reminders (with non-blocking Web Push mirror via notify)
+        // + Phase E Day-7/Day-21 habit digests + Phase F Day-25 VIP trial graduation
+        // (single bounded user pass, zero net-new crons).
+        // Isolated try/catch: never turns signup-welcome-back red.
+        let organicDrip = null;
+        try {
+            const sendSeriesReminderPush = async ({ userId, title, body, url, spotId }) => {
+                const res = await notify(sb, {
+                    userId,
+                    type: 'tournament_starting',
+                    title,
+                    body,
+                    url,
+                    tag: spotId ? `series-reminder:${spotId}` : undefined,
+                    data: { spotId: spotId || null, source: 'organic_drip_series_reminder' },
+                });
+                const pushSkipped = Boolean(res?.push?.skipped);
+                const deliveredOrQueued = Boolean(res?.push?.sent || res?.push?.outboxId);
+                return {
+                    ok: deliveredOrQueued && !pushSkipped,
+                    skipped: pushSkipped,
+                    reason: res?.push?.reason || null,
+                };
+            };
+            organicDrip = await runOrganicWelcomeDrip(sb, {
+                sendEmail: sendBulkEmail,
+                sendPush: sendSeriesReminderPush,
+                maxSends: 20,
+                maxDay1Sends: 20,
+                maxDay3Sends: 20,
+                maxDay7Sends: 20,
+                maxDay21Sends: 20,
+                maxDay25VipSends: 20,
+                maxReminderSends: 20,
+                windowHours: 48,
+                day1MinHours: 20,
+                day1MaxHours: 96,
+                day3MinHours: 68,
+                day3MaxHours: 168,
+                day7MinHours: 144,
+                day7MaxHours: 336,
+                day21MinHours: 480,
+                day21MaxHours: 576,
+                day25VipMinHours: 576,
+                day25VipMaxHours: 696,
+                reminderLeadHours: 24,
+                deadline: startedAt + 295_000,
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            organicDrip = { error: String(e?.message || e) };
+            console.error('[organic-welcome-drip]', organicDrip.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -78,9 +159,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

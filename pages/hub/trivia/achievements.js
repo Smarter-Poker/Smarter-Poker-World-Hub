@@ -4,8 +4,10 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
+import StreakFreezeWidget from '../../../src/components/trivia/StreakFreezeWidget';
 import { TRIVIA_INTRO_ART } from '../../../src/config/triviaIntroArt.mjs';
 import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
@@ -99,7 +101,7 @@ function AchievementItem({ item, claimState, claimError, online, onClaim }) {
 
             {renderedState === 'credited' ? (
                 <dl className="trivia-progress-receipt">
-                    <div><dt>Settled Award</dt><dd className="tc-ink--gold">{formatTriviaDisplayNumber(item.settledDiamonds)} Diamonds</dd></div>
+                    <div><dt>Settled Award</dt><dd className="tc-ink--green">{formatTriviaDisplayNumber(item.settledDiamonds)} Diamonds</dd></div>
                     <div><dt>Awarded At</dt><dd>{item.awardedAt ? new Date(item.awardedAt).toLocaleString() : 'Time Not Available'}</dd></div>
                     <div><dt>Receipt</dt><dd>{item.receiptId}</dd></div>
                     <div><dt>Journal</dt><dd>{item.journalId}</dd></div>
@@ -111,7 +113,7 @@ function AchievementItem({ item, claimState, claimError, online, onClaim }) {
             {item.state === 'eligible' ? (
                 <div className="trivia-progress-achievement-actions">
                     <button type="button" className="tc-word" disabled={pending || !online} onClick={() => onClaim(item.id)}>{pending ? 'Claim Pending' : claimState === 'error' ? 'Retry Same Claim' : 'Claim Verified Award'}</button>
-                    {!online ? <span className="tc-ink--gold">Connect To Claim</span> : null}
+                    {!online ? <span className="tc-ink--cyan">Connect To Claim</span> : null}
                 </div>
             ) : null}
         </li>
@@ -312,7 +314,7 @@ export default function TriviaAchievements() {
             <>
                 <SEOHead title="Trivia Achievements - Verified Awards" description="Track Server-Verified Poker Trivia Achievements And Settled Award Receipts." canonical="/hub/trivia/achievements" noindex />
                 <PageTransition>
-                    <div className="trivia-progress-page trivia-progress-page--achievements" data-trivia-family="progress" data-trivia-surface="achievements">
+                    <div className="smarterdesign trivia-progress-page trivia-progress-page--achievements" data-trivia-family="progress" data-trivia-surface="achievements">
                         <UniversalHeader pageDepth={2} />
                         <main className="trivia-progress-shell" aria-labelledby="trivia-achievements-title">
                             <TriviaConsole
@@ -324,6 +326,17 @@ export default function TriviaAchievements() {
                                 subtitle="Verified Criteria And Settled Receipts"
                                 pill={renderLoading ? 'Loading' : loadError ? 'Error' : signedOut ? 'Guest' : `${formatTriviaDisplayNumber(summary.credited)} Credited`}
                                 pillInk={loadError || summary.errors > 0 ? 'red' : summary.credited > 0 ? 'green' : 'blue'}
+                                headerAction={(
+                                    <TriviaHelpButton
+                                        ariaLabel="Trivia Achievements Help"
+                                        eyebrow="Player Progress"
+                                        title="About Trivia Achievements"
+                                        subtitle="Verified Criteria, Streak Freezes And Receipts"
+                                    >
+                                        <p>Every Achievement Is Evaluated Against Server-Verified Trivia Runs. Claim Eligible Awards Directly To Settle Diamonds With A Receipt And Journal Record.</p>
+                                        <p>Use Streak Freezes To Protect Your Daily Trivia Streak And Unlock 7-Day, 14-Day, 30-Day And 100-Day Milestone Rewards.</p>
+                                    </TriviaHelpButton>
+                                )}
                                 className="trivia-progress-console"
                                 secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}
                                 primaryAction={!renderLoading && loadError ? { label: 'Retry', onClick: retry } : signedOut ? { label: 'Sign In', onClick: () => router.push('/auth/login?redirect=/hub/trivia/achievements') } : undefined}
@@ -341,9 +354,15 @@ export default function TriviaAchievements() {
                                                 <li className="tc-row"><span className="tc-row__label">Definitions</span><span className="tc-row__value">{formatTriviaDisplayNumber(items.length)}</span></li>
                                                 <li className="tc-row"><span className="tc-row__label">Eligible</span><span className="tc-row__value tc-ink--blue">{formatTriviaDisplayNumber(summary.eligible)}</span></li>
                                                 <li className="tc-row"><span className="tc-row__label">Credited</span><span className="tc-row__value tc-ink--green">{formatTriviaDisplayNumber(summary.credited)}</span></li>
-                                                <li className="tc-row"><span className="tc-row__label">Settled Diamonds</span><span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(summary.settledDiamonds)}</span></li>
+                                                <li className="tc-row"><span className="tc-row__label">Settled Diamonds</span><span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(summary.settledDiamonds)}</span></li>
                                             </ul>
                                         </section>
+                                        <StreakFreezeWidget
+                                            signedIn={Boolean(userId)}
+                                            online={online}
+                                            userId={userId}
+                                            className="trivia-progress-section trivia-progress-streak-freeze"
+                                        />
                                         {items.length === 0 ? <section className="trivia-progress-empty"><p className="trivia-progress-empty-copy">No Achievement Definitions Are Available From The Server.</p></section> : categories.map(([category, categoryItems]) => (
                                             <section className="trivia-progress-section trivia-progress-achievement-category" key={category} aria-labelledby={`trivia-achievement-${category}`}>
                                                 <h2 id={`trivia-achievement-${category}`} className="trivia-progress-heading">{printTitle(category)}</h2>

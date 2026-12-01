@@ -467,10 +467,10 @@ test('Training runtime and strict cache reseeder share one 107-game solver contr
   assert.equal(report.success, true, report.failures.join('\n'));
   assert.deepEqual(report.failures, []);
   assert.equal(report.totals.games, 107);
-  assert.equal(report.totals.pioGames, 84);
-  assert.equal(report.totals.chartGames, 2);
+  assert.equal(report.totals.pioGames, 81);
+  assert.equal(report.totals.chartGames, 5);
   assert.equal(report.totals.scenarioGames, 21);
-  assert.equal(report.totals.pioFamilyStackContracts, 25);
+  assert.equal(report.totals.pioFamilyStackContracts, 22);
   assert.equal(report.totals.preflopGames, 2);
   assert.equal(report.totals.forcedRiverGames, 1);
 });
@@ -1841,7 +1841,10 @@ test('targeted solver practice requires exact filters, provenance, and lineage i
     patches.indexOf('// ●● PATCH 3', patches.indexOf('engine.fetchSolverPool =')),
   );
   assert.match(engine, /if \(targeted\.length === 0\) return curatedFallback\(\);/);
-  assert.match(engine, /questions\.length > 0 \? questions : curatedFallback\(\)/);
+  // An empty (or caller-inadmissible) solver result is still the concept
+  // bank; a short one is topped up with concept questions, never padded.
+  assert.match(engine, /if \(servedSolverQuestions\.length === 0\) return curatedFallback\(\);/);
+  assert.match(engine, /curatedFallback\(count - servedSolverQuestions\.length\)/);
   assert.doesNotMatch(engine, /sortedScenarios = \[\.\.\.targeted, \.\.\.others\]/);
   assert.match(engine, /matched 0 scenarios; failing closed/);
   assert.match(engine, /Context filter rejected every action/);

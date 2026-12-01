@@ -71,6 +71,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import Stripe from 'stripe';
+import { isVipIntroSubscription } from '../../../src/lib/store/vipIntroOffer.mjs';
+
+let _stripe = null;
+function getStripe() {
+    if (!_stripe && process.env.STRIPE_SECRET_KEY) {
+        _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+            apiVersion: '2023-10-16',
+            timeout: 15000,
+            maxNetworkRetries: 2,
+            telemetry: false,
+        });
+    }
+    return _stripe;
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -86,6 +101,8 @@ function getSupabase() {
 }
 
 /* ── Tunables ─────────────────────────────────────────────────────────────── */
+const INTRO_PERIOD_DAYS   = 31;    // one monthly period: the $1 first month earns no stipend
+const INTRO_LOOKUP_CHUNK  = 200;   // user ids per prior-subscription lookup
 const PAGE_SIZE          = 500;   // rows pulled from vip_subscriptions per query
 const AWARD_CHUNK        = 10;    // concurrent award_diamonds_v2 calls
 const MAX_AWARDS_PER_RUN = 5000;  // hard ceiling per benefit class
@@ -153,6 +170,9 @@ async function handler(req, res) {
         notEligible:    0,   // rejected by award_diamonds_v2's own VIP check
         capped:         0,   // budget_exhausted / monthly_cap
         failed:         0,   // RPC errors
+        introPeriodSkipped: 0, // first-ever monthly subscribers inside the $1 period
+        introUnknownSkipped: 0, // first-period subscribers Stripe could not classify this run
+        comebackPeriodSkipped: 0, // members inside a comeback-price ($10) first month
         truncated:      false,
         lifetimeScanned: 0,
         lifetimeEligible: 0,
@@ -174,6 +194,20 @@ async function handler(req, res) {
         // This is the eligibility gate. profiles is never consulted here.
         // ═══════════════════════════════════════════════════════════════════
         const eligibleUserIds = new Set();
+        /* THE $1 FIRST MONTH DOES NOT EARN THE STIPEND (2026-11-26).
+           A first-time monthly subscriber pays $1 for the first period. Paying
+           that account 500 Diamonds ($5) in the same period is the platform
+           handing out $4 per new account and card, repeatable at will. The
+           stipend starts with the first full-price renewal. A monthly row
+           younger than one period is a candidate; it is dropped below only
+           when it is that account's first Card subscription ever, so a
+           returning subscriber, who paid the full price, is never delayed. */
+        const introPeriodFloorISO = new Date(
+            Date.now() - INTRO_PERIOD_DAYS * 24 * 60 * 60 * 1000
+        ).toISOString();
+        const introCandidateUserIds = new Set();
+        const introCandidateSubscriptionIds = new Map();
+        const eligibleSubscriptionIds = new Map();
 
         for (let page = 0; page < MAX_PAGES; page++) {
             const from = page * PAGE_SIZE;
@@ -181,7 +215,7 @@ async function handler(req, res) {
 
             const { data: rows, error: fetchError } = await supabase
                 .from('vip_subscriptions')
-                .select('user_id, stripe_subscription_id, status, tier, current_period_end')
+                .select('user_id, stripe_subscription_id, status, tier, current_period_end, created_at')
                 .in('status', PAYING_STATUSES)
                 .not('stripe_subscription_id', 'is', null)
                 /* Issue #771.2 — the non-null test exists to prove CASH was
@@ -214,10 +248,91 @@ async function handler(req, res) {
                 if (row.current_period_end && row.current_period_end < periodFloorISO) continue;
 
                 eligibleUserIds.add(row.user_id);
+                eligibleSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
+                if (row.tier === 'monthly' && row.created_at && row.created_at > introPeriodFloorISO) {
+                    introCandidateUserIds.add(row.user_id);
+                    introCandidateSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
+                }
             }
 
             if (rows.length < PAGE_SIZE) break;
             if (page === MAX_PAGES - 1) stats.truncated = true;
+        }
+
+        const introCandidates = Array.from(introCandidateUserIds);
+        for (let i = 0; i < introCandidates.length; i += INTRO_LOOKUP_CHUNK) {
+            const chunk = introCandidates.slice(i, i + INTRO_LOOKUP_CHUNK);
+            const { data: olderRows, error: olderError } = await supabase
+                .from('vip_subscriptions')
+                .select('user_id')
+                .in('user_id', chunk)
+                .not('stripe_subscription_id', 'is', null)
+                .not('stripe_subscription_id', 'like', 'diamond_%')
+                .lte('created_at', introPeriodFloorISO);
+            if (olderError) {
+                // Unknown is not eligible: failing the run pays nobody twice
+                // (the award is idempotent per month) and pays no intro month.
+                console.error('[cron/vip-stipend] intro-period lookup failed:', olderError.message);
+                return res.status(500).json({ success: false, error: olderError.message, stats });
+            }
+            const returning = new Set((olderRows || []).map((row) => row.user_id));
+            for (const userId of chunk) {
+                if (returning.has(userId)) continue;
+                /* A first subscription younger than one period is USUALLY the
+                   $1 month, but not always: the offer can be switched off
+                   (VIP_INTRO_OFFER_DISABLED) and that member paid the full
+                   price. Stripe stamped the truth on the subscription when it
+                   was sold (metadata vip_intro_offer / the one-time coupon),
+                   so ask it rather than infer from the age of a row. A
+                   subscription Stripe cannot show us is unknown: it is not
+                   paid THIS run, and the daily, idempotent run pays it once
+                   it can be read. */
+                let soldOnIntro = null;
+                try {
+                    const stripeClient = getStripe();
+                    if (stripeClient) {
+                        const subscription = await stripeClient.subscriptions.retrieve(
+                            introCandidateSubscriptionIds.get(userId)
+                        );
+                        if (subscription?.id === introCandidateSubscriptionIds.get(userId)) {
+                            soldOnIntro = isVipIntroSubscription(subscription);
+                        }
+                    }
+                } catch (stripeError) {
+                    console.warn('[cron/vip-stipend] intro subscription read failed:', stripeError?.message || stripeError);
+                    soldOnIntro = null;
+                }
+                if (soldOnIntro === false) continue;
+                eligibleUserIds.delete(userId);
+                if (soldOnIntro === true) stats.introPeriodSkipped += 1;
+                else stats.introUnknownSkipped += 1;
+            }
+        }
+
+        /* THE COMEBACK PRICE DOES NOT EARN THE STIPEND EITHER (2026-11-27).
+           A lapsed member who returns at $10 for the first month is treated
+           like a $1 member: the stipend starts with the first full-price
+           renewal. vip_subscriptions recycles one row per user, so the row's
+           age cannot show a comeback month; the webhook's record of it
+           (vip_comeback_redemptions, written when the comeback subscription
+           was admitted) can. Only the SAME subscription, inside one period of
+           that record, is skipped. An unreadable record fails the run, as the
+           intro lookup does: unknown is not eligible. */
+        const { data: comebackRows, error: comebackError } = eligibleUserIds.size === 0
+            ? { data: [], error: null }
+            : await supabase
+                .from('vip_comeback_redemptions')
+                .select('user_id, stripe_subscription_id')
+                .gt('created_at', introPeriodFloorISO);
+        if (comebackError) {
+            console.error('[cron/vip-stipend] comeback lookup failed:', comebackError.message);
+            return res.status(500).json({ success: false, error: comebackError.message, stats });
+        }
+        for (const row of comebackRows || []) {
+            if (!row?.user_id || !eligibleUserIds.has(row.user_id)) continue;
+            if (eligibleSubscriptionIds.get(row.user_id) !== row.stripe_subscription_id) continue;
+            eligibleUserIds.delete(row.user_id);
+            stats.comebackPeriodSkipped += 1;
         }
 
         const userIds = Array.from(eligibleUserIds).slice(0, maxAwards);

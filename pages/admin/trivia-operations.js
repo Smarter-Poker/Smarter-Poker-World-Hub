@@ -22,6 +22,44 @@ function readLocalAccessToken() {
     }
 }
 
+async function refreshOperatorAccessToken() {
+    try {
+        const { supabase } = await import('../../src/lib/supabase');
+        const { data } = await supabase.auth.refreshSession();
+        return data?.session?.access_token || null;
+    } catch (_error) {
+        return null;
+    }
+}
+
+async function fetchWithTokenRefresh(urlOrRequest, init = {}, initialToken = null) {
+    let token = initialToken || readLocalAccessToken();
+    if (!token) {
+        token = await refreshOperatorAccessToken();
+    }
+    if (!token) {
+        return { response: { status: 401, ok: false }, token: null };
+    }
+    const execute = typeof urlOrRequest === 'function'
+        ? urlOrRequest
+        : (activeToken) => fetch(urlOrRequest, {
+            ...init,
+            headers: {
+                ...(init.headers || {}),
+                Authorization: `Bearer ${activeToken}`,
+            },
+        });
+    let response = await execute(token);
+    if (response.status === 401) {
+        const refreshed = await refreshOperatorAccessToken();
+        if (refreshed && refreshed !== token) {
+            token = refreshed;
+            response = await execute(token);
+        }
+    }
+    return { response, token };
+}
+
 function fmt(value) {
     if (value === null || value === undefined || value === '') return '-';
     if (typeof value === 'boolean') return value ? 'Enabled' : 'Disabled';
@@ -41,12 +79,58 @@ function fmtTime(value) {
     return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
 }
 
-async function fetchOperations(token, query = '') {
-    const response = await fetch(`/api/admin/trivia-operations${query}`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
-    const body = await response.json().catch(() => ({}));
-    return { response, body };
+const BURNIN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const BURNIN_SLO_LABELS = [
+    ['horse_target_exact', 'Horse Fill'],
+    ['start_within_60s', 'Start'],
+    ['all_charged_in_bracket', 'Bracket'],
+    ['within_event_budget', 'Budget'],
+    ['settlement_within_slo', 'Settle'],
+    ['zero_escrow_and_variance', 'Escrow'],
+];
+
+function fmtBurnInDate(isoDate) {
+    if (typeof isoDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '-';
+    const [, monthStr, dayStr] = isoDate.split('-');
+    const month = BURNIN_MONTHS[Number.parseInt(monthStr, 10) - 1];
+    const day = Number.parseInt(dayStr, 10);
+    return month && Number.isFinite(day) ? `${month} ${day}` : isoDate;
+}
+
+function fmtSeconds(value) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) return '-';
+    return `${Number(value)}s`;
+}
+
+function burnInTone(status) {
+    if (status === 'passed') return { background: '#14532d', border: '1px solid #2d8b60' };
+    if (status === 'pending') return { background: '#1e3a5f', border: '1px solid #4b8ec6' };
+    return { background: '#7f1d1d', border: '1px solid #c8505c' };
+}
+
+function fmtCountdown(targetIso, nowMs) {
+    if (!targetIso) return '-';
+    const targetMs = Date.parse(targetIso);
+    if (!Number.isFinite(targetMs)) return '-';
+    const diffSec = Math.ceil((targetMs - nowMs) / 1000);
+    if (diffSec <= 0) return 'Reached';
+    const hours = Math.floor(diffSec / 3600);
+    const minutes = Math.floor((diffSec % 3600) / 60);
+    const seconds = diffSec % 60;
+    if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+    return `${minutes}m ${seconds}s`;
+}
+
+async function fetchOperations(initialToken, query = '') {
+    const { response, token } = await fetchWithTokenRefresh(
+        (token) => fetch(`/api/admin/trivia-operations${query}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        }),
+        {},
+        initialToken,
+    );
+    const body = typeof response?.json === 'function' ? await response.json().catch(() => ({})) : {};
+    return { response, body, token };
 }
 
 function requestKey() {
@@ -60,11 +144,26 @@ function Status({ ok, good = 'Healthy', bad = 'Needs attention' }) {
     return <span style={{ ...S.badge, background: ok ? '#14532d' : '#7f1d1d' }}>{ok ? good : bad}</span>;
 }
 
-function Metric({ label, value, detail }) {
+function Metric({ label, value, detail, span = 1, mono = false, children = null }) {
     return (
-        <div className={consoleStyles.metric} style={S.metric}>
+        <div
+            className={`sd-metric ${consoleStyles.metric}`}
+            style={{
+                ...S.metric,
+                ...(span === 'full' ? { gridColumn: '1 / -1' } : span > 1 ? { gridColumn: `span ${span}` } : null),
+            }}
+        >
             <div style={S.metricLabel}>{label}</div>
-            <div style={S.metricValue}>{fmt(value)}</div>
+            {children ? children : (
+                <div
+                    style={{
+                        ...S.metricValue,
+                        ...(mono ? { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere' } : null),
+                    }}
+                >
+                    {fmt(value)}
+                </div>
+            )}
             {detail ? <div style={S.detail}>{detail}</div> : null}
         </div>
     );
@@ -72,7 +171,7 @@ function Metric({ label, value, detail }) {
 
 function Panel({ title, children }) {
     return (
-        <section className={consoleStyles.panel} style={S.panel}>
+        <section className={`sd-panel ${consoleStyles.panel}`} style={S.panel}>
             <div style={S.panelHead}>
                 <h2 style={S.h2}>{title}</h2>
             </div>
@@ -134,27 +233,39 @@ function TournamentTable({ rows, empty }) {
 
 export default function TriviaOperationsPage() {
     const [state, setState] = useState({ loading: true, snapshot: null, error: null });
-    const [actionState, setActionState] = useState({ busy: false, item: null, error: null, pending: null });
+    const [actionState, setActionState] = useState({
+        busy: false,
+        item: null,
+        error: null,
+        pending: null,
+        mfaRequired: false,
+        mfaStepUpUrl: null,
+    });
     const [questionForm, setQuestionForm] = useState({ targetId: '', reasonCode: 'operator_review', reason: '' });
     const [pvpReason, setPvpReason] = useState('');
     const [tournamentForm, setTournamentForm] = useState({ targetId: '', reason: '' });
     const [settlementForm, setSettlementForm] = useState({ targetId: '', reason: '' });
+    const [replenishForm, setReplenishForm] = useState({ amount: '', reason: '' });
     const [incidentForm, setIncidentForm] = useState({ incidentKey: '', severity: 'warning', status: 'open', note: '', reason: '' });
+    const [signoffForm, setSignoffForm] = useState({ gateKey: 'physical_ios_review', device: '', evidenceRef: '', reason: '' });
     const [lookupForm, setLookupForm] = useState({ kind: 'user', targetId: '' });
     const [lookupState, setLookupState] = useState({ busy: false, result: null, error: null });
+    const [clockNowMs, setClockNowMs] = useState(() => Date.now());
     const tokenRef = useRef(null);
+
+    useEffect(() => {
+        const timer = setInterval(() => setClockNowMs(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
         (async () => {
-            const token = readLocalAccessToken();
-            if (!token) {
-                window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/trivia-operations'));
-                return;
-            }
-            tokenRef.current = token;
+            const initialToken = readLocalAccessToken();
+            if (initialToken) tokenRef.current = initialToken;
             try {
-                const { response, body } = await fetchOperations(token);
+                const { response, body, token: activeToken } = await fetchOperations(initialToken);
+                if (activeToken) tokenRef.current = activeToken;
                 if (response.status === 401) {
                     window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/trivia-operations'));
                     return;
@@ -177,29 +288,76 @@ export default function TriviaOperationsPage() {
         return () => { cancelled = true; };
     }, []);
 
+    function resolveAccessToken() {
+        const fresh = readLocalAccessToken();
+        if (fresh) tokenRef.current = fresh;
+        return tokenRef.current;
+    }
+
     async function refreshSnapshot() {
-        if (!tokenRef.current) return;
-        const { response, body } = await fetchOperations(tokenRef.current);
+        const token = resolveAccessToken();
+        const { response, body, token: activeToken } = await fetchOperations(token);
+        if (activeToken) tokenRef.current = activeToken;
+        if (response.status === 401) {
+            window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/trivia-operations'));
+            return;
+        }
         if (body?.generated_at) setState({ loading: false, snapshot: body, error: null });
         else if (response.status !== 503) setState((current) => ({ ...current, error: body?.error || 'Unable to refresh operations data.' }));
     }
 
     async function executeAction(input, retry = false) {
-        const token = tokenRef.current;
-        if (!token) return;
+        const token = resolveAccessToken();
         const operation = retry ? input : { ...input, requestKey: requestKey() };
-        setActionState({ busy: true, item: null, error: null, pending: operation });
+        setActionState({ busy: true, item: null, error: null, pending: operation, mfaRequired: false, mfaStepUpUrl: null });
         try {
-            const response = await fetch('/api/admin/trivia-operations', {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify(operation),
-            });
-            const body = await response.json().catch(() => ({}));
+            const { response, token: activeToken } = await fetchWithTokenRefresh(
+                '/api/admin/trivia-operations',
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(operation),
+                },
+                token,
+            );
+            if (activeToken) tokenRef.current = activeToken;
+            if (response.status === 401) {
+                window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/trivia-operations'));
+                return;
+            }
+            const body = typeof response?.json === 'function' ? await response.json().catch(() => ({})) : {};
+            if (response.status === 403 && body?.requiresMfa === true) {
+                const needsEnrollment = body?.requiresEnrollment === true;
+                setActionState({
+                    busy: false,
+                    item: null,
+                    error: needsEnrollment
+                        ? 'MFA Enrollment Required: Enroll An Authenticator Before Executing Operator Writes.'
+                        : (body?.error || 'MFA Verification Required Before Executing Operator Writes.'),
+                    pending: null,
+                    mfaRequired: true,
+                    mfaEnrollRequired: needsEnrollment,
+                    mfaStepUpUrl: needsEnrollment
+                        ? '/auth/mfa?enroll=1&next=%2Fadmin%2Ftrivia-operations'
+                        : '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-operations',
+                });
+                return;
+            }
             const item = body?.item || null;
             if (item?.receiptId) {
-                setActionState({ busy: false, item, error: body.success ? null : item.result?.detail || item.result?.error || 'Action was not completed.', pending: null });
-                await refreshSnapshot();
+                setActionState({
+                    busy: false,
+                    item,
+                    error: body.success ? null : item.result?.detail || item.result?.error || 'Action was not completed.',
+                    pending: null,
+                    mfaRequired: false,
+                    mfaStepUpUrl: null,
+                });
+                try {
+                    await refreshSnapshot();
+                } catch (_refreshError) {
+                    // Preserve the confirmed durable receipt even if the follow-up read fails.
+                }
                 return;
             }
             const unknownOutcome = response.status >= 500;
@@ -208,22 +366,35 @@ export default function TriviaOperationsPage() {
                 item: null,
                 error: body?.error || `Action failed (HTTP ${response.status}).`,
                 pending: unknownOutcome ? operation : null,
+                mfaRequired: false,
+                mfaStepUpUrl: null,
             });
         } catch (error) {
             // An unknown transport outcome keeps the exact request key. The
             // retry button replays that durable operation instead of creating
             // a second side effect.
-            setActionState({ busy: false, item: null, error: error?.message || 'Action response was not received.', pending: operation });
+            setActionState({
+                busy: false,
+                item: null,
+                error: error?.message || 'Action response was not received.',
+                pending: operation,
+                mfaRequired: false,
+                mfaStepUpUrl: null,
+            });
         }
     }
 
     async function runLookup() {
-        const token = tokenRef.current;
-        if (!token) return;
+        const token = resolveAccessToken();
         setLookupState({ busy: true, result: null, error: null });
         try {
             const query = `?lookupKind=${encodeURIComponent(lookupForm.kind)}&lookupId=${encodeURIComponent(lookupForm.targetId.trim())}`;
-            const { body } = await fetchOperations(token, query);
+            const { response, body, token: activeToken } = await fetchOperations(token, query);
+            if (activeToken) tokenRef.current = activeToken;
+            if (response.status === 401) {
+                window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/trivia-operations'));
+                return;
+            }
             if (!body?.support_lookup) throw new Error(body?.error || 'Support lookup failed.');
             setLookupState({ busy: false, result: body.support_lookup, error: null });
         } catch (error) {
@@ -232,10 +403,10 @@ export default function TriviaOperationsPage() {
     }
 
     if (state.loading) {
-        return <main className={consoleStyles.surface} style={S.page}><div className={consoleStyles.state} role="status">Loading Trivia Operations...</div></main>;
+        return <main className={`smarterdesign ${consoleStyles.surface}`} style={S.page}><div className={consoleStyles.state} role="status">Loading Trivia Operations...</div></main>;
     }
     if (state.error) {
-        return <main className={consoleStyles.surface} style={S.page}><div className={consoleStyles.state} style={S.error} role="alert">{state.error}</div></main>;
+        return <main className={`smarterdesign ${consoleStyles.surface}`} style={S.page}><div className={consoleStyles.state} style={S.error} role="alert">{state.error}</div></main>;
     }
 
     const data = state.snapshot;
@@ -245,15 +416,37 @@ export default function TriviaOperationsPage() {
     const upcoming = data.tournaments?.upcoming || [];
     const active = data.tournaments?.active || [];
     const capabilities = new Set(data.authority?.capabilities || []);
+    const roles = new Set(data.authority?.roles || []);
     const can = (capability) => capabilities.has(capability);
+    const isSupervisor = roles.has('supervisor');
     const pvpConfig = data.pvp_config || {};
     const cutoverStatus = data.cutover_status || {};
     const cutoverGates = cutoverStatus.gates || {};
     const treasury = cutoverStatus.treasury || {};
     const recoveryStatus = cutoverStatus.recovery_status || null;
+    const soloJournalSwitch = data.db_switches?.solo_journal || null;
+    const tonightFill = data.tonight_fill_monitor || null;
+    const burnIn = data.burnin_scorecard || null;
+    const burnInNights = Array.isArray(burnIn?.nights) ? burnIn.nights : [];
+    const legacyObservation = data.legacy_observation || null;
+    const launchReadiness = data.launch_readiness || null;
+    const launchGates = launchReadiness?.gates || {};
+    const operatorMfa = data.operator_mfa || {
+        verified: false,
+        expiresAt: null,
+        reason: 'MFA challenge required',
+        stepUpUrl: '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-operations',
+    };
+    const economics = data.treasury_economics || {};
+    const rakeAccounts = economics.rake_accounts || {};
+    const pvpMix = economics.pvp_24h_mix || {};
+    const integrityReview = data.integrity_review || {};
+    const integritySummary = integrityReview.summary || {};
+    const flaggedSessions = Array.isArray(integrityReview.flagged_sessions) ? integrityReview.flagged_sessions : [];
+    const playerFunnel = data.player_funnel || {};
 
     return (
-        <main className={consoleStyles.surface} style={S.page}>
+        <main className={`smarterdesign ${consoleStyles.surface}`} style={S.page}>
             <header style={S.header}>
                 <div>
                     <p style={S.eyebrow}>Restricted Operator Authority</p>
@@ -275,11 +468,29 @@ export default function TriviaOperationsPage() {
                 </section>
             ) : null}
 
-            {actionState.item || actionState.error ? (
-                <section style={actionState.item?.outcome === 'succeeded' ? S.resultPanel : S.issuePanel} aria-live="polite">
-                    <h2 style={S.h2}>{actionState.item?.outcome === 'succeeded' ? 'Action recorded' : 'Action result'}</h2>
+            {actionState.item || actionState.error || actionState.mfaRequired ? (
+                <section
+                    style={actionState.item?.outcome === 'succeeded' ? S.resultPanel : (actionState.mfaRequired ? S.mfaPanel : S.issuePanel)}
+                    aria-live="polite"
+                    data-mfa-stepup-required={actionState.mfaRequired ? 'true' : undefined}
+                >
+                    <h2 style={S.h2}>
+                        {actionState.mfaRequired
+                            ? (actionState.mfaEnrollRequired ? 'MFA Enrollment Required' : 'MFA Step-Up Verification Required')
+                            : (actionState.item?.outcome === 'succeeded' ? 'Action Recorded' : 'Action Result')}
+                    </h2>
                     {actionState.item?.receiptId ? <p style={S.note}>Receipt: <code>{actionState.item.receiptId}</code>{actionState.item.replayed ? ' (replayed)' : ''}</p> : null}
                     {actionState.error ? <p style={S.errorText}>{actionState.error}</p> : null}
+                    {actionState.mfaRequired ? (
+                        <div style={S.actions}>
+                            <a
+                                href={actionState.mfaStepUpUrl || '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-operations'}
+                                style={S.mfaLink}
+                            >
+                                {actionState.mfaEnrollRequired ? 'Enroll MFA' : 'Verify MFA Session'}
+                            </a>
+                        </div>
+                    ) : null}
                     {actionState.pending ? (
                         <ActionButton disabled={actionState.busy} onClick={() => executeAction(actionState.pending, true)}>
                             Retry Same Request
@@ -288,13 +499,296 @@ export default function TriviaOperationsPage() {
                 </section>
             ) : null}
 
+            <Panel title="Phase 12 Launch Certification Gateboard">
+                <div style={S.burnInHeader}>
+                    <span
+                        style={{
+                            ...S.badge,
+                            ...(launchReadiness?.ready_to_unlock_public_card ? burnInTone('passed') : burnInTone('pending')),
+                        }}
+                    >
+                        {`${fmt(launchReadiness?.passed_gates ?? 0)} / ${fmt(launchReadiness?.total_gates ?? 4)} Gates Passed`}
+                    </span>
+                    <span
+                        style={{
+                            ...S.badge,
+                            ...(launchReadiness?.ready_to_unlock_public_card ? burnInTone('passed') : S.neutralBadge),
+                        }}
+                    >
+                        {launchReadiness?.ready_to_unlock_public_card
+                            ? 'Public Hub Card: Ready To Unlock (4/4 Passed)'
+                            : 'Public Hub Card: Owner-Only Until 4/4 Gates Pass'}
+                    </span>
+                </div>
+                <div style={S.grid}>
+                    <Metric
+                        label="7-Night Burn-In"
+                        value={launchGates.burnin_7_nights?.passed ? 'PASSED' : (launchGates.burnin_7_nights?.status === 'failed' ? 'FAILED' : 'PENDING')}
+                        detail={launchGates.burnin_7_nights?.detail || '0/7 nights certified'}
+                    />
+                    <Metric
+                        label="Operator MFA HTTP Write"
+                        value={launchGates.operator_mfa_http_write?.passed ? 'PASSED' : 'PENDING'}
+                        detail={launchGates.operator_mfa_http_write?.detail || 'Awaiting live MFA-verified operator write'}
+                    />
+                    <Metric
+                        label="Legacy-Traffic Observation Window"
+                        value={launchGates.legacy_observation_window?.passed ? 'PASSED' : (launchGates.legacy_observation_window?.status === 'attention' ? 'ATTENTION' : 'PENDING')}
+                        detail={launchGates.legacy_observation_window?.detail || '0 / 72h zero-legacy window'}
+                    />
+                    <Metric
+                        label="Physical iOS/Android & Push Review"
+                        value={launchGates.physical_device_human_review?.passed ? 'PASSED' : 'PENDING'}
+                        detail={launchGates.physical_device_human_review?.detail || '0/3 physical device sign-offs recorded'}
+                    />
+                </div>
+                <p style={S.note}>Public Hub Card Remains Owner-Only Until All Four Certification Gates Pass. Pending Exit Gates Never Degrade Operations Health.</p>
+            </Panel>
+
+            <Panel title="Legacy-Traffic Observation Window">
+                <div style={S.burnInHeader}>
+                    <span
+                        style={{
+                            ...S.badge,
+                            ...(legacyObservation?.window_satisfied
+                                ? burnInTone('passed')
+                                : (legacyObservation?.zero_legacy_traffic ? burnInTone('pending') : burnInTone('failed'))),
+                        }}
+                    >
+                        {legacyObservation?.window_satisfied
+                            ? '72h Window Satisfied'
+                            : (legacyObservation?.zero_legacy_traffic ? 'Zero Legacy Traffic (Observing)' : 'Legacy Traffic Attention')}
+                    </span>
+                    <span style={{ ...S.badge, ...S.neutralBadge }}>
+                        {`${fmt(legacyObservation?.observation_hours ?? 0)} / ${fmt(legacyObservation?.required_observation_hours ?? 72)}h`}
+                    </span>
+                </div>
+                <div style={S.grid}>
+                    <Metric label="Solo 7d" value={legacyObservation?.legacy_rows?.solo_7d ?? 0} detail="engine_version IS NULL" />
+                    <Metric label="PvP 7d" value={legacyObservation?.legacy_rows?.pvp_7d ?? 0} detail="engine_version IS NULL" />
+                    <Metric label="Tournaments 7d" value={legacyObservation?.legacy_rows?.tournaments_7d ?? 0} detail="engine_version IS NULL" />
+                    <Metric
+                        label="Retired RPC Delta vs Baseline"
+                        value={legacyObservation?.total_retired_rpc_delta ?? 0}
+                        detail="10 retired/superseded legacy RPCs"
+                    />
+                    <Metric
+                        label="Solo Journal & Ledger"
+                        value={(legacyObservation?.solo_journal_enabled && legacyObservation?.ledger_clean && (legacyObservation?.legacy_rows_pending_backfill ?? 0) === 0) ? 'Clean' : 'Attention'}
+                        detail={`Pending backfill: ${fmt(legacyObservation?.legacy_rows_pending_backfill ?? 0)}`}
+                    />
+                    <Metric
+                        label="Baseline Recorded"
+                        value={legacyObservation?.baseline_recorded_at ? fmtTime(legacyObservation.baseline_recorded_at) : 'Not Recorded'}
+                        detail={`${fmt(legacyObservation?.observation_hours ?? 0)} / ${fmt(legacyObservation?.required_observation_hours ?? 72)}h elapsed`}
+                    />
+                </div>
+                <p style={S.note}>Tracks All Five Phase 12 Pre-Deletion Legacy Queries Against The Anchored Baseline Snapshot Before Any Legacy Route Or RPC Retirement.</p>
+            </Panel>
+
             <Panel title="Release controls">
                 <div style={S.grid}>
                     {Object.entries(data.controls || {}).map(([name, enabled]) => (
                         <Metric key={name} label={name.replaceAll('_', ' ')} value={enabled} />
                     ))}
+                    <Metric
+                        label="solo journal (DB switch)"
+                        value={soloJournalSwitch ? soloJournalSwitch.enabled : 'Unavailable'}
+                        detail={soloJournalSwitch?.updated_at ? `Updated ${fmtTime(soloJournalSwitch.updated_at)}` : undefined}
+                    />
                 </div>
-                <p style={S.note}>These Are Public Deployment Flags. Runtime Engine Switches Remain Separate Canary Controls, And Supported Recovery Actions Require Named Capabilities And Immutable Receipts.</p>
+                <p style={S.note}>These Are Public Deployment Flags Alongside The Authoritative Solo Journal Database Switch. Runtime Engine Switches Remain Separate Canary Controls, And Supported Recovery Actions Require Named Capabilities And Immutable Receipts.</p>
+            </Panel>
+
+            <Panel title="Tonight at 8:00 PM CT fill monitor">
+                {tonightFill ? (
+                    <div style={S.grid}>
+                        <Metric label="Scheduled date (CT)" value={tonightFill.scheduled_local_date} />
+                        <Metric label="Lifecycle status" value={tonightFill.lifecycle_state} detail={tonightFill.horse_population_mode ? `Population: ${tonightFill.horse_population_mode}` : undefined} />
+                        <Metric label="Horses entered vs target" value={`${fmt(tonightFill.horses_entered)} / ${fmt(tonightFill.horse_target)}`} detail={`${fmt(tonightFill.fill_pct)}% filled (${fmt(tonightFill.horses_remaining)} remaining)`} />
+                        <Metric label="Humans entered" value={tonightFill.humans_entered} />
+                        <Metric label="Countdown to 7:15 PM CT fill" value={fmtCountdown(tonightFill.fill_starts_at, clockNowMs)} detail={fmtTime(tonightFill.fill_starts_at)} />
+                        <Metric label="Countdown to 7:58 PM CT reconcile" value={fmtCountdown(tonightFill.reconcile_at, clockNowMs)} detail={fmtTime(tonightFill.reconcile_at)} />
+                        <Metric label="Countdown to 8:00 PM CT start" value={fmtCountdown(tonightFill.starts_at, clockNowMs)} detail={fmtTime(tonightFill.starts_at)} />
+                    </div>
+                ) : (
+                    <p style={S.muted}>No Nightly Tournament Instance Was Found For Tonight.</p>
+                )}
+            </Panel>
+
+            <Panel title="7-Night Launch Burn-In Scorecard">
+                <div style={S.burnInHeader}>
+                    <span
+                        style={{
+                            ...S.badge,
+                            ...(burnIn?.certified ? burnInTone('passed') : (burnIn?.failed > 0 ? burnInTone('failed') : burnInTone('pending'))),
+                        }}
+                    >
+                        {`${fmt(burnIn?.passed ?? 0)} / ${fmt(burnIn?.total ?? 7)} ${burnIn?.certified ? 'CERTIFIED' : 'IN PROGRESS'}`}
+                    </span>
+                    <span
+                        style={{
+                            ...S.badge,
+                            ...(burnIn?.ledger_clean === true
+                                ? burnInTone('passed')
+                                : (burnIn?.ledger_clean === false ? burnInTone('failed') : S.neutralBadge)),
+                        }}
+                    >
+                        {burnIn?.ledger_clean === true
+                            ? 'Ledger Clean'
+                            : (burnIn?.ledger_clean === false ? 'Ledger Attention' : 'Ledger Unavailable')}
+                    </span>
+                </div>
+                <div style={{ ...S.grid, marginBottom: 16 }}>
+                    <Metric
+                        label="Scorecard"
+                        value={`${fmt(burnIn?.passed ?? 0)} / ${fmt(burnIn?.total ?? 7)}`}
+                        detail={burnIn?.certified ? 'Certified' : 'In Progress'}
+                    />
+                    <Metric
+                        label="Launch Window (CT)"
+                        value={`${fmtBurnInDate(burnIn?.window?.start_date || '2026-11-24')} to ${fmtBurnInDate(burnIn?.window?.end_date || '2026-11-30')}`}
+                        detail={`${burnIn?.window?.start_date || '2026-11-24'} to ${burnIn?.window?.end_date || '2026-11-30'}`}
+                    />
+                    <Metric
+                        label="Passed / Pending / Failed"
+                        value={`${fmt(burnIn?.passed ?? 0)} / ${fmt(burnIn?.pending ?? 0)} / ${fmt(burnIn?.failed ?? 0)}`}
+                        detail={`Scheduled: ${fmt(burnIn?.scheduled ?? 0)} / ${fmt(burnIn?.total ?? 7)}`}
+                    />
+                    <Metric
+                        label="Ledger Clean"
+                        value={burnIn?.ledger_clean === true ? 'Clean' : (burnIn?.ledger_clean === false ? 'Attention' : 'Unavailable')}
+                        detail={burnIn?.generated_at ? `Updated ${fmtTime(burnIn.generated_at)}` : 'Read-Only Scorecard'}
+                    />
+                </div>
+                {burnInNights.length ? (
+                    <div className={consoleStyles.tableWell} style={S.tableWell} tabIndex={0} role="region" aria-label="7-Night Launch Burn-In Scorecard">
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Night (CT)</th>
+                                    <th style={S.th}>Status</th>
+                                    <th style={S.th}>Horse Fill</th>
+                                    <th style={S.th}>Humans</th>
+                                    <th style={S.th}>Start Delay</th>
+                                    <th style={S.th}>Settlement</th>
+                                    <th style={S.th}>Escrow / Variance</th>
+                                    <th style={S.th}>Phase 12 SLOs</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {burnInNights.map((night) => {
+                                    const statusText = night.status === 'passed'
+                                        ? 'PASSED'
+                                        : (night.status === 'pending' ? 'PENDING' : 'FAILED');
+                                    return (
+                                        <tr key={night.date || night.tournament_id}>
+                                            <td style={S.td}>
+                                                <div>{fmtBurnInDate(night.date)}</div>
+                                                <div style={S.detail}>{night.date || '-'}</div>
+                                            </td>
+                                            <td style={S.td}>
+                                                <span style={{ ...S.compactBadge, ...burnInTone(night.status) }}>
+                                                    {statusText}
+                                                </span>
+                                                <div style={S.detail}>{fmt(night.lifecycle_state)}</div>
+                                            </td>
+                                            <td style={S.td}>{`${fmt(night.horses_entered)} / ${fmt(night.horse_target)}`}</td>
+                                            <td style={S.td}>{fmt(night.humans_entered)}</td>
+                                            <td style={S.td}>{fmtSeconds(night.start_delay_seconds)}</td>
+                                            <td style={S.td}>{fmtSeconds(night.settlement_latency_seconds)}</td>
+                                            <td style={S.td}>{`${fmt(night.escrow_balance)} / ${fmt(night.ledger_variance)}`}</td>
+                                            <td style={S.td}>
+                                                <div style={S.sloWrap}>
+                                                    {BURNIN_SLO_LABELS.map(([key, label]) => {
+                                                        const slo = night.slos?.[key] || { passed: false, detail: '' };
+                                                        const sloState = night.status === 'pending'
+                                                            ? 'pending'
+                                                            : (slo.passed ? 'passed' : 'failed');
+                                                        const sloMark = sloState === 'pending'
+                                                            ? 'PEND'
+                                                            : (sloState === 'passed' ? 'PASS' : 'FAIL');
+                                                        return (
+                                                            <span
+                                                                key={key}
+                                                                title={slo.detail || label}
+                                                                style={{ ...S.sloPill, ...burnInTone(sloState) }}
+                                                            >
+                                                                {`${label}: ${sloMark}`}
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p style={S.muted}>No Burn-In Scorecard Rows Were Returned.</p>
+                )}
+                <p style={S.note}>Informational Phase 12 Launch Exit-Gate Scorecard. Pending Nights Never Degrade Operations Health.</p>
+            </Panel>
+
+            <Panel title="Unit-economics and treasury headroom">
+                <div style={S.grid}>
+                    <Metric
+                        label="Treasury balance vs warning"
+                        value={fmt(economics.treasury_balance)}
+                        detail={`Warning threshold: ${fmt(economics.treasury_warning_level)} (${economics.treasury_below_warning ? 'Below warning' : 'Above warning'})`}
+                    />
+                    <Metric label="Headroom above 6,000 warning" value={economics.treasury_headroom_above_warning} />
+                    <Metric label="Tournament rake balance" value={rakeAccounts.tournament?.balance} detail={`Available: ${fmt(rakeAccounts.tournament?.available)}`} />
+                    <Metric label="PvP rake balance" value={rakeAccounts.pvp?.balance} detail={`Available: ${fmt(rakeAccounts.pvp?.available)}`} />
+                    <Metric label="Total available rake" value={rakeAccounts.total_available} />
+                    <Metric
+                        label="24h PvP human vs horse mix"
+                        value={pvpMix.total_matches ? `${fmt(pvpMix.human_matches)} H / ${fmt(pvpMix.horse_matches)} B` : 'No matches'}
+                        detail={pvpMix.total_matches ? `${pvpMix.human_share_pct}% human / ${pvpMix.horse_share_pct}% horse` : 'Last 24 hours'}
+                    />
+                </div>
+                {isSupervisor ? (
+                    <div style={{ marginTop: 18 }}>
+                        <div style={S.formGrid}>
+                            <label style={S.label}>Replenish Amount (Diamonds)
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={Math.max(1, Number(rakeAccounts.total_available || 0))}
+                                    style={S.input}
+                                    value={replenishForm.amount}
+                                    onChange={(event) => setReplenishForm({ ...replenishForm, amount: event.target.value })}
+                                    placeholder={`Max ${fmt(rakeAccounts.total_available || 0)}`}
+                                />
+                            </label>
+                            <label style={S.label}>Required Operational Reason
+                                <textarea
+                                    style={S.textarea}
+                                    value={replenishForm.reason}
+                                    onChange={(event) => setReplenishForm({ ...replenishForm, reason: event.target.value })}
+                                />
+                            </label>
+                        </div>
+                        <div style={S.actions}>
+                            <ActionButton
+                                disabled={actionState.busy || !(Number(rakeAccounts.total_available || 0) > 0)}
+                                onClick={() => executeAction({
+                                    action: 'treasury_replenish_from_rake',
+                                    reason: replenishForm.reason,
+                                    targetId: null,
+                                    payload: { replenishAmount: Number.parseInt(replenishForm.amount, 10) },
+                                })}
+                            >
+                                Replenish Treasury From Rake
+                            </ActionButton>
+                        </div>
+                        <p style={S.note}>Posts A Balanced Double-Entry Journal Debiting Accumulated Tournament And PvP Rake Accounts And Crediting The Trivia Treasury With An Immutable Supervisor Receipt.</p>
+                    </div>
+                ) : (
+                    <p style={S.note}>Treasury Replenishment From Rake Requires Supervisor Authority.</p>
+                )}
             </Panel>
 
             <Panel title="Durable database cutover authority">
@@ -332,10 +826,57 @@ export default function TriviaOperationsPage() {
             <Panel title="Operator authority">
                 <div style={S.grid}>
                     <Metric label="Named roles" value={(data.authority?.roles || []).join(', ') || 'None'} />
-                    <Metric label="Capabilities" value={(data.authority?.capabilities || []).join(', ') || 'None'} />
                     <Metric label="Recent receipts" value={data.operator_events?.length || 0} />
                     <Metric label="Durable alert episodes" value={data.operations_health?.activeEpisodes?.length || 0} />
+                    <Metric
+                        label="Operator MFA Session"
+                        value={operatorMfa.verified ? 'Verified' : 'Unverified'}
+                        detail={operatorMfa.verified
+                            ? (operatorMfa.expiresAt ? `Expires ${fmtTime(operatorMfa.expiresAt)}` : 'Active')
+                            : (operatorMfa.reason || 'MFA challenge required')}
+                    />
+                    <Metric label="Capabilities" span="full">
+                        {(data.authority?.capabilities || []).length > 0 ? (
+                            <div
+                                data-capabilities-pills="true"
+                                style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}
+                            >
+                                {(data.authority?.capabilities || []).map((cap) => (
+                                    <span
+                                        key={cap}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            padding: '3px 9px',
+                                            borderRadius: 999,
+                                            border: '1px solid rgba(134, 218, 255, 0.32)',
+                                            background: 'rgba(134, 218, 255, 0.1)',
+                                            color: '#f2f7ff',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            lineHeight: 1.3,
+                                            whiteSpace: 'nowrap',
+                                        }}
+                                    >
+                                        {cap}
+                                    </span>
+                                ))}
+                            </div>
+                        ) : (
+                            <div style={S.metricValue}>None</div>
+                        )}
+                    </Metric>
                 </div>
+                {!operatorMfa.verified ? (
+                    <div style={S.actions}>
+                        <a
+                            href={operatorMfa.stepUpUrl || '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-operations'}
+                            style={S.mfaLink}
+                        >
+                            Verify MFA Session
+                        </a>
+                    </div>
+                ) : null}
             </Panel>
 
             {can('question_quarantine') || can('question_release') ? (
@@ -416,6 +957,45 @@ export default function TriviaOperationsPage() {
                 </Panel>
             )}
 
+            {can('incident_note') && isSupervisor ? (
+                <Panel title="Physical Device Human Sign-Off">
+                    <p style={S.note}>Supervisor-Only. Records An Immutable Human Sign-Off For A Physical Launch Gate. The MFA HTTP Write Gate Cannot Be Signed By Hand.</p>
+                    <div style={S.formGrid}>
+                        <label style={S.label}>Gate
+                            <select style={S.input} value={signoffForm.gateKey} onChange={(event) => setSignoffForm({ ...signoffForm, gateKey: event.target.value })}>
+                                <option value="physical_ios_review">IOS Review</option>
+                                <option value="physical_android_review">Android Review</option>
+                                <option value="physical_push_receipt">Push Receipt</option>
+                            </select>
+                        </label>
+                        <label style={S.label}>Device And OS
+                            <input style={S.input} value={signoffForm.device} onChange={(event) => setSignoffForm({ ...signoffForm, device: event.target.value })} maxLength={120} placeholder="Device Model And OS Version" />
+                        </label>
+                        <label style={S.label}>Evidence Reference
+                            <input style={S.input} value={signoffForm.evidenceRef} onChange={(event) => setSignoffForm({ ...signoffForm, evidenceRef: event.target.value })} maxLength={240} placeholder="Recording, Ticket Or Screenshot Reference" />
+                        </label>
+                        <label style={S.label}>Notes And Reason
+                            <input style={S.input} value={signoffForm.reason} onChange={(event) => setSignoffForm({ ...signoffForm, reason: event.target.value })} placeholder="At Least 12 Characters" />
+                        </label>
+                    </div>
+                    <ActionButton
+                        disabled={actionState.busy}
+                        onClick={() => executeAction({
+                            action: 'launch_gate_signoff',
+                            reason: signoffForm.reason,
+                            targetId: null,
+                            payload: {
+                                gateKey: signoffForm.gateKey,
+                                device: signoffForm.device.trim(),
+                                evidenceRef: signoffForm.evidenceRef.trim(),
+                            },
+                        })}
+                    >
+                        Record Physical Sign-Off
+                    </ActionButton>
+                </Panel>
+            ) : null}
+
             {can('incident_note') ? (
                 <Panel title="Immutable incident note">
                     <div style={S.formGrid}>
@@ -472,7 +1052,9 @@ export default function TriviaOperationsPage() {
             <Panel title="Scheduler ownership">
                 <div style={S.grid}>
                     <Metric label="Active owner observed" value={scheduler.active_owner_observed} />
-                    <Metric label="Current holder" value={scheduler.lease?.holder_id} />
+                    <Metric label="Last owner run" value={fmtTime(scheduler.last_owner_run_at)} />
+                    <Metric label="Recent runs" value={Array.isArray(scheduler.recent_runs) ? scheduler.recent_runs.length : 0} />
+                    <Metric label="Current holder" value={scheduler.lease?.holder_id} span={2} mono />
                     <Metric label="Fencing token" value={scheduler.lease?.fencing_token} />
                     <Metric label="Lease expires" value={fmtTime(scheduler.lease?.expires_at)} />
                     <Metric label="Takeovers" value={scheduler.lease?.takeovers} />
@@ -495,6 +1077,83 @@ export default function TriviaOperationsPage() {
                     <Metric label="Open terminal settlements" value={pvp.ledger_variance?.terminal_matches_with_open_settlement} />
                     <Metric label="Terminal escrow variance" value={pvp.ledger_variance?.terminal_escrow_abs_total} />
                 </div>
+            </Panel>
+
+            <Panel title="24h Player Funnel And Conversion Analytics">
+                <div style={S.grid}>
+                    <Metric
+                        label="Solo Sessions Started"
+                        value={playerFunnel.solo_sessions_started ?? 0}
+                        detail={`Unique Players: ${fmt(playerFunnel.solo_unique_players ?? 0)}`}
+                    />
+                    <Metric label="Solo Sessions Submitted" value={playerFunnel.solo_sessions_submitted ?? 0} />
+                    <Metric label="Solo Completion Rate" value={`${Number(playerFunnel.solo_completion_rate_pct ?? 0).toFixed(1)}%`} />
+                    <Metric label="Paid Skips" value={playerFunnel.paid_skips_count ?? 0} />
+                    <Metric
+                        label="PvP Matches Created"
+                        value={playerFunnel.pvp_matches_created ?? 0}
+                        detail={`Completed: ${fmt(playerFunnel.pvp_matches_completed ?? 0)}`}
+                    />
+                    <Metric
+                        label="PvP H2H Vs Horse Mix"
+                        value={`${fmt(playerFunnel.pvp_human_human_count ?? 0)} H2H / ${fmt(playerFunnel.pvp_human_horse_count ?? 0)} Horse`}
+                    />
+                    <Metric label="Nightly Human Registrations" value={playerFunnel.nightly_human_registrations ?? 0} />
+                    <Metric
+                        label="Nightly Reminder Opt-Ins"
+                        value={playerFunnel.nightly_reminders_opted_in ?? 0}
+                        detail={`Dispatched: ${fmt(playerFunnel.nightly_reminders_dispatched ?? 0)}`}
+                    />
+                    <Metric label="Integrity Flagged (24h)" value={playerFunnel.integrity_flagged_sessions ?? 0} />
+                </div>
+                <p style={S.note}>Aggregated From Authoritative Solo Sessions, Paid Skip Receipts, PvP Matches, Nightly Entrants And Reminder Tables Over The Trailing 24 Hours.</p>
+            </Panel>
+
+            <Panel title="Anti-Cheat Integrity Review Queue">
+                <div style={{ ...S.grid, marginBottom: 16 }}>
+                    <Metric label="Total Signals" value={integritySummary.total_signals ?? 0} />
+                    <Metric label="Flagged Sessions" value={integritySummary.flagged_signals ?? 0} />
+                    <Metric label="High-Risk Signals" value={integritySummary.high_risk_signals ?? 0} detail="Risk Score 50 Or Higher" />
+                </div>
+                {flaggedSessions.length ? (
+                    <div className={consoleStyles.tableWell} style={S.tableWell} tabIndex={0} role="region" aria-label="Anti-Cheat Integrity Review Queue">
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Player</th>
+                                    <th style={S.th}>Mode</th>
+                                    <th style={S.th}>Risk Score</th>
+                                    <th style={S.th}>Risk Flags</th>
+                                    <th style={S.th}>Tab Blurs</th>
+                                    <th style={S.th}>Copy / Paste</th>
+                                    <th style={S.th}>Avg Answer Ms</th>
+                                    <th style={S.th}>Recorded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {flaggedSessions.map((row) => (
+                                    <tr key={row.id || row.session_id}>
+                                        <td style={S.td}>{fmt(row.display_name)}</td>
+                                        <td style={S.td}>{fmt(row.mode)}</td>
+                                        <td style={S.td}>
+                                            <span style={{ ...S.badge, minHeight: 24, padding: '2px 10px', background: Number(row.risk_score) >= 50 ? '#7f1d1d' : '#0c55c0' }}>
+                                                {fmt(row.risk_score)}
+                                            </span>
+                                        </td>
+                                        <td style={S.td}>{Array.isArray(row.risk_flags) && row.risk_flags.length ? row.risk_flags.join(', ') : '-'}</td>
+                                        <td style={S.td}>{fmt(row.tab_blur_count)}</td>
+                                        <td style={S.td}>{`${fmt(row.copy_attempt_count)} / ${fmt(row.paste_attempt_count)}`}</td>
+                                        <td style={S.td}>{fmtMs(row.avg_answer_ms)}</td>
+                                        <td style={S.td}>{fmtTime(row.created_at)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p style={S.muted}>No Flagged Integrity Sessions Were Recorded.</p>
+                )}
+                <p style={S.note}>Integrity Signals Are Strictly Non-Punitive Review Telemetry And Never Block Gameplay Or Degrade Operations Health.</p>
             </Panel>
 
             <Panel title="Question serving and review">
@@ -550,18 +1209,25 @@ const S = {
     page: { minHeight: '100vh', maxWidth: 1440, margin: '0 auto', padding: 'clamp(16px, 3vw, 36px)', background: '#070b10', color: '#eef3f8', fontFamily: 'system-ui, sans-serif' },
     header: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 20, marginBottom: 28 },
     headerState: { display: 'grid', justifyItems: 'end', gap: 8 },
-    eyebrow: { margin: '0 0 8px', color: '#8dbbe0', fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' },
+    eyebrow: { margin: '0 0 8px', color: '#86daff', fontSize: 12, fontWeight: 700, letterSpacing: '0.08em' },
     h1: { margin: '0 0 8px', fontSize: 'clamp(30px, 5vw, 48px)', lineHeight: 1 },
     h2: { margin: 0, fontSize: 18 },
-    panel: { marginBottom: 20, padding: 'clamp(16px, 2vw, 24px)', background: '#0d141d', border: '1px solid #283746', borderRadius: 10 },
+    panel: { marginBottom: 20, padding: 'clamp(16px, 2vw, 24px)', background: '#0a1829', border: '1px solid #445e77', borderRadius: 10 },
     panelHead: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 16 },
     issuePanel: { marginBottom: 20, padding: 20, background: '#2b1115', border: '1px solid #9f303b', borderRadius: 10 },
+    mfaPanel: { marginBottom: 20, padding: 20, background: '#0a1f36', border: '1px solid #86daff', borderRadius: 10 },
     resultPanel: { marginBottom: 20, padding: 20, background: '#0d261c', border: '1px solid #2d8b60', borderRadius: 10 },
+    mfaLink: { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '9px 15px', border: '1px solid #86daff', borderRadius: 6, background: '#0c55c0', color: '#f2f7ff', fontWeight: 750, textDecoration: 'none' },
     grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 12 },
-    metric: { minWidth: 0, padding: 14, background: '#111d29', border: '1px solid #2a3c4d', borderRadius: 8 },
-    metricLabel: { color: '#a9bac9', fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' },
+    metric: { minWidth: 0, padding: 14, background: '#0b1c2c', border: '1px solid #445e77', borderRadius: 8 },
+    metricLabel: { color: '#bdd0e2', fontSize: 12, fontWeight: 700, letterSpacing: '0.04em' },
     metricValue: { marginTop: 6, color: '#fff', fontSize: 22, fontWeight: 750, overflowWrap: 'anywhere' },
     badge: { display: 'inline-flex', minHeight: 32, alignItems: 'center', padding: '5px 12px', borderRadius: 999, color: '#fff', fontSize: 13, fontWeight: 750 },
+    neutralBadge: { background: '#263646', border: '1px solid #475d72' },
+    burnInHeader: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 14 },
+    compactBadge: { display: 'inline-flex', minHeight: 24, alignItems: 'center', padding: '2px 10px', borderRadius: 999, color: '#fff', fontSize: 12, fontWeight: 750 },
+    sloWrap: { display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 280 },
+    sloPill: { display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 4, color: '#fff', fontSize: 12, fontWeight: 700 },
     tableWell: { overflowX: 'auto', border: '1px solid #283746', borderRadius: 8 },
     table: { width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 13 },
     th: { padding: '10px 12px', textAlign: 'left', color: '#a9bac9', background: '#111d29', borderBottom: '1px solid #34475a', fontWeight: 700 },
@@ -574,10 +1240,10 @@ const S = {
     error: { padding: 18, background: '#2b1115', border: '1px solid #9f303b', borderRadius: 8, color: '#fecaca' },
     formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12, marginBottom: 14 },
     label: { display: 'grid', gap: 6, color: '#b9c8d5', fontSize: 12, fontWeight: 700 },
-    input: { width: '100%', minHeight: 42, boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #3a4c5e', borderRadius: 6, background: '#09111a', color: '#f7fbff' },
+    input: { width: '100%', minHeight: 44, boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #3a4c5e', borderRadius: 6, background: '#09111a', color: '#f7fbff' },
     textarea: { width: '100%', minHeight: 82, boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #3a4c5e', borderRadius: 6, resize: 'vertical', background: '#09111a', color: '#f7fbff' },
     actions: { display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-    button: { minHeight: 42, padding: '9px 15px', border: '1px solid #4b8ec6', borderRadius: 6, background: '#123c5e', color: '#f5fbff', fontWeight: 750, cursor: 'pointer' },
+    button: { minHeight: 44, padding: '9px 15px', border: '1px solid #86daff', borderRadius: 6, background: '#0c55c0', color: '#f2f7ff', fontWeight: 750, cursor: 'pointer' },
     dangerButton: { borderColor: '#c8505c', background: '#671b24' },
     pre: { marginTop: 14, padding: 14, overflowX: 'auto', border: '1px solid #283746', borderRadius: 6, background: '#071019', color: '#cfe4f5', fontSize: 12, whiteSpace: 'pre-wrap' },
 };

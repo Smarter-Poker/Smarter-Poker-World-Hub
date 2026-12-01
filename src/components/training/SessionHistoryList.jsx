@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { authedFetch } from '../../lib/authUtils';
 import { formatSignedScore, getArenaScoreColor } from '../../engines/GTOScoreEngine';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
     const [sessions, setSessions] = useState(null);
@@ -86,7 +87,7 @@ export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
         <div style={styles.container}>
             <div style={styles.header}>
                 <div style={styles.title}>Session History</div>
-                <div style={styles.count}>{sessions.length} Sessions</div>
+                <div style={styles.count}>{countLabel(sessions.length, 'Session')}</div>
             </div>
 
             <div style={styles.list}>
@@ -134,7 +135,7 @@ export default function SessionHistoryList({ gameId, userId, limit = 10 }) {
                             <div style={styles.sessionInfo}>
                                 <div style={styles.sessionDate}>{timeAgo}</div>
                                 <div style={styles.sessionMeta}>
-                                    {handCount === null ? 'Hands Unavailable' : `${handCount} Hands`}
+                                    {handCount === null ? 'Hands Unavailable' : `${countLabel(handCount, 'Hand')}`}
                                     {measuredEvLoss !== null ? ` · ${measuredEvLoss.toFixed(3)} BB Measured EV Loss` : ' · EV Unmeasured'}
                                     {session.mistake_count ? ` · ${session.mistake_count} mistakes` : ''}
                                 </div>
@@ -182,7 +183,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.15)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     header: {
@@ -196,7 +197,7 @@ const styles = {
     count: { fontSize: 12, color: '#475569' },
     loading: { color: '#64748b', fontSize: 12, textAlign: 'center', padding: 16 },
     empty: { color: '#475569', fontSize: 12, textAlign: 'center', padding: 16, fontStyle: 'italic' },
-    error: { color: '#fbbf24', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '16px 16px 4px' },
+    error: { color: '#86daff', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '16px 16px 4px' },
     unavailableDetail: { color: '#64748b', fontSize: 12, textAlign: 'center' },
     retryButton: {
         display: 'block', minHeight: 44, margin: '12px auto 4px', padding: '0 18px',
@@ -227,5 +228,5 @@ const styles = {
         alignItems: 'center', justifyContent: 'center',
         fontSize: 12, fontWeight: 'bold',
     },
-    streakBadge: { fontSize: 12, color: '#f97316' },
+    streakBadge: { fontSize: 12, color: '#fca5a5' },
 };

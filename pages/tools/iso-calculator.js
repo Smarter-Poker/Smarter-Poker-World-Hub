@@ -16,9 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderIsoCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const ISO_BENCHMARK_TABLE = [
   {
@@ -230,9 +235,28 @@ export default function IsoCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> To Isolate Open-Limpers Profitably And Force Heads-Up Postflop Pots, Raise To <strong>3 BB (Online) Or 4 BB (Live) Plus 1 BB Per Limper</strong> When In Position, And Add An Extra <strong>+1.0 To +1.5 BB When Out Of Position</strong> In The Blinds.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> To Isolate Open-Limpers Profitably And Force Heads-Up Postflop Pots, Raise To <strong>3 BB (Online) Or 4 BB (Live) Plus 1 BB Per Limper</strong> When In Position, And Add An Extra <strong>+1.0 To +1.5 BB When Out Of Position</strong> In The Blinds.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Pre-Flop Isolation Raise Sizing Calculator"
+              toolPath={canonicalPath}
+              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, $${metrics.safeBb} BB): Optimal ISO = ${metrics.optimalIsoBb} BB ($${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
+              presets={[
+                { id: 'live_2limp_ip', label: 'Live $2/$5: 2 Limpers In Position (6.0 BB / $30)', bb: 5, limpers: 2, pos: 'IP', stack: 100, env: 'live' },
+                { id: 'live_3limp_oop', label: 'Live $1/$3: 3 Limpers From SB/BB (8.5 BB / $26)', bb: 3, limpers: 3, pos: 'OOP', stack: 100, env: 'live' },
+                { id: 'online_1limp_ip', label: 'Online 6-Max: 1 Limper In Position (4.0 BB)', bb: 2, limpers: 1, pos: 'IP', stack: 100, env: 'online' },
+              ]}
+              onSelectPreset={(p) => {
+                setBigBlind(p.bb);
+                setLimpers(p.limpers);
+                setPosition(p.pos);
+                setStackBb(p.stack);
+                setEnvironment(p.env);
+              }}
+            />
+          </>
         )}
 
         {/* Interactive ISO Solver */}
@@ -383,7 +407,7 @@ export default function IsoCalculatorPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 15,
                     fontWeight: 700,
                   }}
@@ -409,11 +433,11 @@ export default function IsoCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Resulting Heads-Up Flop Pot
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.headsUpFlopPotBb} BB (${metrics.headsUpFlopPotDollars})
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -444,6 +468,26 @@ export default function IsoCalculatorPage({
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="iso-calculator"
+              toolName="Pre-Flop Isolation Raise Sizing Calculator"
+              eyebrow="Free Preflop Cloud Sync"
+              title="Save This Isolation Raise Sizing Spot Free"
+              description="Sync Limper Adjustments, In-Position ISO Sizings & Resulting Flop SPR Plans Across Devices."
+              ctaLabel="Save ISO Spot Free"
+              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, ${metrics.safeBb} BB): Optimal ISO = ${metrics.optimalIsoBb} BB (${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-iso-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -468,7 +512,7 @@ export default function IsoCalculatorPage({
                   <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.isoFormula}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.headsUpFlopPot}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.headsUpFlopPot}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSprAt100Bb}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.recommendedRange}</td>
                   </tr>
@@ -487,7 +531,7 @@ export default function IsoCalculatorPage({
             <Link href="/tools/3bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               GTO 3-Bet, Squeeze &amp; 4-Bet Calculator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               SPR &amp; Geometric Bet Sizing Calculator
             </Link>
             <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -497,13 +541,24 @@ export default function IsoCalculatorPage({
               Live Cash Game Rake Calculator
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 24 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Preflop Isolation Spots & Crush Live Limpers Free"
+              description="Bookmark Live Cash Iso-Raise Sizings And Practice Exploitative Preflop Play In 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/iso-calculator&src=iso-calc"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/iso-calculator"
+            />
+
             <FaqSection faqs={ISO_CALCULATOR_FAQS} />
 
             <CitationBacklinkBox
@@ -547,5 +602,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

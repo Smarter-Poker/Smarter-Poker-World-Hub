@@ -28,10 +28,14 @@
 // TRAIN-TRIVIA-ANSWER-OPTION-1 - audit-marker registry token
 
 import React from 'react';
+import TriviaCardText from './TriviaCardText';
+import { isCardOnlyHandOption } from '../../lib/trivia/pokerCardText.mjs';
 
 const TriviaAnswerOption = React.memo(function TriviaAnswerOption({
   index,
   option,
+  rawOption,
+  formatText,
   selectedAnswer,
   correctIndex,
   showResult,
@@ -81,12 +85,17 @@ const TriviaAnswerOption = React.memo(function TriviaAnswerOption({
     // toggle and the rest as plain buttons.
     'aria-pressed': selectedAnswer === index,
     'data-trivia-answer': true,
+    'data-reveal': showResult ? 'true' : undefined,
     'data-correct': isCorrect ? 'true' : undefined,
     'data-wrong': isWrong ? 'true' : undefined,
     'data-eliminated': eliminated ? 'true' : undefined,
   };
 
+  const rawText = rawOption !== undefined ? rawOption : option;
+  const isCardHand = isCardOnlyHandOption(rawText);
+
   let className = `trivia-answer-option option trivia-answer-option--${variant}`;
+  if (isCardHand) className += ' trivia-answer-option--hole-cards';
   if (eliminated) className += ' eliminated';
   if (isCorrect) className += ' correct';
   else if (isWrong) className += ' wrong';
@@ -94,9 +103,15 @@ const TriviaAnswerOption = React.memo(function TriviaAnswerOption({
   if (extraClassName) className += ' ' + extraClassName;
 
   return (
-    <button {...commonProps} className={className}>
+    <button {...commonProps} data-card-option={isCardHand ? 'true' : undefined} className={className}>
       <span className="option-letter" aria-hidden="true">{letter}</span>
-      <span className="option-text" aria-hidden={eliminated || undefined}>{option}</span>
+      <span className="option-text" aria-hidden={eliminated || undefined}>
+        <TriviaCardText
+          text={rawText}
+          formatText={rawOption !== undefined ? formatText : undefined}
+          cardStyle={isCardHand ? 'hole' : 'mini'}
+        />
+      </span>
       {visibleStatus ? <span className="trivia-answer-option__status" aria-hidden="true">{visibleStatus}</span> : null}
       {srResult ? <span className="trivia-sr-only">{srResult}</span> : null}
     </button>

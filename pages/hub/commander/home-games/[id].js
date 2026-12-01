@@ -14,7 +14,7 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { toast } from 'react-hot-toast';
 import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
-import CommanderPageShell from '../../../../src/components/commander/CommanderPageShell';
+import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
@@ -41,12 +41,12 @@ function EventCard({ event, onRsvp, userRsvp }) {
           <p className="font-semibold text-white">
             {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
           </p>
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm text-[#9FB3C8]">
             {eventDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 text-sm text-[#64748B]">
+          <span className="flex items-center gap-1 text-sm text-[#9FB3C8]">
             <Users className="w-4 h-4" />
             {occupiedSeats}/{event.max_players}
           </span>
@@ -54,10 +54,10 @@ function EventCard({ event, onRsvp, userRsvp }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-sm text-[#64748B] mb-4">
+      <div className="flex items-center gap-2 text-sm text-[#9FB3C8] mb-4">
         <DollarSign className="w-4 h-4" />
         <span>{event.stakes || '$1/$2'}</span>
-        <span className="text-[#4A5E78]">|</span>
+        <span className="text-[#8FA6BE]">|</span>
         <span>{event.game_type?.toUpperCase() || 'NLHE'}</span>
       </div>
 
@@ -134,7 +134,7 @@ function MemberCard({ member, isHost, onMessage }) {
       </div>
       <div className="flex-1">
         <p className="font-medium text-white">{member.profiles?.display_name || 'Member'}</p>
-        <p className="text-sm text-[#64748B]">{member.role || 'player'}</p>
+        <p className="text-sm text-[#9FB3C8]">{member.role || 'player'}</p>
       </div>
       {isHost && (
         <span className="px-2 py-1 bg-[#22D3EE]/10 text-[#22D3EE] text-xs font-medium rounded mr-2">
@@ -508,12 +508,12 @@ export default function HomeGameDetailPage() {
       } else if (data.error) {
         const errCode = data.error?.code || data.error;
         if (errCode === 'GAME_STARTED') {
-          toast.error('This game started already - messaging the host');
+          toast.error('This Game Started Already - Messaging The Host');
           setTimeout(() => {
             if (data.dm_url) router.push(data.dm_url);
           }, 1500);
         } else {
-          toast.error(data.error?.message || data.error || 'Failed to RSVP');
+          toast.error(data.error?.message || data.error || 'Failed To RSVP');
         }
         return false;
       } else {
@@ -526,7 +526,7 @@ export default function HomeGameDetailPage() {
       }
     } catch (error) {
       console.warn('RSVP failed:', error);
-      toast.error(error.message || 'Failed to RSVP');
+      toast.error(error.message || 'Failed To RSVP');
       return false;
     } finally {
       // bug-hunt-zero/B-ID-3: always clear the in-flight marker for this event
@@ -556,11 +556,11 @@ export default function HomeGameDetailPage() {
       if (data.success && data.dm_url) {
         router.push(data.dm_url);
       } else {
-        toast.error(data.error?.message || data.error || 'Failed to start message');
+        toast.error(data.error?.message || data.error || 'Failed To Start Message');
       }
     } catch (err) {
       console.warn('DM start failed:', err);
-      toast.error('Failed to start message');
+      toast.error('Failed To Start Message');
     }
   }
 
@@ -605,7 +605,7 @@ export default function HomeGameDetailPage() {
     setReportBusy(true);
     try {
       const token = await getFreshAccessToken();
-      if (!token) { setReportError('Sign in again before submitting a report.'); return; }
+      if (!token) { setReportError('Sign In Again Before Submitting A Report.'); return; }
       const response = await fetch('/api/home-games/reports', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ group_id: id, post_id: reportTarget.id, report_id: operation.id,
@@ -613,10 +613,10 @@ export default function HomeGameDetailPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 201 && data.success === true && data.report_id === operation.id) {
-        toast.success('Report submitted for moderation.');
+        toast.success('Report Submitted For Moderation.');
         setReportTarget(null);
       } else if (response.status >= 400 && response.status < 500) {
-        setReportError(typeof data.error === 'string' ? data.error : 'This report was not accepted.');
+        setReportError(typeof data.error === 'string' ? data.error : 'This Report Was Not Accepted.');
       } else {
         operation.unknown = true;
         setReportError('Report submission could not be confirmed. Review with the host before sending another report.');
@@ -643,11 +643,16 @@ export default function HomeGameDetailPage() {
 
   if (!group) {
     return (
-      <div className="cmd-page flex items-center justify-center" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
-        <main className="text-center">
-          <Home className="w-12 h-12 text-[#4A5E78] mx-auto mb-3" aria-hidden="true" />
-          <h1 className="text-xl font-semibold text-white mb-2">Group Not Found</h1>
-          <p className="text-[#64748B]">This Home Game Is No Longer Available, Or You Do Not Have Access To It.</p>
+      <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
+        <header className="cmd-header-bar">
+          <div className="max-w-lg mx-auto px-4 py-3">
+            <h1 className="text-lg font-bold text-white">Home Game Details</h1>
+          </div>
+        </header>
+        <main className="max-w-lg mx-auto px-4 py-12 text-center">
+          <Home className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" aria-hidden="true" />
+          <h2 className="text-xl font-semibold text-white mb-2">Group Not Found</h2>
+          <p className="text-[#9FB3C8]">This Home Game Is No Longer Available, Or You Do Not Have Access To It.</p>
           <button
             type="button"
             onClick={() => router.push('/hub/commander/home-games')}
@@ -681,20 +686,22 @@ export default function HomeGameDetailPage() {
 
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         {/* Header */}
+        <div className="cmd-back-row">
+          <button className="cmd-back-link"
+            type="button"
+            onClick={() => router.push('/hub/commander/home-games')}
+            aria-label="Back To Home Games"
+            >
+            <ArrowLeft className="w-5 h-5 text-[#9FB3C8]" aria-hidden="true" />
+            <span>Back</span>
+          </button>
+        </div>
         <header className="cmd-header-bar sticky top-0 z-40">
           <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => router.push('/hub/commander/home-games')}
-                className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                aria-label="Back to Home Games"
-              >
-                <ArrowLeft className="w-5 h-5 text-[#64748B]" />
-              </button>
               <div>
                 <h1 className="font-bold text-white">{group.name}</h1>
-                <p className="text-sm text-[#64748B]">{members.length} Members</p>
+                <p className="text-sm text-[#9FB3C8]">{members.length} Members</p>
               </div>
             </div>
 
@@ -703,18 +710,18 @@ export default function HomeGameDetailPage() {
                 type="button"
                 onClick={() => setShowShareModal(true)}
                 className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                aria-label="Share home game"
+                aria-label="Share Home Game"
               >
-                <Share2 className="w-5 h-5 text-[#64748B]" />
+                <Share2 className="w-5 h-5 text-[#9FB3C8]" />
               </button>
               {isHost && (
                 <button
                   type="button"
                   onClick={() => router.push(`/hub/commander/home-games/${id}/manage`)}
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                  aria-label="Manage home game"
+                  aria-label="Manage Home Game"
                 >
-                  <Settings className="w-5 h-5 text-[#64748B]" />
+                  <Settings className="w-5 h-5 text-[#9FB3C8]" />
                 </button>
               )}
               {!isHost && isMember && (
@@ -723,7 +730,7 @@ export default function HomeGameDetailPage() {
                   onClick={() => handleStartDm(group.owner_id)} // 2026-07-25 audit fix: owner_id, not host_id
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
                   title="Message Host"
-                  aria-label="Message host"
+                  aria-label="Message Host"
                 >
                   <MessageSquare className="w-5 h-5 text-[#22D3EE]" />
                 </button>
@@ -743,25 +750,25 @@ export default function HomeGameDetailPage() {
               <div className="flex-1">
                 <h2 className="text-xl font-bold text-white">{group.name}</h2>
                 {group.description && (
-                  <p className="text-[#64748B] mt-1">{group.description}</p>
+                  <p className="text-[#9FB3C8] mt-1">{group.description}</p>
                 )}
               </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-              <div className="flex items-center gap-2 text-sm text-[#64748B]">
+              <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <MapPin className="w-4 h-4" />
                 <span>{group.city}, {group.state}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-[#64748B]">
+              <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <DollarSign className="w-4 h-4" />
                 <span>{group.stakes || '$1/$2'}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-[#64748B]">
+              <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <Users className="w-4 h-4" />
                 <span>{group.max_players} Max</span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-[#64748B]">
+              <div className="flex items-center gap-2 text-sm text-[#9FB3C8]">
                 <Clock className="w-4 h-4" />
                 <span>{group.game_type?.toUpperCase() || 'NLHE'}</span>
               </div>
@@ -779,7 +786,7 @@ export default function HomeGameDetailPage() {
                 ) : (
                   <>
                     <UserPlus className="w-5 h-5" />
-                    {group.requires_approval ? 'Request to Join' : 'Join Group'}
+                    {group.requires_approval ? 'Request To Join' : 'Join Group'}
                   </>
                 )}
               </button>
@@ -815,7 +822,7 @@ export default function HomeGameDetailPage() {
                 toast.success(`"${t.name}" cancelled`);
                 fetchGroup();
               } catch (ex) {
-                toast.error(ex?.message || 'Failed to cancel tournament');
+                toast.error(ex?.message || 'Failed To Cancel Tournament');
               }
             }}
           />
@@ -837,8 +844,8 @@ export default function HomeGameDetailPage() {
               if (cashEvents.length === 0) {
                 return (
                   <div className="cmd-panel p-8 text-center">
-                    <Calendar className="w-12 h-12 text-[#4A5E78] mx-auto mb-3" />
-                    <p className="text-[#64748B]">No Upcoming Games Scheduled</p>
+                    <Calendar className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />
+                    <p className="text-[#9FB3C8]">No Upcoming Games Scheduled</p>
                   </div>
                 );
               }
@@ -877,7 +884,7 @@ export default function HomeGameDetailPage() {
               Members ({members.length})
             </h3>
 
-            <div className="cmd-panel divide-y divide-[#4A5E78]">
+            <div className="cmd-panel divide-y divide-[#445E77]">
               {members.map((member) => (
                 <MemberCard
                   key={member.id}
@@ -938,7 +945,7 @@ export default function HomeGameDetailPage() {
                         fetchGroup();
                       } catch (err) {
                         console.warn('Post failed:', err);
-                        toast.error(err && err.message ? err.message : 'Failed to post');
+                        toast.error(err && err.message ? err.message : 'Failed To Post');
                       } finally {
                         postingRef.current = false;
                       }
@@ -958,13 +965,13 @@ export default function HomeGameDetailPage() {
                     <div key={post.id} className="cmd-panel p-3">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-medium text-white text-sm">{post.author_name || 'Member'}</span>
-                        <span className="text-xs text-[#64748B]">
+                        <span className="text-xs text-[#9FB3C8]">
                           {new Date(post.created_at).toLocaleDateString()}
                         </span>
                       </div>
                       <p className="text-sm text-[#C0CDE0]">{post.content}</p>
                       {post.author_id !== currentUserId && (
-                        <button type="button" onClick={() => openPostReport(post)} className="cmd-btn cmd-btn-secondary min-h-[44px] mt-3 px-3" aria-label="Report this Home Game post">
+                        <button type="button" onClick={() => openPostReport(post)} className="cmd-btn cmd-btn-secondary min-h-[44px] mt-3 px-3" aria-label="Report This Home Game Post">
                           Report Post
                         </button>
                       )}
@@ -1015,11 +1022,11 @@ export default function HomeGameDetailPage() {
                     const data = await res.json();
                     if (data.success) {
                       setUserReview(reviewData);
-                      toast.success('Review submitted');
+                      toast.success('Review Submitted');
                     }
                   } catch (err) {
                     console.warn('Submit review error:', err);
-                    toast.error(err && err.message ? err.message : 'Failed to submit review');
+                    toast.error(err && err.message ? err.message : 'Failed To Submit Review');
                   } finally {
                     setReviewSubmitting(false);
                   }
@@ -1031,10 +1038,10 @@ export default function HomeGameDetailPage() {
           {/* Event Reviews */}
           <div>
             <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
-              <Star className="w-5 h-5 text-[#F59E0B]" />
+              <Star className="w-5 h-5 text-[#22D3EE]" />
               Reviews
               {reviewsAvgRating > 0 && (
-                <span className="text-sm text-[#64748B] ml-1">
+                <span className="text-sm text-[#9FB3C8] ml-1">
                   ({reviewsAvgRating} Avg)
                 </span>
               )}
@@ -1046,8 +1053,8 @@ export default function HomeGameDetailPage() {
               </div>
             ) : eventReviews.length === 0 ? (
               <div className="cmd-panel p-8 text-center">
-                <MessageSquare className="w-12 h-12 text-[#4A5E78] mx-auto mb-3" />
-                <p className="text-[#64748B]">No Reviews Yet</p>
+                <MessageSquare className="w-12 h-12 text-[#8FA6BE] mx-auto mb-3" />
+                <p className="text-[#9FB3C8]">No Reviews Yet</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1070,7 +1077,7 @@ export default function HomeGameDetailPage() {
                         {[1, 2, 3, 4, 5].map((s) => (
                           <Star
                             key={s}
-                            className={`w-4 h-4 ${s <= review.rating ? 'text-[#F59E0B] fill-[#F59E0B]' : 'text-[#4A5E78]'}`}
+                            className={`w-4 h-4 ${s <= review.rating ? 'text-[#22D3EE] fill-[#22D3EE]' : 'text-[#8FA6BE]'}`}
                           />
                         ))}
                       </div>
@@ -1078,7 +1085,7 @@ export default function HomeGameDetailPage() {
                     {review.comment && (
                       <p className="text-sm text-[#CBD5E1]">{review.comment}</p>
                     )}
-                    <p className="text-xs text-[#64748B] mt-2">
+                    <p className="text-xs text-[#9FB3C8] mt-2">
                       {new Date(review.created_at).toLocaleDateString()}
                     </p>
                   </div>
@@ -1090,7 +1097,7 @@ export default function HomeGameDetailPage() {
       </div>
 
       <CasinoActionDialog open={Boolean(reportTarget)} title="Report Home Game Post"
-        eyebrow="Player safety" message="Reports enter the existing moderation queue. Reporting does not automatically remove a post."
+        eyebrow="Player Safety" message="Reports Enter The Existing Moderation Queue. Reporting Does Not Automatically Remove A Post."
         confirmLabel="Submit Report" busy={reportBusy}
         confirmDisabled={reportText.trim().length < 5 || reportOperations.current.get(reportTarget?.id)?.unknown === true}
         onClose={() => setReportTarget(null)} onConfirm={submitPostReport}>
@@ -1128,9 +1135,9 @@ export default function HomeGameDetailPage() {
                 type="button"
                 onClick={() => setSelectedRsvpEvent(null)}
                 className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                aria-label="Close RSVP dialog"
+                aria-label="Close RSVP Dialog"
               >
-                <X className="w-5 h-5 text-[#64748B]" />
+                <X className="w-5 h-5 text-[#9FB3C8]" />
               </button>
             </div>
             <RsvpForm
@@ -1184,13 +1191,13 @@ export default function HomeGameDetailPage() {
                 type="button"
                 onClick={() => setShowShareModal(false)}
                 className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                aria-label="Close share dialog"
+                aria-label="Close Share Dialog"
               >
-                <X className="w-5 h-5 text-[#64748B]" />
+                <X className="w-5 h-5 text-[#9FB3C8]" />
               </button>
             </div>
 
-            <p id="home-game-share-description" className="text-sm text-[#64748B] mb-4">
+            <p id="home-game-share-description" className="text-sm text-[#9FB3C8] mb-4">
               Share This Club Code With Players Who Want To Request Access
             </p>
 
@@ -1205,18 +1212,18 @@ export default function HomeGameDetailPage() {
                   type="button"
                   onClick={copyInviteCode}
                   className="p-2 hover:bg-[#132240] rounded-lg transition-colors"
-                  aria-label={copied ? 'Club code copied' : 'Copy club code'}
+                  aria-label={copied ? 'Club Code Copied' : 'Copy Club Code'}
                 >
                   {copied ? (
                     <Check className="w-5 h-5 text-[#10B981]" />
                   ) : (
-                    <Copy className="w-5 h-5 text-[#64748B]" />
+                    <Copy className="w-5 h-5 text-[#9FB3C8]" />
                   )}
                 </button>
               </div>
             ) : (
               <div className="p-4 bg-[#0D192E] rounded-lg mb-4">
-                <p className="text-sm text-[#64748B] text-center">
+                <p className="text-sm text-[#9FB3C8] text-center">
                   This Group Does Not Have A Shareable Club Code Yet. Ask The Host For Access.
                 </p>
               </div>
@@ -1236,3 +1243,5 @@ export default function HomeGameDetailPage() {
     </CommanderPageShell>
   );
 }
+
+HomeGameDetailPage.getLayout = commanderPageLayout;

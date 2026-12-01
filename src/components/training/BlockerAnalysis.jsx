@@ -91,25 +91,25 @@ function BlockerAnalysis() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#d946ef' }}>Blocker Analysis</h3>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Blocker Analysis</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
           {SCENARIOS.map(s => (
             <button key={s.id} onClick={() => setSelectedId(s.id)} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedId === s.id ? '#d946ef' : 'rgba(255,255,255,0.06)',
+              background: selectedId === s.id ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: selectedId === s.id ? '#fff' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{s.name}</button>
           ))}
         </div>
 
         {/* Board + Hand */}
-        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(217,70,239,0.06)', borderRadius: 10, border: '1px solid rgba(217,70,239,0.15)', marginBottom: 16 }}>
+        <div style={{ textAlign: 'center', padding: 16, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 10, border: '1px solid rgba(96, 165, 250, 0.15)', marginBottom: 16 }}>
           {scenario.board !== 'Preflop' && (
             <div style={{ fontSize: 28, fontWeight: 900, color: '#fff', letterSpacing: 5, marginBottom: 6 }}>{scenario.board}</div>
           )}
-          <div style={{ fontSize: 20, fontWeight: 700, color: '#d946ef', marginBottom: 6 }}>Hero: {scenario.heroHand}</div>
+          <div style={{ fontSize: 20, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>Hero: {scenario.heroHand}</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>{scenario.situation}</div>
         </div>
 
@@ -145,7 +145,7 @@ function BlockerAnalysis() {
 
         {/* Analysis */}
         <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#d946ef', marginBottom: 4 }}>Analysis</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Analysis</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>{scenario.analysis}</div>
         </div>
 
@@ -153,7 +153,7 @@ function BlockerAnalysis() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {scenario.tips.map((tip, i) => (
             <div key={i} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', paddingLeft: 12, position: 'relative' }}>
-              <span style={{ position: 'absolute', left: 0, color: '#d946ef' }}>•</span>{tip}
+              <span style={{ position: 'absolute', left: 0, color: '#86daff' }}>•</span>{tip}
             </div>
           ))}
         </div>

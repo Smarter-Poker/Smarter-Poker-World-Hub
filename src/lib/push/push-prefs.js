@@ -65,6 +65,12 @@ export const PUSH_TYPES = [
     { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
     { key: 'late_reg_closing', group: 'Poker and Clubs', label: 'Late Reg Closing', desc: 'Last call to register' },
     { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games running near you' },
+    // Personal Assistant (registered 2026-11-25). Both are explicit keys so the
+    // push gate can name them: an unregistered type resolves to null, which
+    // means "unknown, allow it", and the toggle would silently do nothing.
+    { key: 'personal_assistant_audit_complete', group: 'Poker and Clubs', label: 'Leak Finder Audits', desc: 'Your Leak Finder hand audit finishes' },
+    { key: 'personal_assistant_review_due', group: 'Poker and Clubs', label: 'Study Reviews Due', desc: 'A spaced-repetition leak review is due' },
+    { key: 'personal_assistant_weekly_digest', group: 'Poker and Clubs', label: 'Weekly Coaching Digest', desc: 'Your weekly poker leak and drill progress summary' },
 
     // -- Rewards and Account --------------------------------------------------
     { key: 'diamond_received', group: 'Rewards and Account', label: 'Diamonds Received', desc: 'Someone sent you diamonds' },
@@ -132,6 +138,7 @@ const EVENT_ALIASES = {
     // sign-up who has not played, the join-a-club nudge and the play nudge.
     // Gated by the Bonuses switch like every other chip promotion.
     welcome_back_chips: 'bonus',
+    promo_play_through: 'bonus',
     welcome_back_club_nudge: 'bonus',
     welcome_back_play_nudge: 'bonus',
     // poker
@@ -218,6 +225,10 @@ const EVENT_ALIASES = {
     // 95% of all outbox traffic. Not again on the money paths.
     cashout_request: 'cashier',
     cashout_request_escrow: 'cashier',
+    cashout_overdue: 'cashier',
+    cashout_prebreach_warning: 'cashier',
+    notice_board_mention: 'club_announcement',
+    notice_board_reply: 'club_announcement',
     cashout_approved: 'cashier',
     cashout_cancelled: 'cashier',
     cashout_denied: 'cashier',
@@ -230,6 +241,7 @@ const EVENT_ALIASES = {
     dispute_resolved: 'cashier',
     // Invoice and rakeback receipts honor the existing financial push toggle.
     accounting_invoice: 'cashier',
+    weekly_rakeback_credit: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //
@@ -264,6 +276,24 @@ const EVENT_ALIASES = {
     // it is allowed to arrive at 3am. The same trade applies - muting
     // "Tournament Starting" mutes this too - and it is the same right answer.
     tournament_resumed: 'tournament_starting',
+
+    // ── TRIVIA NIGHTLY REMINDER (added 2026-11-25, Wave 3 Track 1) ─────────
+    //
+    // Emitted by trivia_dispatch_nightly_reminders_v1 at 7:57 PM CT, three
+    // minutes before the start, to every entrant and to players who opted into
+    // Tonight at 8 Trivia Nightly reminders. Mapped to `tournament_starting` so it
+    // honors both push_type_prefs.tournament_starting and legacy
+    // user_notification_preferences.tournament_reminders while piercing quiet
+    // hours and daily caps as a time-critical pre-start warning.
+    trivia_nightly_reminder: 'tournament_starting',
+
+    // ── TRIVIA ROUND LIVE (added 2026-11-29) ───────────────────────────────
+    //
+    // Emitted by trivia_tournament_round_live_push_v1 when a Nightly Trivia
+    // round opens for a human seat that has not started its questions. The
+    // player has five minutes before the server records a no-show, so this is
+    // as time-critical as the pre-start reminder and maps to the same key.
+    trivia_round_open: 'tournament_starting',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks

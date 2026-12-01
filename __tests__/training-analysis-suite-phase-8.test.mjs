@@ -23,9 +23,22 @@ const app = fs.readFileSync('pages/_app.js', 'utf8');
 
 test('the complete analysis family adopts one dimensional tool shell', () => {
   for (const [route, source] of Object.entries(sources)) {
-    if (route === 'analyzer') {
+    const destination = {
+      analyzer: '/hub/training/hand-history-upload?source=legacy-analyzer',
+      'ev-heatmap': '/hub/training/reports?source=ev-heatmap',
+      'performance-heatmap': '/hub/training/gto-reports',
+    }[route];
+    if (destination) {
       assert.match(source, /getServerSideProps/);
-      assert.match(source, /destination:\s*'\/hub\/training\/hand-history-upload\?source=legacy-analyzer'/);
+      assert.ok(source.includes(`destination: '${destination}'`));
+      continue;
+    }
+    if (route === 'weakness-scanner') {
+      // Rebuilt on the #SMARTERDESIGN sessions interior (2026-11-27); the
+      // analysis shell repainted its console buttons and pressed filters.
+      assert.match(source, /sessions-coaching\.module\.css/);
+      assert.match(source, /className=\{s\.page\}/);
+      assert.doesNotMatch(source, /sp-training-tool--analysis/);
       continue;
     }
     assert.match(source, /sp-training-tool--analysis/, `${route} must adopt the analysis shell`);
@@ -52,15 +65,18 @@ test('comparison panels and upload state use straight metallic surfaces', () => 
 
 test('pressed analysis filters are accessible and carry the cyan instrument state', () => {
   assert.match(sources['equity-calculator'], /aria-pressed=\{numPlayers === n\}/);
-  assert.match(sources['performance-heatmap'], /href="\/hub\/training\/gto-reports"/);
   assert.doesNotMatch(sources['performance-heatmap'], /derivePositions|deriveStreets|generateMistakePatterns/);
   assert.match(trainingCss, /button\[aria-pressed='true'\][\s\S]*?#a7f2ff/);
   assert.match(sources['risk-analyzer'], /className="sp-analysis-primary-action"/);
-  assert.match(sources['icm-calculator'], /className="sp-analysis-primary-action"/);
+  assert.match(sources['icm-calculator'], /className=\{`sp-analysis-primary-action sd-button sd-primary /);
   assert.match(trainingCss, /\.sp-analysis-primary-action:not\(:disabled\)[\s\S]*?#baf6ff/);
 });
 
 test('the unchanged global header remains outside the training page stage', () => {
-  assert.match(app, /\{!trainingPageOwnsHeader && <UniversalHeader pageDepth=\{2\} \/>\}[\s\S]*?<div className="sp-training-page-stage">/);
+  assert.match(app, /\{!trainingPageOwnsHeader && <UniversalHeader pageDepth=\{2\} \/>\}[\s\S]*?<div className="sp-training-page-stage smarterdesign">/);
   assert.doesNotMatch(trainingCss, /\.universal-header[^\n]*sp-training-tool--analysis/);
+});
+
+test('Training keyboard actions keep their focus ring while fields use the shared inset indicator', () => {
+  assert.match(trainingCss, /\.sp-training-page-stage :where\(button, a, summary, \[role='button'\], \[role='tab'\]\):focus-visible[^{}]*\{\s*outline: 2px solid var\(--sd-ice\) !important;/);
 });

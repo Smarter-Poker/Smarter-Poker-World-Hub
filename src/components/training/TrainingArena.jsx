@@ -209,7 +209,7 @@ export default function TrainingArena({
     const getTimerColor = () => {
         const percent = (timeRemaining / RUN_RULES.TIME_PER_QUESTION) * 100;
         if (percent > 60) return '#22C55E';
-        if (percent > 30) return '#EAB308';
+        if (percent > 30) return '#38bdf8';
         return '#EF4444';
     };
 
@@ -256,7 +256,7 @@ export default function TrainingArena({
                     <span style={styles.scoreLabel}>SCORE</span>
                     <span style={{
                         ...styles.scoreValue,
-                        color: passed ? '#22C55E' : '#FF6B35',
+                        color: passed ? '#22C55E' : '#ff7a86',
                     }}>
                         {runState.score}%
                     </span>
@@ -346,9 +346,9 @@ export default function TrainingArena({
                                         }}
                                         animate={{
                                             filter: timerActive ? [
-                                                'drop-shadow(0 0 30px rgba(255,215,0,1)) drop-shadow(0 0 60px rgba(255,215,0,0.9)) drop-shadow(0 0 90px rgba(255,215,0,0.7))',
-                                                'drop-shadow(0 0 50px rgba(255,215,0,1)) drop-shadow(0 0 100px rgba(255,215,0,1)) drop-shadow(0 0 150px rgba(255,215,0,0.9)) drop-shadow(0 0 200px rgba(255,215,0,0.6))',
-                                                'drop-shadow(0 0 30px rgba(255,215,0,1)) drop-shadow(0 0 60px rgba(255,215,0,0.9)) drop-shadow(0 0 90px rgba(255,215,0,0.7))',
+                                                'drop-shadow(0 0 30px rgba(134,218,255,1)) drop-shadow(0 0 60px rgba(134,218,255,0.9)) drop-shadow(0 0 90px rgba(134,218,255,0.7))',
+                                                'drop-shadow(0 0 50px rgba(134,218,255,1)) drop-shadow(0 0 100px rgba(134,218,255,1)) drop-shadow(0 0 150px rgba(134,218,255,0.9)) drop-shadow(0 0 200px rgba(134,218,255,0.6))',
+                                                'drop-shadow(0 0 30px rgba(134,218,255,1)) drop-shadow(0 0 60px rgba(134,218,255,0.9)) drop-shadow(0 0 90px rgba(134,218,255,0.7))',
                                             ] : 'none',
                                         }}
                                         transition={{
@@ -394,8 +394,8 @@ export default function TrainingArena({
                                             <div
                                                 style={{
                                                     ...styles.seat,
-                                                    border: '3px solid #FFD700',
-                                                    background: 'linear-gradient(135deg, rgba(255,215,0,0.3), rgba(255,215,0,0.1))',
+                                                    border: '3px solid #86daff',
+                                                    background: 'linear-gradient(135deg, rgba(134,218,255,0.3), rgba(134,218,255,0.1))',
                                                 }}
                                             >
                                                 <span style={styles.seatLabel}>{seat.label}</span>
@@ -652,8 +652,8 @@ const styles = {
 
     levelBadge: {
         padding: '4px 12px',
-        background: 'linear-gradient(135deg, #FFD700, #FF6B35)',
-        borderRadius: 20,
+        background: 'linear-gradient(135deg, #86daff, #38bdf8)',
+        borderRadius: 0,
         fontSize: 12,
         fontWeight: 700,
         color: '#000',
@@ -728,7 +728,7 @@ const styles = {
         alignItems: 'center',
         background: 'rgba(0,0,0,0.5)',
         padding: '6px 16px',
-        borderRadius: 20,
+        borderRadius: 0,
     },
 
     potLabel: {
@@ -739,7 +739,7 @@ const styles = {
     potValue: {
         fontSize: 16,
         fontWeight: 700,
-        color: '#FFD700',
+        color: '#86daff',
         fontFamily: "var(--font-rajdhani), 'Rajdhani', sans-serif",
     },
 
@@ -796,7 +796,7 @@ const styles = {
     timerValue: {
         fontSize: 28,
         fontWeight: 800,
-        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     },
 
     timerLabel: {
@@ -814,7 +814,7 @@ const styles = {
         fontSize: 16,
         fontWeight: 600,
         marginBottom: 8,
-        color: '#FFD700',
+        color: '#86daff',
     },
 
     situationText: {
@@ -841,7 +841,7 @@ const styles = {
         fontWeight: 700,
         background: 'linear-gradient(135deg, #2563EB, #1D4ED8)',
         border: 'none',
-        borderRadius: 12,
+        borderRadius: 0,
         color: '#fff',
         cursor: 'pointer',
         transition: 'all 0.2s ease',
@@ -857,7 +857,7 @@ const styles = {
         alignItems: 'center',
         gap: 12,
         padding: '12px 24px',
-        borderRadius: 12,
+        borderRadius: 0,
         marginBottom: 16,
     },
 
@@ -876,7 +876,7 @@ const styles = {
     speedBonus: {
         padding: '4px 12px',
         background: 'rgba(0,0,0,0.3)',
-        borderRadius: 20,
+        borderRadius: 0,
         fontSize: 12,
         fontWeight: 600,
     },
@@ -892,7 +892,7 @@ const styles = {
         padding: '14px 48px',
         fontSize: 16,
         fontWeight: 700,
-        background: 'linear-gradient(135deg, #FF6B35, #FF4500)',
+        background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
         border: 'none',
         borderRadius: 8,
         color: '#fff',
@@ -954,7 +954,7 @@ const styles = {
         padding: '14px 32px',
         fontSize: 16,
         fontWeight: 700,
-        background: 'linear-gradient(135deg, #FF6B35, #FF4500)',
+        background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
         border: 'none',
         borderRadius: 8,
         color: '#fff',

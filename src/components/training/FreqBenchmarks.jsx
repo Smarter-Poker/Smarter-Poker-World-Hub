@@ -14,7 +14,7 @@ const FREQ_BENCHMARKS = [
     tooHigh: '>55% - OOP c-bets get exploited by floats and raises. Check more.',
     tooLow: '<30% - You\'re check-folding too much. Villain steals with any two cards.',
     adjust: 'Use range bets (33% pot with entire range) on favorable textures OOP.' },
-  { action: 'Turn Barrel', target: '45-55%', color: '#f59e0b', icon: '▲',
+  { action: 'Turn Barrel', target: '45-55%', color: '#86daff', icon: '▲',
     tooHigh: '>60% - You\'re double-barreling too aggressively. Run into traps more.',
     tooLow: '<35% - You\'re giving up after the flop too often. Free showdowns for villain.',
     adjust: 'Barrel more on scare cards. Check back more on bricks when villain calls flop.' },
@@ -22,7 +22,7 @@ const FREQ_BENCHMARKS = [
     tooHigh: '>50% - You\'re over-bluffing rivers. Villain starts hero-calling.',
     tooLow: '<25% - You\'re missing thin value and giving up too many bluffing opportunities.',
     adjust: 'Aim for 2:1 value-to-bluff ratio. Every 2 value bets, include 1 bluff.' },
-  { action: 'Fold to 3-Bet', target: '55-65%', color: '#8b5cf6', icon: '■',
+  { action: 'Fold to 3-Bet', target: '55-65%', color: '#86daff', icon: '■',
     tooHigh: '>70% - You\'re over-folding to 3-bets. Get exploited by light 3-bettors.',
     tooLow: '<45% - You\'re defending too wide. Playing bloated pots with marginal hands.',
     adjust: 'Defend wider from late position opens. Fold more from EP opens.' },
@@ -34,7 +34,7 @@ export default function FreqBenchmarks() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Frequency Benchmarks
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Compare Your Frequencies Against Optimal Targets.</p>
@@ -51,7 +51,7 @@ export default function FreqBenchmarks() {
       </div>
 
       <motion.div key={freqIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: freq.color }}>{freq.action}</div>
           <div style={{ background: `${freq.color}20`, borderRadius: 8, padding: '4px 14px' }}>
@@ -67,8 +67,8 @@ export default function FreqBenchmarks() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Too Low</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{freq.tooLow}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>How To Adjust</div>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>How To Adjust</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{freq.adjust}</div>
           </div>
         </div>

@@ -29,12 +29,12 @@ export default function AdvancedSolverMimicryUI({ question, onAnswer, showFeedba
     // Range strength colors
     const strengthColors = {
         'Strong': '#22c55e',
-        'Medium': '#f59e0b',
+        'Medium': '#38bdf8',
         'Weak': '#ef4444',
-        'Capped': '#a78bfa'
+        'Capped': '#60a5fa'
     };
 
-    const strengthColor = strengthColors[rangeStrength] || '#f59e0b';
+    const strengthColor = strengthColors[rangeStrength] || '#38bdf8';
 
     return (
         <div style={styles.wrapper}>
@@ -104,9 +104,9 @@ const styles = {
     solverSection: {
         marginBottom: 24,
         padding: 20,
-        background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(147, 51, 234, 0.05))',
-        borderRadius: 16,
-        border: '1px solid rgba(168, 85, 247, 0.3)',
+        background: 'linear-gradient(135deg, rgba(96, 165, 250, 0.1), rgba(29, 143, 224, 0.05))',
+        borderRadius: 0,
+        border: '1px solid rgba(96, 165, 250, 0.3)',
     },
 
     solverHeader: {
@@ -119,17 +119,17 @@ const styles = {
     solverTitle: {
         fontSize: 14,
         fontWeight: 700,
-        color: '#a78bfa',
+        color: '#86daff',
     },
 
     mixedBadge: {
         padding: '4px 12px',
-        background: 'rgba(168, 85, 247, 0.2)',
-        border: '1px solid #a78bfa',
-        borderRadius: 12,
+        background: 'rgba(96, 165, 250, 0.2)',
+        border: '1px solid #60a5fa',
+        borderRadius: 0,
         fontSize: 12,
         fontWeight: 800,
-        color: '#a78bfa',
+        color: '#86daff',
         letterSpacing: 0.5,
     },
 
@@ -172,7 +172,7 @@ const styles = {
 
     frequencyFill: {
         height: '100%',
-        background: 'linear-gradient(90deg, #a78bfa, #c084fc)',
+        background: 'linear-gradient(90deg, #38bdf8, #86daff)',
         borderRadius: 3,
     },
 };

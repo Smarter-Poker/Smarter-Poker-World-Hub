@@ -575,10 +575,10 @@ test('the digest is loaded once for all recipients and the reports do not race t
     } };
     const data = await loadDigestData(sb, '2026-10-28', { withCosts: false, dispatch: false });
     assert.equal(maxInflight, 1, 'one database read at a time');
-    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding']);
+    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips']);
     const a = renderDigest('2026-10-28', data, { recipientName: 'Ann' });
     const b = renderDigest('2026-10-28', data, { recipientName: 'Bob' });
-    assert.equal(order.length, 5, 'rendering for a second admin reads nothing');
+    assert.equal(order.length, 8, 'rendering for a second admin reads nothing');
     assert.match(a.html, /Ann/); assert.match(b.html, /Bob/);
     const fs = await import('node:fs');
     const route = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
@@ -633,7 +633,7 @@ test('the signed online view executes the shared serial loader without dispatchi
         await handler({ method: 'GET', query: { t: 'fixture' } }, res);
         assert.equal(maxInFlight, 1, 'online reports must not compete for the database');
         assert.deepEqual(options, { withCosts: false, dispatch: false });
-        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding']);
+        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips']);
         assert.equal(res.code, 200);
         assert.equal(res.headers['Cache-Control'], 'no-store');
         assert.match(res.body, /Real Player Totals/i);
@@ -653,12 +653,16 @@ test('explicit live verification rejects wrong revisions and broken sections wit
     const fetchImpl = async (url, opts) => {
         calls.push([url, opts]);
         return url.endsWith('/api/health') ? Response.json({ version: sha, deploymentId: 'fixture' }) : response('Daily Update Weekly Update Monthly Update Real Player Totals Diamond Spins Free Buy And Guarantee Funding'
+            + ' Horse Cash Result (Chips) Horse Tournament Result (Chips) Human Cash Result (Chips) Human Tournament Result (Chips) Kingfish Result (Included In Human Totals) Daily Chip Reconciliation BALANCED: 0</tr><tr>Chip Supply Verification BALANCED: 0</tr>'
             + '<div>Tournament.finish: 1,301 of 1,309 verified fixed (Fix: receipt &lt;safe&gt;)</div>'
             + '<div>CriticalPage.midway_free_buy_missing: 2 of 2 verified fixed</div>');
     };
     try {
         const report = await verifyDigestLive({ day: '2026-10-28', expectedSha: sha, fetchImpl });
         assert.equal(report.playerTotals, 'rendered');
+        assert.equal(report.chipReconciliation, 'balanced');
+        assert.equal(report.kingfishIncluded, true);
+
         assert.deepEqual(report.alertFixes, [
             { alertname: 'Tournament.finish', verified: 1301, total: 1309 },
             { alertname: 'CriticalPage.midway_free_buy_missing', verified: 2, total: 2 },
@@ -667,6 +671,31 @@ test('explicit live verification rejects wrong revisions and broken sections wit
         assert.ok(calls[1][0].startsWith('https://smarter.poker/api/digest/view?t='));
         assert.equal(calls[1][1].redirect, 'error');
         assert.doesNotMatch(JSON.stringify(report), /fixture-only-secret|\?t=/);
+        calls = [];
+        const unverifiedFetch = async (url, opts) => {
+            const original = await fetchImpl(url, opts);
+            if (url.endsWith('/api/health')) return original;
+            return response((await original.text()).replaceAll('BALANCED: 0', 'UNVERIFIED')
+                + ' Daily chip reconciliation could not be verified');
+        };
+        await assert.rejects(verifyDigestLive({ day: '2026-10-28', expectedSha: sha, fetchImpl: unverifiedFetch }), /unverified/);
+        const negative = await verifyDigestLive({ day: '2026-10-28', expectedSha: sha,
+            reconciliationMode: 'unverified', fetchImpl: unverifiedFetch });
+        assert.equal(negative.chipReconciliation, 'unverified');
+        assert.equal(negative.reconciliationMode, 'unverified');
+        assert.doesNotMatch(JSON.stringify(negative), /fixture-only-secret|\?t=/);
+        await assert.rejects(verifyDigestLive({ day: '2026-10-28', expectedSha: sha,
+            reconciliationMode: 'unverified', fetchImpl }), /Expected unverified/);
+        for (const wrong of ['Daily chip reconciliation has discrepancies; see Daily Update', '']) {
+            await assert.rejects(verifyDigestLive({ day: '2026-10-28', expectedSha: sha,
+                reconciliationMode: 'unverified', fetchImpl: async (url, opts) => {
+                    const original = await unverifiedFetch(url, opts);
+                    return url.endsWith('/api/health') ? original : response((await original.text())
+                        .replace('Daily chip reconciliation could not be verified', wrong));
+                } }), /Unverified reconciliation headline/);
+        }
+        await assert.rejects(verifyDigestLive({ day: '2026-10-28', expectedSha: sha,
+            reconciliationMode: 'anything', fetchImpl }), /Invalid reconciliation witness mode/);
         calls = [];
         await assert.rejects(verifyDigestLive({ day: '2026-10-28', expectedSha: 'b'.repeat(40), fetchImpl }), /revision differs/);
         assert.equal(calls.length, 1, 'a wrong deployment never reads the report');
@@ -869,7 +898,9 @@ test('the funding card is absent without the report and says Report Unavailable 
 
 test('an event funded over or under becomes one tracked Needs Your Attention item; an exact day adds none', async () => {
     const { loadDigestData, loadFreeBuyFunding } = await import('../src/lib/dailyDigest/assemble.mjs');
-    const sbFor = (funding) => ({ rpc: async (name) => ({ data: name === 'fn_sp_daily_digest' ? fixture() : name === 'fn_sp_digest_free_buy_funding' ? funding : PLAYER_TOTALS, error: null }) });
+    // A healthy tour registry (no stale source), so the count below is the funding items only.
+    const healthyRegistry = () => { const q = { select: () => q, eq: () => q, in: () => q, gte: () => q, lt: () => q, limit: async () => ({ data: [], error: null }) }; return q; };
+    const sbFor = (funding) => ({ from: healthyRegistry, rpc: async (name) => ({ data: name === 'fn_sp_daily_digest' ? fixture() : name === 'fn_sp_digest_free_buy_funding' ? funding : name === 'fn_sp_digest_daily_results' ? { reconciliation: { status: 'balanced' } } : PLAYER_TOTALS, error: null }) });
     const { digest } = await loadDigestData(sbFor(FUNDING), '2026-11-06', { withCosts: false, dispatch: false });
     const items = digest.attention.filter((a) => a.rule === 'free_buy_funding_off');
     assert.equal(items.length, 1);
@@ -904,4 +935,318 @@ test('the engine line keeps the live build, since when and the 4 AM cutover verd
     assert.match(html, /Live Engine Build<\/td><td[^>]*><span[^>]*>391f7bc0<\/span>/);
     assert.match(buildText(fixture({ engine_cutover: missed })), /Live Engine Build: 391f7bc0  \(since Nov 7 15:22 Central; 2026-11-08 4 AM cutover: Missed/);
     assert.equal(engineCutoverRow(fixture({ engine_cutover: { ...missed, resolved_at: '2026-11-09T10:02:00Z' } }))[3], false);
+});
+
+test('the engine line says what the 3 AM readiness check found for the same cutover', async () => {
+    const { engineCutoverRow } = await import('../src/lib/dailyDigest/render.mjs');
+    const base = { live_build: '8bd8eef3', live_since_ct: 'Nov 20 04:01', cutover_day: '2026-11-20', cutover: 'sealed' };
+    assert.equal(engineCutoverRow(fixture({ engine_cutover: { ...base, readiness: { verdict: 'ready', checked_at_ct: '03:00', reasons: [] } } }))[2],
+        'since Nov 20 04:01 Central; 2026-11-20 4 AM cutover: Happened; 03:00 readiness check: Ready');
+    const atRisk = { ...base, cutover: 'missed', owed_build: '95c06728', readiness: { verdict: 'not_ready', checked_at_ct: '03:00',
+        reasons: ['no Backup-certified build the 03:30 selection can take: freeze baseline 95c06728 has no backup-engine/certified status since the freeze began at 23:45 Central'] } };
+    const row = engineCutoverRow(fixture({ engine_cutover: atRisk }));
+    assert.match(row[2], /; owed 95c06728; 03:00 readiness check: At Risk \(no Backup-certified build the 03:30 selection can take: freeze baseline 95c06728 has no backup-engine\/certified status since the freeze began at 23:45 Central\)$/);
+    const long = { ...atRisk, readiness: { ...atRisk.readiness, reasons: [atRisk.readiness.reasons[0] + '; newest Backup run 777 is in_progress for 95c06728'] } };
+    const cut = engineCutoverRow(fixture({ engine_cutover: long }))[2].split('At Risk (')[1];
+    assert.equal(cut.length, 161);
+    assert.match(cut, /\.\.\.\)$/);
+    assert.equal(engineCutoverRow(fixture({ engine_cutover: { ...base, readiness: null } }))[2], 'since Nov 20 04:01 Central; 2026-11-20 4 AM cutover: Happened');
+});
+
+// Player-felt latency (Dan 2026-11-19): fn_sp_digest_felt_latency's shape as
+// production returns it under fn_sp_daily_digest's 'felt_latency' key.
+test('the felt latency card shows each kind, the slowest table and missing hours', async () => {
+    const { feltLatencyRows, FELT_LATENCY_RED_MS } = await import('../src/lib/dailyDigest/render.mjs');
+    assert.deepEqual(feltLatencyRows(fixture()), []);
+    const felt = {
+        day: '2026-11-19', hours_recorded: 24,
+        kinds: {
+            cash: { pairs: 30650, p50_ms: 3500, p95_ms: 6250, worst_hour_ct: '21:00', worst_hour_p95_ms: 8000, excluded: { idle: 12, rebuy_window: 700 } },
+            tournament: { pairs: 133000, p50_ms: 3750, p95_ms: 17500, worst_hour_ct: '19:00', worst_hour_p95_ms: 22000, excluded: { break: 40, idle: 2000, hand_for_hand: 9 } },
+            lightning: { pairs: 22000, p50_ms: 2500, p95_ms: 20250, excluded: {} },
+        },
+        slowest_table: { table_id: 't1', name: 'Deep Stack 2/5', kind: 'cash', p95_ms: 12000, pairs: 310 },
+    };
+    const rows = feltLatencyRows(fixture({ felt_latency: felt }));
+    assert.deepEqual(rows[0], ['Cash Games', 'p50 3.5 s, p95 6.3 s',
+        '30,650 hand-to-hand waits; worst hour 21:00 Central, p95 8.0 s; left out as intended waits: idle 12, rebuy window 700', false]);
+    assert.equal(rows[1][0], 'Tournaments');
+    assert.match(rows[1][2], /hand for hand 9/);
+    assert.equal(rows[1][3], false);
+    assert.deepEqual(rows[2], ['Lightning', 'p50 2.5 s, p95 20.3 s', '22,000 hand-to-hand waits; left out as intended waits: none', true]);
+    assert.ok(20250 >= FELT_LATENCY_RED_MS);
+    assert.deepEqual(rows[3], ['Slowest Table', 'Deep Stack 2/5', 'cash, p95 12.0 s over 310 waits', false]);
+    assert.equal(rows.length, 4);
+    const partial = feltLatencyRows(fixture({ felt_latency: { ...felt, hours_recorded: 20 } }));
+    assert.deepEqual(partial.at(-1).slice(0, 2), ['Hours Recorded', '20 of 24']);
+    assert.equal(partial.at(-1)[3], true);
+    assert.deepEqual(feltLatencyRows(fixture({ felt_latency: { day: '2026-11-19', hours_recorded: 0, kinds: {} } })),
+        [['Hours Recorded', '0 of 24', 'No player-felt latency was recorded for this day', true]]);
+    const html = buildHtml(fixture({ felt_latency: felt }));
+    assert.match(html, /Player-Felt Latency \(Last Action To Next Deal\)/);
+    assert.match(html, /Cash Games<\/td>/);
+    assert.match(buildText(fixture({ felt_latency: felt })), /PLAYER-FELT LATENCY \(LAST ACTION TO NEXT DEAL\)\nCash Games: p50 3\.5 s, p95 6\.3 s/);
+});
+
+// BBJ rake and the horse fleet in chips (Dan 2026-11-11). Production's own
+// figures for the Central day 2026-11-10: the email said Rake 73,324.82 and
+// Horse Net Result -146,546.8 BB "house exposure". The horses paid 63,550.35 of
+// the 64,398 cash rake and 18,038.16 of the 18,130.80 BBJ, and won 2,328.19
+// from the other players: a -79,260.32 chip result that is the house's own drop.
+const HOUSE_FIGURES = {
+    day: '2026-11-10', week_from: '2026-11-04', month_from: '2026-11-01',
+    bbj_rake: { day: 18130.8, week: 134083.27, week_days: 7, month: 205032.47, month_days: 10 },
+    horse_cash: {
+        day: { net: -79260.32, rake: 63550.35, bbj: 18038.16, vs_others: 2328.19, net_bb_utc: -146546.8, days: 1 },
+        month: { net: -1121457.02, rake: 928228, bbj: 204560.2, vs_others: 11331.18, net_bb_utc: -1551807.3, days: 10 },
+    },
+};
+
+test('the updates carry BBJ rake for the day, the seven days and the month, and the horse row is chips, not house exposure', async () => {
+    const { dailyUpdateRows, weeklyUpdateRows, monthlyUpdateRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const d = fixture({ house_figures: HOUSE_FIGURES, mtd: { ...fixture().mtd, day_of_month: 10 } });
+    const h = HOUSE_FIGURES.horse_cash.day;
+    assert.ok(Math.abs(h.net - (-(h.rake + h.bbj) + h.vs_others)) < 0.005, 'the horse result is the drop it paid plus its play');
+    const daily = dailyUpdateRows(d);
+    const row = (rows, label) => rows.find((r) => r[0] === label);
+    assert.deepEqual(row(daily, 'BBJ Rake').slice(0, 2), ['BBJ Rake', '18,130.8']);
+    assert.ok(daily.findIndex((r) => r[0] === 'BBJ Rake') === daily.findIndex((r) => r[0] === 'Rake (Cash + Tournament)') + 1);
+    assert.deepEqual(row(daily, 'Horse Cash Result (Chips)'), ['Horse Cash Result (Chips)', '-79,260.32',
+        'Paid the house 63,550.35 rake and 18,038.16 BBJ, won 2,328.19 against the other players; engine tally for the UTC day -146,546.8 BB']);
+    assert.equal(row(weeklyUpdateRows(d), 'BBJ Rake')[1], '134,083.27');
+    const monthly = monthlyUpdateRows(d);
+    assert.equal(row(monthly, 'BBJ Rake')[1], '205,032.47');
+    assert.equal(row(monthly, 'Horse Cash Result (Chips)')[1], '-1,121,457.02');
+    const html = buildHtml(d, { email: true });
+    const text = buildText(d);
+    for (const out of [html, text]) {
+        assert.ok(!/House exposure/i.test(out), 'the horse fleet is not called house exposure');
+        assert.ok(!out.includes('—'), 'no em dashes');
+        assert.ok(!/\$\s?18,130/.test(out), 'chips carry no dollar sign');
+    }
+    assert.match(text, /BBJ Rake: 18,130\.8/);
+    assert.match(text, /Horse Cash Result \(Chips\): -79,260\.32/);
+    const short = monthlyUpdateRows(fixture({ house_figures: { ...HOUSE_FIGURES, bbj_rake: { ...HOUSE_FIGURES.bbj_rake, month_days: 9 } }, mtd: { ...fixture().mtd, day_of_month: 10 } }));
+    assert.match(row(short, 'BBJ Rake')[2], /9 of 10 days recorded/);
+});
+
+test('without the house figures report the rows say so instead of showing 0 or calling big blinds a loss', async () => {
+    const { dailyUpdateRows, weeklyUpdateRows, monthlyUpdateRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const base = fixture();
+    const d = fixture({ house_figures: { day: '2026-11-10', error: 'statement timeout' },
+        metrics: { ...base.metrics, money: { ...base.metrics.money, bbj_contributions: 18130.8 }, play: { ...base.metrics.play, horse_net_bb: -146546.8 } } });
+    const row = (rows, label) => rows.find((r) => r[0] === label);
+    assert.equal(row(dailyUpdateRows(d), 'BBJ Rake')[1], '18,130.8', 'the day falls back to the snapshot');
+    assert.equal(row(weeklyUpdateRows(d), 'BBJ Rake')[1], 'Unavailable');
+    assert.equal(row(monthlyUpdateRows(d), 'BBJ Rake')[1], 'Unavailable');
+    const horse = row(dailyUpdateRows(d), 'Horse Net Result (BB, UTC Day)');
+    assert.equal(horse[1], '-146,546.8');
+    assert.match(horse[2], /not a chip loss/);
+    assert.ok(row(monthlyUpdateRows(d), 'Horse Net Result (BB, UTC Days)'));
+    const { loadHouseFigures } = await import('../src/lib/dailyDigest/assemble.mjs');
+    assert.deepEqual(await loadHouseFigures({ rpc: async () => ({ data: null, error: { message: 'missing' } }) }, '2026-11-10'), { day: '2026-11-10', error: 'missing' });
+    assert.deepEqual(await loadHouseFigures({ rpc: async () => { throw new Error('socket closed'); } }, '2026-11-10'), { day: '2026-11-10', error: 'socket closed' });
+    const ok = await loadHouseFigures({ rpc: async (name, args) => ({ data: name === 'fn_sp_digest_house_figures' && args.p_day === '2026-11-10' ? HOUSE_FIGURES : null, error: null }) }, '2026-11-10');
+    assert.deepEqual(ok, HOUSE_FIGURES);
+});
+
+test('Daily, Weekly and Monthly Update titles name the Chicago day, the rolling seven days and the month to date with dates', async () => {
+    const { updatePeriodTitles } = await import('../src/lib/dailyDigest/render.mjs');
+    const t = updatePeriodTitles({ day: '2026-11-10' });
+    assert.equal(t.day, 'Daily Update: Tue, Nov 10 (Chicago Day)');
+    assert.equal(t.week, 'Weekly Update: Nov 4 To Nov 10 (Rolling 7 Days)');
+    assert.equal(t.month, 'Monthly Update: Nov 1 To Nov 10 (Month To Date)');
+    // the week crosses a month boundary and the first of the month is its own month to date
+    const m = updatePeriodTitles({ day: '2026-12-01' });
+    assert.equal(m.week, 'Weekly Update: Nov 25 To Dec 1 (Rolling 7 Days)');
+    assert.equal(m.month, 'Monthly Update: Dec 1 To Dec 1 (Month To Date)');
+    // the DST change (Nov 1) never moves a calendar date
+    assert.equal(updatePeriodTitles({ day: '2026-11-07' }).week, 'Weekly Update: Nov 1 To Nov 7 (Rolling 7 Days)');
+    for (const v of Object.values(t)) assert.ok(!/[–—]/.test(v), 'no em or en dashes');
+
+    const d = fixture({ day: '2026-11-10', day_label: 'Tuesday, Nov 10' });
+    const html = buildHtml(d);
+    const text = buildText(d);
+    for (const title of Object.values(t)) {
+        assert.ok(html.includes(title), `html has ${title}`);
+        assert.ok(text.includes(title.toUpperCase()), `text has ${title}`);
+    }
+    assert.ok(html.indexOf(t.day) < html.indexOf(t.week) && html.indexOf(t.week) < html.indexOf(t.month));
+    // no date means no invented range
+    assert.deepEqual(updatePeriodTitles({}), { day: 'Daily Update', week: 'Weekly Update', month: 'Monthly Update' });
+});
+
+test('daily results show four cohorts/game rows, Kingfish counted within humans and the exact reconciliation bridge', async () => {
+    const { dailyResultsRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const report = {
+        results: { cash: { horses: { net: -10, wins: 0, losses: 10, players: 1 }, humans: { net: 6, wins: 6, losses: 0, players: 1 } },
+            tournament: { horses: { net: 15, wins: 15, losses: 0, players: 1 }, humans: { net: -20, wins: 0, losses: 20, players: 1 } } },
+        kingfish: { included: true, cash_net: 6, tournament_net: -20 },
+        reconciliation: { status: 'balanced', cash_rake: 3, tournament_rake: 2, bbj: 1, cash_residual: 0, raw_residual: -3,
+            prize_liability_change: 8, other_prize_movements: -5, accounted_residual: 0, incomplete_cash_hands: 0 },
+        chip_supply: { status: 'balanced', hours: 24, expected_hours: 24, absolute_unexplained: 0, net_unexplained: 0 },
+        tournament_settlements: { checked: 1, unbalanced: 0, absolute_drift: 0 },
+    };
+    const d = fixture({ daily_results: report });
+    const rows = dailyResultsRows(d);
+    for (const label of ['Horse Cash Result (Chips)', 'Horse Tournament Result (Chips)', 'Human Cash Result (Chips)', 'Human Tournament Result (Chips)']) {
+        assert.equal(rows.filter(r => r[0] === label).length, 1);
+        assert.ok(buildHtml(d).includes(label)); assert.ok(buildText(d).includes(label));
+    }
+    assert.equal(rows.find(r => r[0] === 'Daily Chip Reconciliation')[1], 'BALANCED: 0');
+    assert.match(rows.find(r => r[0].startsWith('Kingfish'))[1], /-14/);
+    assert.match(rows.find(r => r[0] === 'Rake + BBJ + Wins - Losses')[1], /-3/);
+    const daily = buildText(d).split('WEEKLY UPDATE')[0];
+    assert.ok(!daily.includes('engine tally'), 'independent recorded Horse cash result replaces inferred remainder');
+    for (const bad of [null, { error: 'timeout' }, {}]) assert.ok(dailyResultsRows({ daily_results: bad }).some(r => r[1] === 'UNVERIFIED'));
+    for (const changed of [{ status: 'discrepancy', accounted_residual: 0.01 }, { status: 'balanced', accounted_residual: null }]) {
+        assert.notEqual(dailyResultsRows({ daily_results: { ...report, reconciliation: { ...report.reconciliation, ...changed } } }).find(r => r[0] === 'Daily Chip Reconciliation')[1], 'BALANCED: 0');
+    }
+});
+
+test('daily result failures raise attention, successful read stays serial and no mail is sent', async () => {
+    const { loadDigestData, loadDailyResults } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const failed = await loadDailyResults({ rpc: async () => { throw Error('unavailable'); } }, '2026-11-11');
+    assert.equal(failed.error, 'unavailable');
+    const { digest } = await loadDigestData({ rpc: async name => name === 'fn_sp_daily_digest' ? { data: fixture() }
+        : name === 'fn_sp_digest_daily_results' ? { data: null, error: { message: 'permission denied' } } : { data: {} } }, '2026-11-11', { withCosts: false, dispatch: false });
+    assert.equal(digest.attention.filter(x => x.rule === 'daily_chip_reconciliation').length, 1);
+    assert.equal(digest.attention.find(x => x.rule === 'daily_chip_reconciliation').dispatch, false);
+    assert.match(buildHtml(digest), /UNVERIFIED/);
+});
+
+test('reconciliation attention distinguishes missing inventory evidence from measured discrepancies', async () => {
+    const { loadDigestData } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const cases = [
+        [{ reconciliation: { status: 'unverified', accounted_residual: 0 }, chip_supply: { hours: 22, expected_hours: 24, absolute_unexplained: 0 } }, 'Daily chip reconciliation could not be verified'],
+        [{ reconciliation: { status: 'discrepancy', accounted_residual: 1 } }, 'Daily chip reconciliation has discrepancies; see Daily Update'],
+        [{ reconciliation: { status: 'unknown' } }, 'Daily chip reconciliation could not be verified'],
+        [{ error: 'timeout' }, 'Daily chip reconciliation could not be verified'],
+        [{ reconciliation: { status: 'balanced' } }, null],
+    ];
+    for (const [report, title] of cases) {
+        const { digest } = await loadDigestData({ rpc: async name => name === 'fn_sp_daily_digest' ? { data: fixture() }
+            : name === 'fn_sp_digest_daily_results' ? { data: report } : { data: {} } }, '2026-11-16', { withCosts: false, dispatch: false });
+        const attention = digest.attention.filter(x => x.rule === 'daily_chip_reconciliation');
+        assert.equal(attention.length, title ? 1 : 0);
+        if (title) {
+            assert.equal(attention[0].title, title);
+            assert.equal(attention[0].severity, 'critical');
+            assert.equal(attention[0].dispatch, false);
+            assert.ok(buildText(digest).includes(title));
+            assert.ok(buildHtml(digest).includes(title));
+        }
+    }
+});
+
+test('Real Player Signups is the first line under Needs Your Attention (Dan 2026-11-13)', async () => {
+    const { dailyUpdateRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const d = fixture();
+    assert.equal(dailyUpdateRows(d)[0][0], 'Real Player Signups');
+    const text = buildText(d);
+    const daily = text.slice(text.indexOf('DAILY UPDATE'));
+    assert.match(daily.split('\n')[1], /^Real Player Signups: /);
+    const html = buildHtml(d, { email: true });
+    const after = html.slice(html.indexOf('Daily Update:'));
+    assert.ok(after.indexOf('Real Player Signups') < after.indexOf('Revenue'), 'signups lead the daily card');
+});
+
+test('the funding bridge row says in plain words what moved (Dan 2026-11-13)', async () => {
+    const { dailyResultsRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const rows = dailyResultsRows({ daily_results: { results: {}, reconciliation: { other_prize_movements: 861.94, status: 'balanced' }, kingfish: {} } });
+    const row = rows.find((r) => r[0] === 'Other Tournament Funding Movements');
+    assert.equal(row[1], '+861.94');
+    assert.match(row[2], /spin reserves, satellite seat tickets, promo funding/);
+    assert.ok(!/prize-liability/.test(row[2]), 'no accounting jargon in the explanation');
+});
+
+// Shape returned by fn_sp_digest_promo_chips for 2026-11-12 (Chicago day).
+const PROMO_CHIPS = {
+    day: '2026-11-12', total: 155.75, sends: 4, recipients: 4,
+    agent_total: 125, agent_sends: 3, agent_recipients: 3,
+    agents: [
+        { agent: 'twin2983', total: 75, sends: 2, players: 2, recipients: [
+            { player: 'MeepMeep', horse: false, amount: 50, sends: 1, club: 'KINGS CLUB', source: 'Agent Promo Wallet' },
+            { player: 'nickw', horse: false, amount: 25, sends: 1, club: 'KINGS CLUB', source: 'Agent Promo Wallet' }] },
+        { agent: 'ChiToWnBaLLn', total: 50, sends: 1, players: 1, recipients: [
+            { player: 'BarryWhite', horse: false, amount: 50, sends: 1, club: 'KINGS CLUB', source: 'Agent Promo Wallet' }] },
+    ],
+    automated_total: 30.75, automated_sends: 3, automated_recipients: 2,
+    systems: [
+        { system: 'Welcome Back Chips', total: 25, sends: 1, players: 1, horses: 0, recipients: [{ player: 'Farmboy13', horse: false, amount: 25, sends: 1 }] },
+        { system: 'Diamond Spins Wheel Prizes', total: 5.75, sends: 2, players: 1, horses: 1, recipients: [{ player: 'tango', horse: true, amount: 5.75, sends: 2 }] },
+    ],
+};
+
+test('the Daily Update totals promo chips, agent to player and every automated system (Dan 2026-11-14)', async () => {
+    const { dailyUpdateRows, promoChipsRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const d = fixture({ promo_chips: PROMO_CHIPS });
+    const rows = promoChipsRows(d);
+    const row = (label) => rows.find((r) => r[0] === label);
+    assert.deepEqual(row('Promo Chips Sent'), ['Promo Chips Sent', '155.75', '4 sends to 4 players; agents 125, automated systems 30.75']);
+    assert.deepEqual(row('Agent Promo: twin2983'), ['Agent Promo: twin2983', '75', 'To MeepMeep 50; nickw 25']);
+    assert.deepEqual(row('Agent Promo: ChiToWnBaLLn'), ['Agent Promo: ChiToWnBaLLn', '50', 'To BarryWhite 50']);
+    assert.deepEqual(row('Automated Promo: Welcome Back Chips'), ['Automated Promo: Welcome Back Chips', '25', '1 player: Farmboy13 25']);
+    assert.equal(row('Automated Promo: Diamond Spins Wheel Prizes')[2], '1 player (1 horse): tango 5.75 (horse, 2 sends)');
+    // In the first section, between Rakeback Paid and Hands Dealt.
+    const daily = dailyUpdateRows(d).map((r) => r[0]);
+    assert.ok(daily.indexOf('Promo Chips Sent') === daily.indexOf('Rakeback Paid') + 1);
+    assert.ok(daily.indexOf('Automated Promo: Diamond Spins Wheel Prizes') < daily.indexOf('Hands Dealt'));
+    assert.equal(daily[0], 'Real Player Signups', 'signups still lead the card');
+    const text = buildText(d);
+    const section = text.slice(text.indexOf('DAILY UPDATE'), text.indexOf('WEEKLY UPDATE'));
+    assert.match(section, /Agent Promo: twin2983: 75 {2}\(To MeepMeep 50; nickw 25\)/);
+    assert.match(section, /Automated Promo: Welcome Back Chips: 25/);
+    const html = buildHtml(d, { email: true });
+    const card = html.slice(html.indexOf('Daily Update:'), html.indexOf('Weekly Update:'));
+    assert.ok(card.includes('Agent Promo: twin2983') && card.includes('To MeepMeep 50; nickw 25'));
+    assert.ok(!/\$\s?155/.test(text + html), 'chips carry no dollar sign');
+});
+
+test('a day without agent or automated promo sends says so, and a failed report says it could not be read', async () => {
+    const { promoChipsRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const none = promoChipsRows({ promo_chips: { total: 0, sends: 0, recipients: 0, agent_total: 0, automated_total: 0, agents: [], systems: [] } });
+    assert.deepEqual(none.map((r) => [r[0], r[1]]), [['Promo Chips Sent', '0'], ['Agent Promo Sends', 'None'], ['Automated Promo Sends', 'None']]);
+    const failed = promoChipsRows({ promo_chips: { day: '2026-11-12', error: 'statement timeout' } });
+    assert.deepEqual(failed.map((r) => r[1]), ['Unavailable']);
+    assert.deepEqual(promoChipsRows({}), [], 'an older digest without the report renders as before');
+});
+
+test('the email names the first 30 recipients of a large automated send; the online digest names all', async () => {
+    const { promoChipsRows, PROMO_EMAIL_NAMES } = await import('../src/lib/dailyDigest/render.mjs');
+    const recipients = Array.from({ length: 1000 }, (_, i) => ({ player: `horse${i}`, horse: true, amount: 90, sends: 1 }));
+    const d = { promo_chips: { total: 90000, sends: 1000, recipients: 1000, agent_total: 0, automated_total: 90000, agents: [],
+        systems: [{ system: 'Midway Weekly Promo Distribution', total: 90000, sends: 1000, players: 1000, horses: 1000, recipients }] } };
+    const email = promoChipsRows(d, { email: true }).find((r) => r[0] === 'Automated Promo: Midway Weekly Promo Distribution');
+    assert.equal(PROMO_EMAIL_NAMES, 30);
+    assert.equal((email[2].match(/horse\d+ 90/g) || []).length, 30);
+    assert.match(email[2], /^1,000 players \(1,000 horses\): .*; and 970 more in the online digest$/);
+    const online = promoChipsRows(d).find((r) => r[0] === 'Automated Promo: Midway Weekly Promo Distribution');
+    assert.equal((online[2].match(/horse\d+ 90/g) || []).length, 1000);
+});
+
+test('the Promo Rule Check passes on a clean day and names every violation otherwise (Dan 2026-11-14)', async () => {
+    const { promoChipsRows, promoRuleCheckRow } = await import('../src/lib/dailyDigest/render.mjs');
+    const clean = promoChipsRows({ promo_chips: { ...PROMO_CHIPS, violation_count: 0, violations: [] } });
+    assert.deepEqual(clean.at(-1).slice(0, 2), ['Promo Rule Check', 'Passed']);
+    const bad = promoRuleCheckRow({ violation_count: 2, violations: [
+        { rule: 'welcome_back_after_chips', player: 'MeepMeep', amount: 25, club: 'KINGS CLUB' },
+        { rule: 'duplicate_automated_promo', player: 'tango', amount: 50, club: 'KINGS CLUB' }] });
+    assert.deepEqual(bad, ['Promo Rule Check', '2 Violations',
+        'MeepMeep 25 (Welcome Back Chips after other chips, KINGS CLUB); tango 50 (automated promo paid twice, KINGS CLUB)']);
+    assert.equal(promoRuleCheckRow(PROMO_CHIPS), null, 'a report without the check adds no row');
+});
+
+test('a promo rule violation leads the email as a Needs Your Attention item', async () => {
+    const { loadDigestData } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const violations = [{ rule: 'welcome_back_after_chips', player: 'MeepMeep', amount: 25, club: 'KINGS CLUB' }];
+    const sb = { rpc: async (name) => ({ error: null, data: name === 'fn_sp_daily_digest' ? fixture()
+        : name === 'fn_sp_digest_promo_chips' ? { ...PROMO_CHIPS, violation_count: 1, violations }
+        : name === 'fn_sp_digest_daily_results' ? { reconciliation: { status: 'balanced' } } : PLAYER_TOTALS }) };
+    const { digest } = await loadDigestData(sb, '2026-11-13', { withCosts: false, dispatch: false });
+    const item = digest.attention.find((a) => a.rule === 'promo_rule_violation');
+    assert.ok(item, 'attention item raised');
+    assert.equal(item.title, '1 promo payment broke a promo rule: MeepMeep (Welcome Back Chips after other chips)');
+    assert.equal(item.severity, 'critical');
+    assert.match(buildText(digest), /NEEDS YOUR ATTENTION[\s\S]*1 promo payment broke a promo rule/);
 });

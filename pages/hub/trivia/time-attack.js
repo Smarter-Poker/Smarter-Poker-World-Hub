@@ -8,10 +8,11 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 // NOTE: ReportQuestionButton was imported here but never rendered — the
 // per-question UI for this mode lives in <TimeAttackGame>, which this page does
@@ -21,9 +22,9 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TimeAttackGame from '../../../src/components/trivia/TimeAttackGame';
 import DiamondEngine from '../../../src/services/DiamondEngine';
-import GameCostPopup from '../../../src/components/gates/GameCostPopup';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_TIME_ATTACK } from '../../../src/config/triviaIntroArt.mjs';
 import { busEmit } from '../../../src/engine/EventBus';
@@ -31,13 +32,17 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
+import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { printPlayerName } from '../../../src/lib/trivia/printPlayerName';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
 import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
 import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 // Roster size requested from /api/trivia/session-start. The 30-second clock
 // realistically allows well under 30 answers, so 60 is generous headroom;
@@ -80,7 +85,10 @@ export default function TimeAttackPage() {
     const [startError, setStartError] = useState(null);
     // Server-authoritative run: session-start deals, session-answer grades
     // each tap, session-submit caps and pays. No client-side crediting.
-    const serverRun = useServerGradedRun('time-attack', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('time-attack', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     // Answers actually recorded via session-answer this game, in tap order:
     // { questionId, displayIndex }. This is what session-submit grades from;
     // unanswered served questions are deliberately omitted (the server counts
@@ -90,6 +98,33 @@ export default function TimeAttackPage() {
     const accountIdentityRef = useRef(null);
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
+    const streakRef = useRef(0);
+    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [urgentClockSeconds, setUrgentClockSeconds] = useState(30);
+    const lastHeartbeatTickRef = useRef(null);
+
+    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+
+    // Synchronized 5-second Millionaire heartbeat pulse for the 30-second sprint
+    useEffect(() => {
+        if (gameState !== 'playing') {
+            lastHeartbeatTickRef.current = null;
+            setUrgentClockSeconds(30);
+            return undefined;
+        }
+        const deadlineMs = Date.now() + 30_000;
+        const syncClock = () => {
+            const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+            setUrgentClockSeconds(remaining);
+            if (remaining <= 5 && remaining >= 1 && lastHeartbeatTickRef.current !== remaining) {
+                lastHeartbeatTickRef.current = remaining;
+                triviaAudio.clockHeartbeatTick(remaining);
+            }
+        };
+        syncClock();
+        const intervalId = setInterval(syncClock, 250);
+        return () => clearInterval(intervalId);
+    }, [gameState]);
 
     useEffect(() => {
         if (authLoading) return;
@@ -106,6 +141,7 @@ export default function TimeAttackPage() {
             savePhaseRef.current = 0;
             serverResultRef.current = null;
             sessionAnswersRef.current = [];
+            streakRef.current = 0;
             setQuestions([]);
             setResult(null);
             setSettlementResult(null);
@@ -209,14 +245,14 @@ export default function TimeAttackPage() {
     }
 
     async function loadLeaderboard() {
+        // Names come from trivia_scores.username on verified rows: signed-out
+        // visitors run as anon, which has no SELECT on public.profiles, so a
+        // profiles embed here fails with 42501 (see publicLeaderboardNames.mjs).
         const { data } = await supabase
             .from('trivia_scores')
-            .select(`
-                correct_count,
-                user_id,
-                profiles!inner(username)
-            `)
+            .select('correct_count, user_id, username')
             .eq('mode', 'time-attack')
+            .eq('server_verified', true)
             .order('correct_count', { ascending: false })
             .limit(10);
 
@@ -235,7 +271,7 @@ export default function TimeAttackPage() {
                 .slice(0, 10)
                 .map((entry, idx) => ({
                     rank: idx + 1,
-                    username: entry.profiles?.username || 'Anonymous',
+                    username: entry.username || 'Anonymous',
                     score: entry.correct_count
                 })));
         }
@@ -330,6 +366,7 @@ export default function TimeAttackPage() {
         savePhaseRef.current = 0;
         serverResultRef.current = null;
         sessionAnswersRef.current = [];
+        streakRef.current = 0;
         setSaveErrorPayload(null);
         setResult(null);
         setSettlementResult(null);
@@ -366,7 +403,7 @@ export default function TimeAttackPage() {
                 setShowOutOfDiamonds(true);
                 return;
             }
-            setStartError('We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.');
+            setStartError(startErrorMessage(e, 'We Could Not Load Any Questions Right Now. Please Check Your Connection And Try Again.'));
             return;
         }
         if (!served || !Array.isArray(served.questions) || served.questions.length === 0) {
@@ -400,11 +437,29 @@ export default function TimeAttackPage() {
         if (operationScope.identity !== (userId || null)) {
             throw new Error('stale_account_operation');
         }
+        if (displayIndex >= 0) {
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         const verdict = await serverRun.answer({ questionId, displayIndex });
         if (!accountOperationScopeRef.current.isCurrent(operationScope)) {
             throw new Error('stale_account_operation');
         }
         sessionAnswersRef.current.push({ questionId, displayIndex });
+        if (verdict?.wasCorrect === true) {
+            streakRef.current += 1;
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
+        } else {
+            streakRef.current = 0;
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
+        }
         return verdict;
     }
 
@@ -514,6 +569,7 @@ export default function TimeAttackPage() {
     };
 
 
+    const timeAttackCostLabel = isVip ? 'VIP Free' : '10 Diamonds';
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
         : pageLoading || gameState === 'playing' || gameState === 'saving'
@@ -521,17 +577,17 @@ export default function TimeAttackPage() {
             : gameState === 'saving_error'
                 ? { label: 'Retry Save', onClick: handleRetrySave }
                 : gameState === 'complete'
-                    ? { label: 'Play Again', onClick: handlePlayAgain }
+                    ? { label: `Play Again (${timeAttackCostLabel})`, onClick: handlePlayAgain }
                     : !userId
                         ? { label: 'Sign In To Play', onClick: () => router.push('/auth/login?redirect=/hub/trivia/time-attack') }
                         : serverRun.hasRecoverableSession
                             ? { label: 'Recover Run Result', onClick: recoverTimeAttackRun }
-                            : { label: 'Start Time Attack', onClick: handleStart };
+                            : { label: `Start Time Attack (${timeAttackCostLabel})`, onClick: handleStart };
 
     const secondaryAction = showOutOfDiamonds
         ? { label: 'Close', onClick: () => setShowOutOfDiamonds(false) }
-        : gameState === 'complete'
-            ? { label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }
+        : (!pageLoading && (gameState === 'lobby' || gameState === 'complete'))
+            ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
             : undefined;
 
     // The pill is a short painted slot (about eight characters at 375px).
@@ -559,32 +615,36 @@ export default function TimeAttackPage() {
                     description="Race the physical 30-second shot clock in server-verified Time Attack poker trivia, track your personal best and daily cap, and receive a verified settlement receipt."
                     canonical="/hub/trivia/time-attack"
                 />
+                <HubPageSummarySchema page="trivia-time-attack" />
 
                 <div
-                    className="trivia-challenge-page trivia-challenge-page--time-attack"
+                    className="smarterdesign trivia-challenge-page trivia-challenge-page--time-attack"
                     data-trivia-family="challenge"
                     data-trivia-surface="time-attack"
                     data-game-state={pageLoading ? 'loading' : gameState}
                 >
                     <UniversalHeader pageDepth={2} />
 
-                    {userId && !isVip && (
-                        <GameCostPopup
-                            userId={userId}
-                            featureKey="trivia_timeattack"
-                            isVip={isVip}
-                            cost={10}
-                        />
-                    )}
-
                     <main className="trivia-challenge-shell" aria-labelledby="time-attack-title">
                         <TriviaConsole
                             className="trivia-challenge-console"
                             eyebrow="Timed Challenge"
                             title="Time Attack"
+                            titleAs="h1"
                             titleId="time-attack-title"
                             subtitle="Beat The Clock"
                             pill={stateLabel}
+                            onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
+                            headerAction={(
+                                <TriviaHelpButton
+                                    ariaLabel="Time Attack Trivia Help"
+                                    eyebrow="Timed Challenge"
+                                    title="About Time Attack Trivia"
+                                    subtitle="Rules, Clock Scoring And Rewards"
+                                >
+                                    <HubPageSummary page="trivia-time-attack" />
+                                </TriviaHelpButton>
+                            )}
                             aria-labelledby="time-attack-title"
                             primaryAction={primaryAction}
                             secondaryAction={secondaryAction}
@@ -599,6 +659,12 @@ export default function TimeAttackPage() {
                                     <p>
                                         Each Game Costs 10 Diamonds. Get More Diamonds Or Upgrade To VIP For Unlimited Access.
                                     </p>
+                                    <VipUpgradePrompt
+                                        accountId={userId}
+                                        enabled={showOutOfDiamonds}
+                                        title="Play Unlimited With VIP"
+                                        copy="VIP Members Play Every Trivia Mode Free."
+                                    />
                                 </section>
                             )}
 
@@ -633,6 +699,10 @@ export default function TimeAttackPage() {
                                     )}
 
                                     <dl className="trivia-challenge-stats">
+                                        <div className="trivia-challenge-stat">
+                                            <dt>Entry Cost</dt>
+                                            <dd>{timeAttackCostLabel}</dd>
+                                        </div>
                                         <div className="trivia-challenge-stat">
                                             <dt>Personal Best</dt>
                                             <dd>{formatTriviaDisplayNumber(personalBest)}</dd>
@@ -684,11 +754,29 @@ export default function TimeAttackPage() {
 
                             {!pageLoading && gameState === 'playing' && (
                                 <section className="trivia-challenge-stage trivia-challenge-stage--playing" aria-label="Time Attack Questions">
+                                    <div className="trivia-challenge-toolbar">
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action trivia-sound-toggle"
+                                            onClick={() => triviaAudio.toggleMute()}
+                                            aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
+                                            aria-pressed={muted}
+                                        >
+                                            {muted ? 'Sound Off' : 'Sound On'}
+                                        </button>
+                                        {urgentClockSeconds <= 5 && urgentClockSeconds > 0 && (
+                                            <span className="trivia-play-topbar__badge trivia-clock-urgent" aria-live="off">
+                                                {formatTriviaDisplayNumber(urgentClockSeconds)} Sec Left
+                                            </span>
+                                        )}
+                                    </div>
                                     <TimeAttackGame
                                         questions={questions}
                                         onComplete={handleComplete}
                                         dailyDiamondsEarned={dailyDiamondsEarned}
                                         serverGrader={gradeAnswer}
+                                        sessionId={serverRun.sessionId}
+                                        accountId={userId}
                                     />
                                 </section>
                             )}
@@ -751,9 +839,6 @@ export default function TimeAttackPage() {
                     </main>
                 </div>
             </>
-          {/* Server rendered in every state (AEO phase 3, 2026-09-17): a
-              crawler always arrives while the roster is still loading. */}
-          <HubPageSummary page="trivia-time-attack" as="h1" />
         </TriviaErrorBoundary>
     );
 }

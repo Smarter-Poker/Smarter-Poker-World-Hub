@@ -16,8 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSessionPlannerMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const STAKES = [
   { id: '1/2', label: '$1/$2 Live NLH', bb: 2 },
@@ -127,6 +133,15 @@ export default function SessionPlannerPage({
     if (q.comp !== undefined) setCompRate(Math.max(0, Math.min(20, Number(q.comp) || 2)));
     if (q.exp !== undefined) setExpensesPerSession(Math.max(0, Math.min(500, Number(q.exp) || 18)));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    stake,
+    wr: winRateBbHr,
+    hrs: hoursPerSession,
+    sess: sessionsPerWeek,
+    comp: compRate,
+    exp: expensesPerSession,
+  });
 
   const metrics = useMemo(() => {
     const stakeObj = STAKES.find((s) => s.id === stake) || STAKES[2];
@@ -254,7 +269,7 @@ export default function SessionPlannerPage({
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -272,9 +287,28 @@ export default function SessionPlannerPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>, Protected By A Strict <strong>2.5 To 3.0 Buy-In Session Stop-Loss</strong> And A Dedicated Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> To Keep Risk Of Ruin Under 5%.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>, Protected By A Strict <strong>2.5 To 3.0 Buy-In Session Stop-Loss</strong> And A Dedicated Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> To Keep Risk Of Ruin Under 5%.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Live Cash Game Session And Hourly Planner"
+              toolPath={canonicalPath}
+              summaryText={`${metrics.stakeObj.label} (${metrics.safeBuyInBb}BB Buy-In, ${metrics.safeWrBbHr} BB/Hr): Net Hourly = $${metrics.netHourly}/Hr | Projected Annual Net = $${metrics.annualNet.toLocaleString('en-US')} | Stop-Loss = $${metrics.stopLossDollars}`}
+              presets={[
+                { id: 'wknd_1_3', label: 'Weekend $1/$3 Side Hustle (12 Hrs/Wk)', stake: '1/3', buyin: 100, wr: 9.5, hrs: 6, sess: 2 },
+                { id: 'pro_2_5', label: 'Full-Time $2/$5 Grinder (32 Hrs/Wk)', stake: '2/5', buyin: 100, wr: 9, hrs: 8, sess: 4 },
+                { id: 'deep_5_10', label: 'High-Action $5/$10 Pro (30 Hrs/Wk)', stake: '5/10', buyin: 150, wr: 7.5, hrs: 6, sess: 5 },
+              ]}
+              onSelectPreset={(p) => {
+                setStake(p.stake);
+                setBuyInBb(p.buyin);
+                setWinRateBbHr(p.wr);
+                setHoursPerSession(p.hrs);
+                setSessionsPerWeek(p.sess);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -343,7 +377,7 @@ export default function SessionPlannerPage({
               { label: 'Hours Per Session', val: hoursPerSession, set: setHoursPerSession, step: 1, color: '#f8fafc' },
               { label: 'Sessions Per Week', val: sessionsPerWeek, set: setSessionsPerWeek, step: 1, color: '#f8fafc' },
               { label: 'Weeks Played Per Year', val: weeksPerYear, set: setWeeksPerYear, step: 1, color: '#f8fafc' },
-              { label: 'Casino Comp Rate ($/Hr)', val: compRate, set: setCompRate, step: 0.5, color: '#f2b84b' },
+              { label: 'Casino Comp Rate ($/Hr)', val: compRate, set: setCompRate, step: 0.5, color: '#38bdf8' },
               { label: 'Tips & Expenses / Session ($)', val: expensesPerSession, set: setExpensesPerSession, step: 2, color: '#f87171' },
             ].map((input) => (
               <div key={input.label}>
@@ -410,11 +444,11 @@ export default function SessionPlannerPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Required Bankroll (20-35 Buy-Ins)
               </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#f2b84b', marginTop: 6 }}>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
                 ${metrics.minBankroll.toLocaleString('en-US')} - ${metrics.proBankroll.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -432,6 +466,26 @@ export default function SessionPlannerPage({
             </div>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="session-planner"
+              toolName="Live Cash Session & Stop-Loss Planner"
+              eyebrow="Free Session Cloud Sync"
+              title="Save This Cash Session & Stop-Loss Plan Free"
+              description="Keep Stake Buy-In Caps, Stop-Loss Rules & Annual Hourly Winrate Projections Synced Free."
+              ctaLabel="Save Session Plan Free"
+              summaryText={`${metrics.stakeObj.label} (${metrics.safeBuyInBb}BB Buy-In, ${metrics.safeWrBbHr} BB/Hr): Net Hourly = ${metrics.netHourly}/Hr | Projected Annual Net = ${metrics.annualNet.toLocaleString('en-US')} | Stop-Loss = ${metrics.stopLossDollars}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-session-planner"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -458,7 +512,7 @@ export default function SessionPlannerPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.stake}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.targetWinrate}</td>
                     <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.stopLoss}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.bankrollRange}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bankrollRange}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.annualNetAt1150Hrs}</td>
                   </tr>
                 ))}
@@ -476,7 +530,7 @@ export default function SessionPlannerPage({
             <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Winrate (BB/100 To $/Hr) Calculator
             </Link>
             <Link href="/tools/rake-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -486,13 +540,24 @@ export default function SessionPlannerPage({
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Your Session Plan & Track Live Stop-Losses Free"
+              description="Log Every Cash Session In Bankroll Manager, Enforce Stop-Loss Discipline, And Unlock 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/session-planner&src=session-planner"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/session-planner"
+            />
+
             <FaqSection faqs={SESSION_PLANNER_FAQS} />
 
             <CitationBacklinkBox
@@ -543,5 +608,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

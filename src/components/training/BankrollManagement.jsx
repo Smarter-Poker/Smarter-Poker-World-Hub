@@ -10,7 +10,7 @@ const FORMATS = [
     rules: ['30+ buy-ins minimum', 'Move down at 20 buy-ins', 'Move up at 40+ buy-ins', 'Never risk more than 5% of roll'] },
   { name: 'MTT / SNG', buyins: 100, color: '#3b82f6', risk: 'High',
     rules: ['100+ buy-ins minimum', 'Variance is extreme in tournaments', 'Even winners have 50+ BI downswings', 'Fire one bullet per tournament max'] },
-  { name: 'Sit & Go', buyins: 50, color: '#f59e0b', risk: 'Medium',
+  { name: 'Sit & Go', buyins: 50, color: '#86daff', risk: 'Medium',
     rules: ['50+ buy-ins minimum', 'Lower variance than MTTs', 'ICM mastery reduces variance further', 'Stay disciplined near the bubble'] },
   { name: 'Spin & Go', buyins: 200, color: '#ef4444', risk: 'Very High',
     rules: ['200+ buy-ins (hyper turbo)', 'Extremely high variance', 'Jackpot hits are rare - grind the base', 'ROI is slim, volume is key'] },
@@ -35,7 +35,7 @@ export default function BankrollManagement() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Bankroll Management
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Protect Your Roll - The #1 Reason Players Go Broke Is Poor BRM.</p>
@@ -52,7 +52,7 @@ export default function BankrollManagement() {
       </div>
 
       {/* Bankroll slider */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
           <span style={{ fontSize: 12, color: '#94a3b8' }}>Your Bankroll</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: '#22c55e' }}>${bankroll.toLocaleString()}</span>
@@ -65,9 +65,9 @@ export default function BankrollManagement() {
             <div style={{ fontSize: 12, color: '#64748b' }}>Play At</div>
             <div style={{ fontSize: 18, fontWeight: 800, color: format.color }}>{analysis.recommended.name}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(56, 189, 248, 0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Buy-Ins</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#f59e0b' }}>{analysis.buyinsAtRec}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#86daff' }}>{analysis.buyinsAtRec}</div>
           </div>
           <div style={{ background: 'rgba(239,68,68,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Move Down</div>

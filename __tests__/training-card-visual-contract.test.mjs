@@ -21,10 +21,7 @@ test('the primary Training Hub requests responsive canonical artwork', () => {
   );
 
   assert.match(hub, /import TrainingGameArt/);
-  assert.ok(
-    [...hub.matchAll(/<TrainingGameArt/g)].length >= 2,
-    'the recommended drill and catalog cards must share responsive artwork',
-  );
+  assert.match(hub, /<TrainingGameArt[\s\S]*?gameId=\{game\.id\}/, 'catalog cards must use responsive game artwork');
   assert.match(hub, /calc\(100vw - 24px\)/);
   assert.doesNotMatch(hub, /import \{ getGameImage \}/);
   assert.match(responsiveArt, /type="image\/avif"/);
@@ -52,4 +49,12 @@ test('hero and HUD overlays have smaller modern-format delivery paths', () => {
   assert.match(hub, /training-card-hud-overlay\.avif/);
   assert.match(hub, /training-card-hud-overlay\.webp/);
   assert.match(hub, /image-set\(/);
+});
+
+test('category artwork stays out of normal flow so Play stays beside the title', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'pages/hub/training/category/[categoryId].js'), 'utf8');
+  // The category hero is the #SMARTERDESIGN image header (its own seal and
+  // scene per category); Play Now sits directly under it, never behind art.
+  assert.match(source, /<TrainingImageHeader slug=\{`training-category-\$\{String\(categoryId\)\.toLowerCase\(\)\}`\}/);
+  assert.match(source, /data-category-quick-start="true"/);
 });

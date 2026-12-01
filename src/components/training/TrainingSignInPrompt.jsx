@@ -34,32 +34,34 @@ export default function TrainingSignInPrompt({ returnPath, message, style }) {
         gap: 10,
         padding: '12px 14px',
         marginBottom: 14,
-        background: 'linear-gradient(180deg, #0d1a22, #050b0f)',
-        border: '1px solid #25c8ff',
-        borderRadius: 2,
-        boxShadow: 'inset 0 0 0 2px #020608, inset 0 1px 0 rgba(255,255,255,0.08)',
-        fontSize: 13,
+        background: 'linear-gradient(165deg, #0c2031 0%, #040d18 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
+        border: '2px solid transparent',
+        borderRadius: 12,
+        boxShadow: '0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.2)',
+        fontSize: 14,
         lineHeight: 1.5,
-        color: 'var(--sp-fg-muted, #d6e5ed)',
+        color: '#f3f7fb',
         ...style,
       }}
     >
       <span>{message || 'Sign In To Save Your Progress.'}</span>
       <Link
         href={trainingSignInHref(returnPath)}
+        className="sd-button sd-primary"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           minHeight: 44,
-          padding: '0 16px',
-          border: '1px solid #25c8ff',
-          borderRadius: 2,
-          background: 'linear-gradient(180deg, #146789, #052638)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2)',
-          color: '#f0f9fc',
+          padding: '0 18px',
+          border: '2px solid transparent',
+          borderRadius: 10,
+          background: 'linear-gradient(180deg, #51c9ff 0%, #0873ff 10%, #0648e2 38%, #022695 82%, #0b71c4 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
+          boxShadow: 'inset 0 1px 2px #b9efff, 0 4px 12px rgba(6,115,199,0.32)',
+          color: '#ffffff',
           fontWeight: 700,
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
+          letterSpacing: '0.04em',
           textDecoration: 'none',
           whiteSpace: 'nowrap',
         }}

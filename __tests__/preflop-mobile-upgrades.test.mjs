@@ -23,7 +23,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const EM_DASH = String.fromCharCode(0x2014);
 
 const PAGE = 'pages/hub/memory-games.js';
-const CSS = 'src/styles/worlds/memory-games.css';
+const CSS = 'src/styles/worlds/preflop-smarterdesign.css';
 const TUTORIAL = 'src/tutorials/preflop-charts.js';
 const COMPONENT_DIR = 'src/components/memory-games';
 const SUBPAGES = ['achievements', 'leaderboard', 'stats', 'tutorial'].map((p) => `pages/hub/memory-games/${p}.js`);
@@ -69,7 +69,9 @@ test('the page is built on the phase 0a foundation', () => {
 
 test('every remaining network mutation is guarded and every mode pick has a haptic', () => {
   const src = read(PAGE);
-  const guards = (src.match(/requireOnline\(\)/g) || []).length;
+  // The VIP checkout guard moved with the upsell into its on-demand module
+  // (2026-11-28); the page's mutations plus that one still total five.
+  const guards = (`${src}\n${read('src/components/memory-games/PreflopVipUpsell.jsx')}`.match(/requireOnline\(\)/g) || []).length;
   assert.ok(guards >= 5, `expected at least 5 requireOnline() guards, found ${guards}`);
   assert.doesNotMatch(src, /checkAndDeductDiamonds|DiamondEngine\.deduct\s*\(/, 'free local practice has no entry-fee mutation');
   assert.match(
@@ -82,7 +84,7 @@ test('every remaining network mutation is guarded and every mode pick has a hapt
     /(?:recordSession|checkAndUnlock|updateLeaderboard|completeChallenge|processGameResult)\s*\(/,
     'locally graded results cannot reach retired persistence services',
   );
-  assert.match(src, /haptic\('light'\);\s*setGameType\(m\.key\);/, 'mode card haptic');
+  assert.match(src, /const openTrainingMode = \(modeKey\) => \{\s*haptic\('medium'\);/, 'mode card haptic');
   assert.match(src, /const handleStrokeStart = useCallback[\s\S]*?haptic\('light'\);/, 'one haptic per stroke');
   assert.match(src, /haptic\('success'\)/, 'pass haptic');
 });
@@ -112,7 +114,8 @@ test('the matrix is one paint control that fits 375px with no sideways scroll', 
 
 test('no rail, no snap, no hidden scrollbar: the mode grid and section nav wrap', () => {
   const css = read(CSS);
-  assert.match(css, /\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(140px, 1fr\)\);/s);
+  assert.match(css, /\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /@media \(min-width: 769px\) \{[\s\S]*?\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   assert.match(css, /@media \(max-width: 768px\) \{[\s\S]*?\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.doesNotMatch(css, /scroll-snap/);
   assert.doesNotMatch(css, /scrollbar-width:\s*none/);
@@ -126,7 +129,7 @@ test('no rail, no snap, no hidden scrollbar: the mode grid and section nav wrap'
   assert.match(rail, /tabIndex=\{selected === item\.key \? 0 : -1\}/, 'roving tabindex kept');
 });
 
-test('memory-games.css uses only the 900 / 768 / 600 boundaries', () => {
+test('the Preflop stylesheet uses only the 900 / 768 / 600 boundaries', () => {
   const css = read(CSS);
   const queries = [...css.matchAll(/@media\s*\(([^)]+)\)/g)].map((m) => m[1].trim());
   const widths = queries.filter((q) => /width/.test(q));
@@ -200,8 +203,10 @@ test('every dialog the page opens is a back-gesture sheet with a 44px close', ()
   const ood = read('src/components/gates/OutOfDiamondsModal.jsx');
   assert.match(ood, /useModalHistory\(!!isOpen, onClose\)/);
   assert.match(ood, /useScrimDismiss\(onClose\)/);
-  assert.match(ood, /\.sp-ood-close \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
-  assert.match(ood, /@media \(max-width: 600px\)/);
+  // The popup is the VIP kit dialog: a labeled close with a 44px target.
+  assert.match(ood, /<VipDialog[\s\S]*?closeLabel="Close"/);
+  const kitCss = read('src/components/vip/VipKit.module.css');
+  assert.match(kitCss, /\.close \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
   assert.match(read(PAGE), /useModalHistory\(showFilters, closeFilters\)/);
 });
 

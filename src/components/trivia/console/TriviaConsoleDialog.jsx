@@ -23,12 +23,16 @@ export default function TriviaConsoleDialog({
     children,
     primaryAction,
     secondaryAction,
+    inlineFoot = false,
     closeOnBackdrop = true,
 }) {
     const generatedId = useId();
     const titleId = `trivia-console-dialog-${generatedId.replace(/:/g, '')}`;
+    const backdropRef = useRef(null);
     const dialogRef = useRef(null);
     const returnFocusRef = useRef(null);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
 
     useEffect(() => {
         if (!open) return undefined;
@@ -36,29 +40,36 @@ export default function TriviaConsoleDialog({
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
+        const backdrop = backdropRef.current;
         const dialog = dialogRef.current;
+        if (backdrop) backdrop.scrollTop = 0;
+        if (dialog) dialog.scrollTop = 0;
+
         const focusables = () => Array.from(dialog?.querySelectorAll(FOCUSABLE) || []);
-        window.requestAnimationFrame(() => {
-            const nodes = focusables();
-            (nodes[nodes.length - 1] || dialog)?.focus();
+        const rafId = window.requestAnimationFrame(() => {
+            if (backdrop) backdrop.scrollTop = 0;
+            if (dialog) {
+                dialog.scrollTop = 0;
+                dialog.focus({ preventScroll: true });
+            }
         });
 
         const onKeyDown = event => {
             if (event.key === 'Escape') {
                 event.preventDefault();
-                onClose?.();
+                onCloseRef.current?.();
                 return;
             }
             if (event.key !== 'Tab') return;
             const nodes = focusables();
             if (nodes.length === 0) {
                 event.preventDefault();
-                dialog?.focus();
+                dialog?.focus({ preventScroll: true });
                 return;
             }
             const first = nodes[0];
             const last = nodes[nodes.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
                 event.preventDefault();
                 last.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
@@ -68,16 +79,18 @@ export default function TriviaConsoleDialog({
         };
         document.addEventListener('keydown', onKeyDown);
         return () => {
+            window.cancelAnimationFrame(rafId);
             document.removeEventListener('keydown', onKeyDown);
             document.body.style.overflow = previousOverflow;
             returnFocusRef.current?.focus?.();
         };
-    }, [open, onClose]);
+    }, [open]);
 
     if (!open) return null;
 
     return (
         <div
+            ref={backdropRef}
             className={styles.backdrop}
             onPointerDown={event => {
                 if (closeOnBackdrop && event.target === event.currentTarget) onClose?.();
@@ -100,6 +113,7 @@ export default function TriviaConsoleDialog({
                     pillInk={pillInk}
                     primaryAction={primaryAction}
                     secondaryAction={secondaryAction}
+                    inlineFoot={inlineFoot}
                 >
                     {children}
                 </TriviaConsole>

@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const DIFFICULTIES = [
   { id: 'quick', label: 'Quick', timer: 15, questions: 10, color: '#22c55e' },
@@ -147,7 +148,7 @@ export default function QuizModeEngine() {
   // ●●● SETUP PHASE ●●●
   if (phase === 'setup') {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: '0 0 16px 0' }}>
           Quiz Mode
         </h3>
@@ -164,7 +165,7 @@ export default function QuizModeEngine() {
               transition: 'all 0.2s',
             }}>
               <div style={{ color: d.color, fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{d.label}</div>
-              <div style={{ color: '#94a3b8', fontSize: 12 }}>{d.questions} Questions</div>
+              <div style={{ color: '#94a3b8', fontSize: 12 }}>{countLabel(d.questions, 'Question')}</div>
               <div style={{ color: '#64748b', fontSize: 12 }}>{d.timer > 0 ? `${d.timer}s per question` : 'No time limit'}</div>
             </div>
           ))}
@@ -172,7 +173,7 @@ export default function QuizModeEngine() {
 
         <button onClick={startQuiz} style={{
           width: '100%', padding: '12px', borderRadius: 8, border: 'none', cursor: 'pointer',
-          background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff',
+          background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff',
           fontSize: 16, fontWeight: 700,
         }}>
           Start Quiz
@@ -193,11 +194,11 @@ export default function QuizModeEngine() {
     });
 
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: '0 0 16px 0' }}>Quiz Results</h3>
 
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div style={{ color: accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#f59e0b' : '#ef4444', fontSize: 48, fontWeight: 800 }}>
+          <div style={{ color: accuracy >= 80 ? '#22c55e' : accuracy >= 60 ? '#86daff' : '#ef4444', fontSize: 48, fontWeight: 800 }}>
             {totalScore}
           </div>
           <div style={{ color: '#94a3b8', fontSize: 14 }}>Points</div>
@@ -205,9 +206,9 @@ export default function QuizModeEngine() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
           {[
-            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#22c55e' : '#f59e0b' },
+            { label: 'Accuracy', value: `${accuracy}%`, color: accuracy >= 80 ? '#22c55e' : '#86daff' },
             { label: 'Correct', value: `${correctCount}/${questions.length}`, color: '#3b82f6' },
-            { label: 'Best Streak', value: bestStreak.toString(), color: '#8b5cf6' },
+            { label: 'Best Streak', value: bestStreak.toString(), color: '#86daff' },
             { label: 'Difficulty', value: difficulty.label, color: difficulty.color },
           ].map(s => (
             <div key={s.label} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
@@ -224,7 +225,7 @@ export default function QuizModeEngine() {
             {Object.entries(typeBreakdown || {}).map(([type, data]) => (
               <div key={type} style={{ padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
                 <div style={{ color: '#94a3b8', fontSize: 12, fontWeight: 600, textTransform: 'capitalize' }}>{type}</div>
-                <div style={{ color: data.correct === data.total ? '#22c55e' : '#f59e0b', fontSize: 14, fontWeight: 700 }}>
+                <div style={{ color: data.correct === data.total ? '#22c55e' : '#86daff', fontSize: 14, fontWeight: 700 }}>
                   {data.correct}/{data.total}
                 </div>
               </div>
@@ -234,7 +235,7 @@ export default function QuizModeEngine() {
 
         <button onClick={() => setPhase('setup')} style={{
           width: '100%', padding: '12px', borderRadius: 8, border: 'none', cursor: 'pointer',
-          background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff', fontSize: 14, fontWeight: 700,
+          background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff', fontSize: 14, fontWeight: 700,
         }}>
           Play Again
         </button>
@@ -247,14 +248,14 @@ export default function QuizModeEngine() {
   if (!q) return null;
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 700 }}>Q{currentQ + 1}/{questions.length}</span>
           <span style={{ color: '#64748b', fontSize: 12 }}>Score: {totalScore}</span>
           {streak > 1 && (
-            <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', fontSize: 12, fontWeight: 700 }}>
+            <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', fontSize: 12, fontWeight: 700 }}>
               ▲ {streak} Streak
             </span>
           )}
@@ -262,7 +263,7 @@ export default function QuizModeEngine() {
         {difficulty.timer > 0 && (
           <div style={{
             color: timeLeft <= 5 ? '#ef4444' : '#f1f5f9',
-            fontSize: 20, fontWeight: 800, fontFamily: 'monospace',
+            fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
           }}>
             {timeLeft}s
           </div>
@@ -275,7 +276,7 @@ export default function QuizModeEngine() {
           <div style={{
             height: '100%', borderRadius: 2, transition: 'width 1s linear',
             width: `${(timeLeft / difficulty.timer) * 100}%`,
-            background: timeLeft <= 5 ? '#ef4444' : timeLeft <= 10 ? '#f59e0b' : '#3b82f6',
+            background: timeLeft <= 5 ? '#ef4444' : timeLeft <= 10 ? '#38bdf8' : '#3b82f6',
           }} />
         </div>
       )}
@@ -286,7 +287,7 @@ export default function QuizModeEngine() {
       }}>
         <div style={{
           padding: '2px 8px', borderRadius: 4, display: 'inline-block', marginBottom: 8,
-          background: 'rgba(139,92,246,0.15)', color: '#a78bfa', fontSize: 12, fontWeight: 700,
+          background: 'rgba(96, 165, 250,0.15)', color: '#60a5fa', fontSize: 12, fontWeight: 700,
           textTransform: 'uppercase',
         }}>
           {q.type}
@@ -305,7 +306,7 @@ export default function QuizModeEngine() {
 
           return (
             <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null} style={{
-              padding: '12px 16px', borderRadius: 8, border: 'none',
+              padding: '12px 16px', borderRadius: 8,
               cursor: selected !== null ? 'default' : 'pointer', textAlign: 'left',
               background: showResult
                 ? isCorrect ? 'rgba(34,197,94,0.15)' : isSelected ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)'
@@ -337,7 +338,7 @@ export default function QuizModeEngine() {
       {selected !== null && (
         <button onClick={nextQuestion} style={{
           width: '100%', padding: '10px', borderRadius: 8, border: 'none', cursor: 'pointer',
-          background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff', fontSize: 14, fontWeight: 700,
+          background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff', fontSize: 14, fontWeight: 700,
         }}>
           {currentQ + 1 >= questions.length ? 'See Results' : 'Next Question'}
         </button>

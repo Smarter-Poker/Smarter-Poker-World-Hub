@@ -17,23 +17,23 @@
  * Existing imports preserved so the page slots into the codebase 1:1:
  *   - TRAINING_LIBRARY                      (src/data/TRAINING_LIBRARY)
  *   - useTrainingProgress                    (src/hooks/useTrainingProgress)
- *   - useTrainingStore                       (src/stores/trainingStore)
  *   - LeakService                            (src/services/LeakService)
- *   - GodModeArena (lazy)                    (src/components/training/GodModeArena)
  *   - UniversalHeader                        (src/components/ui)
  *   - SEOHead, PageTransition                (existing)
  *
  * Author: redesign generated 2026-05-06
  */
 
+import Head from 'next/head';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import dynamic from 'next/dynamic';
 import {
   Play, Shuffle, Target, Clock, Layers, Zap, AlertTriangle, Wrench,
   TrendingUp, Flame, Search, Trophy, DollarSign, Rocket, Brain, Atom,
-  Grid2x2, Check, Sparkles, Lock, Gem, Home, Users, BarChart3, User,
+  Check, Sparkles, Lock, Gem, Home, Users, BarChart3, User,
   ArrowRight,
 } from 'lucide-react';
 
@@ -55,30 +55,64 @@ import PullToRefresh from '../../src/components/ui/PullToRefresh';
 import { useLoadFailsafe } from '../../src/hooks/useLoadFailsafe';
 import { useHaptics } from '../../src/hooks/useHaptics';
 import { useOnlineStatus, OFFLINE_TOAST } from '../../src/hooks/useOnlineStatus';
-import { useModalHistory } from '../../src/hooks/useModalHistory';
 import toast from '../../src/stores/toastStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../src/hooks/useTrainingProgress';
-import { useTrainingStore } from '../../src/stores/trainingStore';
-import { getAuthUser, authedFetch } from '../../src/lib/authUtils';
-import { normalizeTrainingSessionConfig } from '../../src/lib/training/sessionConfigContract.mjs';
-import SessionSetupModal from '../../src/components/training/SessionSetupModal';
+import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
+import { useAvatar } from '../../src/contexts/AvatarContext';
+import TrainingFavoritesNotice from '../../src/components/training/lobby/TrainingFavoritesNotice';
+import { authedFetch } from '../../src/lib/authUtils';
+import {
+  resolvePresetForGame,
+  loadResumableTrainingSession,
+  VARIANT_METADATA,
+} from '../../src/lib/training/trainingPresets.mjs';
+import {
+  DEFAULT_LOBBY_FILTERS,
+  LOBBY_GROUPS,
+  LOBBY_CATEGORY_ORDER,
+  buildLobbyGameMeta,
+  filterAndSortTrainingGames,
+  buildLobbySections,
+} from '../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
+import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
+import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
+import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
+import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
+const TrainingFiltersSheet = dynamic(
+  () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
+  { ssr: false }
+);
+const TrainingGamePreviewSheet = dynamic(
+  () => import('../../src/components/training/lobby/TrainingGamePreviewSheet'),
+  { ssr: false }
+);
+const TrainingGameWizardModal = dynamic(
+  () => import('../../src/components/training/lobby/TrainingGameWizardModal'),
+  { ssr: false }
+);
+import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
+import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
+import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
 import { scrollLockCount, clearBodyScrollLockIfUnheld } from '../../src/lib/scrollLock';
 
-const GodModeArena = dynamic(() => import('../../src/components/training/GodModeArena'), {
-  ssr: false,
-  loading: () => <ArenaSkeleton />,
-});
+function sanitizeHubReturnTo(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/hub/') || trimmed.startsWith('//') || trimmed.includes('://')) return null;
+  return trimmed;
+}
 
 const CATEGORY_META = {
-  MTT:        { label: 'Tournaments',  Icon: Trophy,     color: '#FB923C', glow: 'rgba(251,146,60,0.25)' },
+  MTT:        { label: 'Tournaments',  Icon: Trophy,     color: '#86daff', glow: 'rgba(134,218,255,0.22)' },
   CASH:       { label: 'Cash Games',   Icon: DollarSign, color: '#4ADE80', glow: 'rgba(74,222,128,0.22)' },
-  SPINS:      { label: 'Spins & SNGs', Icon: Rocket,     color: '#FACC15', glow: 'rgba(250,204,21,0.22)' },
-  PSYCHOLOGY: { label: 'Mental Game',  Icon: Brain,      color: '#C084FC', glow: 'rgba(192,132,252,0.22)' },
-  ADVANCED:   { label: 'Advanced',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
+  SPINS:      { label: 'Spins & SNGs', Icon: Rocket,     color: '#86daff', glow: 'rgba(134,218,255,0.16)' },
+  PSYCHOLOGY: { label: 'Mental Game',  Icon: Brain,      color: '#86daff', glow: 'rgba(134,218,255,0.16)' },
+  ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
 
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
@@ -119,11 +153,6 @@ function formatSignedValue(value) {
   return number >= 0 ? `+${number}` : number;
 }
 
-// Cards rendered before the reader scrolls (about three phone screens), and
-// how many more mount each time the grid's end comes within 1200px.
-const INITIAL_GAME_CARDS = 12;
-const GAME_CARD_BATCH = 24;
-
 export default function TrainingPage() {
   const router = useRouter();
   // Mobile phase 5 foundation (docs/mobile-standard/ROLLOUT-PLAN.md).
@@ -137,30 +166,59 @@ export default function TrainingPage() {
     return false;
   }, [online]);
 
-  const showArena    = useTrainingStore(s => s.showArena);
-  const activeGame   = useTrainingStore(s => s.activeGame);
-  const setShowArena = useTrainingStore(s => s.setShowArena);
-  const setActiveGame= useTrainingStore(s => s.setActiveGame);
-
   const { getGameProgress } = useTrainingProgress();
 
-  const [authUser, setAuthUser] = useState(null);
+  const { user: authUser, initializing } = useAvatar();
+  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+    useTrainingFavorites(authUser, initializing);
+  const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
-  const [activeCat, setActiveCat] = useState('ALL');
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const [viewMode, setViewMode] = useState('grid');
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
+  const controlsRef = useRef(null);
+  const searchInputRef = useRef(null);
   const launchQueryHandledRef = useRef(null);
 
-  useEffect(() => {
-    const id = setTimeout(() => setDebouncedQuery(query), 120);
-    return () => clearTimeout(id);
-  }, [query]);
-
-  useEffect(() => {
-    const user = getAuthUser();
-    setAuthUser(user);
+  const setActiveCat = useCallback((cat) => {
+    setFilters((prev) => ({
+      ...prev,
+      category: cat,
+      group: cat === 'ALL' ? prev.group : 'ALL',
+      favoritesOnly: false,
+    }));
   }, []);
+  const setQuery = useCallback((nextQuery) => {
+    setFilters((prev) => ({ ...prev, query: nextQuery }));
+  }, []);
+  const updateFilters = useCallback((patch) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  // Precompute deterministic Arena-row metadata for all 107 canonical games once
+  const metaMap = useMemo(() => {
+    const map = new Map();
+    for (const game of TRAINING_LIBRARY) {
+      map.set(game.id, buildLobbyGameMeta(game));
+    }
+    return map;
+  }, []);
+
+  const lobbyCounts = useMemo(() => {
+    const c = { DRILLS: 0, LABS: 0 };
+    for (const cat of LOBBY_CATEGORY_ORDER) c[cat] = 0;
+    for (const game of TRAINING_LIBRARY) {
+      const meta = metaMap.get(game.id);
+      if (!meta) continue;
+      if (c[meta.category] !== undefined) c[meta.category] += 1;
+      if (LOBBY_GROUPS.DRILLS.categories.includes(meta.category)) c.DRILLS += 1;
+      if (LOBBY_GROUPS.LABS.categories.includes(meta.category)) c.LABS += 1;
+    }
+    return c;
+  }, [metaMap]);
 
   // Real data from RPC + Jarvis API · no hardcoded fallbacks
   const {
@@ -169,7 +227,6 @@ export default function TrainingPage() {
     statsError,
     retryStats,
     recommendation,
-    recommendationLoading,
   } = useTrainingDashboard(authUser);
   // Lifetime cross-session progress: real training_sessions rows +
   // training_answers position aggregates. Empty history renders an honest
@@ -189,78 +246,206 @@ export default function TrainingPage() {
   // Use the real recommendation when available; null otherwise (UI handles empty state)
   const jarvisPick = recommendation;
 
-  const filtered = useMemo(() => {
-    const ql = debouncedQuery.trim().toLowerCase();
-    return TRAINING_LIBRARY.filter(g => {
-      if (activeCat !== 'ALL' && g.category !== activeCat) return false;
-      if (!ql) return true;
-      return (g.name || '').toLowerCase().includes(ql)
-          || (CATEGORY_META[g.category]?.label || '').toLowerCase().includes(ql);
-    });
-  }, [activeCat, debouncedQuery]);
-
-  // PROGRESSIVE GAME GRID (2026-10-12). The full library is 107 cards of ~49
-  // elements each - 5,250 of the page's 5,600 elements - and every one of them
-  // is matched against the site's ~6,300 style rules on each style pass. In
-  // Safari's engine that kept the hub unresponsive for ~7s after load. The
-  // first screenfuls render immediately (server and first client render agree
-  // on the same count, so hydration is unchanged) and the rest mount in
-  // batches as the reader scrolls toward them. The cards are buttons, not
-  // links, so crawlers lose nothing; the HubPageSummary keeps the hub's
-  // crawlable text.
-  const [visibleCardCount, setVisibleCardCount] = useState(INITIAL_GAME_CARDS);
-  useEffect(() => { setVisibleCardCount(INITIAL_GAME_CARDS); }, [activeCat, debouncedQuery]);
-  const visibleGames = filtered.slice(0, visibleCardCount);
-  const moreGamesPending = visibleCardCount < filtered.length;
-  const gridSentinelRef = useRef(null);
-  useEffect(() => {
-    const sentinel = gridSentinelRef.current;
-    if (!moreGamesPending || !sentinel) return undefined;
-    if (typeof IntersectionObserver !== 'function') {
-      setVisibleCardCount(filtered.length);
-      return undefined;
+  const progressById = useMemo(() => {
+    const map = {};
+    for (const g of TRAINING_LIBRARY) {
+      map[g.id] = getGameProgress?.(g.id)?.completionPercent ?? 0;
     }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setVisibleCardCount((count) => Math.min(filtered.length, count + GAME_CARD_BATCH));
-      }
-    }, { rootMargin: '1200px 0px' });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [moreGamesPending, filtered.length, visibleCardCount]);
+    return map;
+  }, [getGameProgress]);
 
-  // BUG FIX (TRAIN-SETUP-MODAL-1): originally startDrill mounted the arena
-  // directly. The May 8 training-overhaul handoff (issue #288) called for a
-  // Session Setup pop-up between the tile click and the arena so users can
-  // see their 30-day stats and pick difficulty / timer / training mode
-  // before committing. Setup state lives here in local component state;
-  // existing showArena / activeGame Zustand state is unchanged so the
-  // arena render path below still works identically.
-  const [setupGame, setSetupGame] = useState(null);
-  const [arenaConfig, setArenaConfig] = useState(null);
-  const [arenaSessionId, setArenaSessionId] = useState(null);
-  const startDrill = useCallback((game) => {
-    if (!game) return;
-    if (!requireOnline()) return;
+  const filtered = useMemo(() => (
+    filterAndSortTrainingGames(TRAINING_LIBRARY, filters, {
+      metaMap,
+      favoriteIds,
+      recommendedGameId: jarvisPick?.id || null,
+      leakGameId: biggestLeak?.recommendedGame?.id || null,
+      getProgress: (gameId) => progressById[gameId] ?? 0,
+      getAnswerSource: (gameId) => getGameAnswerSource(gameId).id,
+    })
+  ), [filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
+
+  const sections = useMemo(() => buildLobbySections(filtered, filters), [filtered, filters]);
+
+  const [resumableSession, setResumableSession] = useState(null);
+  const [paLaunchContext, setPaLaunchContext] = useState(null);
+
+  useEffect(() => {
+    setResumableSession(loadResumableTrainingSession(authUser?.id));
+  }, [authUser?.id]);
+
+  const playGame = useCallback((game, focus) => {
+    if (!game || !requireOnline()) return;
     haptic('light');
-    setActiveGame(game);
-    setSetupGame(game);  // show modal; modal will call onStart to flip showArena
-  }, [setActiveGame, requireOnline, haptic]);
+    if (paLaunchContext) {
+      focus = { ...paLaunchContext, ...(focus || {}) };
+    }
+    const query = { gameId: game.id, start: '1', source: 'training-home' };
+    if (focus?.from || focus?.source) {
+      query.source = focus.from || focus.source;
+    }
+    if (typeof focus?.from === 'string' && focus.from.trim()) {
+      query.from = focus.from.trim();
+    }
+    if (typeof focus?.leak === 'string' && focus.leak.trim()) {
+      query.leak = focus.leak.trim();
+    }
+    const safeReturnTo = sanitizeHubReturnTo(focus?.returnTo);
+    if (safeReturnTo) {
+      query.returnTo = safeReturnTo;
+    }
+    const userPickedVariant = filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+      ? String(filters.variant).toLowerCase()
+      : null;
+    const effectiveVariant = userPickedVariant || focus?.variant || null;
+    if (effectiveVariant) {
+      query.variant = effectiveVariant;
+      if ((!focus?.bettingStructure || userPickedVariant) && effectiveVariant !== 'nlh') {
+        query.bettingStructure = 'pot_limit';
+      }
+    }
+    if (focus?.bettingStructure && !userPickedVariant) query.bettingStructure = focus.bettingStructure;
+    const normalizedFocusFormat = normalizeLaunchFormat(focus?.format) || focus?.format;
+    if (normalizedFocusFormat) query.format = normalizedFocusFormat;
+    if (focus?.targetStreet) query.targetStreet = focus.targetStreet;
+    const effectiveStreet = focus?.street || focus?.targetStreet;
+    if (effectiveStreet) {
+      query.street = effectiveStreet;
+      if (!query.targetStreet) query.targetStreet = effectiveStreet;
+    }
+    if (focus?.position || focus?.heroPosition || focus?.targetPositions) {
+      query.position = focus.position || focus.heroPosition || focus.targetPositions;
+    }
+    if (Number.isInteger(focus?.questionsCount)) query.hands = String(focus.questionsCount);
+    const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
+    if (focus?.replace === true) {
+      router.replace(navTarget);
+    } else {
+      router.push(navTarget);
+    }
+  }, [filters.variant, haptic, paLaunchContext, requireOnline, router]);
+
+  const heroGame = jarvisPick || TRAINING_LIBRARY[0];
+  const continueTarget = useMemo(() => {
+    if (resumableSession?.game) return resumableSession;
+    const latest = Array.isArray(lifetimeSessions) && lifetimeSessions[0] ? lifetimeSessions[0] : null;
+    if (!latest) return null;
+    const g = TRAINING_LIBRARY.find((item) => item.id === (latest.game_id || latest.gameId));
+    if (!g) return null;
+    const p = resolvePresetForGame(g);
+    return {
+      game: g,
+      gameId: g.id,
+      gameName: g.name,
+      summary: p.summary,
+      preset: p,
+    };
+  }, [resumableSession, lifetimeSessions]);
+
+  const fiveMinuteLeakFix = useMemo(() => {
+    const verifiedReport = analyzeVerifiedTrainingWeaknesses({ sessions: lifetimeSessions || [] });
+    const topSpot = verifiedReport?.topSpotLeak || verifiedReport?.spotLeaks?.[0] || null;
+    if (topSpot) {
+      const targetGame = TRAINING_LIBRARY.find((g) => g.id === topSpot.gameId) || heroGame;
+      return {
+        title: `Today's 5-Minute Leak Fix: ${topSpot.area}`,
+        subtitle: `Verified History: ${topSpot.acc}% accuracy across ${topSpot.sample} decisions (-${topSpot.evLossBb} BB). Target ≥85% over 10 focused hands.`,
+        game: targetGame,
+        overrides: {
+          variant: topSpot.variant || 'nlh',
+          targetStreet: topSpot.street || 'flop',
+          targetPositions: topSpot.position || 'BTN',
+          scope: 'spot',
+          questionsCount: 10,
+        },
+        basis: 'verified-history',
+      };
+    }
+    if (biggestLeak) {
+      const targetGame = biggestLeak.recommendedGame || heroGame;
+      return {
+        title: `Today's 5-Minute Leak Fix: ${biggestLeak.name}`,
+        subtitle: `${biggestLeak.spotLabel ? `${biggestLeak.spotLabel} · ` : ''}10-hand rapid corrective drill to seal your top detected EV leak.`,
+        game: targetGame,
+        overrides: {
+          scope: 'spot',
+          questionsCount: 10,
+        },
+        basis: 'active-leak',
+      };
+    }
+    const fallbackGame = heroGame || TRAINING_LIBRARY[0];
+    const preset = resolvePresetForGame(fallbackGame);
+    return {
+      title: `Today's 5-Minute Warmup: ${fallbackGame?.name || '6-Max Cash Blueprint'}`,
+      subtitle: `${preset.summary} · Complete a focused 10-hand sprint to calibrate your daily GTO baseline.`,
+      game: fallbackGame,
+      overrides: {
+        variant: preset.variant,
+        bettingStructure: preset.bettingStructure,
+        format: preset.format,
+        questionsCount: 10,
+      },
+      basis: 'daily-warmup',
+    };
+  }, [lifetimeSessions, biggestLeak, heroGame]);
 
   // Leak Finder And Sandbox Both Deep-Link Into The Training Center. These
   // Query Parameters Previously Had No Consumer, So The Promised Focused Game
   // Opened An Unfiltered Lobby. Resolve Only Real Library Identifiers, Open The
-  // Existing Session Setup For An Exact Match, And Fall Back To A Visible
+  // Dedicated Arena For An Exact Match, And Fall Back To A Visible
   // Library Search When A Historical Recommendation No Longer Exists.
   useEffect(() => {
     if (!router.isReady) return;
-    const rawAutoLaunch = typeof router.query.autoLaunch === 'string' ? router.query.autoLaunch.trim().toLowerCase() : '';
+    const rawAutoLaunchInput = router.query.autoLaunch || router.query.game;
+    const rawAutoLaunch = typeof rawAutoLaunchInput === 'string' ? rawAutoLaunchInput.trim().toLowerCase() : '';
     const rawFocus = typeof router.query.focus === 'string' ? router.query.focus.trim().toLowerCase() : '';
     const rawCategory = typeof router.query.category === 'string' ? router.query.category.trim().toUpperCase() : '';
-    const requestKey = `${rawAutoLaunch}|${rawFocus}|${rawCategory}`;
-    if (!rawAutoLaunch && !rawFocus && !rawCategory) return;
+    const qVariant = typeof router.query.variant === 'string' ? router.query.variant.trim().toLowerCase() : '';
+    const qStruct = typeof router.query.bettingStructure === 'string' ? router.query.bettingStructure.trim().toLowerCase() : '';
+    const rawQFormat = typeof router.query.format === 'string' ? router.query.format.trim().toLowerCase() : '';
+    const qFormat = normalizeLaunchFormat(rawQFormat) || rawQFormat;
+    const qStreet = typeof (router.query.street || router.query.targetStreet) === 'string'
+      ? String(router.query.street || router.query.targetStreet).trim().toLowerCase()
+      : '';
+    const qPos = typeof (router.query.position || router.query.heroPosition) === 'string'
+      ? String(router.query.position || router.query.heroPosition).trim().toUpperCase()
+      : '';
+    const qFrom = typeof router.query.from === 'string' ? router.query.from.trim() : '';
+    const qSource = typeof router.query.source === 'string' ? router.query.source.trim() : '';
+    const qLeak = typeof router.query.leak === 'string' && router.query.leak.trim()
+      ? router.query.leak.trim()
+      : (typeof router.query.leakSlug === 'string' ? router.query.leakSlug.trim() : '');
+    const qReturnTo = sanitizeHubReturnTo(router.query.returnTo);
+    const hasPaContext = Boolean(
+      qLeak
+      || qReturnTo
+      || qFrom === 'leak-finder'
+      || qFrom.startsWith('personal-assistant')
+      || qSource === 'leak-finder'
+      || qSource.startsWith('personal-assistant')
+    );
+    const requestKey = `${rawAutoLaunch}|${rawFocus}|${rawCategory}|${qLeak}|${qFrom}|${qReturnTo || ''}|${qFormat}|${qStreet}|${qPos}`;
+    if (!rawAutoLaunch && !rawFocus && !rawCategory && !hasPaContext) return;
     if (launchQueryHandledRef.current === requestKey) return;
     launchQueryHandledRef.current = requestKey;
+
+    const preservedContext = hasPaContext
+      ? {
+          ...(['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(qVariant) ? { variant: qVariant } : {}),
+          ...(['no_limit', 'pot_limit', 'fixed_limit'].includes(qStruct) ? { bettingStructure: qStruct } : {}),
+          ...(['cash', 'mtt', 'spins', 'hu', '9max'].includes(qFormat) ? { format: qFormat } : {}),
+          ...(['preflop', 'flop', 'turn', 'river'].includes(qStreet) ? { street: qStreet, targetStreet: qStreet } : {}),
+          ...(['UTG', 'UTG+1', 'UTG+2', 'MP', 'MP+1', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'].includes(qPos) ? { position: qPos, heroPosition: qPos, targetPositions: qPos } : {}),
+          ...(qFrom ? { from: qFrom } : {}),
+          ...(qSource ? { source: qSource } : {}),
+          ...(qLeak ? { leak: qLeak } : {}),
+          ...(qReturnTo ? { returnTo: qReturnTo } : {}),
+        }
+      : null;
+    if (preservedContext) {
+      setPaLaunchContext(preservedContext);
+    }
 
     const requestedGame = rawAutoLaunch || rawFocus;
     const aliases = requestedGame
@@ -274,28 +459,51 @@ export default function TrainingPage() {
     if (game && rawAutoLaunch) {
       setActiveCat(game.category || 'ALL');
       setQuery('');
-      setDebouncedQuery('');
-      startDrill(game);
+      const queryOverrides = {
+        replace: true,
+        ...(['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(qVariant) ? { variant: qVariant } : {}),
+        ...(['no_limit', 'pot_limit', 'fixed_limit'].includes(qStruct) ? { bettingStructure: qStruct } : {}),
+        ...(['cash', 'mtt', 'spins', 'hu', '9max'].includes(qFormat) ? { format: qFormat } : {}),
+        ...(['preflop', 'flop', 'turn', 'river'].includes(qStreet) ? { street: qStreet, targetStreet: qStreet, scope: 'street' } : {}),
+        ...(['UTG', 'UTG+1', 'UTG+2', 'MP', 'MP+1', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'].includes(qPos) ? { position: qPos, heroPosition: qPos, targetPositions: qPos } : {}),
+        ...(qFrom ? { from: qFrom } : {}),
+        ...(qSource ? { source: qSource } : {}),
+        ...(qLeak ? { leak: qLeak } : {}),
+        ...(qReturnTo ? { returnTo: qReturnTo } : {}),
+      };
+      playGame(game, queryOverrides);
       return;
     }
     if (game) {
       setActiveCat(game.category || 'ALL');
       setQuery(game.name || game.id);
-      setDebouncedQuery(game.name || game.id);
       return;
     }
     if (CATEGORY_ORDER.includes(rawCategory)) setActiveCat(rawCategory);
     if (requestedGame) {
       const readable = requestedGame.replace(/[-_]+/g, ' ');
       setQuery(readable);
-      setDebouncedQuery(readable);
     }
-  }, [router.isReady, router.query.autoLaunch, router.query.focus, router.query.category, startDrill]);
-
-  const handleSetupClose = useCallback(() => {
-    setSetupGame(null);
-  }, []);
-  useModalHistory(Boolean(setupGame), handleSetupClose);
+  }, [
+    router.isReady,
+    router.query.autoLaunch,
+    router.query.game,
+    router.query.focus,
+    router.query.category,
+    router.query.variant,
+    router.query.bettingStructure,
+    router.query.format,
+    router.query.street,
+    router.query.targetStreet,
+    router.query.position,
+    router.query.heroPosition,
+    router.query.from,
+    router.query.source,
+    router.query.leak,
+    router.query.leakSlug,
+    router.query.returnTo,
+    playGame,
+  ]);
 
   /* LOAD FAILSAFE (mobile phase 0a). The dashboard and progress hooks own
      their own loading flags; a request that never settles used to pin the
@@ -320,9 +528,7 @@ export default function TrainingPage() {
   }, [requireOnline, retryStats, retryProgress]);
 
   const browseTrainingLibrary = useCallback(() => {
-    setActiveCat('ALL');
-    setQuery('');
-    setDebouncedQuery('');
+    setFilters(DEFAULT_LOBBY_FILTERS);
     if (typeof window === 'undefined') return;
     window.requestAnimationFrame(() => {
       const heading = libraryHeadingRef.current;
@@ -336,86 +542,38 @@ export default function TrainingPage() {
   }, []);
 
   const resetBrowseFilters = useCallback(() => {
-    setActiveCat('ALL');
-    setQuery('');
-    setDebouncedQuery('');
+    setFilters(DEFAULT_LOBBY_FILTERS);
   }, []);
 
-  // 2026-07-26 UX FIX: this discarded the prefs the user just picked, so the
-  // arena fell back to its own defaults AND showed a second identical setup
-  // screen (difficulty / timer / mode) before you could play.
-  // roadmap #47 · defensive unlock. The library page is the reported symptom:
-  // it will not scroll. GodModeArena locks body overflow while mounted, and any
-  // path that leaves that lock behind (an unmount whose cleanup did not run, a
-  // stale value restored by the pre-2026-07-26 capture-and-restore version, a
-  // crashed arena) strands this page permanently with no way back short of a
-  // reload. The arena's lock is now reference-counted, but this page is where
-  // the damage shows, so it also refuses to render locked: if no arena is
-  // mounted, no lock may be outstanding.
-  useEffect(() => {
-    if (showArena) return;              // the arena is entitled to hold the lock
+  const jumpToControls = useCallback((focusSearch = false) => {
     if (typeof window === 'undefined') return;
-    if (scrollLockCount() > 0) return;  // a live locker owns it
-    clearBodyScrollLockIfUnheld();
-  }, [showArena]);
+    const target = controlsRef.current || libraryHeadingRef.current;
+    if (target) {
+      target.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+    if (focusSearch) {
+      window.requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }));
+    }
+  }, []);
 
-  const handleSetupStart = useCallback((prefs) => {
-    if (!authUser?.id) {
-      setSetupGame(null);
-      router.push({
-        pathname: '/auth/login',
-        query: { redirect: '/hub/training' },
+  const handleRowStart = useCallback((game) => {
+    if (filters.variant && filters.variant !== 'ALL' && game?.category !== 'PSYCHOLOGY') {
+      const variantMeta = VARIANT_METADATA[filters.variant] || VARIANT_METADATA.nlh;
+      playGame(game, {
+        variant: filters.variant,
+        bettingStructure: variantMeta.defaultStructure,
       });
       return;
     }
-    const sessionConfig = normalizeTrainingSessionConfig(prefs);
-    // GTOW parity #10. The setup modal offers up to 4 tables, and that choice
-    // used to be handed to GodModeArena's wrapper, which rendered N copies of
-    // the arena with IDENTICAL props · same drill, same userId, same sessionId.
-    // Every copy independently fetched questions, emitted its own SESSION_END
-    // and banked its own diamond reward, so a 4-table session paid out four
-    // times for what the player experienced as one. It also stacked four
-    // full-viewport confetti canvases and four global keydown listeners, so a
-    // single "1" keypress answered all four tables at once.
-    //
-    // /hub/training/multi-table is the real implementation: distinct drills per
-    // table, one combined session, one save. Route there instead of mounting
-    // the broken inline copy. The chosen game leads so the player still gets
-    // the drill they clicked.
-    const tableCount = parseInt(sessionConfig.tables, 10);
-    if (Number.isFinite(tableCount) && tableCount > 1 && setupGame?.id) {
-      setSetupGame(null);
-      router.push({
-        pathname: '/hub/training/multi-table',
-        query: {
-          tables: String(tableCount),
-          game: setupGame.id,
-          difficulty: sessionConfig.difficulty,
-          timer: sessionConfig.timer,
-          scope: sessionConfig.scope,
-          ...(sessionConfig.targetStreet ? { targetStreet: sessionConfig.targetStreet } : {}),
-          autoAdvance: '0',
-          handSelection: sessionConfig.handSelection,
-          // GTOW parity #9 / #6: the arena derives its Auto New Hand delay from
-          // `speed` and its pause behaviour from `feedbackRule`. The single-table
-          // branch below forwards both; this branch dropped them, so every
-          // multi-table session ran Normal speed and "On mistakes" no matter what
-          // the player chose one screen earlier.
-          speed: 'normal',
-          feedbackRule: 'every',
-        },
-      });
-      return;
-    }
+    playGame(game);
+  }, [filters.variant, playGame]);
 
-    setArenaConfig(sessionConfig);
-    // Session identity must be stable for the entire run. Rendering Date.now()
-    // directly as a prop regenerated it whenever the hub rerendered, which
-    // could split one player's answers and completion event across identities.
-    setArenaSessionId(`session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-    setSetupGame(null);
-    setShowArena(true);
-  }, [setShowArena, setupGame, router, authUser?.id]);
+  useEffect(() => {
+    if (scrollLockCount() === 0) clearBodyScrollLockIfUnheld();
+  }, []);
 
   return (
     <PageTransition disableInitialAnimation>
@@ -425,94 +583,130 @@ export default function TrainingPage() {
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       />
+      <Head>
+        <link
+          rel="preload"
+          as="image"
+          type="image/avif"
+          imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
+          imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
+        />
+      </Head>
 
       <GlobalStyle />
 
-      {/* BUG FIX (TRAIN-SETUP-MODAL-1): Session Setup modal · shown between
-          tile click and arena mount. Reads training_dashboard_30day_stats
-          and training_dashboard_last_session RPCs for the YOUR PERFORMANCE
-          card. Persists difficulty / timer / mode in localStorage. */}
-      <SessionSetupModal
-        isOpen={Boolean(setupGame)}
-        game={setupGame}
-        userId={authUser?.id || null}
-        onClose={handleSetupClose}
-        onStart={handleSetupStart}
-      />
-
-      {showArena && activeGame && authUser?.id && (
-        <GodModeArena
-          userId={authUser.id}
-          gameId={activeGame.id}
-          gameName={activeGame.name}
-          level={1}
-          initialConfig={arenaConfig}
-          sessionId={arenaSessionId}
-          onComplete={() => {
-            setShowArena(false);
-            setArenaSessionId(null);
-          }}
-          onExit={() => {
-            setShowArena(false);
-            setArenaSessionId(null);
-          }}
-        />
-      )}
-
-      {!showArena && (
         <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
           <a href="#main" className="sp-skip">Skip To Main Content</a>
 
-          {/* Pull down at the top to re-read the dashboard. Off while the
-              session setup sheet is open so a drag inside it cannot fire a
-              reload underneath. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={Boolean(setupGame)}>
-          <main id="main" className="sp-main">
+          {/* Pull down at the top to re-read the dashboard. Off while a filter
+              or preview sheet is open so a drag inside it cannot fire a reload. */}
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || Boolean(previewItem)}>
+          <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
-            <section aria-labelledby="hero-h" className="sp-hero" data-tutorial="hero">
-              <div className="sp-hero-copy">
-                <p className="sp-hero-eyebrow">
-                  <span className="sp-dot" aria-hidden />
-                  {jarvisPick?.estMinutes ? `Training Orb Online · ${jarvisPick.estMinutes} Minute Plan` : 'Training Orb Online'}
-                </p>
-                <h1 id="hero-h" className="sp-hero-title">
-                  {renderHeroHeadline({ authUser, stats, statsError, jarvisPick, statsLoading: statsBusy, recommendationLoading })}
-                </h1>
-                <p className="sp-hero-sub">
-                  {recommendationLoading
-                    ? 'Loading your daily plan…'
-                    : jarvisPick
-                      ? (jarvisPick.reason
-                          ? `Jarvis: ${jarvisPick.reason}`
-                          : `Jarvis picked one drill for you - ${jarvisPick.name}.`)
-                      : 'Browse The Library Below To Start Your First Drill.'}
-                </p>
+            <TrainingLobbyHeader
+              heroGame={heroGame}
+              continueTarget={continueTarget}
+              fiveMinuteLeakFix={fiveMinuteLeakFix}
+              onPlayGame={playGame}
+            />
 
-                {jarvisPick && <DrillCard game={jarvisPick} />}
+            <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
+              <TrainingLobbyControls
+                filters={filters}
+                onUpdateFilters={updateFilters}
+                onResetFilters={browseTrainingLibrary}
+                onOpenFiltersSheet={() => setFiltersSheetOpen(true)}
+                counts={lobbyCounts}
+                favoriteCount={favoriteCount}
+                filteredCount={filters.favoritesOnly && favoritesUnavailable ? null : filtered.length}
+                totalCount={TRAINING_LIBRARY.length}
+                searchInputRef={searchInputRef}
+                controlsRef={controlsRef}
+                headingRef={libraryHeadingRef}
+              />
 
-                <div className="sp-cta-row">
+              <TrainingSortBar
+                filters={filters}
+                filteredCount={filters.favoritesOnly && favoritesUnavailable ? null : filtered.length}
+                totalCount={TRAINING_LIBRARY.length}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                fiveMinuteLeakFix={fiveMinuteLeakFix}
+                onPlayGame={playGame}
+                onSortChange={(sortKey, sortDir) => updateFilters({ sortKey, sortDir })}
+                onToggleFavorites={() => updateFilters({ favoritesOnly: !filters.favoritesOnly })}
+                onOpenFilters={() => setFiltersSheetOpen(true)}
+                onOpenGameWizard={() => setWizardOpen(true)}
+                onJumpToControls={jumpToControls}
+                controlsRef={controlsRef}
+                favoriteCount={favoriteCount}
+              />
+
+              <TrainingFavoritesNotice
+                loading={filters.favoritesOnly && favoritesLoading}
+                error={favoritesError}
+                onRetry={retryFavorites}
+              />
+              {filters.favoritesOnly && favoritesUnavailable ? null : filtered.length > 0 ? (
+                <TrainingLobbyResults
+                  key={JSON.stringify(filters)}
+                  sections={sections}
+                  filters={filters}
+                  viewMode={viewMode}
+                  onUpdateFilters={updateFilters}
+                  onStart={handleRowStart}
+                  favoritesUnavailable={favoritesUnavailable}
+                  onToggleFavorite={toggleFavorite}
+                  onOpenPreview={setPreviewItem}
+                  selectedVariant={filters.variant}
+                />
+              ) : (
+                <div id="training-results" tabIndex={-1} className="sp-arena-empty" role="status">
+                  <p>
+                    {filters.favoritesOnly && favoriteCount === 0
+                      ? 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.'
+                      : 'No Training Games Match Those Filters.'}
+                  </p>
                   <button
-                    className="sp-cta sp-cta-primary"
-                    onClick={() => startDrill(jarvisPick || TRAINING_LIBRARY[0])}
-                    disabled={recommendationLoading || !TRAINING_LIBRARY[0]}
-                    aria-disabled={recommendationLoading || !TRAINING_LIBRARY[0]}
+                    type="button"
+                    className="sp-cta sp-cta-secondary sp-empty-reset sd-button"
+                    onClick={browseTrainingLibrary}
                   >
-                    <Play size={18} aria-hidden /> {jarvisPick ? "Start Today's Drill" : 'Start First Drill'}
-                  </button>
-                  <button className="sp-cta sp-cta-secondary" onClick={browseTrainingLibrary}>
-                    <Shuffle size={18} aria-hidden /> Pick A Different Drill
+                    Reset All Filters
                   </button>
                 </div>
-              </div>
-
-              <GradeCard
-                stats={stats}
-                loading={statsBusy}
-                error={statsError}
-                onRetry={retryStats}
-                signedIn={Boolean(authUser?.id)}
-              />
+              )}
             </section>
+
+            <TrainingFiltersSheet
+              isOpen={filtersSheetOpen}
+              onClose={() => setFiltersSheetOpen(false)}
+              filters={filters}
+              onUpdateFilters={updateFilters}
+              onResetFilters={resetBrowseFilters}
+              matchingCount={filtered.length}
+            />
+
+            <TrainingGameWizardModal
+              isOpen={wizardOpen}
+              onClose={() => setWizardOpen(false)}
+              library={TRAINING_LIBRARY}
+              metaMap={metaMap}
+              getProgress={(gameId) => progressById[gameId] ?? 0}
+              favoriteIds={favoriteIds}
+              onPlayGame={handleRowStart}
+              onConfigureGame={setPreviewItem}
+            />
+
+            <TrainingGamePreviewSheet
+              item={previewItem}
+              isFavorite={favoriteIds.has(previewItem?.game.id)}
+              onClose={() => setPreviewItem(null)}
+              onLaunch={playGame}
+              favoritesUnavailable={favoritesUnavailable}
+              onToggleFavorite={toggleFavorite}
+              defaultVariant={filters.variant}
+            />
 
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">
@@ -531,7 +725,7 @@ export default function TrainingPage() {
                 {biggestLeak.recommendedGame ? (
                   <button
                     className="sp-cta sp-cta-secondary sp-cta-warn"
-                    onClick={() => startDrill(biggestLeak.recommendedGame)}
+                    onClick={() => playGame(biggestLeak.recommendedGame)}
                   >
                     <Wrench size={18} aria-hidden /> Train This Spot
                   </button>
@@ -543,7 +737,7 @@ export default function TrainingPage() {
               </section>
             )}
 
-            <section aria-labelledby="stats-h" data-tutorial="stats">
+            <section className="sd-panel sp-training-section" aria-labelledby="stats-h" data-tutorial="stats">
               <div className="sp-section-head">
                 <h2 id="stats-h" className="sp-section-title">This Week</h2>
                 <a className="sp-section-link" href="/hub/session-history">See History <ArrowRight size={14} aria-hidden /></a>
@@ -599,10 +793,47 @@ export default function TrainingPage() {
               )}
             </section>
 
-            <section aria-labelledby="prog-h" data-tutorial="progress">
+            <section className="sd-panel sp-training-section" aria-labelledby="prog-h" data-tutorial="progress">
               <div className="sp-section-head">
                 <h2 id="prog-h" className="sp-section-title">Progress</h2>
+                <Link className="sp-section-link" href="/hub/training/progress">View Progress <ArrowRight size={14} aria-hidden /></Link>
               </div>
+              {fiveMinuteLeakFix && (
+                <div
+                  className="sp-arena-quickbar"
+                  data-five-minute-leak-fix="true"
+                  data-leak-fix-basis={fiveMinuteLeakFix.basis}
+                >
+                  <div className="sp-arena-quickbar__copy">
+                    <span className="sp-arena-quickbar__tag">
+                      <Zap size={12} aria-hidden="true" />
+                      {fiveMinuteLeakFix.basis === 'active-leak' ? '5-Min Leak Fix' : '5-Min Warmup'}
+                    </span>
+                    <span className="sp-arena-quickbar__text">{fiveMinuteLeakFix.title}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-arena-quickbar__cta sd-button sd-primary"
+                    data-start-five-minute-fix-cta="true"
+                    data-speculative-prefetch="ready"
+                    onMouseEnter={() => {
+                      if (typeof window !== 'undefined') {
+                        window.__spSpeculativePrefetchGameId = fiveMinuteLeakFix.game?.id || 'cash-002';
+                      }
+                    }}
+                    onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
+                  >
+                    10-Hand Fix
+                  </button>
+                </div>
+              )}
+              <GradeCard
+                stats={stats}
+                loading={statsBusy}
+                error={statsError}
+                onRetry={retryStats}
+                signedIn={Boolean(authUser?.id)}
+              />
               <ProgressBlock
                 sessions={lifetimeSessions}
                 positionAccuracy={positionAccuracy}
@@ -613,114 +844,13 @@ export default function TrainingPage() {
               />
             </section>
 
-            <section id="training-library" aria-labelledby="lib-h" data-tutorial="library">
-              <div className="sp-section-head">
-                <h2 ref={libraryHeadingRef} id="lib-h" className="sp-section-title" tabIndex={-1}>Browse The Training Library</h2>
-                <span className="sp-section-link" aria-live="polite">
-                  {filtered.length === TRAINING_LIBRARY.length ? `${TRAINING_LIBRARY.length} games` : `${filtered.length} of ${TRAINING_LIBRARY.length}`}
-                </span>
-              </div>
-
-              <div className="sp-toolbar" data-tutorial="search">
-                <label className="sp-search">
-                  <Search size={16} aria-hidden />
-                  <input
-                    type="search"
-                    aria-label="Search Games"
-                    placeholder="Search Drills, Spots, Formats…"
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="sp-cat-chips" role="group" aria-label="Game Categories" data-tutorial="categories">
-                <CatChip cat="ALL" active={activeCat==='ALL'} onClick={() => setActiveCat('ALL')} count={TRAINING_LIBRARY.length}>
-                  <Grid2x2 size={14} aria-hidden /> All
-                </CatChip>
-                {CATEGORY_ORDER.map(c => {
-                  const meta = CATEGORY_META[c];
-                  const count = TRAINING_LIBRARY.filter(g => g.category === c).length;
-                  return (
-                    <CatChip key={c} cat={c} active={activeCat===c} onClick={() => setActiveCat(c)} count={count}>
-                      <meta.Icon size={14} aria-hidden style={{ color: meta.color }} /> {meta.label}
-                    </CatChip>
-                  );
-                })}
-              </div>
-
-              {filtered.length > 0 ? (
-                <>
-                  <div className="sp-grid" data-tutorial="games">
-                    {visibleGames.map(g => (
-                      <GameCardNew
-                        key={g.id}
-                        game={g}
-                        progress={getGameProgress?.(g.id)?.completionPercent ?? 0}
-                        isRecommended={g.id === jarvisPick?.id}
-                        onStart={() => startDrill(g)}
-                      />
-                    ))}
-                  </div>
-                  {moreGamesPending && (
-                    <div ref={gridSentinelRef} className="sp-grid-sentinel" aria-hidden="true" />
-                  )}
-                </>
-              ) : (
-                <div className="sp-empty" role="status">
-                  <p>No Drills Match - Try A Different Search.</p>
-                  <button
-                    type="button"
-                    className="sp-cta sp-cta-secondary sp-empty-reset"
-                    onClick={resetBrowseFilters}
-                  >
-                    Reset Browse Filters
-                  </button>
-                </div>
-              )}
-            </section>
-
             <HubPageSummary page="training" />
 
           </main>
           </PullToRefresh>
 
         </HubPageShell>
-      )}
     </PageTransition>
-  );
-}
-
-function DrillCard({ game }) {
-  if (!game) return null;
-  // Render tags only for fields the recommendation/library actually provides.
-  const formatTag = [game.format, game.stack].filter(Boolean).join(' · ');
-  return (
-    <div className="sp-drill-card" role="group" aria-label="Today's recommended drill">
-      <div className="sp-drill-cover" aria-hidden>
-        <TrainingGameArt
-          gameId={game.id}
-          loading="eager"
-          sizes="(max-width: 720px) 92vw, 128px"
-          className="sp-drill-cover-img"
-        />
-        <Target size={22} className="sp-drill-cover-icon" />
-      </div>
-      <div className="sp-drill-meta">
-        <h2 className="sp-drill-title">{game.name}</h2>
-        <div className="sp-drill-tags">
-          {formatTag && (
-            <span className="sp-tag"><Layers size={12} aria-hidden /> {formatTag}</span>
-          )}
-          {game.estMinutes != null && (
-            <span className="sp-tag"><Clock size={12} aria-hidden /> ~{game.estMinutes} Min</span>
-          )}
-          {game.handsTarget != null && (
-            <span className="sp-tag"><Zap size={12} aria-hidden /> {game.handsTarget} Hands</span>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -847,52 +977,6 @@ function Stat({ icon: Icon, label, value, unit, trend, sub, loading }) {
   );
 }
 
-/**
- * Real-data hero headline · never fabricates progression.
- * Shape:
- *   1) recommendation loaded + grade data exists → "<delta> correct hands away from <next>."
- *   2) recommendation loaded + no graded data    → "Ready to start training? Run your first drill."
- *   3) loading                                    → "Loading your daily plan…"
- *   4) no recommendation                          → "Browse the library to pick your first drill."
- */
-function renderHeroHeadline({ authUser, stats, statsError, jarvisPick, statsLoading, recommendationLoading }) {
-  const greet = authUser
-    ? `Welcome Back${authUser?.name ? `, ${authUser.name}` : ''}.`
-    : 'GTO Poker Training: Build Better Decisions, One Hand At A Time.';
-  // While the plan loads the heading is the greeting alone; the sub-line
-  // under it already says "Loading your daily plan". A crawler reads the
-  // server HTML, where loading is the only state, and a heading that ends in
-  // a loading message is what it took away (AEO phase 1, 2026-09-17).
-  if (statsLoading || recommendationLoading || (authUser && !stats && !statsError)) {
-    return <>{greet}</>;
-  }
-  if (authUser && (statsError || !stats)) {
-    return <>{greet} Your Training Summary Is Temporarily Unavailable.</>;
-  }
-  const hasGradeData = Number(stats?.rolling_total) > 0;
-  const delta = stats?.delta_correct_to_next;
-  const nextGrade = stats?.next_grade;
-  if (jarvisPick && hasGradeData && delta != null && nextGrade) {
-    const noun = delta === 1 ? 'correct hand' : 'correct hands';
-    return <>{greet} <em>{delta} {noun}</em> Away From Grade {nextGrade}.</>;
-  }
-  if (jarvisPick && !hasGradeData) {
-    return <>{greet} Ready To Start Training?</>;
-  }
-  if (!jarvisPick) {
-    return <>{greet} Browse The Library To Start Your First Drill.</>;
-  }
-  return <>{greet}</>;
-}
-
-function CatChip({ children, active, onClick, count }) {
-  return (
-    <button className="sp-cat-chip" aria-pressed={active} onClick={onClick}>
-      {children} <span className="sp-cat-count">{count}</span>
-    </button>
-  );
-}
-
 function Sparkline({ data }) {
   if (!data?.length) return null;
   return (
@@ -904,9 +988,20 @@ function Sparkline({ data }) {
   );
 }
 
-function GameCardNew({ game, progress, isRecommended, onStart }) {
+function GameCardNew({ game, isFirstCard = false, variantOverride = null, progress, isRecommended, onStart }) {
+  void isFirstCard;
   const meta = CATEGORY_META[game.category] || CATEGORY_META.MTT;
   const Icon = meta.Icon;
+  const preset = resolvePresetForGame(
+    game,
+    variantOverride
+      ? {
+          variant: variantOverride,
+          bettingStructure: variantOverride === 'nlh' ? 'no_limit' : 'pot_limit',
+        }
+      : {}
+  );
+  const choiceSummary = `${preset.variant.toUpperCase()} · ${preset.format === 'mtt' ? 'MTT' : preset.format === 'spins' ? 'Spins' : preset.format === 'hu' ? 'Heads-Up' : 'Cash'} · ${preset.tableSize} · ${preset.stackDepthBb} BB`;
   const tag  = isRecommended ? 'recommended'
               : progress >= 100 ? 'mastered'
               : progress === 0  ? 'new'
@@ -915,9 +1010,10 @@ function GameCardNew({ game, progress, isRecommended, onStart }) {
     <button
       className="sp-card"
       data-category={game.category.toLowerCase()}
+      data-training-game-card={game.id}
       style={{ '--cat-color': meta.color, '--cover-glow': meta.glow }}
       onClick={onStart}
-      aria-label={`${game.name}, ${meta.label}, ${game.estMinutes || 10} minutes, ${progress}% complete`}
+      aria-label={`Play ${game.name}, ${choiceSummary}, ${meta.label}, ${game.estMinutes || 10} minutes, ${progress}% complete`}
     >
       <div className="sp-card-cover">
         <TrainingGameArt
@@ -947,13 +1043,9 @@ function GameCardNew({ game, progress, isRecommended, onStart }) {
           {game.locked           && <span className="sp-badge sp-badge-locked"><Lock size={11} aria-hidden /> Locked</span>}
           <span className="sp-cat-pill" aria-hidden><Icon size={12} /></span>
         </div>
-        <div className="sp-card-art-code" aria-hidden="true">
-          <span>{game.id.toUpperCase()}</span>
-          <span>Training Module</span>
-        </div>
       </div>
       <div className="sp-card-body">
-        <div className="sp-card-cat"><span className="sp-swatch" /> {meta.label}</div>
+        <div className="sp-card-cat" data-game-preset-summary="true"><span className="sp-swatch" /> {meta.label} · {choiceSummary} · Single-Decision Drill</div>
         <h3 className="sp-card-title">{game.name}</h3>
         <p className="sp-card-focus">{game.focus}</p>
         <div className="sp-card-meta">
@@ -966,20 +1058,9 @@ function GameCardNew({ game, progress, isRecommended, onStart }) {
             <div className="sp-progress-fill" style={{ width: `${progress}%` }} />
           </div>
         </div>
-        <div className="sp-card-launch"><span>Enter Training Arena</span><ArrowRight size={14} aria-hidden /></div>
+        <div className="sp-card-launch sd-button sd-primary"><span>Play</span><ArrowRight size={14} aria-hidden /></div>
       </div>
     </button>
-  );
-}
-
-function ArenaSkeleton() {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--sp-ink-2, #94a3b8)' }}>
-      <div style={{ textAlign: 'center' }}>
-        <div className="sp-spin" />
-        <div style={{ marginTop: 12 }}>Loading Arena…</div>
-      </div>
-    </div>
   );
 }
 
@@ -1089,7 +1170,7 @@ function ProgressBlock({ sessions, positionAccuracy, loading, signedIn, error, o
           <li key={r.id || i} className="sp-plist-row">
             <span className="sp-plist-date">{r.created_at ? new Date(r.created_at).toLocaleDateString() : '-'}</span>
             <span className="sp-plist-game">{r.game_name || r.game_id || 'Training'}</span>
-            <span className="sp-plist-score sp-num" style={{ color: score === null ? 'var(--sp-fg-faint)' : score >= 50 ? 'var(--sp-good)' : score >= 0 ? 'var(--sp-warn)' : 'var(--sp-bad)' }}>
+            <span className="sp-plist-score sp-num" style={{ color: score === null ? 'var(--sp-fg-faint)' : score >= 50 ? 'var(--sp-good)' : score >= 0 ? '#86daff' : 'var(--sp-bad)' }}>
               {fmtScore(score)}
             </span>
             <span className="sp-plist-acc sp-num">{r.accuracy != null ? `${Math.round(r.accuracy)}%` : '-'}</span>
@@ -1349,7 +1430,7 @@ function GlobalStyle() {
     <style jsx global>{`
       .sp-skip { position: absolute; left: -9999px; }
       .sp-skip:focus { left: 16px; top: 16px; padding: 10px 14px; background: var(--sp-primary); color: var(--sp-primary-ink); border-radius: var(--sp-r-md); z-index: 1000; }
-      .sp-num { font-family: var(--font-orbitron), 'Orbitron', ui-monospace, monospace; font-feature-settings: 'tnum'; letter-spacing: 0.5px; }
+      .sp-num { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-feature-settings: 'tnum'; letter-spacing: 0.5px; }
       /* 2026-07-26 · VERIFIED ON SCREEN. Orbitron's zero is a squared glyph with
          a diagonal slash. At the 22px stat size it reads as a missing-glyph box,
          so a dashboard of zeroes looked like four broken tiles -- this was the
@@ -1372,7 +1453,7 @@ function GlobalStyle() {
         max-width: 1280px; margin: 0 auto; padding: 24px 20px 120px;
         background:
           radial-gradient(60% 60% at 80% -10%, rgba(0,212,255,0.10), transparent 60%),
-          radial-gradient(50% 50% at 0% 30%, rgba(192,132,252,0.08), transparent 60%);
+          radial-gradient(50% 50% at 0% 30%, rgba(134,218,255,0.08), transparent 60%);
       }
       @media (max-width: 768px) { .sp-main { padding: 16px 16px 110px; } }
       .sp-main > section + section { margin-top: 32px; }
@@ -1414,12 +1495,12 @@ function GlobalStyle() {
       .sp-cta-primary:hover { transform: translateY(-1px); }
       .sp-cta-secondary { background: rgba(255,255,255,0.04); color: var(--sp-ink-0); border: 1px solid var(--sp-line-2); }
       .sp-cta-secondary:hover { background: rgba(255,255,255,0.08); }
-      .sp-cta-warn { border-color: rgba(245,158,11,0.4); color: var(--sp-warn); }
+      .sp-cta-warn { border-color: rgba(86, 216, 255,0.4); color: var(--sp-warn); }
       .sp-cta:focus-visible { outline: 2px solid var(--sp-primary); outline-offset: 2px; }
 
       .sp-grade-card { background: rgba(255,255,255,0.03); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 18px; }
       .sp-grade-row { display: flex; align-items: center; gap: 18px; }
-      .sp-grade-letter { font-family: var(--font-orbitron), 'Orbitron', ui-monospace, monospace; font-weight: 800; font-size: 56px; line-height: 1; color: var(--sp-good); width: 72px; text-align: center; }
+      .sp-grade-letter { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-weight: 800; font-size: 56px; line-height: 1; color: var(--sp-good); width: 72px; text-align: center; }
       .sp-grade-text { flex: 1; min-width: 0; }
       .sp-grade-label { font-size: 12px; color: var(--sp-ink-2); margin: 0 0 2px; }
       .sp-grade-value { font-size: 14px; color: var(--sp-ink-1); margin: 0 0 10px; }
@@ -1433,14 +1514,14 @@ function GlobalStyle() {
       .sp-skel-block { height: 6px; background: linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 100%); background-size: 200% 100%; animation: sp-shimmer 1.4s ease-in-out infinite; border-radius: 999px; }
       @keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-      .sp-leak { border-radius: var(--sp-r-lg); border: 1px solid rgba(245,158,11,0.30); background: linear-gradient(180deg, rgba(245,158,11,0.06), rgba(245,158,11,0.02)); padding: 18px 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
+      .sp-leak { border-radius: var(--sp-r-lg); border: 1px solid rgba(86, 216, 255,0.30); background: linear-gradient(180deg, rgba(86, 216, 255,0.06), rgba(86, 216, 255,0.02)); padding: 18px 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
       @media (max-width: 768px) { .sp-leak { grid-template-columns: 1fr; } }
-      .sp-leak-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--sp-warn); padding: 4px 10px; border-radius: 9999px; background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.25); }
+      .sp-leak-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #86daff; padding: 4px 10px; border-radius: 9999px; background: rgba(86, 216, 255,0.10); border: 1px solid rgba(86, 216, 255,0.25); }
       .sp-leak-title { font-size: 17px; font-weight: 600; margin: 8px 0 6px; letter-spacing: -0.2px; color: var(--sp-ink-0); }
       .sp-leak-body { font-size: 14px; color: var(--sp-ink-1); margin: 0; line-height: 1.5; }
-      .sp-leak-body b { color: var(--sp-warn); font-weight: 500; }
+      .sp-leak-body b { color: #86daff; font-weight: 500; }
       .sp-spark { display: flex; align-items: flex-end; gap: 3px; height: 32px; margin-top: 8px; }
-      .sp-spark span { display: block; width: 10px; border-radius: 2px; background: rgba(245,158,11,0.4); }
+      .sp-spark span { display: block; width: 10px; border-radius: 2px; background: rgba(86, 216, 255,0.4); }
       .sp-spark span.sp-spark-miss { background: var(--sp-bad); }
 
       .sp-progress { background: rgba(255,255,255,0.03); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: 16px; }
@@ -1479,9 +1560,9 @@ function GlobalStyle() {
 
       .sp-data-unavailable {
         display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 16px;
-        border: 1px solid rgba(245,158,11,0.34); border-radius: var(--sp-r-md);
-        background: linear-gradient(180deg, rgba(245,158,11,0.08), rgba(245,158,11,0.025));
-        color: var(--sp-warn);
+        border: 1px solid rgba(86, 216, 255,0.34); border-radius: var(--sp-r-md);
+        background: linear-gradient(180deg, rgba(86, 216, 255,0.08), rgba(86, 216, 255,0.025));
+        color: #86daff;
       }
       .sp-data-unavailable-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
       .sp-data-unavailable-copy strong { color: var(--sp-ink-0); font-size: 13px; }
@@ -1521,7 +1602,6 @@ function GlobalStyle() {
       .sp-cat-chip[aria-pressed="true"] .sp-cat-count { color: rgba(0,26,34,0.55); }
 
       .sp-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-      .sp-grid-sentinel { height: 1px; }
       @media (max-width: 600px) { .sp-grid { grid-template-columns: 1fr; } }
 
       .sp-card { position: relative; background: rgba(255,255,255,0.03); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); overflow: hidden; transition: transform .15s, border-color .15s, background .15s; text-align: left; width: 100%; cursor: pointer; padding: 0; color: inherit; }
@@ -1554,20 +1634,20 @@ function GlobalStyle() {
       .sp-spin { width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--sp-primary); border-radius: 50%; animation: sp-spin 1s linear infinite; margin: 0 auto; }
       @keyframes sp-spin { to { transform: rotate(360deg); } }
 
-      /* 2026-08-26 · Smarter.Poker Training Orb visual system.
-         Every frame is a complete rectangle. There are deliberately no
-         clip-path corners, corner caps, screw boxes, or ornamental pseudo
-         elements: depth comes from full-width metallic highlights and shadows. */
+      /* 2026-08-26 · Smarter.Poker Training Orb + MTT Lobby visual system.
+         Obsidian-navy canvas (#040d18), top-lit steel frames (1px solid #688299
+         with #aec0d0 top rim and 7px radius), #091727 -> #030b14 frames,
+         #13253a -> #060e18 rows, and royal-blue primary CTAs. */
       .sp-main {
         max-width: 1360px;
         padding: 20px 28px 128px;
         color: #eef9ff;
         background:
-          linear-gradient(rgba(3, 10, 19, .82), rgba(3, 10, 19, .94)),
+          linear-gradient(180deg, rgba(4, 13, 24, .92), rgba(4, 13, 24, .98)),
           url('/circuit-brain-bg.webp') center top / cover fixed,
-          #030811;
-        border-left: 1px solid rgba(103, 220, 255, .24);
-        border-right: 1px solid rgba(103, 220, 255, .24);
+          #040d18;
+        border-left: 1px solid #688299;
+        border-right: 1px solid #688299;
         box-shadow: 0 0 48px rgba(0, 168, 255, .08) inset;
       }
       .sp-main, .sp-main button, .sp-main input { font-family: var(--font-rajdhani), 'Rajdhani', sans-serif; }
@@ -1579,14 +1659,14 @@ function GlobalStyle() {
         align-items: center;
         margin-bottom: 14px;
         padding: 0 20px;
-        border: 1px solid rgba(126, 220, 255, .32);
-        border-radius: 0;
-        background:
-          linear-gradient(180deg, rgba(213, 246, 255, .14) 0, rgba(35, 72, 91, .10) 11%, rgba(3, 11, 19, .92) 46%, rgba(9, 24, 37, .94) 100%);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(29,189,255,.22), 0 10px 28px rgba(0,0,0,.28);
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        border-radius: 7px;
+        background: linear-gradient(180deg, #13253a 0%, #091727 42%, #060e18 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 10px 24px rgba(0,0,0,.35);
       }
       .sp-section-title {
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 19px;
         font-weight: 600;
         letter-spacing: .02em;
@@ -1604,28 +1684,28 @@ function GlobalStyle() {
         align-items: end;
         overflow: hidden;
         padding: 54px 50px 44px;
-        border: 1px solid rgba(145, 229, 255, .62);
-        border-radius: 0;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        border-radius: 7px;
         background:
-          linear-gradient(90deg, rgba(0,5,13,.98) 0%, rgba(0,7,18,.92) 31%, rgba(0,8,23,.28) 58%, rgba(0,7,18,.10) 100%),
-          linear-gradient(0deg, rgba(0,7,16,.78), transparent 42%),
+          linear-gradient(90deg, rgba(4,13,24,.98) 0%, rgba(9,23,39,.92) 31%, rgba(4,13,24,.28) 58%, rgba(3,11,20,.10) 100%),
+          linear-gradient(0deg, rgba(3,11,20,.82), transparent 42%),
           image-set(
             url('/images/training/training-orb-hero.avif') type('image/avif'),
             url('/images/training/training-orb-hero.webp') type('image/webp'),
             url('/images/training/training-orb-hero.png') type('image/png')
           ) 62% center / cover no-repeat;
         box-shadow:
-          inset 0 1px 0 rgba(255,255,255,.48),
-          inset 0 -2px 0 rgba(27,183,255,.65),
-          0 18px 50px rgba(0,0,0,.52),
-          0 0 34px rgba(0,146,255,.16);
+          inset 0 1px 0 rgba(255,255,255,.35),
+          inset 0 -2px 0 rgba(83,189,255,.45),
+          0 18px 50px rgba(0,0,0,.55);
       }
       .sp-hero-copy { position: relative; z-index: 2; max-width: 620px; align-self: center; }
       .sp-hero-eyebrow {
         width: fit-content;
         margin-bottom: 22px;
         color: #bcecff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .18em;
@@ -1635,7 +1715,7 @@ function GlobalStyle() {
       .sp-hero-title {
         max-width: 720px;
         margin-bottom: 16px;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: clamp(35px, 4.5vw, 66px);
         font-weight: 500;
         line-height: 1.08;
@@ -1654,46 +1734,81 @@ function GlobalStyle() {
       .sp-hero-sub { max-width: 56ch; color: #d6e8f3; font-size: 18px; line-height: 1.48; text-shadow: 0 2px 4px #000; }
       .sp-drill-card {
         max-width: 570px;
-        border-radius: 0;
-        border-color: rgba(114, 216, 255, .36);
-        background: linear-gradient(180deg, rgba(21,51,70,.72), rgba(3,13,23,.88));
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 12px 24px rgba(0,0,0,.28);
+        border-radius: 7px;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        background: linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 12px 24px rgba(0,0,0,.35);
       }
-      .sp-drill-cover { border-radius: 0; border-color: rgba(121,222,255,.38); }
+      .sp-drill-cover { border-radius: 7px; border-color: #688299; }
       .sp-drill-title { color: #fff; font-size: 17px; font-weight: 700; }
-      .sp-tag { border-radius: 0; color: #cfe7f4; background: rgba(3,14,24,.72); border-color: rgba(100,203,245,.22); }
-      .sp-cta { border-radius: 0; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .025em; }
+      .sp-tag { border-radius: 7px; color: #cfe7f4; background: #091727; border-color: #688299; }
+      .sp-preset-bar {
+        max-width: 570px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        border-radius: 7px;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        background: linear-gradient(180deg, #13253a 0%, #091727 65%, #060e18 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 20px rgba(0,0,0,.35);
+      }
+      .sp-preset-bar-label {
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .12em;
+        color: #83deff;
+        text-transform: uppercase;
+      }
+      .sp-preset-bar-value {
+        font-size: 14px;
+        font-weight: 700;
+        color: #f4fbff;
+      }
+      .sp-preset-bar-rules {
+        font-size: 12px;
+        color: #b7cede;
+      }
+      .sp-cta { border-radius: 7px; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-size: 12px; font-weight: 700; letter-spacing: .025em; }
       .sp-cta-primary {
-        color: #021018;
-        border: 1px solid #b9f4ff;
-        background: linear-gradient(180deg, #dcfbff 0%, #6ce7ff 11%, #0fb8e7 58%, #08729b 100%);
-        box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 #03445f, 0 0 22px rgba(0,195,255,.32), 0 8px 18px rgba(0,0,0,.35);
-        text-shadow: 0 1px 0 rgba(255,255,255,.55);
+        color: #f4fbff;
+        border: 1px solid #56d8ff;
+        border-top-color: #b3eaff;
+        background: linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 #001c45, 0 0 18px rgba(8,124,250,.38), 0 8px 18px rgba(0,0,0,.4);
+        text-shadow: 0 1px 2px rgba(0,0,0,.65);
       }
       .sp-cta-secondary {
         color: #e9f8ff;
-        border-color: rgba(174, 231, 255, .48);
-        background: linear-gradient(180deg, rgba(216,246,255,.22) 0%, rgba(31,63,82,.38) 16%, rgba(4,15,25,.92) 74%, rgba(15,40,56,.92) 100%);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -1px 0 rgba(75,193,239,.26), 0 7px 16px rgba(0,0,0,.34);
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        background: linear-gradient(180deg, #13253a 0%, #091727 52%, #060e18 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 7px 16px rgba(0,0,0,.34);
       }
 
       .sp-grade-card {
         position: relative;
         z-index: 2;
-        border-radius: 0;
-        border-color: rgba(134, 225, 255, .5);
-        background: linear-gradient(180deg, rgba(202,242,255,.16), rgba(7,20,31,.93) 16%, rgba(2,10,18,.96));
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,173,242,.4), 0 18px 42px rgba(0,0,0,.5);
+        border-radius: 7px;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        background: linear-gradient(180deg, #091727 0%, #030b14 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 18px 42px rgba(0,0,0,.5);
         backdrop-filter: blur(12px);
       }
       .sp-grade-letter { color: #92ebff; text-shadow: 0 0 20px rgba(0,204,255,.55); }
       .sp-grade-label, .sp-grade-value { color: #d9edf7; }
 
       .sp-leak, .sp-progress, .sp-stat, .sp-search input, .sp-empty {
-        border-radius: 0;
-        background: linear-gradient(180deg, rgba(183,232,255,.09), rgba(5,17,28,.94) 18%, rgba(2,10,18,.97));
-        border-color: rgba(112,207,245,.28);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(26,153,210,.22), 0 12px 24px rgba(0,0,0,.24);
+        border-radius: 7px;
+        background: linear-gradient(180deg, #091727 0%, #030b14 100%);
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 12px 24px rgba(0,0,0,.28);
       }
       .sp-stat { min-height: 118px; padding: 20px; }
       .sp-stat-label { color: #9ec6da; font-weight: 700; letter-spacing: .08em; }
@@ -1708,17 +1823,20 @@ function GlobalStyle() {
         /* 44px, the global touch floor. This later theme block was 42 and
            won the cascade over both earlier 44s. */
         min-height: 44px;
-        border-radius: 0;
+        border-radius: 7px;
         color: #c7e0ec;
-        background: linear-gradient(180deg, rgba(201,241,255,.11), rgba(5,16,27,.92));
-        border-color: rgba(106,201,241,.26);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+        background: linear-gradient(180deg, #13253a 0%, #060e18 100%);
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
       }
       .sp-cat-chip[aria-pressed="true"] {
-        color: #00141d;
-        background: linear-gradient(180deg, #d8faff, #35d3f8 48%, #087aa4);
-        border-color: #bdf5ff;
-        box-shadow: inset 0 1px 0 #fff, 0 0 18px rgba(0,196,255,.26);
+        color: #f4fbff;
+        background: linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%);
+        border-color: #56d8ff;
+        border-top-color: #b3eaff;
+        border-bottom: 3px solid #83deff;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 18px rgba(8,124,250,.32);
       }
 
       .sp-grid { gap: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1728,32 +1846,26 @@ function GlobalStyle() {
         flex-direction: column;
         overflow: hidden;
         padding: 0;
-        border-radius: 0;
-        border: 1px solid rgba(168, 226, 250, .55);
+        border-radius: 7px;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
         color: #eef9ff;
-        background:
-          linear-gradient(90deg, transparent 0, rgba(91,210,255,.16) 18%, transparent 52%) top / 100% 2px no-repeat,
-          linear-gradient(180deg, #254253 0, #0b2130 2.5%, #071621 54%, #020a11 100%);
+        background: linear-gradient(180deg, #13253a 0%, #091727 42%, #030b14 100%);
         box-shadow:
-          inset 0 1px 0 rgba(255,255,255,.72),
-          inset 1px 0 0 rgba(114,215,255,.18),
-          inset -1px 0 0 rgba(114,215,255,.12),
-          inset 0 -2px 0 rgba(30,172,230,.38),
-          0 20px 38px rgba(0,0,0,.54),
-          0 0 28px rgba(0,142,220,.1);
+          inset 0 1px 0 rgba(255,255,255,.32),
+          0 20px 38px rgba(0,0,0,.54);
       }
       body.world-training .sp-main .sp-card[data-category]:hover {
         transform: translateY(-5px);
-        border-color: rgba(195, 242, 255, .9);
-        background:
-          linear-gradient(90deg, transparent 0, rgba(125,225,255,.34) 32%, transparent 68%) top / 100% 2px no-repeat,
-          linear-gradient(180deg, #315367 0, #0d283a 2.5%, #081824 54%, #020a11 100%);
-        box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(30,192,255,.64), 0 26px 48px rgba(0,0,0,.58), 0 0 38px rgba(0,184,255,.22);
+        border-color: #56d8ff;
+        border-top-color: #b3eaff;
+        background: linear-gradient(180deg, #18314d 0%, #0c1f35 42%, #040d18 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 26px 48px rgba(0,0,0,.58), 0 0 28px rgba(8,124,250,.22);
       }
-      .sp-card[data-category="mtt"] { --sector-accent: #fb923c; }
+      .sp-card[data-category="mtt"] { --sector-accent: #86daff; }
       .sp-card[data-category="cash"] { --sector-accent: #4ade80; }
-      .sp-card[data-category="spins"] { --sector-accent: #facc15; }
-      .sp-card[data-category="psychology"] { --sector-accent: #c084fc; }
+      .sp-card[data-category="spins"] { --sector-accent: #86daff; }
+      .sp-card[data-category="psychology"] { --sector-accent: #86daff; }
       .sp-card[data-category="advanced"] { --sector-accent: #60a5fa; }
       .sp-card-cover {
         aspect-ratio: 16 / 10;
@@ -1807,7 +1919,7 @@ function GlobalStyle() {
         justify-content: space-between;
         gap: 10px;
         color: #d9f7ff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .13em;
@@ -1825,9 +1937,9 @@ function GlobalStyle() {
           linear-gradient(180deg, rgba(27,61,80,.64), rgba(4,15,24,.98) 22%, #020910 100%);
         box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
       }
-      .sp-card-cat { color: #8bdfff; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-weight: 700; letter-spacing: .12em; }
+      .sp-card-cat { color: #8bdfff; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-weight: 700; letter-spacing: .12em; }
       .sp-swatch { border-radius: 0; box-shadow: 0 0 10px var(--sector-accent, #32d6ff); }
-      .sp-card-title { color: #fff; font-family: var(--font-orbitron), 'Orbitron', sans-serif; font-size: 18px; line-height: 1.3; font-weight: 600; text-shadow: 0 2px 1px #000, 0 0 14px rgba(70,205,255,.12); }
+      .sp-card-title { color: #fff; font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-size: 18px; line-height: 1.3; font-weight: 600; text-shadow: 0 2px 1px #000, 0 0 14px rgba(70,205,255,.12); }
       .sp-card-focus {
         display: -webkit-box;
         min-height: 40px;
@@ -1847,7 +1959,7 @@ function GlobalStyle() {
         gap: 10px;
         margin-bottom: 6px;
         color: #93b8ca;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .09em;
@@ -1862,19 +1974,20 @@ function GlobalStyle() {
         padding-top: 12px;
         border-top: 1px solid rgba(99,196,235,.2);
         color: #d7f5ff;
-        font-family: var(--font-orbitron), 'Orbitron', sans-serif;
+        font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: .08em;
       }
 
       [role="dialog"] .sp-card-lg {
-        border-radius: 0;
-        border: 1px solid rgba(143,225,255,.52);
-        background: linear-gradient(180deg, #173142 0, #07141f 4%, #020912 100%);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.48), inset 0 -1px 0 rgba(28,181,240,.38), 0 24px 80px rgba(0,0,0,.72), 0 0 34px rgba(0,180,255,.15);
+        border-radius: 7px;
+        border: 1px solid #688299;
+        border-top-color: #aec0d0;
+        background: linear-gradient(180deg, #091727 0%, #030b14 100%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 24px 80px rgba(0,0,0,.75);
       }
-      [role="dialog"] .sp-card { min-height: 0; border-radius: 0; }
+      [role="dialog"] .sp-card { min-height: 0; border-radius: 7px; }
       [role="dialog"] :is(h2, legend, div, span, button) { text-transform: capitalize; }
 
       @media (max-width: 900px) {
@@ -1892,13 +2005,12 @@ function GlobalStyle() {
         .sp-section-title { font-size: 15px; }
       }
 
-      /* Binding frame rule: no clipped, chamfered, rounded, or inset-box
-         corners anywhere in the Training Hub surface. */
+      /* MTT Lobby frame rule: 7px rounded steel frames without clip-path corners. */
       .sp-main :is(.sp-hero, .sp-section-head, .sp-drill-card, .sp-drill-cover,
         .sp-grade-card, .sp-leak, .sp-progress, .sp-stat, .sp-search input,
-        .sp-cat-chip, .sp-card, .sp-card-cover, .sp-badge, .sp-cat-pill,
-        .sp-empty, .sp-cta, .sp-tag) {
-        border-radius: 0 !important;
+        .sp-cat-chip, .sp-card, .sp-badge, .sp-cat-pill,
+        .sp-empty, .sp-cta, .sp-tag, .sp-preset-bar) {
+        border-radius: 7px !important;
         clip-path: none !important;
       }
       .sp-main .sp-card::before, .sp-main .sp-card::after,
@@ -2107,6 +2219,23 @@ function GlobalStyle() {
         .sp-section-head { padding-inline: 10px; }
         .sp-stat { min-height: 96px; padding: 11px; }
         .sp-card-body { min-height: 170px; padding: 13px; }
+      }
+
+      .sp-main .sp-hero {
+        min-height: 200px;
+        border: 5px solid transparent;
+        border-image: url("/images/smarterdesign/chrome-readout.webp") 21 / 8px stretch;
+        grid-template-columns: 1fr;
+        padding: clamp(20px, 4vw, 48px);
+      }
+      .sp-main .sp-hero-title { font-size: clamp(28px, 5vw, 48px); }
+      .sp-main .sp-hero-sub { color: var(--sd-silver); text-shadow: 0 1px 3px #040d18; }
+      .sp-training-section { margin-block: 14px; }
+      .sp-training-section .sp-section-head {
+        border: 0;
+        border-bottom: 1px solid var(--sd-line);
+        box-shadow: none;
+        background: transparent;
       }
 
       @media (prefers-reduced-motion: reduce) {

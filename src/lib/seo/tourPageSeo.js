@@ -24,6 +24,7 @@ import { firstThatFits, BRAND_SUFFIX as SUFFIX } from './titleFit.js';
 // The stop date reader the tour page already uses. It has no imports of its
 // own, so plain node can load it through this module the same as webpack can.
 import { parseStopDates } from '../../utils/tourGeoUtils.js';
+import { DEFAULT_EVENT_IMAGE, deriveEventEndDate } from './eventSchemaHelpers.mjs';
 
 export const TOUR_TYPE_LABELS = {
   major: 'Major Tour',
@@ -85,7 +86,7 @@ export function tourCanonical(code) {
  * no Event, and a guessed one is worse still: that rule was set when the
  * series pages got their schema and it holds here.
  */
-export function tourStopSchema(stops) {
+export function tourStopSchema(stops, { tourName = 'Smarter.Poker', tourUrl = 'https://smarter.poker/hub/poker-tours' } = {}) {
   if (!Array.isArray(stops)) return [];
   const iso = (value) => (value instanceof Date && !Number.isNaN(value.getTime())
     ? value.toISOString().slice(0, 10)
@@ -103,17 +104,32 @@ export function tourStopSchema(stops) {
     }
     const start = iso(range?.start);
     if (!start) continue;
-    const end = iso(range?.end);
+    const end = deriveEventEndDate(start, iso(range?.end));
     const [city, region] = place.split(',').map((part) => part.trim());
+    const venueName = String(stop?.venue || '').trim() || place;
     out.push({
       '@type': 'EventSeries',
       name,
+      description: `${name} Poker Tour Stop Hosted At ${venueName} (${place}). View Dates And Series Details On Smarter.Poker.`,
+      url: tourUrl,
+      image: DEFAULT_EVENT_IMAGE,
       startDate: start,
-      ...(end && end >= start ? { endDate: end } : {}),
+      ...(end ? { endDate: end } : {}),
+      eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      organizer: {
+        '@type': 'Organization',
+        name: tourName || 'Smarter.Poker',
+        url: tourUrl,
+      },
+      performer: {
+        '@type': 'Organization',
+        name: tourName || venueName || 'Smarter.Poker',
+        url: tourUrl,
+      },
       location: {
         '@type': 'Place',
-        name: String(stop?.venue || '').trim() || place,
+        name: venueName,
         address: {
           '@type': 'PostalAddress',
           ...(city ? { addressLocality: city } : {}),
@@ -162,7 +178,7 @@ export function tourSchema({ code, name, type, website, stops }) {
     ['Poker Tours', '/hub/poker-tours'],
     [label, path],
   ];
-  const stopNodes = tourStopSchema(stops);
+  const stopNodes = tourStopSchema(stops, { tourName: label, tourUrl: `${site}${path}` });
   const nodes = [
     {
       '@type': 'CollectionPage',
@@ -184,7 +200,9 @@ export function tourSchema({ code, name, type, website, stops }) {
       '@id': `${site}${path}#tour`,
       name: label,
       alternateName: safeCode,
+      description: tourDescription({ code, name, type }),
       sport: 'Poker',
+      image: `${site}/images/og-default.png`,
       ...(website ? { url: website } : {}),
     },
     {

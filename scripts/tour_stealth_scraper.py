@@ -518,9 +518,10 @@ def _yearless_span(match, year: int):
 
 
 PDF_TEXT_MAX_BYTES = 8 * 1024 * 1024
+WYNN_PDF_MAX_BYTES = 32 * 1024 * 1024
 
 
-def schedule_pdf_text(url: str) -> str:
+def schedule_pdf_text(url: str, asset_host: str = "assets.contentstack.io") -> str:
     """Text of a source-linked schedule PDF on the venue's own asset host.
 
     Returns '' (and the caller fails closed) when the link is not an https PDF
@@ -530,7 +531,7 @@ def schedule_pdf_text(url: str) -> str:
         parsed = urllib.parse.urlsplit(url)
     except ValueError:
         return ""
-    if (parsed.scheme != "https" or parsed.hostname != "assets.contentstack.io"
+    if (parsed.scheme != "https" or parsed.hostname != asset_host
             or not parsed.path.lower().endswith(".pdf")):
         return ""
     exe = shutil.which("pdftotext") or next(
@@ -540,13 +541,17 @@ def schedule_pdf_text(url: str) -> str:
         log("    [PDF] pdftotext is unavailable; the schedule year cannot be certified")
         return ""
     try:
+        limit = WYNN_PDF_MAX_BYTES if asset_host == 'cdn.wynnresorts.com' else PDF_TEXT_MAX_BYTES
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as response:
-            data = response.read(PDF_TEXT_MAX_BYTES + 1)
+            data = response.read(limit + 1)
     except Exception as e:
         log(f"    [PDF] download failed: {str(e)[:100]}")
         return ""
-    if len(data) > PDF_TEXT_MAX_BYTES or not data.startswith(b"%PDF"):
+    if len(data) > limit:
+        log(f"    [PDF] schedule exceeds {limit} bytes on {asset_host}")
+        return ""
+    if not data.startswith(b"%PDF"):
         return ""
     with tempfile.NamedTemporaryFile(suffix=".pdf") as handle:
         handle.write(data)
@@ -559,17 +564,222 @@ def schedule_pdf_text(url: str) -> str:
     return result.stdout.decode("utf-8", "ignore") if result.returncode == 0 else ""
 
 
+WYNN_POKER_PAGE = 'https://www.wynnlasvegas.com/casino/poker'
+WYNN_CHAMPIONSHIPS = {
+    'WPT': 'WPT World Championship',
+    'WPTPRIME': 'WPT Prime Championship',
+    'CLUBWPTG': 'Super Gold Million Mystery Bounty',
+}
+
+
+def wynn_championship_schedule(code, page, today):
+    """Read the host venue's linked WPT schedule, from first flight through final table."""
+    links = set(re.findall(
+        r'href=["\'](https://cdn\.wynnresorts\.com/[^"\'?#]+/Poker/WPT/WPT_World_Championship_Schedule\.pdf)["\']',
+        page, re.I))
+    if len(links) != 1 or code not in WYNN_CHAMPIONSHIPS:
+        return [], '', ''
+    url = links.pop()
+    schedule = schedule_pdf_text(url, 'cdn.wynnresorts.com')
+    header = re.search(r'^\s*([A-Z]+) (\d+) - ([A-Z]+) (\d+), (20\d{2})\s*$', schedule, re.M)
+    if not header:
+        return [], '', ''
+    name = WYNN_CHAMPIONSHIPS[code]
+    dates = {}
+    day = None
+    try:
+        year = int(header[5])
+        first = date(year, MONTHS[header[1][:3].lower()], int(header[2]))
+        last = date(year, MONTHS[header[3][:3].lower()], int(header[4]))
+        for line in schedule.splitlines():
+            if line.strip() == header[0].strip():
+                day = None
+            stamp = re.match(r'^([A-Z][a-z]{2})\.? (\d{1,2})\s+', line)
+            if stamp:
+                day = date(year, MONTHS[stamp[1].lower()], int(stamp[2]))
+            event = re.search(r'\b[ap]\.m\.\s+' + re.escape(name) + r' (Day 1A|Final Table)(?:\s{2,}|\s*$)', line)
+            if event:
+                if not day or not first <= day <= last or event[1] in dates:
+                    return [], '', ''
+                dates[event[1]] = day
+    except (ValueError, KeyError):
+        return [], '', ''
+    start, end = dates.get('Day 1A'), dates.get('Final Table')
+    if not start or not end or end < start or end < today - timedelta(days=14):
+        return [], '', ''
+    stop = {'stop_name': name, 'start': start.isoformat(), 'end': end.isoformat(),
+            'venue': 'Wynn Las Vegas', 'city': 'Las Vegas', 'state': 'NV'}
+    return [stop], url, hashlib.sha256(schedule.encode()).hexdigest()
+
+
+def ante_up_finale_dates_pending(code: str, url: str, page: str, today: date) -> bool:
+    """Recognize the official season finale with unpublished dates after its dated stops."""
+    location = urllib.parse.urlsplit(url)
+    if (code != 'AUPT' or location.scheme != 'https'
+            or location.hostname not in {'anteupmagazine.com', 'www.anteupmagazine.com'}
+            or location.path.rstrip('/') != '/where-to-play/tour'):
+        return False
+    visible = re.sub(r'<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', page, flags=re.I | re.S)
+    text = normalize_stop_name(visible)
+    seasons = re.findall(r'\bThe (20\d{2}) Ante Up Poker Tour\b', text)
+    if set(seasons) != {str(today.year)}:
+        return False
+    finale = re.search(r'\bThe Grand Finale\b(.+?)\bfinal dates are still being confirmed\b', text)
+    if not finale or f'close out the {today.year} season' not in finale[1]:
+        return False
+    if 'Ante Up Poker Championship' not in finale[1]:
+        return False
+    # Require the previously parseable dated schedule. A changed or unreadable
+    # calendar must continue to surface as a source error.
+    season_stops = extract_stops(visible, url, date(today.year, 1, 1), 'AUPT')
+    cutoff = today - timedelta(days=14)
+    return bool(season_stops) and all(date.fromisoformat(s['end']) < cutoff for s in season_stops)
+
+
+def season_ended_on_known_page(page_stops: list, stored_rows: list, source_url: str,
+                               today: date) -> bool:
+    """A verified source page that still shows only stops we already hold from it,
+    all ended, is between seasons - not a broken source (2026-11-20).
+
+    Every extractor drops stops that ended over 14 days ago. A tour with one
+    published event therefore parses as empty 14 days after it ends: World
+    Tavern Poker's OPEN 2026 (Oct 31 - Nov 5) left the page's recency window on
+    Nov 19, and the Nov 20 run marked WTP 'error' and exited the collector 1
+    (LocalScraperRuntimeFailure, incident 747a7b32). ante_up_finale_dates_pending
+    handled the same state for one tour only. The proof required here is
+    strict: the page's own schedule, read without the recency cutoff, must be
+    non-empty, every stop on it must have ended before the cutoff, and every one
+    must match a stop already stored for this tour FROM THIS SAME SOURCE URL. A
+    changed, re-laid-out or unreadable page matches nothing and stays an error.
+    """
+    if not page_stops or stored_rows is None:
+        return False
+    cutoff = today - timedelta(days=14)
+    stored = {
+        tour_stop_identity(row) for row in stored_rows
+        if str(row.get('source_url') or '').rstrip('/') == str(source_url or '').rstrip('/')
+    }
+    for stop in page_stops:
+        try:
+            ended = date.fromisoformat(str(stop.get('end'))) < cutoff
+        except ValueError:
+            return False
+        identity = tour_stop_identity({
+            'stop_name': stop.get('stop_name'), 'stop_start_date': stop.get('start'),
+        })
+        if not ended or identity not in stored:
+            return False
+    return True
+
+
+def run_exit_code(tours_ok: int, total_rejected: int, write_errors: int) -> int:
+    """The collector's exit status reports the RUNTIME, not each tour site (2026-11-20).
+
+    One tour site failing to verify or parse is that tour's state, recorded on
+    its tour_source_registry row ('error', last_successful_scrape kept) and in
+    the run's 'partial' heartbeat. Exiting 1 for it told local_scraper_runtime
+    the collector had crashed and paged LocalScraperRuntimeFailure critical for
+    a run that fetched 20 of 21 tours. A non-zero exit is kept for what is
+    really the runtime's failure: no tour fetched at all, a rejected write, or
+    a database read/write this run could not complete.
+    """
+    return 1 if (tours_ok == 0 or total_rejected > 0 or write_errors > 0) else 0
+
+
+US_STATE_CODES = {
+    name.lower(): abbr for name, abbr in (
+        ("Alabama", "AL"), ("Alaska", "AK"), ("Arizona", "AZ"), ("Arkansas", "AR"),
+        ("California", "CA"), ("Colorado", "CO"), ("Connecticut", "CT"), ("Delaware", "DE"),
+        ("Florida", "FL"), ("Georgia", "GA"), ("Hawaii", "HI"), ("Idaho", "ID"),
+        ("Illinois", "IL"), ("Indiana", "IN"), ("Iowa", "IA"), ("Kansas", "KS"),
+        ("Kentucky", "KY"), ("Louisiana", "LA"), ("Maine", "ME"), ("Maryland", "MD"),
+        ("Massachusetts", "MA"), ("Michigan", "MI"), ("Minnesota", "MN"), ("Mississippi", "MS"),
+        ("Missouri", "MO"), ("Montana", "MT"), ("Nebraska", "NE"), ("Nevada", "NV"),
+        ("New Hampshire", "NH"), ("New Jersey", "NJ"), ("New Mexico", "NM"), ("New York", "NY"),
+        ("North Carolina", "NC"), ("North Dakota", "ND"), ("Ohio", "OH"), ("Oklahoma", "OK"),
+        ("Oregon", "OR"), ("Pennsylvania", "PA"), ("Rhode Island", "RI"),
+        ("South Carolina", "SC"), ("South Dakota", "SD"), ("Tennessee", "TN"), ("Texas", "TX"),
+        ("Utah", "UT"), ("Vermont", "VT"), ("Virginia", "VA"), ("Washington", "WA"),
+        ("West Virginia", "WV"), ("Wisconsin", "WI"), ("Wyoming", "WY"),
+        ("District of Columbia", "DC"),
+    )
+}
+WSOP_US_LOCATION = re.compile(r'(.+),\s*([^,]+),\s*United States', re.I)
+
+
+def wsop_series_cards(page_html: str) -> list[dict]:
+    """Series cards on wsop.com/schedule/: kind, name, ISO dates, venue, location."""
+    cards = []
+    for match in re.finditer(
+            r'<li\b[^>]*\bdata-competition-type=["\']([^"\']+)["\'][^>]*>(.*?)</li>',
+            page_html or '', re.I | re.S):
+        kind, body = match[1].strip().lower(), match[2]
+        name_m = re.search(
+            r'<(\w+)\b[^>]*class=["\'][^"\']*\bseries-name\b[^"\']*["\'][^>]*>(.*?)</\1\s*>',
+            body, re.I | re.S)
+        if not name_m:
+            continue
+        name = normalize_stop_name(name_m[2])
+        start = end = None
+        times = re.findall(r'<time\b[^>]*\bdatetime=["\'](20\d{2}-\d{2}-\d{2})', body, re.I)
+        if times:
+            start, end = times[0], times[1] if len(times) > 1 else times[0]
+        else:
+            date_m = re.search(
+                r'<span\b[^>]*class=["\'][^"\']*\bdate\b[^"\']*["\'][^>]*>(.*?)</span>', body, re.I | re.S)
+            span = DATE_RANGE.fullmatch(normalize_stop_name(date_m[1])) if date_m else None
+            if span and span['y1'] and span['y2']:
+                start = _iso(span['m1'], int(span['d1']), int(span['y1']))
+                end = _iso(span['m2'] or span['m1'], int(span['d2']), int(span['y2']))
+        try:
+            if start and end and date.fromisoformat(end) < date.fromisoformat(start):
+                start = end = None
+        except ValueError:
+            start = end = None
+        venue_m = re.search(
+            r'<div\b[^>]*class=["\']venue["\'][^>]*>\s*<span\b[^>]*>(.*?)</span>', body, re.I | re.S)
+        location_m = re.search(
+            r'<span\b[^>]*class=["\'][^"\']*\blocation\b[^"\']*["\'][^>]*>(.*?)</span>', body, re.I | re.S)
+        cards.append({
+            'kind': kind, 'name': name, 'start': start, 'end': end,
+            'venue': normalize_stop_name(venue_m[1]) if venue_m else '',
+            'location': normalize_stop_name(location_m[1]) if location_m else '',
+        })
+    return cards
+
+
 def extract_stops(html: str, base_url: str, today: date = None, tour_code: str = None,
-                  default_year: int = None) -> list:
+                  default_year: int = None, diagnostics: list | None = None) -> list:
     """Generic stop extractor: date-range matches paired with the nearest
     preceding heading/link text. Conservative by design - a missed stop is
-    recoverable on the next run, a garbage stop pollutes the calendar."""
+    recoverable on the next run, a garbage stop pollutes the calendar.
+
+    ``diagnostics``, when given, collects why a source-specific parser
+    produced no stop, so a zero is logged with its cause instead of silently.
+    """
     # Disabled HTML is not an active schedule, including embedded JSON-LD and
     # source-specific tables. Strip it before every extraction branch.
     html = re.sub(r'<!--.*?-->', ' ', html, flags=re.S)
     code = str(tour_code or '').upper()
     host = urllib.parse.urlparse(base_url).hostname
     cutoff_day = (today or datetime.now(timezone.utc).date()) - timedelta(days=14)
+    if code == 'EASTERNPT' and host in {'easternpokertour.com', 'www.easternpokertour.com'}:
+        visible = re.sub(r'<(script|style|noscript)\b[^>]*>.*?</\1>', ' ', html, flags=re.I | re.S)
+        text = normalize_stop_name(visible)
+        events = {}
+        for match in re.finditer(
+                r'\b(?:the )?(\d{1,2}(?:st|nd|rd|th) \$[\d,]+ monthly event for season \d+) '
+                r'has been scheduled for ([A-Za-z]+ \d{1,2}, 20\d{2})\b', text, re.I):
+            try:
+                when = datetime.strptime(match[2], '%B %d, %Y').date()
+            except ValueError:
+                continue
+            if when >= cutoff_day:
+                name = 'Eastern Poker Tour ' + match[1].title()
+                events[(name, when)] = {'stop_name': name, 'start': when.isoformat(),
+                                        'end': when.isoformat(), 'source_scope': 'published event-calendar start'}
+        if events:
+            return list(events.values())
     if code == 'MSPT' and host in {'msptpoker.com', 'www.msptpoker.com'}:
         # The home page's UPCOMING EVENTS list prints "Oct 13 - Oct 18" with no
         # year. It is a chronological list of upcoming stops, so the first
@@ -680,18 +890,26 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         # weekday ("WED NOV 4"); every weekday/date pair there must certify the
         # same year, and that year must cover the card's first day.
         stops, seen = [], set()
-        for item in re.split(r'data-testid=["\']showcase-item-\d+["\']', html)[1:]:
+        items = re.split(r'data-testid=["\']showcase-item-\d+["\']', html)[1:]
+        if not items and diagnostics is not None:
+            diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
+        for item in items:
             label = re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
             title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h3>', item, re.S)
             subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</p>', item, re.S)
             if not label or not title or not subtitle:
+                if diagnostics is not None:
+                    diagnostics.append('showcase card without its title, date line or details link')
                 continue
             name, when = normalize_stop_name(title[1]), normalize_stop_name(subtitle[1])
             span = DATE_RANGE.fullmatch(when)
             if (normalize_stop_name(label[1]) != name or not span or span['y1'] or span['y2']
                     or not is_plausible_tour_stop_name(name)):
+                if diagnostics is not None:
+                    diagnostics.append(f'{name}: date line {when!r} is not a yearless range of this card')
                 continue
-            text = schedule_pdf_text(html_lib.unescape(label[2]))
+            pdf_url = html_lib.unescape(label[2])
+            text = schedule_pdf_text(pdf_url)
             pairs = re.findall(
                 r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)\s+'
                 r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\s+(\d{1,2})\b', text)
@@ -699,9 +917,17 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             first_day = any(month[:3].upper() == span['m1'][:3].upper() and int(day) == int(span['d1'])
                             for _weekday, month, day in pairs)
             if not pairs or not first_day or len(years) != 1 or None in years:
+                if diagnostics is not None:
+                    reason = ('schedule PDF unreadable or not on assets.contentstack.io'
+                              if not text else 'schedule PDF has no weekday dates' if not pairs
+                              else 'schedule PDF does not list the first day' if not first_day
+                              else f'schedule PDF weekdays certify no single year ({sorted(map(str, years))})')
+                    diagnostics.append(f'{name}: {reason} ({pdf_url[:100]})')
                 continue
             dates = _yearless_span(span, years.pop())
             if not dates or dates[1] < cutoff_day or (name.lower(), dates[0]) in seen:
+                if diagnostics is not None and dates and dates[1] < cutoff_day:
+                    diagnostics.append(f'{name}: ended {dates[1].isoformat()}')
                 continue
             seen.add((name.lower(), dates[0]))
             stops.append({'stop_name': name, 'start': dates[0].isoformat(), 'end': dates[1].isoformat(),
@@ -1025,24 +1251,44 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                     stop['venue'] = str(location['name'])
                 stops.append(stop)
         return stops
-    if (str(tour_code or '').upper() == 'WSOPC'
-            and urllib.parse.urlparse(base_url).hostname in {'www.wsop.com', 'wsop.com'}):
-        stops = []
-        for card in re.findall(r'<li\b[^>]*data-competition-type=[\"\']circuit[\"\'][^>]*>(.*?)</li>', html, re.I | re.S):
-            location = re.search(r'<span\b[^>]*class=[\"\']location[\"\'][^>]*>(.*?)</span>', card, re.I | re.S)
-            location_text = normalize_stop_name(location[1]) if location else ''
-            match = re.fullmatch(r'(.+),\s*([^,]+),\s*United States', location_text, re.I)
-            if not match:
+    if code in {'WSOP', 'WSOPC'} and host in {'www.wsop.com', 'wsop.com'}:
+        # wsop.com/schedule/ (where /tournaments/ and /circuit/ now redirect)
+        # lists one series card per festival. Since 2026-11-26 each date is
+        # wrapped in <time datetime="YYYY-MM-DD">, which broke the text date
+        # pairing and left WSOP and WSOPC with 0 stops; the machine-readable
+        # datetime is read first, the printed text only as a fallback.
+        cards = wsop_series_cards(html)
+        if not cards and diagnostics is not None:
+            diagnostics.append('no WSOP series cards (li[data-competition-type] with a series-name) on the page')
+        stops, seen = [], set()
+        for card in cards:
+            name, start, end = card['name'], card['start'], card['end']
+            if not start or not end:
+                if diagnostics is not None:
+                    diagnostics.append(f'{name}: no readable date')
                 continue
-            state = {'Arizona': 'AZ', 'Ohio': 'OH'}.get(match[2], match[2])
+            if date.fromisoformat(end) < cutoff_day or (name.lower(), start) in seen:
+                continue
+            us = WSOP_US_LOCATION.fullmatch(card['location'])
+            state = US_STATE_CODES.get(us[2].strip().lower(), us[2].strip()) if us else ''
             if not re.fullmatch('[A-Z]{2}', state):
-                continue
-            for stop in extract_stops(card, base_url, today):
-                if not stop['stop_name'].startswith('WSOP Circuit -'):
+                us = None
+            if code == 'WSOPC':
+                if card['kind'] != 'circuit' or not name.startswith('WSOP Circuit -') or not us:
                     continue
-                stop.update({'venue': stop['stop_name'].removeprefix('WSOP Circuit - ').strip(),
-                             'city': match[1], 'state': state})
-                stops.append(stop)
+                stop = {'stop_name': name, 'start': start, 'end': end,
+                        'venue': name.removeprefix('WSOP Circuit - ').strip(),
+                        'city': us[1].strip(), 'state': state}
+            else:
+                stop = {'stop_name': name, 'start': start, 'end': end}
+                if card['venue']:
+                    stop['venue'] = card['venue']
+                if us:
+                    stop.update({'city': us[1].strip(), 'state': state})
+            seen.add((name.lower(), start))
+            stops.append(stop)
+        if cards and not stops and diagnostics is not None:
+            diagnostics.append(f'{len(cards)} WSOP series card(s), none current and in scope for {code}')
         return stops
     stops, seen = [], set()
     cutoff = (today or datetime.now(timezone.utc).date()) - timedelta(days=14)
@@ -1372,8 +1618,8 @@ def verify_html(html: str) -> bool:
 
 # ── Tour registry ─────────────────────────────────────────────────────────────
 BUILTIN_TOURS = [
-    ("WSOPC", "WSOP Circuit", "https://www.wsop.com/circuit/"),
-    ("WSOP", "World Series of Poker", "https://www.wsop.com/tournaments/"),
+    ("WSOPC", "WSOP Circuit", "https://www.wsop.com/schedule/"),
+    ("WSOP", "World Series of Poker", "https://www.wsop.com/schedule/"),
     ("WPT", "World Poker Tour", "https://www.worldpokertour.com/event/schedule"),
     ("MSPT", "Mid-States Poker Tour", "https://msptpoker.com/"),
     ("RGPS", "RunGood Poker Series", "https://www.rungood.com/blogs/tour-news-1/rungood-poker-series-announces-2026-fall-season-golden-expedition"),
@@ -1393,8 +1639,15 @@ def select_schedule_url(code: str, url: str) -> str:
     """Repair only the two observed retired registry values, never newer URLs."""
     obsolete = {'WPT': 'https://www.worldpokertour.com/schedule/',
                 'WPTPRIME': 'https://www.worldpokertour.com/tours/'}
+    if code == 'EASTERNPT' and url.rstrip('/') == 'https://www.easternpokertour.com':
+        return 'https://www.easternpokertour.com/_p/player/blog/id%3D1'
     if url == obsolete.get(code):
         return 'https://www.worldpokertour.com/event/schedule'
+    # wsop.com retired /tournaments/ and /circuit/; both now redirect to the
+    # one schedule page the WSOP and WSOPC parsers read.
+    if code in {'WSOP', 'WSOPC'} and url.rstrip('/') in {
+            'https://www.wsop.com/tournaments', 'https://www.wsop.com/circuit'}:
+        return 'https://www.wsop.com/schedule/'
     return url
 
 
@@ -1507,6 +1760,9 @@ def main():
     session = create_session()
     total_stops = total_attempted = total_written = total_rejected = tours_ok = 0
     source_errors = 0
+    # Database reads/writes this run could not complete (2026-11-20): the
+    # runtime's own failures, unlike a tour site that failed to verify or parse.
+    write_errors = 0
     write_heartbeat(
         status="running", run_status="progress", tours_done=0, stops_found=0,
         records_attempted=0, records_written=0, records_rejected=0, errors=0,
@@ -1533,8 +1789,19 @@ def main():
         source_context_ok, source_context_reason = tour_page_identity(
             code, name, url, final_url, html,
         )
-        if verify_html(html) and source_context_ok:
-            stops = extract_stops(html, final_url or url, tour_code=code)
+        valid_page = verify_html(html) and source_context_ok
+        parser_notes: list = []
+        stops = (extract_stops(html, final_url or url, tour_code=code, diagnostics=parser_notes)
+                 if valid_page else [])
+        if not stops and code in WYNN_CHAMPIONSHIPS:
+            venue_html, _, session, venue_url = fetch_page(session, WYNN_POKER_PAGE)
+            if venue_url.rstrip('/') == WYNN_POKER_PAGE and verify_html(venue_html):
+                venue_stops, pdf_url, schedule_hash = wynn_championship_schedule(
+                    code, venue_html, datetime.now(timezone.utc).date(),
+                )
+                if venue_stops:
+                    stops, final_url, hhash = venue_stops, pdf_url, schedule_hash
+        if valid_page or stops:
             found = len(stops)
             total_stops += found
             log(f"    {found} stop candidate(s)")
@@ -1543,8 +1810,36 @@ def main():
                     f"      candidate: {stop['stop_name']} | "
                     f"{stop['start']} to {stop['end']}"
                 )
-            if not stops:
+            dates_pending = not stops and ante_up_finale_dates_pending(
+                code, final_url or url, html, datetime.now(timezone.utc).date(),
+            )
+            if not dates_pending and not stops and not args.dry_run:
+                today_utc = datetime.now(timezone.utc).date()
+                page_stops = extract_stops(
+                    html, final_url or url, date(today_utc.year - 1, 1, 1), code,
+                ) if valid_page else []
+                stored_rows = sb_get(
+                    "tour_stop_events",
+                    f"?select=stop_name,stop_start_date,start_date,source_url"
+                    f"&tour_code=eq.{urllib.parse.quote(code)}",
+                ) if page_stops else []
+                if stored_rows is None:
+                    write_errors += 1
+                dates_pending = season_ended_on_known_page(
+                    page_stops, stored_rows, final_url or url, today_utc,
+                )
+                if dates_pending:
+                    log("    every stop on the source page has ended and is already held; "
+                        "between seasons, next dates not yet published")
+            if dates_pending:
+                log("    the published stops have ended and the tour has not confirmed its finale dates")
+            elif not stops:
                 source_errors += 1
+                log(
+                    f"    ERROR: {code} parser returned 0 stops from a page that passed the "
+                    f"identity check ({len(html or '')} bytes from {final_url or url}): "
+                    f"{'; '.join(parser_notes[:8]) or 'no recognisable dated schedule rows'}"
+                )
                 log(
                     "    parser returned no source-owned stop rows; treating "
                     "this as an unresolved source, not a successful empty schedule"
@@ -1562,6 +1857,7 @@ def main():
                     attempted = len(stops)
                     rejected = len(stops)
                     source_errors += 1
+                    write_errors += 1
                     log("    identity read failed; refusing duplicate-prone writes")
                 else:
                     effective_source_url = final_url or url
@@ -1627,6 +1923,7 @@ def main():
                         "name/date identities already present)")
                     if rejected:
                         source_errors += 1
+                        write_errors += 1
                     else:
                         retire_ids = retirable_stop_ids(
                             existing_rows, stops, final_url or url,
@@ -1645,6 +1942,7 @@ def main():
                                 log(f"    {retired}/{len(retire_ids)} retirements confirmed; "
                                     "changed owners preserved, no blind retry")
                                 source_errors += 1
+                                write_errors += 1
             total_attempted += attempted
             total_written += written
             total_rejected += rejected
@@ -1655,7 +1953,9 @@ def main():
             status = "error" if (
                 not found or rejected or source_errors > tour_errors_before
             ) else "active"
-            if status == "active":
+            if dates_pending:
+                status = "pending"
+            if status in {"active", "pending"}:
                 tours_ok += 1
         else:
             source_errors += 1
@@ -1673,6 +1973,7 @@ def main():
             # and silently matched no row for half of the active tour catalog.
             if not update_tour_registry(code, now_iso, status, found):
                 source_errors += 1
+                write_errors += 1
         heartbeat_status = "degraded" if source_errors else "running"
         write_heartbeat(status=heartbeat_status, tours_done=i + 1, stops_found=total_stops,
                         records_attempted=total_attempted, records_written=total_written,
@@ -1701,9 +2002,13 @@ def main():
         f"{total_written}/{total_attempted} persisted rows confirmed, "
         f"{total_rejected} rejected, {source_errors} source/write errors")
     log("=" * 70)
-    # Non-zero exit when the run wrote nothing AND found nothing - the launcher
-    # and watchdog treat that as a failed run, not a quiet success.
-    if tours_ok == 0 or total_rejected > 0 or source_errors > 0:
+    # Non-zero exit only for a failure of the run itself (run_exit_code). A tour
+    # site that failed is that tour's 'error' row and this run's 'partial'.
+    failed_sites = source_errors - write_errors
+    if failed_sites:
+        log(f"{failed_sites} tour site(s) failed to verify or parse; recorded per tour "
+            "in tour_source_registry, not a runtime failure")
+    if run_exit_code(tours_ok, total_rejected, write_errors):
         sys.exit(1)
 
 

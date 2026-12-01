@@ -16,7 +16,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { decodeScrapedTournamentText, fetchAllRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import tourRegistry from '../../../data/tour-source-registry.json';
-import { databaseTourStops, tourStopIdentityKey } from '../../../src/lib/poker/tourSchedule.mjs';
+import { databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey } from '../../../src/lib/poker/tourSchedule.mjs';
+import { tourCalendarToday } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
 import {
   SERVABLE_TOUR_EVENT_QUALITIES,
   SERVABLE_TOUR_DETAIL_QUALITIES,
@@ -96,16 +97,13 @@ const formatMoney = (amount) => {
 };
 
 /**
- * Midnight "today" anchored to US Eastern rather than the server timezone (UTC on
- * Vercel). Without this, from ~8 PM ET onward the server was already on tomorrow's
- * date and stops ending today were classified as past. Mirrors the America/New_York
- * anchor used by daily-tournaments.getCurrentDay() and series.getTodayCST().
+ * Midnight "today" on the platform's poker calendar (America/Chicago), the
+ * same day the tour cards, the tours API and the series API use, so one
+ * stop cannot be live on one surface and over on another. Stop dates parse
+ * as UTC midnights, so the comparison is against a UTC midnight too.
  */
-function getTodayEastern() {
-    const localTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    const d = new Date(localTime);
-    // Stop dates parse as UTC midnights, so compare against a UTC midnight too.
-    return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+function getTourCalendarToday() {
+    return new Date(`${tourCalendarToday()}T00:00:00Z`);
 }
 
 // Determine current and next stop based on today's date
@@ -386,7 +384,7 @@ export default async function handler(req, res) {
       }));
     }
 
-    const today = getTodayEastern();
+    const today = getTourCalendarToday();
 
     // Standardize DB events
     const dbEvents = (rawEvents || [])
@@ -414,13 +412,22 @@ export default async function handler(req, res) {
     // A sourced festival date remains useful even when its individual event
     // schedule is unpublished. Never turn a historical stop placeholder into
     // a "Main Event" or carry its unsupported buy-in into this response.
-    const registryTour = tourRegistry.tours?.[tour_code.toUpperCase()];
-    const summaryTours = registryTour ? [{
-      ...registryTour,
-      tour_code: tour_code.toUpperCase(),
-      schedule_url: registryTour.source_urls?.primary,
-      alternate_urls: Object.values(registryTour.source_urls || {}),
-    }] : [];
+    // Where this tour publishes its stops: the bundled registry AND the live
+    // tour_source_registry row. The live row used to be read only for tours
+    // the bundle did not know, so LIPS and RGPS, whose bundled sites are not
+    // where their stops are published, answered total_stops: 0.
+    const registryTour = tourRegistry.tours?.[tour_code.toUpperCase()] || null;
+    let liveRegistryRow = null;
+    if (rawEvents?.length) {
+      const { data, error } = await supabase.from('tour_source_registry')
+        .select('tour_code,official_website,schedule_url,alternate_urls')
+        .eq('tour_code', tour_code.toUpperCase()).eq('is_active', true).maybeSingle();
+      if (error) throw error;
+      liveRegistryRow = data || null;
+    }
+    const summaryTours = registryTour || liveRegistryRow
+      ? [tourScheduleSourceIdentity(tour_code, registryTour, liveRegistryRow)]
+      : [];
     const summaries = databaseTourStops(rawEvents || [], summaryTours);
     const classified = classifyStops(events, today, summaries);
 

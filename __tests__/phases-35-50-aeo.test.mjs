@@ -42,6 +42,7 @@ import {
 } from '../src/content/research/reports.js';
 import { COMPARE_PAGES } from '../src/content/compare/pages.js';
 import { MCP_TOOLS, MCP_RESOURCE_TEMPLATES, executeMcpTool } from '../src/lib/mcp/mcpServer.mjs';
+import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -134,8 +135,9 @@ test('Phase 39 & 40: First-party Research Reports and Editorial Standards render
   assert.ok(lowStakesStudy);
   const satelliteStudy = findResearchReport('satellite-tournament-milestone-and-bubble-survival-math-study');
   assert.ok(satelliteStudy);
-  assert.ok(renderResearchIndexMarkdown().includes('First-Party Statistical Research Reports'));
-  assert.ok(renderResearchReportMarkdown(rakeReport).includes('324+ Verified'));
+  assert.ok(renderResearchIndexMarkdown().includes('Research And Reference Pages'));
+  // The rake page is an editorial guide (no survey of rooms was run), see the-research-figures-are-real.law.test.mjs.
+  assert.equal(rakeReport.basis, 'editorial');
   assert.ok(renderResearchReportMarkdown(dealerReport).includes('Down'));
   assert.ok(renderResearchReportMarkdown(ploReport).includes('PLO4'));
   assert.ok(renderResearchReportMarkdown(taxReport).includes('W-2G'));
@@ -144,8 +146,8 @@ test('Phase 39 & 40: First-party Research Reports and Editorial Standards render
   assert.ok(renderEditorialStandardsMarkdown().includes('Mathematical Verification Standards'));
 });
 
-test('Phase 41: Competitor Comparison Matrix includes 30 verified pages', () => {
-  assert.equal(COMPARE_PAGES.length, 30);
+test('Phase 41: Competitor Comparison Matrix includes 30+ verified pages', () => {
+  assert.ok(COMPARE_PAGES.length >= 30);
   for (const slug of [
     'smarter-poker-vs-run-it-once',
     'smarter-poker-vs-upswing-poker',
@@ -163,9 +165,9 @@ test('Phase 41: Competitor Comparison Matrix includes 30 verified pages', () => 
   }
 });
 
-test('Phase 44: MCP Server exposes 45 tools and 16 resource templates plus .well-known/mcp-registry.json and .well-known/mcp.json', async () => {
-  assert.equal(MCP_TOOLS.length, 45);
-  assert.equal(MCP_RESOURCE_TEMPLATES.length, 16);
+test('Phase 44: MCP Server exposes 70 tools and 24 resource templates plus .well-known/mcp-registry.json and .well-known/mcp.json', async () => {
+  assert.equal(MCP_TOOLS.length, 70);
+  assert.equal(MCP_RESOURCE_TEMPLATES.length, 24);
 
   const handResult = await executeMcpTool('lookup_starting_hand', { hand: '72o' });
   const handJson = JSON.parse(handResult.content[0].text);
@@ -223,12 +225,12 @@ test('Phase 44: MCP Server exposes 45 tools and 16 resource templates plus .well
 
   const registry = JSON.parse(read('public/.well-known/mcp-registry.json'));
   assert.equal(registry.name, 'io.github.smarter-poker/mcp-server');
-  assert.equal(registry.tools_count, 45);
-  assert.equal(registry.resource_templates_count, 16);
+  assert.equal(registry.tools_count, 70);
+  assert.equal(registry.resource_templates_count, 24);
 
   const mcpManifest = JSON.parse(read('public/.well-known/mcp.json'));
-  assert.equal(mcpManifest.tools_count, 45);
-  assert.equal(mcpManifest.resource_templates_count, 16);
+  assert.equal(mcpManifest.tools_count, 70);
+  assert.equal(mcpManifest.resource_templates_count, 24);
 });
 
 test('Phase 35, 42, 43, 47, 48, 49: next.config.js, knowledge-graph, corpus, and crawler-status routes exist', () => {

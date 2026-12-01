@@ -40,7 +40,7 @@ function KellyBetCalculator() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Kelly Criterion Calculator</h3>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 16 }}>
@@ -73,7 +73,7 @@ function KellyBetCalculator() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
               {[
                 { label: 'Full Kelly', pct: calc.kellyPct, bet: calc.kellyBet, ruin: calc.ruinFull, color: '#ef4444', rec: 'Aggressive' },
-                { label: 'Half Kelly', pct: calc.halfKellyPct, bet: calc.halfKellyBet, ruin: calc.ruinHalf, color: '#f59e0b', rec: 'Recommended' },
+                { label: 'Half Kelly', pct: calc.halfKellyPct, bet: calc.halfKellyBet, ruin: calc.ruinHalf, color: '#86daff', rec: 'Recommended' },
                 { label: 'Quarter Kelly', pct: calc.quarterKellyPct, bet: calc.quarterKellyBet, ruin: calc.ruinQuarter, color: '#10b981', rec: 'Conservative' },
               ].map(k => (
                 <div key={k.label} style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center', borderTop: `3px solid ${k.color}` }}>

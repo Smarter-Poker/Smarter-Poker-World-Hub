@@ -27,8 +27,8 @@ const TRIGGERS = [
 const TILT_LEVELS = [
   { name: 'Zen', range: [0, 15], color: '#22c55e', desc: 'Playing your A-game. Stay focused.' },
   { name: 'Mild', range: [15, 35], color: '#84cc16', desc: 'Slight frustration. Take a deep breath.' },
-  { name: 'Rising', range: [35, 55], color: '#f59e0b', desc: 'Tilt building. Consider taking a break.' },
-  { name: 'Tilted', range: [55, 75], color: '#f97316', desc: 'Decision quality declining. Stop and reset.' },
+  { name: 'Rising', range: [35, 55], color: '#86daff', desc: 'Tilt building. Consider taking a break.' },
+  { name: 'Tilted', range: [55, 75], color: '#86daff', desc: 'Decision quality declining. Stop and reset.' },
   { name: 'Full Tilt', range: [75, 100], color: '#ef4444', desc: 'STOP PLAYING. Leave the table immediately.' },
 ];
 
@@ -58,7 +58,7 @@ function TiltMeter({ score }) {
       <div style={{ height: 10, background: 'rgba(0,0,0,0.3)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
         <div style={{
           width: `${Math.min(100, score)}%`, height: '100%', borderRadius: 5,
-          background: `linear-gradient(90deg, #22c55e, #f59e0b, #ef4444)`,
+          background: `linear-gradient(90deg, #22c55e, #38bdf8, #ef4444)`,
           transition: 'width 0.5s ease',
         }} />
         {TILT_LEVELS.map((l, i) => (
@@ -135,7 +135,7 @@ export default function TiltTrackerPanel() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Tilt Tracker</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Monitor Your Emotional State And Stay In Control</div>
@@ -230,7 +230,7 @@ export default function TiltTrackerPanel() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Tilt Tracker</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

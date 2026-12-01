@@ -9,6 +9,9 @@ import seriesJson from '../../../data/poker-tour-series-2026.json';
 import seriesSourceRegistry from '../../../data/series_source_registry.json';
 import allVenuesData from '../../../data/all-venues.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../../src/lib/poker-near-me/cityFromScrape';
+import { currentOrUpcomingSeriesFilter } from '../../../src/lib/poker-near-me/seriesWindow.mjs';
+import { latestSeriesDataTimestamp } from '../../../src/lib/poker-near-me/seriesDirectory.mjs';
+import { parseSeriesVenueId, seriesBelongsToVenue } from '../../../src/lib/poker-near-me/seriesVenueMatch.mjs';
 import wsopEvents from '../../../data/wsop-2026-events.json';
 import wptEvents from '../../../data/wpt-2026-events.json';
 import wsopCEvents from '../../../data/wsopc-2026-events.json';
@@ -305,6 +308,7 @@ async function handler(req, res) {
         end_date,
         limit = 70,
         include_events,
+        venue_id,
       } = req.query;
 
       // BUG FIX: Array Query Injection Vector
@@ -319,6 +323,13 @@ async function handler(req, res) {
       end_date = safeString(end_date);
       limit = safeString(limit);
       include_events = safeString(include_events);
+      // ?venue_id= scopes the list to one room (the venue page's Related
+      // Series). A malformed id is refused rather than silently ignored,
+      // which would answer with the national list.
+      const venueFilterId = venue_id === undefined || venue_id === '' ? null : parseSeriesVenueId(venue_id);
+      if (venue_id !== undefined && venue_id !== '' && venueFilterId === null) {
+        return res.status(400).json({ success: false, error: 'Invalid venue_id parameter' });
+      }
 
       // [S-P2 FIX] Validate date params — invalid format causes PostgREST cast errors (500).
       // Silently null out any date that isn't a strict YYYY-MM-DD ISO date string.
@@ -555,11 +566,13 @@ async function handler(req, res) {
           .or('is_suppressed.is.null,is_suppressed.eq.false')
           .in('data_quality', SERVABLE_SERIES_QUALITIES)
           .order('start_date', { ascending: true })
-          .limit(Math.min(parsedLimit, 999));
+          // A venue scope filters after the merge, so it reads the whole
+          // window rather than the first page of the national list.
+          .limit(venueFilterId ? 999 : Math.min(parsedLimit, 999));
 
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
-          query = query.gte('start_date', today);
+          query = query.or(currentOrUpcomingSeriesFilter(today));
         }
 
         if (type) {
@@ -611,7 +624,7 @@ async function handler(req, res) {
         // remaining series into the merged result set, overriding search/tour/upcoming filters.
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
-          psQuery = psQuery.gte('start_date', today);
+          psQuery = psQuery.or(currentOrUpcomingSeriesFilter(today));
         }
         if (type) {
           const tierMap = { major: 'A', circuit: 'B', regional: 'C', 'mid-major': 'C', weekly: 'C' };
@@ -709,6 +722,12 @@ async function handler(req, res) {
             series_type: (ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional'),
             source_url: ps.source_url,
             logo_url: ps.logo_url || null,
+            // When the source was last read. Without these the directory's
+            // freshness stamp could only see the legacy tournament_series
+            // rows and read "2026-03-29" on a catalog scraped that night.
+            last_scraped: ps.last_scraped || null,
+            scrape_timestamp: ps.scrape_timestamp || null,
+            updated_at: ps.updated_at || null,
           };
           mergedMap.set(`poker_series:${ps.id}`, newEntry);
           if (uid && !uidMap.has(uid)) uidMap.set(uid, newEntry);
@@ -728,7 +747,25 @@ async function handler(req, res) {
         console.warn('[App] Handled exception:', dbErr?.message || dbErr);
       }
 
-      const decodedSeriesData = seriesData.map(decodeSeriesPayload).filter(Boolean);
+      let decodedSeriesData = seriesData.map(decodeSeriesPayload).filter(Boolean);
+      if (venueFilterId) {
+        const { data: venueRow, error: venueError } = await getSupabase()
+          .from('poker_venues')
+          .select('id, name, state')
+          .eq('id', venueFilterId)
+          .maybeSingle();
+        if (venueError) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(503).json({
+            success: false,
+            error: 'Series catalog is temporarily unavailable',
+            meta: { degraded: true, warnings: ['venue_lookup_failed'] },
+          });
+        }
+        decodedSeriesData = venueRow
+          ? decodedSeriesData.filter((series) => seriesBelongsToVenue(series, venueRow))
+          : [];
+      }
       const total = decodedSeriesData.length;
       const limited = decodedSeriesData.slice(0, parsedLimit);
       if (seriesSource === 'database') {
@@ -742,10 +779,9 @@ async function handler(req, res) {
           series.events = [];
         }
       }
-      const sourceLastUpdated = limited.reduce((latest, series) => {
-        const candidate = series.updated_at || series.last_scraped || series.created_at || null;
-        return candidate && (!latest || candidate > latest) ? candidate : latest;
-      }, null);
+      // The newest source read across the rows served: a data time, never
+      // the request time, and null when no row records one.
+      const sourceLastUpdated = latestSeriesDataTimestamp(limited);
 
       // Enrich each series with events from poker_events.
       //
@@ -839,6 +875,7 @@ async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 }
+
 
 export default async function routeHandler(req, res) {
     try {

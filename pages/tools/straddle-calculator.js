@@ -17,8 +17,16 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderStraddleCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const BASE_BLINDS = [
   { id: '1/3', label: '$1/$3 Base Blinds ($6 Straddle)', sb: 1, bb: 3, straddle: 6 },
@@ -88,7 +96,7 @@ const STRADDLE_FAQS = [
   },
 ];
 
-export default function StraddleCalculatorPage({
+function StraddleCalculatorPage({
   initialBlinds = '2/5',
   initialStraddleType = 'MISSISSIPPI_BTN',
   initialStack = 1000,
@@ -97,6 +105,8 @@ export default function StraddleCalculatorPage({
   initialBombPlayers = 8,
   initialBombFormat = 'DOUBLE_PLO4',
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [blinds, setBlinds] = useState(initialBlinds);
   const [straddleType, setStraddleType] = useState(initialStraddleType);
@@ -129,6 +139,15 @@ export default function StraddleCalculatorPage({
     if (q.players !== undefined) setBombPlayers(Math.max(6, Math.min(9, Math.round(Number(q.players) || 8))));
     if (q.format && BOMB_FORMATS.some((f) => f.id === q.format)) setBombFormat(String(q.format));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    blinds,
+    type: straddleType,
+    stack,
+    vpip: tableVpip,
+    ante: bombAnte,
+    players: bombPlayers,
+  });
 
   const metrics = useMemo(() => {
     const blindObj = BASE_BLINDS.find((b) => b.id === blinds) || BASE_BLINDS[1];
@@ -254,7 +273,7 @@ export default function StraddleCalculatorPage({
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -272,9 +291,28 @@ export default function StraddleCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> A <strong>2x Live Straddle</strong> Cuts Effective Stack Depth In Half And Turns The Straddle Into The Effective Third Blind, While An 8-Handed <strong>Double-Board Bomb Pot</strong> Creates An Instant Low-SPR Flop Pot Where Committing On Only One Board Risks Getting <strong>Quartered For 25% Equity</strong>.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> A <strong>2x Live Straddle</strong> Cuts Effective Stack Depth In Half And Turns The Straddle Into The Effective Third Blind, While An 8-Handed <strong>Double-Board Bomb Pot</strong> Creates An Instant Low-SPR Flop Pot Where Committing On Only One Board Risks Getting <strong>Quartered For 25% Equity</strong>.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Poker Straddle And Bomb Pot EV Calculator"
+              toolPath={canonicalPath}
+              summaryText={`${metrics.blindObj.label} (${metrics.straddledBbs} Straddled BBs) | Bomb Pot Pool $${metrics.bombPool} (SPR ${metrics.bombSpr})`}
+              presets={[
+                { id: 'tx_2_5_btn', label: 'Texas $2/$5 Mississippi BTN Straddle + $15 PLO4 Bomb Pot', blinds: '2/5', type: 'MISSISSIPPI_BTN', stack: 1000, ante: 15, format: 'DOUBLE_PLO4' },
+                { id: 'utg_1_3', label: 'Casino $1/$3 UTG $6 Straddle ($400 Stack)', blinds: '1/3', type: 'UTG_2X', stack: 400, ante: 10, format: 'SINGLE_NLH' },
+                { id: 'high_5_10_plo5', label: '$5/$10 Deep Stack + $25 Double-Board PLO5 Bomb Pot', blinds: '5/10', type: 'MISSISSIPPI_BTN', stack: 2500, ante: 25, format: 'DOUBLE_PLO5' },
+              ]}
+              onSelectPreset={(p) => {
+                setBlinds(p.blinds);
+                setStraddleType(p.type);
+                setStack(p.stack);
+                setBombAnte(p.ante);
+                setBombFormat(p.format);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -350,7 +388,7 @@ export default function StraddleCalculatorPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 14,
                     fontWeight: 700,
                   }}
@@ -430,7 +468,7 @@ export default function StraddleCalculatorPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 15,
                     fontWeight: 700,
                   }}
@@ -507,11 +545,11 @@ export default function StraddleCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Straddler Steal Breakeven %
               </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.breakevenStealPct}% Fold Eq
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -545,7 +583,7 @@ export default function StraddleCalculatorPage({
           </div>
 
           <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#f2b84b', marginBottom: 4 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
               Bomb Pot Quartering &amp; Scoop Strategy Guidance
             </div>
             <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.55 }}>
@@ -553,6 +591,26 @@ export default function StraddleCalculatorPage({
             </div>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="straddle-calculator"
+              toolName="Straddle & Bomb Pot EV Calculator"
+              eyebrow="Free Live Cash Cloud Sync"
+              title="Save This Straddle & Bomb Pot EV Spot Free"
+              description="Store Mississippi Button Straddle Depths, Bomb Pot SPRs & Live Game Adjustments Free."
+              ctaLabel="Save Straddle Spot Free"
+              summaryText={`${metrics.blindObj.label} (${metrics.straddledBbs} Straddled BBs) | Bomb Pot Pool ${metrics.bombPool} (SPR ${metrics.bombSpr})`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-straddle-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
@@ -578,7 +636,7 @@ export default function StraddleCalculatorPage({
                   <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.effectiveStack}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.preFlopPot}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.preFlopPot}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSpr}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.tacticalAdjustment}</td>
                   </tr>
@@ -597,23 +655,34 @@ export default function StraddleCalculatorPage({
             <Link href="/tools/plo-bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               PLO Max Bet &amp; Bomb Pot Calculator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               SPR &amp; Geometric Sizing Calculator
             </Link>
             <Link href="/tools/iso-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Pre-Flop Isolation Raise Calculator
             </Link>
-            <Link href="/games/double-board-bomb-pot" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games/double-board-bomb-pot-plo" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               Double-Board Bomb Pot Strategy Guide
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Straddle & Bomb Pot EV Math & Track Live Games Free"
+              description={`Bookmark Mississippi Straddle Adjustments, Find ${roomLabel} Poker Rooms, And Unlock 107 Free GTO Games.`}
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/straddle-calculator&src=straddle-calc"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/straddle-calculator"
+            />
+
             <FaqSection faqs={STRADDLE_FAQS} />
 
             <CitationBacklinkBox
@@ -662,5 +731,9 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
-  return { props: {} };
+  setPublicSeoHtmlCache(res);
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(StraddleCalculatorPage);

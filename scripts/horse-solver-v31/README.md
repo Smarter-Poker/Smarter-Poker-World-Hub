@@ -254,7 +254,7 @@ change inference, relax quality gates, or authorize promotion.
    the passing dataset in `candidate`. Review the receipts, then use the same
    command with `--promote`. The database independently rechecks every gate.
 
-## Public215 feature contracts (v1 and v2)
+## Public215 feature contracts (v1, v2 and v3)
 
 A public215 dataset declares exactly one `feature_contract_version`; nothing is
 inferred from a vector, model or template.
@@ -267,10 +267,84 @@ inferred from a vector, model or template.
   bucket `mid`. 246 features, descriptor `c37e7aa2...` = the v1 descriptor plus
   exactly that block (`feature_descriptor_v2`), so no new pipeline file exists.
 
+- `holdem-public-hist215-v3` (cell contract v3, 2026-11-13, dormant): the same
+  246 features in the same order, then `facing_size_bucket=big` and
+  `node_role=donk` (`public_hist215.V3_APPENDED`, indices 246..247). 248
+  features, descriptor `26d9271d...` = the v2 descriptor plus exactly that block
+  (`feature_descriptor_v3`). v2 has no category for a node facing a bet of 1.1
+  pot or more, so the turn/river pilot's 1.5-pot flop line could not be encoded.
+
 `feature_contract(version)` gives the descriptor and width; models, matrices,
 build receipts and training read the width from it. Club Arena
-(`GtoPublicHist215Contracts.ts`), the database and the gateway carry the same
-two contracts.
+(`GtoPublicHist215Contracts.ts`) carries all three contracts; the database's SQL
+encoding chain and the gateway (`src/lib/horses/solverV31IngressAuth.mjs`) carry
+v1 and v2 only, so no v3 dataset can be ingested until both are extended with it.
+
+## Cell contract v3 (2026-11-13, dormant)
+
+A scenario that declares `"cell_contract": "v3"` (absent = v2, unchanged) is
+keyed by 15 fields: the 13 v2 context fields plus `cell_contract` and
+`line_class`, the public betting line before the node with every wager reduced
+to its size bucket (`pio_upi.line_class_v3`: `x` check, `c` call,
+`b-small|mid|big` bet, `r-small|mid|big` raise, `a` a wager that reaches the
+effective stack; actions joined by `.`, streets by `/`; the flop root is the
+empty line). Buckets use the facing-bucket denominators (small under 0.6 pot,
+mid under 1.1, big from 1.1). Only a v3 scenario may use depth bucket 200 and
+the role `donk` (`analyze_node(..., cell_contract="v3")`: an open node that leads
+into the previous street's aggressor, including the flop root `r:0` when the
+in-position player raised preflop; v2 still refuses it). Two different bet
+sizes on one line can no longer share a cell; two sizes in the same bucket at
+the same point of a line produce one cell key with two public histories, which
+`build_cell_provenance` refuses ("one registered cell has one provenance"),
+never merges. On the pilot tree (65 tree lines, one runout) v2 keys 86 of its
+97 decision nodes into 25 cells, 13 of them shared by 74 nodes, and cannot key
+the 11 leads at all; v3 gives all 97 their own cell. Four generated trees
+(other pots, stacks, size menus and preflop aggressors; 5,594 decision nodes;
+`test_round_registration.GeneratedTreeCollisionTests`) give the same result:
+each node's v3 key is one-to-one with its bucketed line, and only two sizes in
+one bucket share a key. A registration is all v2
+or all v3 (`public_hist215.cell_composition`). Feature contract
+`holdem-public-hist215-v3` and cell contract v3 are tied both ways
+(`contract.require_feature_and_cell_contracts_agree`, checked by
+`load_manifest`, `build_cell_provenance` and `verify_round_registration`):
+hist215-v3 needs every scenario and registered cell to be v3, and a v3 one may
+not declare hist215-v1 or v2. Matrix contracts are unaffected. Club Arena mirrors the contract
+(`GtoDecisionContext.gtoV31LineClassV3` / `classifyGtoDecisionContextV3`,
+`GtoPostflopV31.gtoStreetAdviceV31V3`, migration `20261113143100`, which ties
+the two contracts at dataset insert too). `final_public215_training.export_scalar_head`
+checks the fitted width against the declared contract (215, 246 or 248).
+
+### Training path (2026-11-15, dormant)
+
+The training path can emit contract v3 cells, but only when a run asks for
+them; a v2 run takes the same path as before (its compiled inputs are
+byte-identical to main's, pinned by `test_compile_inputs`, and v2 metadata and
+line answers matched main in a differential run).
+
+- `compile_inputs.py --cell-contract v3` also admits 200 bb range provenance
+  and writes `"cell_contract": "v3"` into the derivation receipt. Without the
+  flag 200 bb is refused as before and the receipt has no such field. Declaring
+  an 80 bb range as the 200 bb input is a false provenance statement: a
+  registrable 200 bb dataset needs real 200 bb ranges.
+- `public_hist215.validate_context_metadata` (and the runtime parity protocol
+  check) accept a 15-key v3 context (`context_cell_contract`, the same rule as
+  `registration_cell_contract`) and tie the approved descriptor to the contexts
+  both ways: the hist215-v3 descriptor only over v3 contexts, v3 contexts only
+  under it. The template check derives the root actor under the scenario's cell
+  contract, so a `donk` target (including the flop root) is checked, not refused.
+- `final_public215_training.py` fits a v3 manifest only with
+  `--cell-contract v3` (default `v2`); the request is checked right after the
+  manifest loads, before any registration, capture, feature or label file is
+  read, and a v3 request over a v2 manifest is refused too. The public matrix
+  actor is derived under the scenario's cell contract. The fitted fragment's
+  context is the 15-key v3 cell, the model is 248 wide and names the hist215-v3
+  descriptor (`26d9271d...`, pinned with Club Arena).
+
+Still v2 only (each refuses v3, fail closed): the gateway
+(`src/lib/horses/solverV31IngressAuth.mjs`) and the Club Arena database's
+dataset, runtime-cell (no `line_class` column), agreement-receipt and SQL
+encoding checks. They open together with the Club Arena build path, so a v3
+round can be registered and its models fitted here, but not built or sealed.
 
 ## Pio semantics pinned by the worker
 
@@ -312,6 +386,39 @@ The existing node chronology derives cumulative lifetime chip contributions for
 `force_line`, omitting chance cards; it never appends a target decision.
 The full approved manifest checksum and new pipeline identity bind this assumption;
 artifact schemas and canonical context/action/pot/range/model definitions stay unchanged.
+
+**Range construction is declared, and a forced line is never registered**
+(2026-11-12; Club Arena migration `20261112185251`). A scenario may declare
+`range_construction`: `root` (no player has yet had a choice), `natural` (the
+solver's own reach ranges from a solve in which every earlier decision was
+free), `subgame` (a separate solve whose inputs are natural ranges exported
+from an upstream solve) or `forced`. A `conditional_history` or
+`conditional_root_action` scenario is the `forced` model and may declare
+nothing else; no other scenario may declare `forced`. `root` is refused for a
+target after any step at which the scenario's betting tree offered more than
+one action (`contract.tree_available_actions`: the distinct next values of the
+`tree_lines` sharing the line so far, plus the passive action Pio always
+builds, plus fold when facing a wager), the same rule the database applies. A
+`subgame` must declare `subgame_inputs` (`upstream_solve_checksum` and the
+non-root `upstream_node` whose ranges start it); the checksum is recorded, not
+verified, and the cell is held to the same data-evidence rule as a natural
+cell. Manifests written before the declaration existed (R6, R7, R8) still load
+unchanged and are not relabelled; the pinned manifest files are not in this
+repository, so the load test uses scenarios of their exact shape.
+`public_hist215.build_cell_provenance(manifest, manifest_checksum)` generates
+the registration's `cell_provenance` (public history with `available_actions`
+from the tree, game assumptions, runtime mapping, upstream solve) and refuses
+any harvest scenario that is forced or undeclared. `verify_round_registration`
+(the trainer's `--registration` check) recomputes it and refuses a registration
+whose `cell_provenance` differs in any field, so it is never written by hand.
+The one input it takes from the registration is `unnarrowed_seats` (a seat
+that took one action with every hand at its earlier decision), accepted only
+for a seat that made a real decision; the database confirms it on the solved
+data at the seal. `conditional_history` therefore remains usable for
+explicitly labelled research, and only there. The database repeats the rule on
+the solved data: at the seal a cell declared `natural` or `subgame` whose
+deciding player holds one rescaled range on more than 10% of its source boards
+is refused.
 
 Before any conditioned artifact can be constructed or sent, actual target ranges
 for **both** players must preserve the legal positive input masks and relative

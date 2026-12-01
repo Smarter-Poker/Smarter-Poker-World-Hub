@@ -17,8 +17,16 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPromoEvCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
 
 const QUALIFIER_TIERS = [
   { id: 'ACES_FULL_TENS', label: 'Aces Full Of Tens+ Beaten', oneInHands: 11500 },
@@ -76,7 +84,7 @@ const PROMO_EV_FAQS = [
   },
 ];
 
-export default function PromoEvCalculatorPage({
+function PromoEvCalculatorPage({
   initialJackpotPool = 250000,
   initialQualifier = 'QUAD_8S',
   initialLoserPct = 45,
@@ -88,6 +96,8 @@ export default function PromoEvCalculatorPage({
   initialHighHandPrize = 500,
   initialActiveTables = 12,
 }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const router = useRouter();
   const [jackpotPool, setJackpotPool] = useState(initialJackpotPool);
   const [qualifier, setQualifier] = useState(initialQualifier);
@@ -126,6 +136,16 @@ export default function PromoEvCalculatorPage({
     if (q.hh !== undefined) setHighHandPrize(Math.max(0, Number(q.hh) || 500));
     if (q.tables !== undefined) setActiveTables(Math.max(1, Math.min(100, Number(q.tables) || 12)));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    pool: jackpotPool,
+    qual: qualifier,
+    loser: loserPct,
+    winner: winnerPct,
+    table: tablePct,
+    drop: promoDrop,
+    hh: highHandPrize,
+  });
 
   const metrics = useMemo(() => {
     const safePool = Math.max(10000, Number(jackpotPool) || 250000);
@@ -264,7 +284,7 @@ export default function PromoEvCalculatorPage({
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -282,9 +302,26 @@ export default function PromoEvCalculatorPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier (Approximately <strong>$42,000 For Aces Full Of Tens</strong>, <strong>$115,000 For Quad 2s</strong>, And <strong>$245,000 For Quad 8s</strong> Under A Standard Promo Drop).
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier (Approximately <strong>$42,000 For Aces Full Of Tens</strong>, <strong>$115,000 For Quad 2s</strong>, And <strong>$245,000 For Quad 8s</strong> Under A Standard Promo Drop).
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Bad Beat Jackpot And High-Hand EV Calculator"
+              toolPath={canonicalPath}
+              summaryText={`BBJ Pool $${metrics.safePool.toLocaleString('en-US')} (${metrics.tierObj.label}): Net Promo EV = $${metrics.netPromoEvHour}/Hr | Breakeven Pool = $${metrics.breakevenPool.toLocaleString('en-US')}`}
+              presets={[
+                { id: 'quad_2s_180k', label: '$180,000 BBJ (Quad 2s+ Beaten) + $500/Hr High Hand', pool: 180000, tier: 'QUAD_2S', hh: 500 },
+                { id: 'aces_full_65k', label: '$65,000 BBJ (Aces Full Of Tens+) + $300/Hr High Hand', pool: 65000, tier: 'ACES_FULL_TENS', hh: 300 },
+                { id: 'quad_8s_350k', label: '$350,000 Mega BBJ (Quad 8s+ Beaten)', pool: 350000, tier: 'QUAD_8S', hh: 400 },
+              ]}
+              onSelectPreset={(p) => {
+                setJackpotPool(p.pool);
+                setQualifier(p.tier);
+                setHighHandPrize(p.hh);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -377,7 +414,7 @@ export default function PromoEvCalculatorPage({
               { label: 'Table Share % (15%-20%)', val: tablePct, set: setTablePct, step: 5, color: '#f8fafc' },
               { label: 'Room Share % (10%-20%)', val: roomPct, set: setRoomPct, step: 5, color: '#f8fafc' },
               { label: 'Promo Drop Per Pot ($1 Or $2)', val: promoDrop, set: setPromoDrop, step: 1, color: '#f87171' },
-              { label: 'High-Hand Hourly Prize ($)', val: highHandPrize, set: setHighHandPrize, step: 100, color: '#f2b84b' },
+              { label: 'High-Hand Hourly Prize ($)', val: highHandPrize, set: setHighHandPrize, step: 100, color: '#38bdf8' },
               { label: 'Active Tables In Room', val: activeTables, set: setActiveTables, step: 1, color: '#f8fafc' },
             ].map((input) => (
               <div key={input.label}>
@@ -444,11 +481,11 @@ export default function PromoEvCalculatorPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Gross Promo EV Per Hand
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 +${metrics.grossPromoEvHand} / Hand
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -482,6 +519,26 @@ export default function PromoEvCalculatorPage({
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="promo-ev-calculator"
+              toolName="Bad Beat Jackpot & High-Hand Promo EV Calculator"
+              eyebrow="Free Promo EV Cloud Sync"
+              title="Save This Jackpot & High-Hand Promo EV Spot Free"
+              description="Store Jackpot Drop Break-Even Thresholds & Hourly Promotional EV Estimates In Your Free Account."
+              ctaLabel="Save Promo EV Free"
+              summaryText={`BBJ Pool ${metrics.safePool.toLocaleString('en-US')} (${metrics.tierObj.label}): Net Promo EV = ${metrics.netPromoEvHour}/Hr | Breakeven Pool = ${metrics.breakevenPool.toLocaleString('en-US')}`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-promo-ev-calculator"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* Reference Matrix */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -507,7 +564,7 @@ export default function PromoEvCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.qualifier}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.hitOdds}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.breakevenPool1Drop}</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.breakevenPool2Drop}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.breakevenPool2Drop}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.strategicNote}</td>
                   </tr>
                 ))}
@@ -525,7 +582,7 @@ export default function PromoEvCalculatorPage({
             <Link href="/tools/rake-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Live Cash Game Rake &amp; Drop Calculator
             </Link>
-            <Link href="/tools/session-planner" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/session-planner" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Live Cash Session &amp; Stop-Loss Planner
             </Link>
             <Link href="/tools/poker-tax-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -535,13 +592,24 @@ export default function PromoEvCalculatorPage({
               12 Regional Live Poker Market Guides
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save High-Hand & Jackpot EV Spots & Find Best Rooms Free"
+              description={`Compare Bad Beat Jackpot And High-Hand Value Across ${roomLabel} Live Poker Rooms And Track Sessions Free.`}
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/promo-ev-calculator&src=promo-ev"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/promo-ev-calculator"
+            />
+
             <FaqSection faqs={PROMO_EV_FAQS} />
 
             <CitationBacklinkBox
@@ -590,5 +658,9 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
-  return { props: {} };
+  setPublicSeoHtmlCache(res);
+  return { props: { venueStats: await getVenueStatsProps() } };
 }
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PromoEvCalculatorPage);

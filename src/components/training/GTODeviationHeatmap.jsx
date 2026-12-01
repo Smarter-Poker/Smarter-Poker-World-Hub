@@ -24,8 +24,8 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
     // > 15% = Major Leak (Red)
     let color = '#22c55e'; // Green
     if (absDelta >= 15) color = '#ef4444'; // Red
-    else if (absDelta >= 8) color = '#f97316'; // Orange
-    else if (absDelta >= 3) color = '#eab308'; // Yellow
+    else if (absDelta >= 8) color = '#86daff'; // Orange
+    else if (absDelta >= 3) color = '#86daff'; // Yellow
 
     const isOver = delta > 0;
 
@@ -37,7 +37,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
         <div style={{
             background: 'rgba(15, 23, 42, 0.4)',
             border: '1px solid rgba(255,255,255,0.05)',
-            borderRadius: 12,
+            borderRadius: 0,
             padding: '16px 20px',
             marginBottom: 12,
             width: '100%'
@@ -51,7 +51,7 @@ export default function GTODeviationHeatmap({ label, actualPct = 0, gtoPct = 0, 
                 <div style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span style={{ fontSize: 12, color: '#94a3b8' }}>GTO: <strong style={{ color: '#00d4ff' }}>{safeGto.toFixed(1)}%</strong></span>
-                        <span style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>{safeActual.toFixed(1)}%</span>
+                        <span style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>{safeActual.toFixed(1)}%</span>
                     </div>
                 </div>
             </div>

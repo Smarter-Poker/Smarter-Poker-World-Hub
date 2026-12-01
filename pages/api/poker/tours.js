@@ -14,6 +14,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { tourCanonical, registryCodeForTour } from '../../../src/lib/seo/tourPageSeo';
 import { readTourScheduleRows, attachDatabaseTourSchedules } from '../../../src/lib/poker/tourSchedule.mjs';
+import { tourCalendarToday, tourStopRange } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -126,53 +127,16 @@ function buildVenueNameLookup() {
 const venueLookup = buildVenueNameLookup();
 
 // Get upcoming series from registry stops/series data
+//
+// Every stop carries ISO start_date/end_date: database stops always did, and
+// the bundled registry was given them on 2026-11-30. This used to parse the
+// bundled "Apr 11 - Apr 12" strings against a hard-wired SCHEDULE_YEAR of
+// 2026 and compare them with the UTC day, so a stop on its last day vanished
+// from this list at 6 pm Central while the Tours page still printed LIVE NOW
+// for it. Both now read the stop through tourStopRange and the platform's
+// America/Chicago poker day; a stop with no ISO dates is undated, not 2026.
 function getUpcomingSeries(tourCode, registryTours) {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const MONTHS = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
-
-    // These arrays are explicitly the 2026 schedule. An expired stop is not
-    // evidence of a repeat next year. Only a source-supplied year overrides it.
-    const SCHEDULE_YEAR = 2026;
-
-    // Parse informal dates like "Apr 2-13" or "Feb 22 - Mar 9"
-    function parseInformalDate(dateStr) {
-        if (!dateStr) return null;
-        const parts = dateStr.split(/\s*[--]\s*/);
-        // An explicit 4-digit year anywhere in the string wins over the catalog year.
-        const explicitYearMatch = dateStr.match(/\b(20\d{2})\b/);
-        const explicitYear = explicitYearMatch ? parseInt(explicitYearMatch[1], 10) : null;
-        const parseOne = (s, fallbackMonth) => {
-            if (!s) return null;
-            s = s.trim().replace(',', '');
-            const m = s.match(/^([A-Z][a-z]{2})\s+(\d{1,2})(?:\s+(\d{4}))?/);
-            if (m) {
-                const month = MONTHS[m[1]];
-                if (month === undefined) return null;
-                if (m[3]) return new Date(Date.UTC(parseInt(m[3], 10), month, parseInt(m[2])));
-                if (explicitYear) return new Date(Date.UTC(explicitYear, month, parseInt(m[2])));
-                return new Date(Date.UTC(SCHEDULE_YEAR, month, parseInt(m[2])));
-            }
-            const dayOnly = s.match(/^(\d{1,2})$/);
-            if (dayOnly && fallbackMonth !== undefined) {
-                const baseYear = explicitYear || SCHEDULE_YEAR;
-                return new Date(Date.UTC(baseYear, fallbackMonth, parseInt(dayOnly[1])));
-            }
-            return null;
-        };
-        const start = parseOne(parts[0]);
-        if (!start) return null;
-        let end = start;
-        if (parts.length >= 2) {
-            end = parseOne(parts[parts.length - 1], start.getUTCMonth()) || start;
-            // Range wrapping the new year (e.g. "Dec 28 - Jan 5")
-            if (end < start) {
-                end.setUTCFullYear(end.getUTCFullYear() + 1);
-            }
-        }
-        return { start, end };
-    }
-
+    const today = tourCalendarToday();
     const results = [];
     const toursToCheck = registryTours || getToursFromRegistry();
 
@@ -186,18 +150,16 @@ function getUpcomingSeries(tourCode, registryTours) {
         ];
 
         for (const stop of allStops) {
-            const dates = stop.schedule_source === 'database_recorded'
-                ? { start: new Date(stop.start_date + 'T00:00:00Z'), end: new Date(stop.end_date + 'T00:00:00Z') }
-                : parseInformalDate(stop.dates);
-            if (!dates) continue;
-            
+            const range = tourStopRange(stop);
+            if (!range) continue;
+
             // Include if end date is today or later
-            if (dates.end >= today) {
+            if (range.end >= today) {
                 results.push({
                     ...stop,
                     tour: tour.tour_code,
-                    start_date: dates.start.toISOString().split('T')[0],
-                    end_date: dates.end.toISOString().split('T')[0],
+                    start_date: range.start,
+                    end_date: range.end,
                     short_name: stop.name || stop.venue || 'Tour Stop',
                 });
             }

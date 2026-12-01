@@ -14,7 +14,7 @@ const LIMP_SCENARIOS = [
     hands: ['Literally anything you\'re dealt', 'Check and see a free flop', 'Raise strong hands to ISO'],
     reason: 'Free flop from the BB. Only raise to isolate limpers with premium hands.',
     tip: 'Raise to 4-5x + 1x per limper with AA-TT, AQ+. Check everything else.' },
-  { title: 'Overlimp IP', verdict: 'SOMETIMES ✓', color: '#f59e0b',
+  { title: 'Overlimp IP', verdict: 'SOMETIMES ✓', color: '#86daff',
     hands: ['Small pairs (22-77) for set-mining', 'Suited connectors IP', 'Suited aces'],
     reason: 'When 2+ limpers, overlimping IP gives great implied odds. You invest 1 BB to win 5+.',
     tip: 'Only overlimp in position. OOP overlimping is a leak.' },
@@ -30,7 +30,7 @@ export default function PreFlopLimpStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Pre-Flop Limp Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Limping Isn't Always Bad - Know When It's Profitable.</p>
@@ -46,7 +46,7 @@ export default function PreFlopLimpStrategy() {
       </div>
 
       <motion.div key={scenarioIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: scenario.color, marginBottom: 8 }}>{scenario.verdict}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{scenario.reason}</p>
 

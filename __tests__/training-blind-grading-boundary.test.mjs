@@ -1,3 +1,4 @@
+import * as decisionCoaching from '../src/lib/training/decisionCoaching.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -93,6 +94,7 @@ function loadRecordQuestionHandler({
   let authorizationCalls = 0;
   let idempotencyReads = 0;
   const dependencies = {
+    '../../../src/lib/training/decisionCoaching.mjs': decisionCoaching,
     '../../../src/lib/serverAuth': {
       getServerUserWithFallback: async () => ({
         user: { id: receiptPayload.sub },
@@ -269,7 +271,7 @@ test('record-question reveals coaching data only after canonical grading persist
   );
   assert.match(api, /gradeTrainingAnswer\(\{/);
   assert.match(api, /correctAnswer: servedQuestion\.correctAnswer/);
-  assert.match(api, /explanation: servedQuestion\.explanation/);
+  assert.match(api, /coachingForServedAnswer\(servedQuestion, verified, measuredMix\)/);
   assert.match(api, /continuation: revealedContinuationAction/);
   assert.match(api, /continuation: revealedContinuationAction/);
   assert.ok(responseAt > insertAt, 'new-answer feedback must be sent only after durable persistence');
@@ -818,4 +820,71 @@ test('the felt never invents a pre-answer mix or fallback answer key', () => {
   assert.match(table, /\? \{ rngRoll, rngMode: rngHighLow \}/);
   assert.match(table, /question\?\._gradingContext\?\.difficultyMode \|\| question\?\._difficultyApplied/);
   assert.match(table, /gradingPending: true/);
+});
+
+test('the curated bank never serves a heuristic-keyed action drill in any variant', async () => {
+  // This test used to pin action drills whose answer key came from the horse
+  // brain (a playing heuristic). On 2026-11-29 that key graded a 20 BB button
+  // raise with AJo as wrong against an all-in. The curated bank now asks
+  // concept questions only, and the serving gate refuses any cached action
+  // drill that still carries a heuristic key.
+  const { generateCuratedPokerConceptBatch } = await import('../src/lib/training/curatedPokerConcepts.js');
+  const { sealCanonicalTrainingQuestion } = await import('../tests/helpers/canonicalTrainingPolicyFixture.mjs');
+  const { gradeTrainingAnswer } = await import('../src/lib/training/answerGradingContract.mjs');
+  const { trainingQuestionCampaignEligibility } = await import('../src/lib/training/trainingAttemptDelivery.mjs');
+  for (const variant of ['nlh', 'plo4', 'plo5', 'plo6', 'plo8']) {
+    const batch = generateCuratedPokerConceptBatch({
+      gameId: 'cash-007', level: 1, count: 8, gameConfig: { variant, pioGameType: 'cash' },
+      spotTypes: ['bb_defense'], positions: ['BTN'], stackDepths: [100],
+    });
+    assert.equal(batch.length, 8);
+    for (const drill of batch) {
+      assert.equal(drill.scenario.isActionDrill, false);
+      assert.doesNotMatch(drill.question, /which action would you take/i);
+      assert.doesNotMatch(drill.explanation, /% frequency|highest-EV|BB EV|training model/i);
+      assert.equal(drill.structuredExplanation, undefined);
+      const canonical = sealCanonicalTrainingQuestion(drill, { policyKind: 'curated' });
+      for (const mode of ['beginner', 'standard', 'expert']) {
+        const verdict = gradeTrainingAnswer({
+          canonicalQuestion: canonical, selectedAnswer: canonical.correctAnswer, difficultyMode: mode,
+        });
+        assert.equal(verdict.grade.isCorrect, true);
+        assert.equal(verdict.grade.solverVerified, false);
+      }
+      const forged = { ...canonical, scenario: { ...canonical.scenario, isActionDrill: true } };
+      assert.deepEqual(
+        { ...trainingQuestionCampaignEligibility(forged) },
+        { eligible: false, reason: 'heuristic_answer_key' },
+      );
+    }
+  }
+});
+
+test('audited chart percentages bind to answer ids including a measured zero, and missing values stay unknown', async () => {
+  const { normalizeAuditedChartQuestion, isVerifiedSolverQuestion } = await import('../src/lib/training/solverDecisionEvidence.js');
+  const { sealCanonicalTrainingQuestion } = await import('../tests/helpers/canonicalTrainingPolicyFixture.mjs');
+  const raw = { id: 'match-chart', type: 'CHART', source: 'CHART', correctAnswer: 'push',
+    scenario: { street: 'preflop', heroPosition: 'BTN', villainPosition: 'BB', heroStack: 10, pot: 1.5 },
+    heroCards: ['As','Ah'], boardCards: [], options: [{ id: 'push', text: 'Push', frequency: 75.5 }, { id: 'fold', text: 'Fold', frequency: 24.5 }] };
+  for (const [push, fold] of [[75.5,24.5],[100,0]]) {
+    const q = structuredClone(raw);
+    q.options[0].frequency = push;
+    q.options[1].frequency = fold;
+    const chart = sealCanonicalTrainingQuestion(normalizeAuditedChartQuestion(q), { policyKind: 'chart' });
+    assert.ok(isVerifiedSolverQuestion(chart));
+    chart.options.reverse();
+    const mix = decisionCoaching.measuredActionFrequencies(chart, true);
+    assert.equal(mix[chart.correctAnswer], push);
+    assert.equal(mix.fold, fold);
+    assert.match(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /^The push\/fold chart gives /);
+    assert.doesNotMatch(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation, /audited/i);
+    assert.ok(decisionCoaching.coachingForServedAnswer(chart, true, mix).explanation.includes(`${push}%`));
+  }
+  for (const absent of [undefined, null, '', false]) {
+    const q = structuredClone(raw);
+    q.options[0].frequency = 100;
+    q.options[1].frequency = absent;
+    assert.equal(normalizeAuditedChartQuestion(q).gtoFrequencies, undefined);
+    assert.equal(decisionCoaching.measuredActionFrequencies({ ...q, frequencies: { push: 1, fold: absent } }, true), null);
+  }
 });

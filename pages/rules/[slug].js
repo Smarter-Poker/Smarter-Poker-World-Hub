@@ -5,8 +5,8 @@
  * Server-rendered floor ruling guide at /rules/<slug> (and raw Markdown at
  * /rules/<slug>.md).
  *
- * Design: #SmarterCasinoRealism (#020608 obsidian, #101a20 gunmetal, #25c8ff cyan,
- * #f2b84b vault gold, borderRadius: '2px').
+ * Design: #SMARTERDESIGN (#060d1a ink-navy, #081121 panel, #38bdf8 ice-blue,
+ * #1d4ed8 cobalt primary CTA, 1px steel rim rgba(148, 184, 224, 0.28)).
  * House style: Title Case, zero em dashes.
  */
 
@@ -16,6 +16,12 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
+import { resolveConceptToolBridge } from '../../src/lib/seo/conceptToolBridge.mjs';
+import seoKitStyles from '../../src/components/seo/SmarterSeoKit.module.css';
 import {
   POKER_RULES,
   RULES_AS_OF,
@@ -24,6 +30,9 @@ import {
   getRuleBySlug,
   rulePath,
 } from '../../src/content/rules/rules';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
+import { readGlossaryTerms, glossaryLinksFor } from '../../src/lib/learn/glossaryLinks.js';
 
 export async function getStaticPaths() {
   return {
@@ -40,19 +49,54 @@ export async function getStaticProps({ params }) {
     (r) => r.category === rule.category && r.slug !== rule.slug
   ).slice(0, 5);
 
+  // A ruling links a glossary term only when /glossary/<slug> exists. The
+  // rules named terms the glossary never defined (club-arena, side-pot,
+  // all-in, push-fold) and every one printed a link to a 404 (live SEO
+  // contract, 2026-11-28). Same resolver the lessons use.
+  const glossaryTerms = glossaryLinksFor(rule.relatedTerms, readGlossaryTerms()).map((t) => t.slug);
+
   return {
     props: {
       rule,
       peerRules,
+      glossaryTerms,
+      venueStats: await getVenueStatsProps(),
     },
+    // ISR: the room count is re-read at most once an hour (venueStats).
+    revalidate: VENUE_STATS_REVALIDATE_S,
   };
 }
 
-export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
+function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
   const [rulingCopiedKey, setRulingCopiedKey] = useState('');
   const canonicalPath = rulePath(rule.slug);
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const mdPath = `${canonicalPath}.md`;
+  const bridge = resolveConceptToolBridge({
+    kind: 'rules',
+    slug: rule.slug,
+    title: rule.title,
+    category: rule.category,
+  });
+
+  const handleBridgeSignup = () => {
+    trackSeoFunnelEvent('seo_concept_bridge_click', {
+      kind: 'rules',
+      slug: rule.slug,
+      target_tool: bridge.toolHref,
+      action: 'signup',
+    });
+    openQuickSignup({
+      unlockKey: bridge.unlockKey,
+      redirectPath: canonicalPath,
+      source: 'rules-tool-bridge',
+      eyebrow: bridge.eyebrow,
+      title: `Practice ${rule.title} Free In 107 GTO Games`,
+      subtitle: `Apply ${rule.title} With ${bridge.toolLabel}, 107 Interactive GTO Training Games, And Saved Study Progress.`,
+    });
+  };
   const qrSvgPath = `/api/seo/qr?path=${encodeURIComponent(canonicalPath)}&label=${encodeURIComponent(rule.title)}`;
   const groupChatRulingText = `[Floor Rule Reference (${rule.tdaRef}): ${rule.title}] ${rule.summary} (Citing Published Poker TDA / Robert's Rules Of Poker Standards; Local House Rules Govern At Individual Venues). Full Reference & Table Scenarios: ${canonicalUrl}`;
   const redditMarkdownRuling = `> **Floor Rule Reference: ${rule.title} (Citing ${rule.tdaRef})**\n> ${rule.summary}\n> *Source Attribution: Independent Educational Summary Citing Published Poker TDA & Robert's Rules Of Poker (RROP) Standards via [Smarter.Poker Floor Reference](${canonicalUrl})*`;
@@ -146,7 +190,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
         <article>
           <header style={styles.heroPlate}>
             <div style={styles.badgeRow}>
-              <span style={styles.goldBadge}>{rule.tdaRef}</span>
+              <span style={styles.primaryBadge}>{rule.tdaRef}</span>
               <span style={styles.cyanBadge}>{rule.category}</span>
               <a href={mdPath} style={styles.mdBadge}>
                 RAW MARKDOWN ({mdPath})
@@ -156,11 +200,76 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
             <h1 style={styles.h1}>{rule.h1}</h1>
 
             <div id="quick-answer-summary" style={styles.summaryBox}>
-              <div style={styles.summaryLabel}>FLOOR RULE REFERENCE SUMMARY (CITING {rule.tdaRef})</div>
+              <div style={styles.summaryLabel}>10-SECOND FLOOR QUICK-RULING CARD (CITING {rule.tdaRef})</div>
               <p style={styles.summaryText}>{rule.summary}</p>
               <p style={{ margin: '8px 0 0 0', fontSize: '12px', color: '#94a3b8', lineHeight: 1.5 }}>
                 {"Source Attribution: Independent Educational Reference Summary Citing Published Poker Tournament Directors Association (TDA) Rules And Robert's Rules Of Poker (RROP). Smarter.Poker Is An Independent Publisher; In Any Live Cardroom Or Tournament, The Supervising Floor Director And Posted House Rules Hold Final Authority."}
               </p>
+              <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => handleCopyRuling('quick-citation', groupChatRulingText)}
+                  style={{
+                    padding: '8px 13px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    background: rulingCopiedKey === 'quick-citation' ? '#047857' : '#1d4ed8',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '2px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {rulingCopiedKey === 'quick-citation'
+                    ? 'Copied Official Ruling Summary + Canonical URL'
+                    : '10-Second Floor Quick-Ruling Card & Copy Citation'}
+                </button>
+                <Link
+                  href="/tools/who-wins-calculator"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    background: '#101a20',
+                    color: '#25c8ff',
+                    border: '1px solid #25c8ff',
+                    borderRadius: '2px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  Who Wins Showdown Calculator
+                </Link>
+                <Link
+                  href="/tools/side-pot-calculator"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    background: '#101a20',
+                    color: '#25c8ff',
+                    border: '1px solid #2b4663',
+                    borderRadius: '2px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  Side Pot Calculator
+                </Link>
+                <Link
+                  href="/tools/shot-clock"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    background: '#101a20',
+                    color: '#38bdf8',
+                    border: '1px solid #2b4663',
+                    borderRadius: '2px',
+                    textDecoration: 'none',
+                  }}
+                >
+                  TDA Shot Clock Timer
+                </Link>
+              </div>
             </div>
 
             <div
@@ -169,7 +278,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
                 marginTop: '14px',
                 padding: '14px 16px',
                 background: '#081118',
-                border: '1px solid #1e293b',
+                border: '1px solid #2b4663',
                 borderRadius: '2px',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -179,7 +288,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
               }}
             >
               <div style={{ flex: '1 1 360px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#f2b84b', letterSpacing: '0.04em', marginBottom: '8px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.04em', marginBottom: '8px' }}>
                   SETTLE THE BET AT THE TABLE: SHARE OR PRINT THIS FLOOR RULE REFERENCE SHEET
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -229,8 +338,8 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
                       fontSize: '12px',
                       fontWeight: 700,
                       background: '#101a20',
-                      color: '#f2b84b',
-                      border: '1px solid #f2b84b',
+                      color: '#38bdf8',
+                      border: '1px solid #38bdf8',
                       borderRadius: '2px',
                       cursor: 'pointer',
                     }}
@@ -248,7 +357,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
                   gap: '10px',
                   padding: '8px 10px',
                   background: '#050b10',
-                  border: '1px solid #1e293b',
+                  border: '1px solid #2b4663',
                   borderRadius: '2px',
                 }}
               >
@@ -283,13 +392,131 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
               }
               body, main, div, article, section, header {
                 background: #ffffff !important;
-                color: #0f172a !important;
+                color: #0d1f33 !important;
                 border-color: #cbd5e1 !important;
               }
             }
           `,
             }}
           />
+
+          <section
+            data-testid="concept-tool-bridge"
+            aria-label={bridge.eyebrow}
+            className={`${seoKitStyles.kit} no-print`}
+            style={{
+              margin: '0 0 22px',
+              padding: '16px 18px',
+              background: 'linear-gradient(180deg, #111827 0%, #0b1120 100%)',
+              border: '1px solid #2563eb',
+              boxShadow: 'inset 0 1px 0 rgba(56, 189, 248, 0.35), 0 8px 20px rgba(0, 0, 0, 0.45)',
+              borderRadius: 0,
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '14px 16px',
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+              <span className={seoKitStyles.eyebrowTag}>{bridge.eyebrow}</span>
+              <h2
+                style={{
+                  margin: '8px 0 4px',
+                  fontSize: '17px',
+                  fontWeight: 800,
+                  color: '#f8fafc',
+                  lineHeight: 1.25,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {bridge.headline}
+              </h2>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '13.5px',
+                  lineHeight: 1.5,
+                  color: '#cbd5e1',
+                }}
+              >
+                {bridge.subcopy}
+              </p>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '10px',
+                flex: '1 1 260px',
+                maxWidth: '100%',
+                minWidth: 0,
+              }}
+            >
+              <Link
+                href={bridge.toolHref}
+                data-testid="concept-bridge-tool-link"
+                onClick={() =>
+                  trackSeoFunnelEvent('seo_concept_bridge_click', {
+                    kind: 'rules',
+                    slug: rule.slug,
+                    target_tool: bridge.toolHref,
+                    action: 'tool',
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '10px 16px',
+                  background: '#0b1120',
+                  border: '1px solid #38bdf8',
+                  borderRadius: 0,
+                  color: '#38bdf8',
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  textAlign: 'center',
+                  textDecoration: 'none',
+                  whiteSpace: 'normal',
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                Open {bridge.toolLabel} Free
+              </Link>
+              <button
+                type="button"
+                data-testid="concept-bridge-signup-cta"
+                onClick={handleBridgeSignup}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '44px',
+                  padding: '10px 16px',
+                  background: '#2563eb',
+                  border: '1px solid #38bdf8',
+                  borderRadius: 0,
+                  color: '#ffffff',
+                  fontSize: '13.5px',
+                  fontWeight: 800,
+                  lineHeight: 1.25,
+                  textAlign: 'center',
+                  whiteSpace: 'normal',
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                  cursor: 'pointer',
+                }}
+              >
+                Practice Free In 107 GTO Games
+              </button>
+            </div>
+          </section>
 
           <section style={styles.sectionPlate}>
             <h2 style={styles.h2}>Official TDA &amp; RROP Floor Ruling Procedure</h2>
@@ -313,7 +540,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
                 <div key={sc.situation} style={styles.scenarioCard}>
                   <div style={styles.scenarioNum}>SCENARIO #{idx + 1}</div>
                   <div style={styles.scenarioBlock}>
-                    <span style={styles.scenarioHeadingGold}>Table Situation:</span>
+                    <span style={styles.scenarioHeadingPrimary}>Table Situation:</span>
                     <p style={styles.scenarioText}>{sc.situation}</p>
                   </div>
                   <div style={styles.scenarioBlockRuling}>
@@ -324,6 +551,16 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
               ))}
             </div>
           </section>
+
+          <SmarterConversionCta
+            eyebrow="Free Live Poker & GTO Account"
+            title="Play Smarter Live Poker With Free Floor Rules, Rooms & GTO Tools"
+            description={`Find ${roomLabel} Live Poker Rooms, Track Your Bankroll Sessions, And Practice 107 Free GTO Drills In One Account.`}
+            primaryLabel="Create Free Account"
+            primaryHref={`/auth/signup?redirect=/hub/poker-near-me/lobby&src=rule-${encodeURIComponent(rule.slug)}`}
+            secondaryLabel="Browse Live Poker Rooms"
+            secondaryHref="/hub/poker-near-me/lobby"
+          />
 
           <section style={styles.twoColGrid}>
             <div style={styles.colPlate}>
@@ -355,7 +592,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
                 Review Official Definitions For Core Terms Referenced In This Floor Ruling:
               </p>
               <div style={styles.chipWrap}>
-                {(rule.relatedTerms || []).map((termSlug) => (
+                {glossaryTerms.map((termSlug) => (
                   <Link key={termSlug} href={`/glossary/${termSlug}`} style={styles.glossaryChip}>
                     {`/glossary/${termSlug}`}
                   </Link>
@@ -421,6 +658,14 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
             </a>
           </div>
 
+          <div style={{ margin: '28px 0' }}>
+            <SmarterAccountUnlockGate
+              variant="study-deck"
+              context="rules-detail"
+              redirectPath={`/rules/${rule.slug}`}
+            />
+          </div>
+
           <p style={styles.complianceFooter}>
             Smarter.Poker Is A Free-To-Play Poker Training, Rules Reference, And Social Community Platform. 18+. Club
             Chips And Diamonds Have No Cash Value.
@@ -434,7 +679,7 @@ export default function PokerRuleDetailPage({ rule, peerRules = [] }) {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#020608',
+    backgroundColor: '#060d1a',
     color: '#e2e8f0',
     fontFamily: 'var(--font-inter), Inter, system-ui, -apple-system, sans-serif',
   },
@@ -477,10 +722,10 @@ const styles = {
     gap: '10px',
     marginBottom: '14px',
   },
-  goldBadge: {
-    backgroundColor: 'rgba(242, 184, 75, 0.14)',
-    border: '1px solid #f2b84b',
-    color: '#f2b84b',
+  primaryBadge: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     letterSpacing: '0.07em',
@@ -517,17 +762,17 @@ const styles = {
   },
   summaryBox: {
     backgroundColor: '#020608',
-    borderLeft: '4px solid #f2b84b',
-    borderTop: '1px solid rgba(242, 184, 75, 0.25)',
-    borderRight: '1px solid rgba(242, 184, 75, 0.25)',
-    borderBottom: '1px solid rgba(242, 184, 75, 0.25)',
+    borderLeft: '4px solid #38bdf8',
+    borderTop: '1px solid rgba(148, 184, 224, 0.28)',
+    borderRight: '1px solid rgba(148, 184, 224, 0.28)',
+    borderBottom: '1px solid rgba(148, 184, 224, 0.28)',
     borderRadius: '2px',
     padding: '16px 18px',
   },
   summaryLabel: {
     fontSize: '11px',
     fontWeight: 800,
-    color: '#f2b84b',
+    color: '#38bdf8',
     letterSpacing: '0.08em',
     marginBottom: '6px',
   },
@@ -585,7 +830,7 @@ const styles = {
   scenarioNum: {
     fontSize: '11px',
     fontWeight: 800,
-    color: '#f2b84b',
+    color: '#38bdf8',
     letterSpacing: '0.08em',
     marginBottom: '8px',
   },
@@ -596,11 +841,11 @@ const styles = {
     borderTop: '1px solid rgba(148, 163, 184, 0.14)',
     paddingTop: '10px',
   },
-  scenarioHeadingGold: {
+  scenarioHeadingPrimary: {
     display: 'block',
     fontSize: '12px',
     fontWeight: 700,
-    color: '#f2b84b',
+    color: '#38bdf8',
     marginBottom: '4px',
   },
   scenarioHeadingCyan: {
@@ -638,7 +883,7 @@ const styles = {
   h3Small: {
     fontSize: '14px',
     fontWeight: 700,
-    color: '#f2b84b',
+    color: '#38bdf8',
     margin: '0 0 8px',
   },
   smallNote: {
@@ -664,7 +909,7 @@ const styles = {
   calcTag: {
     fontSize: '10px',
     fontWeight: 800,
-    color: '#f2b84b',
+    color: '#38bdf8',
     letterSpacing: '0.08em',
   },
   calcTitle: {
@@ -688,9 +933,9 @@ const styles = {
     textDecoration: 'none',
   },
   glossaryAllChip: {
-    backgroundColor: 'rgba(242, 184, 75, 0.14)',
-    border: '1px solid #f2b84b',
-    color: '#f2b84b',
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '12.5px',
     fontWeight: 700,
     padding: '6px 11px',
@@ -755,7 +1000,7 @@ const styles = {
     textDecoration: 'none',
   },
   rawIndexLink: {
-    color: '#f2b84b',
+    color: '#38bdf8',
     fontSize: '13px',
     fontWeight: 600,
     textDecoration: 'none',
@@ -767,3 +1012,6 @@ const styles = {
     marginTop: '32px',
   },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(PokerRuleDetailPage);

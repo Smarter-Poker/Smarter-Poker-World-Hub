@@ -50,6 +50,45 @@ class TourStopExtractionTests(unittest.TestCase):
             self.assertEqual(transport.call_count, 2)
         self.assertNotIn('venue', rows[1])
 
+    def test_wynn_artwork_pdf_can_exceed_eight_mib_and_still_has_a_bound(self):
+        size = 23785821  # Venue championship schedule downloaded 2026-11-14.
+        url = 'https://cdn.wynnresorts.com/Poker/WPT/schedule.pdf'
+        with mock.patch.object(scraper.shutil, 'which', return_value='/usr/bin/pdftotext'), \
+             mock.patch.object(scraper.subprocess, 'run') as extract:
+            extract.return_value.returncode = 0
+            extract.return_value.stdout = b'official schedule'
+            with mock.patch.object(scraper.urllib.request, 'urlopen',
+                                   return_value=io.BytesIO(b'%PDF' + bytes(size - 4))):
+                self.assertEqual(scraper.schedule_pdf_text(url, 'cdn.wynnresorts.com'), 'official schedule')
+            with mock.patch.object(scraper, 'WYNN_PDF_MAX_BYTES', 128), \
+                 mock.patch.object(scraper.urllib.request, 'urlopen', return_value=io.BytesIO(b'%PDF' + bytes(125))):
+                self.assertEqual(scraper.schedule_pdf_text(url, 'cdn.wynnresorts.com'), '')
+            self.assertEqual(extract.call_count, 1)
+
+    def test_wynn_schedule_binds_both_dates_to_each_named_championship(self):
+        url = 'https://cdn.wynnresorts.com/image/upload/v123/x/Poker/WPT/WPT_World_Championship_Schedule.pdf'
+        page = f'<a href="{url}">View Schedule</a>'
+        for code, name in scraper.WYNN_CHAMPIONSHIPS.items():
+            schedule = (f'NOVEMBER 27 - DECEMBER 21, 2026\nDec. 5   9 a.m.   Other Game\n'
+                        f'         11 a.m.   {name} Day 1A    $400\n'
+                        f'Dec. 8   1 p.m.   {name} Final Table\n')
+            with mock.patch.object(scraper, 'schedule_pdf_text', return_value=schedule):
+                rows, source, digest = scraper.wynn_championship_schedule(code, page, date(2026, 11, 14))
+                self.assertEqual((source, len(digest)), (url, 64))
+                self.assertEqual([(r['start'], r['end']) for r in rows], [('2026-12-05', '2026-12-08')])
+            for bad in (schedule.replace('Day 1A', 'Day 1B'), schedule.replace('Dec. 8', 'Nov. 8'),
+                        schedule.replace(name, 'Satellite to ' + name)):
+                with mock.patch.object(scraper, 'schedule_pdf_text', return_value=bad):
+                    self.assertFalse(scraper.wynn_championship_schedule(code, page, date(2026, 11, 14))[0])
+
+    def test_eastern_monthly_event_uses_its_own_announcement_date(self):
+        url = scraper.select_schedule_url('EASTERNPT', 'https://www.easternpokertour.com/')
+        news = ('THE 8th $10,000 MONTHLY EVENT FOR SEASON 36 has been scheduled for November 21, 2026. '
+                'Last year we joined Bar Poker Open November 13 - 16, 2026!')
+        rows = scraper.extract_stops(news, url, date(2026, 11, 14), 'EASTERNPT')
+        self.assertEqual([(r['start'], r['end']) for r in rows], [('2026-11-21', '2026-11-21')])
+        self.assertNotIn('Bar Poker', rows[0]['stop_name'])
+
     def test_wpt_obsolete_source_selection_preserves_newer_registry(self):
         rows = [{'tour_code': 'WPT', 'schedule_url': 'https://www.worldpokertour.com/schedule/'},
                 {'tour_code': 'WPTPRIME', 'schedule_url': 'https://www.worldpokertour.com/tours/'}]
@@ -1025,6 +1064,20 @@ class OfficialSourceParserTests(unittest.TestCase):
         self.assertEqual(scraper.extract_stops(body.replace('The 2026', 'The tour'), url, self.TODAY, tour_code='AUPT'), [])
         self.assertEqual(scraper.extract_stops(body + '<p>The 2027 Ante Up Poker Tour</p>', url, self.TODAY, tour_code='AUPT'), [])
 
+    def test_ante_up_requires_a_dated_past_schedule_and_its_pending_finale(self):
+        url = 'https://anteupmagazine.com/where-to-play/tour/'
+        page = ('<p>The 2026 Ante Up Poker Tour.</p><strong>Sycuan Casino Resort</strong>'
+                '<p>From <strong>October 16-25</strong>, we partner with the SoCal Classic.</p>'
+                '<h2>The Grand Finale</h2><p>We’ll close out the 2026 season with the '
+                'Ante Up Poker Championship. While the final dates are still being confirmed, stay tuned.</p>')
+        at = date(2026, 11, 14)
+        self.assertTrue(scraper.ante_up_finale_dates_pending('AUPT', url, page, at))
+        for other in (page.replace('October 16-25', 'December 16-25'),
+                      page.replace('October 16-25', 'TBD'), page.replace('being confirmed', 'announced'),
+                      '<!--' + page + '-->'):
+            self.assertFalse(scraper.ante_up_finale_dates_pending('AUPT', url, other, at))
+        self.assertFalse(scraper.ante_up_finale_dates_pending('AUPT', url, page, date(2027, 1, 1)))
+
     def test_bar_poker_open_championship_and_wtp_open_need_matching_years(self):
         bpo = ('<title>Bar Poker Open - 2026 Atlantic City Championship</title><h1>ATLANTIC CITY<br>NEW JERSEY</h1>'
                '<p class="x">November 13-16, {year}</p>')
@@ -1098,6 +1151,197 @@ class TourSourceRegistryMigrationTests(unittest.TestCase):
         for url in ('https://msptpoker.com/', 'https://borgata.mgmresorts.com/en/casino/poker.html',
                     'https://barpokeropen.com/championship', 'https://www.worldtavernpoker.info/open-2026'):
             self.assertIn(f"'{url}'", code)
+
+
+class ARunReportsTheRuntimeNotEachSiteTests(unittest.TestCase):
+    """Incident 747a7b32 (2026-11-20): 20 of 21 tours fetched, WTP's ended season
+    parsed as empty, and the collector exited 1 as a critical runtime failure."""
+
+    TODAY = date(2026, 11, 20)
+    URL = 'https://www.worldtavernpoker.info/open-2026'
+
+    def ended_stop(self):
+        return {'stop_name': 'World Tavern Poker OPEN 2026', 'start': '2026-10-31', 'end': '2026-11-05'}
+
+    def stored_row(self, **changed):
+        row = {'stop_name': 'World Tavern Poker OPEN 2026', 'stop_start_date': '2026-10-31',
+               'start_date': '2026-10-31', 'source_url': self.URL}
+        row.update(changed)
+        return row
+
+    def test_a_known_page_whose_stops_all_ended_is_between_seasons(self):
+        self.assertTrue(scraper.season_ended_on_known_page(
+            [self.ended_stop()], [self.stored_row()], self.URL, self.TODAY))
+        self.assertTrue(scraper.season_ended_on_known_page(
+            [self.ended_stop()], [self.stored_row()], self.URL + '/', self.TODAY))
+
+    def test_anything_short_of_that_proof_stays_a_source_error(self):
+        f = scraper.season_ended_on_known_page
+        self.assertFalse(f([], [self.stored_row()], self.URL, self.TODAY))
+        self.assertFalse(f([self.ended_stop()], None, self.URL, self.TODAY))
+        self.assertFalse(f([self.ended_stop()], [], self.URL, self.TODAY))
+        self.assertFalse(f([self.ended_stop()], [self.stored_row(source_url='https://other.test/x')],
+                           self.URL, self.TODAY))
+        self.assertFalse(f([dict(self.ended_stop(), stop_name='A New Event')], [self.stored_row()],
+                           self.URL, self.TODAY))
+        # Still inside the 14-day window: not ended for this purpose.
+        self.assertFalse(f([self.ended_stop()], [self.stored_row()], self.URL, date(2026, 11, 10)))
+        self.assertFalse(f([dict(self.ended_stop(), end='not-a-date')], [self.stored_row()],
+                           self.URL, self.TODAY))
+
+    def test_the_exit_code_is_the_runtime(self):
+        self.assertEqual(scraper.run_exit_code(20, 0, 0), 0)
+        self.assertEqual(scraper.run_exit_code(0, 0, 0), 1)
+        self.assertEqual(scraper.run_exit_code(20, 1, 0), 1)
+        self.assertEqual(scraper.run_exit_code(20, 0, 1), 1)
+
+    def run_tours(self, tours, fetch, stops_for, sb_get_rows):
+        session, heartbeats, registry = mock.Mock(), [], []
+        with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
+             mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'load_tours', return_value=tours), \
+             mock.patch.object(scraper, 'create_session', return_value=session), \
+             mock.patch.object(scraper, 'fetch_page', side_effect=lambda _session, u: (fetch(u)[0], 'a' * 64, session, u)), \
+             mock.patch.object(scraper, 'tour_page_identity', side_effect=lambda code, name, url, final, html: (bool(html), 'source_owned')), \
+             mock.patch.object(scraper, 'verify_html', side_effect=lambda html: bool(html)), \
+             mock.patch.object(scraper, 'extract_stops', side_effect=stops_for), \
+             mock.patch.object(scraper, 'sb_get', return_value=sb_get_rows), \
+             mock.patch.object(scraper, 'sb_insert', side_effect=lambda table, rows: len(rows)), \
+             mock.patch.object(scraper, 'update_tour_registry', side_effect=lambda *a: registry.append(a) or True), \
+             mock.patch.object(scraper, 'write_heartbeat', side_effect=lambda **kw: heartbeats.append(kw)), \
+             mock.patch.object(scraper.time, 'sleep'):
+            scraper.main()
+        return heartbeats, {a[0]: a[2] for a in registry}
+
+    def test_one_failing_site_is_that_tours_error_not_a_crash(self):
+        tours = [('GOOD', 'Good Tour', 'https://good.test/s'), ('BAD', 'Bad Tour', 'https://bad.test/s')]
+        future = {'stop_name': 'Future Classic', 'start': '2099-01-01', 'end': '2099-01-05'}
+        heartbeats, status = self.run_tours(
+            tours,
+            fetch=lambda u: ('poker ' * 100 if 'good' in u else '',),
+            stops_for=lambda html, url, *a, **k: [future] if 'good' in url else [],
+            sb_get_rows=[],
+        )  # no SystemExit
+        self.assertEqual(status, {'GOOD': 'active', 'BAD': 'error'})
+        self.assertEqual(heartbeats[-1]['run_status'], 'partial')
+
+    def test_an_ended_season_on_its_known_page_is_pending_and_the_run_succeeds(self):
+        tours = [('WTP', 'World Tavern Poker', self.URL)]
+        def stops_for(html, url, today=None, code=None, *a, **k):
+            # The recency-windowed read is empty; the season read finds the ended stop.
+            return [self.ended_stop()] if today and today.year < 2026 else []
+        with mock.patch.object(scraper, 'datetime', wraps=scraper.datetime) as dt:
+            dt.now.return_value = scraper.datetime(2026, 11, 20, 18, 54, tzinfo=scraper.timezone.utc)
+            heartbeats, status = self.run_tours(
+                tours, fetch=lambda u: ('poker ' * 100,), stops_for=stops_for,
+                sb_get_rows=[self.stored_row()],
+            )
+        self.assertEqual(status, {'WTP': 'pending'})
+        self.assertEqual(heartbeats[-1]['run_status'], 'success')
+
+
+
+# Trimmed from https://www.wsop.com/schedule/ as served on 2026-11-30 (images
+# and framework attributes removed). /tournaments/ and /circuit/ redirect here.
+# Each date is wrapped in <time datetime>, which is why WSOP and WSOPC read 0
+# stops on 2026-11-26 and 2026-11-29.
+WSOP_SCHEDULE_2026_11_30 = (
+    '<html><head><title>WSOP Tournament Schedule | Upcoming WSOP Events | WSOP.com</title></head><body>'
+    '<h1>WSOP Tournament Schedule</h1><section><h2 class="blind">2026</h2><ul class="series-list">'
+    '<li data-competition-type="circuit"><article class="series-card"><a href="/tournaments/wsop-circuit-casino-sanremo/" class="content-wrap has-background"><div class="info"><div><div class="tags"><em class="_badge light" data-competition-type="circuit">CIRCUIT</em><em class="tag light">Online Tickets</em></div><h4 class="series-name">WSOP Circuit - Casino Sanremo</h4><div class="details"><span class="date"><time datetime="2026-11-20">Nov 20 2026</time> - <time datetime="2026-11-30">Nov 30 2026</time></span><div class="venue"><span>Casino Sanremo</span><span class="location"><div class="country-flag" desktopflagsize="18px"></div> Sanremo, Italy</span></div></div></div></div></a></article></li>'
+    '<li data-competition-type="circuit"><article class="series-card"><a href="/tournaments/wsop-circuit-harrah-s-cherokee-november-2026/" class="content-wrap has-background"><div class="info"><div><div class="tags"><em class="_badge light" data-competition-type="circuit">CIRCUIT</em><em class="tag light">Online Tickets</em><em class="tag light">ClubGG Qualifiers</em></div><h4 class="series-name">WSOP Circuit - Harrah&#39;s Cherokee</h4><div class="details"><span class="date"><time datetime="2026-11-26">Nov 26 2026</time> - <time datetime="2026-12-07">Dec 07 2026</time></span><div class="venue"><span>Harrah&#39;s Cherokee</span><span class="location"><div class="country-flag" desktopflagsize="18px"></div> Cherokee, NC, United States</span></div></div></div></div></a></article></li>'
+    '<li data-competition-type="bracelets"><article class="series-card"><a href="/tournaments/2026-wsop-paradise/" class="content-wrap has-background"><div class="info"><div><div class="tags"><em class="_badge light" data-competition-type="bracelets">BRACELETS</em><em class="tag light">Online Tickets</em><em class="tag light">GGPoker Qualifiers</em><em class="tag light">YouTube Stream</em></div><h4 class="series-name">2026 WSOP Paradise</h4><div class="details"><span class="date"><time datetime="2026-12-02">Dec 02 2026</time> - <time datetime="2026-12-17">Dec 17 2026</time></span><div class="venue"><span>Baha Mar Resort</span><span class="location"><div class="country-flag" desktopflagsize="18px"></div> Nassau, Bahamas</span></div></div></div></div></a></article></li>'
+    '</ul></section></body></html>'
+)
+
+
+class WsopScheduleCardTests(unittest.TestCase):
+    TODAY = date(2026, 11, 29)
+    URL = 'https://www.wsop.com/schedule/'
+
+    def test_wsop_reads_every_current_series_card_from_its_time_elements(self):
+        notes = []
+        stops = scraper.extract_stops(WSOP_SCHEDULE_2026_11_30, self.URL, self.TODAY, 'WSOP',
+                                      diagnostics=notes)
+        self.assertEqual(
+            [(s['stop_name'], s['start'], s['end']) for s in stops],
+            [('WSOP Circuit - Casino Sanremo', '2026-11-20', '2026-11-30'),
+             ("WSOP Circuit - Harrah's Cherokee", '2026-11-26', '2026-12-07'),
+             ('2026 WSOP Paradise', '2026-12-02', '2026-12-17')],
+        )
+        self.assertEqual((stops[1]['venue'], stops[1]['city'], stops[1]['state']),
+                         ("Harrah's Cherokee", 'Cherokee', 'NC'))
+        self.assertNotIn('state', stops[2])          # Nassau, Bahamas is not a US state
+        self.assertEqual(notes, [])
+
+    def test_wsopc_keeps_only_us_circuit_cards(self):
+        stops = scraper.extract_stops(WSOP_SCHEDULE_2026_11_30, self.URL, self.TODAY, 'WSOPC')
+        self.assertEqual(stops, [{
+            'stop_name': "WSOP Circuit - Harrah's Cherokee", 'start': '2026-11-26', 'end': '2026-12-07',
+            'venue': "Harrah's Cherokee", 'city': 'Cherokee', 'state': 'NC',
+        }])
+        self.assertEqual(
+            scraper.tour_page_identity('WSOPC', 'WSOP Circuit', self.URL, self.URL, WSOP_SCHEDULE_2026_11_30),
+            (True, 'source_owned_circuit_cards'),
+        )
+
+    def test_a_changed_wsop_page_says_why_it_produced_nothing(self):
+        notes = []
+        self.assertEqual(scraper.extract_stops('<html><body><h1>WSOP</h1></body></html>', self.URL,
+                                               self.TODAY, 'WSOP', diagnostics=notes), [])
+        self.assertTrue(notes and 'no WSOP series cards' in notes[0], notes)
+
+    def test_retired_wsop_routes_resolve_to_the_schedule_page(self):
+        for code, url in (('WSOP', 'https://www.wsop.com/tournaments/'),
+                          ('WSOPC', 'https://www.wsop.com/circuit/')):
+            self.assertEqual(scraper.select_schedule_url(code, url), self.URL)
+        self.assertEqual({url for code, _name, url in scraper.BUILTIN_TOURS if code in {'WSOP', 'WSOPC'}},
+                         {self.URL})
+
+    def test_zero_stops_from_a_valid_page_is_a_logged_error(self):
+        class Session:
+            def close(self):
+                pass
+
+        page = WSOP_SCHEDULE_2026_11_30.replace('<time datetime="', '<time data-x="')
+        page = page.replace('Nov 20 2026', '').replace('Nov 26 2026', '').replace('Dec 02 2026', '')
+        session = Session()
+        lines, registry_updates = [], []
+        with mock.patch.object(sys, "argv", ["tour_stealth_scraper.py"]), \
+             mock.patch.object(scraper, "SUPABASE_KEY", "offline-key"), \
+             mock.patch.object(scraper, "load_tours", return_value=[("WSOP", "World Series of Poker", self.URL)]), \
+             mock.patch.object(scraper, "create_session", return_value=session), \
+             mock.patch.object(scraper, "fetch_page", return_value=(page, "a" * 64, session, self.URL)), \
+             mock.patch.object(scraper, "verify_html", return_value=True), \
+             mock.patch.object(scraper, "sb_get", return_value=[]), \
+             mock.patch.object(scraper, "update_tour_registry",
+                               side_effect=lambda *args: registry_updates.append(args) or True), \
+             mock.patch.object(scraper, "write_heartbeat"), \
+             mock.patch.object(scraper, "log", side_effect=lambda msg: lines.append(str(msg))), \
+             mock.patch.object(scraper.time, "sleep"):
+            with self.assertRaises(SystemExit) as stopped:
+                scraper.main()
+        self.assertNotEqual(stopped.exception.code, 0)
+        errors = [line for line in lines if "ERROR: WSOP parser returned 0 stops" in line]
+        self.assertEqual(len(errors), 1, lines)
+        self.assertIn("no readable date", errors[0])
+        self.assertEqual(registry_updates[-1][2], "error")
+
+    def test_borgata_zero_stops_carries_the_reason(self):
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        card = ('<div data-testid="showcase-item-0"><a aria-label="View details for December Deep Stack" '
+                'href="https://assets.contentstack.io/v3/assets/x/y/deep-stack.pdf">img</a>'
+                '<h3 data-testid="showcase-item-title">December Deep Stack</h3>'
+                '<p data-testid="showcase-item-subtitle">December 1 - 21</p></div>')
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value=''):
+            self.assertEqual(scraper.extract_stops(card, url, self.TODAY, 'BORGATA', diagnostics=notes), [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn('December Deep Stack: schedule PDF unreadable', notes[0])
+        notes = []
+        self.assertEqual(scraper.extract_stops('<main>poker</main>', url, self.TODAY, 'BORGATA',
+                                               diagnostics=notes), [])
+        self.assertIn('no Borgata showcase cards', notes[0])
 
 
 if __name__ == "__main__":

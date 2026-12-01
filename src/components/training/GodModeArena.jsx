@@ -16,6 +16,7 @@ import { shareResult } from '../../utils/shareCard';
 import GameUIRouter from './GameUIRouter';
 import TrainerConfigModal from './TrainerConfigModal';
 import VerifiedToolGateway from './VerifiedToolGateway';
+import GameAnswerSourceNote from './GameAnswerSourceNote';
 import SessionHistoryList from './SessionHistoryList';
 // ●●● PHASE 16: Performance Analytics Components ●●●
 import { useTrainingAnalytics } from './PerformanceTrends';
@@ -31,6 +32,9 @@ import {
   normalizeTrainingSessionConfig,
   withTrainingSessionDifficulty,
 } from '../../lib/training/sessionConfigContract.mjs';
+import {
+  resolvePresetForGame,
+} from '../../lib/training/trainingPresets.mjs';
 // ●●● PHASE 18: Leaderboard ●●●
 import LeaderboardPanel from './LeaderboardPanel';
 // ●●● PHASE 19: Share Card + Achievement Toasts ●●●
@@ -49,6 +53,7 @@ import { CLASSIFICATION_CONFIG, MOVE_CLASSIFICATIONS } from '../../hooks/useGTOW
 // SESSION ANALYTICS (2026-08-08): pure selectors over the one handHistory
 // accumulator — the same functions the session-analytics harness asserts.
 import { deriveTopLeaks } from '../../lib/sessionAnalytics';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
 import { getLevel } from '../../config/LevelRegistry';
 import { getGameConfig as getGameEngineConfig } from '../../config/gameConfigs';
@@ -296,7 +301,7 @@ function AccuracyByPositionChart({ handHistory }) {
                 style={{
                   height: '100%',
                   borderRadius: 3,
-                  background: pct >= 70 ? '#22c55e' : pct >= 50 ? '#fbbf24' : '#ef4444',
+                  background: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
                 }}
               />
             </div>
@@ -305,7 +310,7 @@ function AccuracyByPositionChart({ handHistory }) {
                 width: 35,
                 fontSize: 12,
                 fontWeight: 'bold',
-                color: pct >= 70 ? '#22c55e' : pct >= 50 ? '#fbbf24' : '#ef4444',
+                color: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
                 textAlign: 'right',
               }}
             >
@@ -339,7 +344,7 @@ function WeaknessHeatmap({ handHistory }) {
   const posArr = [...positions];
   if (posArr.length === 0) return null;
   const getColor = (pct) =>
-    pct >= 80 ? '#22c55e' : pct >= 60 ? '#fbbf24' : pct >= 40 ? '#f97316' : '#ef4444';
+    pct >= 80 ? '#22c55e' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#1d8fe0' : '#ef4444';
   return (
     <div
       style={{
@@ -433,7 +438,7 @@ function WeaknessHeatmap({ handHistory }) {
         ))}
       </div>
       <div style={{ fontSize: 12, color: '#64748b', marginTop: 6, textAlign: 'center' }}>
-        Green = 80%+ | Yellow = 60-79% | Orange = 40-59% | Red = Under 40%
+        Green = 80%+ | Cyan = 60-79% | Blue = 40-59% | Red = Under 40%
       </div>
     </div>
   );
@@ -595,7 +600,7 @@ function ClassificationDonut({ handHistory, gtowScore }) {
           fill={scoreColor}
           fontSize="18"
           fontWeight="bold"
-          style={{ fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}
+          style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}
         >
           {gtowScore}
         </text>
@@ -694,7 +699,7 @@ function DrillFilters({
         style={{
           background: 'linear-gradient(180deg, #1e1e2e, #0f0f1a)',
           border: '1px solid rgba(0,212,255,0.3)',
-          borderRadius: 16,
+          borderRadius: 0,
           padding: 20,
           width: '90%',
           maxWidth: 360,
@@ -775,10 +780,10 @@ function DrillFilters({
                   fontWeight: 'bold',
                   minHeight: 44,
                   background: streets.includes(s)
-                    ? 'rgba(139,92,246,0.2)'
+                    ? 'rgba(86, 216, 255,0.2)'
                     : 'rgba(255,255,255,0.05)',
-                  color: streets.includes(s) ? '#a78bfa' : '#94a3b8',
-                  border: `1px solid ${streets.includes(s) ? 'rgba(139,92,246,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                  color: streets.includes(s) ? '#86daff' : '#94a3b8',
+                  border: `1px solid ${streets.includes(s) ? 'rgba(86, 216, 255,0.4)' : 'rgba(255,255,255,0.1)'}`,
                   cursor: 'pointer',
                   textTransform: 'capitalize',
                 }}
@@ -806,6 +811,8 @@ function DrillFilters({
             {['beginner', 'standard', 'expert'].map((d) => (
               <button
                 key={d}
+                type="button"
+                aria-pressed={difficulty === d}
                 onClick={() => setDifficulty(d)}
                 style={{
                   flex: 1,
@@ -839,7 +846,7 @@ function DrillFilters({
           >
             Timer Mode
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {[
               { id: 'relaxed', label: 'Relaxed (∞)' },
               { id: 'standard', label: 'Standard (25s)' },
@@ -848,6 +855,8 @@ function DrillFilters({
             ].map((t) => (
               <button
                 key={t.id}
+                type="button"
+                aria-pressed={timerMode === t.id}
                 onClick={() => setTimerMode(t.id)}
                 style={{
                   flex: 1,
@@ -897,7 +906,7 @@ function DrillFilters({
               fontSize: 14,
               fontWeight: 'bold',
               minHeight: 48,
-              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+              background: 'linear-gradient(135deg, #3b82f6, #2298ff)',
               color: '#fff',
               border: 'none',
               cursor: 'pointer',
@@ -929,8 +938,8 @@ function SessionScoreTarget({ gtowScore, targetScore = 70 }) {
         marginBottom: 12,
         background: achieved
           ? 'linear-gradient(135deg, rgba(34,197,94,0.15), rgba(16,163,74,0.1))'
-          : 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(59,130,246,0.1))',
-        border: `1px solid ${achieved ? 'rgba(34,197,94,0.3)' : 'rgba(139,92,246,0.3)'}`,
+          : 'linear-gradient(135deg, rgba(86, 216, 255,0.15), rgba(59,130,246,0.1))',
+        border: `1px solid ${achieved ? 'rgba(34,197,94,0.3)' : 'rgba(86, 216, 255,0.3)'}`,
         borderRadius: 10,
       }}
     >
@@ -938,7 +947,7 @@ function SessionScoreTarget({ gtowScore, targetScore = 70 }) {
         <span style={{ fontSize: 18 }}>{achieved ? '✓' : '◎'}</span>
         <div>
           <div
-            style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#22c55e' : '#a78bfa' }}
+            style={{ fontSize: 12, fontWeight: 'bold', color: achieved ? '#22c55e' : '#86daff' }}
           >
             {achieved ? 'Session Score Target Met' : 'Session Score Target'}
           </div>
@@ -1005,11 +1014,13 @@ function GodModeArenaInner({
   sessionId,
   onComplete,
   onExit,
+  exitLabel = '← Back To Training',
   // 2026-07-26 UX FIX: when the caller has ALREADY collected difficulty /
   // timer / mode (SessionSetupModal on the dashboard), pass them here.
   // The arena then starts straight into play instead of showing its own
   // splash asking for the same three things a second time.
   initialConfig = null,
+  presetOnly = false,
   // GTOW parity #10. Multi-tabling puts several arenas on screen at once, and
   // two of this component's behaviours are viewport-global rather than
   // table-local: the keyboard handler listens on `window`, and the win confetti
@@ -1049,12 +1060,19 @@ function GodModeArenaInner({
     return bootstrapSessionConfig;
   });
   const [showConfigModal, setShowConfigModal] = useState(false);
+  const [tableConfigOverride, setTableConfigOverride] = useState(null);
 
   const handleConfigStart = useCallback((config) => {
+    setTableConfigOverride(null);
     setTrainerConfig((current) => normalizeTrainingSessionConfig(config, current));
     setShowConfigModal(false);
     // The hook rotates to a fresh server-attempt identity and clears every
     // attempt-scoped value when this normalized contract changes.
+  }, []);
+
+  const handleTableConfigChange = useCallback((patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    setTableConfigOverride((current) => ({ ...(current || {}), ...patch }));
   }, []);
 
   const {
@@ -1070,6 +1088,8 @@ function GodModeArenaInner({
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
+    outboxPendingCount,
+    nextHandPrefetched,
     correctCount,
     streak,
     bestStreak,
@@ -1665,24 +1685,90 @@ function GodModeArenaInner({
     }
   }, [gameComplete]);
 
-  // Reset one-shot coaching refs whenever a new run starts. Canonical session
+  // Reset one-shot coaching and completion refs whenever a new run starts. Canonical session
   // analytics are materialized by useGTOTrainer only after its server-owned
   // attempt completes; this component must never post browser-computed totals.
+  const completedEmissionKeyRef = useRef(null);
+  const resolvedExitLabel = typeof exitLabel === 'string' && exitLabel.trim()
+    ? exitLabel.trim()
+    : '← Back To Training';
+  const exitLabelText = resolvedExitLabel.replace(/^\s*←\s*/, '');
+
+  const emitCompletionOnce = useCallback((overrides = null) => {
+    if (!gameComplete || totalQuestions <= 0) return;
+    const completionKey = `${trainingSessionId || sessionId || gameId}:${currentLevel}:${totalQuestions}:${correctCount}`;
+    if (completedEmissionKeyRef.current === completionKey) return;
+    completedEmissionKeyRef.current = completionKey;
+    const computedAccuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const computedTotalEVLoss = measuredEVDecisions > 0 && Number.isFinite(Number(measuredTotalEVLoss))
+      ? Number(measuredTotalEVLoss)
+      : null;
+    onComplete?.({
+      gameId,
+      accuracy: computedAccuracy,
+      correctCount,
+      totalQuestions,
+      passed: levelPassed,
+      questionsAnswered: totalQuestions,
+      questionsCorrect: correctCount,
+      bestStreak,
+      levelPassed,
+      level: currentLevel,
+      gtowScore,
+      totalEVLoss: computedTotalEVLoss,
+      measuredEVDecisions,
+      sessionMistakes,
+      ...(overrides || {}),
+    });
+  }, [
+    gameComplete,
+    totalQuestions,
+    trainingSessionId,
+    sessionId,
+    gameId,
+    currentLevel,
+    correctCount,
+    levelPassed,
+    bestStreak,
+    gtowScore,
+    measuredEVDecisions,
+    measuredTotalEVLoss,
+    sessionMistakes,
+    onComplete,
+  ]);
+
+  // Auto-fire onComplete once upon entering completion state so mastery sync
+  // runs regardless of whether the player chooses Play Again, Train Mistakes,
+  // Next Level, Retry Level, or exits. Guarded by completedEmissionKeyRef which
+  // resets when a new run/level begins.
+  useEffect(() => {
+    if (!gameComplete) {
+      completedEmissionKeyRef.current = null;
+      return;
+    }
+    emitCompletionOnce();
+  }, [gameComplete, emitCompletionOnce]);
+
   useEffect(() => {
     if (!gameComplete) {
       coachingFetchedRef.current = false;
+      completedEmissionKeyRef.current = null;
       sessionStartRef.current = Date.now();
       setAiCoaching(null);
     }
   }, [gameComplete]);
 
   // Wrapped nextQuestion with transition guard
-  const handleNextQuestion = useCallback(() => {
+  const handleNextQuestion = useCallback((arg) => {
+    if (arg && typeof arg === 'object' && arg.retry === true) {
+      nextQuestion(arg);
+      return;
+    }
     if (isTransitioning) return;
     setIsTransitioning(true);
     // Small delay for visual breathing room
     setTimeout(() => {
-      nextQuestion();
+      nextQuestion(arg);
       setIsTransitioning(false);
     }, 350);
   }, [nextQuestion, isTransitioning]);
@@ -1789,15 +1875,18 @@ function GodModeArenaInner({
   // are the same values, with stable identities.
   const resolvedTrainerConfig = useMemo(() => ({
     ...trainerConfig,
+    ...(tableConfigOverride || {}),
     // Merge GodModeArena timer settings if no custom config timer
     timerEnabled: trainerConfig?.timerEnabled ?? isTimerEnabled(timerMode),
     timerSeconds: trainerConfig?.timerSeconds ?? resolveTimerSeconds(timerMode),
     feedbackRule: 'every',
     autoAdvance: false,
     autoAdvanceDelayMs: 0,
-  }), [trainerConfig, timerMode]);
+    outboxPendingCount,
+    nextHandPrefetched,
+  }), [trainerConfig, tableConfigOverride, timerMode, outboxPendingCount, nextHandPrefetched]);
   const handleConfigClick = useCallback(() => setShowConfigModal(true), []);
-  const handleDefaultNextHand = useCallback(() => nextQuestion(), [nextQuestion]);
+  const handleDefaultNextHand = useCallback((arg) => nextQuestion(arg), [nextQuestion]);
 
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
   // ERROR STATE — Graceful fallback when API fails (auth, network, etc.)
@@ -1806,22 +1895,23 @@ function GodModeArenaInner({
     const isAuthError = error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
     return (
       <div
+        className="smarterdesign"
         style={{
-          minHeight: '100dvh',
-          background: '#121212',
+          minHeight: 'calc(100dvh - 59px)',
+          background: 'radial-gradient(circle at 50% 35%, rgba(0, 111, 177, 0.22), transparent 44%), linear-gradient(180deg, #06111d 0%, #02070d 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           padding: 20,
+          fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
         <div
+          className="sd-panel"
           style={{
-            background: 'rgba(255,255,255,0.05)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: 16,
-            padding: 40,
+            padding: 36,
             maxWidth: 420,
+            width: '100%',
             textAlign: 'center',
           }}
         >
@@ -1832,7 +1922,7 @@ function GodModeArenaInner({
                 height="48"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#94a3b8"
+                stroke="#86daff"
                 strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -1846,7 +1936,7 @@ function GodModeArenaInner({
                 height="48"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#fbbf24"
+                stroke="#56d8ff"
                 strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -1859,22 +1949,24 @@ function GodModeArenaInner({
           </div>
           <h2
             style={{
-              color: '#fff',
-              fontSize: 20,
+              color: '#f2f7ff',
+              fontSize: 22,
               margin: '0 0 12px',
-              fontFamily: "var(--font-rajdhani), 'Rajdhani', sans-serif",
+              fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
             {isAuthError ? 'Sign In Required' : 'Connection Error'}
           </h2>
-          <p style={{ color: '#94a3b8', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
+          <p style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
             {isAuthError
               ? 'You need to be signed in to access GTO training. Sign in to track your progress and compete on leaderboards.'
               : error}
           </p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             {isAuthError && (
               <button
+                type="button"
+                className="sd-button sd-primary"
                 onClick={() => {
                   try {
                     window.top.location.href = '/auth/login';
@@ -1884,10 +1976,6 @@ function GodModeArenaInner({
                 }}
                 style={{
                   padding: '12px 24px',
-                  borderRadius: 10,
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
-                  color: '#fff',
                   fontWeight: 700,
                   cursor: 'pointer',
                   fontSize: 14,
@@ -1897,19 +1985,17 @@ function GodModeArenaInner({
               </button>
             )}
             <button
+              type="button"
+              className="sd-button"
               onClick={onExit}
               style={{
                 padding: '12px 24px',
-                borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.2)',
-                background: 'transparent',
-                color: '#fff',
                 fontWeight: 600,
                 cursor: 'pointer',
                 fontSize: 14,
               }}
             >
-              Back To Training
+              {exitLabelText}
             </button>
           </div>
         </div>
@@ -1989,35 +2075,174 @@ function GodModeArenaInner({
         )}
         {/* REVIEW HEADER */}
         <div className="sp-arena-review__header" style={styles.reviewHeader}>
-          <button onClick={onExit} style={styles.reviewBackBtn}>
+          <button type="button" className="sd-button" onClick={onExit} style={styles.reviewBackBtn}>
             ← Back
           </button>
-          <div className="sp-arena-review__title" style={styles.reviewTitle}>Session Review</div>
+          <h1 className="sp-arena-review__title sd-section-title" style={{ ...styles.reviewTitle, margin: 0 }}>Session Results</h1>
           <div
             style={{
               fontSize: 12,
               color: '#64748b',
               fontWeight: 600,
-              fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+              fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
             {Math.floor(sessionElapsed / 60)}:{String(sessionElapsed % 60).padStart(2, '0')}
           </div>
         </div>
 
-        <div className="sp-arena-review__scroll" style={styles.reviewScrollArea}>
+        <div className="sp-arena-review__scroll" style={{ ...styles.reviewScrollArea, maxWidth: 600, margin: '0 auto', width: '100%' }}>
           {/* F13: Session-only score target. This does not award Daily Challenge progress. */}
           <SessionScoreTarget gtowScore={gtowScore} />
 
-          {/* GTOW SCORE — Hero display + Phase 255 Session Grade */}
+          {/* ESSENTIAL RESULT 1: WHAT WAS PRACTICED */}
+          {(() => {
+            const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
+            const topTakeaway = aiCoaching?.headline
+              || (mistakePatterns && mistakePatterns[0]?.tip)
+              || (sessionMistakes === 0
+                ? 'Clean session with zero recorded mistakes. Advance or increase difficulty.'
+                : `Completed ${totalQuestions} hands at ${accuracy}% accuracy (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'}).`);
+            return (
+              <div
+                style={{
+                  marginBottom: 14,
+                  padding: '14px 16px',
+                  borderRadius: 7,
+                  border: '1px solid #688299',
+                  borderTopColor: '#aec0d0',
+                  background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 12px 28px rgba(0,0,0,0.4)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#83deff', letterSpacing: 1 }}>
+                    WHAT WAS PRACTICED
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#c7e0ec' }}>
+                    Level {currentLevel} · {countLabel(totalQuestions, 'Hand')} · {accuracy}% Accuracy
+                  </div>
+                </div>
+                <div style={{ fontSize: 17, fontWeight: 800, color: '#f4fbff', marginTop: 4 }}>
+                  {gameName || practicedPreset.title || 'Training Drill'}
+                </div>
+                <div style={{ fontSize: 13, color: '#b7cede', marginTop: 2 }}>
+                  {practicedPreset.summary}
+                </div>
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '8px 12px',
+                    borderRadius: 7,
+                    border: '1px solid #688299',
+                    background: '#040d18',
+                    fontSize: 13,
+                    color: '#e9f8ff',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <strong style={{ color: '#83deff' }}>Key Takeaway: </strong>
+                  {topTakeaway}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* ESSENTIAL RESULT 1B: 3-BULLET SHAREABLE MASTERY CARD & 1-TAP MISSED SPOTS QUEUE */}
+          {(() => {
+            const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
+            const streetEntries = Object.entries(streetAccuracy || {});
+            const bestStreetEntry = streetEntries
+              .filter(([, v]) => (v?.total || 0) >= 1)
+              .sort((a, b) => (b[1].accuracy || 0) - (a[1].accuracy || 0))[0];
+            const bestStreetBullet = bestStreetEntry
+              ? `Best Street: ${bestStreetEntry[0].toUpperCase()} (${bestStreetEntry[1].accuracy}% across ${bestStreetEntry[1].total} decisions)`
+              : bestStreak >= 3
+                ? `Peak Momentum: ${bestStreak}-hand consecutive optimal decision streak`
+                : `Completed ${totalQuestions} verified decisions with ${formatSignedScore(gtowScore)} GTOW Score`;
+            const primaryLeakBullet = sessionMistakes > 0
+              ? (mistakePatterns && mistakePatterns[0]?.tip)
+                || (weakestPosition
+                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded - drill missed spots below)`
+                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} ready for immediate mistake-replay drilling`)
+              : 'Zero Mistakes Recorded: Ready to advance level or switch to Expert / Blitz pressure';
+            return (
+              <div
+                data-session-three-bullet-mastery="true"
+                style={{
+                  marginBottom: 14,
+                  padding: '14px 16px',
+                  borderRadius: 7,
+                  border: '1px solid #688299',
+                  borderTopColor: '#aec0d0',
+                  background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2), 0 10px 24px rgba(0,0,0,0.35)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#83deff', letterSpacing: 1 }}>
+                    3-BULLET SESSION MASTERY SUMMARY
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#6ee7b7' }}>
+                    {practicedPreset.variant?.toUpperCase() || 'NLH'} · {practicedPreset.format?.toUpperCase() || 'CASH'}
+                  </span>
+                </div>
+                <ul style={{ margin: 0, paddingLeft: 18, color: '#e6f3ff', fontSize: 13, lineHeight: 1.55 }}>
+                  <li data-mastery-bullet="practiced">
+                    <strong>Format &amp; Score:</strong> {gameName || practicedPreset.title} · {accuracy}% Accuracy ({correctCount}/{totalQuestions}) · Score {formatSignedScore(gtowScore)}
+                  </li>
+                  <li data-mastery-bullet="strength">
+                    <strong>Top Strength:</strong> {bestStreetBullet}
+                  </li>
+                  <li data-mastery-bullet="leak">
+                    <strong>Actionable Fix:</strong> {primaryLeakBullet}
+                  </li>
+                </ul>
+                {sessionMistakes > 0 && (
+                  <button
+                    type="button"
+                    data-drill-missed-spots-now="true"
+                    onClick={() => retrainMistakes()}
+                    style={{
+                      marginTop: 10,
+                      width: '100%',
+                      minHeight: 42,
+                      padding: '10px 14px',
+                      borderRadius: 7,
+                      border: '1px solid #56d8ff',
+                      borderTopColor: '#b3eaff',
+                      background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                      color: '#f4fbff',
+                      fontSize: 13,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {`Drill My ${sessionMistakes} Missed Spot${sessionMistakes === 1 ? '' : 's'} Now →`}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
+
+          {/* ESSENTIAL RESULT 2: SCORE, GRADE & ACCURACY */}
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="sp-arena-review__score"
-            style={styles.scoreHero}
+            style={{
+              ...styles.scoreHero,
+              padding: '18px 16px',
+              marginBottom: 12,
+              borderRadius: 7,
+              border: '1px solid #688299',
+              borderTopColor: '#aec0d0',
+              background: 'linear-gradient(180deg, #091727 0%, #030b14 100%)',
+            }}
           >
             <div style={{ ...styles.scoreHeroValue, color: scoreColor }}>{formatSignedScore(gtowScore)}</div>
-            <div style={styles.scoreHeroLabel}>GTOW SCORE</div>
+            <div style={styles.scoreHeroLabel}>GTOW SCORE · {accuracy}% ACCURACY</div>
             {/* Phase 255: Session letter grade */}
             {(() => {
               try {
@@ -2038,7 +2263,7 @@ function GodModeArenaInner({
                           fontSize: 28,
                           fontWeight: 900,
                           color: grade.color,
-                          fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                          fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                           textShadow: `0 0 12px ${grade.color}44`,
                         }}
                       >
@@ -2066,10 +2291,10 @@ function GodModeArenaInner({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
                 style={{
-                  background:
-                    'linear-gradient(135deg, rgba(251, 191, 36, 0.08), rgba(245, 158, 11, 0.04))',
-                  border: '1px solid rgba(251, 191, 36, 0.2)',
-                  borderRadius: 12,
+                  background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                  border: '1px solid #688299',
+                  borderTopColor: '#aec0d0',
+                  borderRadius: 7,
                   padding: '12px 16px',
                   marginBottom: 12,
                   display: 'flex',
@@ -2078,12 +2303,12 @@ function GodModeArenaInner({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 22, color: '#fbbf24' }}>◆</span>
+                  <span style={{ fontSize: 22, color: 'var(--sd-ice)' }}>◆</span>
                   <div>
                     <div
                       style={{
                         fontSize: 12,
-                        color: 'rgba(255,255,255,0.4)',
+                        color: '#9ec6da',
                         fontWeight: 600,
                         letterSpacing: 1,
                       }}
@@ -2094,8 +2319,8 @@ function GodModeArenaInner({
                       style={{
                         fontSize: 18,
                         fontWeight: 900,
-                        color: '#fbbf24',
-                        fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                        color: 'var(--sd-ice)',
+                        fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                       }}
                     >
                       +{totalReward}
@@ -2117,12 +2342,12 @@ function GodModeArenaInner({
                       <div
                         style={{
                           padding: '4px 10px',
-                          borderRadius: 8,
-                          background: 'rgba(139, 92, 246, 0.15)',
-                          border: '1px solid rgba(139, 92, 246, 0.3)',
+                          borderRadius: 7,
+                          background: 'rgba(86, 216, 255, 0.15)',
+                          border: '1px solid rgba(86, 216, 255, 0.3)',
                           fontSize: 12,
                           fontWeight: 700,
-                          color: '#a78bfa',
+                          color: 'var(--sd-ice)',
                         }}
                       >
                         {mult}x LEVEL BONUS
@@ -2137,6 +2362,106 @@ function GodModeArenaInner({
             );
           })()}
 
+          {/* ESSENTIAL RESULT 4: PRIMARY NEXT ACTIONS AT TOP */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 10,
+              marginBottom: 16,
+            }}
+          >
+            {levelPassed && currentLevel < (totalLevels || 12) && (
+              <button
+                type="button"
+                onClick={() => startNextLevel()}
+                style={{
+                  flex: '1 1 180px',
+                  minHeight: 46,
+                  padding: '12px 18px',
+                  fontSize: 14,
+                  fontWeight: 800,
+                  borderRadius: 7,
+                  border: '1px solid #56d8ff',
+                  borderTopColor: '#b3eaff',
+                  background: 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                  color: '#f4fbff',
+                  cursor: 'pointer',
+                }}
+              >
+                Next Level ({currentLevel + 1}) →
+              </button>
+            )}
+            <button
+              type="button"
+              className={levelPassed ? 'sd-button' : 'sd-button sd-primary'}
+              onClick={() => retryLevel()}
+              style={{
+                flex: '1 1 140px',
+                minHeight: 46,
+                padding: '12px 16px',
+                fontSize: 14,
+                fontWeight: 800,
+                borderRadius: 7,
+                border: levelPassed ? '1px solid #688299' : '1px solid #56d8ff',
+                borderTopColor: levelPassed ? '#aec0d0' : '#b3eaff',
+                background: levelPassed
+                  ? 'linear-gradient(180deg, #13253a 0%, #060e18 100%)'
+                  : 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
+                color: '#f4fbff',
+                cursor: 'pointer',
+              }}
+            >
+              Play Again
+            </button>
+            {sessionMistakes > 0 && (
+              <button
+                type="button"
+                onClick={() => retrainMistakes()}
+                style={{
+                  flex: '1 1 140px',
+                  minHeight: 46,
+                  padding: '12px 16px',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  borderRadius: 7,
+                  border: '1px solid #688299',
+                  borderTopColor: '#aec0d0',
+                  background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                  color: '#86daff',
+                  cursor: 'pointer',
+                }}
+              >
+                Train Mistakes ({sessionMistakes})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                emitCompletionOnce({
+                  totalEVLoss: measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,
+                  measuredEVDecisions: measuredEVReviewHistory.length,
+                });
+                onExit?.();
+              }}
+              style={{
+                flex: '1 1 140px',
+                minHeight: 46,
+                padding: '12px 16px',
+                fontSize: 14,
+                fontWeight: 700,
+                borderRadius: 7,
+                border: '1px solid #688299',
+                borderTopColor: '#aec0d0',
+                background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                color: '#d9edf7',
+                cursor: 'pointer',
+              }}
+            >
+              {resolvedExitLabel}
+            </button>
+          </div>
+
           {/* SUMMARY STATS ROW */}
           <div className="sp-arena-review__summary" style={styles.summaryRow}>
             <div style={styles.summaryItem}>
@@ -2150,7 +2475,7 @@ function GodModeArenaInner({
               <div style={styles.summaryLabel}>Measured EV Loss (BB)</div>
             </div>
             <div style={styles.summaryItem}>
-              <div style={{ ...styles.summaryValue, color: '#fbbf24' }}>{sessionMistakes}</div>
+              <div style={{ ...styles.summaryValue, color: '#86daff' }}>{sessionMistakes}</div>
               <div style={styles.summaryLabel}>Mistakes</div>
             </div>
             <div style={styles.summaryItem}>
@@ -2162,7 +2487,7 @@ function GodModeArenaInner({
               <div style={styles.summaryLabel}>Measured EV/Decision</div>
             </div>
             <div style={styles.summaryItem}>
-              <div style={{ ...styles.summaryValue, color: '#f97316' }}>
+              <div style={{ ...styles.summaryValue, color: '#fca5a5' }}>
                 {measuredEVPerMistake === null
                   ? '-'
                   : `-${Math.abs(measuredEVPerMistake).toFixed(2)}`}
@@ -2189,8 +2514,8 @@ function GodModeArenaInner({
             const segments = [
               { key: 'best', label: 'Best', color: '#22c55e', count: classificationCounts.best || 0 },
               { key: 'correct', label: 'Correct', color: '#00d4ff', count: classificationCounts.correct || 0 },
-              { key: 'inaccuracy', label: 'Inaccuracy', color: '#fbbf24', count: classificationCounts.inaccuracy || 0 },
-              { key: 'wrong', label: 'Wrong', color: '#f97316', count: classificationCounts.wrong || 0 },
+              { key: 'inaccuracy', label: 'Inaccuracy', color: '#86daff', count: classificationCounts.inaccuracy || 0 },
+              { key: 'wrong', label: 'Wrong', color: '#fca5a5', count: classificationCounts.wrong || 0 },
               { key: 'blunder', label: 'Blunder', color: '#ef4444', count: classificationCounts.blunder || 0 },
             ];
             const lit = segments.filter((seg) => seg.count > 0);
@@ -2199,7 +2524,7 @@ function GodModeArenaInner({
                 style={{
                   marginBottom: 16,
                   padding: '12px 14px',
-                  borderRadius: 12,
+                  borderRadius: 0,
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid rgba(255,255,255,0.06)',
                 }}
@@ -2265,7 +2590,7 @@ function GodModeArenaInner({
                           fontSize: 12,
                           fontWeight: 800,
                           color: seg.count > 0 ? seg.color : '#475569',
-                          fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                          fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                         }}
                       >
                         {seg.count}
@@ -2277,18 +2602,44 @@ function GodModeArenaInner({
             );
           })()}
 
+          {/* DETAILED BREAKDOWN & HAND REVIEW DISCLOSURE */}
+          {!presetOnly && (
+          <details
+            className="sp-mtt-disclosure"
+            data-review-detailed-analytics="true"
+            style={{
+              marginBottom: 16,
+              padding: '12px 14px',
+              borderRadius: 7,
+              border: '1px solid #688299',
+              borderTopColor: '#aec0d0',
+              background: 'linear-gradient(180deg, #13253a 0%, #091727 50%, #060e18 100%)',
+            }}
+          >
+            <summary
+              style={{
+                cursor: 'pointer',
+                fontSize: 14,
+                fontWeight: 700,
+                color: '#e9f8ff',
+                padding: '4px 0',
+              }}
+            >
+              Detailed Breakdown & Hand Review
+            </summary>
+            <div style={{ marginTop: 12 }}>
           {/* TAB NAVIGATION */}
           <div
             style={{
               display: 'flex',
               gap: 0,
               marginBottom: 16,
-              borderRadius: 8,
+              borderRadius: 7,
               overflowX: 'auto',
               overflowY: 'hidden',
               flexWrap: 'nowrap',
               WebkitOverflowScrolling: 'touch',
-              border: '1px solid rgba(255,255,255,0.08)',
+              border: '1px solid #688299',
             }}
           >
             {[
@@ -2308,6 +2659,9 @@ function GodModeArenaInner({
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={reviewTab === tab.id}
                 onClick={() => setReviewTab(tab.id)}
                 style={{
                   flex: '0 0 auto',
@@ -2339,11 +2693,11 @@ function GodModeArenaInner({
                   const eg = getEndgameReport();
                   if (!eg) return null;
                   const gradeColors = {
-                    S: '#f59e0b',
+                    S: '#56d8ff',
                     A: '#22c55e',
                     B: '#4ade80',
                     C: '#06b6d4',
-                    D: '#fbbf24',
+                    D: '#56d8ff',
                     F: '#ef4444',
                   };
                   const gColor = gradeColors[eg.grade] || '#94a3b8';
@@ -2352,7 +2706,7 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 16,
                         padding: '18px',
-                        borderRadius: 14,
+                        borderRadius: 0,
                         background: `linear-gradient(135deg, rgba(0,0,0,0.4) 0%, ${gColor}08 100%)`,
                         border: `2px solid ${gColor}30`,
                       }}
@@ -2374,7 +2728,7 @@ function GodModeArenaInner({
                             fontSize: 42,
                             fontWeight: 900,
                             color: gColor,
-                            fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                            fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             lineHeight: 1,
                             marginTop: 4,
                           }}
@@ -2424,7 +2778,7 @@ function GodModeArenaInner({
                             style={{
                               fontSize: 12,
                               fontWeight: 700,
-                              color: '#fbbf24',
+                              color: '#86daff',
                               textTransform: 'uppercase',
                               letterSpacing: 1,
                               marginBottom: 4,
@@ -2459,13 +2813,13 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 12,
                         padding: '12px 16px',
-                        borderRadius: 12,
-                        background: 'rgba(139,92,246,0.06)',
-                        border: '1px solid rgba(139,92,246,0.15)',
+                        borderRadius: 0,
+                        background: 'rgba(86, 216, 255,0.06)',
+                        border: '1px solid rgba(86, 216, 255,0.15)',
                       }}
                     >
                       <div
-                        style={{ fontSize: 13, fontWeight: 700, color: '#a78bfa', marginBottom: 6 }}
+                        style={{ fontSize: 13, fontWeight: 700, color: '#86daff', marginBottom: 6 }}
                       >
                         {ssc.title}
                       </div>
@@ -2498,7 +2852,7 @@ function GodModeArenaInner({
                                   fontSize: 12,
                                   fontWeight: 800,
                                   color: '#e2e8f0',
-                                  fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                  fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                                 }}
                               >
                                 {s.value}
@@ -2528,7 +2882,7 @@ function GodModeArenaInner({
                       style={{
                         marginBottom: 12,
                         padding: '12px 16px',
-                        borderRadius: 12,
+                        borderRadius: 0,
                         background: 'rgba(6,182,212,0.05)',
                         border: '1px solid rgba(6,182,212,0.15)',
                       }}
@@ -2577,7 +2931,7 @@ function GodModeArenaInner({
                   marginBottom: 16,
                   padding: '14px 16px',
                   background: 'rgba(0,0,0,0.3)',
-                  borderRadius: 12,
+                  borderRadius: 0,
                   border: '1px solid rgba(255,255,255,0.06)',
                 }}
               >
@@ -2594,7 +2948,7 @@ function GodModeArenaInner({
                       label: 'Accuracy',
                       value: Math.round(gtowAccuracy),
                       color:
-                        gtowAccuracy >= 80 ? '#22c55e' : gtowAccuracy >= 60 ? '#fbbf24' : '#ef4444',
+                        gtowAccuracy >= 80 ? '#22c55e' : gtowAccuracy >= 60 ? '#56d8ff' : '#ef4444',
                       suffix: '%',
                     },
                     {
@@ -2609,7 +2963,7 @@ function GodModeArenaInner({
                           : measuredEVTotal > 5
                             ? '#ef4444'
                             : measuredEVTotal > 2
-                              ? '#fbbf24'
+                              ? '#56d8ff'
                               : '#22c55e',
                       suffix: measuredEVReviewHistory.length > 0 ? ' BB' : '',
                       prefix: measuredEVReviewHistory.length > 0 ? '-' : '',
@@ -2627,7 +2981,7 @@ function GodModeArenaInner({
                           fontSize: 20,
                           fontWeight: 800,
                           color: stat.color,
-                          fontFamily: "var(--font-rajdhani), 'Rajdhani', 'Inter', monospace",
+                          fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                           lineHeight: 1.2,
                         }}
                       >
@@ -2674,7 +3028,7 @@ function GodModeArenaInner({
                             data.accuracy >= 80
                               ? '#22c55e'
                               : data.accuracy >= 60
-                                ? '#fbbf24'
+                                ? '#56d8ff'
                                 : '#ef4444';
                           const isWeakest = weakestPosition === pos;
                           return (
@@ -2705,7 +3059,7 @@ function GodModeArenaInner({
                                   fontSize: 12,
                                   fontWeight: 800,
                                   color: accColor,
-                                  fontFamily: "'Inter', monospace",
+                                  fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                 }}
                               >
                                 {data.accuracy}%
@@ -2741,16 +3095,16 @@ function GodModeArenaInner({
                         .map((st) => {
                           const data = streetAccuracy[st];
                           const streetColors = {
-                            preflop: '#a78bfa',
+                            preflop: '#38bdf8',
                             flop: '#4ade80',
-                            turn: '#fb923c',
+                            turn: '#86daff',
                             river: '#f87171',
                           };
                           const accColor =
                             data.accuracy >= 80
                               ? '#22c55e'
                               : data.accuracy >= 60
-                                ? '#fbbf24'
+                                ? '#56d8ff'
                                 : '#ef4444';
                           return (
                             <div
@@ -2780,7 +3134,7 @@ function GodModeArenaInner({
                                   fontSize: 12,
                                   fontWeight: 800,
                                   color: accColor,
-                                  fontFamily: "'Inter', monospace",
+                                  fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                                 }}
                               >
                                 {data.accuracy}%
@@ -2822,13 +3176,13 @@ function GodModeArenaInner({
                         tips.push({
                           priority: 2,
                           text: 'Your bet sizes are too small. Use larger bets with strong hands to build pots and deny equity.',
-                          color: '#f97316',
+                          color: '#fca5a5',
                         });
                       else if (leak.type === 'bet_too_big')
                         tips.push({
                           priority: 2,
                           text: "You're overbetting too often. Use smaller sizes with merged ranges on dry boards.",
-                          color: '#f97316',
+                          color: '#fca5a5',
                         });
                       else if (leak.type === 'missed_value')
                         tips.push({
@@ -2848,7 +3202,7 @@ function GodModeArenaInner({
                           text:
                             leak.tip ||
                             `Fix your ${leak.type.replace(/_/g, ' ')} leak (${leak.count} times this session).`,
-                          color: '#f97316',
+                          color: '#fca5a5',
                         });
                     });
                     medLeaks.forEach((leak) => {
@@ -2857,7 +3211,7 @@ function GodModeArenaInner({
                         text:
                           leak.tip ||
                           `Watch for ${leak.type.replace(/_/g, ' ')} patterns (${leak.count}x).`,
-                        color: '#fbbf24',
+                        color: '#86daff',
                       });
                     });
                   }
@@ -2869,7 +3223,7 @@ function GodModeArenaInner({
                       tips.push({
                         priority: 2,
                         text: `Your ${weakestPosition} play is weak (${Math.round(weakAcc)}% accuracy). Study ${weakestPosition} ranges and common spots from this seat.`,
-                        color: '#f97316',
+                        color: '#fca5a5',
                       });
                     }
                   }
@@ -2885,19 +3239,19 @@ function GodModeArenaInner({
                         tips.push({
                           priority: 2,
                           text: `Preflop accuracy is low (${Math.round(acc)}%). Drill opening ranges and 3-bet/call frequencies.`,
-                          color: '#f97316',
+                          color: '#fca5a5',
                         });
                       else if (st === 'river')
                         tips.push({
                           priority: 2,
                           text: `River decisions need work (${Math.round(acc)}%). Focus on bluff-catching frequencies and value bet sizing.`,
-                          color: '#f97316',
+                          color: '#fca5a5',
                         });
                       else
                         tips.push({
                           priority: 3,
                           text: `${st.charAt(0).toUpperCase() + st.slice(1)} accuracy is ${Math.round(acc)}% - review board texture analysis for this street.`,
-                          color: '#fbbf24',
+                          color: '#86daff',
                         });
                     });
                   }
@@ -2925,7 +3279,7 @@ function GodModeArenaInner({
                     tips.push({
                       priority: 3,
                       text: `Your ${measuredEVPerDecision.toFixed(2)}bb/decision measured EV loss is moderate. Refine marginal spots to push into the green zone.`,
-                      color: '#fbbf24',
+                      color: '#86daff',
                     });
                   }
 
@@ -2940,7 +3294,7 @@ function GodModeArenaInner({
                         style={{
                           fontSize: 12,
                           fontWeight: 700,
-                          color: '#a78bfa',
+                          color: '#86daff',
                           textTransform: 'uppercase',
                           letterSpacing: 0.5,
                           marginBottom: 4,
@@ -2987,7 +3341,7 @@ function GodModeArenaInner({
                     <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                       {handTypePerformance.slice(0, 6).map((ht) => {
                         const accColor =
-                          ht.accuracy >= 80 ? '#22c55e' : ht.accuracy >= 60 ? '#fbbf24' : '#ef4444';
+                          ht.accuracy >= 80 ? '#22c55e' : ht.accuracy >= 60 ? '#86daff' : '#ef4444';
                         const isWorst = handTypePerformance[0] === ht && ht.accuracy < 60;
                         return (
                           <div
@@ -3020,7 +3374,7 @@ function GodModeArenaInner({
                                 fontSize: 12,
                                 fontWeight: 800,
                                 color: accColor,
-                                fontFamily: "'Inter', monospace",
+                                fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                               }}
                             >
                               {ht.accuracy}%
@@ -3054,16 +3408,16 @@ function GodModeArenaInner({
                     marginBottom: 16,
                     padding: '14px 16px',
                     background:
-                      'linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(0,212,255,0.04) 100%)',
-                    border: '1px solid rgba(139,92,246,0.2)',
-                    borderRadius: 12,
+                      'linear-gradient(135deg, rgba(86, 216, 255,0.08) 0%, rgba(0,212,255,0.04) 100%)',
+                    border: '1px solid rgba(86, 216, 255,0.2)',
+                    borderRadius: 0,
                   }}
                 >
                   <div
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#a78bfa',
+                      color: '#86daff',
                       textTransform: 'uppercase',
                       letterSpacing: 1,
                       marginBottom: 8,
@@ -3143,7 +3497,7 @@ function GodModeArenaInner({
                               style={{
                                 fontSize: 12,
                                 fontWeight: 700,
-                                color: '#f97316',
+                                color: '#fca5a5',
                                 textTransform: 'uppercase',
                                 letterSpacing: 0.5,
                                 marginBottom: 4,
@@ -3266,7 +3620,7 @@ function GodModeArenaInner({
                     style={{
                       fontSize: 12,
                       fontWeight: 'bold',
-                      color: '#f59e0b',
+                      color: '#86daff',
                       textTransform: 'uppercase',
                       letterSpacing: 1,
                       marginBottom: 10,
@@ -3283,9 +3637,9 @@ function GodModeArenaInner({
                         background:
                           pattern.severity === 'high'
                             ? 'rgba(239,68,68,0.08)'
-                            : 'rgba(251,191,36,0.06)',
+                            : 'rgba(86, 216, 255,0.06)',
                         borderRadius: 8,
-                        border: `1px solid ${pattern.severity === 'high' ? 'rgba(239,68,68,0.2)' : 'rgba(251,191,36,0.15)'}`,
+                        border: `1px solid ${pattern.severity === 'high' ? 'rgba(239,68,68,0.2)' : 'rgba(86, 216, 255,0.15)'}`,
                       }}
                     >
                       <div
@@ -3298,7 +3652,7 @@ function GodModeArenaInner({
                             fontWeight: 700,
                             letterSpacing: 0.5,
                             textTransform: 'uppercase',
-                            color: pattern.severity === 'high' ? '#ef4444' : '#fbbf24',
+                            color: pattern.severity === 'high' ? '#ef4444' : '#86daff',
                           }}
                         >
                           {pattern.type.replace('_', ' ')} ({pattern.count}x)
@@ -3335,14 +3689,14 @@ function GodModeArenaInner({
                 const leaks = deriveTopLeaks(measuredEVReviewHistory, 5);
                 if (leaks.length === 0) return null;
                 const classColors = {
-                  inaccuracy: '#fbbf24',
-                  wrong: '#f97316',
+                  inaccuracy: '#56d8ff',
+                  wrong: '#ff7a86',
                   blunder: '#ef4444',
                 };
                 const streetColors = {
-                  preflop: '#a78bfa',
+                  preflop: '#38bdf8',
                   flop: '#4ade80',
-                  turn: '#fb923c',
+                  turn: '#86daff',
                   river: '#f87171',
                 };
                 return (
@@ -3401,7 +3755,7 @@ function GodModeArenaInner({
                               fontSize: 12,
                               fontWeight: 800,
                               color: '#475569',
-                              fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                              fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                               minWidth: 18,
                             }}
                           >
@@ -3451,7 +3805,7 @@ function GodModeArenaInner({
                               fontSize: 12,
                               fontWeight: 800,
                               color: '#ef4444',
-                              fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                              fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}
                           >
                             -{leak.evLoss.toFixed(2)}
@@ -3519,7 +3873,7 @@ function GodModeArenaInner({
                             mixedStrategyScore >= 50
                               ? 'linear-gradient(90deg, #22c55e, #4ade80)'
                               : mixedStrategyScore >= 30
-                                ? 'linear-gradient(90deg, #fbbf24, #f59e0b)'
+                                ? 'linear-gradient(90deg, #56d8ff, #2298ff)'
                                 : 'linear-gradient(90deg, #ef4444, #dc2626)',
                         }}
                       />
@@ -3533,7 +3887,7 @@ function GodModeArenaInner({
                           mixedStrategyScore >= 50
                             ? '#22c55e'
                             : mixedStrategyScore >= 30
-                              ? '#fbbf24'
+                              ? '#56d8ff'
                               : '#ef4444',
                       }}
                     >
@@ -3584,9 +3938,9 @@ function GodModeArenaInner({
                     style={{
                       padding: '8px 16px',
                       borderRadius: 8,
-                      border: '1px solid rgba(251, 146, 60, 0.3)',
-                      background: 'rgba(251, 146, 60, 0.1)',
-                      color: '#fb923c',
+                      border: '1px solid rgba(134, 218, 255, 0.3)',
+                      background: 'rgba(134, 218, 255, 0.1)',
+                      color: '#86daff',
                       fontSize: 12,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -3611,9 +3965,9 @@ function GodModeArenaInner({
                     style={{
                       padding: '8px 16px',
                       borderRadius: 8,
-                      border: '1px solid rgba(139, 92, 246, 0.3)',
-                      background: 'rgba(139, 92, 246, 0.1)',
-                      color: '#a78bfa',
+                      border: '1px solid rgba(86, 216, 255, 0.3)',
+                      background: 'rgba(86, 216, 255, 0.1)',
+                      color: '#86daff',
                       fontSize: 12,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -3642,9 +3996,9 @@ function GodModeArenaInner({
                   });
                   const maxEV = Math.max(0.01, ...Object.values(streetEV || {}));
                   const streetColors = {
-                    preflop: '#8b5cf6',
+                    preflop: '#2298ff',
                     flop: '#22c55e',
-                    turn: '#fbbf24',
+                    turn: '#56d8ff',
                     river: '#ef4444',
                   };
 
@@ -3809,7 +4163,7 @@ function GodModeArenaInner({
                     padding: '10px 0',
                     borderRadius: 10,
                     border: 'none',
-                    background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+                    background: 'linear-gradient(135deg, #3b82f6, #2298ff)',
                     color: '#fff',
                     fontSize: 13,
                     fontWeight: 700,
@@ -3938,6 +4292,9 @@ function GodModeArenaInner({
           )}
 
           {/* END VISIBLE REVIEW TABS */}
+            </div>
+          </details>
+          )}
 
           {/* ACTION BUTTONS */}
           <div
@@ -3962,7 +4319,7 @@ function GodModeArenaInner({
                   fontWeight: 800,
                   background: 'linear-gradient(135deg, #22c55e, #16a34a)',
                   border: 'none',
-                  borderRadius: 14,
+                  borderRadius: 0,
                   color: '#fff',
                   cursor: 'pointer',
                   boxShadow: '0 4px 20px rgba(34, 197, 94, 0.3)',
@@ -3988,12 +4345,12 @@ function GodModeArenaInner({
                   padding: '16px 24px',
                   fontSize: 15,
                   fontWeight: 800,
-                  background: 'linear-gradient(135deg, #f97316, #ea580c)',
+                  background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
                   border: 'none',
-                  borderRadius: 14,
+                  borderRadius: 0,
                   color: '#fff',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 20px rgba(249, 115, 22, 0.3)',
+                  boxShadow: '0 4px 20px rgba(29, 143, 224, 0.3)',
                   letterSpacing: 0.5,
                   display: 'flex',
                   alignItems: 'center',
@@ -4009,19 +4366,10 @@ function GodModeArenaInner({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => {
-                onComplete?.({
-                  gameId,
-                  accuracy,
-                  questionsAnswered: totalQuestions,
-                  questionsCorrect: correctCount,
-                  bestStreak,
-                  levelPassed,
-                  level: currentLevel,
-                  gtowScore,
+                emitCompletionOnce({
                   totalEVLoss:
                     measuredEVReviewHistory.length > 0 ? measuredEVTotal : null,
                   measuredEVDecisions: measuredEVReviewHistory.length,
-                  sessionMistakes,
                 });
                 onExit?.();
               }}
@@ -4032,7 +4380,7 @@ function GodModeArenaInner({
                 fontWeight: 700,
                 background: 'rgba(255,255,255,0.06)',
                 border: '2px solid rgba(255,255,255,0.15)',
-                borderRadius: 14,
+                borderRadius: 0,
                 color: 'rgba(255,255,255,0.7)',
                 cursor: 'pointer',
                 display: 'flex',
@@ -4042,7 +4390,7 @@ function GodModeArenaInner({
               }}
             >
               <span style={{ fontSize: 16 }}>{'\u2190'}</span>
-              Back To Training
+              {exitLabelText}
             </motion.button>
           </div>
 
@@ -4136,7 +4484,7 @@ function GodModeArenaInner({
               <div
                 style={{
                   fontSize: 12,
-                  color: masteryStatus.passed ? '#22c55e' : '#f97316',
+                  color: masteryStatus.passed ? '#22c55e' : '#fca5a5',
                   fontWeight: 600,
                   marginTop: 4,
                 }}
@@ -4262,10 +4610,10 @@ function GodModeArenaInner({
         zIndex: 500,
         width: 'min(92vw, 560px)',
         padding: '14px 16px',
-        background: 'linear-gradient(180deg, rgba(54,35,12,.98), rgba(13,9,5,.98))',
-        border: '1px solid rgba(251,191,36,.72)',
+        background: 'linear-gradient(180deg, rgba(13, 30, 50, 0.98), rgba(4, 13, 24, 0.98))',
+        border: '1px solid rgba(86, 216, 255,.72)',
         boxShadow: 'inset 0 1px rgba(255,255,255,.16), 0 14px 36px rgba(0,0,0,.62)',
-        color: '#fef3c7',
+        color: '#86daff',
         display: 'flex',
         gap: 14,
         alignItems: 'center',
@@ -4273,7 +4621,7 @@ function GodModeArenaInner({
       }}
     >
       <div>
-        <div style={{ color: '#fbbf24', fontSize: 13, fontWeight: 900, letterSpacing: '.06em' }}>
+        <div style={{ color: '#86daff', fontSize: 13, fontWeight: 900, letterSpacing: '.06em' }}>
           {transitionTitle}
         </div>
         <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45 }}>
@@ -4288,8 +4636,8 @@ function GodModeArenaInner({
         style={{
           minWidth: 136,
           minHeight: 44,
-          border: '1px solid rgba(253,230,138,.72)',
-          background: 'linear-gradient(180deg, #92400e, #451a03)',
+          border: '1px solid rgba(134, 218, 255, 0.72)',
+          background: 'linear-gradient(180deg, #1d8fe0, #0c4ea9)',
           color: '#fff',
           fontWeight: 850,
           cursor: transitionRetrying ? 'wait' : 'pointer',
@@ -4303,14 +4651,14 @@ function GodModeArenaInner({
 
   if (hasFullScreenUI) {
     return (
-      <div className="sp-arena-shell" style={styles.fullScreenContainer}>
+      <div className="sp-arena-shell smarterdesign" style={styles.fullScreenContainer}>
         {/* Trainer Config Modal */}
-        <TrainerConfigModal
+        {!presetOnly && <TrainerConfigModal
           isOpen={showConfigModal}
           onClose={() => setShowConfigModal(false)}
           onStart={handleConfigStart}
           currentGameId={gameId}
-        />
+        />}
 
         <AnimatePresence mode="wait">
           {/* ●●● PHASE 18: ENHANCED PRE-SESSION LOBBY ●●● */}
@@ -4328,11 +4676,10 @@ function GodModeArenaInner({
                 className="sp-arena-lobby__content"
                 style={{
                   width: '100%',
-                  maxWidth: 420,
-                  padding: '0 16px',
+                  maxWidth: 600,
+                  padding: '20px 18px 40px',
                   overflowY: 'auto',
                   maxHeight: '100dvh',
-                  paddingBottom: 40,
                 }}
               >
                 {/* Game Title */}
@@ -4341,21 +4688,21 @@ function GodModeArenaInner({
                   initial={{ y: -20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.1 }}
-                  style={{ textAlign: 'center', marginBottom: 20, marginTop: 20 }}
+                  style={{ textAlign: 'center', marginBottom: 16 }}
                 >
                   <div
                     style={{
-                      fontSize: 28,
+                      fontSize: 26,
                       fontWeight: 800,
-                      color: '#f1f5f9',
-                      letterSpacing: -0.5,
-                      fontFamily: "'Inter', -apple-system, sans-serif",
+                      color: '#f4fbff',
+                      letterSpacing: -0.4,
+                      fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                     }}
                   >
                     {gameName || 'GTO Training'}
                   </div>
-                  <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600, marginTop: 4 }}>
-                    Level {currentLevel} Of {totalLevels || 12} • {totalQuestions || 25} Questions
+                  <div style={{ fontSize: 13, color: '#9ec6da', fontWeight: 600, marginTop: 4 }}>
+                    Level {currentLevel} Of {totalLevels || 12} • {countLabel(totalQuestions || 25, 'Question')}
                   </div>
                   {(() => {
                     const levelDef = getLevel(currentLevel);
@@ -4363,7 +4710,7 @@ function GodModeArenaInner({
                       <div
                         style={{
                           fontSize: 12,
-                          color: levelDef.accentColor || '#00d4ff',
+                          color: levelDef.accentColor || '#83deff',
                           fontWeight: 700,
                           marginTop: 2,
                           textTransform: 'capitalize',
@@ -4374,7 +4721,39 @@ function GodModeArenaInner({
                       </div>
                     ) : null;
                   })()}
+                  <GameAnswerSourceNote gameId={gameId} showNote />
                 </motion.div>
+
+                {/* Active Preset Summary Card */}
+                {(() => {
+                  const splashPreset = resolvePresetForGame(gameId, {
+                    ...trainerConfig,
+                    difficulty,
+                    timer: timerMode,
+                  });
+                  return (
+                    <div
+                      style={{
+                        padding: '12px 16px',
+                        borderRadius: 7,
+                        marginBottom: 12,
+                        background: 'linear-gradient(180deg, #13253a 0%, #091727 55%, #060e18 100%)',
+                        border: '1px solid #688299',
+                        borderTopColor: '#aec0d0',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#83deff', letterSpacing: 1 }}>
+                        Active Preset
+                      </div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: '#f4fbff', marginTop: 4 }}>
+                        {splashPreset.summary}
+                      </div>
+                      <div style={{ fontSize: 12, color: '#b7cede', marginTop: 2 }}>
+                        {splashPreset.ruleSummary}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Session Goal Card */}
                 <motion.div
@@ -4384,18 +4763,18 @@ function GodModeArenaInner({
                   transition={{ delay: 0.2 }}
                   style={{
                     padding: '12px 16px',
-                    borderRadius: 12,
+                    borderRadius: 7,
                     marginBottom: 12,
-                    background:
-                      'linear-gradient(135deg, rgba(0,212,255,0.08) 0%, rgba(139,92,246,0.06) 100%)',
-                    border: '1px solid rgba(0,212,255,0.15)',
+                    background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                    border: '1px solid #688299',
+                    borderTopColor: '#aec0d0',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#00d4ff',
+                      color: '#83deff',
                       textTransform: 'capitalize',
                       letterSpacing: 1,
                       marginBottom: 6,
@@ -4407,9 +4786,9 @@ function GodModeArenaInner({
                     Score ≥{passThreshold || 85}% To Advance To Level{' '}
                     {Math.min(currentLevel + 1, totalLevels || 12)}
                   </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: '#9ec6da', marginTop: 2 }}>
                     Answer {requiredCorrect || Math.ceil((totalQuestions || 25) * 0.85)} of{' '}
-                    {totalQuestions || 25} Questions Correctly
+                    {countLabel(totalQuestions || 25, 'Question')} Correctly
                   </div>
                 </motion.div>
 
@@ -4422,17 +4801,18 @@ function GodModeArenaInner({
                     transition={{ delay: 0.3 }}
                     style={{
                       padding: '12px 16px',
-                      borderRadius: 12,
+                      borderRadius: 7,
                       marginBottom: 12,
-                      background: 'rgba(0,0,0,0.2)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                      border: '1px solid #688299',
+                      borderTopColor: '#aec0d0',
                     }}
                   >
                     <div
                       style={{
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#94a3b8',
+                        color: '#9ec6da',
                         textTransform: 'capitalize',
                         letterSpacing: 1,
                         marginBottom: 8,
@@ -4446,15 +4826,15 @@ function GodModeArenaInner({
                           style={{
                             fontSize: 18,
                             fontWeight: 800,
-                            color: '#00d4ff',
-                            fontFamily: "var(--font-inter), Inter, system-ui, sans-serif", fontVariantNumeric: "tabular-nums",
+                            color: '#83deff',
+                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", fontVariantNumeric: "tabular-nums",
                           }}
                         >
                           {Number.isFinite(crossSessionAnalytics.milestones.overallAccuracy)
                             ? `${crossSessionAnalytics.milestones.overallAccuracy}%`
                             : '-'}
                         </div>
-                        <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
+                        <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>
                           Accuracy
                         </div>
                       </div>
@@ -4463,13 +4843,13 @@ function GodModeArenaInner({
                           style={{
                             fontSize: 18,
                             fontWeight: 800,
-                            color: '#00d4ff',
-                            fontFamily: "var(--font-inter), Inter, system-ui, sans-serif", fontVariantNumeric: "tabular-nums",
+                            color: '#83deff',
+                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", fontVariantNumeric: "tabular-nums",
                           }}
                         >
                           {crossSessionAnalytics.milestones.totalSessions ?? 0}
                         </div>
-                        <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
+                        <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>
                           Sessions
                         </div>
                       </div>
@@ -4479,12 +4859,12 @@ function GodModeArenaInner({
                             fontSize: 18,
                             fontWeight: 800,
                             color: '#22c55e',
-                            fontFamily: "var(--font-inter), Inter, system-ui, sans-serif", fontVariantNumeric: "tabular-nums",
+                            fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", fontVariantNumeric: "tabular-nums",
                           }}
                         >
                           {crossSessionAnalytics.milestones.totalHands ?? 0}
                         </div>
-                        <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Hands</div>
+                        <div style={{ fontSize: 12, color: '#9ec6da', fontWeight: 600 }}>Hands</div>
                       </div>
                     </div>
                     {crossSessionAnalytics.milestones.trending && (
@@ -4496,7 +4876,7 @@ function GodModeArenaInner({
                               ? '#22c55e'
                               : crossSessionAnalytics.milestones.trending === 'down'
                                 ? '#ef4444'
-                                : '#64748b',
+                                : '#9ec6da',
                           textAlign: 'center',
                           marginTop: 6,
                           fontWeight: 600,
@@ -4516,111 +4896,126 @@ function GodModeArenaInner({
                 )}
 
                 {/* Difficulty + Timer Selectors */}
-                <motion.div
-                  className="sp-arena-lobby__panel sp-arena-lobby__panel--controls"
-                  initial={{ y: 10, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.35 }}
+                <details
+                  className="sp-mtt-disclosure sp-arena-lobby__panel sp-arena-lobby__panel--controls"
+                  data-arena-advanced-settings="true"
                   style={{
                     padding: '12px 16px',
-                    borderRadius: 12,
+                    borderRadius: 7,
                     marginBottom: 12,
-                    background: 'rgba(0,0,0,0.2)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'linear-gradient(180deg, #13253a 0%, #091727 50%, #060e18 100%)',
+                    border: '1px solid #688299',
+                    borderTopColor: '#aec0d0',
                   }}
                 >
-                  {/* Difficulty */}
-                  <div style={{ marginBottom: 10 }}>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: '#94a3b8',
-                        textTransform: 'capitalize',
-                        letterSpacing: 1,
-                        marginBottom: 6,
-                      }}
-                    >
-                      Difficulty
+                  <summary
+                    style={{
+                      cursor: 'pointer',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: '#e9f8ff',
+                    }}
+                  >
+                    Advanced Settings (Difficulty & Timer)
+                  </summary>
+                  <div style={{ marginTop: 12 }}>
+                    {/* Difficulty */}
+                    <div style={{ marginBottom: 10 }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: '#9ec6da',
+                          textTransform: 'capitalize',
+                          letterSpacing: 1,
+                          marginBottom: 6,
+                        }}
+                      >
+                        Difficulty
+                      </div>
+                      <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--three">
+                        {[
+                          { key: 'beginner', label: 'Beginner', color: '#22c55e' },
+                          { key: 'standard', label: 'Standard', color: '#00d4ff' },
+                          { key: 'expert', label: 'Expert', color: '#ef4444' },
+                        ].map((d) => (
+                          <button
+                            className="sp-arena-lobby__option"
+                            key={d.key}
+                            data-selected={difficulty === d.key}
+                            onClick={() => setDifficulty(d.key)}
+                            style={{
+                              flex: 1,
+                              padding: '8px 0',
+                              borderRadius: 7,
+                              border: `1px solid ${difficulty === d.key ? '#56d8ff' : '#688299'}`,
+                              background: difficulty === d.key
+                                ? 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)'
+                                : '#091727',
+                              color: difficulty === d.key ? '#f4fbff' : '#c7e0ec',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            {d.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--three">
-                      {[
-                        { key: 'beginner', label: 'Beginner', color: '#22c55e' },
-                        { key: 'standard', label: 'Standard', color: '#00d4ff' },
-                        { key: 'expert', label: 'Expert', color: '#ef4444' },
-                      ].map((d) => (
-                        <button
-                          className="sp-arena-lobby__option"
-                          key={d.key}
-                          data-selected={difficulty === d.key}
-                          onClick={() => setDifficulty(d.key)}
-                          style={{
-                            flex: 1,
-                            padding: '8px 0',
-                            borderRadius: 8,
-                            border: `1px solid ${difficulty === d.key ? d.color + '60' : 'rgba(255,255,255,0.08)'}`,
-                            background: difficulty === d.key ? d.color + '15' : 'transparent',
-                            color: difficulty === d.key ? d.color : '#64748b',
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s',
-                          }}
-                        >
-                          {d.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
 
-                  {/* Timer */}
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: '#94a3b8',
-                        textTransform: 'capitalize',
-                        letterSpacing: 1,
-                        marginBottom: 6,
-                      }}
-                    >
-                      Timer
-                    </div>
-                    <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--four">
-                      {[
-                        { key: 'relaxed', label: 'Relaxed', desc: 'No timer', color: '#22c55e' },
-                        { key: 'standard', label: 'Standard', desc: '25s', color: '#fbbf24' },
-                        { key: 'quick', label: 'Quick', desc: '15s', color: '#f59e0b' },
-                        { key: 'blitz', label: 'Blitz', desc: '7s', color: '#ef4444' },
-                      ].map((t) => (
-                        <button
-                          className="sp-arena-lobby__option"
-                          key={t.key}
-                          data-selected={timerMode === t.key}
-                          onClick={() => setTimerMode(t.key)}
-                          style={{
-                            flex: 1,
-                            padding: '8px 0',
-                            borderRadius: 8,
-                            border: `1px solid ${timerMode === t.key ? t.color + '60' : 'rgba(255,255,255,0.08)'}`,
-                            background: timerMode === t.key ? t.color + '15' : 'transparent',
-                            color: timerMode === t.key ? t.color : '#64748b',
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s',
-                          }}
-                        >
-                          {t.label}
-                          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.7, marginTop: 1 }}>
-                            {t.desc}
-                          </div>
-                        </button>
-                      ))}
+                    {/* Timer */}
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: '#9ec6da',
+                          textTransform: 'capitalize',
+                          letterSpacing: 1,
+                          marginBottom: 6,
+                        }}
+                      >
+                        Timer
+                      </div>
+                      <div className="sp-arena-lobby__option-grid sp-arena-lobby__option-grid--four">
+                        {[
+                          { key: 'relaxed', label: 'Relaxed', desc: 'No timer', color: '#22c55e' },
+                          { key: 'standard', label: 'Standard', desc: '25s', color: '#86daff' },
+                          { key: 'quick', label: 'Quick', desc: '15s', color: '#86daff' },
+                          { key: 'blitz', label: 'Blitz', desc: '7s', color: '#ef4444' },
+                        ].map((t) => (
+                          <button
+                            className="sp-arena-lobby__option"
+                            key={t.key}
+                            data-selected={timerMode === t.key}
+                            onClick={() => setTimerMode(t.key)}
+                            style={{
+                              flex: 1,
+                              padding: '8px 0',
+                              borderRadius: 7,
+                              border: `1px solid ${timerMode === t.key ? '#56d8ff' : '#688299'}`,
+                              background: timerMode === t.key
+                                ? 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)'
+                                : '#091727',
+                              color: timerMode === t.key ? '#f4fbff' : '#c7e0ec',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            {t.label}
+                            <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.85, marginTop: 1 }}>
+                              {t.desc}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </motion.div>
+                </details>
 
                 {/* Spaced Repetition Due */}
                 {reviewDueCount > 0 && (
@@ -4631,20 +5026,21 @@ function GodModeArenaInner({
                     transition={{ delay: 0.4 }}
                     style={{
                       padding: '10px 16px',
-                      borderRadius: 12,
+                      borderRadius: 7,
                       marginBottom: 12,
-                      background: 'rgba(139,92,246,0.08)',
-                      border: '1px solid rgba(139,92,246,0.2)',
+                      background: 'linear-gradient(180deg, #13253a 0%, #060e18 100%)',
+                      border: '1px solid #688299',
+                      borderTopColor: '#aec0d0',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#00d4ff' }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#83deff' }}>
                         {reviewDueCount} Weak Spot{reviewDueCount > 1 ? 's' : ''} Due For Review
                       </div>
-                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                      <div style={{ fontSize: 12, color: '#9ec6da' }}>
                         Reviewing Now Maximizes Long-Term Retention
                       </div>
                     </div>
@@ -4668,18 +5064,20 @@ function GodModeArenaInner({
                     style={{
                       width: '100%',
                       padding: '16px 0',
-                      borderRadius: 12,
-                      border: 'none',
+                      borderRadius: 7,
+                      border: '1px solid #56d8ff',
+                      borderTopColor: '#b3eaff',
                       background: splashReady || loadFailed
-                        ? 'linear-gradient(135deg, #00d4ff, #0891b2)'
+                        ? 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)'
                         : 'rgba(100,116,139,0.2)',
-                      color: splashReady || loadFailed ? '#fff' : '#64748b',
+                      color: splashReady || loadFailed ? '#f4fbff' : '#64748b',
                       fontSize: 16,
                       fontWeight: 800,
                       cursor: splashReady || loadFailed ? 'pointer' : 'default',
                       letterSpacing: 0.5,
                       transition: 'all 0.2s',
-                      fontFamily: "'Inter', -apple-system, sans-serif",
+                      fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 10px 24px rgba(8,124,250,0.35)',
                     }}
                   >
                     {!splashReady
@@ -4722,13 +5120,13 @@ function GodModeArenaInner({
                     padding: '8px 20px',
                     background: 'none',
                     border: 'none',
-                    color: '#475569',
+                    color: '#9ec6da',
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  ← Back To Training
+                  {resolvedExitLabel}
                 </motion.button>
               </div>
             </motion.div>
@@ -4754,6 +5152,7 @@ function GodModeArenaInner({
               ) : currentQuestion ? (
                 <>
                 <GameUIRouter
+                  presetOnly={presetOnly}
                   gameId={gameId}
                   gameName={gameName}
                   trainingSessionId={trainingSessionId}
@@ -4819,7 +5218,8 @@ function GodModeArenaInner({
                   onExit={onExit}
                   difficultyLevel={computedDifficultyLevel}
                   // Settings gear — relocated to scenario description area
-                  onConfigClick={handleConfigClick}
+                  onConfigClick={presetOnly ? null : handleConfigClick}
+                  onTableConfigChange={handleTableConfigChange}
                   trainerConfig={resolvedTrainerConfig}
                 />
                 {answerSaveNotice}
@@ -4836,7 +5236,7 @@ function GodModeArenaInner({
   // Default layout with header/footer for games without custom UIs
   const headerScoreColor = getArenaScoreColor(gtowScore);
   return (
-    <div style={styles.container}>
+    <div className="smarterdesign" style={styles.container}>
       <div style={styles.header}>
         <button onClick={onExit} style={styles.backButton}>
           ← Exit
@@ -4858,6 +5258,7 @@ function GodModeArenaInner({
         ) : currentQuestion ? (
           <>
           <GameUIRouter
+            presetOnly={presetOnly}
             gameId={gameId}
             gameName={gameName}
             trainingSessionId={trainingSessionId}
@@ -4900,6 +5301,7 @@ function GodModeArenaInner({
             // Phase 351+: Pre-decision hints
             getPreDecisionPreview={getPreDecisionPreview}
             getKeyConceptReminders={getKeyConceptReminders}
+            onTableConfigChange={handleTableConfigChange}
             trainerConfig={resolvedTrainerConfig}
           />
           {answerSaveNotice}
@@ -4917,13 +5319,13 @@ function GodModeArenaInner({
         </div>
         <div style={styles.footerStat}>
           <span style={{ color: '#94a3b8' }}>Mistakes:</span>
-          <span style={{ color: '#fbbf24', fontWeight: 'bold', marginLeft: 6 }}>
+          <span style={{ color: '#86daff', fontWeight: 'bold', marginLeft: 6 }}>
             {sessionMistakes}
           </span>
         </div>
         <div style={styles.footerStat}>
           <span style={{ color: '#94a3b8' }}>Streak:</span>
-          <span style={{ color: '#f97316', fontWeight: 'bold', marginLeft: 6 }}>{streak}</span>
+          <span style={{ color: '#fca5a5', fontWeight: 'bold', marginLeft: 6 }}>{streak}</span>
         </div>
       </div>
     </div>
@@ -4938,9 +5340,11 @@ const styles = {
   fullScreenContainer: {
     width: '100%',
     maxWidth: 1180,
-    height: '100dvh',
+    minHeight: 'calc(100dvh - 59px)',
+    height: 'auto',
     background: 'radial-gradient(circle at 50% 42%, rgba(0, 111, 177, 0.22), transparent 42%), linear-gradient(180deg, #06111d 0%, #02070d 100%)',
-    overflow: 'hidden',
+    overflowX: 'clip',
+    overflowY: 'visible',
     marginLeft: 'auto',
     marginRight: 'auto',
     position: 'relative',
@@ -4996,7 +5400,7 @@ const styles = {
     background: 'radial-gradient(circle at 50% 44%, rgba(0, 119, 184, 0.24), transparent 44%), linear-gradient(180deg, #06111d 0%, #02070d 100%)',
     display: 'flex',
     flexDirection: 'column',
-    fontFamily: "'Inter', -apple-system, sans-serif",
+    fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     overflow: 'hidden',
     marginLeft: 'auto',
     marginRight: 'auto',
@@ -5077,7 +5481,7 @@ const styles = {
     background: 'radial-gradient(circle at 50% 26%, rgba(0, 133, 205, 0.2), transparent 38%), linear-gradient(180deg, #06111d 0%, #02070d 100%)',
     display: 'flex',
     flexDirection: 'column',
-    fontFamily: "'Inter', sans-serif",
+    fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     color: '#e2e8f0',
   },
 
@@ -5126,7 +5530,7 @@ const styles = {
   scoreHeroValue: {
     fontSize: 64,
     fontWeight: 'bold',
-    fontFamily: "var(--font-rajdhani), 'Rajdhani', 'Courier New', monospace",
+    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
     lineHeight: 1,
   },
 
@@ -5165,7 +5569,7 @@ const styles = {
     fontSize: 22,
     fontWeight: 'bold',
     color: '#e2e8f0',
-    fontFamily: "'Inter', sans-serif",
+    fontFamily: "var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
 
   summaryLabel: {
@@ -5258,7 +5662,7 @@ const styles = {
     padding: '14px 32px',
     fontSize: 16,
     fontWeight: 'bold',
-    background: 'linear-gradient(135deg, #f97316, #ea580c)',
+    background: 'linear-gradient(135deg, #1d8fe0, #0c4ea9)',
     border: 'none',
     borderRadius: 10,
     color: '#fff',
@@ -5288,7 +5692,7 @@ const styles = {
   },
   masteryFill: {
     height: '100%',
-    background: 'linear-gradient(90deg, #3b82f6, #8b5cf6)',
+    background: 'linear-gradient(90deg, #3b82f6, #2298ff)',
   },
 };
 
@@ -5304,8 +5708,7 @@ function GodModeArena(props) {
   // four tables at once.
   //
   // /hub/training/multi-table is the real implementation — distinct drills per
-  // table, one combined session, one save — and pages/hub/training.js now
-  // routes there when the setup modal's table count is greater than one. This
+  // table, one combined session, one save — and it has a dedicated launcher. This
   // wrapper renders exactly one arena, which is the only thing it was ever able
   // to do correctly.
   //

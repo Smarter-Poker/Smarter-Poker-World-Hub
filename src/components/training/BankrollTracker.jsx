@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●●● SAMPLE SESSION DATA ●●●
 const INITIAL_SESSIONS = [
@@ -75,7 +76,7 @@ function BankrollChart({ sessions, startingBR }) {
       {/* Points */}
       {points.map((p, i) => (
         <circle key={i} cx={toX(p.x)} cy={toY(p.y)} r={3}
-          fill={i === 0 ? '#f59e0b' : isUp ? '#22c55e' : '#ef4444'}
+          fill={i === 0 ? '#38bdf8' : isUp ? '#22c55e' : '#ef4444'}
           stroke="rgba(0,0,0,0.3)" strokeWidth="1"
         />
       ))}
@@ -103,7 +104,7 @@ function RiskOfRuin({ sessions, bankroll }) {
   // Simplified RoR formula: e^(-2 * winrate * bankroll / variance)
   const ror = stdDev > 0 ? Math.min(100, Math.max(0.01, Math.exp(-2 * avgProfit * bankroll / (stdDev * stdDev)) * 100)) : 0;
 
-  const rorColor = ror < 2 ? '#22c55e' : ror < 5 ? '#f59e0b' : ror < 15 ? '#f97316' : '#ef4444';
+  const rorColor = ror < 2 ? '#22c55e' : ror < 5 ? '#38bdf8' : ror < 15 ? '#38bdf8' : '#ef4444';
   const rorLabel = ror < 2 ? 'Very Low' : ror < 5 ? 'Low' : ror < 15 ? 'Moderate' : 'High';
 
   return (
@@ -170,7 +171,7 @@ export default function BankrollTracker() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -238,7 +239,7 @@ export default function BankrollTracker() {
           {[
             { label: 'Current Bankroll', value: `$${stats.currentBR.toLocaleString()}`, color: stats.currentBR >= startingBR ? '#22c55e' : '#ef4444' },
             { label: 'Total Profit', value: `${stats.totalProfit >= 0 ? '+' : ''}$${stats.totalProfit.toLocaleString()}`, color: stats.totalProfit >= 0 ? '#22c55e' : '#ef4444' },
-            { label: 'Hourly Rate', value: `$${stats.hourlyRate.toFixed(1)}/hr`, color: stats.hourlyRate >= 0 ? '#34d399' : '#f97316' },
+            { label: 'Hourly Rate', value: `$${stats.hourlyRate.toFixed(1)}/hr`, color: stats.hourlyRate >= 0 ? '#34d399' : '#86daff' },
             { label: 'Win Rate', value: `${Math.round(stats.winSessions / stats.sessions * 100)}%`, color: '#3b82f6' },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 6, padding: 10, textAlign: 'center' }}>
@@ -258,7 +259,7 @@ export default function BankrollTracker() {
           <RiskOfRuin sessions={sessions} bankroll={stats.currentBR} />
           <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 12 }}>
             <div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Stake Recommendation</div>
-            <div style={{ color: '#f59e0b', fontSize: 12, marginBottom: 8 }}>
+            <div style={{ color: '#86daff', fontSize: 12, marginBottom: 8 }}>
               Max Recommended: <strong>{stats.maxStake.label} NL</strong>
             </div>
             {STAKES.map((s, i) => {
@@ -280,7 +281,7 @@ export default function BankrollTracker() {
         {/* Session Log */}
         <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 8, padding: 12 }}>
           <div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-            Session Log ({sessions.length} Sessions, {stats.totalHours.toFixed(1)}hrs)
+            Session Log ({countLabel(sessions.length, 'Session')}, {stats.totalHours.toFixed(1)}hrs)
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '80px 60px 60px 60px 60px 1fr', gap: 4, marginBottom: 6 }}>
             {['Date', 'Stakes', 'Buy-In', 'Out', 'P/L', 'Notes'].map(h => (
@@ -310,7 +311,7 @@ export default function BankrollTracker() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Bankroll Tracker</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

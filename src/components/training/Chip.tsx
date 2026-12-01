@@ -41,8 +41,8 @@ const CHIP_COLORS: Record<number, { main: string; edge: string; stripe: string }
     5: { main: '#dc3545', edge: '#a52a35', stripe: '#ff4757' },      // Red
     25: { main: '#28a745', edge: '#1e7b35', stripe: '#32d35a' },     // Green
     100: { main: '#1a1a2e', edge: '#0a0a1e', stripe: '#333366' },    // Black
-    500: { main: '#8b5cf6', edge: '#6b3fd6', stripe: '#a78bfa' },    // Purple
-    1000: { main: '#f59e0b', edge: '#d97706', stripe: '#fbbf24' },   // Gold
+    500: { main: '#1d8fe0', edge: '#0c4ea9', stripe: '#60a5fa' },    // Cobalt
+    1000: { main: '#38bdf8', edge: '#0c4ea9', stripe: '#86daff' },   // Ice Blue
 };
 
 const SIZES = {
@@ -218,15 +218,15 @@ export const PotDisplay: React.FC<PotDisplayProps> = ({
                 gap: 8,
                 padding: '8px 16px',
                 background: 'rgba(0, 0, 0, 0.7)',
-                borderRadius: 20,
-                border: '1px solid rgba(255, 215, 0, 0.4)',
+                borderRadius: 0,
+                border: '1px solid rgba(134, 218, 255, 0.4)',
             }}
         >
             <span style={{ fontSize: 16 }}>★</span>
             <span style={{
                 fontSize: 16,
                 fontWeight: 700,
-                color: '#ffd700',
+                color: '#86daff',
             }}>
                 POT {formatChipAmount(amount)}
             </span>

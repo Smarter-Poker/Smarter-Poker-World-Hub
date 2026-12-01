@@ -19,6 +19,8 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('runtime', Path(__file__).with_name('local_scraper_runtime.py'))
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
+# The retained production root for the PNM runtimes on SSD2 (docs/runbooks/pnm-local-collectors.md).
+PRODUCTION_ROOT = '/Volumes/SmarterArchives/agent-evidence/extreme-archive/production-runtimes/pnm'
 # The owner's routing rule: every operational alert names the production-alerts fleet.
 FLEET = '01a09b86-5ba8-7290-8657-1041f13dd3ca'
 
@@ -130,6 +132,15 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(runtime.run(self.root), 1)
         self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
 
+    def test_runner_fault_reaches_the_log_when_sys_stderr_is_replaced(self):
+        # pytest (and any wrapper) replaces sys.stderr with a Python object;
+        # the fault code must still land in runtime.log via descriptor 2.
+        self.install()
+        (self.root / 'current').unlink()
+        with patch.object(sys, 'stderr', io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
+
     def test_runtime_log_stays_bounded_while_native_child_is_alive(self):
         command = [
             sys.executable, '-c',
@@ -199,10 +210,57 @@ class RuntimeProof(unittest.TestCase):
             with (scripts / ('com.smarter-poker.' + suffix + '.plist')).open('rb') as source:
                 value = plistlib.load(source)
             self.assertEqual(value['EnvironmentVariables']['PYTHONPATH'],
-                '/Volumes/SmarterWork/agent-work/pnm-production-runtimes-20261009/pdf-packages')
+                PRODUCTION_ROOT + '/pdf-packages')
         pins = (scripts / 'pnm-pdf-requirements.txt').read_text()
         self.assertIn('pdfplumber==0.11.7', pins)
         self.assertIn('pdfminer.six==20250506', pins)
+
+    def test_launchd_plists_never_point_into_a_scratch_tree(self):
+        # 2026-11-17: the three PNM runtimes lived in SSD1 agent-work scratch
+        # and were deleted with it. Every path a plist hands launchd must sit
+        # in the retained production root, never under a scratch tree.
+        scripts = Path(runtime.__file__).parent
+        for suffix in ('tour-scraper', 'series-scraper', 'tournament-schedule-daemon'):
+            with self.subTest(component=suffix):
+                with (scripts / ('com.smarter-poker.' + suffix + '.plist')).open('rb') as source:
+                    value = plistlib.load(source)
+                paths = [a for a in value['ProgramArguments'] if a.startswith('/Volumes/')]
+                paths += [v for k, v in value.get('EnvironmentVariables', {}).items()
+                          if k in ('PYTHONPATH', 'TMPDIR')]
+                self.assertTrue(paths)
+                for path in paths:
+                    self.assertTrue(path.startswith(PRODUCTION_ROOT + '/'), path)
+                    self.assertFalse(set(Path(path).parts) & set(runtime.SCRATCH_TREES), path)
+        self.assertIn('--target ' + PRODUCTION_ROOT + '/pdf-packages',
+                      (scripts / 'pnm-pdf-requirements.txt').read_text())
+
+    def test_production_install_refuses_a_scratch_root_before_writing(self):
+        scratch = self.base / 'agent-work' / 'pnm' / 'series'
+        argv = ['local_scraper_runtime.py', 'install', '--component', 'series',
+                '--repository', str(self.repo), '--revision', self.sha,
+                '--root', str(scratch), '--state', str(scratch / 'state'),
+                '--inputs', str(self.inputs), '--python', sys.executable]
+        err = io.StringIO()
+        with patch.object(sys, 'argv', argv), contextlib.redirect_stderr(err), \
+                patch.object(runtime, 'install') as install:
+            self.assertEqual(runtime.main(), 1)
+        install.assert_not_called()
+        self.assertIn('production_runtime_in_scratch_agent_work', err.getvalue())
+        self.assertFalse((self.base / 'agent-work').exists())
+
+    def test_a_link_into_a_scratch_tree_is_refused_by_its_resolved_spelling(self):
+        # /Volumes/SmarterWork/agent-work/... resolved into "SmarterWork 1";
+        # a production-looking name that resolves into scratch is scratch.
+        real = self.base / 'SmarterWork 1' / 'agent-work' / 'pnm'
+        real.mkdir(parents=True)
+        link = self.base / 'production-runtimes'
+        link.symlink_to(real)
+        with self.assertRaisesRegex(runtime.RuntimeFault, 'production_runtime_in_scratch_agent_work'):
+            runtime.refuse_scratch_location(link / 'series')
+        with self.assertRaisesRegex(runtime.RuntimeFault, 'production_runtime_in_scratch_agent_work'):
+            runtime.refuse_scratch_location(Path('/x/.agent-trees/y'))
+        runtime.refuse_scratch_location(Path(PRODUCTION_ROOT) / 'series', None,
+                                        Path('/Users/smarter.poker/.local/share/smarter-poker-venv/bin/python3'))
 
     def test_series_runtime_preserves_daemon_mode_and_catalog_inputs(self):
         files, inputs = runtime.COMPONENTS['series']
@@ -227,6 +285,32 @@ class RuntimeProof(unittest.TestCase):
             self.assertEqual(runtime.run(series_root), 1)
         self.assertEqual(self.requests[0]['p_source'], 'local.series-runtime')
         self.assertEqual(self.requests[0]['p_payload']['failure_code'], 'daemon_exited_7')
+
+    def test_install_refreshes_a_frozen_catalog_input_from_the_release(self):
+        # 2026-11-29: the PokerAtlas runtime still read a 2026-09-13
+        # all-venues.json because a state copy, once present, always won.
+        (self.repo / 'data').mkdir()
+        (self.repo / 'data' / 'all-venues.json').write_text('{"catalog":"release"}')
+        (self.repo / 'data' / 'pokeratlas-slug-map.json').write_text('{"slugs":"release"}')
+        self.git('add', 'data')
+        self.git('commit', '-qm', 'catalog at release')
+        sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', sha)
+        (self.state / 'all-venues.json').write_text('{"catalog":"frozen-september"}')
+        (self.inputs / 'all-venues.json').write_text('{"catalog":"worktree"}')
+        with patch.object(runtime, 'verify_python'):
+            runtime.install(self.repo, sha, self.root, self.state, self.inputs,
+                            Path(sys.executable), 'pokeratlas')
+        self.assertEqual(json.loads((self.state / 'all-venues.json').read_text()), {"catalog": "release"})
+        self.assertEqual(json.loads((self.state / 'pokeratlas-slug-map.json').read_text()), {"slugs": "release"})
+
+    def test_install_without_a_release_copy_uses_inputs_before_state(self):
+        (self.state / 'all-venues.json').write_text('{"catalog":"frozen-september"}')
+        (self.inputs / 'all-venues.json').write_text('{"catalog":"worktree"}')
+        with patch.object(runtime, 'verify_python'):
+            runtime.install(self.repo, self.sha, self.root, self.state, self.inputs,
+                            Path(sys.executable), 'pokeratlas')
+        self.assertEqual(json.loads((self.state / 'all-venues.json').read_text()), {"catalog": "worktree"})
 
     def test_tournament_daemon_exit_is_failure_not_one_shot_success(self):
         files, _ = runtime.COMPONENTS['tournaments']
@@ -323,6 +407,73 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(self.requests[0]['p_payload']['failure_code'], 'daemon_exited_7')
         self.assertEqual(len(list((self.root / 'outbox').glob('*.json'))), 1)
         self.assertEqual(len(list((self.root / 'receipts').glob('*.json'))), 1)
+
+    # Fails on the pre-fix runner, which never resolved a fault: every
+    # LocalScraperRuntimeFailure stayed open after launchd's restart healed it.
+    def test_a_healthy_restart_resolves_the_fault_and_a_later_failure_is_new(self):
+        self.install()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        [first] = self.requests
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        resolved = self.requests[1]
+        self.assertEqual(resolved['p_status'], 'resolved')
+        self.assertEqual(resolved['p_source'], first['p_source'])
+        self.assertEqual(resolved['p_alertname'], 'LocalScraperRuntimeFailure')
+        self.assertEqual(resolved['p_event_key'], first['p_event_key'] + ':resolved')
+        self.assertEqual(resolved['p_payload']['resolves'], first['p_event_key'])
+        self.assertEqual(resolved['p_payload']['target_task_id'], FLEET)
+        # Resolving again sends nothing new.
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        self.assertEqual(len(self.requests), 2)
+        # The same failure after recovery is a new incident, not a dropped repeat.
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertEqual(len(self.requests), 3)
+        again = self.requests[2]
+        self.assertEqual(again['p_status'], 'firing')
+        self.assertEqual(again['p_payload']['failure_code'], 'daemon_exited_7')
+        self.assertNotEqual(again['p_event_key'], first['p_event_key'])
+        # Restarts inside that new episode still deliver it once.
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertEqual(len(self.requests), 3)
+        self.assertTrue(runtime.deliver_resolution(self.root))
+        self.assertEqual([r['p_payload'].get('resolves') for r in self.requests[3:]], [again['p_event_key']])
+
+    def test_state_path_keeps_the_spelling_it_was_installed_with(self):
+        real = self.base / 'SmarterWork 1'
+        real.mkdir()
+        (self.base / 'SmarterWork').symlink_to(real)
+        state = self.base / 'SmarterWork' / 'state'
+        state.mkdir()
+        with patch.object(runtime, 'verify_python'):
+            manifest = runtime.install(self.repo, self.sha, self.root, state, self.inputs, Path(sys.executable))
+        self.assertEqual(manifest['runtime']['state_dir'], str(state))
+        self.assertEqual(os.readlink(self.root / 'current' / 'data'), str(state))
+        runtime.inspect_release(self.root)
+
+    def test_an_episode_zero_fault_keeps_its_original_key(self):
+        path = runtime.queue_fault(self.root, 'daemon_exited_1', 'a' * 40, 'tournaments')
+        self.assertEqual(json.loads(path.read_text())['p_event_key'],
+                         hashlib.sha256(('a' * 40 + ':daemon_exited_1').encode()).hexdigest())
+
+    def test_resolution_waits_until_the_child_has_stayed_up(self):
+        calls = []
+        def healthy():
+            calls.append(time.monotonic())
+            return len(calls) >= 2
+        code, terminating = runtime.supervise(
+            [sys.executable, '-c', 'import time; time.sleep(1.2)'], None, dict(os.environ),
+            on_healthy=healthy, healthy_seconds=0.3, retry_seconds=0.2)
+        self.assertEqual((code, terminating), (0, False))
+        self.assertEqual(len(calls), 2)
+        calls.clear()
+        code, _ = runtime.supervise(
+            [sys.executable, '-c', 'raise SystemExit(3)'], None, dict(os.environ),
+            on_healthy=healthy, healthy_seconds=5)
+        self.assertEqual(code, 3)
+        self.assertEqual(calls, [])
 
     def test_delivery_loss_and_receipt_loss_replay_same_event_key(self):
         event = runtime.queue_fault(self.root, 'release_missing')

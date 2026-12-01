@@ -11,7 +11,7 @@ const SNG_STAGES = [
     strategy: 'Open tight from EP (12-15%). Widen on BTN (30-35%). Set-mine with small pairs. Fold marginal hands.',
     avoid: 'Don\'t play big pots with one-pair hands. Don\'t try to "build a stack" - survival is more important than chips.',
     icm: 'ICM impact: Minimal. Chip EV ≈ $EV at this stage. Play close to a cash game strategy.' },
-  { stage: 'Middle Stage (Approaching Bubble)', icon: '▲', color: '#f59e0b', bb: '20-40bb',
+  { stage: 'Middle Stage (Approaching Bubble)', icon: '▲', color: '#86daff', bb: '20-40bb',
     detail: 'ICM starts mattering. The bubble is approaching and short stacks are tightening up. Exploit their fear.',
     strategy: 'Apply pressure on medium stacks who are trying to ladder. Steal blinds from tight players. Avoid confrontations with big stacks.',
     avoid: 'Don\'t bust out before the money. Avoid flips against big stacks unless you have a premium hand.',
@@ -26,7 +26,7 @@ const SNG_STAGES = [
     strategy: 'Loosen up slightly now that min-cash is secured. Target players trying to ladder to higher payouts.',
     avoid: 'Don\'t be the one trying to ladder - play to win, not to survive. The biggest pay jump is 1st vs 2nd.',
     icm: 'ICM impact: Shifting. Now that min-cash is locked, chip accumulation for 1st becomes more valuable.' },
-  { stage: 'Heads-Up for the Win', icon: '★', color: '#8b5cf6', bb: '10-30bb',
+  { stage: 'Heads-Up for the Win', icon: '★', color: '#86daff', bb: '10-30bb',
     detail: 'HU play in SNGs is high-leverage. The pay jump from 2nd to 1st is often 1.5x the buy-in. Play aggressively.',
     strategy: 'Open 70%+ from SB. 3-bet 25-30% from BB. Shove wide at 15bb or less. Aggression wins HU.',
     avoid: 'Don\'t play passively HU hoping for good cards. The blinds are too big and the variance is too high.',
@@ -39,7 +39,7 @@ export default function SitAndGoGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Sit & Go Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Every Stage Of SNG Tournaments.</p>
@@ -56,10 +56,10 @@ export default function SitAndGoGuide() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: s.color }}>{s.icon} {s.stage}</span>
-          <span style={{ padding: '3px 8px', borderRadius: 12, background: `${s.color}20`, fontSize: 12, fontWeight: 700, color: s.color }}>{s.bb}</span>
+          <span style={{ padding: '3px 8px', borderRadius: 0, background: `${s.color}20`, fontSize: 12, fontWeight: 700, color: s.color }}>{s.bb}</span>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{s.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>

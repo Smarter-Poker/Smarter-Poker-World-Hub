@@ -2,7 +2,7 @@
  * SocialLayer.jsx — Feature #4: Social Layer: See Friends At Venues
  * Shows friends checked in at venues with geofence integration.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getFreshAccessToken } from '../../lib/authUtils';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
@@ -10,6 +10,10 @@ import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeCons
 
 // Friend check-ins older than this are history, not "at the venue right now".
 const CHECKIN_WINDOW_MS = 24 * 60 * 60 * 1000;
+// pages/api/poker/checkins.js FRIEND_IDS_MAX: the batched friends read refuses
+// a longer list, so the feed asks for at most this many friends.
+const FRIEND_BATCH_MAX = 50;
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function timeAgo(dateStr) {
     const now = Date.now();
@@ -37,7 +41,9 @@ function getInitials(name) {
 }
 
 export default function SocialLayer({ userId, userLocation, venues = [], authToken, requireOnline }) {
-    const [friendCheckins, setFriendCheckins] = useState([]);
+    // Raw recent friend check-ins; the per-venue grouping is derived at render
+    // time (friendCheckins below) so a new venue list never costs a re-fetch.
+    const [recentFriendCheckins, setRecentFriendCheckins] = useState([]);
     const [friendsList, setFriendsList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [inviteModal, setInviteModal] = useState(null);
@@ -55,19 +61,26 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
     // token on both the friends branch and the user_id branch. Fall back to the client's
     // own session token (getFreshAccessToken) when the prop is absent.
     const [resolvedToken, setResolvedToken] = useState(authToken || null);
+    // REQUEST FLOOD FIX (2026-11-28): the friends list used to be requested
+    // once WITHOUT a token (a guaranteed 401) and again when the token arrived.
+    // The fetch now waits until token resolution has finished either way.
+    const [tokenSettled, setTokenSettled] = useState(!!authToken);
     useEffect(() => {
         let cancelled = false;
         if (authToken) {
             setResolvedToken(authToken);
+            setTokenSettled(true);
             return () => { cancelled = true; };
         }
-        if (!userId) return undefined;
+        if (!userId) { setTokenSettled(true); return undefined; }
         (async () => {
             try {
                 const token = await getFreshAccessToken();
                 if (!cancelled && token) setResolvedToken(token);
             } catch (err) {
                 console.warn('[SocialLayer] Could not resolve access token:', err?.message || err);
+            } finally {
+                if (!cancelled) setTokenSettled(true);
             }
         })();
         return () => { cancelled = true; };
@@ -98,6 +111,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             setLoading(false);
             return;
         }
+        if (!tokenSettled) return;
         try {
             const headers = authHeaders();
             // WIRING FIX: '/api/friends/list' has no handler (verified against the full
@@ -124,7 +138,13 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             console.warn('Failed to fetch friends:', err);
             setLoading(false);
         }
-    }, [userId, authHeaders]);
+    }, [userId, authHeaders, tokenSettled]);
+
+    // The check-in fan-out is keyed on WHO the friends are, not on the identity
+    // of the friends array, so an identical list never re-requests.
+    const friendsListRef = useRef(friendsList);
+    friendsListRef.current = friendsList;
+    const friendKey = useMemo(() => friendsList.map(f => String(f.friend_id || f.id)).join(','), [friendsList]);
 
     // Fetch recent check-ins from friends
     const fetchFriendCheckins = useCallback(async () => {
@@ -134,9 +154,10 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
         checkinsAbortRef.current = checkinsController;
         try {
             // Get all recent checkins and filter to friends
+            const friendsList = friendsListRef.current;
             const friendIds = friendsList.map(f => f.friend_id || f.id);
             if (friendIds.length === 0) {
-                setFriendCheckins([]);
+                setRecentFriendCheckins([]);
                 setLoading(false);
                 return;
             }
@@ -147,7 +168,7 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             // "online" dot and counted in the "N active" badge — a check-in from
             // three weeks ago looked like the friend was at the venue right now.
             // BUG FIX 2: this was a serial await loop (up to 50 sequential round
-            // trips); NearMeNowFeed already uses Promise.allSettled for the same job.
+            // trips), then a parallel fan-out; it is now one batched request.
             const cutoffMs = Date.now() - CHECKIN_WINDOW_MS;
             const since = new Date(cutoffMs).toISOString();
             // WIRING FIX 3: these requests carried NO Authorization header, but
@@ -155,59 +176,47 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
             // (it is a physical location log). Every call 401'd, the 401 was swallowed
             // by the `r.ok ? ... : { checkins: [] }` fallback, and "Friends at Venues"
             // rendered its empty state even when friends were checked in.
+            // REQUEST FLOOD FIX (2026-11-28): this was one `?user_id=<friend>`
+            // request per friend (up to 50 on every load). `friend_ids=` asks
+            // for all of them at once; the server applies the same accepted-
+            // friendship check to every id against the caller's JWT and
+            // answers only the ones the caller may read.
             const headers = authHeaders();
-            const targets = friendIds.slice(0, 50);
-            const results = await Promise.allSettled(
-                targets.map(fid =>
-                    fetch(`/api/poker/checkins?user_id=${fid}&since=${encodeURIComponent(since)}`, {
+            const targets = [...new Set(friendIds.map(fid => String(fid)).filter(fid => UUID_RE.test(fid)))].slice(0, FRIEND_BATCH_MAX);
+            const byId = new Map(friendsList.map(f => [String(f.friend_id || f.id).toLowerCase(), f]));
+            let users = {};
+            if (targets.length > 0) {
+                try {
+                    const res = await fetch(`/api/poker/checkins?friend_ids=${targets.map(encodeURIComponent).join(',')}&since=${encodeURIComponent(since)}`, {
                         headers,
                         signal: checkinsController.signal,
-                    })
-                        .then(r => (r.ok ? r.json() : { checkins: [] }))
-                        .then(data => ({ fid, checkins: data.checkins || [] }))
-                        .catch(() => ({ fid, checkins: [] }))
-                )
-            );
+                    });
+                    const data = res.ok ? await res.json() : null;
+                    users = (data && data.users) || {};
+                } catch (fetchErr) {
+                    if (checkinsController.signal.aborted) return;
+                    users = {};
+                }
+            }
             if (!isMounted.current || checkinsController.signal.aborted) return;
 
             const allCheckins = [];
-            results.forEach(result => {
-                if (result.status !== 'fulfilled') return;
-                const { fid, checkins } = result.value;
-                checkins.forEach(c => {
-                    // The API ignores `since` on the user_id branch, so enforce the
-                    // 24h window client-side too.
+            Object.entries(users).forEach(([fid, entry]) => {
+                const friend = byId.get(String(fid).toLowerCase());
+                if (!friend) return;
+                (entry?.checkins || []).forEach(c => {
+                    // Enforce the 24h window client-side too.
                     const ts = c.created_at ? new Date(c.created_at).getTime() : NaN;
                     if (isNaN(ts) || ts < cutoffMs) return;
-                    allCheckins.push({
-                        ...c,
-                        friend: friendsList.find(f => (f.friend_id || f.id) === fid),
-                    });
+                    allCheckins.push({ ...c, friend });
                 });
             });
 
             // Sort by most recent
             allCheckins.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-            // Aggregate by venue
-            const venueMap = {};
-            allCheckins.forEach(c => {
-                const vid = c.venue_id;
-                if (!venueMap[vid]) {
-                    const venue = venues.find(v => String(v.id) === String(vid));
-                    venueMap[vid] = {
-                        venue_id: vid,
-                        venue_name: venue?.name || `Venue #${vid}`,
-                        venue_city: venue?.city || '',
-                        venue_state: venue?.state || '',
-                        checkins: [],
-                    };
-                }
-                venueMap[vid].checkins.push(c);
-            });
-
             if (!isMounted.current || checkinsController.signal.aborted) return;
-            setFriendCheckins(Object.values(venueMap || {}));
+            setRecentFriendCheckins(allCheckins);
         } catch (err) {
             if (!isMounted.current) return;
             console.warn('Failed to fetch friend checkins:', err);
@@ -217,19 +226,41 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                 setRefreshing(false);
             }
         }
-    }, [userId, friendsList, venues, authHeaders]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId, friendKey, authHeaders]);
+
+    // Aggregate by venue. Venue names come from the current list, so a venue
+    // refresh relabels the groups without touching the network.
+    const friendCheckins = useMemo(() => {
+        const venueMap = {};
+        recentFriendCheckins.forEach(c => {
+            const vid = c.venue_id;
+            if (!venueMap[vid]) {
+                const venue = (venues || []).find(v => String(v.id) === String(vid));
+                venueMap[vid] = {
+                    venue_id: vid,
+                    venue_name: venue?.name || `Venue #${vid}`,
+                    venue_city: venue?.city || '',
+                    venue_state: venue?.state || '',
+                    checkins: [],
+                };
+            }
+            venueMap[vid].checkins.push(c);
+        });
+        return Object.values(venueMap);
+    }, [recentFriendCheckins, venues]);
 
     useEffect(() => {
         fetchFriends();
     }, [fetchFriends]);
 
     useEffect(() => {
-        if (friendsList.length > 0) {
+        if (friendKey) {
             fetchFriendCheckins();
         }
         // Auto-refresh stays disabled per product decision; the header Refresh button
         // below replaces it (the old setInterval/clearInterval pair was dead code).
-    }, [friendsList, fetchFriendCheckins]);
+    }, [friendKey, fetchFriendCheckins]);
 
     // A11Y: the invite modal had no dialog role, no Escape handler and no focus move,
     // so keyboard and screen-reader users tabbed straight past it into the page behind.
@@ -428,8 +459,9 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                     >
                         <div className="sl-modal-header">
                             <h3>Invite To Table</h3>
-                            <button type="button" className="sl-modal-close" aria-label="Close" onClick={closeInvite}>
+                            <button type="button" className="sl-modal-close" aria-label="Close invite dialog" onClick={closeInvite}>
                                 <PokerNearMeConsoleIcon name="close" />
+                                <span>Close</span>
                             </button>
                         </div>
                         <p className="sl-modal-text">

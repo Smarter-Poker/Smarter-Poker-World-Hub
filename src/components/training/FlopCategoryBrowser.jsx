@@ -166,7 +166,7 @@ const GROUPS = [...new Set(CATEGORIES.map(c => c.group))];
 
 function getDifficultyColor(d) {
   if (d === 'Easy') return '#22c55e';
-  if (d === 'Medium') return '#f59e0b';
+  if (d === 'Medium') return '#38bdf8';
   return '#ef4444';
 }
 
@@ -197,7 +197,7 @@ export default function FlopCategoryBrowser() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
             <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Flop Category Browser</h3>
@@ -229,9 +229,9 @@ export default function FlopCategoryBrowser() {
           {['frequency', 'cbet', 'difficulty'].map(s => (
             <button key={s} onClick={() => setSortBy(s)} style={{
               padding: '3px 8px', borderRadius: 4, cursor: 'pointer',
-              background: sortBy === s ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)',
-              border: sortBy === s ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent',
-              color: sortBy === s ? '#f59e0b' : '#64748b', fontSize: 12, fontWeight: 600,
+              background: sortBy === s ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.04)',
+              border: sortBy === s ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid transparent',
+              color: sortBy === s ? '#86daff' : '#64748b', fontSize: 12, fontWeight: 600,
             }}>Sort: {s === 'frequency' ? 'Frequency' : s === 'cbet' ? 'C-Bet %' : 'Difficulty'}</button>
           ))}
         </div>
@@ -249,10 +249,10 @@ export default function FlopCategoryBrowser() {
                   transition: 'all 0.15s',
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <span style={{ padding: '2px 5px', borderRadius: 3, background: 'rgba(139,92,246,0.1)', color: '#a78bfa', fontSize: 12, fontWeight: 800 }}>{cat.group}</span>
+                    <span style={{ padding: '2px 5px', borderRadius: 3, background: 'rgba(96, 165, 250, 0.1)', color: '#60a5fa', fontSize: 12, fontWeight: 800 }}>{cat.group}</span>
                     <span style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 700, flex: 1 }}>{cat.name}</span>
                     <span style={{ color: getDifficultyColor(cat.difficulty), fontSize: 12, fontWeight: 700 }}>{cat.difficulty}</span>
-                    <span style={{ color: '#f59e0b', fontSize: 12, fontWeight: 800 }}>{cat.frequency}%</span>
+                    <span style={{ color: '#86daff', fontSize: 12, fontWeight: 800 }}>{cat.frequency}%</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ color: '#64748b', fontSize: 12 }}>{cat.pattern}</span>
@@ -274,7 +274,7 @@ export default function FlopCategoryBrowser() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
                       {[
                         { label: 'IP C-Bet', value: `${cat.ipCbet}%`, color: '#22c55e' },
-                        { label: 'OOP C-Bet', value: `${cat.oopCbet}%`, color: '#f59e0b' },
+                        { label: 'OOP C-Bet', value: `${cat.oopCbet}%`, color: '#86daff' },
                         { label: 'Sizing', value: cat.preferredSize, color: '#3b82f6' },
                         { label: 'Check Freq', value: `${cat.checkFreq}%`, color: '#64748b' },
                       ].map((s, i) => (
@@ -313,7 +313,7 @@ export default function FlopCategoryBrowser() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Flop Category Browser</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

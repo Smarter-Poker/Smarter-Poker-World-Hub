@@ -33,6 +33,30 @@ export const CLUB_ARENA_PREFIX = '/hub/club-arena/';
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
 
+/**
+ * The database supplies the exact copy for preview text, preview image and
+ * landing page. Kings Club can supply two disclosed display totals and
+ * separate measured union activity. An unavailable line is omitted.
+ */
+export function inviteFigureLines(club) {
+    const line = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    return [club?.members_line, club?.club_active_display_line, club?.activity_line].map(line).filter(Boolean);
+}
+
+/** The link-preview description: the Club ID, then those lines. */
+export function inviteDescription(lines, clubNumber = null) {
+    const tail = 'Create Your Free Smarter.Poker Account And Join The Club.';
+    const parts = [];
+    if (clubNumber != null && String(clubNumber).trim() !== '') parts.push(`Club ID: ${String(clubNumber).trim()}`);
+    for (const line of lines || []) parts.push(line);
+    return parts.length ? `${parts.join('. ')}. ${tail}` : tail;
+}
+
+/** The headline the copied message opens with, used for the preview title. */
+export function inviteHeadline(alias, clubName) {
+    return `${alias} Invited You To Join ${clubName} On Smarter.Poker!`;
+}
+
 /** The 7-character code alphabet the database issues (no I, O, 0 or 1). */
 export function isInviteCode(value) {
     return typeof value === 'string' && CODE_RE.test(value.trim().toUpperCase());
@@ -269,11 +293,11 @@ export async function lookupPendingJoinPath(accessToken) {
 export function authSwitchHref(path, query) {
     const first = (v) => (Array.isArray(v) ? v[0] : v);
     const params = new URLSearchParams();
-    const redirect = first(query?.redirect);
+    const redirect = first(query?.redirect) || first(query?.next);
     const invite = first(query?.invite);
     if (typeof redirect === 'string' && redirect) params.set('redirect', redirect);
     if (typeof invite === 'string' && invite) params.set('invite', invite);
-    for (const key of ['ref', 'promo']) {
+    for (const key of ['ref', 'promo', 'pt']) {
         const value = first(query?.[key]);
         if (typeof value === 'string' && value) params.set(key, value);
     }

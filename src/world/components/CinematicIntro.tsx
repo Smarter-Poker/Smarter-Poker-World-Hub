@@ -575,33 +575,54 @@ function EnergyRing({ progress, delay = 0 }: { progress: number; delay?: number 
 interface CinematicIntroProps {
     onComplete: () => void;
     duration?: number;
+    managePlayback?: boolean;
 }
 
-export function CinematicIntro({ onComplete, duration = 4000 }: CinematicIntroProps) {
+export function CinematicIntro({ onComplete, duration = 4000, managePlayback = true }: CinematicIntroProps) {
     const [phase, setPhase] = useState<'void' | 'charge' | 'impact' | 'expand' | 'reveal' | 'exit'>('void');
     const [progress, setProgress] = useState(0);
     const [screenGlow, setScreenGlow] = useState(0);
     const [logoOpacity, setLogoOpacity] = useState(0);
     const [logoScale, setLogoScale] = useState(0.7);
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const hasStartedRef = useRef(false);
+    const [playing, setPlaying] = useState(!managePlayback);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+    const attemptRef = useRef(0);
+    const completeRef = useRef(onComplete);
+    completeRef.current = onComplete;
     const startTimeRef = useRef(0);
 
     const { emit } = useAdvancedParticles(canvasRef, phase);
 
     useEffect(() => {
-        if (hasStartedRef.current) return;
-        hasStartedRef.current = true;
-        startTimeRef.current = performance.now();
-
-        // Play the cinematic intro audio via SoundEngine
-        SoundEngine.play('cinematicIntro');
-
-        // Haptic buildup
-        if ('vibrate' in navigator) {
-            navigator.vibrate([30, 80, 30, 80, 30, 80, 200]);
+        if (!managePlayback) return;
+        const attempt = ++attemptRef.current;
+        const start = () => {
+            if (attempt !== attemptRef.current) return;
+            setPlaying(true);
+        };
+        try {
+            audioRef.current = SoundEngine.play('cinematicIntro', { onStarted: start, onError: start });
+        } catch (error) {
+            console.warn('[CinematicIntro] Audio unavailable:', error);
+            start();
         }
+        try {
+            if (typeof navigator.vibrate === 'function') navigator.vibrate([30, 80, 30, 80, 30, 80, 200]);
+        } catch (error) { console.warn('[CinematicIntro] Haptics unavailable:', error); }
+        // A platform refusal must never hold entry behind another control.
+        if (!audioRef.current) start();
+        return () => {
+            ++attemptRef.current;
+            audioRef.current?.pause();
+        };
+    }, [managePlayback]);
 
+    useEffect(() => {
+        if (!playing) return;
+        startTimeRef.current = performance.now();
+        let frame: number;
+        let impacted = false;
         const cx = window.innerWidth / 2;
         const cy = window.innerHeight / 2;
 
@@ -617,17 +638,20 @@ export function CinematicIntro({ onComplete, duration = 4000 }: CinematicIntroPr
                     emit(cx, cy, 1, 'dust', { speed: 1, life: 1.5 });
                 }
             } else if (p < 0.25) {
-                if (phase !== 'impact') {
+                if (!impacted) {
+                    impacted = true;
                     setPhase('impact');
                     setScreenGlow(1);
                     emit(cx, cy, 80, 'spark', { speed: 25, life: 0.8 });
                     emit(cx, cy, 30, 'glow', { speed: 15, life: 1.2 });
                     emit(cx, cy, 50, 'streak', { speed: 35, life: 0.5 });
-                    if ('vibrate' in navigator) navigator.vibrate(150);
+                    try {
+                        if (typeof navigator.vibrate === 'function') navigator.vibrate(150);
+                    } catch (error) { console.warn('[CinematicIntro] Haptics unavailable:', error); }
                 }
             } else if (p < 0.6) {
                 setPhase('expand');
-                setScreenGlow(Math.max(0, screenGlow - 0.03));
+                setScreenGlow(Math.max(0, 1 - (p - 0.25) / 0.35));
                 if (Math.random() < 0.15) {
                     const angle = Math.random() * Math.PI * 2;
                     const dist = 100 + Math.random() * 200;
@@ -643,14 +667,15 @@ export function CinematicIntro({ onComplete, duration = 4000 }: CinematicIntroPr
             }
 
             if (p < 1) {
-                requestAnimationFrame(animate);
+                frame = requestAnimationFrame(animate);
             } else {
-                onComplete();
+                completeRef.current();
             }
         };
 
-        requestAnimationFrame(animate);
-    }, [duration, onComplete, emit, phase, screenGlow]);
+        frame = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frame);
+    }, [duration, emit, playing]);
 
     return (
         <div style={{
@@ -803,6 +828,61 @@ export function CinematicIntro({ onComplete, duration = 4000 }: CinematicIntroPr
             }} />
         </div>
     );
+}
+
+// Start effects before the first authentication await, while the sign-in gesture is active.
+// The existing auth operation runs alongside the animation and keeps its document redirect.
+export function useSignInOpening() {
+    const [visible, setVisible] = useState(false);
+    const audio = useRef<HTMLAudioElement | null>(null);
+    const pending = useRef<Promise<void> | null>(null);
+    const resolve = useRef<(() => void) | null>(null);
+    const finish = useCallback((completed = true) => {
+        audio.current?.pause();
+        audio.current = null;
+        setVisible(false);
+        try {
+            if (completed) sessionStorage.setItem('signin_opening_played', 'true');
+            else sessionStorage.removeItem('signin_opening_played');
+        } catch { /* presentation must not prevent sign-in when storage is unavailable */ }
+        resolve.current?.();
+        resolve.current = null;
+        pending.current = null;
+    }, []);
+    const begin = useCallback(() => {
+        if (pending.current) return pending.current;
+        try { sessionStorage.removeItem('signin_opening_played'); } catch { /* optional presentation state */ }
+        pending.current = new Promise<void>(done => { resolve.current = done; });
+        try {
+            if (typeof navigator.vibrate === 'function') navigator.vibrate([30, 80, 30, 80, 30, 80, 200]);
+        } catch (error) { console.warn('[CinematicIntro] Haptics unavailable:', error); }
+        try { audio.current = SoundEngine.play('cinematicIntro'); }
+        catch (error) { console.warn('[CinematicIntro] Audio unavailable:', error); }
+        setVisible(true);
+        return pending.current;
+    }, []);
+    useEffect(() => () => {
+        audio.current?.pause();
+        resolve.current?.();
+    }, []);
+    // The intro track is not fetched on page load (SoundEngine preload: false).
+    // The first touch, focus or key on the sign-in page means a sign-in gesture
+    // is close, so fetch it then and the opening plays from cache.
+    useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+        const events = ['pointerdown', 'focusin', 'keydown'];
+        const warm = () => {
+            events.forEach(name => document.removeEventListener(name, warm, true));
+            try { SoundEngine.warm('cinematicIntro'); } catch { /* optional warm-up */ }
+        };
+        events.forEach(name => document.addEventListener(name, warm, true));
+        return () => events.forEach(name => document.removeEventListener(name, warm, true));
+    }, []);
+    return {
+        beginOpening: begin,
+        cancelOpening: () => finish(false),
+        OpeningComponent: visible ? <CinematicIntro managePlayback={false} onComplete={() => finish(true)} /> : null,
+    };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

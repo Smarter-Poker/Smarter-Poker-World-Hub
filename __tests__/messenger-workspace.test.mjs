@@ -290,7 +290,7 @@ test('empty club conversations still require current membership and correct cont
  const active=emptyThreadFixture({context:ids.page});const result=await getMessengerWorkspace(active.db,ids.user,{workspace:'resolve',conversationId:active.emptyId});assert.equal(result.clubId,ids.club);
 });
 test('a failed empty-thread proof stays unavailable instead of granting first-send access',async()=>{
- const setup=emptyThreadFixture();const from=setup.db.from;setup.db.from=table=>{const query=from(table);if(table==='social_messages'){const select=query.select;query.select=columns=>columns==='id'?{eq(){return this;},limit(){return Promise.resolve({data:null,error:{code:'57014'}});}}:select(columns);}return query;};
+ const setup=emptyThreadFixture();const from=setup.db.from;setup.db.from=table=>{const query=from(table);if(table==='social_messages'){const select=query.select;query.select=columns=>columns==='id,sender_id,media_metadata'?{eq(){return this;},limit(){return Promise.resolve({data:null,error:{code:'57014'}});}}:select(columns);}return query;};
  await assert.rejects(getMessengerWorkspace(setup.db,ids.user,{workspace:'resolve',conversationId:setup.emptyId}),error=>error.status===503);
 });
 
@@ -371,7 +371,7 @@ test('the global dock lists unread threads first, then by recency', async () => 
 });
 
 
-test('main feed surfaces every authorized unread workspace and keeps read social history', async () => {
+test('main feed keeps read accounting documents alongside social history', async () => {
     const { db, tables } = fixture();
     tables.unread_counts = { [ids.social]: 0, [ids.chat]: 2, [ids.invoice]: 1 };
     const result = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
@@ -380,8 +380,18 @@ test('main feed surfaces every authorized unread workspace and keeps read social
     assert.equal(result.conversations[0].dockWorkspace.clubId, ids.club);
     tables.unread_counts[ids.chat] = 0;
     tables.unread_counts[ids.invoice] = 0;
-    tables.accounting_conversations[0].requires_action = true;
-    assert.deepEqual((await getMessengerWorkspace(db, ids.user, { workspace: 'feed' })).conversations.map(c => c.id), [ids.social]);
+    tables.accounting_conversations[0].requires_action = false;
+    for (let reopen = 0; reopen < 2; reopen++) {
+        const refreshed = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+        assert.deepEqual(new Set(refreshed.conversations.map(c => c.id)), new Set([ids.social, ids.invoice]));
+        const document = refreshed.conversations.find(c => c.id === ids.invoice);
+        assert.equal(document.unreadCount, 0);
+        assert.equal(document.requiresAction, false);
+        assert.equal(document.dockWorkspace.folder, 'invoices');
+        assert.equal(document.dockWorkspace.clubId, ids.club);
+    }
+    const reopened = await getMessengerWorkspace(db, ids.user, { workspace: 'resolve', conversationId: ids.invoice });
+    assert.equal(reopened.conversation.id, ids.invoice);
 });
 
 test('main feed respects revoked memberships and hidden private invoices', async () => {
@@ -420,4 +430,117 @@ test('authorize-only resolve reaches the same decision as the full inbox resolve
   const fast=await outcome(()=>getMessengerWorkspace(make().db,ids.user,{workspace:'resolve',conversationId},{authorizeOnly:true}));
   assert.deepEqual(fast,full,name);
  }
+});
+
+test('read financial history remains private and manual conversation deletion stays respected', async () => {
+    const { db, tables } = fixture();
+    tables.unread_counts = { [ids.invoice]: 0, [ids.chat]: 0 };
+    const originalRpc = db.rpc.bind(db);
+    db.rpc = async (name, args) => {
+        const result = await originalRpc(name, args);
+        if (name === 'fn_get_user_conversations') {
+            result.data = result.data.filter(row => row.conversation_id !== ids.invoice ||
+                tables.social_conversation_participants.some(participant =>
+                    participant.conversation_id === ids.invoice && participant.user_id === args.p_user_id));
+        }
+        return result;
+    };
+    const before = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+    assert.ok(before.conversations.some(row => row.id === ids.invoice));
+    assert.ok(!before.conversations.some(row => row.id === ids.agentInvoice));
+    // The explicit delete-conversation operation removes only this participation.
+    tables.social_conversation_participants = [];
+    const after = await getMessengerWorkspace(db, ids.user, { workspace: 'feed' });
+    assert.ok(!after.conversations.some(row => row.id === ids.invoice));
+    await assert.rejects(getMessengerWorkspace(db, ids.user,
+        { workspace: 'resolve', conversationId: ids.invoice }), error => error.status === 403);
+});
+
+test('Statements workspace retains club authorization without duplicating invoice conversations or counts', async () => {
+ const {db}=fixture();
+ const result=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club,folder:'statements'});
+ assert.equal(result.folder,'statements');assert.equal(result.clubId,ids.club);assert.deepEqual(result.conversations,[]);
+ assert.deepEqual(result.unreadCounts,{messages:1,invoices:1});assert.equal(result.weeklySummary,null);
+ await assert.rejects(getMessengerWorkspace(fixture({member:false}).db,ids.user,{workspace:'club',clubId:ids.club,folder:'statements'}),e=>e.status===403);
+});
+
+// The inbox reader omits a one-to-one thread that holds only the caller's own
+// club welcomes (Club Arena migration 20261119015312). Opening it must still work.
+const welcomeThread='30000000-0000-4000-8000-000000000009';
+function welcomeFixture(messages,{profile=true}={}){
+    const made=fixture();
+    made.tables.social_conversations.push({id:welcomeThread,is_group:false,group_name:null,is_request:false});
+    made.tables.social_conversation_participants.push({conversation_id:welcomeThread,user_id:ids.user,context_entity_id:null},{conversation_id:welcomeThread,user_id:ids.other,context_entity_id:null});
+    made.tables.profiles=profile?[{id:ids.other,username:'Welcomed Member',display_name:'Welcomed Member',avatar_url:null}]:[];
+    made.tables.social_messages=messages.map((message,index)=>({id:`m${index}`,conversation_id:welcomeThread,...message}));
+    const rpc=made.db.rpc; made.db.rpc=(name,args)=>name==='fn_messenger_club_relationships'?Promise.resolve({data:[],error:null}):rpc(name,args);
+    return made;
+}
+const ownWelcome={sender_id:ids.user,media_metadata:{club_welcome:true,welcome_kind:'downline'}};
+test('a thread holding only the sender\'s own club welcomes still opens for the sender',async()=>{
+    const {db}=welcomeFixture([ownWelcome,{...ownWelcome,media_metadata:{club_welcome:true,welcome_kind:'club_owner'}}]);
+    const listed=await getMessengerWorkspace(db,ids.user,{workspace:'social'});
+    assert.equal(listed.conversations.some(c=>c.id===welcomeThread),false);
+    for (const internal of [{},{authorizeOnly:true},{countsOnly:true,authorizeOnly:true}]) {
+        const resolved=await getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:welcomeThread},internal);
+        assert.equal(resolved.conversation.id,welcomeThread);
+        assert.equal(resolved.conversation.otherUser.id,ids.other);
+        assert.equal(resolved.folder,'messages');
+    }
+});
+test('a thread the inbox omits for any other reason is not reopened by the welcome proof',async()=>{
+    const unavailable=e=>e.status===404;
+    for (const messages of [
+        [ownWelcome,{sender_id:ids.other,media_metadata:null}],
+        [ownWelcome,{sender_id:ids.user,media_metadata:null}],
+        [{sender_id:ids.user,media_metadata:{club_welcome:false}}],
+        [{sender_id:ids.other,media_metadata:{club_welcome:true}}],
+        [{sender_id:ids.user,media_metadata:{club_welcome:'true'}}],
+    ]) {
+        const {db}=welcomeFixture(messages);
+        await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:welcomeThread},{authorizeOnly:true}),unavailable);
+    }
+    const nameless=welcomeFixture([ownWelcome],{profile:false});
+    await assert.rejects(getMessengerWorkspace(nameless.db,ids.user,{workspace:'resolve',conversationId:welcomeThread},{authorizeOnly:true}),unavailable);
+    const unbounded=welcomeFixture(Array.from({length:200},()=>ownWelcome));
+    await assert.rejects(getMessengerWorkspace(unbounded.db,ids.user,{workspace:'resolve',conversationId:welcomeThread},{authorizeOnly:true}),unavailable);
+});
+test('a stranger cannot use the welcome proof: participation is still required',async()=>{
+    const {db,tables}=welcomeFixture([ownWelcome]);
+    tables.social_conversation_participants=tables.social_conversation_participants.filter(p=>!(p.conversation_id===welcomeThread&&p.user_id===ids.user));
+    await assert.rejects(getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:welcomeThread},{authorizeOnly:true}),e=>e.status===403);
+});
+
+test('a message-less conversation with a saved draft appears in its matching workspace only, never resurrecting non-empty or wrong-context threads',async()=>{
+    const draftThread='30000000-0000-4000-8000-000000000099';
+    const hiddenWithMsgs='30000000-0000-4000-8000-000000000098';
+    const {db,tables}=welcomeFixture([]);
+    tables.social_conversations.push(
+        {id:draftThread,is_group:false,group_name:null,is_request:false},
+        {id:hiddenWithMsgs,is_group:false,group_name:null,is_request:false}
+    );
+    tables.social_conversation_participants.push(
+        {conversation_id:draftThread,user_id:ids.user,context_entity_id:null},
+        {conversation_id:draftThread,user_id:ids.other,context_entity_id:null},
+        {conversation_id:hiddenWithMsgs,user_id:ids.user,context_entity_id:null},
+        {conversation_id:hiddenWithMsgs,user_id:ids.other,context_entity_id:null}
+    );
+    tables.social_messages.push({id:'m-hidden',conversation_id:hiddenWithMsgs,sender_id:ids.other,content:'deleted thread'});
+    tables.messenger_conversation_state=[
+        {user_id:ids.user,conversation_id:draftThread,draft_text:'See you at the 2/5 table',updated_at:'2026-11-25T20:00:00Z'},
+        {user_id:ids.user,conversation_id:hiddenWithMsgs,draft_text:'Must not resurrect',updated_at:'2026-11-25T20:01:00Z'},
+    ];
+    const social=await getMessengerWorkspace(db,ids.user,{workspace:'social'});
+    const found=social.conversations.find(c=>c.id===draftThread);
+    assert.ok(found,'message-less social draft thread should appear');
+    assert.equal(found.draftPreview,'See you at the 2/5 table');
+    assert.equal(found.otherUser.id,ids.other);
+    assert.equal(social.conversations.some(c=>c.id===hiddenWithMsgs),false,'thread with messages must not be resurrected by draft');
+    const club=await getMessengerWorkspace(db,ids.user,{workspace:'club',clubId:ids.club});
+    assert.equal(club.conversations.some(c=>c.id===draftThread),false,'personal draft must never leak into a club inbox');
+    // Deep-linking or reloading directly onto a message-less draft thread must resolve cleanly.
+    const resolved=await getMessengerWorkspace(db,ids.user,{workspace:'resolve',conversationId:draftThread});
+    assert.equal(resolved.conversation?.id,draftThread,'resolving a message-less draft thread should succeed');
+    assert.equal(resolved.conversation?.draftPreview,'See you at the 2/5 table');
+    assert.ok(resolved.conversations.some(c=>c.id===draftThread),'resolved draft thread must appear in returned conversation list');
 });

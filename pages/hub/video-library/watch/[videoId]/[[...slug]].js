@@ -1,3 +1,8 @@
+// World stylesheets load with the pages that use them, not from _app
+// (__tests__/site-wide-payload-budget.test.mjs). First, so they keep the
+// cascade position they had at the end of the global sheet.
+import '../../../../../src/styles/worlds/video-library.css';
+import '../../../../../src/styles/worlds/video-library-pages.css';
 import ThumbnailImage from '../../../../../src/components/video-library/VideoThumbnail';
 /**
  * VIDEO WATCH PAGE - /hub/video-library/watch/<youtube id>/<title-slug>
@@ -11,7 +16,11 @@ import ThumbnailImage from '../../../../../src/components/video-library/VideoThu
  * runs no JavaScript reads the title, channel, date, length and the related
  * videos, and Google reads a VideoObject. The visible privacy-enhanced
  * YouTube player is present in server HTML with autoplay disabled, so search
- * crawlers can discover it without clicking a facade.
+ * crawlers can discover it without clicking a facade. A click-to-play facade
+ * was measured and rejected on 2026-11-27: Google's video guidance is not to
+ * load primary content on user interaction, and indexing each video is why
+ * these pages exist. Phone weight is cut elsewhere instead (shared chrome
+ * slices, deferred account panels); see video-library-watch-performance.test.
  *
  * Rules carried over from the library: only rows that pass the catalog's
  * availability gate render (blocked, stale, non-embeddable or taken-down
@@ -40,7 +49,14 @@ import WatchPlaybackTools, { WatchDescription, subscribeWatchPlayer } from '../.
 import { useYouTubeErrorManager } from '../../../../../src/hooks/useYouTubeErrorManager';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../../../src/components/video-library/VideoLibrarySEOHead';
+import SmarterConversionCta from '../../../../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../../../../src/components/seo/SmarterAccountUnlockGate';
+import { openQuickSignup } from '../../../../../src/components/seo/SmarterQuickSignupSheet';
+import { trackSeoFunnelEvent } from '../../../../../src/lib/seo/seoFunnelTelemetry';
+import DeferUntilNear from '../../../../../src/components/video-library/DeferUntilNear';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
+import VideoLibraryWorkspaceHeader from '../../../../../src/components/video-library/VideoLibraryWorkspaceHeader';
+import { VIDEO_LIBRARY_HELP_STEPS } from '../../../../../src/lib/videoLibraryHelpSteps.mjs';
 import { getMenuConfig } from '../../../../../src/config/hamburgerMenus';
 import {
     BLOCKED_VIDEO_LIBRARY_IDS,
@@ -57,6 +73,7 @@ import {
     VIDEO_ROW_FIELDS,
     VIDEO_TYPE_LABELS,
     buildVideoJsonLd,
+    buildVideoWatchWebPageJsonLd,
     buildWatchDescription,
     isIndexableWatchVideo,
     normaliseVideoRow,
@@ -68,9 +85,13 @@ import {
     watchUrl,
 } from '../../../../../src/lib/videoLibraryWatch.mjs';
 import { formatViewCount, getVideoChannel, getVideoMetaLine } from '../../../../../src/lib/videoLibraryCards';
+import { creatorChapters } from '../../../../../src/lib/videoLibraryChapters.mjs';
 
 const UniversalHeader = dynamic(() => import('../../../../../src/components/ui/UniversalHeader'), { ssr: false });
 const HamburgerMenu = dynamic(() => import('../../../../../src/components/ui/HamburgerMenu'), { ssr: false });
+
+// Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).
+const WATCH_HELP_STEPS = VIDEO_LIBRARY_HELP_STEPS.watch;
 
 const RELATED_LIMIT = 8;
 const CHANNEL_LIMIT = 6;
@@ -126,7 +147,7 @@ export async function getServerSideProps({ req, query, params, res }) {
         }
 
         const relatedTypes = VIDEO_LIBRARY_POKER_TYPES.includes(video.type) ? VIDEO_LIBRARY_POKER_TYPES : [video.type];
-        const [channelResult, relatedResult] = await Promise.all([
+        const [channelResult, relatedResult, chaptersResult] = await Promise.all([
             db.from('video_library_public_catalog')
                 .select(VIDEO_ROW_FIELDS)
                 .eq('source_id', video.source)
@@ -142,6 +163,13 @@ export async function getServerSideProps({ req, query, params, res }) {
                 .or(mixedContentFilter())
                 .order('published_at', { ascending: false, nullsFirst: false })
                 .limit(RELATED_LIMIT + 6),
+            // The creator's own chapters, read from the YouTube description at
+            // ingest. creatorChapters() keeps only marked, valid entries.
+            db.from('video_enrichment_records')
+                .select('chapters, video_library_videos!inner(youtube_video_id)')
+                .eq('video_library_videos.youtube_video_id', videoId)
+                .limit(1)
+                .maybeSingle(),
         ]);
         const usable = (result, limit) => (result.error ? [] : (result.data || []))
             .map(normaliseVideoRow)
@@ -150,6 +178,8 @@ export async function getServerSideProps({ req, query, params, res }) {
             .map(pickCard);
         if (channelResult.error) console.warn('[video-watch] channel videos unavailable:', channelResult.error.message);
         if (relatedResult.error) console.warn('[video-watch] related videos unavailable:', relatedResult.error.message);
+        if (chaptersResult.error) console.warn('[video-watch] creator chapters unavailable:', chaptersResult.error.message);
+        const chapters = chaptersResult.error ? [] : creatorChapters(chaptersResult.data?.chapters, durationSeconds(video.duration));
 
         const channel = getVideoChannel(video);
         // Link only to a channel page that exists, at its canonical address.
@@ -206,7 +236,11 @@ export async function getServerSideProps({ req, query, params, res }) {
                 description,
                 canonical: watchPath(video),
                 indexable: isIndexableWatchVideo(video),
-                jsonLd: buildVideoJsonLd(video, { channelName: channel.name, channelHref, description }),
+                jsonLd: [
+                    ...buildVideoJsonLd(video, { channelName: channel.name, channelHref, description }),
+                    buildVideoWatchWebPageJsonLd(video),
+                ].filter(Boolean),
+                chapters,
                 channelVideos: usable(channelResult, CHANNEL_LIMIT),
                 relatedVideos: usable(relatedResult, RELATED_LIMIT),
             },
@@ -227,8 +261,8 @@ function Thumbnail({ videoId, size, vertical = false, catalogThumbnail, priority
 function VideoList({ title, videos }) {
     if (!videos?.length) return null;
     return (
-        <section className="vl-watch-list" aria-label={title}>
-            <h2 className="vl-up-next-label">{title}</h2>
+        <section className="vl-watch-list vl-console-frame" aria-label={title}>
+            <h2 className="vl-up-next-label vl-console-frame-title">{title}</h2>
             <ul>
                 {videos.map(item => (
                     <li key={item.videoId}>
@@ -249,7 +283,7 @@ function VideoList({ title, videos }) {
     );
 }
 
-export default function VideoWatchPage({ unavailable, video, channel, channelHref = null, description, canonical, indexable, jsonLd, channelVideos, relatedVideos }) {
+export default function VideoWatchPage({ unavailable, video, channel, channelHref = null, description, canonical, indexable, jsonLd, chapters = [], channelVideos, relatedVideos }) {
     const router = useRouter();
     const { user } = useAvatar();
     const playbackQueue = useVideoLibraryQueue(user?.id);
@@ -319,11 +353,12 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
                 <SEOHead title="Video Temporarily Unavailable" description="This Video Page Could Not Load Right Now. Try Again In A Minute." noindex />
                 <div className="video-library-page">
                     <HubPageShell className="video-library" maxWidth={1760} header={header}>
-                        <div className="vl-empty-state">
-                            <span className="vl-empty-kicker">Video Library</span>
-                            <h1>This Video Could Not Load Right Now</h1>
-                            <p>The Video Catalog Did Not Answer. Try Again In A Minute, Or Browse The Library.</p>
-                            <Link href="/hub/video-library" className="vl-pill-button is-primary">Browse The Video Library</Link>
+                        <div className="vl-console-page">
+                            <VideoLibraryWorkspaceHeader title="This Video Could Not Load Right Now" eyebrow="Video Library" emblem="play" />
+                            <div className="vl-console-frame vl-empty-state">
+                                <p>The Video Catalog Did Not Answer. Try Again In A Minute, Or Browse The Library.</p>
+                                <Link href="/hub/video-library" className="vl-pill-button is-primary">Browse The Video Library</Link>
+                            </div>
                         </div>
                     </HubPageShell>
                 </div>
@@ -353,6 +388,72 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
         }
     };
 
+    const currentPath = watchPath(video);
+    const videoTitle = String(video?.title || 'Poker Strategy Video').trim();
+
+    const handleBridgePractice = () => {
+        trackSeoFunnelEvent('seo_video_bridge_click', {
+            action: 'practice',
+            videoId: video.videoId,
+        });
+        openQuickSignup({
+            unlockKey: 'video-practice',
+            source: 'video-gto-bridge-practice',
+            redirectPath: currentPath,
+            eyebrow: 'Interactive Video To GTO Bridge',
+            title: 'Practice This Strategy Spot In 107 GTO Games',
+            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Drill 107 Interactive GTO Games, Save Watch Progress, And Claim 30-Day Free VIP + 500 Diamonds.',
+            benefits: [
+                '100% Free Forever - Zero Credit Card Required',
+                '107 Interactive GTO Training Games & Solver Drills',
+                'Sync Saved Videos, Playlists & Study Streaks Across Devices',
+            ],
+        });
+    };
+
+    const handleBridgeBookmark = () => {
+        try {
+            const bookmarkEntry = {
+                id: `video-bookmark-${video.videoId}`.slice(0, 80),
+                kind: 'video-bookmark',
+                toolSlug: 'video-bookmark',
+                toolName: 'Video Study Bookmark',
+                label: videoTitle,
+                summaryText: videoTitle.slice(0, 320),
+                path: currentPath,
+                url: currentPath,
+                savedAt: new Date().toISOString(),
+            };
+            const rawSaved = window.localStorage?.getItem('sp_saved_spots_v1');
+            const parsedSaved = rawSaved ? JSON.parse(rawSaved) : [];
+            const existingSaved = Array.isArray(parsedSaved) ? parsedSaved : [];
+            const nextSaved = [
+                bookmarkEntry,
+                ...existingSaved.filter((item) => item && item.id !== bookmarkEntry.id),
+            ].slice(0, 25);
+            window.localStorage?.setItem('sp_saved_spots_v1', JSON.stringify(nextSaved));
+        } catch (_) {
+            /* ignore storage restrictions */
+        }
+        trackSeoFunnelEvent('seo_video_bridge_click', {
+            action: 'bookmark',
+            videoId: video.videoId,
+        });
+        openQuickSignup({
+            unlockKey: 'video-bookmark',
+            source: 'video-gto-bridge-bookmark',
+            redirectPath: currentPath,
+            eyebrow: 'Video Study Streak Sync',
+            title: 'Bookmark Video & Track Study Streak Free',
+            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save This Video Bookmark, Track Your Study Streak, And Claim 30-Day Free VIP + 500 Diamonds.',
+            benefits: [
+                '100% Free Forever - Zero Credit Card Required',
+                'Auto-Sync Bookmarked Strategy Videos & Study Streaks',
+                'Unlock 107 Interactive GTO Training Games & Pause Quizzes',
+            ],
+        });
+    };
+
     return (
         <>
             <SEOHead
@@ -377,7 +478,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             </SEOHead>
             <div className="video-library-page">
                 <HubPageShell className="video-library" maxWidth={1760} header={header}>
-                    <article className="vl-watch-page" data-video-id={video.videoId}>
+                    <article className="vl-watch-page vl-console-page" data-video-id={video.videoId}>
                         <nav className="vl-breadcrumbs" aria-label="Breadcrumb">
                             <Link href="/hub">World Hub</Link>
                             <span aria-hidden="true">/</span>
@@ -388,7 +489,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
 
                         <div className="vl-watch-page-grid">
                             <div className="vl-watch-page-main">
-                                <div className={`vl-player-stage vl-watch-page-player${miniPlayer ? ' is-mini-player' : ''}${seconds > 0 && seconds <= 180 ? ' is-vertical-player' : ''}`}>
+                                <div data-tutorial="watch-player" className={`vl-player-stage vl-watch-page-player${miniPlayer ? ' is-mini-player' : ''}${seconds > 0 && seconds <= 180 ? ' is-vertical-player' : ''}`}>
                                     <iframe
                                         key={video.videoId}
                                         ref={iframeRef}
@@ -405,30 +506,30 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
                                 <WatchPlaybackTools key={`tools:${video.videoId}:${user?.id || 'anonymous'}`} iframeRef={iframeRef} active={!ytError} attemptPlayback={attemptPlayback}
                                     initialSeekSeconds={initialSeekSeconds}
                                     onMarkersChange={setQuizMarkers}
+                                    chapters={chapters}
                                     duration={seconds} nextTitle={nextVideo?.title}
                                     onNext={() => openQueuedVideo(queueIndex >= 0 ? playbackQueue.advance(video.videoId) : nextVideo)}
                                     autoplay={autoplayNext} onAutoplayChange={setAutoplayNext}
                                     mini={miniPlayer} onMiniChange={setMiniPlayer} />
-                                {VIDEO_LIBRARY_POKER_TYPES.includes(video.type) && <PauseQuiz key={`quiz:${video.videoId}:${user?.id || 'anonymous'}`} iframeRef={iframeRef} videoId={video.videoId} active={!ytError} markers={quizMarkers} />}
+                                {VIDEO_LIBRARY_POKER_TYPES.includes(video.type) && <PauseQuiz key={`quiz:${video.videoId}:${user?.id || 'anonymous'}`} iframeRef={iframeRef} videoId={video.videoId} active={!ytError} markers={quizMarkers} chapters={chapters} />}
                                 {tracking.status === 'ready' && tracking.resumeSeconds > 0 && <button type="button" className="vl-pill-button" onClick={resumeWatching}>Resume Saved Position</button>}
                                 <WatchTracking tracking={tracking} ownerId={user?.id} returnPath={watchPath(video)} />
 
                                 {playbackQueue.error && <p role="alert">{playbackQueue.error}</p>}
                                 {navigationError && <p role="alert">The Next Video Could Not Open. Choose A Video Below To Try Again.</p>}
-                                <div className="vl-info-copy">
-                                    <h1 id="vl-watch-title">{video.title}</h1>
-                                    <p className="vl-info-meta">{[views, published, readableDuration(seconds)].filter(Boolean).join(' · ')}</p>
+                                <VideoLibraryWorkspaceHeader id="vl-watch-title" title={video.title} eyebrow={typeLabel} emblem="play" helpId="watch" helpTitle="Watch Page" helpSteps={WATCH_HELP_STEPS} />
+                                <section className="vl-info-copy vl-console-frame" data-tutorial="watch-title" aria-label="Video Details">
+                                    <p className="vl-info-meta vl-console-watch-meta">{[views, published, readableDuration(seconds)].filter(Boolean).map(item => <span key={item}>{item}</span>)}</p>
+                                    <div className="vl-info-channel">
+                                        <span className="vl-avatar" aria-hidden="true">
+                                            {channel.logo ? <img src={channel.logo} alt="" loading="lazy" decoding="async" /> : <span>{channel.initials}</span>}
+                                        </span>
+                                        {channelHref ? <Link className="vl-info-source vl-channel-link" href={channelHref}>{channel.name}</Link> : <span className="vl-info-source">{channel.name}</span>}
+                                    </div>
                                     <PlayerLinks video={video} />
-                                </div>
+                                </section>
 
-                                <div className="vl-info-channel">
-                                    <span className="vl-avatar" aria-hidden="true">
-                                        {channel.logo ? <img src={channel.logo} alt="" loading="lazy" decoding="async" /> : <span>{channel.initials}</span>}
-                                    </span>
-                                    {channelHref ? <Link className="vl-info-source vl-channel-link" href={channelHref}>{channel.name}</Link> : <span className="vl-info-source">{channel.name}</span>}
-                                </div>
-
-                                <div className="vl-hud" role="group" aria-label="Video actions">
+                                <div className="vl-hud" role="group" aria-label="Video Actions" data-tutorial="watch-actions">
                                     <Link href={videoLibrarySocialShareHref(video)} className="vl-hud-link">Share To Feed</Link>
                                     <button type="button" disabled={!(relatedVideos[0] || channelVideos[0])} onClick={() => playbackQueue.enqueueNext(relatedVideos[0] || channelVideos[0], video)}>Queue Next Video</button>
                                     <Link href={libraryHref} rel="nofollow" className="vl-hud-link is-primary">Save, Playlists And Training</Link>
@@ -456,9 +557,133 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
                                         {views && <div><dt>Views On YouTube</dt><dd>{views.replace(/\s*Views$/i, '')}</dd></div>}
                                     </dl>
                                 </section>
+                                {!user?.id && (
+                                    <section
+                                        data-testid="video-gto-practice-bridge"
+                                        aria-labelledby="vl-gto-bridge-title"
+                                        style={{
+                                            marginTop: 18,
+                                            padding: '18px 20px',
+                                            background: '#0b1120',
+                                            border: '1px solid #1e3a5f',
+                                            borderRadius: 0,
+                                            boxSizing: 'border-box',
+                                            width: '100%',
+                                            maxWidth: '100%',
+                                            overflowX: 'hidden',
+                                        }}
+                                    >
+                                        <p
+                                            style={{
+                                                margin: '0 0 6px',
+                                                fontSize: 11,
+                                                fontWeight: 700,
+                                                letterSpacing: '0.12em',
+                                                color: '#38bdf8',
+                                            }}
+                                        >
+                                            INTERACTIVE VIDEO TO GTO BRIDGE
+                                        </p>
+                                        <h2
+                                            id="vl-gto-bridge-title"
+                                            style={{
+                                                margin: '0 0 8px',
+                                                fontSize: 20,
+                                                fontWeight: 700,
+                                                lineHeight: 1.25,
+                                                color: '#f8fafc',
+                                            }}
+                                        >
+                                            Practice This Strategy Spot In 107 GTO Games
+                                        </h2>
+                                        <p
+                                            style={{
+                                                margin: 0,
+                                                fontSize: 14,
+                                                lineHeight: 1.5,
+                                                color: '#cbd5e1',
+                                            }}
+                                        >
+                                            Turn This Hand Study Into Real Table Reps. Drill Matching Spots Across 107 Interactive GTO Games Or Bookmark This Video To Track Your Study Streak Free.
+                                        </p>
+                                        <div
+                                            style={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                gap: 12,
+                                                marginTop: 14,
+                                                maxWidth: '100%',
+                                            }}
+                                        >
+                                            <button
+                                                type="button"
+                                                data-testid="video-bridge-practice-cta"
+                                                onClick={handleBridgePractice}
+                                                style={{
+                                                    minHeight: 44,
+                                                    padding: '10px 16px',
+                                                    background: '#2563eb',
+                                                    color: '#ffffff',
+                                                    border: '1px solid #38bdf8',
+                                                    borderRadius: 0,
+                                                    fontSize: 14,
+                                                    fontWeight: 700,
+                                                    lineHeight: 1.25,
+                                                    cursor: 'pointer',
+                                                    boxSizing: 'border-box',
+                                                    maxWidth: '100%',
+                                                }}
+                                            >
+                                                Practice Free In 107 GTO Games
+                                            </button>
+                                            <button
+                                                type="button"
+                                                data-testid="video-bridge-bookmark-cta"
+                                                onClick={handleBridgeBookmark}
+                                                style={{
+                                                    minHeight: 44,
+                                                    padding: '10px 16px',
+                                                    background: '#0f172a',
+                                                    color: '#38bdf8',
+                                                    border: '1px solid #1e3a5f',
+                                                    borderRadius: 0,
+                                                    fontSize: 14,
+                                                    fontWeight: 700,
+                                                    lineHeight: 1.25,
+                                                    cursor: 'pointer',
+                                                    boxSizing: 'border-box',
+                                                    maxWidth: '100%',
+                                                }}
+                                            >
+                                                Bookmark Video &amp; Track Study Streak
+                                            </button>
+                                        </div>
+                                    </section>
+                                )}
+                                {/* Below-the-fold account panels mount near the viewport, so
+                                    their painted plates are not fetched before a phone scrolls. */}
+                                <DeferUntilNear style={{ marginTop: 18 }} placeholderHeight={740}>
+                                    <SmarterAccountUnlockGate
+                                        variant="video-drill"
+                                        context="video-library-watch"
+                                        redirectPath={watchPath(video)}
+                                    />
+                                </DeferUntilNear>
+                                <DeferUntilNear style={{ marginTop: 18 }} placeholderHeight={390}>
+                                    <SmarterConversionCta
+                                        compact
+                                        eyebrow="Free Smarter.Poker Account"
+                                        title="Save Poker Study Playlists, Track Watched Hands & Drill GTO Free"
+                                        description="Join Smarter.Poker Free To Bookmark Strategy Videos, Earn Watch Rewards, And Practice 107 Interactive GTO Training Games."
+                                        primaryLabel="Create Free Account"
+                                        primaryHref={`/auth/signup?redirect=${encodeURIComponent(watchPath(video))}&src=video-watch`}
+                                        secondaryLabel="Sign In"
+                                        secondaryHref={`/auth/login?redirect=${encodeURIComponent(watchPath(video))}`}
+                                    />
+                                </DeferUntilNear>
                             </div>
 
-                            <aside className="vl-watch-page-side">
+                            <aside className="vl-watch-page-side" data-tutorial="watch-more">
                                 <VideoQueue currentVideoId={video.videoId} ownerId={user?.id} onPlay={openQueuedVideo} />
                                 <StudyStatus />
                                 <VideoList title={`More From ${channel.name}`} videos={channelVideos} />

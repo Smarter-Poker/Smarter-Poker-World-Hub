@@ -236,8 +236,66 @@ const SUITS = 'cdhs';
 const CHART_DEPTHS = new Set([
   2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25,
 ]);
-const CHART_OPEN_POSITIONS = new Set(['UTG', 'MP', 'CO', 'BTN', 'SB']);
+const CHART_OPEN_POSITIONS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+// 'Cash' and 'Tournament' are the original 6-max, no-ante solve under a
+// single-overcall model. 'Tournament_bba' is the blind-versus-blind node
+// solved with the 1 BB big-blind ante in the pot
+// (scripts/nash-pushfold/solver_v2.py). Only two players remain at that node,
+// so it is exact and the same at every table size. The new name keeps every
+// reader that asks for plain 'Tournament' on the rows it always read.
+export const CHART_GAME_TYPES = Object.freeze([
+  'Cash',
+  'Tournament',
+  'Tournament_bba',
+  'Tournament_9max_bba',
+  'Tournament_6max_bba',
+  'Tournament_3max_bba',
+]);
+export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
+// First-in jams for seats with several players still to act, solved with
+// overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
+// Only table sizes listed here have been solved and installed.
+export const TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE = Object.freeze({
+  9: 'Tournament_9max_bba',
+  6: 'Tournament_6max_bba',
+  3: 'Tournament_3max_bba',
+});
 const CHART_HAND_CLASSES = new Set(getAllHands());
+
+// Call-or-fold nodes: villain_action '<seat>_push' is "this seat moved all-in
+// first in, everyone between folded, nobody has called yet, and the hero (a
+// blind) calls or folds". The seat is lower case with '+' written as 'p'
+// ('utgp1_push', 'mpp1_push'). 'sb_push' is the original node and keeps its
+// meaning: the big blind facing the small blind's jam, two players left.
+// Every other opener is a multi-way solve
+// (scripts/nash-pushfold/solver_multiway.py, its 'facing_jam:<seat>' charts)
+// that exists only for a named table size, so those nodes are valid only
+// under the table-size game types and only for seats that table has. When the
+// hero is the small blind the big blind is still to act behind; when the hero
+// is the big blind the small blind has folded and the call closes the action.
+const CHART_JAM_OPENER_SEATS = Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+export const chartFacingJamNode = (seat) =>
+  `${String(seat ?? '').trim().toLowerCase().replace('+', 'p')}_push`;
+const CHART_JAM_OPENER_BY_NODE = new Map(
+  CHART_JAM_OPENER_SEATS.map((seat) => [chartFacingJamNode(seat), seat])
+);
+/** Opener seat of a call-or-fold chart node, or null for any other node. */
+export const chartJamOpenerSeat = (villainAction) =>
+  (typeof villainAction === 'string' && CHART_JAM_OPENER_BY_NODE.get(villainAction)) || null;
+const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze(
+  Object.fromEntries(
+    Object.entries(TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE).map(([size, type]) => [
+      type,
+      Number(size),
+    ])
+  )
+);
+const CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE = Object.freeze({
+  9: new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN']),
+  6: new Set(['UTG', 'MP', 'CO', 'BTN']),
+  3: new Set(['BTN']),
+});
+const CHART_MULTIWAY_CALLER_SEATS = new Set(['SB', 'BB']);
 
 const finite = (value) => {
   if (value === null || value === undefined || value === '') return null;
@@ -262,9 +320,9 @@ const plainRecord = (value) =>
 export function assertValidChartPolicyRow(chart) {
   if (
     !plainRecord(chart) ||
-    !['Cash', 'Tournament'].includes(chart.game_type) ||
+    !CHART_GAME_TYPES.includes(chart.game_type) ||
     !CHART_DEPTHS.has(chart.stack_depth) ||
-    !['fold_to_hero', 'sb_push'].includes(chart.villain_action) ||
+    !(chart.villain_action === 'fold_to_hero' || chartJamOpenerSeat(chart.villain_action)) ||
     (chart.chart_id !== null &&
       chart.chart_id !== undefined &&
       (typeof chart.chart_id !== 'string' || chart.chart_id.trim().length === 0)) ||
@@ -278,11 +336,17 @@ export function assertValidChartPolicyRow(chart) {
   ) {
     throw new Error('invalid_chart_policy_row');
   }
-  const expectedAction = chart.villain_action === 'sb_push' ? 'call' : 'push';
+  const jamOpener = chartJamOpenerSeat(chart.villain_action);
+  const expectedAction = jamOpener ? 'call' : 'push';
+  const multiwayOpeners =
+    CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
   const expectedPosition =
-    chart.villain_action === 'sb_push'
+    jamOpener === 'SB'
       ? chart.hero_position === 'BB'
-      : CHART_OPEN_POSITIONS.has(chart.hero_position);
+      : jamOpener
+        ? Boolean(multiwayOpeners?.has(jamOpener)) &&
+          CHART_MULTIWAY_CALLER_SEATS.has(chart.hero_position)
+        : CHART_OPEN_POSITIONS.has(chart.hero_position);
   if (!expectedPosition) throw new Error('invalid_chart_policy_identity');
 
   for (const [hand, cell] of Object.entries(chart.hand_matrix)) {
@@ -823,21 +887,28 @@ export function normalizeSolvedPolicyRecord(row) {
 function chartKey(chart, overrides = {}) {
   const stack = finite(chart.stack_depth);
   const isTournament = lower(chart.game_type).includes('tournament');
-  const facing = lower(chart.villain_action) === 'sb_push';
+  const opener = chartJamOpenerSeat(chart.villain_action);
+  const facing = opener !== null;
   return createSolverPolicyKey({
     variant: 'nlh',
     bettingStructure: 'no_limit',
-    tableSize: facing ? 2 : null,
+    // Blind versus blind has two players left at any table. A jam from an
+    // earlier seat was solved for one table size, named by the game type.
+    tableSize: !facing
+      ? null
+      : opener === 'SB'
+        ? 2
+        : (CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type] ?? null),
     positions: {
       hero: chart.hero_position,
-      villains: facing ? ['SB'] : [],
+      villains: facing ? [opener] : [],
     },
     stackVector:
       stack === null
         ? []
         : [
             { seat: 0, position: chart.hero_position, stackBb: stack, active: true },
-            ...(facing ? [{ seat: 1, position: 'SB', stackBb: stack, active: true }] : []),
+            ...(facing ? [{ seat: 1, position: opener, stackBb: stack, active: true }] : []),
           ],
     blinds: { complete: false },
     rake: { complete: false },
@@ -863,6 +934,10 @@ function chartScenarioHash(chart) {
   ].join('|');
 }
 
+// Free-form states resolve only to the two original nodes. A jam from any
+// seat but the small blind returns null here (never 'sb_push' and never
+// 'fold_to_hero'): the multi-way call charts are served by the chart drill,
+// which knows the table size they were solved for.
 function chartVillainActionForKey(key) {
   const history = key?.publicActionHistory?.actions || [];
   if (key?.publicActionHistory?.complete !== true) return null;
@@ -918,7 +993,7 @@ function chartActions(chart, key, { aggregate = false, requestedHoldingClass = n
   const matrix = chart.hand_matrix || {};
   const handNames = aggregate ? getAllHands() : hand ? [hand] : [];
   if (handNames.length === 0) return { actions: [], range: {}, handClass: hand };
-  const callNode = lower(chart.villain_action) === 'sb_push';
+  const callNode = chartJamOpenerSeat(chart.villain_action) !== null;
   const yes = callNode ? 'call' : 'all_in';
   let yesTotal = 0;
   let foldTotal = 0;
@@ -1332,7 +1407,7 @@ export class SolverPolicyService {
     });
     if (extracted.actions.length === 0)
       return unavailableSolverPolicy(key, 'holding_required_for_audited_chart');
-    const callNode = lower(chart.villain_action) === 'sb_push';
+    const callNode = chartJamOpenerSeat(chart.villain_action) !== null;
     return createSolverPolicyAnswer({
       key,
       kind: POLICY_KIND.CHART,

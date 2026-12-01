@@ -34,7 +34,7 @@ export default function CappedRangeDetector() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Capped Range Detector
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Spot When Villain's Range Has A Ceiling - Then Crush Them.</p>
@@ -51,7 +51,7 @@ export default function CappedRangeDetector() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 13, color: '#e2e8f0', fontWeight: 600, marginBottom: 8 }}>{spot.action}</div>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
@@ -62,7 +62,7 @@ export default function CappedRangeDetector() {
           </div>
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: '6px 16px' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Max Hand</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>{spot.maxHand}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{spot.maxHand}</div>
           </div>
         </div>
 

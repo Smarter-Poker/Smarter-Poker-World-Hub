@@ -18,6 +18,7 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -26,27 +27,34 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_SURVIVAL } from '../../../src/config/triviaIntroArt.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import DiamondEngine from '../../../src/services/DiamondEngine';
-import GameCostPopup from '../../../src/components/gates/GameCostPopup';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { playHeartbeat, closeHeartbeatAudio } from '../../../src/lib/heartbeatAudio';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
+import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
+import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
+import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
+import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
+import { isCardOnlyHandOption } from '../../../src/lib/trivia/pokerCardText.mjs';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import {
     createAccountOperationScope,
@@ -129,6 +137,7 @@ export default function SurvivalGamePage() {
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [correctCount, setCorrectCount] = useState(0);
     const [incorrectCount, setIncorrectCount] = useState(0);
+    const [streak, setStreak] = useState(0);
     const [totalDiamondsEarned, setTotalDiamondsEarned] = useState(0);
     // What session-submit ACTUALLY credited for the most recently settled
     // level, after the server applied the per-session and daily caps. The
@@ -141,6 +150,11 @@ export default function SurvivalGamePage() {
 
     // TRAIN-WIRE-TRIVIA-HOOK-5 — selectedAnswer/showResult managed by shared hook
     const currentQuestion = questions[currentQuestionIndex];
+    useEffect(() => {
+        if (gameState === 'playing' && questions.length > 0) {
+            preloadTriviaDeckAhead(questions, currentQuestionIndex, 2);
+        }
+    }, [gameState, questions, currentQuestionIndex]);
     const trivia = useTriviaQuestion(currentQuestion);
 
     // TRAIN-WIRE-TRIVIA-TIMER-5 — shared shot-clock hook (autoResumeOnVisible=false: explicit Resume UI)
@@ -155,7 +169,10 @@ export default function SurvivalGamePage() {
     // Server-authoritative run: one session PER LEVEL. session-start deals
     // the level's 20 questions, session-answer grades each tap, and
     // session-submit settles the level. No client-side crediting.
-    const serverRun = useServerGradedRun('survival', { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun('survival', {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
     const survivalParentSessionRef = useRef(null);
     // Current question's server verdict (wasCorrect / correctDisplayIndex);
     // null until session-answer resolves, cleared on advance. The reveal is
@@ -192,11 +209,12 @@ export default function SurvivalGamePage() {
     const [screenShake, setScreenShake] = useState(false);
     const [isPaused, setIsPaused] = useState(false); // Visibility-based pause
     const heartbeatIntervalRef = useRef(null);
+    const lastHeartbeatTickRef = useRef(null);
 
     useEffect(() => {
         if (!authLoading) return;
         timer.setIsTimerRunning(false);
-        setIsPaused(true);
+        setIsPaused(false);
         setGameState(previous => previous === 'lobby' ? previous : 'lobby');
     }, [authLoading, timer.setIsTimerRunning]);
 
@@ -207,6 +225,7 @@ export default function SurvivalGamePage() {
         screenShake: true,  // Screen shake effect
         intensity: 'high'   // 'low', 'medium', 'high'
     });
+    const settingsLoadedRef = useRef(false);
     const reduceMotion = usePhase9ReducedMotion();
 
     // NOTE: the speed-bonus diamonds are gone with the move to server
@@ -245,6 +264,7 @@ export default function SurvivalGamePage() {
     // instead of a possibly stale state value.
     const correctCountRef = useRef(0);
     const incorrectCountRef = useRef(0);
+    const streakRef = useRef(0);
     const answerTimeoutRef = useRef(null); // Cleanup on unmount
     const isStartingRef = useRef(false); // Prevent double-click race
     // FIX(audit #8): synchronous in-flight lock for paid lifelines. The "used"
@@ -301,12 +321,15 @@ export default function SurvivalGamePage() {
             setTotalDiamondsEarned(0);
             setCorrectCount(0);
             setIncorrectCount(0);
+            setStreak(0);
             setLifelinesUsedThisLevel(0);
             setSkipUsedThisQuestion(false);
             setTimeoutRetryQuestionId(null);
             setIsTimeoutRetrying(false);
             setSaveErrorPayload(null);
             setActionError(null);
+            streakRef.current = 0;
+            setIsPaused(false);
             setGameState('lobby');
         }
         if (user) {
@@ -345,6 +368,7 @@ export default function SurvivalGamePage() {
                 setSettings(prev => ({ ...prev, ...parsed }));
             }
         } catch (e) { console.warn("[survival-game.js]", e); }
+        settingsLoadedRef.current = true;
     }, [avatarUser?.id, authLoading]);
 
     // Realtime: Sync diamond balance when it changes externally
@@ -369,7 +393,9 @@ export default function SurvivalGamePage() {
 
     // Save settings to localStorage when changed. Merged so this page never
     // clobbers keys owned by the settings page (difficulty / timerEnabled / ...).
+    // Guarded by settingsLoadedRef so initial default state never wipes saved prefs.
     useEffect(() => {
+        if (!settingsLoadedRef.current) return;
         try {
             let existing = {};
             try { existing = JSON.parse(localStorage.getItem('trivia_settings') || '{}') || {}; } catch (e) { existing = {}; }
@@ -395,11 +421,11 @@ export default function SurvivalGamePage() {
     // Hook stops the countdown; page only sets isPaused so resume overlay appears.
     useEffect(() => {
         const handleVisibilityChange = () => {
-            if (document.hidden && timer.isTimerRunning) setIsPaused(true);
+            if (document.hidden && gameState === 'playing' && timer.isTimerRunning) setIsPaused(true);
         };
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [timer.isTimerRunning]);
+    }, [gameState, timer.isTimerRunning]);
 
     // Side-effects only — reacts to timer.timeLeft ticks for haptics, screenShake, heartbeat audio.
     // useTriviaTimer owns the countdown; this effect only drives feedback.
@@ -442,6 +468,18 @@ export default function SurvivalGamePage() {
             if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
         };
     }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings, reduceMotion]);
+
+    // Rising 5-second Millionaire heartbeat pulse (independent of visual motion preference)
+    useEffect(() => {
+        if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
+            lastHeartbeatTickRef.current = null;
+            return;
+        }
+        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+            lastHeartbeatTickRef.current = timer.timeLeft;
+            triviaAudio.clockHeartbeatTick(timer.timeLeft);
+        }
+    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft]);
 
     // Handle timeout - recorded server-side as a skip (displayIndex -1),
     // which session-answer grades as wrong, so the verdict path counts the
@@ -491,6 +529,9 @@ export default function SurvivalGamePage() {
         setSaveErrorPayload(null);
         setSettlementResult(null);
         setLastLevelAwarded(null);
+        streakRef.current = 0;
+        setStreak(0);
+        setIsPaused(false);
         setGameState('lobby');
         setLevelLoadError('That Server Level Is Closed Or Expired. Its Custody Was Retired; Start A Fresh Level.');
         timer.setIsTimerRunning(false);
@@ -569,14 +610,15 @@ export default function SurvivalGamePage() {
                 const correct = authoritativeSurvivalCorrect(settled.correct);
                 if (correct === null) throw new Error('survival_score_authority_missing');
                 const awarded = Math.max(0, Number(settled.diamondsAwarded) || 0);
+                const passedRecovered = correct >= recoveredConfig.minCorrect;
                 serverResultRef.current = settled;
                 setSettlementResult(settled);
-                survivalParentSessionRef.current = settled.sessionId || null;
+                survivalParentSessionRef.current = passedRecovered ? (settled.sessionId || null) : null;
                 correctCountRef.current = correct;
                 setCorrectCount(correct);
                 setLastLevelAwarded(awarded);
                 setTotalDiamondsEarned(awarded);
-                setGameState(correct >= recoveredConfig.minCorrect
+                setGameState(passedRecovered
                     ? (recoveredLevel >= LEVEL_CONFIG.length ? 'victory' : 'levelComplete')
                     : 'gameOver');
                 return;
@@ -670,6 +712,8 @@ export default function SurvivalGamePage() {
             verdictsRef.current = restoredVerdicts;
             correctCountRef.current = projection.correctCount;
             incorrectCountRef.current = projection.wrongCount;
+            streakRef.current = 0;
+            setStreak(0);
             setCorrectCount(projection.correctCount);
             setIncorrectCount(projection.wrongCount);
             setCurrentQuestionIndex(Math.min(projection.questionIndex, resumedQuestions.length - 1));
@@ -820,6 +864,9 @@ export default function SurvivalGamePage() {
         setIncorrectCount(0);
         correctCountRef.current = 0;
         incorrectCountRef.current = 0;
+        streakRef.current = 0;
+        setStreak(0);
+        setIsPaused(false);
         trivia.reset();
         setVerdict(null);
         answerLockRef.current = false;
@@ -1001,7 +1048,11 @@ export default function SurvivalGamePage() {
             setTimeoutRetryQuestionId(q.id);
             setIsTimeoutRetrying(true);
         }
-        if (displayIndex >= 0) trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+        if (displayIndex >= 0) {
+            trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
+            triviaAudio.finalAnswerLock();
+            triggerTriviaHaptic('lock');
+        }
         try {
             const v = await serverRun.answer({ questionId: q.id, displayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
@@ -1081,12 +1132,25 @@ export default function SurvivalGamePage() {
 
         if (v?.wasCorrect === true) {
             correctCountRef.current += 1;
+            streakRef.current += 1;
             setCorrectCount(correctCountRef.current);
+            setStreak(streakRef.current);
+            if (streakRef.current > 0 && streakRef.current % 5 === 0) {
+                triviaAudio.milestoneFanfare();
+                triggerTriviaHaptic('streak');
+            } else {
+                triviaAudio.dramaticRevealCorrect(streakRef.current);
+                triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
+            }
             busEmit.decisionCorrect(correctCountRef.current);
             scheduleAdvanceOrSettle(1200, operationScope, v?.runMissLimitReached === true);
         } else {
             if (!hasAuthoritativeFailureCount) incorrectCountRef.current += 1;
+            streakRef.current = 0;
+            setStreak(0);
             setIncorrectCount(incorrectCountRef.current);
+            triviaAudio.dramaticRevealWrong();
+            triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(correctCountRef.current);
             if (!reduceMotion) busEmit.screenShake('light');
             scheduleAdvanceOrSettle(1500, operationScope, v?.runMissLimitReached === true);
@@ -1120,6 +1184,8 @@ export default function SurvivalGamePage() {
     }
 
     function advanceToNextQuestion() {
+        triviaAudio.questionSpotlightDeal();
+        triggerTriviaHaptic('deal');
         setCurrentQuestionIndex(prev => prev + 1);
         trivia.reset();
         setVerdict(null);
@@ -1185,9 +1251,11 @@ export default function SurvivalGamePage() {
                 if (submittedLevel === null) throw new Error('survival_level_authority_missing');
                 const submittedCorrect = authoritativeSurvivalCorrect(submitted?.correct);
                 if (submittedCorrect === null) throw new Error('survival_score_authority_missing');
+                const submittedConfig = LEVEL_CONFIG[submittedLevel - 1];
+                const passedSubmitted = Boolean(submittedConfig) && submittedCorrect >= submittedConfig.minCorrect;
                 serverResultRef.current = submitted;
                 setSettlementResult(submitted);
-                survivalParentSessionRef.current = submitted.sessionId;
+                survivalParentSessionRef.current = passedSubmitted ? submitted.sessionId : null;
                 setCurrentLevel(submittedLevel);
                 writeRecoveredLevel(userId, submittedLevel);
                 savePhaseRef.current = 1;
@@ -1303,12 +1371,13 @@ export default function SurvivalGamePage() {
         startLevel(currentLevel + 1);
     }
 
-    function restartFromLevel(level) {
+    function restartFromLevel(_level) {
+        survivalParentSessionRef.current = null;
         setTotalDiamondsEarned(0);
         setCapReachedThisRun(false);
         serverRun.acknowledgeSettlement();
         forceNewLevelRef.current = true;
-        startLevel(level);
+        startLevel(1);
     }
 
     function backToLobby() {
@@ -1340,10 +1409,13 @@ export default function SurvivalGamePage() {
     // The pill is a short painted slot (about eight characters at 375px);
     // longer state, balance and timer copy is printed on the glass below.
     const balanceLabel = !userId ? 'Sign In' : serverRun.hasRecoverableSession ? 'Resume' : isVip ? 'VIP' : 'Ready';
+    const hasActiveContinuation = Boolean(survivalParentSessionRef.current) && userProgress.highestLevel > 0;
     const nextAvailableLevel = Math.min(userProgress.highestLevel + 1, LEVEL_CONFIG.length);
+    const survivalCostLabel = isVip ? 'VIP Free' : `${formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds`;
+    const startNewRunLabel = `Start New Run (Level 1) - ${survivalCostLabel}`;
     const stateLabel = showOutOfDiamonds
         ? 'Balance'
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? 'Paused'
             : {
                 lobby: balanceLabel,
@@ -1362,27 +1434,33 @@ export default function SurvivalGamePage() {
     };
 
     const pauseGame = () => {
+        if (gameState !== 'playing') return;
         timer.setIsTimerRunning(false);
         setIsPaused(true);
     };
 
     const primaryAction = showOutOfDiamonds
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
-        : isPaused
+        : gameState === 'playing' && isPaused
             ? { label: 'Resume Game', onClick: resumeGame }
             : gameState === 'lobby'
                 ? !userId
                     ? { label: 'Sign In To Play', onClick: () => router.push('/auth/login?redirect=/hub/trivia/survival-game') }
                     : serverRun.hasRecoverableSession
                         ? { label: 'Resume Saved Level', onClick: resumeServerLevel, disabled: isLoading }
-                        : {
-                    label: userProgress.highestLevel > 0
-                        ? `Continue From Level ${formatTriviaDisplayNumber(nextAvailableLevel)}`
-                        : 'Start Level 1',
-                    onClick: () => startLevel(nextAvailableLevel),
-                    disabled: isLoading,
-                    'aria-disabled': isLoading,
-                        }
+                        : hasActiveContinuation
+                            ? {
+                                label: `Continue From Level ${formatTriviaDisplayNumber(nextAvailableLevel)} (Free)`,
+                                onClick: () => startLevel(nextAvailableLevel),
+                                disabled: isLoading,
+                                'aria-disabled': isLoading,
+                            }
+                            : {
+                                label: startNewRunLabel,
+                                onClick: () => startLevel(1),
+                                disabled: isLoading,
+                                'aria-disabled': isLoading,
+                            }
                 : gameState === 'playing'
                     ? timeoutRetryRequired
                         ? { label: isTimeoutRetrying ? 'Confirming Expired Answer' : 'Retry Expired Answer', onClick: retryExpiredQuestion, disabled: isTimeoutRetrying }
@@ -1397,8 +1475,8 @@ export default function SurvivalGamePage() {
                         }
                         : gameState === 'gameOver'
                             ? {
-                                label: `Retry Level ${formatTriviaDisplayNumber(currentLevel)}`,
-                                onClick: () => restartFromLevel(currentLevel),
+                                label: startNewRunLabel,
+                                onClick: () => restartFromLevel(1),
                             }
                             : gameState === 'victory'
                                 ? { label: 'Return To Trivia Hub', onClick: backToLobby }
@@ -1406,11 +1484,21 @@ export default function SurvivalGamePage() {
 
     const secondaryAction = showOutOfDiamonds
         ? { label: 'Close', onClick: () => setShowOutOfDiamonds(false) }
-        : gameState === 'levelComplete'
-            ? { label: 'Save And Exit', onClick: backToLobby }
-            : gameState === 'gameOver'
-            ? { label: 'Back To Trivia', onClick: backToLobby }
-            : null;
+        : gameState === 'lobby'
+            ? { label: 'Back To Lobby', onClick: backToLobby }
+            : gameState === 'levelComplete'
+                ? { label: 'Save And Exit', onClick: backToLobby }
+                : gameState === 'gameOver'
+                    ? { label: 'Back To Lobby', onClick: backToLobby }
+                    : null;
+
+    useTriviaKeyboardControls({
+        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        optionCount: currentQuestion?.options?.length || 0,
+        canSelect: gameState === 'playing' && Boolean(currentQuestion) && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canAdvance: false,
+        onSelectOption: gradeAnswer,
+    });
 
     const accountBoundaryPending = shouldGateAccountOwnedRender({
         loading: authLoading,
@@ -1422,11 +1510,12 @@ export default function SurvivalGamePage() {
             <TriviaErrorBoundary pageName="Survival Mode">
                 <>
                     <SEOHead title="Survival Poker Trivia: One Life" description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger." canonical="/hub/trivia/survival-game" />
-                    <div className="trivia-challenge-page trivia-challenge-page--survival" data-trivia-family="challenge" data-trivia-surface="survival-game" data-game-state="loading">
+                    <HubPageSummarySchema page="trivia-survival" />
+                    <div className="smarterdesign trivia-challenge-page trivia-challenge-page--survival" data-trivia-family="challenge" data-trivia-surface="survival-game" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
                         <PageTransition>
                             <main className="trivia-challenge-shell" aria-labelledby="survival-trivia-title">
-                                <TriviaConsole className="trivia-challenge-console" eyebrow="Ten Level Challenge" title="Survival Trivia" titleId="survival-trivia-title" subtitle="Clear Every Level" pill="Loading" aria-labelledby="survival-trivia-title" secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}>
+                                <TriviaConsole className="trivia-challenge-console" eyebrow="Ten Level Challenge" title="Survival Trivia" titleAs="h1" titleId="survival-trivia-title" subtitle="Clear Every Level" pill="Loading" headerAction={<TriviaHelpButton ariaLabel="Survival Trivia Help" eyebrow="Ten Level Challenge" title="About Survival Trivia" subtitle="Ten Checkpoints, Accuracy Thresholds And Lives"><HubPageSummary page="trivia-survival" /></TriviaHelpButton>} aria-labelledby="survival-trivia-title" secondaryAction={{ label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') }}>
                                     <section className="trivia-challenge-intro phase9-intro-layout" aria-label="Loading Account Run">
                                         <ResponsiveModeArt art={TRIVIA_INTRO_ART_SURVIVAL} priority />
                                         <p className="trivia-challenge-notice" role="status">Loading The Authoritative Run For This Account</p>
@@ -1436,7 +1525,6 @@ export default function SurvivalGamePage() {
                         </PageTransition>
                     </div>
                 </>
-                <HubPageSummary page="trivia-survival" as="h1" />
             </TriviaErrorBoundary>
         );
     }
@@ -1458,9 +1546,10 @@ export default function SurvivalGamePage() {
                     description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger."
                     canonical="/hub/trivia/survival-game"
                 />
+                <HubPageSummarySchema page="trivia-survival" />
 
                 <div
-                    className="trivia-challenge-page trivia-challenge-page--survival"
+                    className="smarterdesign trivia-challenge-page trivia-challenge-page--survival"
                     data-trivia-family="challenge"
                     data-trivia-surface="survival-game"
                     data-game-state={gameState}
@@ -1468,24 +1557,28 @@ export default function SurvivalGamePage() {
                 >
                     <UniversalHeader pageDepth={2} />
 
-                    {userId && !isVip && (
-                        <GameCostPopup
-                            userId={userId}
-                            featureKey="trivia_survival_game"
-                            isVip={isVip}
-                            cost={GAME_ENTRY_COST}
-                        />
-                    )}
-
                     <PageTransition>
                         <main className="trivia-challenge-shell" aria-labelledby="survival-trivia-title">
                             <TriviaConsole
                                 className="trivia-challenge-console"
                                 eyebrow="Ten Level Challenge"
                                 title="Survival Trivia"
+                                titleAs="h1"
                                 titleId="survival-trivia-title"
                                 subtitle="Clear Every Level"
                                 pill={stateLabel}
+                                onPillClick={stateLabel === 'Resume' ? resumeServerLevel : undefined}
+                                onClose={gameState === 'playing' || gameState === 'paused' ? () => router.push('/hub/trivia') : undefined}
+                                headerAction={(
+                                    <TriviaHelpButton
+                                        ariaLabel="Survival Trivia Help"
+                                        eyebrow="Ten Level Challenge"
+                                        title="About Survival Trivia"
+                                        subtitle="Ten Checkpoints, Accuracy Thresholds And Lives"
+                                    >
+                                        <HubPageSummary page="trivia-survival" />
+                                    </TriviaHelpButton>
+                                )}
                                 aria-labelledby="survival-trivia-title"
                                 primaryAction={primaryAction}
                                 secondaryAction={secondaryAction}
@@ -1501,6 +1594,12 @@ export default function SurvivalGamePage() {
                                             A New Run Costs {formatTriviaDisplayNumber(GAME_ENTRY_COST)} Diamonds.
                                             Get More Diamonds Or Upgrade To VIP For Unlimited Access.
                                         </p>
+                                        <VipUpgradePrompt
+                                            accountId={userId}
+                                            enabled={showOutOfDiamonds}
+                                            title="Play Unlimited With VIP"
+                                            copy="VIP Members Play Every Trivia Mode Free."
+                                        />
                                     </section>
                                 )}
 
@@ -1546,38 +1645,46 @@ export default function SurvivalGamePage() {
                                                 <dd>{formatTriviaDisplayNumber(DAILY_DIAMOND_CAP)}</dd>
                                             </div>
                                         </dl>
-                                        {userId && !isVip && (
-                                            <ul className="tc-rows" aria-label="Your Balance">
+                                        <ul className="tc-rows" aria-label="Entry Summary">
+                                            <li className="tc-row">
+                                                <span className="tc-row__label">Entry Cost</span>
+                                                <span className={`tc-row__value ${isVip || hasActiveContinuation ? 'tc-ink--green' : 'tc-ink--cyan'}`}>
+                                                    {hasActiveContinuation ? 'Free Continuation' : survivalCostLabel}
+                                                </span>
+                                            </li>
+                                            {userId && (
                                                 <li className="tc-row">
                                                     <span className="tc-row__label">Your Balance</span>
-                                                    <span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
+                                                    <span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(userDiamonds)} Diamonds</span>
                                                 </li>
-                                            </ul>
-                                        )}
+                                            )}
+                                        </ul>
 
-                                        <div className="trivia-challenge-levels" aria-label="Survival Level Selection">
+                                        <div className="trivia-challenge-levels" aria-label="Survival Level Progression">
                                             {LEVEL_CONFIG.map(level => {
-                                                const isUnlocked = level.level <= userProgress.highestLevel + 1;
+                                                const isLaunchable = hasActiveContinuation
+                                                    ? level.level === nextAvailableLevel
+                                                    : level.level === 1;
                                                 const isCompleted = level.level <= userProgress.highestLevel;
                                                 return (
                                                     <button
                                                         key={level.level}
                                                         type="button"
                                                         className="trivia-challenge-level"
-                                                        onClick={() => startLevel(level.level)}
-                                                        disabled={!userId || !isUnlocked || isLoading || serverRun.hasRecoverableSession}
-                                                        aria-label={`Level ${level.level}, ${level.accuracyRequired}% Required, ${!userId ? 'Sign In Required' : serverRun.hasRecoverableSession ? 'Resume Saved Level First' : isCompleted ? 'Complete' : isUnlocked ? 'Available' : 'Locked'}`}
+                                                        onClick={() => startLevel(hasActiveContinuation ? nextAvailableLevel : 1)}
+                                                        disabled={!userId || !isLaunchable || isLoading || serverRun.hasRecoverableSession}
+                                                        aria-label={`Level ${level.level}, ${level.accuracyRequired}% Required, ${!userId ? 'Sign In Required' : serverRun.hasRecoverableSession ? 'Resume Saved Level First' : isLaunchable ? 'Ready To Start' : isCompleted ? 'Best Reached' : 'Locked'}`}
                                                     >
                                                         <span>Level {formatTriviaDisplayNumber(level.level)}</span>
                                                         <span>{formatTriviaDisplayNumber(level.accuracyRequired)}% Required</span>
-                                                        <span>{!userId ? 'Sign In' : serverRun.hasRecoverableSession ? 'Resume Saved Level' : isCompleted ? 'Complete' : isUnlocked ? 'Available' : 'Locked'}</span>
+                                                        <span>{!userId ? 'Sign In' : serverRun.hasRecoverableSession ? 'Resume Saved Level' : isLaunchable ? 'Ready' : isCompleted ? 'Best Reached' : 'Locked'}</span>
                                                     </button>
                                                 );
                                             })}
                                         </div>
 
                                         <p className="trivia-challenge-note">
-                                            Retries Are Free. The Entry Cost Applies Only When Starting A New Run.
+                                            Passing A Level Continues Free To The Next Level. Failing Or Starting Over Begins A New Paid Run At Level 1.
                                         </p>
                                         </div>
                                     </section>
@@ -1666,7 +1773,7 @@ export default function SurvivalGamePage() {
                                             {settings.timerEnabled !== false && (
                                                 <div className="trivia-challenge-stat">
                                                     <dt>Time</dt>
-                                                    <dd aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
+                                                    <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
                                                 </div>
                                             )}
                                         </dl>
@@ -1680,6 +1787,15 @@ export default function SurvivalGamePage() {
                                                 aria-controls="survival-game-settings"
                                             >
                                                 {showSettingsPanel ? 'Close Settings' : 'Game Settings'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="trivia-challenge-action trivia-sound-toggle"
+                                                onClick={() => triviaAudio.toggleMute()}
+                                                aria-label={settings.audio ? 'Turn Sound Off' : 'Turn Sound On'}
+                                                aria-pressed={!settings.audio}
+                                            >
+                                                {settings.audio ? 'Sound On' : 'Sound Off'}
                                             </button>
                                             {lifelinesUsedThisLevel > 0 && (
                                                 <span className="trivia-challenge-note">
@@ -1703,12 +1819,11 @@ export default function SurvivalGamePage() {
                                                         type="button"
                                                         role="switch"
                                                         aria-labelledby="survival-audio-label"
-                                                        aria-checked={!reduceMotion && settings.audio}
-                                                        disabled={reduceMotion}
+                                                        aria-checked={settings.audio}
                                                         className="trivia-challenge-switch"
                                                         onClick={() => triviaAudio.setMuted(settings.audio)}
                                                     >
-                                                        {reduceMotion ? 'Reduced' : settings.audio ? 'On' : 'Off'}
+                                                        {settings.audio ? 'On' : 'Off'}
                                                     </button>
                                                 </div>
                                                 <div className="trivia-challenge-setting">
@@ -1758,52 +1873,37 @@ export default function SurvivalGamePage() {
                                             </section>
                                         )}
 
-                                        <progress
-                                            className="trivia-challenge-progress"
-                                            value={currentQuestionIndex + 1}
-                                            max={QUESTIONS_PER_LEVEL}
-                                            aria-label={`Question ${currentQuestionIndex + 1} Of ${QUESTIONS_PER_LEVEL}`}
-                                        />
-                                        <p className="trivia-challenge-progress-label">
-                                            Level {formatTriviaDisplayNumber(currentLevel)}
-                                            {' | Question '}
-                                            {formatTriviaDisplayNumber(currentQuestionIndex + 1)}
-                                            {' Of '}
-                                            {formatTriviaDisplayNumber(QUESTIONS_PER_LEVEL)}
-                                        </p>
-
-                                        <dl className="trivia-challenge-stats trivia-challenge-stats--threshold">
-                                            <div className="trivia-challenge-stat">
-                                                <dt>Required</dt>
-                                                <dd>
-                                                    {formatTriviaDisplayNumber(config.minCorrect)}
-                                                    {' Of '}
-                                                    {formatTriviaDisplayNumber(QUESTIONS_PER_LEVEL)}
-                                                    {' | '}
-                                                    {formatTriviaDisplayNumber(config.accuracyRequired)}%
-                                                </dd>
+                                        <div className="trivia-play-topbar">
+                                            <div className="trivia-play-topbar__row">
+                                                <span className="trivia-play-topbar__count trivia-challenge-progress-label">
+                                                    Level {formatTriviaDisplayNumber(currentLevel)} · Question {formatTriviaDisplayNumber(currentQuestionIndex + 1)} Of {formatTriviaDisplayNumber(QUESTIONS_PER_LEVEL)}
+                                                </span>
+                                                <div className="trivia-play-topbar__badges">
+                                                    <span className="trivia-play-topbar__badge">
+                                                        {formatTriviaDisplayNumber(correctCount)} / {formatTriviaDisplayNumber(config.minCorrect)} Needed
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div className="trivia-challenge-stat">
-                                                <dt>Current</dt>
-                                                <dd>
-                                                    {formatTriviaDisplayNumber(correctCount)}
-                                                    {' Of '}
-                                                    {formatTriviaDisplayNumber(currentQuestionIndex + (trivia.showResult ? 1 : 0))}
-                                                </dd>
-                                            </div>
-                                        </dl>
-
+                                            <TriviaQuestionProgress
+                                                total={QUESTIONS_PER_LEVEL}
+                                                currentIndex={currentQuestionIndex}
+                                                streak={streak}
+                                                label={`Question ${currentQuestionIndex + 1} Of ${QUESTIONS_PER_LEVEL}`}
+                                            />
+                                        </div>
                                         <h2 id="survival-question-title" className="trivia-challenge-question">
-                                            {toTitleCase(currentQuestion.question)}
+                                            <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
                                         </h2>
 
                                         <div className="trivia-challenge-options">
                                             {currentQuestion.options?.map((option, index) => (
                                                 <TriviaAnswerOption
                                                     variant="inline"
-                                                    key={index}
+                                                    key={`${currentQuestion.id}-${index}`}
                                                     index={index}
                                                     option={toTitleCase(option)}
+                                                    rawOption={option}
+                                                    formatText={toTitleCase}
                                                     selectedAnswer={trivia.selectedAnswer}
                                                     correctIndex={verdict ? verdict.correctDisplayIndex : null}
                                                     showResult={trivia.showResult}
@@ -1827,14 +1927,17 @@ export default function SurvivalGamePage() {
                                         {trivia.showResult && verdict?.explanation && (
                                             <section className="trivia-challenge-explanation" aria-labelledby="survival-explanation-title">
                                                 <h3 id="survival-explanation-title">Why This Is Correct</h3>
-                                                <p>{verdict.explanation}</p>
+                                                <p><TriviaCardText text={verdict.explanation} formatText={toTitleCase} cardStyle="mini" /></p>
                                             </section>
                                         )}
 
                                         {trivia.showResult && currentQuestion?.id != null && (
                                             <div className="trivia-challenge-report">
                                                 <ReportQuestionButton
+                                                    key={currentQuestion.id}
                                                     questionId={currentQuestion.id}
+                                                    sessionId={serverRun.sessionId}
+                                                    accountId={userId}
                                                     userToken={accessToken}
                                                 />
                                             </div>
@@ -1932,8 +2035,15 @@ export default function SurvivalGamePage() {
                                                     <ol id="survival-review-list" className="trivia-challenge-list">
                                                         {reviewMissed.map(item => (
                                                             <li key={item.id}>
-                                                                <p>{toTitleCase(item.question)}</p>
-                                                                <p>Correct Answer: {toTitleCase(item.correctOption || '')}</p>
+                                                                <p><TriviaCardText text={item.question} formatText={toTitleCase} cardStyle="mini" /></p>
+                                                                <p>
+                                                                    Correct Answer:{' '}
+                                                                    <TriviaCardText
+                                                                        text={item.correctOption || ''}
+                                                                        formatText={toTitleCase}
+                                                                        cardStyle={isCardOnlyHandOption(item.correctOption) ? 'hole' : 'mini'}
+                                                                    />
+                                                                </p>
                                                             </li>
                                                         ))}
                                                     </ol>
@@ -1989,9 +2099,6 @@ export default function SurvivalGamePage() {
                     </PageTransition>
                 </div>
             </>
-            {/* The only body copy a crawler gets here: the game itself
-                arrives after a data load. */}
-            <HubPageSummary page="trivia-survival" as="h1" />
         </TriviaErrorBoundary>
     );
 }

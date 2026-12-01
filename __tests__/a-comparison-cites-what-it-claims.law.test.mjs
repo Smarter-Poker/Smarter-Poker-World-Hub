@@ -93,6 +93,14 @@ const EXPECTED_SLUGS = [
   'wynn-vs-venetian-poker-las-vegas',
   'borgata-vs-parx-poker',
   'best-poker-rooms-in-florida',
+  'plo4-vs-plo5',
+  'smarter-poker-vs-gto-wizard',
+  'smarter-poker-vs-pokeratlas',
+  'smarter-poker-vs-bravo-poker-live',
+  'smarter-poker-vs-poker-bankroll-tracker',
+  'smarter-poker-vs-hendon-mob',
+  'smarter-poker-vs-pokercode',
+  'smarter-poker-vs-cardschat',
 ];
 
 /** Other names a product goes by in running copy. */
@@ -116,6 +124,9 @@ const ALIASES = {
   parx: ['Parx Casino', 'Parx'],
   seminoleHardRock: ['Seminole Hard Rock Hollywood'],
   bestbetJax: ['Bestbet Jacksonville'],
+  hendonMob: ['Hendon Mob'],
+  pokercode: ['Pokercode'],
+  cardschat: ['CardsChat'],
 };
 
 const allFacts = () =>
@@ -241,7 +252,7 @@ test('every page carries the Checked line, the disclosure, a table and a Sources
 
 test('the play-credit disclosure says what Smarter.Poker is not', () => {
   const text = PLAY_CREDIT_DISCLOSURE.value;
-  for (const phrase of ['No Real-Money Gambling', 'Play Credits With No Cash Value', 'Promotional Rewards Currency']) {
+  for (const phrase of ['No Real-Money Gambling', 'Play Credits With No Cash Value', 'Play-Money Virtual Currency With No Cash Value']) {
     assert.ok(text.includes(phrase), `the disclosure says "${phrase}"`);
   }
   assert.deepEqual(sourceKeysOf(PLAY_CREDIT_DISCLOSURE), ['spHome']);
@@ -251,7 +262,7 @@ test('schema is an Article authored and published by the site organization, neve
   const vendorSeo = read('vendor/commander-shared/src/components/seo/SEOHead.js');
   assert.ok(vendorSeo.includes(`'@id': '${ORGANIZATION_ID}'`), 'the publisher @id is the one the Organization node declares');
   assert.match(SLUG_PAGE, /jsonLd=\{\[schemas\.organization, \.\.\.compareJsonLd\(page\)\]\}/, 'the Organization node ships in the same graph');
-  assert.match(INDEX_PAGE, /jsonLd=\{\[schemas\.organization, \.\.\.compareIndexJsonLd\(\)(?:, faqSchema\(COMPARE_FAQS, '\/compare'\))?\]\}/);
+  assert.match(INDEX_PAGE, /jsonLd=\{\[schemas\.organization, \.\.\.compareIndexJsonLd\(\)(?:, faqSchema\((?:COMPARE_FAQS|compareFaqs), '\/compare'\))?\]\}/);
 
   const forbidden = /"@type":"(Review|AggregateRating|Rating|Person)"|"reviewRating"|"ratingValue"|"aggregateRating"/;
   for (const page of COMPARE_PAGES) {

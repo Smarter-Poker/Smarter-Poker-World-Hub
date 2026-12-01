@@ -1,1098 +1,325 @@
-/*
- * Personal Assistant hub · always-displayed mobile standard, phase 4.
- * docs/mobile-standard/ALWAYS-DISPLAYED-MOBILE-STANDARD.md
- *
- * Three breakpoints only: 900 (side rail goes), 768 (phone), 600 (sheets and
- * the smallest phones). The file used to carry 960 / 640 / 380.
- *
- * No font below 12px. The mono micro-labels that gave this page its console
- * look were 7px to 11px in 30 places; they are re-laid at 12px, with the
- * letter-spacing and line-height adjusted so the rows still fit.
- *
- * No bottom padding here. pages/_app.js renders BottomNavSpacer and all three
- * /hub/personal-assistant routes are in src/config/bottom-nav-routes.json, so
- * the old `padding-bottom: calc(88px + safe-area)` was a SECOND clearance
- * stacked under the first.
- */
+/* The Owner's Approved Chrome Landing Composition. Global Chrome Stays App-Owned. */
 .page {
-  --pa-cyan: #63e7ff;
-  --pa-line: #718b9e;
-  min-height: 100dvh;
+  --pa-cyan: #13dcff;
+  --pa-silver: #f1f2f3;
+  --pa-rim: linear-gradient(118deg, #050607 0%, #929b9e 3%, #fcffff 5%, #32383a 7%, #090b0c 18%, #a4aeb2 27%, #f8ffff 30%, #20282b 33%, #080b0d 54%, #89969c 71%, #f6ffff 74%, #263036 77%, #020304 92%, #b5babc 97%, #f6ffff 100%);
   overflow-x: clip;
-  background:
-    linear-gradient(rgba(30, 79, 105, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(30, 79, 105, 0.07) 1px, transparent 1px),
-    #000;
-  background-size: 32px 32px;
-  color: #eef8ff;
-  font-family: Inter, -apple-system, sans-serif;
-  text-transform: capitalize;
-}
-
-.loadingWrap {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
   background: #000;
+  color: var(--pa-silver);
+  font-family: Arial, Helvetica, sans-serif;
 }
+.page *, .page *::before, .page *::after { box-sizing: border-box; }
+.page :is(a, button):focus-visible { outline: 3px solid var(--pa-cyan); outline-offset: 5px; }
+.landingMain { width: min(1100px, calc(100% - 60px)); margin: 0 auto; padding: 13px 0 16px; }
+.frame { position: relative; }
+.hero { margin: 0 0 10px; }
+.chromeOverlay { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
 
-.loadingText {
-  color: #b7d0dd;
-  font: 700 12px 'IBM Plex Mono', monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+/* Live Text Dead-Centered Inside The Beveled Title Plaque. */
+.landingHeader { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 284fr) minmax(0, 430fr) minmax(0, 386fr); align-items: center; min-height: 57px; }
+.titleLight { position: absolute; z-index: -1; left: 6.3%; top: 6px; width: 72.73%; height: 45px; }
+.landingTitleBlock {
+  grid-column: 2; position: relative; min-width: 0; height: 54px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%, 0 50%);
+  background: linear-gradient(180deg, #303234, #020303 38%, #000 72%, #15191b);
+  filter: drop-shadow(0 3px 3px #000);
 }
-
-/* First-paint skeleton. The page used to swap the whole document for a
-   centred "Initializing Jarvis" line until `mounted` flipped, so the largest
-   contentful paint was a 12px string. The shell, header, nav and hero now
-   paint immediately and only the data blocks below the hero are placeholders. */
-.skel {
-  display: grid;
-  gap: 15px;
+.landingTitle {
+  margin: 0; padding: 0 28px; text-align: center; display: block;
+  color: var(--pa-silver); font: 800 clamp(1.45rem, 2.9vw, 2.25rem) / 1 Arial, Helvetica, sans-serif;
+  text-shadow: 0 1px 0 #fff9, 0 2px 0 #8a8b8c, 0 4px 3px #000; white-space: nowrap;
 }
-
-.skelBlock {
-  border: 1px solid #294d63;
-  background: linear-gradient(90deg, #061019 0%, #0d2231 46%, #061019 92%);
-  background-size: 280% 100%;
-  animation: pa-skel 1.35s ease-in-out infinite;
+.settingsButton {
+  position: relative; justify-self: end; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-width: 44px; min-height: 47px; width: 252px; max-width: 100%; padding: 6px 14px; border: 0; border-radius: 25px;
+  background: linear-gradient(180deg, #32383a 0%, #080b0c 30%, #000 76%, #1d2a30 100%);
+  color: #eee; font: 700 clamp(0.875rem, 1.85vw, 1.4375rem) / 1.1 Arial, Helvetica, sans-serif;
+  text-shadow: 0 1px 0 #fff5, 0 2px 2px #000;
+  white-space: nowrap; cursor: pointer;
 }
+.settingsButton { margin-right: -12px; }
+.settingsIcon { width: 33px; height: 33px; flex-shrink: 0; }
+.deck { display: flex; flex-direction: column; gap: 10px; }
 
-.skelBar { height: 58px; }
-.skelCard { height: 150px; }
-
-.skelRow {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-}
-
-@keyframes pa-skel {
-  0% { background-position: 100% 0; }
-  100% { background-position: 0 0; }
-}
-
-/* The section anchors. Everything is always visible: a five-up grid on
-   desktop, wrapping to two or three per row on a phone. It was an
-   `overflow-x: auto` snap carousel with 126px flex cards below 640, which is
-   exactly the "slide to see" Dan banned. */
-.tabs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: min(1240px, calc(100% - 52px));
-  margin: 24px auto 26px;
-  border: 1px solid var(--pa-line);
-  background: linear-gradient(180deg, #2b3944 0, #060b10 18%, #020407 76%, #19242c 100%);
-  box-shadow: inset 0 1px 0 #fff8, inset 0 -3px 5px #000, 0 8px 20px #000;
-}
-
-.tabs :is(a, button) {
-  display: grid;
-  place-items: center;
-  min-height: 54px;
-  padding: 0 14px;
-  border: 0;
-  border-right: 1px solid #293c49;
-  border-radius: 0;
-  background: transparent;
-  color: #aebdc7;
-  font: 700 14px Inter, sans-serif;
-  text-align: center;
-  text-decoration: none;
+/* One Substantial Clean Vector Chrome Rim Per Surface (Zero Sprite Bleed). */
+.featureCard {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: 45.45% minmax(0, 1fr);
+  border: 0; border-radius: 22px;
+  background: #000000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
   cursor: pointer;
 }
+.featureCard:hover { filter: brightness(1.07); }
+.featureCard:active { transform: translateY(1px); }
+.featureCardPrimary { min-height: 262px; }
+.featureCardSandbox { min-height: 185px; }
+.featureCardLeaks { grid-template-columns: 45.45% minmax(0, 1fr); min-height: 185px; margin-top: 0; }
 
-.tabs :is(a, button):last-child { border-right: 0; }
-
-.tabs :is(a, button):hover,
-.tabs .activeTab {
-  color: #fff;
-  background: linear-gradient(180deg, #3b5364, #0d1b26 24%, #06101a 76%, #1f3544);
-  box-shadow: inset 0 2px 0 #d8fbff, inset 0 -3px 0 #078ed6, 0 0 18px #008cff55;
-}
-
-.page :is(a, button):focus-visible {
-  outline: 2px solid #9bf4ff;
-  outline-offset: 3px;
-}
-
-.main {
-  width: min(1240px, calc(100% - 52px));
-  margin: 0 auto;
-}
-
-.frame,
-.systemCard,
-.statCard,
-.activityCard,
-.dailyFrame {
-  border: 1px solid #7898aa;
-  border-radius: 0;
-  background: #020609;
-  box-shadow: inset 0 1px 0 #ecfbff45, 0 14px 28px #000;
-}
-
-.frame { padding: 8px; }
-.hero { margin-bottom: 48px; }
-
-.heroInner {
+/* Seamless Obsidian Art Stage: Soft Edge Vignette Melts Edges Into Pure Black With Zero Inner Frame Box. */
+.featureArtWrap {
   position: relative;
-  min-height: 560px;
+  min-width: 0;
+  min-height: 0;
+  margin: 10px 0 10px 10px;
+  background: #000000;
   overflow: hidden;
-  border: 1px solid #4a95ba;
-  background: url('/images/personal-assistant-v2/jarvis-hero.webp') center / cover no-repeat #03070a;
 }
-
-.heroInner::before {
+.featureArtWrap::after {
+  content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(1, 4, 7, 0.98) 1%, rgba(1, 4, 7, 0.82) 32%, rgba(1, 4, 7, 0.1) 67%, transparent),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.42), transparent 35%);
-  content: '';
-}
-
-.heroInner::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(96, 189, 233, 0.36);
-  box-shadow: inset 0 0 38px rgba(0, 170, 255, 0.16);
-  content: '';
+  z-index: 2;
   pointer-events: none;
-}
-
-.heroCopy {
-  position: relative;
-  z-index: 1;
-  width: min(56%, 660px);
-  padding: 105px 72px;
-}
-
-.eyebrow,
-.systemEyebrow,
-.dailyEyebrow {
-  color: #b8c8d2;
-  font: 500 12px / 1.35 'IBM Plex Mono', monospace;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.heroCopy h1 {
-  margin: 18px 0 24px;
-  font: 400 clamp(46px, 5vw, 72px) / 1.02 Rajdhani, 'Arial Narrow', sans-serif;
-  letter-spacing: -0.045em;
-  background: linear-gradient(180deg, #fff, #9dafba 40%, #fff 51%, #607686 65%, #effcff);
-  background-clip: text;
-  filter: drop-shadow(0 4px 2px #000);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.heroCopy p {
-  max-width: 535px;
-  margin: 0;
-  color: #c5d0d8;
-  font-size: 16px;
-  line-height: 1.75;
-  text-shadow: 0 2px 2px #000;
-}
-
-.statusBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 28px;
-  padding: 12px 17px;
-  border: 1px solid #678597;
-  background: linear-gradient(#172938, #07111b);
-  box-shadow: inset 0 1px 0 #dff8ff66, inset 0 -3px 4px #000, 0 6px 12px #000;
-  color: #d8faff;
-  font: 700 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.statusDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4de0a5;
-  box-shadow: 0 0 10px #4de0a5;
-}
-
-.statusWarning {
-  border-color: #b9833d;
-  background: linear-gradient(#332413, #140d05);
-  color: #ffe0a6;
-}
-
-.statusWarning .statusDot {
-  background: #ffb84d;
-  box-shadow: 0 0 10px #ff9d2e;
-}
-
-.syncAlert {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-  margin: -24px 0 42px;
-  padding: 14px 16px;
-  border: 1px solid #9b703b;
   background:
-    repeating-linear-gradient(135deg, transparent 0 20px, rgba(255, 181, 74, 0.035) 21px 22px),
-    linear-gradient(180deg, #241a0f, #0c0804);
-  box-shadow: inset 0 1px 0 rgba(255, 225, 181, 0.26), 0 10px 22px #000;
+    linear-gradient(90deg, #000000 0%, transparent 16%, transparent 82%, #000000 100%),
+    linear-gradient(180deg, #000000 0%, transparent 16%, transparent 82%, #000000 100%);
 }
+.featureArt { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+/* Outrank The Shared Mobile Auto-Height Reset Without Changing Global Chrome. */
+.page .deck .featureCard .featureArtWrap > .featureArt { height: 100%; }
+.page :is(img, svg, image) { image-rendering: auto; }
+.featureBody { display: flex; flex-direction: column; justify-content: center; align-items: stretch; min-width: 0; padding: 12px 28px 18px 34px; gap: 0; }
+.featureEyebrowRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 2px; }
+.featureEyebrow { margin-left: 0; color: var(--pa-cyan); font-size: clamp(1.125rem, 2.3vw, 1.75rem); line-height: 1.05; font-weight: 700; letter-spacing: 0.015em; }
 
-.syncAlertIcon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid #a7793d;
-  color: #ffc66d;
-}
-
-.syncAlertCopy {
+/* Dedicated Metallic Chrome Post-Session Debrief Action */
+.debriefStrip {
+  margin-top: 10px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  justify-content: center;
 }
-
-.syncAlertCopy strong {
-  color: #fff2d8;
-  font: 700 12px 'IBM Plex Mono', monospace;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.syncAlertCopy small {
-  color: #bca98d;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.syncAlert .secondaryButton:disabled { cursor: wait; opacity: 0.7; }
-
-.heroActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.section {
-  margin-top: 42px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
-}
-
-.sectionBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 66px;
-  margin: 0 0 18px;
-  padding: 14px 24px;
-  border: 1px solid #6f8798;
-  background: linear-gradient(180deg, #2d3e49, #0a121a 22%, #05090e 74%, #1d2c36);
-  box-shadow: inset 0 1px 0 #fff8, inset 0 -3px 5px #000, 0 9px 18px #000;
-}
-
-.sectionBar h2 {
-  margin: 0;
-  color: #f2f8fb;
-  font: 500 22px Rajdhani, 'Arial Narrow', sans-serif;
-  letter-spacing: 0.01em;
-}
-
-.sectionBar span {
-  color: #a9b9c4;
-  font: 500 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.missionFrame {
-  padding: 7px;
-  border: 1px solid #7898aa;
-  background: #020609;
-  box-shadow: inset 0 1px 0 #ecfbff45, 0 14px 28px #000;
-}
-
-.missionPrimary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 22px;
-  align-items: center;
-  min-height: 184px;
-  padding: 26px;
-  border: 1px solid #3d7693;
-  background:
-    linear-gradient(90deg, rgba(0, 174, 255, 0.16), transparent 38%),
-    repeating-linear-gradient(90deg, transparent 0 39px, rgba(87, 178, 224, 0.045) 40px),
-    #061019;
-}
-
-.missionTarget {
+.debriefChromeBtn {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 82px;
-  height: 82px;
-  border: 1px solid #5da2c3;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(55, 211, 255, 0.2), rgba(3, 17, 27, 0.94) 64%);
-  box-shadow: inset 0 0 22px rgba(41, 199, 255, 0.2), 0 0 22px rgba(0, 166, 255, 0.16);
-  color: #73e7ff;
-}
-
-.missionTarget::before,
-.missionTarget::after {
-  position: absolute;
-  border: 1px solid rgba(111, 222, 255, 0.34);
-  border-radius: 50%;
-  content: '';
-}
-
-.missionTarget::before { inset: 9px; }
-.missionTarget::after { inset: 18px; border-style: dashed; }
-
-.missionCopy { min-width: 0; }
-
-.missionBadge {
-  color: #59d7ff;
-  font: 700 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.missionCopy h3 {
-  margin: 7px 0 8px;
-  color: #f5fbfe;
-  font: 500 clamp(27px, 3vw, 38px) / 1 Rajdhani, 'Arial Narrow', sans-serif;
-}
-
-.missionCopy p {
-  max-width: 650px;
-  margin: 0;
-  color: #9fb2bd;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.missionSignal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 13px;
-  color: #8bdcbf;
-  font: 700 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.missionPrimary .primaryButton { min-width: 174px; }
-.missionPrimary .primaryButton:disabled { cursor: wait; filter: grayscale(0.35); opacity: 0.72; }
-
-.decisionLoop {
-  display: grid;
-  grid-template-columns: 160px repeat(3, minmax(0, 1fr));
-  border: 1px solid #294d63;
-  border-top: 0;
-  background: #03090e;
-}
-
-.loopLabel,
-.loopStep {
-  min-height: 72px;
-  border: 0;
-  border-right: 1px solid #294d63;
-  border-radius: 0;
-}
-
-.loopLabel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 18px;
-  color: #7f98a6;
-  font: 700 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.loopLabel svg { color: #43ceff; }
-
-.loopStep {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 14px;
-  background: linear-gradient(180deg, rgba(22, 67, 91, 0.23), rgba(2, 8, 13, 0.45));
-  color: #b9c9d1;
-  text-align: left;
-  cursor: pointer;
-}
-
-.loopStep:last-child { border-right: 0; }
-.loopStep:hover { background-color: rgba(23, 116, 165, 0.18); }
-.loopStep > svg { color: #4bd4ff; }
-.loopStep > svg:last-child { color: #587b8d; }
-
-.loopNumber {
-  color: #4f7182;
-  font: 700 12px 'IBM Plex Mono', monospace;
-}
-
-.loopStep > span:nth-of-type(2) {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.loopStep strong {
-  color: #eff8fc;
-  font: 600 16px Rajdhani, 'Arial Narrow', sans-serif;
-  letter-spacing: 0.03em;
-}
-
-.loopStep small {
-  color: #6f8794;
-  font: 600 12px / 1.35 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.systemGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.systemCard { padding: 7px; }
-
-.systemCardTrigger {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.systemCardTrigger:focus-visible {
-  outline: 2px solid #9bf4ff;
-  outline-offset: 4px;
-}
-
-.systemCardTrigger:hover .systemArt { filter: brightness(1.13) saturate(1.08); }
-.systemCardTrigger:hover .systemCardInner { border-color: #71ccef; box-shadow: inset 0 0 26px rgba(0, 166, 255, 0.12); }
-.systemCardTrigger:active { transform: translateY(1px); }
-
-.systemCardInner {
-  display: block;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid #385e74;
-  background: #061019;
-}
-
-.systemArt {
-  position: relative;
-  height: 340px;
-  border-bottom: 1px solid #34596e;
-  background-position: center;
-  background-size: cover;
-}
-
-.systemArt::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 34%;
-  background: linear-gradient(transparent, #061019);
-  content: '';
-}
-
-.systemCopy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 22px;
-  align-items: end;
-  min-height: 260px;
-  padding: 24px;
-}
-
-.systemEyebrow { color: #43ceff; letter-spacing: 0.12em; }
-
-.systemCopy h3 {
-  margin: 7px 0 10px;
-  color: #f2f6f8;
-  font: 500 34px / 1 Rajdhani, 'Arial Narrow', sans-serif;
-}
-
-.systemCopy p {
-  max-width: 440px;
-  margin: 0;
-  color: #9fb0bb;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.systemCopy ul {
-  display: grid;
-  gap: 7px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.systemCopy li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #b7c4cc;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.systemCopy li svg { color: #39caff; flex: 0 0 auto; }
-
-.primaryButton,
-.secondaryButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 46px;
-  padding: 0 18px;
-  border: 1px solid #d8f6ff;
-  border-radius: 0;
-  box-shadow: inset 0 1px 0 #fff, inset 0 -3px 5px #000, 0 4px 8px #000, 0 0 9px #009dff55;
-  font: 800 12px 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.primaryButton {
-  background: linear-gradient(180deg, #f5fdff, #b9d9e8 12%, #6e91a5 48%, #d7f3ff 52%, #7795a6 88%, #fff);
-  color: #07131c;
-}
-
-.secondaryButton {
-  border-color: #7d9bad;
-  background: linear-gradient(180deg, #7e9aac, #253c4d 9%, #0b1722 48%, #1f3d50 51%, #0b1721 88%, #68869a);
-  color: #fff;
-}
-
-.primaryButton:hover,
-.secondaryButton:hover {
-  filter: brightness(1.18);
-  box-shadow: inset 0 1px 0 #fff, inset 0 -3px 6px #001529, 0 4px 9px #000, 0 0 18px #00bfff;
-}
-
-.primaryButton:active,
-.secondaryButton:active,
-.statCard:active,
-.activityCard:active,
-.sessionRow:active { transform: translateY(1px); }
-
-.demoNote {
-  margin: -2px 0 14px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 214, 102, 0.32);
-  background: rgba(255, 214, 102, 0.08);
-  color: rgba(255, 226, 151, 0.92);
-  font: 600 12px / 1.4 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.statGrid,
-.activityGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-}
-
-.statCard,
-.activityCard {
-  display: block;
+  gap: 10px;
   width: 100%;
-  padding: 6px;
-  color: inherit;
-  text-align: left;
+  min-height: 54px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 17px;
+  background: linear-gradient(180deg, #555d61 0%, #0c1216 22%, #000 65%, #101820 100%);
+  color: #f5f5f7;
+  font: 800 clamp(1.0625rem, 2.2vw, 1.5rem) / 1.1 Arial, Helvetica, sans-serif;
+  text-decoration: none;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.72);
   cursor: pointer;
 }
+.debriefChromeBtn:hover { filter: brightness(1.15); }
+.debriefChromeBtn:active { transform: translateY(1px); }
+.debriefChromeBtn > svg { color: var(--pa-cyan); flex-shrink: 0; }
+.debriefIcon { width: 24px; height: 24px; flex-shrink: 0; }
 
-.statCardInner {
-  display: flex;
-  flex-direction: column;
-  min-height: 178px;
-  padding: 18px;
-  border: 1px solid #294d63;
-  background: radial-gradient(circle at 50% 100%, rgba(19, 140, 255, 0.18), transparent 64%);
+.featureTitle {
+  margin: 0; color: var(--pa-silver); font: 900 clamp(2rem, 4vw, 3.125rem) / 1.04 Arial, Helvetica, sans-serif; letter-spacing: 0.005em;
+  text-shadow: 0 1px 0 #fff8, 0 2px 0 #939496, 0 4px 3px #000; overflow-wrap: break-word;
 }
-
-.statTopline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #a8bac5;
-  font: 600 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.featureSubtitle, .featureFocus { margin: 2px 0 0; color: #e1e2e5; font-size: clamp(1rem, 1.84vw, 1.4375rem); font-weight: 700; line-height: 1.22; overflow-wrap: break-word; }
+.featureMeta { display: flex; align-items: center; gap: 11px; margin: 5px 0 0; color: #ededf0; font-size: clamp(1rem, 2.08vw, 1.625rem); line-height: 1.2; font-weight: 700; }
+.statusIcon { width: 28px; height: 28px; flex-shrink: 0; }
+.featureMeta svg, .featureStatusRow > svg { color: var(--pa-cyan); flex-shrink: 0; }
+.featureActions { display: flex; align-items: center; margin: 12px 0 0; }
+.featureCtaPrimary, .featureCtaSecondary {
+  position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; width: 100%; min-height: 64px;
+  padding: 8px 16px 10px; border: 0; border-radius: 17px; color: #f5f5f7;
+  font: 900 clamp(1.375rem, 3.2vw, 2.5rem) / 1.05 Arial, Helvetica, sans-serif; text-align: center; text-decoration: none;
+  text-shadow: 0 1px 0 #fff7, 0 2px 0 #94969a, 0 3px 3px #000;
+  box-shadow: 0 3px 5px #000;
+  cursor: pointer;
 }
+.featureCtaPrimary { min-height: 70px; background: linear-gradient(180deg, #08a6ff 0%, #0051fa 18%, #0020c8 47%, #00053d 83%, #093477 100%); }
+.featureCtaSecondary { background: linear-gradient(180deg, #555d61 0%, #0c1216 22%, #000 65%, #101820 100%); }
 
-.statTopline svg { color: #4bd4ff; }
-
-.statCard strong {
-  margin: 18px 0 5px;
-  color: #57d2ff;
-  font: 700 42px / 1 Rajdhani, 'Arial Narrow', sans-serif;
+/* Sandbox And My Leaks Share 1:1 Aligned Column Geometry And Matching Dynamic Bottom Buttons. */
+.featureCardPrimary .featureArtWrap { margin: 10px 0 10px 10px; background: #000000; }
+.featureCardSandbox .featureArtWrap { margin: 10px 0 10px 10px; background: #000000; }
+.featureCardSandbox .featureArtWrap::after {
+  background:
+    linear-gradient(90deg, #000000 0%, transparent 10%, transparent 74%, #000000 94%),
+    linear-gradient(180deg, #000000 0%, transparent 14%, transparent 82%, #000000 100%);
 }
-
-.statLabel { color: #71848f; font-size: 12px; line-height: 1.4; }
-
-.statAction {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid rgba(93, 132, 154, 0.28);
-  color: #49d1ff;
-  font: 700 12px 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+.featureCardSandbox .featureBody,
+.featureCardLeaks .featureBody {
+  padding: 12px 28px 18px 34px;
+  justify-content: center;
 }
-
-.activityCardInner {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 13px;
-  align-items: start;
-  min-height: 160px;
-  padding: 17px;
-  border: 1px solid #294d63;
-  background: linear-gradient(135deg, rgba(18, 97, 140, 0.16), transparent 68%);
+.featureCardSandbox .featureTitle,
+.featureCardLeaks .featureTitle {
+  letter-spacing: 0.015em;
+  font-size: clamp(1.75rem, 3.5vw, 2.75rem);
 }
-
-.activityIcon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid #4c7c96;
-  background: #0a1923;
-  color: #46d2ff;
+.featureCardSandbox .featureSubtitle,
+.featureCardLeaks .featureSubtitle {
+  font-size: clamp(0.95rem, 1.72vw, 1.35rem);
 }
-
-.activityContent { display: flex; flex-direction: column; min-width: 0; }
-
-.activityContent strong {
-  margin: 2px 0 10px;
-  color: #f0f6f9;
-  font: 500 20px / 1 Rajdhani, 'Arial Narrow', sans-serif;
+.featureCardSandbox .featureActions,
+.featureCardLeaks .featureActions {
+  margin: 12px 0 0;
 }
-
-.activityContent > span {
-  color: #9aaab4;
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+.featureCardLeaks .featureArtWrap {
+  margin: 10px 0 10px 10px;
+  background: #000000;
 }
-
-.activityContent small {
-  margin-top: 8px;
-  color: #4dd4ff;
-  font: 700 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.activityChevron { align-self: center; color: #4dd4ff; }
-
-.sessionRail {
-  margin-top: 15px;
-  padding: 6px;
-  border: 1px solid #718b9e;
-  background: #020609;
-  box-shadow: inset 0 1px 0 #ecfbff45, 0 14px 28px #000;
-}
-
-.sessionRailHeader {
+.leaksHeadRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid #294d63;
-  border-bottom: 0;
-  background: linear-gradient(180deg, rgba(32, 64, 82, 0.62), rgba(3, 10, 15, 0.9));
-  color: #eaf8ff;
-  font: 600 12px Rajdhani, 'Arial Narrow', sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.sessionRailHeader small {
-  color: #77909f;
-  font: 600 12px 'IBM Plex Mono', monospace;
-  letter-spacing: 0.05em;
-}
-
-.sessionList {
-  display: grid;
-  border: 1px solid #294d63;
-}
-
-.sessionRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 120px 92px auto;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  min-height: 64px;
-  padding: 10px 14px;
-  border: 0;
-  border-bottom: 1px solid rgba(70, 119, 145, 0.35);
-  border-radius: 0;
-  background: linear-gradient(90deg, rgba(13, 63, 91, 0.18), transparent 56%);
-  color: #c7d5dc;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sessionRow:last-child { border-bottom: 0; }
-.sessionRow:hover { background-color: rgba(23, 116, 165, 0.14); }
-
-.sessionMarker {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #3f7692;
-  background: #081722;
-  color: #4bd4ff;
-}
-
-.sessionIdentity {
-  display: flex;
-  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
-
-.sessionIdentity strong {
-  overflow: hidden;
-  color: #f0f7fa;
-  font: 500 17px Rajdhani, 'Arial Narrow', sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sessionIdentity small,
-.sessionDate {
-  color: #718690;
-  font: 600 12px / 1.3 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.sessionEv {
-  color: #55e5ae;
-  font: 700 12px 'IBM Plex Mono', monospace;
-  text-align: right;
-  text-transform: uppercase;
-}
-
-.negativeEv { color: #ffb15c; }
-
-.sessionRow > svg { color: #48d2ff; }
-
-.dailyFrame { padding: 7px; }
-
-.dailyInner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 22px;
+.featureStatusRow {
+  display: inline-flex;
   align-items: center;
-  min-height: 160px;
-  padding: 24px;
-  border: 1px solid #31566c;
-  background: linear-gradient(90deg, rgba(26, 122, 174, 0.14), transparent 52%), #061019;
-}
-
-.dailyState {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 18px;
-  align-items: center;
-  min-height: 160px;
-  padding: 24px;
-  border: 1px solid #31566c;
-  background:
-    linear-gradient(90deg, rgba(26, 122, 174, 0.14), transparent 52%),
-    repeating-linear-gradient(90deg, transparent 0 47px, rgba(87, 178, 224, 0.035) 48px),
-    #061019;
-}
-
-.dailyStateIcon {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid #4b91b3;
-  background: radial-gradient(circle, rgba(48, 198, 255, 0.2), transparent 68%), #07131d;
-  box-shadow: inset 0 0 14px rgba(67, 206, 255, 0.18), 0 0 16px rgba(0, 157, 255, 0.16);
-  color: #63e7ff;
-}
-
-.dailyStateIconLoading svg { animation: daily-state-spin 1.1s linear infinite; }
-
-.dailyStateCopy h3 {
-  margin: 6px 0 4px;
-  color: #f0f6f9;
-  font: 500 24px / 1.1 Rajdhani, 'Arial Narrow', sans-serif;
-}
-
-.dailyStateCopy p {
+  gap: 7px;
   margin: 0;
-  color: #93a8b4;
-  font-size: 12px;
-  line-height: 1.55;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 220, 255, 0.36);
+  background: rgba(8, 22, 36, 0.88);
+  flex-shrink: 0;
 }
+.featureStatusRow > span { display: inline-flex; align-items: center; gap: 4px; }
+.featureStatusRow strong { color: #efeff2; font-size: clamp(0.875rem, 1.35vw, 1.0625rem); line-height: 1.1; white-space: nowrap; }
+.featureStatusRow small { color: #b9c6cc; font-size: 0.875rem; line-height: 1.2; }
+.featureStatusRow .statusMessage { color: #c4d2dc; font-size: 0.875rem; line-height: 1.2; white-space: nowrap; }
+.featureStatusRow .statusIcon { width: 20px; height: 20px; }
 
-@keyframes daily-state-spin { to { transform: rotate(360deg); } }
-
-.holeCards,
-.boardCards { display: flex; gap: 6px; }
-
-.playingCard,
-.boardCard {
-  display: grid;
-  place-items: center;
-  border: 1px solid #91a8b5;
-  border-radius: 2px;
-  background: #edf3f6;
-  box-shadow: 0 3px #536873;
-  color: #07111a;
-  font: 800 16px Georgia, serif;
+/* Illustrated Actions On The Open Black Canvas. */
+.utilityBar { display: grid; grid-template-columns: 48.7% minmax(0, 1fr); margin-top: 6px; }
+.utilityCard { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 18px; min-width: 0; min-height: 132px; padding: 3px 12px 12px 58px; border: 0; border-radius: 12px; background: transparent; color: #eee; text-align: left; text-decoration: none; cursor: pointer; }
+.utilityCard + .utilityCard { padding-left: 51px; }
+.utilityCard + .utilityCard::before { content: ''; position: absolute; left: 0; top: 16%; bottom: 16%; width: 2px; background: linear-gradient(180deg, transparent, #01718e, #a4fcff, #01718e, transparent); box-shadow: 0 0 9px #03c9ff75; }
+.utilityIcon { display: grid; place-items: center; flex: 0 0 153px; width: 153px; height: 119px; }
+.utilityCard + .utilityCard .utilityIcon { flex-basis: 123px; width: 123px; }
+.utilityArt { display: block; width: 100%; height: 100%; object-fit: contain; }
+.utilityCopy { display: flex; flex-direction: column; gap: 4px; min-width: 0; transform: translateY(-4px); }
+.utilityCopy strong { color: var(--pa-silver); font: 900 clamp(1.25rem, 2.9vw, 2.25rem) / 1.12 Arial, Helvetica, sans-serif; text-shadow: 0 1px 0 #fff7, 0 2px 0 #94969a, 0 3px 3px #000; white-space: nowrap; }
+.utilityCopy > span { color: #d5d8dc; font-size: clamp(0.875rem, 2vw, 1.5rem); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+/* The approved plaque and controls use silver lettering. Text stays live,
+   selectable and available when high-contrast settings replace artwork. */
+@supports (background-clip: text) {
+  .landingTitle, .featureTitle, .utilityCopy strong, .featureCtaPrimary > span:not(.chromeOverlay), .featureCtaSecondary > span:not(.chromeOverlay), .debriefChromeBtn > span:not(.chromeOverlay) {
+    background-image: linear-gradient(180deg, #fff 0%, #f7f7f8 28%, #b4b5b8 51%, #f9f9fa 69%, #b7babf 100%);
+    background-clip: text; color: transparent; text-shadow: none;
+    -webkit-text-stroke: 0.25px #c0c1c4;
+    filter: drop-shadow(0 1px 0 #fff9) drop-shadow(0 2px 0 #62646a) drop-shadow(0 3px 2px #000);
+  }
 }
-
-.playingCard { width: 44px; height: 60px; }
-.boardCard { width: 34px; height: 46px; font-size: 12px; }
-.playingCard i,
-/* The suit sits a step under its rank, but never under the 12px floor: at
-   phone width the 14px card made 0.82em render 11.5px. */
-.boardCard i { margin-top: -8px; font-size: max(12px, 0.82em); font-style: normal; }
-.redCard { color: #cf2741; }
-
-.dailyCopy h3 {
-  margin: 6px 0 10px;
-  color: #f0f6f9;
-  font: 500 24px / 1.1 Rajdhani, 'Arial Narrow', sans-serif;
+@media (forced-colors: active) {
+  .landingTitle, .featureTitle, .utilityCopy strong, .featureCtaPrimary > span:not(.chromeOverlay), .featureCtaSecondary > span:not(.chromeOverlay), .debriefChromeBtn > span:not(.chromeOverlay) { background-image: none; color: CanvasText; filter: none; -webkit-text-stroke: 0; }
 }
-
-.dailyEyebrow { color: #43ceff; letter-spacing: 0.12em; }
-
-.dailyPrompt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 13px;
-  color: #93a8b4;
-  font: 600 12px / 1.35 'IBM Plex Mono', monospace;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+@media (min-width: 601px) {
+  .featureCardLeaks .featureArtWrap svg {
+    transform: scale(1.12);
+    transform-origin: center center;
+  }
 }
+@media (min-width: 1160px) { .landingMain { transform: translateX(3.5px); } }
+.settingsButton:hover, .featureCtaPrimary:hover, .featureCtaSecondary:hover { filter: brightness(1.17); }
+.utilityCard:hover { background: radial-gradient(ellipse, #0a2c3a75, transparent 72%); }
+.settingsButton:active, .featureCtaPrimary:active, .featureCtaSecondary:active, .utilityCard:active { transform: translateY(1px); }
 
-.dailyPrompt svg { color: #4de0a5; }
+.syncAlert { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 12px; border: 1px solid #688299; border-radius: 12px; background: #091522; }
+.syncAlertIcon { color: var(--pa-cyan); flex-shrink: 0; }
+.syncAlertCopy { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.syncAlertCopy strong { color: #f1f5fc; font-size: 1rem; }
+.syncAlertCopy small { color: #c1d0df; font-size: 0.875rem; line-height: 1.4; }
+.secondaryButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 14px; border: 1px solid #a2b8c7; border-radius: 8px; background: #102538; color: #f1f5fc; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.secondaryButton:disabled { opacity: 0.65; cursor: wait; }
+.skel { display: grid; gap: 12px; }
+.skelBlock { border: 2px solid #52636b; border-radius: 22px; background: linear-gradient(130deg, #040d18, #020507 65%); }
+.skelCard { min-height: 262px; }
+.skelCard:nth-child(2) { min-height: 185px; }
+.skelCard:nth-child(3) { min-height: 185px; }
+@media (prefers-reduced-motion: no-preference) {
+  .skelBlock { animation: pa-skel 1.4s ease-in-out infinite; }
+  .settingsButton, .featureCtaPrimary, .featureCtaSecondary, .debriefChromeBtn, .utilityCard { transition: filter 160ms ease, transform 100ms ease, background-color 160ms ease; }
+}
+@keyframes pa-skel { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
 
 @media (max-width: 900px) {
-  .tabs,
-  .main { width: min(100% - 32px, 1240px); }
-  .heroInner { min-height: 520px; }
-  .heroCopy { padding: 82px 50px; }
-  .missionPrimary { grid-template-columns: auto minmax(0, 1fr); }
-  .missionPrimary .primaryButton { grid-column: 1 / -1; width: 100%; }
-  /* The Decision Loop keeps its own label. It used to be `display: none` here,
-     which left three numbered steps with nothing naming what they are. */
-  .decisionLoop { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .loopLabel { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid #294d63; min-height: 46px; }
-  .systemCopy { grid-template-columns: 1fr; }
-  .systemCopy :is(.primaryButton, .secondaryButton) { width: 100%; }
-  .statGrid,
-  .activityGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .skelRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landingMain { width: calc(100% - 24px); }
+  .landingHeader { gap: 8px; }
+  .landingTitle { padding: 0 24px; }
+  .settingsButton { gap: 5px; padding-inline: 10px; margin-right: 0; }
+  .settingsIcon { width: 20px; height: 20px; }
+  .featureBody,
+  .featureCardSandbox .featureBody,
+  .featureCardLeaks .featureBody { padding: 12px 18px 14px 18px; }
+  .featureCardPrimary { min-height: 230px; }
+  .featureCardSandbox,
+  .featureCardLeaks { min-height: 175px; }
+  .utilityIcon, .utilityCard + .utilityCard .utilityIcon { flex-basis: 88px; width: 88px; height: 88px; }
+  .utilityCard, .utilityCard + .utilityCard { min-height: 105px; gap: 6px; padding-inline: 9px; }
+  .utilityCopy strong, .utilityCopy > span { white-space: normal; }
+  .utilityCopy { transform: none; }
 }
-
 @media (max-width: 768px) {
-  .page { background-size: 24px 24px; }
-
-  /* Was an overflow-x snap carousel with 126px cards. Now a wrapping grid:
-     every section anchor is on screen at 375 with no sideways scroll. */
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-    width: calc(100% - 20px);
-    margin: 8px auto 23px;
-    padding: 0;
-    border: 1px solid var(--pa-line);
-    background: linear-gradient(180deg, #2b3944 0, #060b10 18%, #020407 76%, #19242c 100%);
-    box-shadow: inset 0 1px 0 #fff8, inset 0 -3px 5px #000, 0 8px 20px #000;
-  }
-
-  .tabs :is(a, button) {
-    min-height: 48px;
-    padding: 6px 8px;
-    border-right: 1px solid #293c49;
-    border-bottom: 1px solid #293c49;
-    font-size: 13px;
-    line-height: 1.2;
-  }
-
-  .tabs .activeTab { box-shadow: inset 0 2px 0 #d8fbff, inset 0 -3px 0 #078ed6, 0 0 14px #008cff55; }
-
-  .main { width: calc(100% - 20px); }
-  .frame { padding: 5px; }
-  .hero { margin-bottom: 36px; }
-
-  /* Keep the complete command stack above the fixed mobile navigation on the
-     initial viewport. The art remains the thesis, but uses a phone-proportioned
-     cinematic crop rather than pushing the primary action below the fold. */
-  .heroInner { min-height: 430px; background: #03070a; }
-
-  .heroInner::before {
-    inset: 0 0 auto;
-    height: 150px;
-    border-bottom: 1px solid #3f7896;
-    background:
-      linear-gradient(180deg, transparent 58%, #03070a 100%),
-      url('/images/personal-assistant-v2/jarvis-hero.webp') 69% center / cover no-repeat;
-  }
-
-  .heroCopy { width: 100%; padding: 164px 18px 14px; }
-  .heroCopy h1 { margin: 8px 0 10px; font-size: clamp(28px, 8.5vw, 36px); line-height: 1; }
-  .heroCopy p { font-size: 14px; line-height: 1.5; }
-  .statusBadge { width: 100%; justify-content: center; margin-top: 10px; padding: 10px 8px; }
-  .heroActions { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; }
-  .heroActions :is(.primaryButton, .secondaryButton) {
-    width: 100%;
-    min-width: 0;
-    padding-inline: 10px;
-    white-space: normal;
-  }
-
-  .syncAlert {
-    grid-template-columns: auto minmax(0, 1fr);
-    margin: -18px 0 30px;
-    padding: 12px;
-  }
-  .syncAlert .secondaryButton { grid-column: 1 / -1; width: 100%; }
-
-  .section { margin-top: 30px; }
-  .sectionBar { min-height: 58px; margin-bottom: 13px; padding: 12px 15px; gap: 12px; }
-  .sectionBar h2 { font-size: 19px; }
-  .sectionBar span { max-width: 44%; line-height: 1.35; text-align: right; }
-
-  .missionFrame { padding: 4px; }
-  .missionPrimary {
-    grid-template-columns: 1fr;
-    gap: 14px;
-    min-height: 0;
-    padding: 18px;
-    background:
-      linear-gradient(180deg, rgba(0, 174, 255, 0.14), transparent 48%),
-      repeating-linear-gradient(90deg, transparent 0 31px, rgba(87, 178, 224, 0.04) 32px),
-      #061019;
-  }
-  .missionTarget { width: 58px; height: 58px; }
-  .missionTarget::before { inset: 7px; }
-  .missionTarget::after { inset: 14px; }
-  .missionCopy h3 { margin-top: 6px; font-size: 26px; }
-  .missionPrimary .primaryButton { grid-column: auto; min-width: 0; }
-  .decisionLoop { grid-template-columns: 1fr; border-top: 0; }
-  .page .loopLabel { grid-column: auto; min-height: 46px; border-bottom: 1px solid #294d63; }
-  .page .loopStep { min-height: 62px; border-right: 0; border-bottom: 1px solid #294d63; }
-  .loopStep:last-child { border-bottom: 0; }
-  .loopStep strong { font-size: 15px; }
-
-  .systemGrid { grid-template-columns: 1fr; gap: 14px; }
-  .systemCard { padding: 5px; }
-  .systemArt { height: 248px; }
-  .systemCopy { min-height: 0; padding: 18px; }
-  .systemCopy h3 { font-size: 28px; }
-
-  .statGrid,
-  .activityGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .statCard,
-  .activityCard { padding: 4px; }
-  .statCardInner { min-height: 168px; padding: 12px; }
-  .statTopline { align-items: flex-start; line-height: 1.3; }
-  .statTopline svg { width: 15px; height: 15px; flex: 0 0 auto; }
-  .statCard strong { margin: 12px 0 4px; font-size: 34px; }
-
-  .activityCardInner { display: flex; flex-direction: column; min-height: 176px; padding: 12px; }
-  .activityIcon { width: 38px; height: 38px; }
-  .activityContent strong { margin: 0 0 7px; font-size: 18px; }
-  .activityChevron { position: absolute; right: 10px; bottom: 10px; }
-
-  .sessionRail { padding: 4px; }
-  .sessionRailHeader { padding-inline: 10px; }
-  /* Two rows per session card so the date stays on screen. It used to be
-     `display: none`, hiding the one field that says which session this is. */
-  .sessionRow {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 9px;
-    min-height: 68px;
-    padding: 9px;
-  }
-  .sessionMarker { width: 34px; height: 34px; grid-row: 1 / span 2; }
-  .sessionIdentity strong { font-size: 15px; }
-  .sessionDate { grid-column: 2; grid-row: 2; text-align: left; }
-  .sessionEv { grid-column: 3; grid-row: 2; text-align: right; }
-  .sessionRow > svg { grid-column: 3; grid-row: 1; justify-self: end; }
-
-  .dailyInner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-height: 0; padding: 16px; }
-  .dailyState { grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-height: 0; padding: 16px; }
-  .dailyStateIcon { width: 42px; height: 42px; }
-  .dailyStateCopy h3 { font-size: 18px; }
-  .dailyState .secondaryButton { grid-column: 1 / -1; width: 100%; }
-  .playingCard { width: 38px; height: 52px; font-size: 14px; }
-  .dailyCopy h3 { font-size: 18px; }
-  .dailyInner .primaryButton { grid-column: 1 / -1; width: 100%; }
+  .landingMain { width: calc(100% - 20px); padding-top: 10px; }
+  .landingHeader { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .landingTitleBlock { grid-column: 1; justify-self: start; max-width: 100%; height: 48px; }
+  .titleLight { left: 0; width: 80%; }
+  .page .landingTitle { white-space: nowrap; text-align: center; padding: 0 24px; font-size: clamp(1.1875rem, 3.8vw, 1.65rem) !important; }
+  .settingsButton { font-size: 0.875rem; width: auto; min-height: 44px; padding: 6px 14px; }
+  .featureCard,
+  .featureCardLeaks { grid-template-columns: 41% minmax(0, 1fr); border-radius: 18px; }
+  .featureCardPrimary { min-height: 226px; }
+  .featureCardSandbox,
+  .featureCardLeaks { min-height: 172px; }
+  .page .featureTitle { font-size: clamp(1.45rem, 4vw, 1.9rem) !important; }
+  .page .featureCardSandbox .featureTitle,
+  .page .featureCardLeaks .featureTitle { font-size: clamp(1.4rem, 3.8vw, 1.85rem) !important; }
+  .featureEyebrow { font-size: 1rem; }
+  .featureSubtitle, .featureFocus, .featureMeta { font-size: 0.9375rem; }
+  .page .featureCtaPrimary, .page .featureCtaSecondary { min-height: 52px; font-size: 1.375rem; border-radius: 14px; }
+  .leaksHeadRow { flex-wrap: wrap; gap: 6px; }
+  .featureStatusRow { padding: 4px 9px; gap: 5px; }
+  .featureStatusRow strong, .featureStatusRow .statusMessage { font-size: 0.8125rem; }
+  .featureStatusRow .statusIcon { width: 17px; height: 17px; }
+  .utilityIcon, .utilityCard + .utilityCard .utilityIcon { flex-basis: 75px; width: 75px; height: 75px; }
+  .utilityCard { min-height: 98px; }
 }
-
 @media (max-width: 600px) {
-  .heroInner { min-height: 420px; }
-  .heroInner::before { height: 142px; }
-  .heroCopy { padding-top: 156px; }
-  .heroCopy h1 { font-size: 28px; }
-  .skelRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Five anchors, three then two, all on a 375px screen. */
-  .tabs { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page *,
-  .page *::before,
-  .page *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
+  .landingHeader { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .landingTitleBlock { justify-self: center; width: min(100%, 340px); height: 48px; }
+  .titleLight { top: 6px; width: 100%; }
+  .page .landingTitle { font-size: 1.45rem !important; padding: 0 28px; }
+  .settingsButton { justify-self: end; min-height: 44px; font-size: 0.875rem; }
+  .hero { margin-bottom: 10px; }
+  .deck { gap: 12px; }
+  .featureCard { grid-template-columns: minmax(0, 1fr); }
+  .featureCardLeaks { grid-template-columns: minmax(0, 1fr); }
+  .featureArtWrap { margin: 10px 10px 0; aspect-ratio: 16 / 9; background: #000000; }
+  .featureCardPrimary .featureArtWrap { aspect-ratio: 16 / 9; margin: 10px 10px 0; background: #000000; }
+  .featureCardSandbox .featureArtWrap { aspect-ratio: 2.4 / 1; margin: 10px 10px 0; background: #000000; }
+  .featureCardLeaks .featureArtWrap { aspect-ratio: 16 / 9; margin: 10px 10px 0; background: #000000; }
+  .featureCardLeaks .featureArtWrap svg { transform: none; }
+  .featureBody,
+  .featureCardSandbox .featureBody,
+  .featureCardLeaks .featureBody { padding: 12px 16px 16px; gap: 5px; }
+  .featureEyebrow { margin-left: 0; font-size: 1.0625rem; }
+  .page .featureTitle { font-size: clamp(1.65rem, 7.2vw, 2.35rem) !important; }
+  .page .featureCardSandbox .featureTitle,
+  .page .featureCardLeaks .featureTitle { font-size: clamp(1.55rem, 6.6vw, 2.15rem) !important; }
+  .featureSubtitle, .featureFocus, .featureMeta { font-size: 0.9375rem; line-height: 1.3; }
+  .featureMeta svg { width: 22px; height: 22px; }
+  .featureActions,
+  .featureCardSandbox .featureActions,
+  .featureCardLeaks .featureActions { margin: 8px 0 0; }
+  .page .featureCtaPrimary, .page .featureCtaSecondary { min-height: 54px; font-size: 1.5rem; }
+  .debriefChromeBtn { min-height: 50px; font-size: 1.0625rem; }
+  .utilityBar { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+  .utilityCard, .utilityCard + .utilityCard { justify-content: flex-start; gap: 14px; min-height: 96px; padding: 4px 15px; }
+  .utilityIcon, .utilityCard + .utilityCard .utilityIcon { flex-basis: 84px; width: 84px; height: 84px; }
+  .utilityCopy strong { font-size: clamp(1.25rem, 5.7vw, 1.625rem); }
+  .utilityCopy > span { font-size: 1rem; }
+  .utilityCard + .utilityCard::before { top: 0; bottom: auto; left: 10%; right: 10%; width: auto; height: 1px; background: linear-gradient(90deg, transparent, #11c7e8, transparent); }
+  .syncAlert { flex-wrap: wrap; padding: 12px; }
+  .syncAlert .secondaryButton { margin-left: auto; }
+  .skelCard { min-height: 360px; }
+  .skelCard:nth-child(2) { min-height: 290px; }
+  .skelCard:nth-child(3) { min-height: 290px; }
 }

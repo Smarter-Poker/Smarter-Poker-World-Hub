@@ -10,11 +10,11 @@ const HIGH_CONCEPTS = [
     detail: 'At high stakes, GTO is your shield. You must know optimal frequencies before deviating. Every exploit you make exposes you to counter-exploitation.',
     principle: 'Play near-GTO vs unknowns and strong regs. Deviate only when you have high-confidence reads.',
     warning: 'Regs at this level track your stats meticulously. Unbalanced lines get punished within 1000 hands.' },
-  { title: 'Thin Value & Thin Bluffs', icon: '✕', color: '#f59e0b',
+  { title: 'Thin Value & Thin Bluffs', icon: '✕', color: '#86daff',
     detail: 'The edge at high stakes comes from razor-thin margins. Value betting 2nd pair on the river and bluffing with marginal blockers.',
     principle: 'Every missed thin value bet or thin bluff costs you fractions of a big blind - over thousands of hands, this is your entire win rate.',
     warning: 'Don\'t go thin just for the sake of it. Your reads and range analysis must be sharp.' },
-  { title: 'Metagame Warfare', icon: '●', color: '#8b5cf6',
+  { title: 'Metagame Warfare', icon: '●', color: '#86daff',
     detail: 'High stakes is a repeated game. Your opponents adjust to you, and you must adjust to their adjustments. It\'s an infinite loop.',
     principle: 'Track how specific opponents adjust to your recent lines. If you bluffed the river last time and got caught, they\'ll call wider next time.',
     warning: 'Don\'t be predictable in your adjustments. Mix the timing and direction of your exploits.' },
@@ -34,7 +34,7 @@ export default function HighStakesGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         High Stakes Strategy (NL500+)
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Elite Concepts For The Toughest Games On The Planet.</p>
@@ -51,7 +51,7 @@ export default function HighStakesGuide() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: c.color, marginBottom: 8 }}>{c.icon} {c.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{c.detail}</p>
         <div style={{ background: `${c.color}08`, borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: `3px solid ${c.color}` }}>

@@ -6,8 +6,13 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
-import { memo,  useState, useEffect, useCallback, useRef } from 'react';
-import { Camera, Loader2 } from 'lucide-react';
+import BankrollHeaderAdd from './BankrollHeaderAdd';
+import vault from './toke/DealerVault.module.css';
+import form from './toke/TokeForm.module.css';
+import TokeFormHeader from './toke/TokeFormHeader';
+import view from './toke/TokeWorkspace.module.css';
+import { memo, useState, useEffect, useCallback, useRef } from 'react';
+import { Camera, FileText, Loader2, Upload, Trash2, FolderLock, ChevronDown, BadgeCheck, Files, Briefcase, Receipt } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadBankrollFile, removeBankrollObject } from '../../lib/bankroll/receiptStorage';
 import { readText, releaseOcr, OcrUnavailableError } from '../../lib/docscan/ocr.mjs';
@@ -15,6 +20,8 @@ import { readPdf, isPdf, PdfUnreadableError } from '../../lib/docscan/pdfText.mj
 import { downscaleForOcr } from '../../lib/docscan/imageSource';
 import { reportReaderFailure, READER_SECTIONS } from '../../lib/bankroll/reportReaderFailure';
 import { getFreshAccessToken } from '../../lib/authUtils';
+import { licenseExpiry, venue1099Alerts, vaultCanPreview, vaultFileType, VAULT_MAX_BYTES } from '../../lib/bankroll/dealerTax.mjs';
+import { requestErrorMessage } from '../../lib/bankroll/apiGuard.mjs';
 import toast from '../../stores/toastStore';
 import LiveCameraScanner from './LiveCameraScanner';
 import DocumentCropper from './DocumentCropper';
@@ -22,10 +29,10 @@ import DocumentCropper from './DocumentCropper';
 // ── Constants ────────────────────────────────────────────────────
 
 const TABS = [
-    { id: 'gaming_license', label: 'Gaming Licenses', icon: '' },
-    { id: 'tax', label: 'Tax Documents', icon: '' },
-    { id: 'employment', label: 'Employment', icon: '' },
-    { id: 'paystub', label: 'Pay Stubs', icon: '' },
+    { id: 'gaming_license', label: 'Gaming Licenses', Icon: BadgeCheck },
+    { id: 'tax', label: 'Tax Documents', Icon: Files },
+    { id: 'employment', label: 'Employment', Icon: Briefcase },
+    { id: 'paystub', label: 'Pay Stubs', Icon: Receipt },
 ];
 
 const TAX_SUB_TYPES = [
@@ -50,29 +57,30 @@ const US_STATES_GAMING = [
 const YEARS = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
 
 const METAL = {
-    base: '#1C1E21',
-    mid: '#242526',
-    elevated: '#3A3B3C',
-    darkest: '#18191A',
+    base: '#0d1b2b',
+    mid: '#112338',
+    elevated: '#30485f',
+    darkest: '#07111e',
     highlight: 'rgba(255,255,255,0.12)',
-    primary: '#4A90D9',
+    primary: '#8acbff',
     primaryDim: 'rgba(74,144,217,0.15)',
-    danger: '#F02849',
-    success: '#36bb6a',
-    warn: '#f59e0b',
-    textPrimary: '#E4E6EB',
-    textSecondary: '#B0B3B8',
+    danger: '#e7effa',
+    success: '#8cdeee',
+    warn: '#85d8fb',
+    textPrimary: '#eff5fc',
+    textSecondary: '#bfcee0',
 };
 
 // ── License expiry badge ─────────────────────────────────────────
+const EXPIRY_COLORS = {
+    none: { color: METAL.textSecondary },
+    expired: { color: METAL.danger },
+    soon: { color: METAL.warn },
+    active: { color: METAL.success },
+};
 function expiryBadge(expiry_date) {
-    if (!expiry_date) return { label: 'No Expiry', color: METAL.textSecondary, dot: '#888' };
-    const now = new Date();
-    const exp = new Date(expiry_date + 'T12:00:00');
-    const diffDays = Math.floor((exp - now) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) return { label: 'Expired', color: METAL.danger, dot: METAL.danger };
-    if (diffDays <= 30) return { label: `Expires in ${diffDays}d`, color: METAL.warn, dot: METAL.warn };
-    return { label: 'Active', color: METAL.success, dot: METAL.success };
+    const expiry = licenseExpiry(expiry_date);
+    return { label: expiry.label, ...EXPIRY_COLORS[expiry.state] };
 }
 
 // ── Main Component ───────────────────────────────────────────────
@@ -81,11 +89,14 @@ function DealerVault({ userId, completedGigs = [] }) {
     const [activeTab, setActiveTab] = useState('gaming_license');
     const [docs, setDocs] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [readError, setReadError] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [expanded, setExpanded] = useState(true);
     const fileInputRef = useRef(null);
+    const uploading = useRef(false);
 
     // Upload form state
     const [uploadForm, setUploadForm] = useState({
@@ -116,6 +127,7 @@ function DealerVault({ userId, completedGigs = [] }) {
     const loadDocs = useCallback(async () => {
         if (!userId) return;
         setIsLoading(true);
+        setReadError(false);
         try {
             const { data, error } = await supabase
                 .from('dealer_documents')
@@ -125,6 +137,7 @@ function DealerVault({ userId, completedGigs = [] }) {
             if (error) throw error;
             setDocs(data || []);
         } catch (err) {
+            setReadError(true);
             console.warn('DealerVault load error:', err);
             toast.error('Failed to load documents');
         } finally {
@@ -154,40 +167,36 @@ function DealerVault({ userId, completedGigs = [] }) {
         : filteredDocs;
 
     // ── 1099 Threshold Checker ──────────────────────────────────
-    const thresholdAlerts = (() => {
-        const currentYear = new Date().getFullYear();
-        const venueMap = {};
-        for (const gig of completedGigs) {
-            if (!gig.start_date) continue;
-            const year = parseInt(gig.start_date.slice(0, 4), 10);
-            if (year !== currentYear) continue;
-            const venue = gig.venue_name || 'Unknown Venue';
-            // Use pre-computed totalTokes (attached by fetchGigs) — fallback to days traversal for safety
-            const total = gig.totalTokes !== undefined
-                ? gig.totalTokes
-                : (gig.days || []).reduce((sum, day) =>
-                    sum + (day.downs || []).reduce((s, d) => s + (d.toke_amount || 0), 0), 0);
-            venueMap[venue] = (venueMap[venue] || 0) + total;
-        }
-        return Object.entries(venueMap || {})
-            .filter(([, total]) => total >= 600)
-            .map(([venue, total]) => ({ venue, total }));
-    })();
+    // The threshold is the one for this calendar year ($2,000 from 2026).
+    const thresholdAlerts = venue1099Alerts(completedGigs, new Date().getFullYear());
 
     // ── File handling ────────────────────────────────────────────
     const handleFileSelect = useCallback((file) => {
         if (!file) return;
-        const allowed = ['image/jpeg', 'image/png', 'image/heic', 'image/webp', 'application/pdf'];
-        if (!allowed.includes(file.type)) {
+        const type = vaultFileType(file);
+        if (!type) {
             toast.error('Only JPG, PNG, HEIC, WEBP, or PDF allowed');
             return;
         }
-        if (file.size > 20 * 1024 * 1024) {
+        if (file.size > VAULT_MAX_BYTES) {
             toast.error('File too large - max 20MB');
             return;
         }
+        // A picker that left `type` empty gets the type its name says, so the
+        // upload is stored and served as what it is.
+        if (file.type !== type) file = new File([file], file.name, { type });
 
+        setExpanded(true);
         if (file.type.startsWith('image/')) {
+            if (!vaultCanPreview(file.type)) {
+                // HEIC: most browsers cannot draw it, so it cannot be cropped
+                // or read on the device. It is stored as it is and its details
+                // are typed in, instead of stranding the dealer on a blank
+                // crop screen with nothing saved.
+                setPendingFile(file);
+                setShowUploadForm(true);
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (ev) => {
                 setRawImage(ev.target.result);
@@ -293,7 +302,13 @@ function DealerVault({ userId, completedGigs = [] }) {
                 body: JSON.stringify({ text: read.text, ocrConfidence: read.confidence })
             });
 
-            if (!res.ok) throw new Error('OCR failed');
+            // A refusal is not an unreadable document: say which it was. The
+            // document still saves either way; only the auto-fill is skipped.
+            if (!res.ok) {
+                const refusal = new Error('OCR failed');
+                refusal.status = res.status;
+                throw refusal;
+            }
 
             const { data } = await res.json();
 
@@ -324,7 +339,10 @@ function DealerVault({ userId, completedGigs = [] }) {
             if (err instanceof OcrUnavailableError || err instanceof PdfUnreadableError) {
                 reportReaderFailure(err, READER_SECTIONS.DEALER_VAULT, userId);
             }
-            toast.error('Could not auto-extract data. Please enter manually.');
+            const refused = err && [401, 403, 429, 503].includes(err.status);
+            toast.error(refused
+                ? requestErrorMessage(err.status, '').replace(/\.?$/, '.') + ' Enter the details manually for now.'
+                : 'Could not auto-extract data. Please enter manually.');
         } finally {
             setOcrProgress(null);
             setIsAnalyzing(false);
@@ -332,11 +350,13 @@ function DealerVault({ userId, completedGigs = [] }) {
     };
 
     const handleUpload = async () => {
-        if (!pendingFile || !userId) return;
+        if (!pendingFile || uploading.current) return;
+        if (!userId) { toast.error('Sign In To Upload A Document'); return; }
         if (activeTab === 'gaming_license' && !uploadForm.state) {
             toast.error('Please select a state');
             return;
         }
+        uploading.current = true;
         setIsUploading(true);
         try {
             // The upload goes through the one module that knows the bucket.
@@ -362,8 +382,20 @@ function DealerVault({ userId, completedGigs = [] }) {
             };
 
             const { error: dbError } = await supabase.from('dealer_documents').insert(insertPayload);
-            if (dbError) throw dbError;
+            if (dbError) {
+                // The file is already stored. Without a record nothing lists
+                // it and nothing can delete it, so it is taken back out.
+                // "Nothing Was Stored" is said only when that removal worked.
+                const removed = await removeBankrollObject(supabase, fileUrl);
+                throw new Error(removed
+                    ? 'The Document Could Not Be Saved. Nothing Was Stored, Please Try Again.'
+                    : 'The Document Could Not Be Saved. Please Try Again.');
+            }
 
+            // Show the tab and year the document was filed under: a 2024 W-2
+            // uploaded while 2026 was selected used to vanish after
+            // "Document uploaded!".
+            if (insertPayload.tax_year) setSelectedYear(insertPayload.tax_year);
             toast.success('Document uploaded!');
             setPendingFile(null);
             setShowUploadForm(false);
@@ -377,39 +409,52 @@ function DealerVault({ userId, completedGigs = [] }) {
         } catch (err) {
             toast.error(err.message || 'Upload failed');
         } finally {
+            uploading.current = false;
             setIsUploading(false);
         }
     };
 
     const handleDelete = async (doc) => {
+        if (deletingId) return;
         if (!confirm(`Delete "${doc.label || doc.file_name}"?`)) return;
+        setDeletingId(doc.id);
         try {
-            // Old objects live in `images`, new ones in the bankroll bucket;
-            // the remover reads the bucket from the URL.
-            await removeBankrollObject(supabase, doc.file_url);
-            const { error: err_dealer_documents_akm0s } = await supabase.from('dealer_documents').delete().eq('id', doc.id);
-            if (err_dealer_documents_akm0s) console.warn('[Supabase] Silent mutation failed in dealer_documents:', err_dealer_documents_akm0s.message);
-            toast.success('Document deleted');
+            const { data, error } = await supabase.from('dealer_documents')
+                .delete().eq('id', doc.id).eq('user_id', userId).select('id').maybeSingle();
+            if (error || !data) throw new Error('The document could not be deleted');
+            const removed = await removeBankrollObject(supabase, doc.file_url);
+            if (removed) toast.success('Document Deleted');
+            else toast.error('Record Deleted. The Stored File Could Not Be Removed.');
             await loadDocs();
             window.dispatchEvent(new CustomEvent('bankroll-updated'));
         } catch (err) {
             toast.error('Failed to delete document');
+        } finally {
+            setDeletingId(null);
         }
+    };
+
+    const closeUpload = () => {
+        setPendingFile(null);
+        setShowUploadForm(false);
     };
 
     // ── Render ───────────────────────────────────────────────────
     return (
-        <div style={s.card}>
+        <section className={'sd-panel ' + view.panel + ' ' + vault.library} aria-labelledby="dealer-library-title">
+            {userId && !showUploadForm && !isUploading && <BankrollHeaderAdd label="Upload Document" onClick={() => fileInputRef.current?.click()} />}
+            <input ref={fileInputRef} type="file" accept="image/*,application/pdf" hidden onChange={e => { handleFileSelect(e.target.files?.[0]); e.target.value = ''; }} />
+
             {/* Header */}
-            <button style={s.header} onClick={() => setExpanded(v => !v)}>
-                <div style={s.headerLeft}>
-                    <span style={s.headerIcon}></span>
+            <button type="button" className={view.disclosure} aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+                <div className={vault.headerLeft}><span className={form.seal}><FolderLock size={21} aria-hidden="true" /></span>
+
                     <div>
-                        <div style={s.headerTitle}>Dealer Vault</div>
-                        <div style={s.headerSub}>{docs.length} document{docs.length !== 1 ? 's' : ''} Stored</div>
+                        <span className="sd-section-title" id="dealer-library-title">Documents</span>
+                        {userId && !isLoading && !readError && <div style={s.headerSub}>{`${docs.length} ${docs.length === 1 ? 'Document' : 'Documents'} Stored`}</div>}
                     </div>
                 </div>
-                <span style={{ ...s.chevron, transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>▾</span>
+                <ChevronDown size={20} className={vault.expandIcon} aria-hidden="true" />
             </button>
 
             {!expanded ? null : (
@@ -417,34 +462,34 @@ function DealerVault({ userId, completedGigs = [] }) {
                     {/* 1099 Threshold Alerts */}
                     {thresholdAlerts.length > 0 && (
                         <div style={s.alertBox}>
-                            {thresholdAlerts.map(({ venue, total }) => (
+                            {thresholdAlerts.map(({ venue, total, threshold }) => (
                                 <div key={venue} style={s.alertRow}>
-                                    You've Earned <strong style={{ color: METAL.warn }}>${total.toFixed(0)}</strong> At <strong>{venue}</strong> This Year - You May Receive A 1099-NEC
+                                    You've Earned <strong style={{ color: METAL.warn }}>${total.toLocaleString('en-US', { maximumFractionDigits: 0 })}</strong> At <strong>{venue}</strong> This Year - At ${threshold.toLocaleString('en-US')} Or More You May Receive A 1099-NEC
                                 </div>
                             ))}
                         </div>
                     )}
 
                     {/* Tab Bar */}
-                    <div style={s.tabBar}>
+                    <div className={"sd-tabs " + vault.categories} aria-label="Document Categories" role="group">
                         {TABS.map(tab => (
                             <button
-                                key={tab.id}
-                                style={{ ...s.tab, ...(activeTab === tab.id ? s.tabActive : {}) }}
+                                key={tab.id} aria-pressed={activeTab === tab.id}
+                                className="sd-button"
                                 onClick={() => setActiveTab(tab.id)}
                             >
-                                {tab.icon} {tab.label}
+                                <tab.Icon size={18} aria-hidden="true" />{tab.label}
                             </button>
                         ))}
                     </div>
 
                     {/* Year Filter (tax + paystub only) */}
                     {['tax', 'paystub'].includes(activeTab) && (
-                        <div style={s.yearRow}>
+                        <div className={vault.years} role="group" aria-label="Document Year">
                             {YEARS.map(y => (
                                 <button
-                                    key={y}
-                                    style={{ ...s.yearBtn, ...(selectedYear === y ? s.yearBtnActive : {}) }}
+                                    key={y} aria-pressed={selectedYear === y}
+                                    className="sd-button"
                                     onClick={() => setSelectedYear(y)}
                                 >{y}</button>
                             ))}
@@ -460,230 +505,209 @@ function DealerVault({ userId, completedGigs = [] }) {
                     )}
 
                     {/* Camera Button & Drop Zone */}
-                    {!showUploadForm && !showLiveCamera && (
-                        <div>
-                            {/* Camera Scan Button */}
-                            <div
-                                style={{
-                                    display: 'flex', flexDirection: 'column', alignItems: 'center',
-                                    padding: '24px 0', cursor: 'pointer', background: METAL.mid,
-                                    borderRadius: 12, border: `1px solid ${METAL.highlight}`, marginBottom: 16
-                                }}
-                                onClick={() => setShowLiveCamera(true)}
-                            >
-                                <div style={{
-                                    width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    background: 'rgba(74,144,217,0.1)', border: `2px dashed ${METAL.primary}`,
-                                    borderRadius: '50%', color: METAL.primary, marginBottom: 12
-                                }}>
-                                    <Camera size={32} />
-                                </div>
-                                <div style={{ color: '#fff', fontSize: 16, fontWeight: 'bold', fontFamily: "'Rajdhani', sans-serif", letterSpacing: '0.05em' }}>TAP TO SCAN DOCUMENT</div>
-                                <div style={{ color: METAL.textSecondary, fontSize: 13, marginTop: 4 }}>Auto-Detects And Extracts Data</div>
-                            </div>
-
-                            <div style={{ textAlign: 'center', color: METAL.textSecondary, margin: '8px 0', fontSize: 14 }}>Or Choose A File From Device</div>
-
-                            <div
-                                style={{ ...s.dropZone, ...(isDragging ? s.dropZoneActive : {}) }}
-                                onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-                                onDragLeave={() => setIsDragging(false)}
-                                onDrop={handleDrop}
-                                onClick={() => fileInputRef.current?.click()}
-                            >
-                                <div style={s.dropIcon}></div>
-                                <div style={s.dropText}>Drop A Document Here Or Tap To Upload</div>
-                                <div style={s.dropSub}>JPG · PNG · PDF · HEIC</div>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/*,application/pdf"
-                                    style={{ display: 'none' }}
-                                    onChange={e => handleFileSelect(e.target.files?.[0])}
-                                />
-                            </div>
+                    {userId && !showUploadForm && !showLiveCamera && (
+                        <div className={vault.intake}>
+                            <button type="button" className="sd-button" onClick={() => setShowLiveCamera(true)}><Camera size={23} aria-hidden="true" />Scan Document</button>
+                            <button type="button" className="sd-button" data-dragging={isDragging} onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+                                onDragLeave={() => setIsDragging(false)} onDrop={handleDrop} onClick={() => fileInputRef.current?.click()}>
+                                <Upload size={23} aria-hidden="true" />Upload Document
+                            </button>
                         </div>
                     )}
 
                     {/* Upload Form */}
                     {showUploadForm && (
-                        <div style={s.uploadForm}>
-                            {isAnalyzing && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, background: 'rgba(74,144,217,0.1)', border: `1px solid ${METAL.primary}`, borderRadius: 8, marginBottom: 16, color: METAL.primary }}>
-                                    <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
-                                    <span style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 600, fontSize: 14 }}>
-                                        {ocrProgress === null
-                                            ? 'Reading This Document On Your Device...'
-                                            : `Reading This Document On Your Device... ${ocrProgress}%`}
-                                    </span>
-                                </div>
-                            )}
-                            <div style={s.uploadFormTitle}>📄 {pendingFile?.name}</div>
-
-                            <input
-                                style={s.input}
-                                placeholder="Label (e.g. Nevada Gaming License 2025)"
-                                value={uploadForm.label}
-                                onChange={e => setUploadForm(f => ({ ...f, label: e.target.value }))}
-                            />
-
-                            {activeTab === 'gaming_license' && (
-                                <>
-                                    <div style={s.row2}>
-                                        <select
-                                            style={s.select}
-                                            value={uploadForm.state}
-                                            onChange={e => setUploadForm(f => ({ ...f, state: e.target.value }))}
-                                        >
-                                            {US_STATES_GAMING.map(st => (
-                                                <option key={st} value={st}>{st}</option>
-                                            ))}
-                                        </select>
-                                        <input
-                                            style={s.input}
-                                            placeholder="License #"
-                                            value={uploadForm.license_number}
-                                            onChange={e => setUploadForm(f => ({ ...f, license_number: e.target.value }))}
-                                        />
+                        <form className={vault.form} aria-labelledby="vault-intake-title" onSubmit={event => { event.preventDefault(); void handleUpload(); }}>
+                            <TokeFormHeader icon={FileText} id="vault-intake-title" title="Document Details" detail={pendingFile?.name} onClose={closeUpload} closeLabel="Close Document Details" disabled={isUploading} />
+                            <div className={form.fields}>
+                                {isAnalyzing && (
+                                    <div className={vault.reading} role="status">
+                                        <Loader2 size={18} aria-hidden="true" />
+                                        <span>
+                                            {ocrProgress === null
+                                                ? 'Reading This Document On Your Device...'
+                                                : `Reading This Document On Your Device... ${ocrProgress}%`}
+                                        </span>
                                     </div>
-                                    <div style={s.row2}>
-                                        <div>
-                                            <div style={s.fieldLabel}>Issue Date</div>
-                                            <input
-                                                type="date"
-                                                style={s.input}
-                                                value={uploadForm.issued_date}
-                                                onChange={e => setUploadForm(f => ({ ...f, issued_date: e.target.value }))}
-                                            />
-                                        </div>
-                                        <div>
-                                            <div style={s.fieldLabel}>Expiry Date</div>
-                                            <input
-                                                type="date"
-                                                style={s.input}
-                                                value={uploadForm.expiry_date}
-                                                onChange={e => setUploadForm(f => ({ ...f, expiry_date: e.target.value }))}
-                                            />
-                                        </div>
-                                    </div>
-                                </>
-                            )}
+                                )}
 
-                            {activeTab === 'tax' && (
-                                <>
-                                    <div style={s.row2}>
+                                <label>Document Label
+                                    <input
+                                        placeholder="Label (e.g. Nevada Gaming License 2025)"
+                                        aria-label="Document Label"
+                                        value={uploadForm.label}
+                                        onChange={e => setUploadForm(f => ({ ...f, label: e.target.value }))}
+                                    />
+                                </label>
+
+                                {activeTab === 'gaming_license' && (
+                                    <>
+                                        <div className={vault.pair}>
+                                            <label>Issuing State
+                                                <select
+                                                    aria-label="Issuing State"
+                                                    value={uploadForm.state}
+                                                    onChange={e => setUploadForm(f => ({ ...f, state: e.target.value }))}
+                                                >
+                                                    {US_STATES_GAMING.map(st => (
+                                                        <option key={st} value={st}>{st}</option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                            <label>License Number
+                                                <input
+                                                    placeholder="License #"
+                                                    aria-label="License Number"
+                                                    value={uploadForm.license_number}
+                                                    onChange={e => setUploadForm(f => ({ ...f, license_number: e.target.value }))}
+                                                />
+                                            </label>
+                                        </div>
+                                        <div className={vault.pair}>
+                                            <label>Issue Date
+                                                <input
+                                                        type="date"
+                                                        aria-label="Issue Date"
+                                                        value={uploadForm.issued_date}
+                                                        onChange={e => setUploadForm(f => ({ ...f, issued_date: e.target.value }))}
+                                                    />
+                                            </label>
+                                            <label>Expiry Date
+                                                <input
+                                                        type="date"
+                                                        aria-label="Expiry Date"
+                                                        value={uploadForm.expiry_date}
+                                                        onChange={e => setUploadForm(f => ({ ...f, expiry_date: e.target.value }))}
+                                                    />
+                                            </label>
+                                        </div>
+                                    </>
+                                )}
+
+                                {activeTab === 'tax' && (
+                                    <>
+                                        <div className={vault.pair}>
+                                            <label>Document Type
+                                                <select
+                                                    aria-label="Document Type"
+                                                    value={uploadForm.sub_type}
+                                                    onChange={e => setUploadForm(f => ({ ...f, sub_type: e.target.value }))}
+                                                >
+                                                    <option value="">Select Type...</option>
+                                                    {TAX_SUB_TYPES.map(t => (
+                                                        <option key={t.value} value={t.value}>{t.label}</option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                            <label>Tax Year
+                                                <select
+                                                    aria-label="Tax Year"
+                                                    value={uploadForm.tax_year}
+                                                    onChange={e => setUploadForm(f => ({ ...f, tax_year: parseInt(e.target.value, 10) }))}
+                                                >
+                                                    {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+                                                </select>
+                                            </label>
+                                        </div>
+                                        <label>Amount ($)
+                                            <input
+                                                type="number"
+                                                placeholder="Amount (optional)"
+                                                aria-label="Amount"
+                                                value={uploadForm.amount}
+                                                onChange={e => setUploadForm(f => ({ ...f, amount: e.target.value }))}
+                                            />
+                                        </label>
+                                    </>
+                                )}
+
+                                {activeTab === 'employment' && (
+                                    <label>Document Type
                                         <select
-                                            style={s.select}
+                                            aria-label="Document Type"
                                             value={uploadForm.sub_type}
                                             onChange={e => setUploadForm(f => ({ ...f, sub_type: e.target.value }))}
                                         >
                                             <option value="">Select Type...</option>
-                                            {TAX_SUB_TYPES.map(t => (
+                                            {EMPLOYMENT_SUB_TYPES.map(t => (
                                                 <option key={t.value} value={t.value}>{t.label}</option>
                                             ))}
                                         </select>
-                                        <select
-                                            style={s.select}
-                                            value={uploadForm.tax_year}
-                                            onChange={e => setUploadForm(f => ({ ...f, tax_year: parseInt(e.target.value, 10) }))}
-                                        >
-                                            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-                                        </select>
+                                    </label>
+                                )}
+
+                                {activeTab === 'paystub' && (
+                                    <div className={vault.pair}>
+                                        <label>Gross Amount ($)
+                                            <input
+                                                type="number"
+                                                placeholder="Gross amount"
+                                                aria-label="Amount"
+                                                value={uploadForm.amount}
+                                                onChange={e => setUploadForm(f => ({ ...f, amount: e.target.value }))}
+                                            />
+                                        </label>
+                                        <label>Tax Year
+                                            <select
+                                                aria-label="Tax Year"
+                                                value={uploadForm.tax_year}
+                                                onChange={e => setUploadForm(f => ({ ...f, tax_year: parseInt(e.target.value, 10) }))}
+                                            >
+                                                {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+                                            </select>
+                                        </label>
                                     </div>
+                                )}
+
+                                <label>Notes (Optional)
                                     <input
-                                        type="number"
-                                        style={s.input}
-                                        placeholder="Amount (optional)"
-                                        value={uploadForm.amount}
-                                        onChange={e => setUploadForm(f => ({ ...f, amount: e.target.value }))}
+                                        placeholder="Notes (optional)"
+                                        aria-label="Notes"
+                                        value={uploadForm.notes}
+                                        onChange={e => setUploadForm(f => ({ ...f, notes: e.target.value }))}
                                     />
-                                </>
-                            )}
+                                </label>
 
-                            {activeTab === 'employment' && (
-                                <select
-                                    style={s.select}
-                                    value={uploadForm.sub_type}
-                                    onChange={e => setUploadForm(f => ({ ...f, sub_type: e.target.value }))}
-                                >
-                                    <option value="">Select Type...</option>
-                                    {EMPLOYMENT_SUB_TYPES.map(t => (
-                                        <option key={t.value} value={t.value}>{t.label}</option>
-                                    ))}
-                                </select>
-                            )}
-
-                            {activeTab === 'paystub' && (
-                                <div style={s.row2}>
-                                    <input
-                                        type="number"
-                                        style={s.input}
-                                        placeholder="Gross amount"
-                                        value={uploadForm.amount}
-                                        onChange={e => setUploadForm(f => ({ ...f, amount: e.target.value }))}
-                                    />
-                                    <select
-                                        style={s.select}
-                                        value={uploadForm.tax_year}
-                                        onChange={e => setUploadForm(f => ({ ...f, tax_year: parseInt(e.target.value, 10) }))}
-                                    >
-                                        {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-                                    </select>
-                                </div>
-                            )}
-
-                            <input
-                                style={s.input}
-                                placeholder="Notes (optional)"
-                                value={uploadForm.notes}
-                                onChange={e => setUploadForm(f => ({ ...f, notes: e.target.value }))}
-                            />
-
-                            <div style={s.row2}>
-                                <button
-                                    style={{ ...s.btn, background: METAL.primary }}
-                                    onClick={handleUpload}
-                                    disabled={isUploading}
-                                >
+                            </div>
+                            <div className={form.actions}>
+                                <button type="button" className="sd-button" onClick={closeUpload} disabled={isUploading}>Cancel</button>
+                                <button type="submit" className="sd-button sd-primary" disabled={isUploading}>
                                     {isUploading ? 'Uploading...' : 'Upload'}
                                 </button>
-                                <button
-                                    style={{ ...s.btn, background: METAL.elevated }}
-                                    onClick={() => { setPendingFile(null); setShowUploadForm(false); }}
-                                    disabled={isUploading}
-                                >
-                                    Cancel
-                                </button>
                             </div>
-                        </div>
+                        </form>
                     )}
 
                     {/* Document List */}
-                    {isLoading ? (
-                        <div style={s.emptyState}>Loading Documents...</div>
+                    {!userId ? <p className={view.status}>Sign In To View Your Documents.</p> : isLoading ? (
+                        <p role="status" className={view.status}>Loading Documents…</p>
+                    ) : readError ? (
+                        <div role="alert" className={view.status}>Documents Could Not Be Loaded.
+                            <button type="button" className="sd-button" onClick={loadDocs}>Retry</button>
+                        </div>
                     ) : sortedDocs.length === 0 ? (
-                        <div style={s.emptyState}>No {TABS.find(t => t.id === activeTab)?.label} Uploaded Yet</div>
+                        <div role="status" className={view.status}>No {TABS.find(t => t.id === activeTab)?.label} Uploaded Yet</div>
                     ) : (
-                        <div style={s.docList}>
+                        <ul className={vault.documents} aria-label="Stored Documents">
                             {sortedDocs.map(doc => {
                                 const badge = activeTab === 'gaming_license' ? expiryBadge(doc.expiry_date) : null;
-                                const isImage = doc.file_url && !doc.file_url.toLowerCase().endsWith('.pdf');
+                                const isImage = doc.file_url && /\.(jpe?g|png|webp)(\?|$)/i.test(doc.file_url);
                                 return (
-                                    <div key={doc.id} style={s.docCard}>
+                                    <li key={doc.id} className={vault.document}>
                                         {/* Thumbnail or PDF icon */}
-                                        <div
-                                            style={s.docThumb}
-                                            onClick={() => window.open(doc.file_url, '_blank')}
+                                        <a href={doc.file_url} target="_blank" rel="noreferrer"
+                                            aria-label={'Open ' + (doc.label || doc.file_name)}
+                                            className={vault.thumb}
                                         >
                                             {isImage
                                                 ? <img src={doc.file_url} alt={doc.label} style={s.thumbImg} />
-                                                : <div style={s.pdfIcon}>📄</div>
+                                                : <FileText size={24} aria-hidden="true" />
                                             }
-                                        </div>
+                                        </a>
 
                                         {/* Info */}
-                                        <div style={s.docInfo}>
-                                            <div style={s.docLabel}>{doc.label || doc.file_name}</div>
+                                        <div className={vault.docInfo}>
+                                            <div className={vault.docLabel}>{doc.label || doc.file_name}</div>
 
                                             {activeTab === 'gaming_license' && (
                                                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
@@ -701,14 +725,14 @@ function DealerVault({ userId, completedGigs = [] }) {
                                                 <div style={s.docMeta}>
                                                     {doc.sub_type && <span style={s.badge}>{TAX_SUB_TYPES.find(t => t.value === doc.sub_type)?.label || doc.sub_type}</span>}
                                                     {doc.tax_year && <span style={{ ...s.badge, color: METAL.textSecondary }}>{doc.tax_year}</span>}
-                                                    {doc.amount && <span style={{ ...s.badge, color: METAL.success }}>${parseFloat(doc.amount).toLocaleString()}</span>}
+                                                    {doc.amount != null && doc.amount !== '' && <span style={{ ...s.badge, color: METAL.success }}>${parseFloat(doc.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
                                                 </div>
                                             )}
 
                                             {activeTab === 'paystub' && (
                                                 <div style={s.docMeta}>
                                                     {doc.tax_year && <span style={s.badge}>{doc.tax_year}</span>}
-                                                    {doc.amount && <span style={{ ...s.badge, color: METAL.success }}>${parseFloat(doc.amount).toLocaleString()}</span>}
+                                                    {doc.amount != null && doc.amount !== '' && <span style={{ ...s.badge, color: METAL.success }}>${parseFloat(doc.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>}
                                                 </div>
                                             )}
 
@@ -723,20 +747,21 @@ function DealerVault({ userId, completedGigs = [] }) {
                                         </div>
 
                                         {/* Actions */}
-                                        <div style={s.docActions}>
+                                        <div className={vault.documentActions}>
                                             <button
-                                                style={s.viewBtn}
-                                                onClick={() => window.open(doc.file_url, '_blank')}
+                                                className="sd-button"
+                                                onClick={() => window.open(doc.file_url, '_blank', 'noopener,noreferrer')}
                                             >View</button>
                                             <button
-                                                style={s.deleteBtn}
+                                                className={'sd-button ' + vault.deleteButton} aria-label={'Delete ' + (doc.label || doc.file_name)}
+                                                disabled={deletingId === doc.id} aria-busy={deletingId === doc.id || undefined}
                                                 onClick={() => handleDelete(doc)}
-                                            ></button>
+                                            ><Trash2 size={17} aria-hidden="true" /></button>
                                         </div>
-                                    </div>
+                                    </li>
                                 );
                             })}
-                        </div>
+                        </ul>
                     )}
                 </div>
             )}
@@ -749,7 +774,7 @@ function DealerVault({ userId, completedGigs = [] }) {
                     onCancel={handleCropSkip}
                 />
             )}
-        </div>
+        </section>
     );
 }
 
@@ -803,8 +828,8 @@ const s = {
     alertBox: {
         margin: '12px 16px 0',
         padding: '12px 16px',
-        background: 'rgba(245,158,11,0.12)',
-        border: '1px solid rgba(245,158,11,0.4)',
+        background: 'rgba(45,137,234,0.12)',
+        border: '1px solid rgba(45,137,234,0.4)',
         borderRadius: 8,
     },
     alertRow: {
@@ -1027,8 +1052,8 @@ const s = {
     },
     deleteBtn: {
         padding: '6px 10px',
-        background: 'rgba(240,40,73,0.1)',
-        border: '1px solid rgba(240,40,73,0.3)',
+        background: 'rgba(110,151,181,0.1)',
+        border: '1px solid rgba(110,151,181,0.3)',
         borderRadius: 6,
         fontSize: 13,
         cursor: 'pointer',

@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function PotGeometryPage() {
-  return <CanonicalTrainingRedirect title="SPR Mastery" description="Opening the authored stack-to-pot curriculum on the Club Arena table with validated questions, four contextual answers, and persistent grading." href="/hub/training/arena/adv-011?level=1&source=pot-geometry" action="Continue To SPR Mastery" />;
+  return (
+    <TrainingGameEntry
+      title="Pot Geometry"
+      description="Practice Planning Bets Around The Pot And Remaining Stacks."
+      gameId="adv-011"
+      gameHref="/hub/training/arena/adv-011?level=1&source=pot-geometry"
+    />
+  );
 }

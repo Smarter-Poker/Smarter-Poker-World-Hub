@@ -35,6 +35,20 @@ const HINTS = [
     }
 ];
 
+export const FIFTY_FIFTY_UNAVAILABLE_REASON = 'Needs 3 Or More Answers';
+
+/** How many wrong answers 50/50 strikes: up to two, always leaving one wrong answer. */
+export function fiftyFiftyRemovalCount(optionCount) {
+    const count = Number(optionCount);
+    if (!Number.isInteger(count)) return 0;
+    return Math.max(0, Math.min(2, count - 2));
+}
+
+function fiftyFiftyDescription(optionCount) {
+    const removed = fiftyFiftyRemovalCount(optionCount);
+    return removed === 1 ? 'Remove 1 Wrong Answer' : `Remove ${removed} Wrong Answers`;
+}
+
 function HintButtons({
     userDiamonds = 0,
     onUseHint,
@@ -42,7 +56,8 @@ function HintButtons({
     compact = false,
     hasTimeLimit = true,
     onNeedDiamonds = null, // optional: parent can open its own diamond store modal
-    questionId = null      // optional: enables skip telemetry for this question
+    questionId = null,     // optional: enables skip telemetry for this question
+    optionCount = null     // optional: how many answers the current question has
 }) {
     const { isVip } = useVIP();
 
@@ -65,8 +80,19 @@ function HintButtons({
     // rather than rendering a permanently dead button.
     const visibleHints = HINTS.filter(hint => hint.id !== 'extra_time' || hasTimeLimit);
 
+    // 50/50 strikes wrong answers but always leaves one standing. A question
+    // with two answers has nothing it can strike, so it is not sold there.
+    const fiftyFiftyUnavailable = Number.isInteger(optionCount) && fiftyFiftyRemovalCount(optionCount) === 0;
+    const unavailableReason = (hint) => (
+        hint.id === 'fifty_fifty' && fiftyFiftyUnavailable ? FIFTY_FIFTY_UNAVAILABLE_REASON : null
+    );
+
     const handleUseHint = (hint) => {
         if (hint.id === 'extra_time' && !hasTimeLimit) return;
+        if (unavailableReason(hint)) {
+            showNotice(unavailableReason(hint));
+            return;
+        }
         if (disabledHints.includes(hint.id)) {
             showNotice(`${hint.name} Already Used This Game`);
             return;
@@ -84,10 +110,14 @@ function HintButtons({
             {visibleHints.map((hint) => {
                 const isUsed = disabledHints.includes(hint.id);
                 const canAfford = isVip || userDiamonds >= hint.cost;
-                // Unaffordable hints stay clickable so the tap can explain
-                // itself; only spent hints are truly inert.
+                const unavailable = unavailableReason(hint);
+                // Unaffordable and unavailable hints stay clickable so the tap
+                // can explain itself; only spent hints are truly inert.
                 const isInert = isUsed;
-                const looksDisabled = isUsed || !canAfford;
+                const looksDisabled = isUsed || !canAfford || Boolean(unavailable);
+                const description = hint.id === 'fifty_fifty' && Number.isInteger(optionCount) && !unavailable
+                    ? fiftyFiftyDescription(optionCount)
+                    : hint.description;
 
                 return (
                     <button
@@ -97,13 +127,16 @@ function HintButtons({
                         onClick={() => handleUseHint(hint)}
                         disabled={isInert}
                         aria-disabled={looksDisabled}
-                        aria-label={`${hint.name}, ${hint.description}${isVip ? ', Free For VIP' : `, ${hint.cost} Diamonds`}`}
-                        title={isUsed ? `${hint.name} Already Used` : hint.description}
+                        aria-label={unavailable && !isUsed
+                            ? `${hint.name}, ${unavailable}`
+                            : `${hint.name}, ${description}${isVip ? ', Free For VIP' : `, ${hint.cost} Diamonds`}`}
+                        title={isUsed ? `${hint.name} Already Used` : unavailable || description}
+                        data-hint-unavailable={unavailable && !isUsed ? 'true' : undefined}
                     >
                         <span className="hint-name tc-ink--white">{hint.name}</span>
-                        {!compact ? <span className="hint-description">{hint.description}</span> : null}
-                        <span className={`hint-cost ${isUsed ? 'tc-ink--green' : isVip ? 'tc-ink--gold' : canAfford ? 'tc-ink--blue' : 'tc-ink--red'}`}>
-                            {isUsed ? 'Used' : isVip ? 'VIP' : `${hint.cost} Diamonds`}
+                        {!compact ? <span className="hint-description">{unavailable && !isUsed ? unavailable : description}</span> : null}
+                        <span className={`hint-cost ${isUsed ? 'tc-ink--green' : unavailable ? 'tc-ink--white' : isVip ? 'tc-ink--cyan' : canAfford ? 'tc-ink--blue' : 'tc-ink--red'}`}>
+                            {isUsed ? 'Used' : unavailable ? 'Not Available' : isVip ? 'VIP' : `${hint.cost} Diamonds`}
                         </span>
                     </button>
                 );
@@ -153,7 +186,12 @@ export function applyHint(hintId, question, currentState) {
             // Never strip every wrong option: on a 2- or 3-option question a
             // flat slice(0, 2) left only the correct answer, handing the
             // player the solution for 5 diamonds.
-            const removeCount = Math.max(0, Math.min(2, wrongIndices.length - 1));
+            const removeCount = fiftyFiftyRemovalCount(options.length);
+            // Nothing to strike (a two-answer question): report it so the
+            // caller neither charges for the hint nor marks it used.
+            if (removeCount === 0) {
+                return { ...state, unavailable: true, reason: FIFTY_FIFTY_UNAVAILABLE_REASON };
+            }
             const toRemove = wrongIndices.slice(0, removeCount);
 
             const previous = state.hiddenOptions || state.eliminatedOptions || [];

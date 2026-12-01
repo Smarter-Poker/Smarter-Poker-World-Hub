@@ -15,7 +15,7 @@
  * @author Smarter.Poker Engineering
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // ═══ Phase GTO-CLONE: AICoachEngine for local coaching fallback ═══
@@ -89,7 +89,7 @@ interface RoundSummaryProps {
 // ============================================================================
 
 const Confetti: React.FC<{ count: number }> = ({ count }) => {
-    const colors = ['#ffd700', '#ff6b35', '#00d4ff', '#00ff88', '#aa66ff'];
+    const colors = ['#86daff', '#38bdf8', '#00d4ff', '#00ff88', '#60a5fa'];
     const pieces = Array.from({ length: count }, (_, i) => ({
         id: i,
         x: Math.random() * 100,
@@ -347,7 +347,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                     transition={{ type: 'spring', stiffness: 200 }}
                     style={{
                         ...styles.card,
-                        borderColor: passed ? '#ffd700' : '#ff4444',
+                        borderColor: passed ? '#86daff' : '#ff4444',
                     }}
                 >
                     {/* Header */}
@@ -365,7 +365,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                         </div>
                         <h1 style={{
                             ...styles.title,
-                            color: passed ? '#ffd700' : '#ff6666',
+                            color: passed ? '#86daff' : '#ff6666',
                         }}>
                             {passed ? 'LEVEL CLEARED!' : 'KEEP PRACTICING'}
                         </h1>
@@ -383,15 +383,15 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                     >
                         <motion.div
                             animate={{
-                                borderColor: passed ? '#ffd700' : '#ff4444',
+                                borderColor: passed ? '#86daff' : '#ff4444',
                                 boxShadow: passed
-                                    ? '0 0 30px rgba(255, 215, 0, 0.5), inset 0 0 20px rgba(255, 215, 0, 0.2)'
+                                    ? '0 0 30px rgba(134, 218, 255, 0.5), inset 0 0 20px rgba(134, 218, 255, 0.2)'
                                     : '0 0 20px rgba(255, 68, 68, 0.4), inset 0 0 15px rgba(255, 68, 68, 0.1)'
                             }}
                             transition={{ duration: 0.5 }}
                             style={{
                                 ...styles.scoreRing,
-                                borderColor: passed ? '#ffd700' : '#ff4444',
+                                borderColor: passed ? '#86daff' : '#ff4444',
                             }}
                         >
                             <div style={styles.scoreValue}>
@@ -428,7 +428,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                 <span style={styles.statLabel}>HP Left</span>
                             </motion.div>
                             <motion.div
-                                whileHover={{ scale: 1.1, background: 'rgba(255, 215, 0, 0.15)' }}
+                                whileHover={{ scale: 1.1, background: 'rgba(134, 218, 255, 0.15)' }}
                                 style={styles.statBox}
                             >
                                 <span style={styles.statIcon}>★</span>
@@ -443,7 +443,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                             </motion.div>
                             {stats.bestStreak && stats.bestStreak > 3 && (
                                 <motion.div
-                                    whileHover={{ scale: 1.1, background: 'rgba(255, 100, 50, 0.15)' }}
+                                    whileHover={{ scale: 1.1, background: 'rgba(56, 189, 248, 0.15)' }}
                                     style={styles.statBox}
                                 >
                                     <span style={styles.statIcon}>▲</span>
@@ -463,7 +463,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                 marginBottom: 24,
                                 padding: 16,
                                 background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(0, 212, 255, 0.05))',
-                                borderRadius: 12,
+                                borderRadius: 0,
                                 border: '1px solid rgba(0, 212, 255, 0.3)'
                             }}
                         >
@@ -485,7 +485,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                         transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
                                         style={{ marginLeft: 8 }}
                                     >
-                                        ⏳
+                                        ↻
                                     </motion.span>
                                 )}
                             </div>
@@ -529,7 +529,7 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                         )}
                                         {aiCoaching.areasToImprove?.length > 0 && (
                                             <div style={{ flex: 1, minWidth: 140 }}>
-                                                <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>
                                                      FOCUS AREAS
                                                 </div>
                                                 {aiCoaching.areasToImprove.slice(0, 2).map((a, i) => (
@@ -545,11 +545,11 @@ const RoundSummary: React.FC<RoundSummaryProps> = ({
                                     {aiCoaching.recommendedDrill && (
                                         <div style={{
                                             padding: '10px 12px',
-                                            background: 'rgba(255, 215, 0, 0.1)',
+                                            background: 'rgba(134, 218, 255, 0.1)',
                                             borderRadius: 8,
-                                            border: '1px solid rgba(255, 215, 0, 0.3)'
+                                            border: '1px solid rgba(134, 218, 255, 0.3)'
                                         }}>
-                                            <div style={{ fontSize: 12, fontWeight: 700, color: '#ffd700', marginBottom: 4 }}>
+                                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>
                                                  RECOMMENDED NEXT
                                             </div>
                                             <p style={{ fontSize: 12, color: '#fff', margin: 0, fontWeight: 500 }}>
@@ -704,7 +704,7 @@ const styles: Record<string, React.CSSProperties> = {
     },
     card: {
         background: 'linear-gradient(135deg, #1a1a2e 0%, #0d0d1a 100%)',
-        borderRadius: 24,
+        borderRadius: 0,
         padding: 40,
         maxWidth: 500,
         width: '90%',
@@ -776,7 +776,7 @@ const styles: Record<string, React.CSSProperties> = {
         alignItems: 'center',
         padding: '12px 16px',
         background: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 12,
+        borderRadius: 0,
         minWidth: 70,
         transition: 'all 0.3s ease',
         cursor: 'default',
@@ -849,14 +849,14 @@ const styles: Record<string, React.CSSProperties> = {
     },
     nextLevelBtn: {
         padding: '14px 32px',
-        background: 'linear-gradient(135deg, #ffd700, #ffaa00)',
+        background: 'linear-gradient(135deg, #86daff, #38bdf8)',
         border: 'none',
-        borderRadius: 12,
+        borderRadius: 0,
         color: '#000',
         fontSize: 16,
         fontWeight: 700,
         cursor: 'pointer',
-        boxShadow: '0 4px 16px rgba(255, 215, 0, 0.4)',
+        boxShadow: '0 4px 16px rgba(134, 218, 255, 0.4)',
         transition: 'all 0.3s ease',
         minWidth: 120,
     },
@@ -864,7 +864,7 @@ const styles: Record<string, React.CSSProperties> = {
         padding: '14px 32px',
         background: 'linear-gradient(135deg, #00d4ff, #0088cc)',
         border: 'none',
-        borderRadius: 12,
+        borderRadius: 0,
         color: '#fff',
         fontSize: 16,
         fontWeight: 600,
@@ -877,7 +877,7 @@ const styles: Record<string, React.CSSProperties> = {
         padding: '14px 32px',
         background: 'rgba(255, 255, 255, 0.1)',
         border: '1px solid rgba(255, 255, 255, 0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         color: '#fff',
         fontSize: 16,
         fontWeight: 600,
@@ -951,7 +951,7 @@ export const RoundSummarySkeleton: React.FC = () => {
                         <div key={i} className="skeleton-pulse" style={{
                             width: 70,
                             height: 80,
-                            borderRadius: 12,
+                            borderRadius: 0,
                             background: 'rgba(255,255,255,0.05)'
                         }} />
                     ))}
@@ -965,13 +965,13 @@ export const RoundSummarySkeleton: React.FC = () => {
                     <div className="skeleton-pulse" style={{
                         width: 120,
                         height: 48,
-                        borderRadius: 12,
+                        borderRadius: 0,
                         background: 'rgba(255,255,255,0.1)'
                     }} />
                     <div className="skeleton-pulse" style={{
                         width: 80,
                         height: 48,
-                        borderRadius: 12,
+                        borderRadius: 0,
                         background: 'rgba(255,255,255,0.05)'
                     }} />
                 </div>

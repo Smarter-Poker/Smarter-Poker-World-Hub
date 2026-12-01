@@ -43,7 +43,7 @@ const CURRICULUM = [
   {
     level: 3,
     name: 'Intermediate',
-    color: '#8b5cf6',
+    color: '#86daff',
     icon: '3',
     desc: 'Multi-street play and range thinking',
     modules: [
@@ -56,7 +56,7 @@ const CURRICULUM = [
   {
     level: 4,
     name: 'Advanced',
-    color: '#f59e0b',
+    color: '#86daff',
     icon: '4',
     desc: 'GTO concepts and solver-based play',
     modules: [
@@ -82,7 +82,7 @@ const CURRICULUM = [
   {
     level: 6,
     name: 'Elite',
-    color: '#ec4899',
+    color: '#86daff',
     icon: '6',
     desc: 'Mastering the meta - solver-level play',
     modules: [
@@ -132,7 +132,7 @@ export default function StudyPlanCurriculum() {
   }, [progress]);
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>
           Study Plan
@@ -141,7 +141,7 @@ export default function StudyPlanCurriculum() {
           <div style={{ width: 120, height: 6, background: 'rgba(255,255,255,0.06)', borderRadius: 3 }}>
             <div style={{
               width: `${overallProgress.pct}%`, height: '100%', borderRadius: 3,
-              background: 'linear-gradient(90deg, #3b82f6, #8b5cf6)',
+              background: 'linear-gradient(90deg, #3b82f6, #60a5fa)',
               transition: 'width 0.3s',
             }} />
           </div>

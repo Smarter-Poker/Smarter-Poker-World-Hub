@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/messengerDock.mjs';
+import { dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/dockState.mjs';
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const open = (rows,n,options={}) => updateDock(rows,{type:'open',conversation:{id:id(n),title:`Player ${n}`},...options});
 test('idle has no launcher; a new authorized notice is dismissible without opening or marking read',()=>{
@@ -144,4 +144,37 @@ test('minimize/restore reuses one continuity owner so late receipts retain the n
  const reading=restored.read(id(10));await Promise.resolve();const before=notices;owner.clear();
  finish({ok:true,status:200,body:{success:true,state:{draft:{text:'Old',replyToId:null,revision:2},position:{messageId:null,offset:0,revision:0},pin:{value:false,revision:0}}}});await reading;
  assert.equal(notices,before);actor=id(2);const other=owner.get(actor,{workspace:'social'},options);assert.equal(other.state(id(10)).draft.text,'');
+});
+
+// 2026-11-18: "signal timed out" was printed in red over the poker table.
+test('a failed dock request is said plainly, and a background refresh never floats over the page', async () => {
+ const { dockFailureText } = await import('../src/components/messenger/dock/dockState.mjs');
+ assert.equal(dockFailureText(Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })), 'Messages Are Taking Too Long. Try Again');
+ assert.equal(dockFailureText(new TypeError('Failed to fetch')), 'Messages Are Unavailable. Check Your Connection');
+ assert.equal(dockFailureText(new Error('Messenger Is Temporarily Unavailable')), 'Messenger Is Temporarily Unavailable');
+ const dock = readFileSync(new URL('../src/components/messenger/dock/MessengerDock.jsx', import.meta.url), 'utf8');
+ assert.ok(dock.includes('setInboxError(dockFailureText(failure));'));
+ assert.ok(!dock.includes('setError(failure.message)'));
+ assert.ok(dock.includes('{error && <p role="alert" className="dock-preview-error">{error}</p>}'));
+});
+
+test('MessengerChat, messengerSendOperation and messenger.js normalize raw timeout/abort transport errors', async () => {
+ const { createMessengerSendOperation, performMessengerSend } = await import('../src/components/messenger/dock/messengerSendOperation.mjs');
+ const map = new Map();
+ const storage = { getItem: k => map.get(k) || null, setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k), get length() { return map.size; }, key: i => [...map.keys()][i] };
+ const op = createMessengerSendOperation({ actorId: id(1), conversationId: id(10), content: 'Hello' });
+ await performMessengerSend(op, {
+  storage,
+  currentActor: () => id(1),
+  send: async () => { throw Object.assign(new Error('signal timed out'), { name: 'TimeoutError' }); },
+  changed: () => {},
+ });
+ assert.equal(op.status, 'failed');
+ assert.equal(op.error, 'Messages Are Taking Too Long. Try Again');
+ const chat = readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx', import.meta.url), 'utf8');
+ assert.ok(!chat.includes('setError(failure.message)'), 'MessengerChat must not render raw failure.message');
+ assert.ok(chat.includes('setError(dockFailureText(failure))'));
+ const page = readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
+ assert.ok(page.includes('setInboxError(dockFailureText(error));'));
+ assert.ok(!page.includes("setInboxError(error.message || 'Inbox Unavailable. Please Retry.')"));
 });

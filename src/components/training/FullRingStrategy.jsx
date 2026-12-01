@@ -21,12 +21,12 @@ const FR_CONCEPTS = [
     ranges: 'In 3-way+ pots, suited connectors gain value, offsuit broadways lose value. Pairs and sets are gold.',
     keyDiff: '6-max pots are usually heads-up. Full ring pots are often 3-4 way. Adjust your hand selection accordingly.',
     tip: 'In multiway pots, bet for value with strong hands. Bluff less - someone usually has something.' },
-  { concept: 'Blind Defense is Less Critical', icon: '■', color: '#f59e0b',
+  { concept: 'Blind Defense is Less Critical', icon: '■', color: '#86daff',
     detail: 'You\'re in the blinds only 22% of the time (vs 33% in 6-max). You can afford to fold more from the blinds.',
     ranges: 'BB defense: ~35-45% vs CO/BTN. Tighter than 6-max because more players = stronger open ranges.',
     keyDiff: 'In 6-max, blind defense is critical. In full ring, you can survive with tighter blind play.',
     tip: 'Don\'t over-defend your BB in full ring. Respect EP and MP opens - they have real hands.' },
-  { concept: 'Nit Strategy & Table Image', icon: '◇', color: '#8b5cf6',
+  { concept: 'Nit Strategy & Table Image', icon: '◇', color: '#86daff',
     detail: 'Full ring allows you to cultivate a tight image, then exploit it with well-timed aggression.',
     ranges: 'Play tight for 30 minutes, then make a big 3-bet bluff. Your table image makes it credible.',
     keyDiff: 'In 6-max, everyone plays wide and image matters less. In full ring, a tight image is a weapon.',
@@ -39,7 +39,7 @@ export default function FullRingStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Full Ring (9-Max) Strategy
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master 9-Handed Play - The Classic Poker Format.</p>
@@ -56,13 +56,13 @@ export default function FullRingStrategy() {
       </div>
 
       <motion.div key={conceptIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{concept.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: concept.color }}>{concept.concept}</span>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{concept.detail}</p>
-        <div style={{ background: `${concept.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'monospace' }}>
+        <div style={{ background: `${concept.color}08`, borderRadius: 8, padding: 8, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Key Numbers</div>
           <div style={{ fontSize: 12, color: concept.color }}>{concept.ranges}</div>
         </div>
@@ -71,8 +71,8 @@ export default function FullRingStrategy() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Vs 6-Max</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.keyDiff}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Pro Tip</div>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Pro Tip</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.tip}</div>
           </div>
         </div>

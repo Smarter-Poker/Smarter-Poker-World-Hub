@@ -14,7 +14,7 @@ const POSITIONS = new Set(['UTG', 'UTG1', 'UTG2', 'LJ', 'MP', 'HJ', 'CO', 'BTN',
 const STREETS = ['preflop', 'flop', 'turn', 'river'];
 const GAME_TYPES = new Set(['cash', 'tournament']);
 const NODE_LOCKS = new Set(['None', 'Overfold', 'CallingStation', 'Maniac']);
-const ACTION_RE = /^(?:f|fold|x|check|c|call|r|raise|allin|push|b\d+|bet_\d+|raise_\d+)$/;
+const ACTION_RE = /^(?:f|fold|x|check|c|call|r|raise|allin|push|bet|b\d+|bet_\d+|raise_\d+)$/;
 const ARCHETYPE_NAMES = {
   nit: 'Nit', tag: 'TAG', lag: 'LAG', fish: 'Fish',
   calling_station: 'Calling Station', maniac: 'Maniac', gto_neutral: 'GTO Neutral',
@@ -113,8 +113,12 @@ function normalizeRange(value, path, issues) {
   }
   const combo = '[2-9TJQKA]{2}[so]?';
   const tokenRe = new RegExp(`^(?:${combo}\\+?|${combo}-${combo})$`, 'i');
-  const tokens = source.split(/[,;\n]+/).map(token => token.trim().replace(/10/gi, 'T')).filter(Boolean);
-  if (tokens.length === 0 || tokens.some(token => !tokenRe.test(token))) {
+  const hasInvalidPairSuffix = (tok) => tok.split('-').some((part) => {
+    const clean = part.replace(/\+$/, '');
+    return clean.length === 3 && clean[0].toUpperCase() === clean[1].toUpperCase();
+  });
+  const tokens = source.split(/[,;\s]+/).map(token => token.trim().replace(/10/gi, 'T')).filter(Boolean);
+  if (tokens.length === 0 || tokens.some(token => !tokenRe.test(token) || hasInvalidPairSuffix(token))) {
     issues.push(issue(path, 'invalid_range', 'Poker range must use notation such as AA, AKs, AKo, 22+, or A5s-A2s.'));
     return '';
   }
@@ -165,6 +169,7 @@ function canonicalActionLabel(action) {
   if (action === 'x' || action === 'check') return 'Check';
   if (action === 'c') return 'Check/Call';
   if (action === 'call') return 'Call';
+  if (action === 'bet') return 'Bet';
   if (action === 'r' || action === 'raise') return 'Raise';
   if (action === 'allin' || action === 'push') return 'All-In';
   const sized = String(action || '').match(/^(b|bet_|raise_)(\d+)$/);
@@ -179,7 +184,7 @@ function actionKind(action, hasOutstandingWager) {
   if (action === 'call') return 'call';
   if (action === 'r' || action === 'raise' || String(action || '').startsWith('raise_')) return 'raise';
   if (action === 'allin' || action === 'push') return 'allin';
-  if (/^(?:b\d+|bet_\d+)$/.test(String(action || ''))) return 'bet';
+  if (action === 'bet' || /^(?:b\d+|bet_\d+)$/.test(String(action || ''))) return 'bet';
   return 'unknown';
 }
 
@@ -189,6 +194,7 @@ function analyzeActionLine(scenario, issues = null) {
   const availableStreet = scenario?.board?.river ? 3 : scenario?.board?.turn ? 2 : scenario?.board?.flop?.length === 3 ? 1 : 0;
   const allSeats = [heroPosition, ...(scenario?.villains || []).map(villain => villain.position)].filter(Boolean);
   const folded = new Set();
+  const allIn = new Set();
   let street = null;
   let pending = new Set();
   let checked = new Set();
@@ -197,6 +203,7 @@ function analyzeActionLine(scenario, issues = null) {
 
   const report = (path, code, message) => { if (issues) issues.push(issue(path, code, message)); };
   const activeSeats = () => allSeats.filter(seat => !folded.has(seat));
+  const actingSeats = () => allSeats.filter(seat => !folded.has(seat) && !allIn.has(seat));
 
   entries.forEach((entry, index) => {
     const streetIndex = STREETS.indexOf(entry.street);
@@ -218,10 +225,11 @@ function analyzeActionLine(scenario, issues = null) {
     const actor = entry.position;
     const hasOutstandingWager = pending.size > 0;
     const kind = actionKind(entry.action, hasOutstandingWager);
-    const activeBefore = activeSeats();
+    const activeBefore = actingSeats();
 
     if (closed) report(path, 'round_closed', 'No action may follow a closed betting round on the same street.');
     if (actor && folded.has(actor)) report(`${path}.position`, 'folded_actor', 'A folded player cannot act again.');
+    if (actor && allIn.has(actor)) report(`${path}.position`, 'all_in_actor', 'An all-in player cannot act again.');
 
     if (hasOutstandingWager) {
       if (actor && !pending.has(actor)) report(`${path}.position`, 'actor_not_pending', 'This player has no action pending.');
@@ -233,18 +241,25 @@ function analyzeActionLine(scenario, issues = null) {
         pending.delete(actor);
       } else if (kind === 'call') {
         pending.delete(actor);
-      } else if (kind === 'raise' || kind === 'allin') {
+      } else if (kind === 'allin') {
+        if (actor) allIn.add(actor);
+        pending = new Set(activeBefore.filter(seat => seat !== actor));
+      } else if (kind === 'raise') {
         pending = new Set(activeBefore.filter(seat => seat !== actor));
       }
-      if ((kind === 'fold' || kind === 'call') && pending.size === 0) closed = true;
+      if ((kind === 'fold' || kind === 'call' || kind === 'allin') && pending.size === 0) closed = true;
     } else {
       const preflop = entry.street === 'preflop';
       if (!preflop && kind === 'call') report(`${path}.action`, 'call_without_wager', 'A postflop call requires an outstanding wager.');
       if (!preflop && kind === 'fold') report(`${path}.action`, 'fold_without_wager', 'A postflop fold requires an outstanding wager.');
       if (!preflop && kind === 'raise') report(`${path}.action`, 'raise_without_wager', 'An unopened postflop pot must be bet rather than raised.');
 
-      if (kind === 'fold') folded.add(actor);
-      else if (kind === 'bet' || kind === 'raise' || kind === 'allin') {
+      if (kind === 'fold') {
+        folded.add(actor);
+        const remainingActing = actingSeats();
+        if (remainingActing.length > 0 && remainingActing.every(seat => checked.has(seat))) closed = true;
+      } else if (kind === 'bet' || kind === 'raise' || kind === 'allin') {
+        if (kind === 'allin' && actor) allIn.add(actor);
         pending = new Set(activeBefore.filter(seat => seat !== actor));
       } else if (kind === 'check' || (preflop && kind === 'call')) {
         checked.add(actor);
@@ -252,7 +267,7 @@ function analyzeActionLine(scenario, issues = null) {
       }
     }
 
-    if (activeSeats().length <= 1) closed = true;
+    if (activeSeats().length <= 1 || (actingSeats().length <= 1 && pending.size === 0)) closed = true;
     hadActions = true;
   });
 

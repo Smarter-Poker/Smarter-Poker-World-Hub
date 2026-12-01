@@ -70,6 +70,20 @@ export function DeepRouteNotice({
   );
 }
 
+// About three lines of the deck's prose at 393px; shorter text never folds.
+export const DESCRIPTION_COLLAPSE_CHARS = 180;
+
+// One fixed zone, so the server render and the browser print the same day.
+const UPDATED_FORMAT = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York',
+});
+
+function formatUpdatedDate(value) {
+  if (!value) return '';
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? '' : UPDATED_FORMAT.format(at);
+}
+
 export default function DeepRouteSignalDeck({
   kind = 'venue',
   eyebrow = 'Poker Near Me Network',
@@ -98,6 +112,11 @@ export default function DeepRouteSignalDeck({
   // plate that fits this one; anything else keeps the kind's plate exactly as
   // before. It is only ever a fallback: a real photograph still wins.
   plate = null,
+  // READ MORE (2026-11-28). A venue's operator blurb can run to several
+  // hundred words, and at 393px it pushed every fact below the fold. A
+  // caller that passes collapseDescription gets the first three lines with
+  // a real Read More button; the whole text stays in the server HTML.
+  collapseDescription = false,
 }) {
   const fallback = safeImageUrl(plate) || FALLBACKS[kind] || FALLBACKS.venue;
   // The stage image arrives from venue and club rows whose photo columns hold
@@ -105,8 +124,12 @@ export default function DeepRouteSignalDeck({
   // through to the approved painted plate below rather than being requested.
   const stageHeading = Boolean(headTitle && String(headTitle).trim() && headTitle !== title);
   const safeImage = safeImageUrl(image) || '';
+  const freshnessDate = formatUpdatedDate(freshness?.dateTime);
   const [visual, setVisual] = useState(safeImage || fallback);
   const safeMetrics = useMemo(() => normalizeMetrics(metrics), [metrics]);
+  const descriptionCollapsible = Boolean(collapseDescription && description
+    && String(description).length > DESCRIPTION_COLLAPSE_CHARS);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   useEffect(() => {
     setVisual(safeImage || fallback);
@@ -131,6 +154,8 @@ export default function DeepRouteSignalDeck({
           <img
             src={visual}
             alt=""
+            width="1200"
+            height="514"
             loading={compact ? 'lazy' : 'eager'}
             fetchpriority={compact ? 'auto' : 'high'}
             decoding="async"
@@ -163,17 +188,37 @@ export default function DeepRouteSignalDeck({
 
         {stageHeading && <h1 id="pnm-deep-route-title" className="pnm-deep-deck__heading">{title}</h1>}
 
-        {description && <p className="pnm-deep-deck__description">{description}</p>}
+        {description && (
+          <p
+            id="pnm-deep-deck-description"
+            className="pnm-deep-deck__description"
+            data-collapsed={descriptionCollapsible && !descriptionOpen ? 'true' : undefined}
+          >{description}</p>
+        )}
+        {descriptionCollapsible && (
+          <button
+            type="button"
+            className="pnm-deep-deck__more"
+            aria-expanded={descriptionOpen}
+            aria-controls="pnm-deep-deck-description"
+            onClick={() => setDescriptionOpen((open) => !open)}
+          >
+            {descriptionOpen ? 'Read Less' : 'Read More'}
+          </button>
+        )}
 
         <div className="pnm-deep-deck__status" data-tone={statusTone} role="status">
           <span aria-hidden="true" />
           {status}
         </div>
-        {freshness?.label && (
+        {/* PLAYERS SEE A DATE, NOT A PIPELINE (2026-11-29). This line used to
+            print "Data Signal:" before internal labels such as "Venue Profile
+            Record", "Protected Live Workspace" or "Catalog Timestamp
+            Available". Owner rule: no methodology text on any page. It now
+            prints only a real update date, and nothing when there is none. */}
+        {freshnessDate && (
           <p className="pnm-deep-deck__freshness">
-            Data Signal: {freshness.dateTime
-              ? <time dateTime={freshness.dateTime}>{freshness.label}</time>
-              : freshness.label}
+            Updated <time dateTime={freshness.dateTime}>{freshnessDate}</time>
           </p>
         )}
 

@@ -58,7 +58,7 @@ const { chromium, devices } = require('playwright');
         const zIndexViolations = await page.evaluate(() => {
             const allElements = document.querySelectorAll('*');
             const violations = [];
-            const allowedIndexes = [0, 2, 5, 10, 50, 100, 500, 1000, 9998, 9999, 99999, 100005]; // From zIndexAuthority.js
+            const allowedIndexes = [0, 2, 5, 10, 50, 100, 500, 1000, 9998, 9999, 10050, 10100, 99999, 100005]; // From zIndexAuthority.js
 
             allElements.forEach(el => {
                 const z = window.getComputedStyle(el).zIndex;

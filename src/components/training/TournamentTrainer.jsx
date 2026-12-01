@@ -17,10 +17,10 @@ import React, { useState, useCallback, useMemo } from 'react';
 const STAGES = [
   { id: 'early', label: 'Early Game', blinds: '25/50', avgStack: '150bb', desc: 'Deep stacks, speculative hands gain value', color: '#22c55e' },
   { id: 'middle', label: 'Middle Stage', blinds: '200/400', avgStack: '40bb', desc: 'Antes kick in, stealing blinds becomes key', color: '#3b82f6' },
-  { id: 'bubble', label: 'Bubble', blinds: '500/1000', avgStack: '25bb', desc: 'ICM pressure at maximum - survival vs accumulation', color: '#f59e0b' },
-  { id: 'itm', label: 'In the Money', blinds: '800/1600', avgStack: '20bb', desc: 'Pay jumps matter - ladder vs gamble for the win', color: '#8b5cf6' },
+  { id: 'bubble', label: 'Bubble', blinds: '500/1000', avgStack: '25bb', desc: 'ICM pressure at maximum - survival vs accumulation', color: '#86daff' },
+  { id: 'itm', label: 'In the Money', blinds: '800/1600', avgStack: '20bb', desc: 'Pay jumps matter - ladder vs gamble for the win', color: '#86daff' },
   { id: 'final_table', label: 'Final Table', blinds: '2000/4000', avgStack: '25bb', desc: 'Maximum ICM - every decision is magnified', color: '#ef4444' },
-  { id: 'heads_up', label: 'Heads Up', blinds: '5000/10000', avgStack: '30bb', desc: 'Winner takes all - ICM gone, pure chip EV', color: '#ec4899' },
+  { id: 'heads_up', label: 'Heads Up', blinds: '5000/10000', avgStack: '30bb', desc: 'Winner takes all - ICM gone, pure chip EV', color: '#86daff' },
 ];
 
 // ●●● SCENARIO DATA ●●●
@@ -202,7 +202,7 @@ export default function TournamentTrainer() {
   };
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>
           Tournament Trainer
@@ -219,7 +219,7 @@ export default function TournamentTrainer() {
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
         {STAGES.map(s => (
           <button key={s.id} onClick={() => changeStage(s.id)} style={{
-            padding: '6px 12px', borderRadius: 6, border: 'none', cursor: 'pointer',
+            padding: '6px 12px', borderRadius: 6, cursor: 'pointer',
             background: stage === s.id ? `${s.color}30` : 'rgba(255,255,255,0.06)',
             color: stage === s.id ? s.color : '#94a3b8', fontSize: 12, fontWeight: 600,
             border: stage === s.id ? `1px solid ${s.color}40` : '1px solid transparent',
@@ -286,15 +286,15 @@ export default function TournamentTrainer() {
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 12 }}>
           <div style={{
             padding: '8px 16px', borderRadius: 8, background: 'rgba(0,0,0,0.3)',
-            color: '#f1f5f9', fontSize: 20, fontWeight: 800, fontFamily: 'monospace',
+            color: '#f1f5f9', fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
             letterSpacing: 2,
           }}>
             {scenario.hand}
           </div>
           <div>
             <span style={{
-              padding: '3px 8px', borderRadius: 4, background: 'rgba(139,92,246,0.2)',
-              color: '#a78bfa', fontSize: 12, fontWeight: 700,
+              padding: '3px 8px', borderRadius: 4, background: 'rgba(96, 165, 250,0.2)',
+              color: '#86daff', fontSize: 12, fontWeight: 700,
             }}>
               {scenario.position}
             </span>
@@ -315,7 +315,7 @@ export default function TournamentTrainer() {
 
             return (
               <button key={i} onClick={() => handleSelect(i)} disabled={selectedOption !== null} style={{
-                padding: '12px 16px', borderRadius: 8, border: 'none', cursor: selectedOption !== null ? 'default' : 'pointer',
+                padding: '12px 16px', borderRadius: 8, cursor: selectedOption !== null ? 'default' : 'pointer',
                 background: showResult
                   ? isCorrect
                     ? 'rgba(34,197,94,0.15)'
@@ -365,7 +365,7 @@ export default function TournamentTrainer() {
           <div style={{ marginTop: 16, textAlign: 'center' }}>
             <button onClick={nextScenario} style={{
               padding: '10px 28px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff',
+              background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', color: '#fff',
               fontSize: 14, fontWeight: 700,
             }}>
               Next Scenario
@@ -384,15 +384,15 @@ export default function TournamentTrainer() {
             {scenario.payouts.slice(1).map((p, i) => (
               <div key={i} style={{
                 padding: '3px 8px', borderRadius: 4,
-                background: i === 0 ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.04)',
-                color: i === 0 ? '#f59e0b' : '#94a3b8', fontSize: 12, fontWeight: 600,
+                background: i === 0 ? 'rgba(56, 189, 248,0.15)' : 'rgba(255,255,255,0.04)',
+                color: i === 0 ? '#86daff' : '#94a3b8', fontSize: 12, fontWeight: 600,
               }}>
                 {i + 1}st: ${p}
               </div>
             ))}
           </div>
           {scenario.bubbleSize && (
-            <div style={{ color: '#f59e0b', fontSize: 12, marginTop: 6 }}>
+            <div style={{ color: '#86daff', fontSize: 12, marginTop: 6 }}>
               Bubble: {scenario.playersLeft} Remain, {scenario.bubbleSize} Get Paid
             </div>
           )}

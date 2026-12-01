@@ -16,12 +16,12 @@ const HAND_TIERS = [
     traits: 'Connected rundowns, suited aces with any kicker, high pairs with some connectivity.',
     vpip: '~10% of hands. Open from MP+. Call 3-bets in position. Sometimes 3-bet for value.',
     ev: 'Profitable when played in position. Can get into trouble multiway with bare pairs.' },
-  { tier: 'Tier 3 - Playable', color: '#f59e0b', icon: '✓',
+  { tier: 'Tier 3 - Playable', color: '#86daff', icon: '✓',
     hands: ['9876ds', '8765ds', 'AKxx', 'KQJx', 'QJT9r', 'AQJ8ss'],
     traits: 'Medium rundowns, suited aces, partial connectivity. Need good flops to continue.',
     vpip: '~15% of hands. Open from CO/BTN. Call opens IP. Fold to 3-bets without strong suits.',
     ev: 'Marginal profitability. Highly position-dependent. Best in single-raised pots IP.' },
-  { tier: 'Tier 4 - Speculative', color: '#8b5cf6', icon: '◆',
+  { tier: 'Tier 4 - Speculative', color: '#86daff', icon: '◆',
     hands: ['7654ds', '5432ds', 'A♠xx♠x', 'KK72r', 'QQJT'],
     traits: 'Low rundowns, single-suited aces, danglers (disconnected cards), bare pairs.',
     vpip: '~5% additional. Only from BTN/SB with good odds. Fold to raises.',
@@ -39,7 +39,7 @@ export default function PLOHandSelection() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          PLO Hand Selection
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Know Which Starting Hands To Play In Pot Limit Omaha.</p>
@@ -56,14 +56,14 @@ export default function PLOHandSelection() {
       </div>
 
       <motion.div key={tierIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: tier.color, marginBottom: 8 }}>{tier.icon} {tier.tier}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{tier.traits}</p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
           {tier.hands.map((h, i) => (
             <span key={i} style={{ padding: '4px 8px', borderRadius: 6, background: `${tier.color}15`, border: `1px solid ${tier.color}30`,
-              fontSize: 12, fontFamily: 'monospace', color: tier.color, fontWeight: 700 }}>{h}</span>
+              fontSize: 12, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', color: tier.color, fontWeight: 700 }}>{h}</span>
           ))}
         </div>
 
@@ -72,8 +72,8 @@ export default function PLOHandSelection() {
             <div style={{ fontSize: 12, fontWeight: 700, color: tier.color }}>VPIP GUIDE</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{tier.vpip}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>EV EXPECTATION</div>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>EV EXPECTATION</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{tier.ev}</div>
           </div>
         </div>

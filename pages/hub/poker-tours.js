@@ -13,8 +13,10 @@ import { resolveEntityCoordinates, haversineDistance } from '../../src/lib/geoUt
 import TourCard from '../../src/components/poker-series/TourCard';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import { serializePokerJsonLd } from '../../src/lib/poker-near-me/structuredData';
@@ -35,6 +37,12 @@ const POKER_TOURS_FAQS = [
     },
 ];
 import { parseCalendarDate, parseStopDates, pokerCalendarStart } from '../../src/utils/tourGeoUtils';
+import {
+    isTourStopLive,
+    tourCalendarToday,
+    tourSeasonLabel,
+    tourStopRange,
+} from '../../src/lib/poker-near-me/tourStopCalendar.mjs';
 
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 
@@ -58,30 +66,30 @@ function safeHref(url) {
 
 // ─── Tour Colors (matching TourCard.js) ───
 const TOUR_COLORS = {
-    'WSOP': { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOP': { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'WPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#dc2626', fill: '#dc2626' },
-    'WSOPC': { bg: 'linear-gradient(135deg, #c9a227, #8b6914)', text: '#000', border: '#c9a227', fill: '#c9a227' },
+    'WSOPC': { bg: 'linear-gradient(135deg, #38bdf8, #14638b)', text: '#000', border: '#38bdf8', fill: '#38bdf8' },
     'MSPT': { bg: 'linear-gradient(135deg, #1e40af, #1e3a8a)', text: '#fff', border: '#3b82f6', fill: '#3b82f6' },
     'RGPS': { bg: 'linear-gradient(135deg, #059669, #047857)', text: '#fff', border: '#10b981', fill: '#10b981' },
-    'PGT': { bg: 'linear-gradient(135deg, #7c3aed, #5b21b6)', text: '#fff', border: '#8b5cf6', fill: '#8b5cf6' },
+    'PGT': { bg: 'linear-gradient(135deg, #2f7fe0, #2184b6)', text: '#fff', border: '#4f9cff', fill: '#4f9cff' },
     'TRITON': { bg: 'linear-gradient(135deg, #0891b2, #0e7490)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'NAPT': { bg: 'linear-gradient(135deg, #dc2626, #991b1b)', text: '#fff', border: '#f87171', fill: '#f87171' },
     'CPPT': { bg: 'linear-gradient(135deg, #0f766e, #134e4a)', text: '#fff', border: '#2dd4bf', fill: '#2dd4bf' },
     'FPN': { bg: 'linear-gradient(135deg, #4338ca, #312e81)', text: '#fff', border: '#818cf8', fill: '#818cf8' },
-    'LIPS': { bg: 'linear-gradient(135deg, #be185d, #831843)', text: '#fff', border: '#ec4899', fill: '#ec4899' },
-    'ROUGHRIDER': { bg: 'linear-gradient(135deg, #854d0e, #713f12)', text: '#fff', border: '#d97706', fill: '#d97706' },
+    'LIPS': { bg: 'linear-gradient(135deg, #1887be, #185f83)', text: '#fff', border: '#5aa9ff', fill: '#5aa9ff' },
+    'ROUGHRIDER': { bg: 'linear-gradient(135deg, #0e5d85, #125171)', text: '#fff', border: '#5fb8ec', fill: '#5fb8ec' },
     'PAT': { bg: 'linear-gradient(135deg, #15803d, #166534)', text: '#fff', border: '#22c55e', fill: '#22c55e' },
     'GCPT': { bg: 'linear-gradient(135deg, #0e7490, #155e75)', text: '#fff', border: '#06b6d4', fill: '#06b6d4' },
     'default': { bg: 'linear-gradient(135deg, #374151, #1f2937)', text: '#fff', border: '#4b5563', fill: '#6b7280' }
 };
 
 const TOUR_TYPE_INFO = {
-    major: { label: 'Major Tour', color: '#c9a227' },
+    major: { label: 'Major Tour', color: '#38bdf8' },
     circuit: { label: 'Circuit', color: '#3b82f6' },
-    high_roller: { label: 'High Roller', color: '#8b5cf6' },
+    high_roller: { label: 'High Roller', color: '#4f9cff' },
     regional: { label: 'Regional', color: '#10b981' },
-    grassroots: { label: 'Grassroots', color: '#f59e0b' },
-    charity: { label: 'Charity', color: '#ec4899' },
+    grassroots: { label: 'Grassroots', color: '#38bdf8' },
+    charity: { label: 'Charity', color: '#5aa9ff' },
 };
 
 function formatMoney(amount) {
@@ -332,8 +340,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     }, [allVenues]);
 
     // ─── Compute current/next stop for each tour (used by both map and cards) ───
+    // LIVE NOW needs today inside the stop's own dates AND the stop to belong
+    // to the tour printing the badge. Every stop is read through
+    // tourStopRange (its ISO dates) against the same America/Chicago poker
+    // day the tours API uses, so the card and the API's upcoming list can no
+    // longer disagree about whether a stop is still running.
     const tourCurrentStops = useMemo(() => {
-        const today = pokerCalendarStart();
+        const today = tourCalendarToday();
         const result = {};
 
         tours.forEach(tour => {
@@ -344,23 +357,24 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             if (stops.length === 0) { result[tour.tour_code] = null; return; }
 
             let currentRunning = null;
+            let currentRange = null;
             let nextUpcoming = null;
+            let nextRange = null;
 
             for (const stop of stops) {
-                const dates = parseStopDates(stop.dates);
-                if (!dates) continue;
+                const range = tourStopRange(stop);
+                if (!range) continue;
 
-                if (dates.start <= today && dates.end >= today) {
-                    currentRunning = stop;
-                }
-                if (dates.start > today) {
-                    if (!nextUpcoming) {
+                if (isTourStopLive(stop, tour.tour_code, today)) {
+                    // The running stop that finishes first is the one to show.
+                    if (!currentRange || range.end < currentRange.end) {
+                        currentRunning = stop;
+                        currentRange = range;
+                    }
+                } else if (range.start > today) {
+                    if (!nextRange || range.start < nextRange.start) {
                         nextUpcoming = stop;
-                    } else {
-                        const existingDates = parseStopDates(nextUpcoming.dates);
-                        if (existingDates && dates.start < existingDates.start) {
-                            nextUpcoming = stop;
-                        }
+                        nextRange = range;
                     }
                 }
             }
@@ -374,7 +388,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         });
 
         return result;
-    }, [tours, parseStopDates]);
+    }, [tours]);
+
+    // The season label comes from the dates of the stops still to come.
+    const seasonLabel = useMemo(() => tourSeasonLabel(
+        tours.flatMap(tour => [...(tour.stops_2026 || []), ...(tour.series_2026 || []), ...(tour.upcoming_series || [])]),
+        tourCalendarToday(),
+    ), [tours]);
 
     // Build map markers: one active published stop per tour.
     // A tour headquarters is not a tour stop. Previous code fabricated a
@@ -782,11 +802,11 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             <Head>
                 <title>Poker Tours: Series And Circuits | Smarter.Poker</title>
                 <meta name="description" content="Browse all major poker tours including WSOP, WPT, MSPT, RGPS and more. Find upcoming series, tour stops, and schedules." />
-                <link rel="canonical" href="https://smarter.poker/hub/poker-tours" />
-                <link rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-tours.md" />
-                <meta property="og:title" content="Poker Tours Directory | Smarter.Poker" />
-                <meta property="og:description" content="Browse traveling poker tours, upcoming stops, and tournament circuits in one national directory." />
-                <meta property="og:url" content="https://smarter.poker/hub/poker-tours" />
+                <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-tours" />
+                <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-tours.md" />
+                <meta key="og-title" property="og:title" content="Poker Tours Directory | Smarter.Poker" />
+                <meta key="og-description" property="og:description" content="Browse traveling poker tours, upcoming stops, and tournament circuits in one national directory." />
+                <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-tours" />
             
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     "@context": "https://schema.org",
@@ -797,7 +817,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             "@type": "ListItem",
                             "position": i + 1,
                             "item": {
-                                "@type": "EventSeries",
+                                "@type": "SportsOrganization",
                                 "name": t.tour_name,
                                 "url": "https://smarter.poker" + t.detail_path
                             }
@@ -859,9 +879,9 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 />
 
                 {/* ═══ PAGE TITLE ═══ */}
-                <div className="pnm-title-bar">
-                    <h1 className="pnm-title">POKER TOURS</h1>
-                    <p className="pnm-subtitle">{tours.length} Tours &bull; {availableTypes.length} Types &bull; 2026 Season</p>
+                <div className="pnm-title-bar pnm-sd-titlebar">
+                    <div className="smarterdesign"><PnmImageHeader route="tours" /></div>
+                    <p className="pnm-subtitle">{tours.length} Tours &bull; {availableTypes.length} Types{seasonLabel ? <> &bull; {seasonLabel}</> : null}</p>
 
                     {/* ═══ MAIN SEARCH BAR + DATE DROPDOWN ═══ */}
                     <form className="tours-search-bar" onSubmit={e => e.preventDefault()}>
@@ -871,7 +891,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 ref={searchInputRef}
                                 type="text"
                                 className="tours-search-bar-input"
-                                placeholder="Search Tours, Venues, Cities, States... (Ctrl+K)"
+                                placeholder="Search Tours, Venues Or Cities"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 onFocus={() => setSearchFocused(true)}
@@ -956,7 +976,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 uniformColor="#ffffff"
                                 disableClustering={true}
                                 mapEyebrow="Tour circuit map"
-                                mapTitle="Traveling poker tours"
+                                mapTitle="Traveling Poker Tours"
                                 mapDetail={`${tourVenuesForMap.length} upcoming destinations · select a marker for tour details`}
                                 onOpenIframeModal={(url, title) => setIframeModal({ isOpen: true, url: safeHref(url), title })}
                             />
@@ -968,7 +988,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             <div className="tours-results-count">
                                 <strong>{filteredTours.length}</strong> {filteredTours.length === 1 ? 'Tour' : 'Tours'}
                                 {totalMatchingStops > 0 && <span className="tours-stops-count"> &bull; {totalMatchingStops} Upcoming {totalMatchingStops !== 1 ? 'Stops' : 'Stop'}</span>}
-                                {searchQuery && <span className="tours-results-query"> &mdash; "{searchQuery}"</span>}
+                                {searchQuery && <span className="tours-results-query"> &bull; Matching "{searchQuery}"</span>}
                                 {dateRange !== 'all' && <span className="tours-results-query"> &bull; {{
                                     '7d': 'Next 7 Days', '14d': 'Next 2 Weeks', '30d': 'Next 30 Days',
                                     '60d': 'Next 2 Months', '90d': 'Next 3 Months', '6m': 'Next 6 Months', '1y': 'Next Year'
@@ -1030,7 +1050,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             <div className="tours-empty">
                                 <PokerNearMeConsoleIcon name="info" className="tours-glyph" />
                                 <h3>No Matching Tours</h3>
-                                <p>No Tours Match Your Current filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}{distanceFilter !== 'all' ? ` within ${distanceFilter} miles` : ''}.</p>
+                                <p>No Tours Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}{distanceFilter !== 'all' ? ` within ${distanceFilter} miles` : ''}.</p>
                                 <button
                                     className="tours-empty-reset"
                                     onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setSortBy('distance'); }}
@@ -1085,6 +1105,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                             </section>
                         )}
 
+                        <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                            <SmarterAccountUnlockGate
+                                variant="live-venue-intel"
+                                context="hub-poker-tours"
+                                redirectPath="/hub/poker-tours"
+                            />
+                        </div>
                         <FaqSection faqs={POKER_TOURS_FAQS} />
                         <HubPageSummary page="poker-tours" />
                     </main>
@@ -1221,7 +1248,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-size: 12px;
                         font-weight: 800;
                         letter-spacing: .08em;
-                        text-transform: uppercase;
                         cursor: pointer;
                     }
                     .tours-geo-notice button:focus-visible {
@@ -1464,7 +1490,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         color: rgba(255,255,255,0.5);
                         margin-bottom: 4px;
                         padding: 0 2px;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                     }
 
@@ -1696,7 +1721,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-weight: 800;
                         letter-spacing: 0.16em;
                         text-shadow: 0 0 6px rgba(49,168,255,0.55), 0 1px 2px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
                     }
                     .tour-logo-container {
                         width: 42px;
@@ -1727,7 +1751,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.12em;
-                        text-transform: uppercase;
                     }
 
                     /* Card Name */
@@ -1801,7 +1824,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-size: 12px;
                         font-weight: 700;
                         letter-spacing: 0.08em;
-                        text-transform: uppercase;
                     }
                     .tour-card-tags .tour-region-tag:first-child {
                         padding-left: 0;
@@ -1833,7 +1855,6 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         font-size: 12px;
                         font-weight: 700;
                         color: #9aa8b5;
-                        text-transform: uppercase;
                         letter-spacing: 0.5px;
                         margin-bottom: 8px;
                     }
@@ -1911,17 +1932,18 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         align-items: center;
                         justify-content: center;
                         padding: 0 16px;
-                        border: 0;
-                        border-radius: 0;
-                        background: transparent url('/images/pnm-console/painted-controls-v1/button-secondary.png') center / 100% 100% no-repeat;
-                        box-shadow: none;
                         color: #e4e7ec;
                         font-size: 12px;
                         font-weight: 800;
                         letter-spacing: 0.1em;
                         text-decoration: none;
                         text-shadow: 0 1px 0 #050607, 0 2px 4px rgba(0,0,0,0.85);
-                        text-transform: uppercase;
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+                        background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #f2f7ff;
                     }
                     .tour-action-btn:active {
                         filter: brightness(1.2);
@@ -1931,11 +1953,15 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         outline-offset: -6px;
                     }
                     .tour-action-btn.primary {
-                        background-image: url('/images/pnm-console/painted-controls-v1/button-primary.png');
-                        border: 0;
                         color: #f4f7fb;
                         font-weight: 800;
                         text-shadow: 0 0 8px rgba(140,210,255,0.85), 0 2px 4px rgba(0,0,0,0.7);
+                        border: 3px solid transparent;
+                        border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch;
+                        background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) padding-box;
+                        border-radius: 0;
+                        box-shadow: none;
+                        color: #ffffff;
                     }
 
                     /* Favorite Button */
@@ -2028,7 +2054,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                         inset: 0;
                         background:
                             radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
-                            radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+                            radial-gradient(ellipse at 80% 80%, rgba(79,156,255, 0.08) 0%, transparent 50%),
                             radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 60%),
                             linear-gradient(180deg, #020408 0%, #0a1628 30%, #0d1b2a 50%, #0a1628 70%, #020408 100%);
                         z-index: -2;

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from contract import ApprovedManifest, ContractError, load_manifest, _json_bytes
-from public_hist215 import (feature_contract, FROZEN_PARAMETERS, canonical_bytes,
+from public_hist215 import (feature_contract, FEATURE_COUNT_BY_SCHEMA, FROZEN_PARAMETERS, canonical_bytes,
                             digest, encode_f64, serialize_model, serialize_training_provenance, UUID, decode_f64,
                             verify_round_registration)
 
@@ -65,6 +65,31 @@ def pinned_json(path: str | Path, checksum: str, limit: int = 64*1024*1024) -> d
 
 def public_context_id(context: dict) -> str:
     return digest(context)
+
+
+def manifest_cell_contract(manifest_raw: dict) -> str:
+    """"v3" for a manifest on feature contract holdem-public-hist215-v3, otherwise "v2".
+
+    load_manifest already ties hist215-v3 to cell contract v3 on every scenario
+    both ways (contract.require_feature_and_cell_contracts_agree), so the
+    feature contract names the cell contract of every context this run fits.
+    """
+    from public_hist215 import FEATURE_CONTRACT_V3
+    return "v3" if manifest_raw.get("feature_contract_version") == FEATURE_CONTRACT_V3 else "v2"
+
+
+def require_requested_cell_contract(manifest_raw: dict, requested: Any) -> str:
+    """Cell contract v3 is dormant: a v3 run needs an explicit --cell-contract v3.
+
+    The default request is v2, so a v3 manifest is refused unless v3 was asked
+    for, and asking for v3 over a v2 manifest is refused too (no silent mix).
+    A v2 run is exactly the run it was before this check existed.
+    """
+    need(requested in ("v2", "v3"), "requested cell contract must be v2 or v3")
+    declared = manifest_cell_contract(manifest_raw)
+    need(requested == declared, f"manifest declares cell contract {declared}; this run requested {requested}"
+         + ("; a v3 run must be requested explicitly with --cell-contract v3" if declared == "v3" else ""))
+    return declared
 
 
 def pg_json_text(value: Any, *, compact_sorted: bool = False) -> str:
@@ -294,14 +319,21 @@ def finite(value: Any) -> bool:
     return type(value) in (int,float) and math.isfinite(value)
 
 
-def export_scalar_head(model: Any) -> dict:
-    """Read numeric 1.9 fitted arrays, never pickle or execute serialized code."""
+def export_scalar_head(model: Any, feature_count: int | None = None) -> dict:
+    """Read numeric 1.9 fitted arrays, never pickle or execute serialized code.
+
+    `feature_count` is the dataset's declared feature contract width
+    (public_hist215.feature_contract: v1 215, v2 246, v3 248); the fitted model
+    must have exactly that many inputs. Without it, any contract's width.
+    """
     import numpy as np
     from sklearn.ensemble._hist_gradient_boosting.common import PREDICTOR_RECORD_DTYPE
     params=model.get_params(deep=False)
     need(all(type(params[k]) is type(v) and params[k]==v for k,v in PARAMETERS.items()),"fitted frozen Hist parameters")
     need(params.get("loss")=="squared_error" and params.get("learning_rate")==0.1,"fitted default loss/rate")
-    need(model.n_features_in_ in (215,246) and model.n_trees_per_iteration_==1,"scalar215 head")
+    widths=set(FEATURE_COUNT_BY_SCHEMA.values()) if feature_count is None else {feature_count}
+    need(feature_count is None or feature_count in FEATURE_COUNT_BY_SCHEMA.values(),"declared feature contract width")
+    need(model.n_features_in_ in widths and model.n_trees_per_iteration_==1,"scalar215 head")
     categorical=getattr(model,"is_categorical_",None)
     need(categorical is None or not np.asarray(categorical).any(),"numeric-only fitted features")
     baseline=model._baseline_prediction
@@ -369,9 +401,9 @@ def load_feature_index(value: dict, manifest: ApprovedManifest, expected: dict[s
         for tid,row in zip(contexts[cid],group['rows']):
             exact(row,{"target_id","board","combo_indices","offset","count"});need(row['target_id']==tid and row['board']==expected[tid]['target']['board'] and type(row['offset'])is int and row['offset']==offset,"public matrix approved target order/board/offset")
             indices=row['combo_indices'];need(isinstance(indices,list) and indices==sorted(set(indices)) and all(type(i)is int and 0<=i<1326 for i in indices) and type(row['count'])is int and row['count']==len(indices)>0,"public combo row mapping")
-            from pio_upi import COMBO_CARDS, analyze_node
+            from pio_upi import COMBO_CARDS, analyze_node, scenario_cell_contract
             from contract import load_range_vector
-            ex=expected[tid];s,t=ex['scenario'],ex['target'];actor=analyze_node(t['node'],root_pot_chips=s['pot_chips'],effective_stack_chips=s['effective_stack_chips'],preflop_aggressor=s['preflop_aggressor_solver_player']).actor
+            ex=expected[tid];s,t=ex['scenario'],ex['target'];actor=analyze_node(t['node'],root_pot_chips=s['pot_chips'],effective_stack_chips=s['effective_stack_chips'],preflop_aggressor=s['preflop_aggressor_solver_player'],cell_contract=scenario_cell_contract(s)).actor
             vectors={}
             for side in ['oop','ip']:
                 checksum=s[side+'_range_checksum']
@@ -494,8 +526,9 @@ def write_new(path: Path, value: dict) -> str:
 def train(args) -> None:
     manifest=load_manifest(args.manifest,expected_checksum=args.manifest_sha256,input_root=args.input_root,pipeline_root=args.pipeline_root)
     need(manifest.raw.get('policy_representation')=='public_hist215_v1',"explicit nine-file public215 pipeline")
+    require_requested_cell_contract(manifest.raw,getattr(args,'cell_contract','v2'))
     # The registered round is checked before partition, labels or any fit.
-    verify_round_registration(pinned_json(args.registration,args.registration_sha256),manifest.raw)
+    verify_round_registration(pinned_json(args.registration,args.registration_sha256),manifest.raw,manifest_checksum=manifest.checksum)
     expected,contexts=declared_m1_targets(manifest)
     validate_public_partition(manifest,expected,contexts)
     capture=pinned_json(args.capture_index,args.capture_index_sha256);rows=validate_capture_index(capture,manifest,expected)
@@ -534,7 +567,7 @@ def train(args) -> None:
         cases=groups[cid]['cases'];case_X=np.asarray([[decode_f64(word)for word in case['features_f64']]for case in cases],dtype=np.float64)
         for j in range(Y.shape[1]):
             fitted=HistGradientBoostingRegressor(**PARAMETERS).fit(X,Y[:,j],sample_weight=wt)
-            heads.append(export_scalar_head(fitted));case_columns.append(fitted.predict(case_X))
+            heads.append(export_scalar_head(fitted,feature_contract(manifest.raw['feature_contract_version'])[1]));case_columns.append(fitted.predict(case_X))
         references=reference_cases(np.column_stack(case_columns),cases,len(actions),authority['whole_variant'])
         source_rows=sorted([{'source_row_id':rows[tid]['source_row_id'],'source_node':rows[tid]['source_node'],'board':rows[tid]['board'],'artifact_checksum':rows[tid]['artifact_checksum'],'node_checksum':rows[tid]['node_checksum']}for tid in contexts[cid]],key=lambda s:(s['source_row_id'],s['source_node']))
         provenance={'format':'public_hist215_training_v1','approved_input_bundle_id':manifest.raw['input_bundle_id'],
@@ -567,6 +600,7 @@ def main() -> None:
     for name in ['manifest','manifest-sha256','input-root','pipeline-root','capture-index','capture-index-sha256','public-feature-index','public-feature-index-sha256','training-authority','training-authority-sha256','registration','registration-sha256','output']:
         parser.add_argument('--'+name,required=True)
     parser.add_argument('--shard-index',type=int,choices=range(4),required=True);parser.add_argument('--allow-fit',action='store_true')
+    parser.add_argument('--cell-contract',choices=['v2','v3'],default='v2',help='v3 (dormant) only for a manifest on feature contract holdem-public-hist215-v3')
     train(parser.parse_args())
 
 

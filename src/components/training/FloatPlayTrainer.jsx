@@ -69,7 +69,7 @@ function FloatPlayTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#0ea5e9' }}>Float & Probe Trainer</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
@@ -109,8 +109,8 @@ function FloatPlayTrainer() {
               border: `1px solid ${expandedHand === i ? 'rgba(14,165,233,0.2)' : 'rgba(255,255,255,0.06)'}`,
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: '#fff', fontFamily: 'monospace' }}>{ex.hand}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: ex.action.includes('Fold') || ex.action.includes('Give up') ? '#ef4444' : ex.action.includes('Check Turn') || ex.action.includes('check-fold') ? '#f59e0b' : '#10b981' }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#fff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{ex.hand}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: ex.action.includes('Fold') || ex.action.includes('Give up') ? '#ef4444' : ex.action.includes('Check Turn') || ex.action.includes('check-fold') ? '#86daff' : '#10b981' }}>
                   {ex.action}
                 </span>
               </div>

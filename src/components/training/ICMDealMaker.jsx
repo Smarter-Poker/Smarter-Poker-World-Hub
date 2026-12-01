@@ -18,7 +18,7 @@ const DEAL_SCENARIOS = [
     icmEquity: 'P1: $3,920 | P2: $3,450 | You: $2,630',
     chipChop: 'P1: $5,000 | P2: $3,000 | You: $2,000',
     advice: 'ICM gives you $630 MORE than chip chop. Push hard for ICM deal - it heavily favors short stacks.' },
-  { scenario: '4 Players - Pay Bubble', icon: '●', color: '#f59e0b',
+  { scenario: '4 Players - Pay Bubble', icon: '●', color: '#86daff',
     stacks: 'P1: 400K | P2: 300K | P3: 200K | You: 100K',
     prizes: '1st: $8K | 2nd: $5K | 3rd: $3K | 4th: $0',
     icmEquity: 'P1: $5,280 | P2: $4,510 | P3: $3,560 | You: $2,650',
@@ -30,7 +30,7 @@ const DEAL_SCENARIOS = [
     icmEquity: 'You: $8,400 | Villain: $7,600',
     chipChop: 'You: $8,400 | Villain: $7,600',
     advice: 'HU ICM = chip chop! Consider saving $7K each and playing for the remaining $2K for excitement.' },
-  { scenario: 'Even Stacks 3-Way', icon: '◇', color: '#8b5cf6',
+  { scenario: 'Even Stacks 3-Way', icon: '◇', color: '#86daff',
     stacks: 'All three: 333K each',
     prizes: '1st: $5,000 | 2nd: $3,000 | 3rd: $2,000',
     icmEquity: 'All: $3,333 each',
@@ -44,7 +44,7 @@ export default function ICMDealMaker() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ICM Deal Maker
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Negotiate Final Table Deals With ICM Equity.</p>
@@ -61,7 +61,7 @@ export default function ICMDealMaker() {
       </div>
 
       <motion.div key={scenIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: scen.color, marginBottom: 8 }}>{scen.scenario}</div>
         <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
           {[
@@ -72,7 +72,7 @@ export default function ICMDealMaker() {
           ].map((r, i) => (
             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', borderRadius: 6, padding: '6px 10px' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b' }}>{r.label}</span>
-              <span style={{ fontSize: 12, color: '#cbd5e1', fontFamily: 'monospace' }}>{r.val}</span>
+              <span style={{ fontSize: 12, color: '#cbd5e1', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{r.val}</span>
             </div>
           ))}
         </div>

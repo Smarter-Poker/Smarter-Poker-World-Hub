@@ -18,11 +18,17 @@
  * This is the pattern already proven on /hub/commander/venues/[id].
  */
 import { firstThatFits } from '../seo/titleFit.js';
+import { deriveEventEndDate, deriveOfferValidFrom } from '../seo/eventSchemaHelpers.mjs';
 import {
   buildSeriesFaqJsonLd,
   buildSeriesSpeakableJsonLd,
 } from './venueAeo.mjs';
 import { resolveSeriesWikidataLinks } from '../seo/wikidataRegistry.mjs';
+import {
+  buildSeriesMetaDescription,
+  buildSeriesSubEventSchema,
+} from '../seo/seriesEventSchema.mjs';
+import { isSyntheticTestSeries } from './seriesRouteIdentity.mjs';
 
 const TIMEOUT_MS = 10000;
 
@@ -155,9 +161,9 @@ export function seriesCacheControl(series, nowMs = Date.now()) {
   return nowMs - endMs > 2 * 24 * 60 * 60 * 1000 ? SERIES_CACHE_CONCLUDED : SERIES_CACHE_ACTIVE;
 }
 
-/** A series with no name has nothing to index. */
+/** A series with no name or a synthetic test fixture has nothing to index. */
 export function isPublicSeries(v) {
-  return !!v && !!v.name;
+  return !!v && !!v.name && !isSyntheticTestSeries(v);
 }
 
 /**
@@ -214,6 +220,28 @@ export async function fetchSeries(id, origin) {
 }
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/** Compact SERP-friendly range: "Aug 26-Sep 7, 2026" or "Aug 2026", or null. */
+export function formatShortRange(startDate, endDate) {
+  const part = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+    if (!m) return null;
+    const month = SHORT_MONTHS[Number(m[2]) - 1];
+    return month ? { month, day: String(Number(m[3])), year: m[1] } : null;
+  };
+  const a = part(startDate);
+  const b = part(endDate);
+  if (!a && !b) return null;
+  if (!b || !a) {
+    const one = a || b;
+    return `${one.month} ${one.day}, ${one.year}`;
+  }
+  if (a.year === b.year && a.month === b.month && a.day === b.day) return `${a.month} ${a.day}, ${a.year}`;
+  if (a.year === b.year && a.month === b.month) return `${a.month} ${a.day}-${b.day}, ${a.year}`;
+  if (a.year === b.year) return `${a.month} ${a.day}-${b.month} ${b.day}, ${a.year}`;
+  return `${a.month} ${a.year}-${b.month} ${b.year}`;
+}
 
 /** "February 25 to March 31, 2026", or a single date, or null. */
 export function formatRange(startDate, endDate) {
@@ -285,14 +313,18 @@ export function seriesTitle(v) {
   const name = typeof v.name === 'string' ? v.name.trim() : '';
   const venue = realPlace(v.venueName);
   const city = cityWithoutVenue(realPlace(v.city), venue);
+  const shortRange = formatShortRange(v.startDate, v.endDate);
+  const monthYear = /^\d{4}-\d{2}-\d{2}$/.test(String(v.startDate ?? ''))
+    ? `${SHORT_MONTHS[Number(String(v.startDate).slice(5, 7)) - 1]} ${String(v.startDate).slice(0, 4)}`
+    : null;
   return firstThatFits([
     venue ? `${name} At ${venue}` : null,
     city ? `${name} At ${city}` : null,
+    !venue && !city && shortRange ? `${name} (${shortRange})` : null,
+    !venue && !city && monthYear ? `${name} (${monthYear})` : null,
     name,
   ].filter(Boolean));
 }
-
-const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
 
 /**
  * A meta description Google will not truncate. The first sentence (what and
@@ -303,32 +335,7 @@ const money = (n) => `$${Number(n).toLocaleString('en-US')}`;
 export const DESCRIPTION_MAX = 160;
 
 export function seriesDescription(v) {
-  const range = formatRange(v.startDate, v.endDate);
-  const place = seriesPlace(v);
-  // Most detailed opening sentence that fits; a very long series name drops
-  // the dates, then the venue, rather than the name itself.
-  const openings = [
-    `${v.name}${place ? ` runs at ${place}` : ''}${range ? ` from ${range}` : ''}.`,
-    `${v.name}${place ? ` runs at ${place}` : ''}.`,
-    `${v.name}${range ? ` runs from ${range}` : ''}.`,
-    `${v.name}.`,
-  ];
-  let text = openings.find((o) => o.length <= DESCRIPTION_MAX) ?? openings[openings.length - 1];
-  const optional = [];
-  if (v.totalEvents) optional.push(`${v.totalEvents} events.`);
-  if (v.mainEventBuyin) {
-    optional.push(
-      v.mainEventGuaranteed
-        ? `Main event ${money(v.mainEventBuyin)} with a ${money(v.mainEventGuaranteed)} guarantee.`
-        : `Main event ${money(v.mainEventBuyin)}.`
-    );
-  }
-  optional.push('Full schedule, buy-ins and results on Smarter.Poker.');
-  for (const bit of optional) {
-    if (text.length + 1 + bit.length > DESCRIPTION_MAX) continue;
-    text += ` ${bit}`;
-  }
-  return text;
+  return buildSeriesMetaDescription(v, v?.events || [], { maxLength: 158 });
 }
 
 /**
@@ -392,7 +399,14 @@ export function seriesSchema(v) {
     // tab of the same name: the tab is the near-you view and the trail should
     // climb to the index (AEO phase 3, 2026-09-19).
     ['Poker Series', '/hub/poker-series'],
-    ...(state ? [[state.toUpperCase(), `/hub/poker-near-me/in/${encodeURIComponent(state.toLowerCase())}`]] : []),
+    // The state crumb names the Poker Near Me state directory, which answers
+    // 404 when it lists no rooms there. The series page's server props set
+    // stateDirectoryPath only when that directory has rooms (live SEO
+    // contract, 2026-11-28: a Missouri series' breadcrumb pointed at a 404),
+    // so without it the trail skips the state rather than citing a dead page.
+    ...(state && typeof v.stateDirectoryPath === 'string' && v.stateDirectoryPath
+      ? [[state.toUpperCase(), v.stateDirectoryPath]]
+      : []),
     ...(v.venueId ? [[venue || 'Venue', `/hub/venues/${encodeURIComponent(String(v.venueId))}`]] : []),
     [name || 'Series', path],
   ];
@@ -435,9 +449,15 @@ export function seriesSchema(v) {
       name: name || undefined,
       url,
       startDate: v.startDate,
+      endDate: deriveEventEndDate(v.startDate, v.endDate),
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       organizer,
+      performer: {
+        '@type': 'Organization',
+        name: place || name || 'Smarter.Poker',
+        url,
+      },
       location: {
         '@type': 'Place',
         name: place,
@@ -456,8 +476,7 @@ export function seriesSchema(v) {
     if (wikidataLinks.length > 0) {
       event.sameAs = wikidataLinks;
     }
-    if (v.endDate) event.endDate = v.endDate;
-    if (v.logoUrl) event.image = v.logoUrl;
+    event.image = v.logoUrl || `${site}/images/og-default.png`;
     if (v.mainEventBuyin) {
       event.offers = {
         '@type': 'Offer',
@@ -466,35 +485,11 @@ export function seriesSchema(v) {
         priceCurrency: 'USD',
         url,
         availability: 'https://schema.org/InStock',
+        validFrom: deriveOfferValidFrom(v.startDate),
       };
     }
-    // EVERY EVENT WITH A DATE. The series carries the location, which is
-    // what the events themselves mostly lack: a scraped event row records
-    // its date, time and buy in and leaves venue_name empty, because it is
-    // held at the series' venue. An event with no date is still listed on
-    // the page and still left out of the graph.
-    const subEvents = (v.events || [])
-      .filter((item) => item.startDate && item.name)
-      .map((item) => ({
-        '@type': 'Event',
-        name: item.name,
-        startDate: item.startTime ? `${item.startDate}T${item.startTime}` : item.startDate,
-        eventStatus: 'https://schema.org/EventScheduled',
-        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        organizer,
-        location: event.location,
-        superEvent: { '@id': `${url}#series` },
-        ...(item.buyin ? {
-          offers: {
-            '@type': 'Offer',
-            name: 'Buy In',
-            price: String(item.buyin),
-            priceCurrency: 'USD',
-            url,
-            availability: 'https://schema.org/InStock',
-          },
-        } : {}),
-      }));
+    // EVERY EVENT WITH A DATE (capped at 25 via buildSeriesSubEventSchema for rich SERP JSON-LD).
+    const subEvents = buildSeriesSubEventSchema(v, v.events || [], { maxEvents: 25, siteUrl: site });
     if (subEvents.length) event.subEvent = subEvents;
 
     nodes[0].about = { '@id': `${url}#series` };

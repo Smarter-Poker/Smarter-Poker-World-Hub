@@ -8,11 +8,11 @@ import React, { useState, useMemo } from 'react';
 
 const SPR_ZONES = [
   { max: 1, label: 'Ultra Low', color: '#ef4444', strategy: 'Commit with any pair or draw. Pot is laying huge odds. Shove or fold mentality.', hands: 'Any pair, any draw, Ace-high' },
-  { max: 3, label: 'Low', color: '#f59e0b', strategy: 'Top pair is a strong commit hand. Sets are the nuts. Draws can get it in with fold equity.', hands: 'Top pair+, strong draws, overpairs' },
-  { max: 6, label: 'Medium-Low', color: '#eab308', strategy: 'Need top pair good kicker+ to stack off. Sets and two pair are premium. Draws need implied odds.', hands: 'TPGK+, sets, two pair, nut draws' },
+  { max: 3, label: 'Low', color: '#86daff', strategy: 'Top pair is a strong commit hand. Sets are the nuts. Draws can get it in with fold equity.', hands: 'Top pair+, strong draws, overpairs' },
+  { max: 6, label: 'Medium-Low', color: '#86daff', strategy: 'Need top pair good kicker+ to stack off. Sets and two pair are premium. Draws need implied odds.', hands: 'TPGK+, sets, two pair, nut draws' },
   { max: 10, label: 'Medium', color: '#22c55e', strategy: 'Multi-street planning matters. Can bluff multiple streets. Sets and two pair preferred for stacking.', hands: 'Two pair+, sets, nut draws with backup equity' },
   { max: 16, label: 'Medium-High', color: '#3b82f6', strategy: 'Deep play. Position and skill edge maximized. Implied odds for speculative hands are excellent.', hands: 'Sets+, nut straights/flushes for full stacks' },
-  { max: Infinity, label: 'Deep', color: '#8b5cf6', strategy: 'Ultra-deep play. Speculative hands gain massive value. Avoid one-pair stacking. Implied odds dominate.', hands: 'Nut hands only for full stacks. Spec hands for implied odds.' },
+  { max: Infinity, label: 'Deep', color: '#86daff', strategy: 'Ultra-deep play. Speculative hands gain massive value. Avoid one-pair stacking. Implied odds dominate.', hands: 'Nut hands only for full stacks. Spec hands for implied odds.' },
 ];
 
 const PREFLOP_SCENARIOS = [
@@ -39,7 +39,7 @@ function StackToRatioCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>Stack-To-Pot Ratio Calculator</h3>
 
         {/* Inputs */}
@@ -83,7 +83,7 @@ function StackToRatioCalc() {
                 borderRight: '1px solid rgba(0,0,0,0.3)',
               }}>{z.label}</div>
             ))}
-            <div style={{ flex: 4, background: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Deep</div>
+            <div style={{ flex: 4, background: '#60a5fa', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>Deep</div>
           </div>
           {calc.spr <= 20 && (
             <div style={{ position: 'relative', height: 12 }}>

@@ -1,0 +1,28 @@
+.mast { margin:10px 12px 14px; }
+.headerActions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.headerActions:empty { display:none; }
+.headerActions :is(a,button) { min-width: 78px; }
+.mast + :global(.bankroll-main-layout) { flex-direction:column; }
+.sidebar { width:100%; min-width:0; padding:0 12px 14px; box-sizing:border-box; }
+.sidebar > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:5px; }
+.sidebar button { width:100%; margin:0; }
+.content { flex:1; width:100%; min-width:0; padding:0 12px 20px; box-sizing:border-box; }
+.panel, .dashboard { padding:clamp(12px,2vw,20px); }
+.dashboard { margin-bottom:16px; }
+.metric { padding:12px; min-width:0; overflow-wrap:anywhere; }
+.analyticsGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr)); gap:14px; align-items:start; }
+.analyticsCard { min-width:0; }
+.jarvisFooter { margin:20px 0 0; }
+.reportMetrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; margin:14px 0 20px; background:#35506a; border-block:1px solid #466584; }
+.reportMetric { display:grid; gap:7px; padding:clamp(12px,3vw,20px); background:linear-gradient(150deg,#192e45,#081522); color:#c4d7e7; }
+.reportMetric strong { color:#f0f8ff; font:700 clamp(23px,5vw,34px)/1.05 var(--sd-type,sans-serif); font-variant-numeric:tabular-nums; }
+.export { min-height:100dvh; background:#06101e; font-family:var(--font-inter,Inter),system-ui,sans-serif; color:#eff6ff; }
+.exportContent { max-width:850px; margin-inline:auto; padding:14px 12px max(16px,env(safe-area-inset-bottom)); }
+.exportContent .mast { margin:0 0 12px; }
+.exportList { margin:0; padding:0; list-style:none; }
+.exportRow { display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:12px; padding:13px 4px; }
+.exportRow + .exportRow { border-top:1px solid #36516c; }
+.exportRow svg { color:#9edbff; }
+.exportRow h2 { margin:0; font-size:20px; line-height:1.12; }
+.exportRow button { min-width:88px; }
+@media(max-width:600px){ .mast.mast { margin:8px 12px; } .exportContent .mast.mast { margin:0 0 12px; } .analyticsGrid { grid-template-columns:minmax(0,1fr); } }

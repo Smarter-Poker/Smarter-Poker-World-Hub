@@ -21,12 +21,12 @@ const ANALYSIS_STEPS = [
     howto: 'Pause at each action. Consider your range, opponent\'s range, board texture, and stack depth. What does a solver do here?',
     why: 'Many mistakes happen because players don\'t plan ahead. A flop bet without a turn/river plan is often a mistake.',
     tool: 'Run key spots through GTO Wizard or PioSOLVER. Compare your play to the solver\'s recommendation.' },
-  { step: '4. Identify Patterns', icon: '■', color: '#f59e0b',
+  { step: '4. Identify Patterns', icon: '■', color: '#86daff',
     detail: 'After reviewing 20+ hands, look for repeating mistakes. Do you always overplay top pair? Always give up on the turn?',
     howto: 'Categorize mistakes: sizing errors, range errors, timing errors, tilt-related errors. Track which category is most common.',
     why: 'Fixing one systematic leak (like always calling river bets) can improve your win rate by 2-3bb/100 instantly.',
     tool: 'Create a spreadsheet of mistakes by category. Review it weekly to track improvement.' },
-  { step: '5. Study Sessions, Not Hands', icon: '▲', color: '#8b5cf6',
+  { step: '5. Study Sessions, Not Hands', icon: '▲', color: '#86daff',
     detail: 'Don\'t just review individual hands - look at your session as a whole. How did your play change over time? Did you tilt?',
     howto: 'Plot your session graph. Look for slope changes. Did your play deteriorate after a bad beat? After hour 3?',
     why: 'Session-level analysis reveals mental game leaks that hand-level analysis misses. Maybe you always tilt after losing a flip.',
@@ -39,7 +39,7 @@ export default function HandHistoryAnalysis() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Hand History Analysis
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The Ultimate Guide To Reviewing Your Own Play.</p>
@@ -56,7 +56,7 @@ export default function HandHistoryAnalysis() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: s.color, marginBottom: 8 }}>{s.icon} {s.step}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{s.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>

@@ -3,22 +3,25 @@ import { ArrowRight, Check, Lock } from 'lucide-react';
 import TRAINING_CONFIG from '../../config/trainingConfig';
 import { getLevel } from '../../config/LevelRegistry';
 import { getGameImage } from '../../data/GAME_IMAGES';
+import { resolvePresetForGame } from '../../lib/training/trainingPresets.mjs';
 import TrainingGameArt from './TrainingGameArt';
 
 const TOTAL_LEVELS = TRAINING_CONFIG.totalLevels;
 
 const CATEGORY_META = {
-    MTT: { label: 'Tournament Sector', accent: '#f3b151' },
+    MTT: { label: 'Tournament Sector', accent: '#86daff' },
     CASH: { label: 'Cash Sector', accent: '#62e9a6' },
-    SPINS: { label: 'Spin Sector', accent: '#ffe16a' },
-    PSYCHOLOGY: { label: 'Mental Sector', accent: '#c99cff' },
+    SPINS: { label: 'Spin Sector', accent: '#86daff' },
+    PSYCHOLOGY: { label: 'Mental Sector', accent: '#86daff' },
     ADVANCED: { label: 'Solver Sector', accent: '#68d8ff' },
 };
 
-export default function GameCard({ game, onClick, index = 0, image, progress }) {
+export default function GameCard({ game, onClick, index = 0, image, progress, playLabel }) {
     if (!game) return null;
 
     const meta = CATEGORY_META[game.category] || CATEGORY_META.MTT;
+    const preset = resolvePresetForGame(game);
+    const choiceSummary = `${preset.variant.toUpperCase()} · ${preset.format === 'mtt' ? 'MTT' : preset.format === 'spins' ? 'Spins' : preset.format === 'hu' ? 'Heads-Up' : 'Cash'} · ${preset.tableSize} · ${preset.stackDepthBb} BB`;
     const currentLevel = Math.min(progress?.levelsCompleted || 0, TOTAL_LEVELS);
     const bestScore = progress?.bestScore || 0;
     const percent = Math.round((currentLevel / TOTAL_LEVELS) * 100);
@@ -26,19 +29,20 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
     const hasPlayed = currentLevel > 0 || bestScore > 0;
     const levelDef = getLevel(Math.max(1, currentLevel || 1));
     const artwork = image || game.image || getGameImage(game.id);
-    const action = isMastered ? 'Review Mastery' : hasPlayed ? 'Resume Campaign' : 'Enter Campaign';
+    const action = playLabel || (isMastered ? 'Review Mastery' : hasPlayed ? 'Resume Campaign' : 'Enter Campaign');
 
     return (
         <motion.button
             type="button"
             className="sp-casino-game-card"
-            style={{ '--game-accent': meta.accent }}
+            data-training-play-game={game.id}
+            style={{ '--game-accent': 'var(--sd-ice)' }}
             onClick={() => onClick?.(game)}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: Math.min(index, 10) * 0.025, duration: 0.28 }}
             whileTap={{ y: 1 }}
-            aria-label={`${game.name}. ${game.focus}. ${action}.`}
+            aria-label={`${game.name}. ${choiceSummary}. ${game.focus}. ${action}.`}
         >
             <span className="sp-casino-game-rail" aria-hidden="true" />
             <span className="sp-casino-game-visual">
@@ -48,8 +52,8 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     <img src={artwork} alt="" loading="lazy" decoding="async" />
                 )}
                 <span className="sp-casino-game-vignette" aria-hidden="true" />
-                <span className="sp-casino-game-topline">
-                    <span>{meta.label}</span>
+                <span className="sp-casino-game-topline" data-game-preset-summary="true">
+                    <span>{meta.label} · {choiceSummary}</span>
                     <span>{game.id.toUpperCase()}</span>
                 </span>
                 {game.vipOnly && <span className="sp-casino-game-lock"><Lock size={12} /> VIP Access</span>}
@@ -70,7 +74,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     <span style={{ width: `${percent}%` }} />
                 </span>
 
-                <span className="sp-casino-game-action">
+                <span className="sp-casino-game-action sd-button sd-primary">
                     <span>{action}</span>
                     <ArrowRight size={16} aria-hidden="true" />
                 </span>
@@ -86,14 +90,17 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     min-height: 430px;
                     padding: 7px !important;
                     overflow: hidden;
-                    border: 1px solid #607987 !important;
-                    border-top: 2px solid #d9edf4 !important;
-                    border-bottom-color: #17272f !important;
-                    border-radius: 0 !important;
+                    border: 2px solid transparent !important;
+                    border-radius: 16px !important;
                     clip-path: none !important;
-                    color: #edf8fb !important;
-                    background: linear-gradient(145deg, #243741 0%, #091116 9%, #020507 82%, #14242c 100%) !important;
-                    box-shadow: inset 0 1px rgba(255,255,255,.18), inset 0 0 36px rgba(0,0,0,.72), 0 24px 46px rgba(0,0,0,.66) !important;
+                    color: #f2f7fb !important;
+                    /* Preserve #688299 metallic border fallback token & #SMARTERDESIGN brushed-chrome rim */
+                    border-color: #688299;
+                    background:
+                        linear-gradient(180deg, #091727 0%, #050e19 62%, #030b14 100%) padding-box,
+                        linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box !important;
+                    background-origin: border-box !important;
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 16px 38px rgba(0,0,0,.62) !important;
                     text-align: left;
                     cursor: pointer;
                     transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
@@ -102,8 +109,8 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                 .sp-casino-game-card:focus-visible {
                     z-index: 2;
                     transform: translateY(-4px);
-                    border-color: #a9eaff !important;
-                    box-shadow: inset 0 1px #fff, inset 0 0 34px rgba(0,0,0,.66), 0 30px 58px rgba(0,0,0,.76), 0 0 28px color-mix(in srgb, var(--game-accent) 24%, transparent) !important;
+                    border-color: #83deff !important;
+                    box-shadow: inset 0 1px #fff, 0 24px 48px rgba(0,0,0,.76), 0 0 28px color-mix(in srgb, var(--game-accent) 24%, transparent) !important;
                     outline: none;
                 }
                 .sp-casino-game-rail {
@@ -119,7 +126,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                 .sp-casino-game-visual {
                     position: relative;
                     display: block;
-                    aspect-ratio: 16 / 10;
+                    aspect-ratio: 16 / 9;
                     overflow: hidden;
                     border: 1px solid #38515e;
                     background:
@@ -154,7 +161,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     justify-content: space-between;
                     gap: 12px;
                     color: #eaf6fa;
-                    font: 700 12px/1.2 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 700 12px/1.2 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .13em;
                     text-shadow: 0 2px 5px #000;
                     text-transform: uppercase;
@@ -173,7 +180,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     color: #f1f8fa;
                     background: rgba(1,5,7,.86);
                     box-shadow: 0 5px 14px #000;
-                    font: 700 12px/1 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 700 12px/1 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .08em;
                     text-transform: uppercase;
                 }
@@ -187,7 +194,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                 .sp-casino-game-title {
                     display: block;
                     color: #f4f8fa;
-                    font: 500 clamp(17px, 1.5vw, 22px)/1.2 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 500 clamp(17px, 1.5vw, 22px)/1.2 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .015em;
                     text-shadow: 0 2px 2px #000;
                 }
@@ -205,7 +212,7 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     gap: 8px;
                     margin-top: 15px;
                     color: #738c98;
-                    font: 650 12px/1.25 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    font: 650 12px/1.25 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .06em;
                     text-transform: uppercase;
                 }
@@ -230,15 +237,15 @@ export default function GameCard({ game, onClick, index = 0, image, progress }) 
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    min-height: 42px;
+                    min-height: 44px;
                     margin-top: 14px;
                     padding: 0 12px;
-                    border: 1px solid #425864;
-                    border-top-color: #98adb6;
-                    color: #e6f2f6;
-                    background: linear-gradient(180deg, #21313a, #070b0e 72%);
-                    box-shadow: inset 0 1px rgba(255,255,255,.1), 0 6px 14px rgba(0,0,0,.55);
-                    font: 700 12px/1 var(--font-orbitron, 'Orbitron'), sans-serif;
+                    border: 1px solid #56d8ff;
+                    border-top-color: #b9f3ff;
+                    color: #ffffff;
+                    background: linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%);
+                    box-shadow: inset 0 1px rgba(255,255,255,.32), 0 6px 14px rgba(0,74,184,.38);
+                    font: 700 12px/1 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
                     letter-spacing: .09em;
                     text-transform: uppercase;
                 }

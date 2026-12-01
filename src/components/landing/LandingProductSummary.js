@@ -134,13 +134,37 @@ export const LANDING_GUIDES = [
     id: 'research',
     name: 'Original Poker Research',
     href: '/research',
-    summary: 'First-Party Empirical Benchmarks On US Live Poker Room Rake, Tournament Buy-In Indexes, Population Leaks And Club Economics.',
+    summary: 'Exact Poker Math, US Poker Tax Rules, A Dated Tournament Buy-In Index, And Guides To Rake, Leaks And Club Economics.',
   },
   {
     id: 'tools-hub',
-    name: '34 Free Poker Calculators & Solvers',
+    name: '52 Free Poker Calculators & Solvers',
     href: '/tools',
     summary: 'Browser-Native ICM Deal Chop, Board Texture C-Bet, M-Ratio, Tax W-2G, PKO Bounty, Side Pot And Equity Calculators.',
+  },
+  {
+    id: 'poker-series',
+    name: 'Live Poker Tournament Series',
+    href: '/hub/poker-series',
+    summary: 'Complete Schedules, Buy-Ins, And Guarantees For WSOP, WPT, MSPT, RGPS, And Regional Casino Poker Series Across North America.',
+  },
+  {
+    id: 'poker-tours',
+    name: 'Traveling Poker Tours & Circuits',
+    href: '/hub/poker-tours',
+    summary: 'Track Every Major Traveling Poker Tour Stop, Circuit Schedule, And Championship Main Event Across US Card Rooms.',
+  },
+  {
+    id: 'events-calendar',
+    name: 'Live Poker Events Calendar',
+    href: '/hub/events-calendar',
+    summary: 'Daily And Monthly National Poker Tournament Calendar Featuring Upcoming Series Starts, Guarantees, And Host Venue Profiles.',
+  },
+  {
+    id: 'home-games-near-me',
+    name: 'Home Poker Games Near Me',
+    href: '/hub/home-games/near-me',
+    summary: 'Browse Public Home Poker Games By State And City With Host Reputation Badges, Blind Structures, And Free Seating Tools.',
   },
   {
     id: 'matchups',
@@ -194,7 +218,7 @@ export const LANDING_GUIDES = [
     id: 'state-guides',
     name: 'US State Poker Legality & Tax Directory',
     href: '/poker-rooms/states',
-    summary: 'State-By-State Minimum Gambling Age, Live Cardroom Legal Status, Rake Models And Tax Withholding Across Fifteen Top States.',
+    summary: 'State-By-State Minimum Gambling Age, Live Cardroom Legal Status, Rake Models And Tax Withholding Across All 50 US States And DC.',
   },
   {
     id: 'series-guides',
@@ -226,7 +250,7 @@ export default function LandingProductSummary() {
         Smarter Poker Is A Free Online Poker Platform From Smarter Software Inc. That Combines GTO Training,
         Private Poker Clubs, A Live Poker Room Directory, Bankroll Tracking And Community Features In One
         World Hub. There Is No Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And
-        Diamonds Are A Promotional Rewards Currency.
+        Diamonds Are Play-Money Virtual Currency With No Cash Value.
       </p>
       <div style={styles.grid}>
         {LANDING_PRODUCTS.map((product) => (
@@ -291,6 +315,14 @@ export default function LandingProductSummary() {
           First-Time Casino Guide
         </Link>
         {' '}
+        <Link href="/learn/best-poker-players" style={styles.inlineLink}>
+          Best Poker Players
+        </Link>
+        {' '}
+        <Link href="/sitemap" style={styles.inlineLink}>
+          HTML Sitemap
+        </Link>
+        {' '}
         <Link href="/poker-rooms/comps-and-tipping-guide" style={styles.inlineLink}>
           Casino Comps &amp; Tipping
         </Link>
@@ -325,13 +357,13 @@ const styles = {
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
     gap: 16,
   },
   card: {
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(0, 198, 255, 0.18)',
-    borderRadius: 12,
+    background: '#0d1f33',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px 18px 16px',
   },
   h2: {

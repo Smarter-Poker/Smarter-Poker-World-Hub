@@ -14,7 +14,7 @@ const BALANCE_SPOTS = [
     betRange: 'Strong hands, draws with equity, some air',
     checkRange: 'Medium pairs, backdoor draws, showdown value',
     note: 'Wet boards require selectivity. Check more and bet larger when you do bet.' },
-  { spot: 'Turn Barrel (after flop c-bet)', betFreq: 55, checkFreq: 45, color: '#f59e0b',
+  { spot: 'Turn Barrel (after flop c-bet)', betFreq: 55, checkFreq: 45, color: '#86daff',
     betRange: 'Strong hands, improved draws, scare card bluffs',
     checkRange: 'Medium hands with showdown, weak hands giving up',
     note: 'Turn is where bluffs start dropping out. Only barrel with equity or strong hands.' },
@@ -22,7 +22,7 @@ const BALANCE_SPOTS = [
     betRange: '2:1 value to bluff ratio (for pot-sized bets)',
     checkRange: 'Medium hands → check for showdown',
     note: 'For pot-size bets: 2 value combos for every 1 bluff combo. This is the GTO ratio.' },
-  { spot: 'BB Defense vs BTN Open', betFreq: 55, checkFreq: 45, color: '#8b5cf6',
+  { spot: 'BB Defense vs BTN Open', betFreq: 55, checkFreq: 45, color: '#86daff',
     betRange: '3-bet 12-15%, call 40-45%',
     checkRange: 'Fold ~45%',
     note: 'Defend ~55% of hands vs BTN opens. Mix between 3-bets and calls.' },
@@ -34,7 +34,7 @@ export default function BalancingFrequencies() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #6366f1, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ◇ Balancing Frequencies
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>GTO-Balanced Frequencies For Every Major Decision Point.</p>
@@ -51,7 +51,7 @@ export default function BalancingFrequencies() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 12 }}>{spot.spot}</div>
 
         {/* Frequency bar */}

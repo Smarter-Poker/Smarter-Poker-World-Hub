@@ -21,12 +21,12 @@ const DRAW_TYPES = [
     equity: '~35% vs top set. Decent but not amazing. Need backup equity.',
     play: 'Call a pot bet. Raise if you have additional straight outs or pair outs.',
     math: 'Turn: 9/45 = 20% | River: 9/44 = 20.5% | Combined: ~35%' },
-  { name: 'Gutshot + Flush', outs: 12, icon: '◆', color: '#f59e0b',
+  { name: 'Gutshot + Flush', outs: 12, icon: '◆', color: '#86daff',
     example: 'Hand: A♥K♥J♦x on board Q♥8♥3♣ - Flush (9) + Gutshot (3 unique) = 12 outs',
     equity: '~43% vs top pair. A strong semi-bluffing hand with good equity.',
     play: 'Semi-bluff the flop and turn. If raised, you can call profitably.',
     math: 'Turn: 12/45 = 26.7% | River: 12/44 = 27.3% | Combined: ~43%' },
-  { name: 'Set (Boat Draw)', outs: 7, icon: '■', color: '#8b5cf6',
+  { name: 'Set (Boat Draw)', outs: 7, icon: '■', color: '#86daff',
     example: 'Hand: 8♠8♥xx on board 8♣7♠6♠ - Set needs to fill up: 7 outs (1 eight + 3 sevens + 3 sixes)',
     equity: '~28% vs made straight. You need the board to pair to win.',
     play: 'In PLO, sets on wet boards must fill up. Call draws but don\'t go wild.',
@@ -39,7 +39,7 @@ export default function PLODrawMath() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         PLO Draw Mathematics
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Calculate Outs, Equity, And Wraps In Omaha.</p>
@@ -56,15 +56,15 @@ export default function PLODrawMath() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.icon} {d.name}</span>
-          <span style={{ padding: '4px 10px', borderRadius: 20, background: `${d.color}20`, fontSize: 13, fontWeight: 800, color: d.color }}>{d.outs} Outs</span>
+          <span style={{ padding: '4px 10px', borderRadius: 0, background: `${d.color}20`, fontSize: 13, fontWeight: 800, color: d.color }}>{d.outs} Outs</span>
         </div>
-        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: d.color }}>{d.example}</div>
         </div>
-        <div style={{ background: `${d.color}06`, borderRadius: 8, padding: 10, marginBottom: 8, fontFamily: 'monospace', borderLeft: `3px solid ${d.color}` }}>
+        <div style={{ background: `${d.color}06`, borderRadius: 8, padding: 10, marginBottom: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', borderLeft: `3px solid ${d.color}` }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: d.color }}>MATH</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{d.math}</div>
         </div>

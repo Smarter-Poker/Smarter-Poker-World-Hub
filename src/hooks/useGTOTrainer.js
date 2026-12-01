@@ -33,6 +33,95 @@ import {
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
+const RECORD_OUTBOX_STORAGE_KEY = 'sp_training_record_outbox';
+const RECORD_OUTBOX_MAX_ENTRIES = 25;
+
+function readFailedAnswerOutbox() {
+  if (typeof sessionStorage === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(RECORD_OUTBOX_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item) => item && typeof item === 'object' && item.submissionId);
+    }
+    if (parsed && typeof parsed === 'object') {
+      return Object.values(parsed).filter((item) => item && typeof item === 'object' && item.submissionId);
+    }
+    return [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeFailedAnswerOutbox(entries) {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const valid = (Array.isArray(entries) ? entries : [])
+      .filter((item) => item && typeof item === 'object' && item.submissionId)
+      .slice(-RECORD_OUTBOX_MAX_ENTRIES);
+    if (valid.length === 0) {
+      sessionStorage.removeItem(RECORD_OUTBOX_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(RECORD_OUTBOX_STORAGE_KEY, JSON.stringify(valid));
+    }
+  } catch (_) {
+    /* ignore storage quota errors */
+  }
+}
+
+export function enqueueFailedAnswerOutbox(submissionPayload) {
+  if (!submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) {
+    return [];
+  }
+  const existing = readFailedAnswerOutbox();
+  const deduped = existing.filter(
+    (entry) => String(entry.submissionId) !== String(submissionPayload.submissionId),
+  );
+  const next = [
+    ...deduped,
+    {
+      ...submissionPayload,
+      queuedAt: Date.now(),
+    },
+  ].slice(-RECORD_OUTBOX_MAX_ENTRIES);
+  writeFailedAnswerOutbox(next);
+  return next;
+}
+
+export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { flushed: 0, remaining: readFailedAnswerOutbox().length };
+  }
+  const queue = readFailedAnswerOutbox();
+  if (queue.length === 0) return { flushed: 0, remaining: 0 };
+
+  const remaining = [];
+  let flushed = 0;
+
+  for (const item of queue) {
+    try {
+      const response = await trainingFetchFn('/api/training/record-question', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(item),
+      });
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
+        flushed += 1;
+      } else {
+        remaining.push(item);
+      }
+    } catch (_) {
+      remaining.push(item);
+    }
+  }
+
+  writeFailedAnswerOutbox(remaining);
+  return { flushed, remaining: remaining.length };
+}
+
 /**
  * roadmap #3 — GAME MODE.
  * GTO Wizard offers Full Hand (play the hand out across streets), Spot (a
@@ -170,14 +259,21 @@ function normalizeExternalTrainingSessionId(value) {
 }
 
 function createDeliveryFamilyKey(gameId, level, trainerConfig) {
+  const explicitTargetPos = trainerConfig?.targetPositions || trainerConfig?.position || '';
+  const normalizedTargetPos = Array.isArray(explicitTargetPos)
+    ? explicitTargetPos.join(',').toUpperCase()
+    : String(explicitTargetPos).toUpperCase();
   return JSON.stringify({
     gameId,
     level: Math.max(1, Math.min(12, Number(level) || 1)),
     difficulty: String(resolveDeliveryDifficulty(trainerConfig)).toLowerCase(),
     gameMode: String(trainerConfig?.gameMode || 'full').toLowerCase(),
     targetStreet: String(trainerConfig?.targetStreet || trainerConfig?.street || '').toLowerCase() || null,
+    targetPositions: normalizedTargetPos && normalizedTargetPos !== 'ANY' ? normalizedTargetPos : null,
     handSelection: String(trainerConfig?.handSelection || 'all').toLowerCase(),
     variant: String(trainerConfig?.variant || '').toLowerCase() || null,
+    bettingStructure: String(trainerConfig?.bettingStructure || '').toLowerCase() || null,
+    format: String(trainerConfig?.format || '').toLowerCase() || null,
     duelToken: String(trainerConfig?.duelToken || '').trim() || null,
     syncedHandId: String(trainerConfig?.syncedHandId || '').trim() || null,
     custom: isCustomTrainerConfig(trainerConfig) ? {
@@ -405,6 +501,8 @@ export default function useGTOTrainer(
   // the same ordinal, continuation, or completion operation.
   const [transitionError, setTransitionError] = useState(null);
   const [transitionRetrying, setTransitionRetrying] = useState(false);
+  const [outboxPendingCount, setOutboxPendingCount] = useState(() => readFailedAnswerOutbox().length);
+  const singleQuestionPrefetchRef = useRef(null);
   const trainingSessionIdRef = useRef(null);
   const trainingSessionGameIdRef = useRef(null);
   const externalSessionIdRef = useRef(null);
@@ -514,6 +612,7 @@ export default function useGTOTrainer(
   const [handSummary, setHandSummary] = useState(null);
   const [lastSelectedAction, setLastSelectedAction] = useState(null);
   const multiStreetHandRef = useRef(null);
+  const questionActivatedAtRef = useRef(Date.now());
 
   const activateNewTrainingQuestion = useCallback((question) => {
     if (!question) throw new Error('A signed Training question is required.');
@@ -524,6 +623,7 @@ export default function useGTOTrainer(
     // only after record-question persists the decision and reveals that
     // canonical action in its feedback response.
     multiStreetHandRef.current = null;
+    questionActivatedAtRef.current = Date.now();
     setIsMultiStreetActive(false);
     setCurrentStreet(street);
     setCurrentQuestion(question);
@@ -593,6 +693,24 @@ export default function useGTOTrainer(
       });
       if (trainerConfig?.gameMode === 'street' && trainerConfig?.targetStreet) {
         params.set('targetStreet', trainerConfig.targetStreet);
+      }
+      const prefetchTargetPos = trainerConfig?.targetPositions || trainerConfig?.position;
+      if (prefetchTargetPos && String(prefetchTargetPos).toLowerCase() !== 'any') {
+        params.set(
+          'targetPositions',
+          Array.isArray(prefetchTargetPos)
+            ? prefetchTargetPos.join(',')
+            : String(prefetchTargetPos).toUpperCase(),
+        );
+      }
+      if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
+        params.set('variant', String(trainerConfig.variant).toLowerCase());
+      }
+      if (trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+        params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+      }
+      if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+        params.set('format', String(trainerConfig.format).toLowerCase());
       }
 
       const response = await trainingFetch(`/api/training/batch-preload?${params}`);
@@ -688,6 +806,24 @@ export default function useGTOTrainer(
       });
       if (trainerConfig?.gameMode === 'street' && trainerConfig?.targetStreet) {
         params.set('targetStreet', trainerConfig.targetStreet);
+      }
+      const prefetchTargetPos = trainerConfig?.targetPositions || trainerConfig?.position;
+      if (prefetchTargetPos && String(prefetchTargetPos).toLowerCase() !== 'any') {
+        params.set(
+          'targetPositions',
+          Array.isArray(prefetchTargetPos)
+            ? prefetchTargetPos.join(',')
+            : String(prefetchTargetPos).toUpperCase(),
+        );
+      }
+      if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
+        params.set('variant', String(trainerConfig.variant).toLowerCase());
+      }
+      if (trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+        params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+      }
+      if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+        params.set('format', String(trainerConfig.format).toLowerCase());
       }
 
       const response = await trainingFetch(`/api/training/get-question?${params}`);
@@ -787,6 +923,20 @@ export default function useGTOTrainer(
       gameMode: trainerConfig?.gameMode || 'full',
       handSelection: trainerConfig?.handSelection || 'all',
       targetStreet: trainerConfig?.targetStreet || trainerConfig?.street || null,
+      targetPositions: (() => {
+        const tp = trainerConfig?.targetPositions || trainerConfig?.position;
+        if (!tp || String(tp).toLowerCase() === 'any') return null;
+        return Array.isArray(tp) ? tp.join(',') : String(tp).toUpperCase();
+      })(),
+      variant: trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())
+        ? String(trainerConfig.variant).toLowerCase()
+        : null,
+      bettingStructure: trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())
+        ? String(trainerConfig.bettingStructure).toLowerCase()
+        : null,
+      format: trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())
+        ? String(trainerConfig.format).toLowerCase()
+        : null,
     };
     if (attemptId) reissueBody.attemptId = attemptId;
     const immutableBody = JSON.stringify(reissueBody);
@@ -910,7 +1060,7 @@ export default function useGTOTrainer(
           gameId,
           gameType: trainerConfig.gameType || 'cash',
           stackDepth: (trainerConfig.stackDepth || 100).toString(),
-          count: (trainerConfig.questionsCount || effectiveQuestionsPerLevel).toString(),
+          count: ([10, 25, 50, 100].includes(Number(trainerConfig.questionsCount)) ? Number(trainerConfig.questionsCount) : 25).toString(),
           level: effectiveLevel.toString(),
           difficulty: resolveDeliveryDifficulty(trainerConfig),
           sessionId: trainingSessionId,
@@ -946,6 +1096,15 @@ export default function useGTOTrainer(
         }
         if (trainerConfig.spotType) {
           params.set('spotType', trainerConfig.spotType);
+        }
+        if (trainerConfig.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
+          params.set('variant', String(trainerConfig.variant).toLowerCase());
+        }
+        if (trainerConfig.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+          params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+        }
+        if (trainerConfig.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+          params.set('format', String(trainerConfig.format).toLowerCase());
         }
         apiUrl = `/api/training/custom-train?${params}`;
         console.debug(`[GTOTrainer] Custom trainer: ${trainerConfig.label || 'custom config'}`);
@@ -985,7 +1144,7 @@ export default function useGTOTrainer(
           params.set('targetStreet', trainerConfig.targetStreet);
           params.set('gameMode', 'street');
         }
-        const explicitTargetPosition = trainerConfig?.targetPositions || trainerConfig?.position;
+        const explicitTargetPosition = trainerConfig?.targetPositions || trainerConfig?.position || trainerConfig?.heroPosition;
         if (explicitTargetPosition && String(explicitTargetPosition).toLowerCase() !== 'any') {
           params.set(
             'targetPositions',
@@ -994,11 +1153,20 @@ export default function useGTOTrainer(
               : String(explicitTargetPosition).toUpperCase(),
           );
         }
-        if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6'].includes(String(trainerConfig.variant).toLowerCase())) {
+        if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
           params.set('variant', String(trainerConfig.variant).toLowerCase());
+        }
+        if (trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+          params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+        }
+        if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+          params.set('format', String(trainerConfig.format).toLowerCase());
         }
         if (trainerConfig?.duelToken && typeof trainerConfig.duelToken === 'string') {
           params.set('duelToken', trainerConfig.duelToken.trim());
+        }
+        if (trainerConfig?.duelRole) {
+          params.set('duelRole', trainerConfig.duelRole);
         }
         if (trainerConfig?.syncedHandId && typeof trainerConfig.syncedHandId === 'string') {
           params.set('syncedHandId', trainerConfig.syncedHandId.trim());
@@ -1012,11 +1180,16 @@ export default function useGTOTrainer(
 
       let data;
       let response = null;
+      const isCatalogPresetDefault = trainerConfig?.configType === 'catalog-preset'
+        && (!trainerConfig?.variant || trainerConfig.variant === 'nlh')
+        && (!trainerConfig?.bettingStructure || trainerConfig.bettingStructure === 'no_limit');
       const isStandardSession = !isCustomTrainerConfig(trainerConfig)
         && !trainerConfig?.syncedHandId
         && !trainerConfig?.duelToken
         && !trainerConfig?.targetStreet
         && !trainerConfig?.targetPositions
+        && (!trainerConfig?.bettingStructure || isCatalogPresetDefault)
+        && (!trainerConfig?.format || isCatalogPresetDefault)
         && (!trainerConfig?.variant || trainerConfig.variant === 'nlh');
       const browserIsOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -1287,34 +1460,78 @@ export default function useGTOTrainer(
       }
 
       const { questionId, selectedAnswer } = submission;
+      const submissionPayload = {
+        userId,
+        gameId,
+        questionId,
+        policyChecksum: submission.policyChecksum || null,
+        submissionId: submission.submissionId,
+        sessionId: submission.sessionId,
+        attemptId: submission.attemptId,
+        snapshotKey: submission.snapshotKey,
+        sessionKind: submission.sessionKind,
+        sessionTargetHands: submission.sessionTargetHands,
+        handOrdinal: submission.handOrdinal,
+        decisionOrdinal: submission.decisionOrdinal,
+        countsTowardCompletion: submission.countsTowardCompletion,
+        practiceOnly: submission.practiceOnly,
+        gradingReceipt: submission.gradingReceipt,
+        selectedAnswer,
+        gradingMode: submission.gradingMode,
+        rng: submission.rng,
+        variant: submission.variant || trainerConfig?.variant || null,
+        bettingStructure: submission.bettingStructure || trainerConfig?.bettingStructure || null,
+        format: submission.format || trainerConfig?.format || null,
+        timeSpentMs: Number.isFinite(Number(submission.timeSpentMs))
+          ? Math.max(50, Math.round(Number(submission.timeSpentMs)))
+          : null,
+      };
+      let lastNetworkFailure = false;
       try {
         for (let attempt = 0; attempt < 3; attempt++) {
-          const response = await trainingFetch('/api/training/record-question', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              userId,
-              gameId,
-              questionId,
-              policyChecksum: submission.policyChecksum || null,
-              submissionId: submission.submissionId,
-              sessionId: submission.sessionId,
-              attemptId: submission.attemptId,
-              snapshotKey: submission.snapshotKey,
-              sessionKind: submission.sessionKind,
-              sessionTargetHands: submission.sessionTargetHands,
-              handOrdinal: submission.handOrdinal,
-              decisionOrdinal: submission.decisionOrdinal,
-              countsTowardCompletion: submission.countsTowardCompletion,
-              practiceOnly: submission.practiceOnly,
-              gradingReceipt: submission.gradingReceipt,
-              selectedAnswer,
-              gradingMode: submission.gradingMode,
-              rng: submission.rng,
-            }),
-          });
+          let response;
+          try {
+            response = await trainingFetch('/api/training/record-question', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                userId,
+                gameId,
+                questionId,
+                policyChecksum: submission.policyChecksum || null,
+                submissionId: submission.submissionId,
+                sessionId: submission.sessionId,
+                attemptId: submission.attemptId,
+                snapshotKey: submission.snapshotKey,
+                sessionKind: submission.sessionKind,
+                sessionTargetHands: submission.sessionTargetHands,
+                handOrdinal: submission.handOrdinal,
+                decisionOrdinal: submission.decisionOrdinal,
+                countsTowardCompletion: submission.countsTowardCompletion,
+                practiceOnly: submission.practiceOnly,
+                gradingReceipt: submission.gradingReceipt,
+                selectedAnswer,
+                gradingMode: submission.gradingMode,
+                rng: submission.rng,
+                variant: submissionPayload.variant,
+                bettingStructure: submissionPayload.bettingStructure,
+                format: submissionPayload.format,
+                timeSpentMs: submissionPayload.timeSpentMs,
+              }),
+            });
+          } catch (networkErr) {
+            lastNetworkFailure = true;
+            if (attempt === 2) {
+              const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
+              setOutboxPendingCount(nextOutbox.length);
+              throw networkErr;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
+            continue;
+          }
+          lastNetworkFailure = false;
           if (response.ok) {
             const payload = await response.json().catch(() => ({}));
             assertRecordedAnswerAcknowledgement(payload, submission);
@@ -1322,6 +1539,11 @@ export default function useGTOTrainer(
             if (!serverEvidence || !payload?.feedback || typeof serverEvidence.isCorrect !== 'boolean') {
               throw new Error('The Training server did not return an authoritative verdict and feedback reveal.');
             }
+            void flushFailedAnswerOutbox(trainingFetch).then((flushedRes) => {
+              if (flushedRes && typeof flushedRes.remaining === 'number') {
+                setOutboxPendingCount(flushedRes.remaining);
+              }
+            });
             return {
               ok: true,
               evidence: serverEvidence,
@@ -1346,11 +1568,16 @@ export default function useGTOTrainer(
           }
           const retryable = response.status === 429 || response.status >= 500;
           if (!retryable || attempt === 2) {
+            if (retryable) lastNetworkFailure = true;
             throw new Error(detail || `Answer persistence failed (${response.status})`);
           }
           await new Promise(resolve => setTimeout(resolve, 250 * (2 ** attempt)));
         }
       } catch (err) {
+        if (lastNetworkFailure) {
+          const nextOutbox = enqueueFailedAnswerOutbox(submissionPayload);
+          setOutboxPendingCount(nextOutbox.length);
+        }
         console.warn('[Training] Answer evidence was not persisted:', err?.message || err);
         return { ok: false, error: err?.message || 'Answer persistence failed' };
       }
@@ -1462,6 +1689,41 @@ export default function useGTOTrainer(
   const submitAnswer = useCallback(
     async (selectedOptionId, meta) => {
       if (!currentQuestion || showFeedback) return;
+      const publicQuestion = currentQuestion;
+      const options = publicQuestion.options || [];
+      const scenario = publicQuestion.scenario || {};
+      const selectedText = options.find((o) => o.id === selectedOptionId)?.text || selectedOptionId;
+
+      if (Number(publicQuestion?._retryCount) > 0 && publicQuestion?.correctAnswer) {
+        const retryCorrectAnswer = publicQuestion.correctAnswer;
+        const retryFrequencies = publicQuestion.gtoFrequencies || publicQuestion.frequencies || lastGTOFrequencies || {};
+        const selectedFreq = Number(retryFrequencies?.[selectedOptionId]);
+        const optimalFreq = Number(retryFrequencies?.[retryCorrectAnswer]);
+        const isRetryCorrect = String(selectedOptionId) === String(retryCorrectAnswer)
+          || (Number.isFinite(selectedFreq) && Number.isFinite(optimalFreq) && optimalFreq > 0 && selectedFreq >= optimalFreq - 0.5);
+        const retryClassification = isRetryCorrect
+          ? 'best'
+          : (Number.isFinite(selectedFreq) && selectedFreq >= 20 ? 'inaccuracy' : 'wrong');
+        const retryActionEvs = publicQuestion.actionEVs || publicQuestion?.evData?.actionEVs || null;
+        const retryEvLoss = isRetryCorrect
+          ? 0
+          : (retryActionEvs && Number.isFinite(Number(retryActionEvs[retryCorrectAnswer])) && Number.isFinite(Number(retryActionEvs[selectedOptionId]))
+              ? Math.max(0, Number((Number(retryActionEvs[retryCorrectAnswer]) - Number(retryActionEvs[selectedOptionId])).toFixed(2)))
+              : null);
+        setLastMoveClassification(retryClassification);
+        setLastEVLoss(retryEvLoss);
+        setLastEVLossMeasured(retryEvLoss !== null);
+        setLastGTOFrequencies(retryFrequencies);
+        setFeedbackResult(isRetryCorrect ? 'correct' : 'wrong');
+        if (publicQuestion.explanation) setExplanation(publicQuestion.explanation);
+        setShowFeedback(true);
+        setLastSelectedAction(selectedOptionId);
+        try {
+          trainingSounds.play(isRetryCorrect ? 'correct' : 'incorrect');
+        } catch (_) { /* non-critical audio */ }
+        return;
+      }
+
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setAnswerSaveError(
           'Reconnect before submitting. Offline hands remain visible, but cannot be graded or credited.'
@@ -1473,10 +1735,6 @@ export default function useGTOTrainer(
         return;
       }
 
-      const publicQuestion = currentQuestion;
-      const options = publicQuestion.options || [];
-      const scenario = publicQuestion.scenario || {};
-      const selectedText = options.find((o) => o.id === selectedOptionId)?.text || selectedOptionId;
       const gradingContext = publicQuestion?._gradingContext || null;
       if (
         !gradingContext?.receipt
@@ -1523,6 +1781,10 @@ export default function useGTOTrainer(
         selectedAnswer: selectedOptionId,
         gradingMode: gradingContext.difficultyMode || resolveDifficultyMode(),
         rng: submittedRng,
+        variant: trainerConfig?.variant || publicQuestion?.variant || scenario?.variant || null,
+        bettingStructure: trainerConfig?.bettingStructure || publicQuestion?.bettingStructure || scenario?.bettingStructure || null,
+        format: trainerConfig?.format || publicQuestion?.format || scenario?.format || null,
+        timeSpentMs: Math.max(50, Date.now() - (questionActivatedAtRef.current || Date.now())),
       };
       const submissionLease = captureTrainingLease();
       if (
@@ -1558,10 +1820,25 @@ export default function useGTOTrainer(
         const currentQuestion = {
           ...publicQuestion,
           ...feedback,
+          selectedAnswer: submission.selectedAnswer,
           scenario: revealedScenario,
           _gradingContext: publicQuestion._gradingContext,
+          _retryCount: Math.max(Number(publicQuestion?._retryCount) || 0, Number(entry?.retryCountAtSubmit) || 0),
         };
-        setCurrentQuestion(currentQuestion);
+        setCurrentQuestion((prev) => {
+          const activeRetryCount = Math.max(
+            Number(prev?._retryCount) || 0,
+            Number(publicQuestion?._retryCount) || 0,
+            Number(entry?.retryCountAtSubmit) || 0
+          );
+          if (activeRetryCount > (Number(entry?.retryCountAtSubmit) || 0)) {
+            return {
+              ...currentQuestion,
+              _retryCount: activeRetryCount,
+            };
+          }
+          return currentQuestion;
+        });
         const revealedStreet = String(revealedScenario.street || '').toLowerCase();
         const fullHandMode = (trainerConfig?.gameMode || 'full') === 'full';
         if (
@@ -2184,7 +2461,7 @@ export default function useGTOTrainer(
             console.warn('[App] Handled exception:', _e?.message || _e);
           }
         }
-        setStructuredExplanation(structured);
+        setStructuredExplanation(solverVerified ? structured : serverStructured);
       } catch (e) {
         setStructuredExplanation(null);
       }
@@ -2308,10 +2585,14 @@ export default function useGTOTrainer(
           // These four fields are the mandatory browser rendering of the
           // already-persisted server verdict. They remain explicit and gated
           // by manual Next even if every optional projection above fails.
-          setFeedbackResult(isCorrect ? 'correct' : 'wrong');
-          setExplanation(renderedExplanation);
-          setShowFeedback(true);
-          setLastSelectedAction(selectedOptionId);
+          // If the player already triggered Practice Again while persistence was
+          // settling, do not re-open the stale feedback modal over the active retry.
+          if (pendingAnswerPersistenceRef.current === entry) {
+            setFeedbackResult(isCorrect ? 'correct' : 'wrong');
+            setExplanation(feedback.explanation || renderedExplanation);
+            setShowFeedback(true);
+            setLastSelectedAction(selectedOptionId);
+          }
         }
       };
 
@@ -2322,6 +2603,7 @@ export default function useGTOTrainer(
       const entry = {
         lease: submissionLease,
         submission,
+        retryCountAtSubmit: Number(publicQuestion?._retryCount) || 0,
         promise: null,
         result: null,
         inFlight: false,
@@ -2466,6 +2748,15 @@ export default function useGTOTrainer(
       throw new Error('The Training session changed before completion could be verified.');
     }
 
+    try {
+      const flushedRes = await flushFailedAnswerOutbox(trainingFetch);
+      if (flushedRes && typeof flushedRes.remaining === 'number') {
+        setOutboxPendingCount(flushedRes.remaining);
+      }
+    } catch (_) {
+      /* non-fatal outbox drain before completion */
+    }
+
     const postAttempt = async (endpoint, label) => {
       const response = await trainingFetch(endpoint, {
         method: 'POST',
@@ -2537,7 +2828,7 @@ export default function useGTOTrainer(
    * 🚀 MULTI-STREET: First tries to advance the street within same hand
    * If no next street → advance to next hand from pre-loaded array
    */
-  const nextQuestion = useCallback(async () => {
+  const nextQuestion = useCallback(async (options = null) => {
     if (nextQuestionInFlightRef.current) return;
     const transitionLease = captureTrainingLease();
     if (!isTrainingLeaseActive(transitionLease)) return;
@@ -2551,6 +2842,39 @@ export default function useGTOTrainer(
     // replaces it at the same question number instead of consuming another
     // possibly stale preloaded entry or auto-advancing behind the feedback.
     const pendingPersistence = pendingAnswerPersistenceRef.current;
+
+    if (options && typeof options === 'object' && options.retry === true) {
+      pendingAnswerPersistenceRef.current = null;
+      setAnswerSaveError(null);
+      setTransitionError(null);
+      const baseQ = currentQuestion || options.retryQuestion;
+      if (baseQ) {
+        questionActivatedAtRef.current = Date.now();
+        setCurrentQuestion((prev) => {
+          const active = prev || baseQ;
+          const fallbackCorrect =
+            active?.correctAnswer ||
+            options?.retryQuestion?.correctAnswer ||
+            active?.scenario?.correctAnswer ||
+            active?.scenario?.brainEvaluation?.correctAnswer ||
+            active?.options?.[0]?.id ||
+            null;
+          return {
+            ...active,
+            ...(fallbackCorrect ? { correctAnswer: fallbackCorrect } : {}),
+            _retryCount: (Number(active?._retryCount) || 0) + 1,
+          };
+        });
+      }
+      setShowFeedback(false);
+      setFeedbackResult(null);
+      setLastSelectedAction(null);
+      if (pendingPersistence) {
+        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
+      }
+      return;
+    }
+
     const persistenceResult = pendingPersistence
       ? await persistPendingAnswer(pendingPersistence)
       : { ok: true };
@@ -3110,6 +3434,25 @@ export default function useGTOTrainer(
     showFeedback,
   ]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleOnlineFlush = () => {
+      void flushFailedAnswerOutbox(trainingFetch).then((res) => {
+        if (res && typeof res.remaining === 'number') {
+          setOutboxPendingCount(res.remaining);
+        }
+      });
+    };
+    window.addEventListener('online', handleOnlineFlush);
+    return () => window.removeEventListener('online', handleOnlineFlush);
+  }, []);
+
+  const nextHandPrefetched = Boolean(
+    (preloadComplete && preloadedQuestions[questionNumber])
+    || singleQuestionPrefetchRef.current?.handOrdinal === questionNumber + 1
+    || nextLevelCacheRef.current
+  );
+
   return {
     // Current state
     currentQuestion,
@@ -3127,6 +3470,8 @@ export default function useGTOTrainer(
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
+    outboxPendingCount,
+    nextHandPrefetched,
 
     // Pre-load state
     preloadComplete,

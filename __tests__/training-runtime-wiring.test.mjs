@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -130,6 +131,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
     },
+    '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
     '../../../src/lib/training/declaredStreet': { streetOfCachedRow: () => null },
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,
@@ -915,13 +917,18 @@ test('runtime uses canonical auth and fails closed on progress API errors', () =
 
 test('training hub keeps its signed-out primary action live and uses canonical login routing', () => {
   const hub = fs.readFileSync(path.join(ROOT, 'pages/hub/training.js'), 'utf8');
+  const header = fs.readFileSync(path.join(ROOT, 'src/components/training/lobby/TrainingLobbyHeader.jsx'), 'utf8');
+  const surface = `${hub}\n${header}`;
 
-  assert.match(hub, /pathname: '\/auth\/login'/);
-  assert.match(hub, /query: \{ redirect: '\/hub\/training' \}/);
-  assert.doesNotMatch(hub, /pathname: '\/login'|query: \{ next: '\/hub\/training' \}/);
-  assert.match(hub, /startDrill\(jarvisPick \|\| TRAINING_LIBRARY\[0\]\)/);
-  assert.doesNotMatch(hub, /disabled=\{!jarvisPick\}/);
-  assert.match(hub, /Build Better Decisions, One Hand At A Time\./);
+  assert.doesNotMatch(surface, /pathname: '\/login'|query: \{ next: '\/hub\/training' \}/);
+  assert.match(header, /onClick=\{\(\) => onPlayGame\(primaryGame/);
+  assert.match(hub, /onPlayGame=\{playGame\}/);
+  assert.match(hub, /const heroGame = jarvisPick \|\| TRAINING_LIBRARY\[0\]/);
+  const arena = fs.readFileSync(path.join(ROOT, 'pages/hub/training/arena/[gameId].js'), 'utf8');
+  assert.match(hub, /pathname: '\/hub\/training\/arena\/\[gameId\]'/);
+  assert.match(arena, /router\.replace\(`\/auth\/login\?redirect=\$\{encodeURIComponent\(router\.asPath\)\}`\)/);
+  assert.doesNotMatch(surface, /disabled=\{!jarvisPick\}/);
+  assert.match(surface, /<h1[^>]*>Training Games<\/h1>/);
   assert.match(hub, /label: 'Cash Games'/);
   assert.match(hub, /label: 'Mental Game'/);
 });
@@ -1152,7 +1159,7 @@ test('reports and custom solve do not manufacture successful activity', () => {
   const solverApi = fs.readFileSync(path.join(ROOT, 'pages/api/training/solver-api.js'), 'utf8');
   const routeAudit = fs.readFileSync(path.join(ROOT, 'scripts/training-route-wiring-audit.js'), 'utf8');
 
-  assert.match(reports, /export \{ default \} from '\.\/reports'/);
+  assert.match(reports, /import VerifiedTrainingReports from '\.\/reports'[\s\S]*export default VerifiedTrainingReports/);
   assert.match(routeAudit, /defaultExportPattern[\s\S]*default\(\?:\\s\+as\\s\+default\)\?/);
   assert.match(sharedReports, /No Verified Training Data Yet/);
   assert.match(sharedReports, /No Sample Or Estimated Player Statistics Are Displayed/);
@@ -1381,7 +1388,7 @@ test('legacy simulated reports and play surfaces route to verified data or Club 
 
   for (const [route, href] of Object.entries(routes)) {
     const source = fs.readFileSync(path.join(ROOT, `pages/hub/training/${route}.js`), 'utf8');
-    assert.ok(source.includes(`href="${href}"`), `${route} must route to ${href}`);
+    assert.ok(source.includes(`href="${href}"`) || source.includes(`destination: '${href}'`), `${route} must route to ${href}`);
     assert.doesNotMatch(source, /Math\.random|simulate position|heuristic GTO|GTO_BASELINES/);
   }
 

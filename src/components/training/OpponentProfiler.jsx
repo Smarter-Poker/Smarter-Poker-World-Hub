@@ -37,7 +37,7 @@ const ARCHETYPES = {
         label: 'LAG',
         fullName: 'Loose-Aggressive',
         icon: '▲',
-        color: '#f59e0b',
+        color: '#86daff',
         stats: { vpip: 30, pfr: 24, threeBet: 12, aggPct: 48, wtsd: 30 },
         description: 'Plays many hands and applies constant pressure. Harder to read - can have anything.',
         adjustments: [
@@ -79,7 +79,7 @@ const ARCHETYPES = {
         label: 'Maniac',
         fullName: 'Ultra-Aggressive',
         icon: '▲',
-        color: '#a855f7',
+        color: '#86daff',
         stats: { vpip: 55, pfr: 40, threeBet: 20, aggPct: 60, wtsd: 35 },
         description: 'Raises and re-raises with a huge range. Creates massive pots with weak holdings. Volatile.',
         adjustments: [
@@ -111,7 +111,7 @@ const StatBar = memo(({ label, value, max = 60, color, description }) => (
     <div style={{ marginBottom: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8' }} title={description}>{label}</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                 {value}%
             </span>
         </div>
@@ -243,7 +243,7 @@ const StatComparisonTable = memo(({ selectedTypes }) => {
                         {selectedTypes.map(t => (
                             <div key={t} style={{
                                 fontSize: 12, fontWeight: 700, textAlign: 'center',
-                                color: '#e2e8f0', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                color: '#e2e8f0', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                             }}>
                                 {ARCHETYPES[t].stats[s]}%
                             </div>
@@ -273,7 +273,7 @@ export default function OpponentProfiler() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -336,13 +336,25 @@ export default function OpponentProfiler() {
                         <StatComparisonTable selectedTypes={compareTypes} />
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8, marginTop: 8 }}>
                             {compareTypes.map(t => (
-                                <ProfileCard key={t} archetype={t} isSelected={true} onClick={() => {}} />
+                                <ProfileCard
+                                    key={t}
+                                    archetype={t}
+                                    isSelected={selectedType === t}
+                                    onClick={() => {
+                                        setSelectedType(t);
+                                        setCompareMode(false);
+                                    }}
+                                />
                             ))}
                         </div>
                     </>
                 ) : (
                     <>
-                        <ProfileCard archetype={selectedType} isSelected={true} onClick={() => {}} />
+                        <ProfileCard
+                            archetype={selectedType}
+                            isSelected={true}
+                            onClick={() => setCompareMode(true)}
+                        />
                         <div style={{ marginTop: 10 }}>
                             <AdjustmentsPanel archetype={selectedType} />
                         </div>

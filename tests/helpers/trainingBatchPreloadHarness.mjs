@@ -216,6 +216,16 @@ const ROUTE_INFRASTRUCTURE = Object.freeze([
 
 /** Compile the real route from source over the given Supabase boundary. */
 export async function loadRealBatchPreloadRoute(db, { authUserId }) {
+  return (await loadRealBatchPreloadModule(db, { authUserId })).default;
+}
+
+/**
+ * The same compile, returning the whole module. `privateNames` lists
+ * module-private functions (the route does not export them) to hand back
+ * alongside the exports, so a test can call the exact function the handler
+ * calls instead of a copy of it.
+ */
+export async function loadRealBatchPreloadModule(db, { authUserId, privateNames = [] } = {}) {
   const source = fs.readFileSync(path.join(ROOT, 'pages/api/training/batch-preload.js'), 'utf8');
   const babel = nodeRequire('@babel/core');
   const compiled = babel.transformSync(source, {
@@ -240,11 +250,15 @@ export async function loadRealBatchPreloadRoute(db, { authUserId }) {
     dependencies[specifier] = await load(path.join('pages/api/training', specifier));
   }
   const routeModule = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)((specifier) => {
+  for (const name of privateNames) assert.match(name, /^[A-Za-z_$][\w$]*$/);
+  const exposePrivate = privateNames
+    .map((name) => `\nmodule.exports.__private_${name} = ${name};`)
+    .join('');
+  new Function('require', 'module', 'exports', compiled + exposePrivate)((specifier) => {
     assert.ok(dependencies[specifier], `Unexpected batch-preload dependency: ${specifier}`);
     return dependencies[specifier];
   }, routeModule, routeModule.exports);
-  return routeModule.exports.default;
+  return routeModule.exports;
 }
 
 export function createApiResponse() {

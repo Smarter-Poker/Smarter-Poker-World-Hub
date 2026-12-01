@@ -2,12 +2,38 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
+import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+
+const FEATURES_FAQS = [
+  {
+    question: 'Are Smarter.Poker Calculators And Training Tools Free To Use?',
+    answer:
+      'Yes. All 52 Browser-Native Poker Calculators, Preflop Range Charts, Bankroll Session Logging, Live Poker Room Discovery, And Core GTO Training Modes Run Directly In The Browser With Zero Subscription Fees. Bankroll Pro Tools (Form W-2G Tax Reports, Receipt Scanning, Exports) Are Included With VIP Or A 24-Hour Pass For 25 Diamonds.',
+  },
+  {
+    question: 'How Does Smarter.Poker Replace Paid Poker Apps?',
+    answer:
+      'Smarter.Poker Consolidates 15 Verticals Into One World Hub: Bankroll Tax Tracking, Dealer Toke Tracking, Jarvis AI Hand Coaching, Virtual Poker Sandbox, Club Commander Cardroom Management, Private Poker Clubs, And Live Venue Waitlists.',
+  },
+  {
+    question: 'Can Poker Room Managers And Home Game Hosts Use Smarter.Poker?',
+    answer:
+      'Yes. Club Commander Provides Live Digital Waitlists, TV Displays, SMS Seat Alerts, And Tournament Clocks For Cardrooms, While The Home Games Directory Lets Hosts Manage Public Or Private Games With Free Blind Clocks.',
+  },
+];
 
 export const ALL_FEATURES = [
   {
     slug: 'bankroll-tax-tracker',
     title: 'Poker Bankroll & Form W-2G Tax Ledger',
-    badge: '100% Free Tax Ledger',
+    badge: 'Free Session Ledger',
     description: 'Track Session Wins And Losses, Scan Receipts, Log Form W-2G Jackpots, And Export IRS Schedule C CSV Spreadsheets For Your Certified Public Accountant.',
     href: '/features/bankroll-tax-tracker',
     appHref: '/hub/bankroll-manager',
@@ -20,7 +46,7 @@ export const ALL_FEATURES = [
     badge: 'Casino Dealer Suite',
     description: 'Log Cash And Tournament Downs, Track Tip Rates ($/hr And $/down), Manage Multi-Casino Shift Calendars, And Estimate Year-End Taxes.',
     href: '/features/poker-dealer-toke-tracker',
-    appHref: '/hub/commander',
+    appHref: '/hub/toke-tracker',
     mdHref: '/features/poker-dealer-toke-tracker.md',
     competitors: 'Free Alternative To DownCount & Poker Dealer Toolkit',
   },
@@ -30,7 +56,7 @@ export const ALL_FEATURES = [
     badge: 'Solver-Grade AI Coach',
     description: 'Analyze Hands In Conversational Plain English, Automatically Detect Hidden Strategic Leaks, And Practice GTO Solver Equilibrium Lines.',
     href: '/features/poker-ai-coach',
-    appHref: '/hub/training',
+    appHref: '/hub/personal-assistant',
     mdHref: '/features/poker-ai-coach.md',
     competitors: 'Free Alternative To PokerInk, Sharp Poker & DTO',
   },
@@ -107,8 +133,9 @@ export const ALL_FEATURES = [
   {
     slug: 'poker-near-me',
     title: 'Live Poker Near Me & Cardroom Directory',
-    badge: '320+ Live Poker Rooms',
-    description: 'Explore 324+ Verified Live Poker Rooms, 4,500+ Weekly Tournaments, WSOP/WPT Series Schedules, Real-Time Cash Games, And Waitlists With Instant GPS Directions.',
+    // Read at render time: the page renders ALL_FEATURES inside its room-count read.
+    get badge() { return `${currentRoomLabel()} Poker Rooms`; },
+    get description() { return `Explore ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments, WSOP/WPT Series Schedules, Cash Game Listings, And Waitlists With Instant GPS Directions.`; },
     href: '/features/poker-near-me',
     appHref: '/hub/poker-near-me/lobby',
     mdHref: '/features/poker-near-me.md',
@@ -207,7 +234,11 @@ export const WORLD_HUB_TOOLS_DIRECTORY = [
   { name: 'Editorial & Solver Standards', href: '/editorial-standards', category: 'Platform Utilities' },
 ];
 
-export default function FeaturesIndexPage() {
+function FeaturesIndexPage() {
+  // This page's room-count read (its venueStats prop, venueStatsContext).
+  const roomLabel = useRoomLabel();
+  const withPageStats = useWithVenueStats();
+  const features = withPageStats(() => ALL_FEATURES.map((feat) => ({ ...feat })));
   const collectionSchema = {
     '@type': 'CollectionPage',
     '@id': 'https://smarter.poker/features#page',
@@ -224,9 +255,13 @@ export default function FeaturesIndexPage() {
       '@type': 'Thing',
       name: 'Poker Software and Tools',
     },
+    speakable: {
+      '@type': 'SpeakableSpecification',
+      cssSelector: ['h1', 'header p'],
+    },
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: ALL_FEATURES.map((feat, index) => ({
+      itemListElement: features.map((feat, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         url: `https://smarter.poker${feat.href}`,
@@ -255,39 +290,50 @@ export default function FeaturesIndexPage() {
     ],
   };
 
+  const faqSchemaNode = {
+    '@type': 'FAQPage',
+    '@id': 'https://smarter.poker/features#faq',
+    mainEntity: FEATURES_FAQS.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+
   return (
     <>
       <SEOHead
         title="Platform Features Directory"
-        description="Comprehensive Guide to Smarter.Poker Free Tools: Bankroll Tax Tracker, Dealer Tokes, Jarvis AI Coach, Club Commander, Video Calls, GTO Solvers, And Trivia."
+        description="Comprehensive Guide To Smarter.Poker Free Tools: Bankroll Tax Tracker, Dealer Tokes, Jarvis AI Coach, Club Commander, Video Calls, GTO Solvers, And Trivia."
         canonical="/features"
         markdownUrl="https://smarter.poker/features.md"
-        jsonLd={[schemas.organization, collectionSchema, breadcrumbsSchema]}
+        jsonLd={[schemas.organization, collectionSchema, faqSchemaNode, breadcrumbsSchema]}
       />
 
+      <div style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.header}>
-          <div style={styles.badge}>Platform Verticals Directory</div>
-          <h1 style={styles.title}>Smarter.Poker Platform Features</h1>
-          <p style={styles.subtitle}>
-            Explore Professional Poker Tools Built For Players, Dealers, Cardroom Managers, And Coaches.
-            Every Tool Runs Directly In Your Web Browser With Zero Subscription Fees Or Paywalls.
-          </p>
-          <div style={styles.headerLinks}>
-            <Link href="/compare" style={styles.headerLink}>
-              View Competitor Comparisons
-            </Link>
-            <Link href="/freerolls" style={styles.headerLink}>
-              Daily Freerolls
-            </Link>
-            <Link href="/features.md" style={styles.headerLinkSecondary}>
-              View Plain-Text Markdown Directory
-            </Link>
-          </div>
-        </header>
+        <div style={{ marginBottom: 36 }}>
+          <SmarterSeoMasthead
+            vertical="features"
+            eyebrow="Platform Verticals Directory"
+            title="Smarter.Poker Platform Features"
+            lead="15 Professional Poker Verticals Built For Players, Dealers, Cardroom Managers & Coaches - Zero Paywalls."
+            stats={[
+              { label: 'Core Verticals', value: `${features.length} Modules` },
+              { label: 'Free Tools', value: '52 Calcs' },
+              { label: 'GTO Drills', value: '107 Games' },
+              { label: 'Poker Rooms', value: `${roomLabel} Venues` },
+            ]}
+            redirectPath="/features"
+            unlockKey="masthead-features"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/compare"
+            secondaryLabel="Competitor Matrix"
+          />
+        </div>
 
         <main style={styles.grid}>
-          {ALL_FEATURES.map((feat) => (
+          {features.map((feat) => (
             <article key={feat.slug} style={styles.card}>
               <div style={styles.cardTop}>
                 <span style={styles.cardBadge}>{feat.badge}</span>
@@ -314,17 +360,17 @@ export default function FeaturesIndexPage() {
           ))}
         </main>
 
-        <section style={{ marginTop: 64, paddingTop: 48, borderTop: '1px solid #1F2937' }} aria-labelledby="world-hub-directory-heading">
+        <section style={{ marginTop: 64, paddingTop: 48, borderTop: '1px solid rgba(148, 184, 224, 0.22)' }} aria-labelledby="world-hub-directory-heading">
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <div style={styles.badge}>Complete World Hub Directory</div>
-            <h2 id="world-hub-directory-heading" style={{ fontSize: '2rem', fontWeight: 800, color: '#FFFFFF', marginBottom: 12 }}>
+            <h2 id="world-hub-directory-heading" style={{ fontSize: '2rem', fontWeight: 800, color: '#ffffff', marginBottom: 12 }}>
               All Interactive Training Simulators, Calculators &amp; Hub Tools
             </h2>
             <p style={styles.subtitle}>
               Direct Server-Rendered Index Of Every Public Training Utility, Solver Reference, ICM Simulator, And Personal Assistant Tool Inside The Smarter.Poker World Hub.
             </p>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: 14 }}>
             {WORLD_HUB_TOOLS_DIRECTORY.map((tool) => (
               <Link
                 key={tool.href}
@@ -332,24 +378,30 @@ export default function FeaturesIndexPage() {
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
+                  justifyContent: 'center',
+                  minHeight: 44,
                   gap: 4,
                   padding: '14px 16px',
-                  background: '#111827',
-                  border: '1px solid #1F2937',
-                  borderRadius: 10,
+                  background: '#081121',
+                  border: '1px solid #2b4663',
+                  borderRadius: 0,
                   textDecoration: 'none',
                 }}
               >
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#34D399', letterSpacing: '0.03em' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.03em' }}>
                   {tool.category}
                 </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#60A5FA' }}>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#38bdf8' }}>
                   {tool.name}
                 </span>
               </Link>
             ))}
           </div>
         </section>
+
+        <div style={{ maxWidth: 1180, margin: '48px auto 40px' }}>
+          <FaqSection title="Smarter.Poker Platform Features FAQ" faqs={FEATURES_FAQS} />
+        </div>
 
         <CitationBacklinkBox
           title="Smarter.Poker Platform Features & Free Poker Tools Directory"
@@ -361,6 +413,28 @@ export default function FeaturesIndexPage() {
           publishedYear="2026"
           slug="smarter-poker-features-directory"
         />
+
+        <div style={{ marginTop: 32 }}>
+          <SmarterAccountUnlockGate
+            variant="calculator-pro"
+            context="features-index"
+            redirectPath="/features"
+          />
+        </div>
+
+        <div style={{ marginTop: 32 }}>
+          <SmarterConversionCta
+            eyebrow="Free Smarter.Poker Account"
+            title="Unlock All 15 Platform Verticals Free"
+            description="Create Your Free Smarter.Poker Account To Save Bankroll Sessions, Track Live Poker Rooms, And Practice 107 GTO Training Games."
+            primaryLabel="Create Free Account"
+            primaryHref="/auth/signup?redirect=/hub&src=features-index"
+            secondaryLabel="Sign In"
+            secondaryHref="/auth/login?redirect=/hub"
+            highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+          />
+        </div>
+      </div>
       </div>
     </>
   );
@@ -375,7 +449,9 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderFeaturesIndexMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderFeaturesIndexMarkdown();
+    const { renderWithLiveVenueStats } = await import('../../src/lib/server/venueStats.mjs');
+    // The room counts state one live read (snapshot fallback), as /api/ai/facts does.
+    const mdContent = await renderWithLiveVenueStats(renderFeaturesIndexMarkdown);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.write(mdContent);
@@ -383,17 +459,22 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
-    props: {},
+    props: { venueStats: await getVenueStatsProps() },
   };
 }
 
 const styles = {
+  page: {
+    minHeight: '100vh',
+    background: 'linear-gradient(180deg, #060d1a 0%, #081121 100%)',
+  },
   container: {
     maxWidth: 1240,
     margin: '0 auto',
     padding: '48px 24px 80px',
-    color: '#F3F4F6',
+    color: '#ffffff',
     fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif',
   },
   header: {
@@ -403,10 +484,10 @@ const styles = {
   badge: {
     display: 'inline-block',
     padding: '6px 14px',
-    background: 'rgba(217, 119, 6, 0.15)',
-    border: '1px solid rgba(217, 119, 6, 0.4)',
-    borderRadius: 20,
-    color: '#FBBF24',
+    background: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
+    color: '#38bdf8',
     fontSize: '0.85rem',
     fontWeight: 700,
     letterSpacing: '0.04em',
@@ -416,31 +497,47 @@ const styles = {
     fontSize: '2.6rem',
     fontWeight: 900,
     lineHeight: 1.2,
-    color: '#FFFFFF',
+    color: '#ffffff',
     marginBottom: 16,
     letterSpacing: '-0.02em',
   },
   subtitle: {
     fontSize: '1.15rem',
     lineHeight: 1.6,
-    color: '#9CA3AF',
+    color: '#cbd5e1',
     maxWidth: 820,
     margin: '0 auto 28px',
   },
   headerLinks: {
     display: 'flex',
     justifyContent: 'center',
-    gap: 16,
+    gap: 14,
     flexWrap: 'wrap',
+  },
+  headerCta: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    padding: '10px 22px',
+    background: 'linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%)',
+    border: '1px solid #5bc0ff',
+    borderRadius: 0,
+    color: '#ffffff',
+    fontSize: '0.9rem',
+    fontWeight: 700,
+    textDecoration: 'none',
   },
   headerLink: {
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     padding: '10px 20px',
-    background: '#1F2937',
-    border: '1px solid #374151',
-    borderRadius: 8,
-    color: '#60A5FA',
+    background: '#081121',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
+    color: '#38bdf8',
     fontSize: '0.9rem',
     fontWeight: 600,
     textDecoration: 'none',
@@ -448,28 +545,30 @@ const styles = {
   headerLinkSecondary: {
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     padding: '10px 20px',
     background: 'transparent',
-    border: '1px solid #4B5563',
-    borderRadius: 8,
-    color: '#D1D5DB',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
+    color: '#cbd5e1',
     fontSize: '0.9rem',
     fontWeight: 600,
     textDecoration: 'none',
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-    gap: 28,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
+    gap: 24,
   },
   card: {
     display: 'flex',
     flexDirection: 'column',
-    background: '#111827',
-    border: '1px solid #1F2937',
-    borderRadius: 14,
+    background: '#081121',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: 24,
-    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.3)',
+    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
   },
   cardTop: {
     display: 'flex',
@@ -480,16 +579,16 @@ const styles = {
   cardBadge: {
     alignSelf: 'flex-start',
     padding: '4px 10px',
-    background: 'rgba(16, 185, 129, 0.15)',
-    border: '1px solid rgba(16, 185, 129, 0.4)',
-    borderRadius: 12,
-    color: '#34D399',
+    background: 'rgba(56, 189, 248, 0.12)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
+    color: '#38bdf8',
     fontSize: '0.75rem',
     fontWeight: 700,
   },
   competitorTag: {
-    fontSize: '0.75rem',
-    color: '#9CA3AF',
+    fontSize: '0.78rem',
+    color: '#94a3b8',
     fontStyle: 'italic',
   },
   cardTitle: {
@@ -499,13 +598,13 @@ const styles = {
     marginBottom: 12,
   },
   titleLink: {
-    color: '#F9FAFB',
+    color: '#ffffff',
     textDecoration: 'none',
   },
   cardDescription: {
     fontSize: '0.92rem',
     lineHeight: 1.55,
-    color: '#9CA3AF',
+    color: '#cbd5e1',
     flexGrow: 1,
     marginBottom: 20,
   },
@@ -515,33 +614,49 @@ const styles = {
     alignItems: 'center',
     flexWrap: 'wrap',
     paddingTop: 16,
-    borderTop: '1px solid #1F2937',
+    borderTop: '1px solid rgba(148, 184, 224, 0.2)',
   },
   primaryBtn: {
-    padding: '8px 14px',
-    background: '#F59E0B',
-    borderRadius: 6,
-    color: '#000000',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    padding: '8px 16px',
+    background: 'linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%)',
+    border: '1px solid #5bc0ff',
+    borderRadius: 0,
+    color: '#ffffff',
     fontSize: '0.85rem',
     fontWeight: 700,
     textDecoration: 'none',
   },
   secondaryBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     padding: '8px 14px',
-    background: '#1F2937',
-    border: '1px solid #374151',
-    borderRadius: 6,
-    color: '#E5E7EB',
+    background: '#060d1a',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
+    color: '#cbd5e1',
     fontSize: '0.85rem',
     fontWeight: 600,
     textDecoration: 'none',
   },
   mdBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     padding: '8px 10px',
     background: 'transparent',
-    color: '#6B7280',
+    color: '#94a3b8',
     fontSize: '0.8rem',
     fontWeight: 500,
     textDecoration: 'none',
   },
 };
+
+// The venueStats prop is the room-count read every component on this page states.
+export default withPageVenueStats(FeaturesIndexPage);

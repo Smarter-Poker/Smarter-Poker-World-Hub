@@ -43,7 +43,7 @@ const POSITION_DATA = {
 
 const PERIODS = Object.keys(POSITION_DATA || {});
 const POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
-const POS_COLORS = { UTG: '#ef4444', MP: '#f59e0b', CO: '#10b981', BTN: '#3b82f6', SB: '#8b5cf6', BB: '#ec4899' };
+const POS_COLORS = { UTG: '#ef4444', MP: '#38bdf8', CO: '#10b981', BTN: '#3b82f6', SB: '#60a5fa', BB: '#60a5fa' };
 
 function PositionProfitGraph() {
   const [period, setPeriod] = useState('Last 5K');
@@ -63,7 +63,7 @@ function PositionProfitGraph() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#22d3ee' }}>Position Profit Graph</h3>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -99,7 +99,7 @@ function PositionProfitGraph() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Total Hands</div>
           </div>
           <div style={{ textAlign: 'center', flex: 1 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#22d3ee' }}>{((totalProfit / totalHands) * 100).toFixed(1)}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#22d3ee' }}>{totalHands > 0 ? ((totalProfit / totalHands) * 100).toFixed(1) : '0.0'}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>BB/100 Overall</div>
           </div>
         </div>

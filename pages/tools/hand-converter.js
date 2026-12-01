@@ -16,8 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderHandConverterMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const GAME_STAKES = [
   '$1/$3 Live NLH',
@@ -99,6 +105,15 @@ export default function HandConverterPage() {
     if (q.turn) setTurnCard(String(q.turn));
     if (q.river) setRiverCard(String(q.river));
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    stakes,
+    stack: effectiveStack,
+    hero: heroPos,
+    villain: villainPos,
+    cards: heroCards,
+    flop: flopBoard,
+  });
 
   const outputs = useMemo(() => {
     const prettyHeroCards = formatCardsWithSuits(heroCards);
@@ -230,7 +245,7 @@ export default function HandConverterPage() {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -248,9 +263,31 @@ export default function HandConverterPage() {
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Convert Raw Live Or Online Hand Notes Into Clean, Suit-Symbol <strong>Reddit Markdown</strong>, <strong>Discord &amp; X Share Cards</strong>, <strong>Deep-Link Permalinks</strong>, And <strong>ChatGPT / Claude Solver Review Prompts</strong> In Seconds.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Convert Raw Live Or Online Hand Notes Into Clean, Suit-Symbol <strong>Reddit Markdown</strong>, <strong>Discord &amp; X Share Cards</strong>, <strong>Deep-Link Permalinks</strong>, And <strong>ChatGPT / Claude Solver Review Prompts</strong> In Seconds.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Poker Hand History Formatter And Converter"
+              toolPath={canonicalPath}
+              summaryText={`${stakes} (${effectiveStack}): Hero (${heroPos}) ${outputs.prettyHeroCards} Vs Villain (${villainPos}) On [${outputs.prettyFlop}] [${outputs.prettyTurn}] [${outputs.prettyRiver}]`}
+              presets={[
+                { id: 'ak_royal_redraw', label: 'BTN Vs BB: As Ks Turn Nut Straight + Royal Redraw', stakes: '$2/$5 Live NLH', stack: '100BB ($500)', hero: 'BTN', villain: 'BB', cards: 'As Ks', flop: 'Qh Jd 4s', turn: 'Ts', river: '2d' },
+                { id: '3bp_overpair', label: 'CO Vs BTN 3-Bet Pot: Qc Qd On Low Connected 8h 7h 5c', stakes: '100BB 6-Max Online', stack: '100BB', hero: 'CO', villain: 'BTN', cards: 'Qc Qd', flop: '8h 7h 5c', turn: '2s', river: 'Kc' },
+                { id: 'mtt_icm_spot', label: 'Final Table Bubble: Ah Qh Facing 22BB Jam', stakes: '$500 MTT', stack: '24BB', hero: 'CO', villain: 'BTN', cards: 'Ah Qh', flop: 'Kh Tc 3h', turn: '9s', river: 'Jh' },
+              ]}
+              onSelectPreset={(p) => {
+                setStakes(p.stakes);
+                setEffectiveStack(p.stack);
+                setHeroPos(p.hero);
+                setVillainPos(p.villain);
+                setHeroCards(p.cards);
+                setFlopBoard(p.flop);
+                setTurnCard(p.turn);
+                setRiverCard(p.river);
+              }}
+            />
+          </>
         )}
 
         <section
@@ -290,8 +327,8 @@ export default function HandConverterPage() {
                 style={{
                   padding: '8px 14px',
                   background: copiedPrompt ? '#059669' : '#020608',
-                  color: '#f2b84b',
-                  border: '1px solid #f2b84b',
+                  color: '#38bdf8',
+                  border: '1px solid #38bdf8',
                   borderRadius: '2px',
                   fontSize: 12,
                   fontWeight: 700,
@@ -393,7 +430,7 @@ export default function HandConverterPage() {
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 14,
                     fontWeight: 700,
                   }}
@@ -450,7 +487,7 @@ export default function HandConverterPage() {
                     type="text"
                     value={flopBoard}
                     onChange={(e) => setFlopBoard(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', fontWeight: 700 }}
+                    style={{ padding: '8px 10px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', fontWeight: 700 }}
                   />
                   <input
                     type="text"
@@ -542,9 +579,9 @@ export default function HandConverterPage() {
               </pre>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#f2b84b' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8' }}>
                   Instant Discord / X / TwoPlusTwo Format
                 </span>
                 <button
@@ -552,7 +589,7 @@ export default function HandConverterPage() {
                   onClick={() => copyText(outputs.discordFormat, setCopiedDiscord)}
                   style={{
                     padding: '5px 10px',
-                    background: copiedDiscord ? '#059669' : '#f2b84b',
+                    background: copiedDiscord ? '#059669' : '#38bdf8',
                     color: '#020608',
                     border: 0,
                     borderRadius: '2px',
@@ -571,6 +608,26 @@ export default function HandConverterPage() {
           </div>
         </section>
 
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="hand-converter"
+              toolName="Poker Hand History Formatter & Share Card"
+              eyebrow="Free Hand Library Cloud Sync"
+              title="Save This Formatted Poker Hand History Free"
+              description="Store Cleaned Hand Histories, Street Actions & Shareable Study Notes In Your Free Cloud Account."
+              ctaLabel="Save Hand History Free"
+              summaryText={`${stakes} (${effectiveStack}): Hero (${heroPos}) ${outputs.prettyHeroCards} Vs Villain (${villainPos}) On [${outputs.prettyFlop}] [${outputs.prettyTurn}] [${outputs.prettyRiver}]`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-hand-converter"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
+
         {/* Cross-Links */}
         <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
@@ -580,7 +637,7 @@ export default function HandConverterPage() {
             <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Multiway Poker Odds &amp; Equity Calculator
             </Link>
-            <Link href="/tools/board-texture-analyzer" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/board-texture-analyzer" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Flop Board Texture &amp; C-Bet Analyzer
             </Link>
             <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -590,13 +647,24 @@ export default function HandConverterPage() {
               What Beats What? Showdown Resolver
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Formatted Hand Histories & Study Spots Free"
+              description="Bookmark Hand Breakdowns, Share With Study Groups, And Drill Similar Spots In 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/hand-converter&src=hand-converter"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/hand-converter"
+            />
+
             <FaqSection faqs={HAND_CONVERTER_FAQS} />
 
             <CitationBacklinkBox
@@ -645,5 +713,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

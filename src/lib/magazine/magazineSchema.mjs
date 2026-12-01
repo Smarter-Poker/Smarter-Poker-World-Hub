@@ -1,0 +1,771 @@
+/**
+ * Shared Pure Schema, Constants, Signature Math & Vector Helpers for Smarter.Poker Magazine
+ *
+ * IMPORTANT: Keep this module 100% pure ESM (zero Node `fs`/`crypto`/`sharp` imports)
+ * so both client-side Flipbook/Print React components and server-side Compilers/Sitemaps
+ * can import it cleanly under Webpack and Node 24.
+ */
+import QRCodeCore from 'qrcode/lib/core/qrcode.js';
+
+export const MAGAZINE_MASTHEAD = 'Smarter.Poker Magazine';
+export const MAGAZINE_TAGLINE = 'Strategy, Tournaments, Live Series & The Modern Poker Ecosystem';
+export const MAGAZINE_SITE_URL = 'https://smarter.poker';
+export const MAGAZINE_STORAGE_BUCKET = 'magazine-assets';
+export const MAGAZINE_POSTAL_ADDRESS = 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453';
+
+export const MAGAZINE_TRIM = Object.freeze({
+    widthIn: 8.375,
+    heightIn: 10.875,
+    bleedIn: 0.125,
+    safeMarginIn: 0.5,
+    aspectRatio: '8.375 / 10.875',
+    defaultPageCount: 44,
+    minPageCount: 36,
+    maxPageCount: 48,
+});
+
+export const MAGAZINE_SECTIONS = Object.freeze([
+    'cover_candidate',
+    'news_brief',
+    'feature_story',
+    'photo_essay',
+    'tournament_result',
+    'poy_snapshot',
+    'strategy_spot',
+    'trivia_quiz',
+    'video_highlight',
+    'platform_highlight',
+    'series_calendar',
+    'featured_venue',
+]);
+
+export const MAGAZINE_TOC_GROUPS = Object.freeze([
+    { key: 'features', label: 'Features & Cover Stories' },
+    { key: 'departments', label: 'Departments, Standings & Final Table' },
+    { key: 'strategy', label: 'The Strategy Lab' },
+]);
+
+export const MAGAZINE_PAGE_KINDS = Object.freeze([
+    'front_cover',
+    'house_promo_spread',
+    'editor_first_hand',
+    'toc_left',
+    'toc_right',
+    'news_rail',
+    'capture_the_moment_left',
+    'capture_the_moment_right',
+    'cover_feature',
+    'secondary_feature',
+    'platform_feature',
+    'poy_standings',
+    'final_table_live',
+    'kings_club_champions',
+    'strategy_nlh',
+    'strategy_icm',
+    'strategy_plo',
+    'strategy_ai_coach',
+    'the_test_quiz',
+    'video_tool_spotlight',
+    'live_series_radar',
+    'poker_rooms_directory',
+    'cardroom_bundle_cta',
+    'back_cover',
+]);
+
+const MONTH_NAMES = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+];
+
+const US_STATE_CODES_SET = new Set([
+    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+    'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+    'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
+    'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+    'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
+    'DC',
+]);
+
+const US_STATE_NAME_TO_CODE = Object.freeze({
+    alabama: 'AL',
+    alaska: 'AK',
+    arizona: 'AZ',
+    arkansas: 'AR',
+    california: 'CA',
+    colorado: 'CO',
+    connecticut: 'CT',
+    delaware: 'DE',
+    florida: 'FL',
+    georgia: 'GA',
+    hawaii: 'HI',
+    idaho: 'ID',
+    illinois: 'IL',
+    indiana: 'IN',
+    iowa: 'IA',
+    kansas: 'KS',
+    kentucky: 'KY',
+    louisiana: 'LA',
+    maine: 'ME',
+    maryland: 'MD',
+    massachusetts: 'MA',
+    michigan: 'MI',
+    minnesota: 'MN',
+    mississippi: 'MS',
+    missouri: 'MO',
+    montana: 'MT',
+    nebraska: 'NE',
+    nevada: 'NV',
+    'new hampshire': 'NH',
+    'new jersey': 'NJ',
+    'new mexico': 'NM',
+    'new york': 'NY',
+    'north carolina': 'NC',
+    'north dakota': 'ND',
+    ohio: 'OH',
+    oklahoma: 'OK',
+    oregon: 'OR',
+    pennsylvania: 'PA',
+    'rhode island': 'RI',
+    'south carolina': 'SC',
+    'south dakota': 'SD',
+    tennessee: 'TN',
+    texas: 'TX',
+    utah: 'UT',
+    vermont: 'VT',
+    virginia: 'VA',
+    washington: 'WA',
+    'west virginia': 'WV',
+    wisconsin: 'WI',
+    wyoming: 'WY',
+    'district of columbia': 'DC',
+    'washington dc': 'DC',
+    'washington d.c.': 'DC',
+});
+
+const BLOCKED_ROOM_EMAIL_DOMAINS = new Set([
+    'example.com',
+    'example.org',
+    'example.net',
+    'example',
+    'invalid',
+    'local',
+    'test',
+    'localhost',
+    'test.com',
+    'email.com',
+    'horse.ai',
+    'hydra.bot',
+    'mailinator.com',
+    'tempmail.com',
+    'smarter.poker',
+]);
+
+const BLOCKED_ROOM_EMAIL_SUFFIXES = [
+    '.example.com',
+    '.example.org',
+    '.example.net',
+    '.example',
+    '.invalid',
+    '.local',
+    '.test',
+    '.localhost',
+    '.test.com',
+    '.horse.ai',
+    '.hydra.bot',
+    '.mailinator.com',
+    '.tempmail.com',
+    '.smarter.poker',
+];
+
+const ROOM_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function isBlockedMagazineRoomEmail(email) {
+    const clean = String(email || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^[<("']+|[>)"',;]+$/g, '');
+    const at = clean.lastIndexOf('@');
+    if (at <= 0 || at === clean.length - 1) return true;
+    const domain = clean.slice(at + 1).trim();
+    if (!domain) return true;
+    if (BLOCKED_ROOM_EMAIL_DOMAINS.has(domain)) return true;
+    return BLOCKED_ROOM_EMAIL_SUFFIXES.some((suffix) => domain.endsWith(suffix));
+}
+
+export function normalizeMagazineRoomEmail(email) {
+    const clean = String(email || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^[<("']+|[>)"',;]+$/g, '');
+    if (!clean || clean.length < 3 || clean.length > 254) return null;
+    if (!ROOM_EMAIL_RE.test(clean)) return null;
+    if (isBlockedMagazineRoomEmail(clean)) return null;
+    return clean;
+}
+
+export function normalizeMagazineUsState(code) {
+    const raw = String(code ?? '').trim();
+    if (!raw) return null;
+    const upper = raw.toUpperCase();
+    if (US_STATE_CODES_SET.has(upper)) return upper;
+    const mapped = US_STATE_NAME_TO_CODE[raw.toLowerCase().replace(/\s+/g, ' ')];
+    return mapped || null;
+}
+
+const NAMED_HTML_ENTITIES = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    rsquo: "'",
+    lsquo: "'",
+    rdquo: '"',
+    ldquo: '"',
+    nbsp: ' ',
+    bull: '•',
+    middot: '·',
+    hellip: '...',
+};
+
+export function decodeMagazineEntities(value) {
+    return String(value ?? '')
+        .replace(/&mdash;|&ndash;|&#8212;|&#8211;|&#x2014;|&#x2013;/gi, ' - ')
+        .replace(/&#x([0-9a-f]{1,6});/gi, (m, hex) => {
+            const cp = parseInt(hex, 16);
+            if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return m;
+            if (cp === 0x2014 || cp === 0x2013) return ' - ';
+            return String.fromCodePoint(cp);
+        })
+        .replace(/&#(\d{1,7});/g, (m, dec) => {
+            const cp = parseInt(dec, 10);
+            if (!Number.isFinite(cp) || cp < 32 || cp > 0x10ffff) return m;
+            if (cp === 0x2014 || cp === 0x2013) return ' - ';
+            return String.fromCodePoint(cp);
+        })
+        .replace(/&([a-z]+);/gi, (m, name) => {
+            const mapped = NAMED_HTML_ENTITIES[String(name).toLowerCase()];
+            return mapped !== undefined ? mapped : m;
+        });
+}
+
+export function stripMagazineDashes(value) {
+    return decodeMagazineEntities(value)
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/\s*[\u2014\u2013]\s*/g, ' - ')
+        .replace(/\s+([,.;:!?])/g, '$1')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+}
+
+export function isValidIssuePeriod(period) {
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(period || '').trim());
+}
+
+export function currentIssuePeriod(date = new Date()) {
+    const candidate = date instanceof Date ? date : new Date(date);
+    const d = Number.isNaN(candidate.getTime()) ? new Date() : candidate;
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
+}
+
+export function previousIssuePeriod(date = new Date()) {
+    const candidate = date instanceof Date ? new Date(date.getTime()) : new Date(date);
+    const d = Number.isNaN(candidate.getTime()) ? new Date() : new Date(candidate.getTime());
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    return currentIssuePeriod(d);
+}
+
+export function formatPeriodLabel(period) {
+    const clean = String(period || '').trim();
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(clean);
+    if (!match) return 'Current Edition';
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    return `${MONTH_NAMES[monthIndex] || 'Monthly'} ${year}`;
+}
+
+/**
+ * Enforces commercial saddle-stitch 4-page signature divisibility (36, 40, 44, 48...).
+ */
+export function normalizeSignaturePageCount(rawCount, min = 36, max = 48) {
+    if (
+        rawCount == null ||
+        rawCount === '' ||
+        typeof rawCount === 'boolean' ||
+        !Number.isFinite(Number(rawCount)) ||
+        Number(rawCount) <= 0
+    ) {
+        const def = Math.min(Math.max(MAGAZINE_TRIM.defaultPageCount, min), max);
+        const remDef = def % 4;
+        return remDef === 0 ? def : def + (4 - remDef);
+    }
+    const n = Math.max(16, Math.ceil(Number(rawCount)));
+    const bounded = Math.min(Math.max(n, min), max);
+    const rem = bounded % 4;
+    return rem === 0 ? bounded : bounded + (4 - rem);
+}
+
+/**
+ * Formats Club Arena / Kings Club chip amounts strictly in Chips (NEVER with a `$` sign).
+ */
+export function formatChipsOnly(amount) {
+    const num = Number(amount || 0);
+    if (!Number.isFinite(num) || num <= 0) return '0 Chips';
+    // Club Arena buy-ins and pools can carry cents (31.50, 15,507.50), so a
+    // fractional amount keeps two decimals instead of rounding to a false total.
+    const text = Number.isInteger(num)
+        ? num.toLocaleString('en-US')
+        : num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${text} Chips`;
+}
+
+/**
+ * Label for a continuation page of a multi-page department (The Rail, Final Table).
+ * A page headline like "The Rail: Global Tour Briefs" must not print as
+ * "The Rail • The Rail", so a prefix that repeats the section name is replaced
+ * by the words after the colon.
+ */
+export function magazineContinuedLabel(section, headline) {
+    const sec = String(section || '').trim();
+    const head = String(headline || '')
+        .replace(/\s*\(continued\)\s*$/i, '')
+        .trim();
+    const key = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const [pre, ...rest] = head.split(':');
+    const after = rest.join(':').trim();
+    let label = pre.trim();
+    if (key(label) === key(sec)) label = after;
+    if (!label || key(label) === key(sec)) return `${sec} • Continued`;
+    return `${sec} • ${label}`;
+}
+
+/** Generic image the email-image route draws when a page has no real artwork. */
+export const MAGAZINE_FALLBACK_IMAGE_URL = '/api/news/email-image?fallback=1&w=960&h=540';
+
+/**
+ * True when a URL is the generic "no artwork" placeholder rather than a real
+ * photograph, spot diagram or Smarter.Poker brand plate.
+ */
+export function isMagazineFallbackImageUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return true;
+    return /[?&]fallback=1\b/.test(u);
+}
+
+/**
+ * Stable identity for one piece of artwork, so the same picture is never
+ * printed twice in one issue even when it is referenced through different
+ * renditions (`-web.jpg` vs `-master.jpg`), signed query strings or the
+ * `/_next/image` optimizer.
+ */
+export function magazineImageAssetKey(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u || isMagazineFallbackImageUrl(u)) return '';
+    const vault = u.match(/magazine-assets\/[^?#]*?([a-f0-9]{24})-(?:web|master)\.(?:jpe?g|png|webp)/i);
+    if (vault) return `vault:${vault[1].toLowerCase()}`;
+    const spot = u.match(/[?&]spot=([^&#]+)/);
+    if (spot) return `spot:${decodeURIComponent(spot[1]).toLowerCase()}`;
+    const optimized = u.match(/^\/_next\/image\?(?:.*&)?url=([^&#]+)/);
+    if (optimized) return magazineImageAssetKey(decodeURIComponent(optimized[1])) || `url:${decodeURIComponent(optimized[1])}`;
+    const yt = u.match(/(?:img\.youtube\.com|i\.ytimg\.com)\/vi\/([A-Za-z0-9_-]{6,})\//);
+    if (yt) return `youtube:${yt[1]}`;
+    return `url:${u.split('#')[0].split('?')[0]}`;
+}
+
+/**
+ * Page kinds that may print a QR code. A QR earns its place only when it sends
+ * the reader somewhere specific they cannot reach from the printed page: join
+ * or sign up, play the spot just analysed, open the calculator, take the full
+ * test, watch the video, find a game, subscribe or request copies.
+ */
+export const MAGAZINE_QR_PAGE_KINDS = Object.freeze([
+    'house_promo_spread',
+    'platform_feature',
+    'kings_club_champions',
+    'strategy_nlh',
+    'strategy_icm',
+    'strategy_plo',
+    'strategy_ai_coach',
+    'the_test_quiz',
+    'video_tool_spotlight',
+    'live_series_radar',
+    'poker_rooms_directory',
+    'cardroom_bundle_cta',
+    'back_cover',
+]);
+
+/** Full-page advertisements keep their own QR even when two sit side by side. */
+const MAGAZINE_QR_STANDALONE_KINDS = new Set(['house_promo_spread', 'cardroom_bundle_cta', 'back_cover']);
+
+function normalizeQrTarget(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '';
+    try {
+        const parsed = new URL(u, MAGAZINE_SITE_URL);
+        // Print attribution tags (utm_*) differ per page; they never make two QR codes go somewhere different.
+        for (const key of [...parsed.searchParams.keys()]) {
+            if (/^utm_/i.test(key)) parsed.searchParams.delete(key);
+        }
+        const path = parsed.pathname.replace(/\/+$/, '') || '/';
+        return `${parsed.hostname}${path}${parsed.search}`.toLowerCase();
+    } catch {
+        return u.toLowerCase();
+    }
+}
+
+/** A QR that only reopens the magazine the reader is already holding is never printed. */
+export function isSelfReferentialMagazineQr(rawUrl) {
+    const target = normalizeQrTarget(rawUrl);
+    if (!target) return true;
+    return /\/hub\/magazine(\/(?!poker-rooms)[^/?]*)?(\?|$)/.test(target.replace(/^[^/]*/, ''));
+}
+
+/** Plain-language call to action printed under a QR code, chosen from where it goes. */
+export function resolveMagazineQrLabel(rawUrl) {
+    const target = normalizeQrTarget(rawUrl);
+    if (/\/auth\/signup/.test(target)) return 'Scan To Join Smarter.Poker';
+    if (/[?&]join=|club-arena/.test(target)) return 'Scan To Join Kings Club';
+    if (/hand-lab/.test(target)) return 'Scan To Play This Spot';
+    if (/video-library/.test(target)) return 'Scan To Watch';
+    if (/\/hub\/trivia/.test(target)) return 'Scan To Take The Full Test';
+    if (/\/hub\/wire/.test(target)) return 'Scan To Subscribe Free';
+    if (/poker-rooms/.test(target)) return 'Scan To Request Copies';
+    if (/poker-near-me/.test(target)) return 'Scan To Find A Game Near You';
+    if (/calculator|\/tools/.test(target)) return 'Scan To Open The Calculator';
+    if (/ev-heatmap|bankroll-coach|\/hub\/training/.test(target)) return 'Scan To Open The Trainer';
+    if (/leaderboards/.test(target)) return 'Scan For Live Standings';
+    if (/^[^/]*\/?$/.test(target)) return 'Scan To Join Smarter.Poker';
+    return 'Scan To Open On Smarter.Poker';
+}
+
+function qrSpecificity(rawUrl) {
+    const target = normalizeQrTarget(rawUrl);
+    return target.split('/').length + (target.includes('?') ? 2 : 0);
+}
+
+/**
+ * Decides which pages of an issue print a QR code. Rules, in order:
+ * 1. Only `MAGAZINE_QR_PAGE_KINDS` qualify, and never a QR back to the magazine itself.
+ * 2. One QR per spread of the same kind (the most specific destination wins,
+ *    the right-hand page on a tie), except full-page ads.
+ * 3. Each destination is printed once per issue.
+ * Returns a Map of pageNumber -> { showQr, qrLabel }.
+ */
+export function planMagazineQrCodes(pages = []) {
+    const list = Array.isArray(pages) ? pages : [];
+    const allowedKinds = new Set(MAGAZINE_QR_PAGE_KINDS);
+    const plan = new Map();
+    const candidates = [];
+    for (const page of list) {
+        const pageNumber = Number(page?.pageNumber) || 0;
+        plan.set(pageNumber, { showQr: false, qrLabel: '' });
+        const url = String(page?.qrUrl || '').trim();
+        if (!url || !allowedKinds.has(page?.kind) || isSelfReferentialMagazineQr(url)) continue;
+        candidates.push({ pageNumber, kind: page.kind, url });
+    }
+
+    const runWinners = [];
+    for (let i = 0; i < candidates.length; i += 1) {
+        const current = candidates[i];
+        if (MAGAZINE_QR_STANDALONE_KINDS.has(current.kind)) {
+            runWinners.push(current);
+            continue;
+        }
+        const run = [current];
+        while (
+            i + 1 < candidates.length &&
+            candidates[i + 1].kind === current.kind &&
+            candidates[i + 1].pageNumber === run[run.length - 1].pageNumber + 1
+        ) {
+            run.push(candidates[i + 1]);
+            i += 1;
+        }
+        let best = run[run.length - 1];
+        for (const c of run) {
+            if (qrSpecificity(c.url) > qrSpecificity(best.url)) best = c;
+        }
+        runWinners.push(best);
+    }
+
+    const seenTargets = new Set();
+    for (const winner of runWinners) {
+        const target = normalizeQrTarget(winner.url);
+        if (seenTargets.has(target)) continue;
+        seenTargets.add(target);
+        plan.set(winner.pageNumber, { showQr: true, qrLabel: resolveMagazineQrLabel(winner.url) });
+    }
+    return plan;
+}
+
+/**
+ * True when a vault row's stored image is the generated "editorial plate"
+ * placeholder the image vault writes after a source photo fails to download
+ * (always stored at the 1600x2000 print-master size), not a real photograph.
+ */
+export function isVanguardPlateVaultRecord(row) {
+    if (!row || typeof row !== 'object') return false;
+    const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
+    if (meta?.usedFallbackImage === true || meta?.usedFallbackImage === 'true') return true;
+    if (isMagazineFallbackImageUrl(row.vaulted_image_url)) return true;
+    return Number(row.image_width) === 1600 && Number(row.image_height) === 2000;
+}
+
+const MAGAZINE_IMAGE_ROLES = new Set(['photo', 'art', 'spot', 'video', 'none']);
+
+const createIsoQrCode =
+    typeof QRCodeCore?.create === 'function'
+        ? (text, opts) => QRCodeCore.create(text, opts)
+        : (text, opts) => QRCodeCore.default.create(text, opts);
+
+/**
+ * Deterministic, pure-vector camera-scannable ISO/IEC 18004 Reed-Solomon QR SVG
+ * (zero `<text>`/`<tspan>` tags inside SVG so sharp/librsvg and print engines render 100% identically).
+ */
+export function buildMagazineQrMatrixSvg(url, size = 84) {
+    const cleanUrl = String(url || MAGAZINE_SITE_URL).trim() || MAGAZINE_SITE_URL;
+    const pxSize = Math.max(32, Math.min(512, Math.round(Number(size) || 84)));
+    const qr = createIsoQrCode(cleanUrl, { errorCorrectionLevel: 'M' });
+    const modCount = qr.modules.size;
+    const quiet = 4;
+    const cell = 4;
+    const vb = (modCount + quiet * 2) * cell;
+    const rects = [];
+
+    for (let r = 0; r < modCount; r += 1) {
+        for (let c = 0; c < modCount; c += 1) {
+            if (qr.modules.get(r, c)) {
+                rects.push(
+                    `<rect x="${(c + quiet) * cell}" y="${(r + quiet) * cell}" width="${cell}" height="${cell}" fill="#05070a"/>`
+                );
+            }
+        }
+    }
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${pxSize}" height="${pxSize}" viewBox="0 0 ${vb} ${vb}" data-qr-modules="${modCount}" shape-rendering="crispEdges"><rect width="${vb}" height="${vb}" rx="6" fill="#ffffff"/>${rects.join('')}</svg>`;
+}
+
+export function buildMagazineQrDataUri(url, size = 84) {
+    const svg = buildMagazineQrMatrixSvg(url, size);
+    if (typeof Buffer !== 'undefined') {
+        return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+    }
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const ITEM_TEXT_KEYS = [
+    'title',
+    'headline',
+    'subheadline',
+    'subtitle',
+    'summary',
+    'description',
+    'excerpt',
+    'body_text',
+    'question',
+    'explanation',
+    'label',
+    'badge',
+    'category',
+    'categoryLabel',
+    'sourceName',
+    'byline',
+    'outlet',
+    'venueName',
+    'city',
+    'state',
+    'dates',
+    'prizePoolLabel',
+    'buyInLabel',
+    'eventDetail',
+    'tour',
+    'role',
+    'name',
+    'playerName',
+    'tip',
+    'caption',
+];
+
+function sanitizeManifestEntryObject(entry) {
+    if (typeof entry === 'string') return stripMagazineDashes(entry);
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+    const copy = { ...entry };
+    for (const k of ITEM_TEXT_KEYS) {
+        if (typeof copy[k] === 'string') {
+            copy[k] = stripMagazineDashes(copy[k]);
+        }
+    }
+    if (Array.isArray(copy.options)) {
+        copy.options = copy.options.map((opt) =>
+            opt && typeof opt === 'object'
+                ? {
+                      ...opt,
+                      ...(typeof opt.label === 'string' ? { label: stripMagazineDashes(opt.label) } : {}),
+                  }
+                : opt
+        );
+    }
+    return copy;
+}
+
+function sanitizeManifestStat(stat) {
+    if (!stat || typeof stat !== 'object' || Array.isArray(stat)) return stat;
+    return {
+        ...stat,
+        ...(typeof stat.label === 'string' ? { label: stripMagazineDashes(stat.label) } : {}),
+        ...(typeof stat.value === 'string' ? { value: stripMagazineDashes(stat.value) } : {}),
+        ...(typeof stat.detail === 'string' ? { detail: stripMagazineDashes(stat.detail) } : {}),
+    };
+}
+
+function sanitizeTocEntry(entry) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+    const cleanTitle =
+        typeof entry.title === 'string'
+            ? stripMagazineDashes(entry.title)
+            : typeof entry.headline === 'string'
+              ? stripMagazineDashes(entry.headline)
+              : undefined;
+    const cleanSubtitle =
+        typeof entry.subtitle === 'string'
+            ? stripMagazineDashes(entry.subtitle)
+            : typeof entry.subheadline === 'string'
+              ? stripMagazineDashes(entry.subheadline)
+              : undefined;
+    const groupKey = entry.tocGroup || entry.group || 'departments';
+    return {
+        ...entry,
+        ...(cleanTitle !== undefined ? { title: cleanTitle, headline: cleanTitle } : {}),
+        ...(cleanSubtitle !== undefined ? { subtitle: cleanSubtitle, subheadline: cleanSubtitle } : {}),
+        group: groupKey,
+        tocGroup: groupKey,
+        ...(typeof entry.groupLabel === 'string' ? { groupLabel: stripMagazineDashes(entry.groupLabel) } : {}),
+        ...(typeof entry.department === 'string' ? { department: stripMagazineDashes(entry.department) } : {}),
+    };
+}
+
+/**
+ * Defensive normalizer ensuring reader, flipbook, and print pages always receive
+ * a valid, complete manifest structure.
+ */
+export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const period = isValidIssuePeriod(m.issuePeriod || fallbackIssue.issue_period)
+        ? String(m.issuePeriod || fallbackIssue.issue_period).trim()
+        : currentIssuePeriod();
+    const issueNumber = Math.max(1, Number(m.issueNumber || fallbackIssue.issue_number || 1));
+    const volumeNumber = Math.max(1, Number(m.volumeNumber || fallbackIssue.volume_number || 1));
+    const pages = Array.isArray(m.pages)
+        ? m.pages.map((p, idx) => ({
+              pageNumber: Number(p?.pageNumber) || idx + 1,
+              kind: String(p?.kind || 'news_rail'),
+              department: stripMagazineDashes(p?.department || 'Departments, Standings & Final Table'),
+              tocGroup: p?.tocGroup || 'departments',
+              runningHeader: stripMagazineDashes(p?.runningHeader || MAGAZINE_MASTHEAD),
+              headline: stripMagazineDashes(p?.headline || ''),
+              subheadline: stripMagazineDashes(p?.subheadline || ''),
+              byline: stripMagazineDashes(p?.byline || ''),
+              imageUrl: String(p?.imageUrl || '/api/news/email-image?fallback=1&w=960&h=540'),
+              masterImageUrl: String(p?.masterImageUrl || p?.imageUrl || '/api/news/email-image?fallback=1&w=960&h=540'),
+              ctaLabel: stripMagazineDashes(p?.ctaLabel || ''),
+              ctaUrl: String(p?.ctaUrl || '/hub/magazine'),
+              qrUrl: String(p?.qrUrl || p?.ctaUrl || `${MAGAZINE_SITE_URL}/hub/magazine`),
+              items: Array.isArray(p?.items) ? p.items.map(sanitizeManifestEntryObject) : [],
+              paragraphs: Array.isArray(p?.paragraphs) ? p.paragraphs.map(stripMagazineDashes).filter(Boolean) : [],
+              pullQuote: stripMagazineDashes(p?.pullQuote || ''),
+              stats: Array.isArray(p?.stats) ? p.stats.map(sanitizeManifestStat) : [],
+              spot: p?.spot && typeof p.spot === 'object' ? sanitizeManifestEntryObject(p.spot) : null,
+              standings: Array.isArray(p?.standings) ? p.standings.map(sanitizeManifestEntryObject) : [],
+              meta: p?.meta && typeof p.meta === 'object' ? p.meta : {},
+              showQr: typeof p?.showQr === 'boolean' ? p.showQr : null,
+              qrLabel: stripMagazineDashes(p?.qrLabel || ''),
+              imageRole: MAGAZINE_IMAGE_ROLES.has(p?.imageRole)
+                  ? p.imageRole
+                  : isMagazineFallbackImageUrl(p?.imageUrl)
+                    ? 'none'
+                    : 'photo',
+              imageCaption: stripMagazineDashes(p?.imageCaption || ''),
+              imageCredit: stripMagazineDashes(p?.imageCredit || ''),
+              kicker: stripMagazineDashes(p?.kicker || ''),
+              standingsLabels:
+                  p?.standingsLabels && typeof p.standingsLabels === 'object'
+                      ? {
+                            rank: stripMagazineDashes(p.standingsLabels.rank || ''),
+                            player: stripMagazineDashes(p.standingsLabels.player || ''),
+                            value: stripMagazineDashes(p.standingsLabels.value || ''),
+                        }
+                      : null,
+              leadItemIndex: Number.isInteger(p?.leadItemIndex) ? p.leadItemIndex : 0,
+          }))
+        : [];
+    if (pages.some((p) => p.showQr === null)) {
+        const qrPlan = planMagazineQrCodes(pages);
+        for (const page of pages) {
+            if (page.showQr !== null) continue;
+            const planned = qrPlan.get(page.pageNumber) || { showQr: false, qrLabel: '' };
+            page.showQr = planned.showQr;
+            page.qrLabel = page.qrLabel || planned.qrLabel;
+        }
+    }
+    for (const page of pages) {
+        if (page.showQr && !page.qrLabel) page.qrLabel = resolveMagazineQrLabel(page.qrUrl);
+    }
+    // Position of every page inside its run of consecutive same-kind pages, so a renderer can
+    // print an opener once and mark the rest as continuations (derived, never trusted from input).
+    pages.forEach((page, idx) => {
+        const prev = pages[idx - 1];
+        const inRun = prev && prev.kind === page.kind && prev.pageNumber + 1 === page.pageNumber;
+        page.runIndex = inRun ? prev.runIndex + 1 : 0;
+    });
+    for (let idx = pages.length - 1; idx >= 0; idx -= 1) {
+        const next = pages[idx + 1];
+        const page = pages[idx];
+        page.runLength = next && next.runIndex === page.runIndex + 1 ? next.runLength : page.runIndex + 1;
+    }
+    const pageCount = normalizeSignaturePageCount(pages.length || m.pageCount || fallbackIssue.page_count || 44);
+    const toc = Array.isArray(m.toc) ? m.toc.map(sanitizeTocEntry) : [];
+    const slug = (String(m.slug || fallbackIssue.slug || period).trim() || period).slice(0, 128);
+    const defaultTitle = `${MAGAZINE_MASTHEAD} - ${formatPeriodLabel(period)}`;
+    const title = (stripMagazineDashes(m.title || fallbackIssue.title || defaultTitle) || defaultTitle).slice(0, 240);
+    const coverHeadline = (
+        stripMagazineDashes(m.coverHeadline || fallbackIssue.cover_headline || 'Inside The Month In Poker') ||
+        'Inside The Month In Poker'
+    ).slice(0, 240);
+
+    return {
+        masthead: MAGAZINE_MASTHEAD,
+        issueNumber,
+        volumeNumber,
+        issuePeriod: period,
+        periodLabel: stripMagazineDashes(m.periodLabel || formatPeriodLabel(period)) || formatPeriodLabel(period),
+        slug,
+        title,
+        coverHeadline,
+        coverSubheadline: stripMagazineDashes(
+            m.coverSubheadline || fallbackIssue.cover_subheadline || 'Major Champions, Solver Strategy, POY Standings & Live Tour Radar'
+        ),
+        coverLines: Array.isArray(m.coverLines) ? m.coverLines.map(stripMagazineDashes).filter(Boolean) : [],
+        coverImageUrl: String(
+            m.coverImageUrl || fallbackIssue.cover_image_url || '/api/news/email-image?fallback=1&w=960&h=540'
+        ),
+        editorNote: stripMagazineDashes(m.editorNote || fallbackIssue.editor_note || ''),
+        pageCount,
+        toc,
+        stats: Array.isArray(m.stats) ? m.stats.map(sanitizeManifestStat) : [],
+        meta: m.meta && typeof m.meta === 'object' ? m.meta : {},
+        pages,
+    };
+}

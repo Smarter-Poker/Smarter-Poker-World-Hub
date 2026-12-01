@@ -170,12 +170,12 @@ export default function TrainingHandScenarioPlayer({
                 {/* Playback controls (collapsed in production) */}
                 {debugMode && (
                     <div style={styles.controlsRow}>
-                        <button style={styles.controlBtn} onClick={reset}>⏮</button>
-                        <button style={styles.controlBtn} onClick={stepBackward}>⏪</button>
-                        <button style={styles.controlBtn} onClick={isPlaying ? pause : play}>
-                            {isPlaying ? '⏸' : '▶'}
+                        <button style={styles.controlBtn} onClick={reset} aria-label="Reset">{'|<'}</button>
+                        <button style={styles.controlBtn} onClick={stepBackward} aria-label="Step Back">{'<<'}</button>
+                        <button style={styles.controlBtn} onClick={isPlaying ? pause : play} aria-label={isPlaying ? 'Pause' : 'Play'}>
+                            {isPlaying ? '||' : '>'}
                         </button>
-                        <button style={styles.controlBtn} onClick={stepForward}>⏩</button>
+                        <button style={styles.controlBtn} onClick={stepForward} aria-label="Step Forward">{'>>'}</button>
                         <span style={styles.stepCounter}>
                             Step {currentStepIndex + 1}/{stepCount}
                         </span>
@@ -295,7 +295,7 @@ const styles = {
     stepCounter: {
         color: '#b0b3b8',
         fontSize: 12,
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         marginLeft: 8,
     },
 
@@ -355,7 +355,7 @@ const styles = {
         padding: 12,
         background: 'rgba(0,0,0,0.5)',
         borderRadius: 8,
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontSize: 12,
         color: '#0f0',
     },
@@ -375,7 +375,7 @@ const styles = {
 
     feedbackCard: {
         background: 'linear-gradient(180deg, #3a3b3c, #242526)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 32,
         textAlign: 'center',
         border: '2px solid',
@@ -422,7 +422,7 @@ const styles = {
         background: 'rgba(0,0,0,0.9)',
         color: '#0f0',
         fontSize: 12,
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         padding: 8,
         borderRadius: 4,
         zIndex: 200,

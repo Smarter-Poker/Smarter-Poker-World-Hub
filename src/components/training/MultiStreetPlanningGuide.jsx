@@ -19,7 +19,7 @@ const PLANS = [
   },
   {
     hand: '8♥ 7♥', board: 'T♥ 6♣ 2♥', position: 'CO vs BB (SRP)',
-    pot: 6, stack: 100, color: '#e879f9',
+    pot: 6, stack: 100, color: '#86daff',
     streets: [
       { street: 'Flop', plan: 'Bet 66% (4 bb)', potAfter: 14, reasoning: 'Semi-bluff with flush draw + gutshot (12 outs). Betting builds the pot for when you hit. If called, you have ~45% equity.' },
       { street: 'Turn (miss)', plan: 'Bet 75% (10.5 bb) on blank turn', potAfter: 35, reasoning: 'Double barrel as semi-bluff. Still 9 flush outs. If villain folds, great. If called, you have ~20% equity for a big river pot.' },
@@ -58,7 +58,7 @@ function MultiStreetPlanningGuide() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#22d3ee' }}>Multi-Street Planning</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>

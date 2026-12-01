@@ -322,7 +322,10 @@ async function enrichV3StartResponse(sb, mode, sessionId, userId, body) {
  * create_trivia_session_v2 path and returns an answer-free DTO. Also serves resumes of
  * any v3 session regardless of the flag, so a run started under v3 always finishes there.
  */
-async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessionId, resumeOnly) {
+async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessionId, resumeOnly, difficulty = null) {
+    const survivalDifficulty = mode === 'survival' && typeof difficulty === 'string' && VALID_DIFFICULTIES.has(difficulty)
+        ? difficulty
+        : null;
     const { data, error } = resumeOnly
         ? await sb.rpc('trivia_session_view_v3', { p_session_id: sessionId, p_user_id: userId })
         : await sb.rpc('trivia_start_solo_session_v3', {
@@ -330,6 +333,7 @@ async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessi
             p_user_id: userId,
             p_mode: mode,
             p_parent_session_id: mode === 'survival' ? (parentSessionId || null) : null,
+            ...(mode === 'survival' ? { p_difficulty: survivalDifficulty } : {}),
         });
     if (error) {
         console.warn('[trivia session-start] v3 start failed:', error.message || error);
@@ -348,6 +352,17 @@ async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessi
         return res.status(500).json({ success: false, error: 'session_resume_failed' });
     }
     if (resumeOnly) body.resumed = true;
+    // Feed the 60-day no-repeat window immediately on fresh V3 starts (matching
+    // legacy session-start) so abandoned V3 sessions do not repeat before expiry.
+    if (!body.resumed) {
+        const servedIds = (Array.isArray(body.questions) ? body.questions : [])
+            .map(q => q?.id)
+            .filter(id => typeof id === 'string');
+        if (servedIds.length > 0) {
+            recordQuestionsSeen(sb, userId, servedIds, mode)
+                .catch(e => console.warn('[trivia session-start] v3 history record failed:', e?.message || e));
+        }
+    }
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     return res.status(200).json(body);
 }
@@ -990,12 +1005,23 @@ export default async function handler(req, res) {
                 if (existing.user_id !== userId || existing.status !== 'open') {
                     return res.status(409).json({ success: false, error: 'session_not_resumable' });
                 }
+                const deadline = validateTriviaSessionDeadline(existing.expires_at, {
+                    mode: existing.mode,
+                    createdAt: existing.created_at,
+                });
+                if (!deadline.ok) {
+                    return res.status(deadline.error === 'session_expired' ? 410 : 502)
+                        .json({ success: false, error: deadline.error });
+                }
                 return startOrResumeSoloV3(res, sb, userId, mode, startNonce, parentSessionId, true);
             }
             return serveExistingSoloSession(res, sb, userId, existing);
         }
         if (isSoloEngineV3Enabled(process.env)) {
-            return startOrResumeSoloV3(res, sb, userId, mode, startNonce, parentSessionId, false);
+            const survivalDifficulty = mode === 'survival' && typeof difficulty === 'string' && VALID_DIFFICULTIES.has(difficulty)
+                ? difficulty
+                : null;
+            return startOrResumeSoloV3(res, sb, userId, mode, startNonce, parentSessionId, false, survivalDifficulty);
         }
 
         const wanted = expectedSoloQuestionCount(mode);

@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import {
   HAND_MATCHUPS,
   MATCHUP_CATEGORIES,
@@ -85,6 +86,10 @@ export default function PokerMatchupsIndexPage() {
           name: m.title,
           url: `https://smarter.poker${matchupPath(m.slug)}`,
         })),
+      },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', 'main p:first-of-type'],
       },
     },
     {
@@ -178,7 +183,7 @@ export default function PokerMatchupsIndexPage() {
               Pot Odds &amp; MDF Solver
             </Link>
             <Link href="/tools" style={styles.crossBtnOutline}>
-              24 Free Poker Calculators
+              52 Free Poker Calculators
             </Link>
             <Link href="/learn" style={styles.crossBtnOutline}>
               GTO Strategy Academy
@@ -246,7 +251,7 @@ export default function PokerMatchupsIndexPage() {
             <span style={styles.asOfText}>Showing {filteredMatchups.length} Of {HAND_MATCHUPS.length} Matchups</span>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}>
             <table style={styles.table}>
               <thead>
                 <tr style={styles.trHead}>
@@ -279,7 +284,7 @@ export default function PokerMatchupsIndexPage() {
                       {m.combosA} / {m.combosB}
                     </td>
                     <td style={styles.tdAction}>
-                      <Link href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(m.handA)}&hand2=${encodeURIComponent(m.handB)}`} style={styles.calcLink}>
+                      <Link href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(m.handA)}&hand2=${encodeURIComponent(m.handB)}`} rel="nofollow" prefetch={false} style={styles.calcLink}>
                         Run In Odds Calculator
                       </Link>
                     </td>
@@ -339,7 +344,7 @@ export default function PokerMatchupsIndexPage() {
                   <Link href={matchupPath(m.slug)} style={styles.readGuideLink}>
                     View Flop Shifts &amp; 100BB EV Guide
                   </Link>
-                  <Link href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(m.handA)}&hand2=${encodeURIComponent(m.handB)}`} style={styles.oddsToolLink}>
+                  <Link href={`/tools/poker-odds-calculator?hand1=${encodeURIComponent(m.handA)}&hand2=${encodeURIComponent(m.handB)}`} rel="nofollow" prefetch={false} style={styles.oddsToolLink}>
                     Odds Calculator
                   </Link>
                 </div>
@@ -359,6 +364,13 @@ export default function PokerMatchupsIndexPage() {
             ))}
           </div>
         </section>
+        <SmarterAccountUnlockGate
+          variant="solver-matrix"
+          context="learn-matchups-index"
+          title="Unlock Complete Preflop Matchup Equity & 3-Bet Solver Matrices Free"
+          redirectPath="/learn/matchups"
+        />
+
 
         <CitationBacklinkBox
           title="Poker Hand Vs Hand Matchup Odds & Preflop Equity Directory"
@@ -385,8 +397,8 @@ export default function PokerMatchupsIndexPage() {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#0a0f18',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    color: '#f2f7ff',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
   },
   container: {
@@ -400,25 +412,25 @@ const styles = {
     flexWrap: 'wrap',
     gap: '8px',
     fontSize: '13px',
-    color: '#94a3b8',
+    color: '#bdd0e2',
     marginBottom: '20px',
   },
   crumbLink: {
-    color: '#00d4ff',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 600,
   },
   crumbSep: {
-    color: '#475569',
+    color: '#2b4663',
   },
   crumbCurrent: {
-    color: '#e2e8f0',
+    color: '#f2f7ff',
     fontWeight: 600,
   },
   heroPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -430,12 +442,12 @@ const styles = {
   },
   cyanBadge: {
     backgroundColor: 'rgba(0, 212, 255, 0.12)',
-    border: '1px solid #00d4ff',
-    color: '#00d4ff',
+    border: '1px solid #38bdf8',
+    color: '#38bdf8',
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -445,20 +457,20 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
     fontSize: '32px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: '0 0 14px',
     lineHeight: 1.2,
   },
   lead: {
     fontSize: '15.5px',
     lineHeight: 1.65,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: '0 0 22px',
   },
   statsBanner: {
@@ -468,21 +480,21 @@ const styles = {
     marginBottom: '22px',
   },
   statBox: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '14px 16px',
   },
   statValue: {
     fontSize: '22px',
     fontWeight: 800,
-    color: '#00d4ff',
+    color: '#38bdf8',
     marginBottom: '4px',
   },
   statLabel: {
     fontSize: '12px',
     fontWeight: 600,
-    color: '#94a3b8',
+    color: '#bdd0e2',
     textTransform: 'uppercase',
     letterSpacing: '0.05em',
   },
@@ -492,37 +504,37 @@ const styles = {
     gap: '10px',
   },
   crossBtnCyan: {
-    backgroundColor: '#00d4ff',
-    color: '#0a0f18',
+    backgroundColor: '#38bdf8',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
     backgroundColor: '#10b981',
-    color: '#0a0f18',
+    color: '#071321',
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    color: '#e2e8f0',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    color: '#f2f7ff',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   filterPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '20px',
     marginBottom: '24px',
   },
@@ -533,16 +545,16 @@ const styles = {
     display: 'block',
     fontSize: '12.5px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
     marginBottom: '6px',
   },
   searchInput: {
     width: '100%',
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '11px 14px',
-    color: '#f8fafc',
+    color: '#f2f7ff',
     fontSize: '14px',
     boxSizing: 'border-box',
   },
@@ -552,29 +564,29 @@ const styles = {
     gap: '8px',
   },
   filterBtn: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    color: '#cbd5e1',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    color: '#bdd0e2',
     fontSize: '12.5px',
     fontWeight: 600,
     padding: '8px 14px',
-    borderRadius: '6px',
+    borderRadius: 0,
     cursor: 'pointer',
   },
   filterBtnActive: {
-    backgroundColor: '#00d4ff',
-    border: '1px solid #00d4ff',
-    color: '#0a0f18',
+    backgroundColor: '#38bdf8',
+    border: '1px solid #38bdf8',
+    color: '#071321',
     fontSize: '12.5px',
     fontWeight: 700,
     padding: '8px 14px',
-    borderRadius: '6px',
+    borderRadius: 0,
     cursor: 'pointer',
   },
   tablePlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '22px',
     marginBottom: '28px',
   },
@@ -589,7 +601,7 @@ const styles = {
   h2: {
     fontSize: '22px',
     fontWeight: 800,
-    color: '#f8fafc',
+    color: '#f2f7ff',
     margin: 0,
   },
   asOfText: {
@@ -603,35 +615,35 @@ const styles = {
     fontSize: '13.5px',
   },
   trHead: {
-    backgroundColor: '#0a0f18',
-    borderBottom: '2px solid #00d4ff',
+    backgroundColor: '#071321',
+    borderBottom: '2px solid #38bdf8',
     textAlign: 'left',
   },
   th: {
     padding: '11px 12px',
-    color: '#00d4ff',
+    color: '#38bdf8',
     fontWeight: 700,
     fontSize: '12px',
   },
   trBody: {
-    borderBottom: '1px solid #1e293b',
+    borderBottom: '1px solid #2b4663',
   },
   tdTitle: {
     padding: '12px',
     fontWeight: 700,
   },
   matchupLink: {
-    color: '#00d4ff',
+    color: '#38bdf8',
     textDecoration: 'none',
     fontWeight: 700,
   },
   tdCat: {
     padding: '12px',
-    color: '#cbd5e1',
+    color: '#bdd0e2',
   },
   tdEqA: {
     padding: '12px',
-    color: '#00d4ff',
+    color: '#38bdf8',
     fontWeight: 700,
   },
   tdEqB: {
@@ -641,11 +653,11 @@ const styles = {
   },
   tdTie: {
     padding: '12px',
-    color: '#94a3b8',
+    color: '#bdd0e2',
   },
   tdCombos: {
     padding: '12px',
-    color: '#e2e8f0',
+    color: '#f2f7ff',
   },
   tdAction: {
     padding: '12px',
@@ -661,14 +673,14 @@ const styles = {
   },
   cardGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))',
     gap: '16px',
     marginTop: '16px',
   },
   cardPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '20px',
     display: 'flex',
     flexDirection: 'column',
@@ -683,16 +695,16 @@ const styles = {
   cardCatBadge: {
     fontSize: '11px',
     fontWeight: 700,
-    color: '#00d4ff',
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    color: '#38bdf8',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
     padding: '3px 8px',
-    borderRadius: '4px',
+    borderRadius: 0,
   },
   cardComboBadge: {
     fontSize: '11px',
     fontWeight: 600,
-    color: '#94a3b8',
+    color: '#bdd0e2',
   },
   h3: {
     fontSize: '17px',
@@ -701,7 +713,7 @@ const styles = {
     lineHeight: 1.35,
   },
   cardTitleLink: {
-    color: '#f8fafc',
+    color: '#f2f7ff',
     textDecoration: 'none',
   },
   equityBarLabels: {
@@ -712,7 +724,7 @@ const styles = {
     marginBottom: '6px',
   },
   eqLabelCyan: {
-    color: '#00d4ff',
+    color: '#38bdf8',
   },
   eqLabelEmerald: {
     color: '#10b981',
@@ -720,14 +732,14 @@ const styles = {
   equityBarTrack: {
     display: 'flex',
     height: '10px',
-    borderRadius: '5px',
+    borderRadius: 0,
     overflow: 'hidden',
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
     marginBottom: '12px',
   },
   equityBarFillA: {
-    backgroundColor: '#00d4ff',
+    backgroundColor: '#38bdf8',
     height: '100%',
   },
   equityBarFillB: {
@@ -737,18 +749,18 @@ const styles = {
   cardSummary: {
     fontSize: '13.5px',
     lineHeight: 1.55,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: '0 0 16px',
   },
   cardFooter: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderTop: '1px solid #1e293b',
+    borderTop: '1px solid #2b4663',
     paddingTop: '12px',
   },
   readGuideLink: {
-    color: '#00d4ff',
+    color: '#38bdf8',
     fontSize: '12.5px',
     fontWeight: 700,
     textDecoration: 'none',
@@ -760,9 +772,9 @@ const styles = {
     textDecoration: 'none',
   },
   faqPlate: {
-    backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    backgroundColor: '#0a1a2b',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px',
     marginBottom: '28px',
   },
@@ -772,21 +784,21 @@ const styles = {
     marginTop: '16px',
   },
   faqItem: {
-    backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    backgroundColor: '#071321',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {
     fontSize: '15.5px',
     fontWeight: 700,
-    color: '#00d4ff',
+    color: '#38bdf8',
     margin: '0 0 8px',
   },
   faqA: {
     fontSize: '14px',
     lineHeight: 1.6,
-    color: '#cbd5e1',
+    color: '#bdd0e2',
     margin: 0,
   },
 };

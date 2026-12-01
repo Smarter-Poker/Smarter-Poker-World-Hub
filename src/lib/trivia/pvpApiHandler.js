@@ -11,7 +11,7 @@
  * Status and heartbeat also align the Smarter Horse claim with the stored
  * deadline: when a live searching ticket's horse_eligible_at is at most a few
  * seconds away, the request waits for it and polls once more, so fallback
- * happens at the persisted 20-45 s instant instead of at the next client poll.
+ * happens at the persisted 15-30 s instant instead of at the next client poll.
  */
 import { getServerUserWithFallback } from '../serverAuth';
 import { applyRateLimit, LIMITS } from '../apiRateLimit';
@@ -31,6 +31,7 @@ import {
     toPvpHistoryDto,
     toPvpQuoteDto,
 } from './pvpMatchmakingPolicy.mjs';
+import { emitTriviaRealtimeBroadcasts } from './realtimeBroadcast.mjs';
 
 export const PVP_ROUTE_ACTIONS = Object.freeze({
     quote: { methods: ['GET'], limit: { ...LIMITS.read, scope: 'trivia-pvp-quote' } },
@@ -126,6 +127,51 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                     const again = await sb.rpc(rpc, args);
                     if (!again.error && again.data?.success === true) dto = toPvpDto(again.data);
                 }
+            }
+            if (dto?.state === 'result' && dto?.match?.id) {
+                try {
+                    const { data: eloData, error: eloErr } = await sb.rpc('trivia_pvp_update_rating_v1', {
+                        p_match_id: dto.match.id,
+                    });
+                    if (eloErr) {
+                        console.warn('[trivia pvp] elo update rpc error:', dto.match.id, eloErr.message || eloErr);
+                    } else if (eloData && eloData.success === false && eloData.skipped !== true) {
+                        console.warn('[trivia pvp] elo update rejected:', dto.match.id, eloData.error || 'unknown');
+                    }
+                } catch (eloError) {
+                    console.warn('[trivia pvp] elo update threw:', dto.match.id, eloError?.message || eloError);
+                }
+            }
+            if (action === 'join' || action === 'cancel' || dto?.state === 'result' || dto?.state === 'dealing' || dto?.state === 'settling') {
+                const broadcastEntries = [];
+                const entityId = dto?.match?.id || dto?.ticket?.id || user.id;
+                const safePayload = {
+                    type: 'state_change',
+                    entityId,
+                    state: dto?.state || action,
+                    action,
+                    matchId: dto?.match?.id || null,
+                };
+                if (dto?.match?.id) {
+                    broadcastEntries.push({
+                        channel: `trivia:pvp:match:${dto.match.id}`,
+                        event: dto.state === 'result' ? 'settlement_update' : 'match_update',
+                        payload: safePayload,
+                    });
+                }
+                if (dto?.ticket?.id) {
+                    broadcastEntries.push({
+                        channel: `trivia:pvp:ticket:${dto.ticket.id}`,
+                        event: 'ticket_update',
+                        payload: safePayload,
+                    });
+                }
+                broadcastEntries.push({
+                    channel: `trivia:pvp:user:${user.id}`,
+                    event: dto?.state === 'result' ? 'settlement_update' : 'state_update',
+                    payload: safePayload,
+                });
+                await emitTriviaRealtimeBroadcasts(broadcastEntries, { env });
             }
             console.log(JSON.stringify({
                 event: 'trivia_pvp_api', action, state: dto.state,

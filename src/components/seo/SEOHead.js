@@ -16,26 +16,60 @@ import { productOgImage } from '../../lib/seo/productOgImage';
 
 const SOLVED_SPOT_QUERY_SCHEMAS = {
   'pot-odds-calculator': ['pot', 'bet', 'outs', 'street'],
-  'outs-calculator': ['outs', 'street'],
-  'icm-calculator': ['stacks', 'payouts'],
+  'outs-calculator': ['outs', 'street', 'pot', 'call'],
+  'icm-calculator': ['stacks', 'payouts', 'save'],
   'chop-calculator': ['stacks', 'payouts', 'save'],
-  'variance-calculator': ['winrate', 'stddev', 'hands'],
-  'poker-tax-calculator': ['winnings', 'losses', 'status', 'stateTax', 'seTax'],
-  'staking-calculator': ['buyins', 'markup', 'sold', 'share', 'cashes'],
-  'iso-calculator': ['limpers', 'oop', 'env', 'stack', 'bb'],
-  'home-game-kit': ['players', 'format', 'buyin', 'stack'],
-  'push-fold-calculator': ['bb', 'pos', 'ante'],
-  'bankroll-calculator': ['winrate', 'stddev', 'ror', 'stake'],
-  'bounty-calculator': ['startStack', 'startBounty', 'bountyVal', 'format'],
-  'winrate-calculator': ['won', 'hands', 'hours', 'bb'],
-  'side-pot-calculator': ['stacks', 'dead'],
-  'spr-calculator': ['stack', 'pot'],
-  'plo-calculator': ['pot', 'bet', 'calls'],
-  'rake-calculator': ['rakePct', 'cap', 'promo', 'timeFee', 'hph', 'vpip', 'avgPot', 'bb'],
-  '3bet-calculator': ['pos', 'open', 'ip3b', 'oop3b', 'stack'],
-  'blind-structure-calculator': ['stack', 'mins', 'hours', 'ante'],
-  'payout-calculator': ['entries', 'buyin', 'fee', 'paidPct'],
+  'variance-calculator': ['wr', 'sd', 'winrate', 'stddev', 'hands', 'hph', 'bb'],
+  'poker-tax-calculator': ['wins', 'losses', 'winnings', 'status', 'expenses', 'other', 'tourney', 'stateTax', 'seTax'],
+  'staking-calculator': ['package', 'buyins', 'markup', 'sold', 'share', 'cashes', 'roi'],
+  'iso-calculator': ['bb', 'limpers', 'pos', 'oop', 'stack', 'env'],
+  'home-game-kit': ['format', 'players', 'set', 'preset', 'buyin', 'stack'],
+  'push-fold-calculator': ['stack', 'bb', 'pos', 'ante'],
+  'bankroll-calculator': ['wr', 'sd', 'bi', 'dollars', 'winrate', 'stddev', 'ror', 'stake'],
+  'bounty-calculator': ['startStack', 'startBounty', 'targetBounty', 'bountyVal', 'pot', 'call', 'format'],
+  'poker-winrate-calculator': ['profit', 'bb', 'hours', 'hph', 'won', 'hands'],
+  'winrate-calculator': ['profit', 'bb', 'hours', 'hph', 'won', 'hands'],
+  'side-pot-calculator': ['stacks', 'deadMoney', 'dead'],
+  'spr-calculator': ['pot', 'stack'],
+  'plo-bet-calculator': ['pot', 'bet', 'trail', 'hero', 'bomb', 'call', 'calls'],
+  'plo-calculator': ['pot', 'bet', 'trail', 'calls'],
+  'rake-calculator': ['bb', 'pct', 'rakePct', 'cap', 'promo', 'hph', 'pots', 'time', 'timeFee', 'vpip', 'avgPot'],
+  '3bet-calculator': ['open', 'callers', 'stack', 'pos', 'ip3b', 'oop3b'],
+  'blind-structure-calculator': ['players', 'hours', 'stack', 'mins', 'ante'],
+  'payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
+  'tournament-payout-calculator': ['entries', 'rebuys', 'buyIn', 'buyin', 'fee', 'added', 'preset', 'paidPct'],
   'poker-odds-calculator': ['game', 'board', 'hands'],
+  'board-texture-analyzer': ['flop', 'scenario'],
+  'm-ratio-calculator': ['stack', 'sb', 'bb', 'ante', 'players', 'avg'],
+  'satellite-calculator': ['total', 'seats', 'value', 'rem', 'hero', 'bb'],
+  'session-planner': ['stake', 'wr', 'hrs', 'sess', 'wks', 'comp', 'exp'],
+  'straddle-calculator': ['blinds', 'type', 'stack', 'vpip', 'ante', 'players', 'fmt'],
+  'promo-ev-calculator': ['pool', 'qual', 'loser', 'winner', 'table', 'drop', 'hh'],
+  'who-wins-calculator': ['board', 'p1', 'p2'],
+  'hand-converter': ['stakes', 'stack', 'hero', 'villain', 'cards', 'flop'],
+  'mixed-game-placards': ['preset', 'orbit', 'hand'],
+  'poker-iq-test': ['score', 'ans'],
+  'gto-leak-finder': ['score', 'leak'],
+  'format-quiz': ['hours', 'br', 'var', 'focus', 'env'],
+  'preflop-ranges': ['pos', 'action', 'depth'],
+  'geometric-bet-calculator': ['pot', 'stack', 'mode'],
+  'late-reg-calculator': ['buyin', 'rake', 'entries', 'rem', 'bb', 'roi'],
+  'mtt-grind-planner': ['mtts', 'abi', 'bullets', 'field', 'roi', 'br'],
+  'plo-outs-calculator': ['wrap', 'outs', 'nut', 'pot', 'bet'],
+  'poker-trip-planner': ['days', 'flight', 'hotel', 'food', 'buyins', 'bullets', 'roi', 'chrs', 'crate'],
+  'shot-clock': ['primary', 'bank'],
+  'table-selection-calculator': ['stake', 'recs', 'depth', 'straddle', 'bomb', 'rake'],
+  'winrate-confidence-calculator': ['mode', 'wr', 'sd', 'hands', 'hph'],
+  'multiway-all-in-calculator': ['p1', 'p2', 'p3', 'eq1', 'eq2', 'eq3', 'dead'],
+  'mystery-bounty-tracker': ['pool', 'topBounty', 'envelopes', 'players', 'startChips', 'fee'],
+  'bubble-factor-calculator': ['s1', 's2', 's3', 's4', 'p1', 'p2', 'p3', 'p4'],
+  'bluff-catching-calculator': ['pot', 'bet', 'valueCombos', 'bluffCombos', 'blockerPct'],
+  'multi-street-ev-calculator': ['pot', 'fBet', 'fFold', 'tBet', 'tFold', 'rBet', 'rFold', 'eq'],
+  'heads-up-push-fold-calculator': ['bb', 'role', 'ante'],
+  'blind-vs-blind-calculator': ['bb', 'action', 'sizing'],
+  'shot-taking-calculator': ['bankroll', 'baseBb', 'shotBb', 'stopLossBi', 'wrBase', 'wrShot'],
+  'warmup-cooldown-routine': ['game', 'duration', 'tiltScore', 'focusScore'],
+  'home-game-director': ['players', 'buyin', 'rebuys', 'addons', 'stack', 'levelMins'],
 };
 
 export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
@@ -63,8 +97,83 @@ export const ORGANIZATION_SAME_AS = [
   'https://archive.softwareheritage.org/swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
 ];
 
+/**
+ * The founder, linked from the Organization node and the About page.
+ * Owner-stated facts (2026-11-09): founded October 2025. The LinkedIn link
+ * gives site visitors a way to connect with the founder, which is also what
+ * lets LinkedIn create the Smarter.Poker company page.
+ */
+export const FOUNDER = Object.freeze({
+  name: 'Daniel Bekavac',
+  firstName: 'Daniel',
+  linkedin: 'https://www.linkedin.com/in/daniel-bekavac-78060944a/',
+});
+
 if (schemas && schemas.organization) {
   schemas.organization.sameAs = ORGANIZATION_SAME_AS;
+  schemas.organization.foundingDate = '2025-10';
+  schemas.organization.founder = {
+    '@type': 'Person',
+    '@id': 'https://smarter.poker/about#founder',
+    name: FOUNDER.name,
+    jobTitle: 'Founder',
+    sameAs: [FOUNDER.linkedin],
+  };
+}
+
+/**
+ * Ensure every Article, NewsArticle, TechArticle, or BlogPosting node rendered
+ * through SEOHead carries an absolute Google Rich Results compliant `image`
+ * (defaulting to the page's resolved Open Graph image when omitted).
+ */
+const ARTICLE_SCHEMA_TYPES = new Set(['Article', 'NewsArticle', 'TechArticle', 'BlogPosting']);
+
+function toAbsoluteMediaUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) return `https://smarter.poker${trimmed}`;
+  return trimmed;
+}
+
+function enrichArticleNodeImage(node, defaultImage, imageMetadata) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
+  const rawType = node['@type'];
+  const types = Array.isArray(rawType) ? rawType : [rawType];
+  if (!types.some((t) => ARTICLE_SCHEMA_TYPES.has(t))) return node;
+
+  if (node.image) {
+    if (typeof node.image === 'string' && node.image.startsWith('/')) {
+      return { ...node, image: toAbsoluteMediaUrl(node.image) };
+    }
+    return node;
+  }
+
+  const fallbackUrl = toAbsoluteMediaUrl(defaultImage) || 'https://smarter.poker/images/og-default.png';
+  return {
+    ...node,
+    image: {
+      '@type': 'ImageObject',
+      url: fallbackUrl,
+      width: imageMetadata?.width || 1200,
+      height: imageMetadata?.height || 630,
+    },
+  };
+}
+
+export function enrichArticleJsonLdImages(jsonLd, defaultImage, imageMetadata) {
+  if (!jsonLd) return jsonLd;
+  if (typeof jsonLd === 'object' && !Array.isArray(jsonLd) && Array.isArray(jsonLd['@graph'])) {
+    return {
+      ...jsonLd,
+      '@graph': enrichArticleJsonLdImages(jsonLd['@graph'], defaultImage, imageMetadata),
+    };
+  }
+  if (Array.isArray(jsonLd)) {
+    return jsonLd.map((node) => enrichArticleNodeImage(node, defaultImage, imageMetadata));
+  }
+  return enrichArticleNodeImage(jsonLd, defaultImage, imageMetadata);
 }
 
 /**
@@ -82,15 +191,15 @@ export function normalizeJsonLdGraph(jsonLd) {
       '@graph': normalizeJsonLdGraph(jsonLd['@graph']),
     };
   }
-  if (!Array.isArray(jsonLd)) return jsonLd;
+  if (!Array.isArray(jsonLd)) return normalizeEventStructuredData(jsonLd);
   const cleaned = jsonLd
     .filter(Boolean)
     .map((node) => {
       if (node && typeof node === 'object' && !Array.isArray(node) && '@context' in node) {
         const { '@context': _removedContext, ...rest } = node;
-        return rest;
+        return normalizeEventStructuredData(rest);
       }
-      return node;
+      return normalizeEventStructuredData(node);
     });
   const serialized = JSON.stringify(cleaned);
   const hasOrgNode = cleaned.some((n) => n && n['@id'] === 'https://smarter.poker/#organization');
@@ -119,7 +228,8 @@ function usePathname() {
 }
 
 import Head from 'next/head';
-import { shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
+import { normalizeEventStructuredData } from '../../lib/seo/eventSchemaHelpers.mjs';
 
 export default function SEOHead(props) {
   const pathname = usePathname();
@@ -154,30 +264,36 @@ export default function SEOHead(props) {
     }
   }
   const baseOgImage = props.ogImage || productOgImage(pathname);
-  const ogImage = solvedSpotOgImage || baseOgImage;
+  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage);
   const imageMetadata = shareImageMetadata(ogImage);
   const { geoRegion, geoPlacename, geoPosition, markdownUrl, calendarUrl } = props;
 
-  // Auto-resolve markdownUrl for known routes that serve clean .md representations
+  // Auto-resolve markdownUrl for known routes that serve clean .md representations.
+  // Never emit unexpanded Next.js dynamic route brackets (e.g. [state], [slug]) to crawlers.
   let resolvedMarkdownUrl = markdownUrl;
+  const safeMarkdownFallback = (pathCandidate) =>
+    typeof pathCandidate === 'string' && !/\[[^\]]+\]/.test(pathCandidate)
+      ? `https://smarter.poker${pathCandidate}.md`
+      : undefined;
   if (!resolvedMarkdownUrl && typeof pathname === 'string') {
-    const cleanCanon = typeof props.canonical === 'string'
+    const rawCanon = typeof props.canonical === 'string'
       ? (props.canonical.startsWith('http') ? props.canonical : `https://smarter.poker${props.canonical}`)
       : null;
+    const cleanCanon = rawCanon && !/\[[^\]]+\]/.test(rawCanon) ? rawCanon : null;
     if (pathname.startsWith('/features/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/features') {
       resolvedMarkdownUrl = 'https://smarter.poker/features.md';
     } else if (pathname.startsWith('/compare/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/compare') {
       resolvedMarkdownUrl = 'https://smarter.poker/compare.md';
     } else if (pathname.startsWith('/glossary/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/glossary') {
       resolvedMarkdownUrl = 'https://smarter.poker/glossary.md';
     } else if (pathname.startsWith('/learn/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/learn') {
       resolvedMarkdownUrl = 'https://smarter.poker/learn.md';
     } else if (pathname === '/tools/embeds') {
@@ -205,19 +321,54 @@ export default function SEOHead(props) {
       pathname === '/tools/iso-calculator' ||
       pathname === '/tools/home-game-kit' ||
       pathname === '/tools/format-quiz' ||
+      pathname === '/tools/board-texture-analyzer' ||
+      pathname === '/tools/m-ratio-calculator' ||
+      pathname === '/tools/session-planner' ||
+      pathname === '/tools/straddle-calculator' ||
+      pathname === '/tools/hand-converter' ||
+      pathname === '/tools/satellite-calculator' ||
+      pathname === '/tools/promo-ev-calculator' ||
+      pathname === '/tools/who-wins-calculator' ||
+      pathname === '/tools/mixed-game-placards' ||
+      pathname === '/tools/poker-iq-test' ||
+      pathname === '/tools/gto-leak-finder' ||
+      pathname === '/tools/geometric-bet-calculator' ||
+      pathname === '/tools/late-reg-calculator' ||
+      pathname === '/tools/mtt-grind-planner' ||
+      pathname === '/tools/plo-outs-calculator' ||
+      pathname === '/tools/poker-trip-planner' ||
+      pathname === '/tools/shot-clock' ||
+      pathname === '/tools/table-selection-calculator' ||
+      pathname === '/tools/winrate-confidence-calculator' ||
+      pathname === '/tools/multiway-all-in-calculator' ||
+      pathname === '/tools/mystery-bounty-tracker' ||
+      pathname === '/tools/bubble-factor-calculator' ||
+      pathname === '/tools/bluff-catching-calculator' ||
+      pathname === '/tools/multi-street-ev-calculator' ||
+      pathname === '/tools/heads-up-push-fold-calculator' ||
+      pathname === '/tools/blind-vs-blind-calculator' ||
+      pathname === '/tools/shot-taking-calculator' ||
+      pathname === '/tools/warmup-cooldown-routine' ||
+      pathname === '/tools/home-game-director' ||
       pathname === '/rules' ||
       pathname.startsWith('/rules/') ||
       pathname === '/games' ||
       pathname.startsWith('/games/') ||
+      pathname === '/poker-rooms' ||
       pathname === '/poker-rooms/guides' ||
       pathname.startsWith('/poker-rooms/guides/') ||
+      pathname === '/poker-rooms/states' ||
+      pathname.startsWith('/poker-rooms/states/') ||
+      pathname === '/poker-rooms/international' ||
+      pathname.startsWith('/poker-rooms/international/') ||
+      pathname === '/poker-rooms/comps-and-tipping-guide' ||
       pathname === '/poker-rooms/first-time-guide' ||
       pathname === '/poker-series/guides' ||
       pathname.startsWith('/poker-series/guides/') ||
       pathname === '/press' ||
       pathname === '/search'
     ) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/tools/poker-odds-calculator' || pathname === '/hub/poker-tools') {
       resolvedMarkdownUrl = 'https://smarter.poker/tools/poker-odds-calculator.md';
     } else if (pathname === '/hub/venues/[id]' || /^\/hub\/venues\/[^/]+$/.test(pathname)) {
@@ -227,7 +378,7 @@ export default function SEOHead(props) {
     } else if (pathname === '/hub/tours/[code]' || /^\/hub\/tours\/[^/]+$/.test(pathname)) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : undefined;
     } else if (pathname === '/research' || pathname.startsWith('/research/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/editorial-standards') {
       resolvedMarkdownUrl = 'https://smarter.poker/editorial-standards.md';
     } else if (pathname === '/verification-methodology') {
@@ -238,14 +389,6 @@ export default function SEOHead(props) {
       resolvedMarkdownUrl = 'https://smarter.poker/tools/preflop-ranges.md';
     } else if (pathname === '/tools/preflop-ranges/[position]' || pathname.startsWith('/tools/preflop-ranges/')) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : 'https://smarter.poker/tools/preflop-ranges.md';
-    } else if (
-      pathname === '/tools/pot-odds-calculator' ||
-      pathname === '/tools/push-fold-calculator' ||
-      pathname === '/tools/bankroll-calculator' ||
-      pathname === '/tools/bounty-calculator' ||
-      pathname === '/tools/poker-winrate-calculator'
-    ) {
-      resolvedMarkdownUrl = `https://smarter.poker${pathname}.md`;
     } else if (pathname === '/about') {
       resolvedMarkdownUrl = 'https://smarter.poker/about.md';
     } else if (pathname === '/freerolls' || pathname === '/hub/freerolls') {
@@ -290,15 +433,15 @@ export default function SEOHead(props) {
     } else if (pathname === '/hub/training/equity-calculator') {
       resolvedMarkdownUrl = 'https://smarter.poker/tools/poker-odds-calculator.md';
     } else if (pathname === '/hub/personal-assistant' || pathname.startsWith('/hub/personal-assistant/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/hub/install') {
       resolvedMarkdownUrl = 'https://smarter.poker/hub/install.md';
     } else if (pathname === '/hub/vip-membership/compare') {
       resolvedMarkdownUrl = 'https://smarter.poker/hub/vip-membership/compare.md';
     } else if (/^\/hub\/training\/[a-z0-9-]+$/.test(pathname)) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (/^\/hub\/trivia\/[a-z0-9-]+$/.test(pathname)) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (
       pathname === '/hub/commander/venues' ||
       pathname === '/hub/commander/tournaments' ||
@@ -334,7 +477,7 @@ export default function SEOHead(props) {
       pathname.startsWith('/hub/home-games/in/') ||
       pathname === '/hub/home-games/[slug]'
     ) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/hub/daily-tournaments') {
       resolvedMarkdownUrl = 'https://smarter.poker/hub/daily-tournaments.md';
     } else if (pathname === '/hub/events-calendar') {
@@ -366,8 +509,11 @@ export default function SEOHead(props) {
         resolvedMarkdownUrl = 'https://smarter.poker/hub/poker-near-me.md';
       }
     } else if (pathname === '/hub/poker-near-me/in' || pathname.startsWith('/hub/poker-near-me/in/')) {
-      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : `https://smarter.poker${pathname}.md`;
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     }
+  }
+  if (resolvedMarkdownUrl && /\[[^\]]+\]/.test(resolvedMarkdownUrl)) {
+    resolvedMarkdownUrl = undefined;
   }
 
   // Auto-resolve calendarUrl for known routes that serve clean .ics calendar feeds
@@ -387,7 +533,9 @@ export default function SEOHead(props) {
     }
   }
 
-  const normalizedJsonLd = props.jsonLd ? normalizeJsonLdGraph(props.jsonLd) : props.jsonLd;
+  const normalizedJsonLd = props.jsonLd
+    ? enrichArticleJsonLdImages(normalizeJsonLdGraph(props.jsonLd), ogImage, imageMetadata)
+    : props.jsonLd;
 
   return (
     <SharedSEOHead {...props} ogImage={ogImage} jsonLd={normalizedJsonLd}>

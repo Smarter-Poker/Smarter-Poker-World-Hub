@@ -7,12 +7,16 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { persistenceFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
+import { checkSandboxAccess } from '../../../../src/lib/personal-assistant/contextAuthority';
 
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -20,18 +24,38 @@ function getSupabase() {
 
 export default async function handler(req, res) {
   try {
-      if (!applyRateLimit(req, res, LIMITS.read || { max: 120, windowMs: 60_000 })) return;
+      if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
+          return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
 
-      if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+      if (!applyRateLimit(req, res, LIMITS.read || { max: 120, windowMs: 60_000 })) return;
 
       try {
           const supabase = getSupabase();
 
           let userId = null;
-          const { user: authUser } = await getServerUserWithFallback(req, supabase);
+          const { user: authUser, status: authStatus } = await getServerUserWithFallback(req, supabase);
+          if (authStatus === 503) {
+              return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+          }
           if (authUser) userId = authUser.id;
 
           if (!userId) return res.status(401).json({ success: false, error: 'Authentication required' });
+
+          // Fail-closed live-table / active-play gate
+          const contextAccess = await checkSandboxAccess(supabase, userId);
+          if (!contextAccess.allowed) {
+              return res.status(403).json({
+                  success: false,
+                  blocked: true,
+                  code: 'SANDBOX_BLOCKED_LIVE_PLAY',
+                  contextState: contextAccess.contextState,
+                  accessLevel: contextAccess.accessLevel,
+                  error: contextAccess.message || 'Sandbox is unavailable during live play.',
+                  hands: [],
+              });
+          }
 
           const { data, error } = await supabase
               .from('sandbox_saved_hands')
@@ -50,7 +74,15 @@ export default async function handler(req, res) {
               return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
-          return res.status(200).json({ success: true, hands: data || [] });
+          return res.status(200).json({
+              success: true,
+              hands: data || [],
+              access: {
+                  allowed: true,
+                  contextState: contextAccess.contextState,
+                  accessLevel: contextAccess.accessLevel,
+              },
+          });
       } catch (err) {
           console.warn('[saved-hands] Error:', err);
           return res.status(500).json({ success: false, error: 'Internal server error' });

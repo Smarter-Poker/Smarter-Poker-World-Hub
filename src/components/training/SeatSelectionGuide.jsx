@@ -26,7 +26,7 @@ const SEATS = [
     pos: 'Direct Right of Nit',
     icon: '■',
     rating: 4,
-    color: '#8b5cf6',
+    color: '#86daff',
     reason: 'The nit folds too much - steal their blinds and attack their tight range.',
     tips: ['Raise wide when they\'re in the blinds', 'Their 3-bets are always strong - fold trash', 'Steal relentlessly on the button'],
   },
@@ -34,7 +34,7 @@ const SEATS = [
     pos: 'Direct Right of Whale',
     icon: '▲',
     rating: 2,
-    color: '#f59e0b',
+    color: '#86daff',
     reason: 'Whale acts before you preflop BUT after you postflop from blinds. Awkward.',
     tips: ['You\'ll be OOP postflop frequently', 'Harder to isolate - others act after you', 'Not ideal but workable with tight ranges'],
   },
@@ -61,7 +61,7 @@ function SeatSelectionGuide() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Seat Selection Guide</h3>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>

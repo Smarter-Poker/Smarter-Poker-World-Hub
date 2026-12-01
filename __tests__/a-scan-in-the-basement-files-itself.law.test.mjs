@@ -31,6 +31,7 @@ import {
     MAX_HELD, MAX_HELD_BYTES, applyCaps, heldRecord, isOfflineFailure,
     shouldHold, withoutAlreadyFiled,
 } from '../src/lib/bankroll/receiptHold.mjs';
+import { BANKROLL_MANAGER_PAGE, bankrollManagerSource } from './helpers/bankroll-manager-source.mjs';
 /**
  * The comment explaining why the gate is gone naturally writes the word
  * `requireOnline()`, and a law that reads its own explanation as the code it
@@ -48,7 +49,9 @@ const withoutLineComments = (src) => src
     .join('\n');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+// The page reads as itself plus its section modules (the 2026-11-28 split;
+// __tests__/helpers/bankroll-manager-source.mjs).
+const read = (rel) => (rel === BANKROLL_MANAGER_PAGE ? bankrollManagerSource() : readFileSync(join(ROOT, rel), 'utf8'));
 
 test('the scanner opens with no signal', () => {
     // The one gate that had to go, and only that one.
@@ -62,26 +65,42 @@ test('the scanner opens with no signal', () => {
     assert.match(scanBranch, /setShowScanner\(true\)/, 'and it must still open the scanner');
 });
 
-test('the other online gates are left alone, and the new one is honest', () => {
-    // Twelve guards stood before this change. One went - the scanner, whose
-    // engine is local. One arrived - sending a HELD scan, which uploads and
-    // calls the paid read route and therefore genuinely needs a network. So
-    // the count is unchanged, and that is a coincidence worth spelling out
-    // rather than a number to match: what matters is WHICH twelve.
-    const page = read('pages/hub/bankroll-manager.js');
-    const code = withoutLineComments(page);
-    const gates = (code.match(/if \(!requireOnline\(\)\) return;/g) || []).length;
-    assert.equal(gates, 12, `expected twelve write gates, found ${gates}`);
+test('the nine page-owned actions keep their offline guards before their effects', () => {
+    const code = withoutLineComments(read('pages/hub/bankroll-manager.js'));
+    const actions = [
+        ['const handleLogClick', 'if (bankrollInitialized === false)'],
+        ['const handleDeleteEntry', 'scheduleLedgerDelete('],
+        ['const openAdjustModal', 'setShowAdjustModal(true)'],
+        ['const resumeHeldScan', 'await noteAttempt('],
+        ['if (actionId === RECEIPT_ACTIONS.LOG_SESSION)', 'const activeTrip'],
+        ['if (actionId === RECEIPT_ACTIONS.CLOSE_SESSION)', 'const open ='],
+        ['if (actionId === RECEIPT_ACTIONS.FILE_W2G)', 'setReceiptBusy(true)'],
+        ['const updatePreference', 'setPreferences('],
+        // Select Entry's attach: the handler moved out of the scanner sheet's
+        // JSX into the page (2026-11-28 split); the sheet calls it per row.
+        ['const attachScannerReceiptToEntry', 'const existing = entry.media_urls'],
+    ];
+    const guard = 'if (!requireOnline()) return;';
+    for (const [action, effect] of actions) {
+        const start = code.indexOf(action);
+        const end = code.indexOf(effect, start);
+        assert.ok(start !== -1 && end > start, `missing ${action} or its effect`);
+        assert.ok(code.slice(start, end).includes(guard), `${action} must check connectivity before ${effect}`);
+    }
+    assert.equal(code.split(guard).length - 1, actions.length);
+});
 
-    // The one that went.
-    const handler = code.slice(code.indexOf('const handleSidebarClick'));
-    const scanBranch = handler.slice(handler.indexOf("=== 'scan-receipt'"), handler.indexOf("=== 'projection'"));
-    assert.ok(!/requireOnline\(\)/.test(scanBranch));
-
-    // The one that arrived.
-    const resume = code.slice(code.indexOf('const resumeHeldScan'), code.indexOf('const releaseResumedScan'));
-    assert.match(resume, /if \(!requireOnline\(\)\) return;/,
-        'sending a held scan uploads and calls the paid route; offline it must refuse');
+test('all three export actions share a click-time guard on both Bankroll screens', () => {
+    const component = withoutLineComments(read('src/components/bankroll/BankrollExportFormats.jsx'));
+    for (const host of ['pages/hub/bankroll-manager.js', 'pages/hub/bankroll-manager/export.js']) {
+        assert.match(withoutLineComments(read(host)), /<BankrollExportFormats\s*\/>/, host);
+    }
+    const formats = component.slice(component.indexOf('const FORMATS = ['), component.indexOf('];'));
+    assert.deepEqual([...formats.matchAll(/id: '([^']+)'/g)].map(match => match[1]), ['csv', 'json', 'pdf']);
+    assert.match(component, /FORMATS\.map\(format =>[\s\S]+?onClick=\{\(\) => download\(format\.id\)\}/);
+    assert.match(component, /import \{ requireOnlineNow \} from '[^']*useOnlineStatus'/);
+    assert.match(component, /async function download\(format\) \{\s*if \(busy\.current \|\| !requireOnlineNow\(toast\)\) return;/,
+        'all formats must stop before credentials, fetch, or starting a download when offline');
 });
 
 test('only an unreachable server is worth holding', () => {
@@ -235,8 +254,8 @@ test('a held scan is read by the same route a fresh one is', () => {
     // eventually disagree about what a receipt said. So a held scan is handed
     // back into the ordinary approved-scan path and nothing else.
     const scanner = withoutLineComments(read('src/components/bankroll/ReceiptScanner.jsx'));
-    assert.match(scanner, /setApprovedScan\(\{ blob: resumeScan\.blob/,
-        'a resumed scan becomes an ordinary approved scan');
+    assert.match(scanner, /const approved = \{\s*blob: resumeScan\.blob,[\s\S]*?\};\s*setApprovedScan\(approved\);\s*uploadApprovedScan\(approved\);/,
+        'a resumed scan becomes an ordinary approved scan, and is sent through the ordinary upload');
     const page = withoutLineComments(read('pages/hub/bankroll-manager.js'));
     assert.ok(!/parseReceiptText/.test(page),
         'the page must not parse a receipt itself: that is the paid route\'s job');
@@ -262,7 +281,12 @@ test('the device copy is released only after the row exists', () => {
     const from = page.indexOf('const resumeHeldScan');
     const resume = page.slice(from, page.indexOf('}, [', from));
     assert.ok(resume.length > 40 && resume.length < 1200, 'the slice must be one function');
-    assert.ok(!/releaseHeld\(/.test(resume),
+    // The one release allowed here is for a scan whose row ALREADY exists
+    // (saved last time, tab closed before the device copy went). Cut that
+    // branch out, then nothing else in resume may release.
+    const savedBranch = /if \(alreadySavedRow\(record, recentHashes\)\) \{[\s\S]*?return;\n\s*\}/;
+    assert.match(resume, savedBranch, 'an already-saved scan is released, not re-sent');
+    assert.ok(!/releaseHeld\(/.test(resume.replace(savedBranch, '')),
         'resuming must not release: the upload has not happened yet');
 });
 
@@ -342,4 +366,58 @@ test('the device copy survives a send that did not land', () => {
     const sender = page.slice(page.indexOf('{autoFlushing && ('), page.indexOf('{(heldScans.length > 0'));
     assert.match(sender, /finishAutoFlush\(autoFlushing, Boolean\(id\)\)/,
         'a null row id must not count as filed');
+});
+
+test('a held scan that already saved its row is released, never sent twice', async () => {
+    const { alreadySavedRow } = await import('../src/lib/bankroll/receiptHold.mjs');
+    const taken = Date.parse('2026-11-28T03:00:00Z');
+    const record = { id: 'h1', imageHash: 'abcd1234abcd1234', capturedAt: taken };
+    const savedAfter = { id: 'r1', image_hash: 'abcd1234abcd1234', created_at: '2026-11-28T03:00:05Z' };
+    const savedBefore = { id: 'r0', image_hash: 'abcd1234abcd1234', created_at: '2026-11-27T20:00:00Z' };
+    const nearMiss = { id: 'r2', image_hash: 'abcd1234abcd1235', created_at: '2026-11-28T03:00:05Z' };
+    assert.equal(alreadySavedRow(record, [nearMiss, savedAfter]).id, 'r1');
+    assert.equal(alreadySavedRow(record, [savedBefore]), null, 'an older identical photo is the duplicate warning, not this');
+    assert.equal(alreadySavedRow(record, [nearMiss]), null, "a near match is the player's call");
+    assert.equal(alreadySavedRow({ id: 'h2', imageHash: null }, [savedAfter]), null);
+    assert.equal(alreadySavedRow(record, null), null);
+});
+
+test('the page checks stored hashes before a held scan sends itself or is sent', () => {
+    const page = read('pages/hub/bankroll-manager.js');
+    const auto = page.slice(page.indexOf('A HELD SCAN SENDS ITSELF'));
+    assert.ok(auto.indexOf('if (!recentHashesLoaded) return;') > -1);
+    assert.ok(auto.indexOf('alreadySavedRow(next, recentHashes)') < auto.indexOf('setAutoFlushing(next)'));
+    const manual = page.slice(page.indexOf('const resumeHeldScan'));
+    assert.ok(manual.indexOf('alreadySavedRow(record, recentHashes)') < manual.indexOf('setShowScanner(true)'));
+});
+
+test('currency rule violations carry limitCents and actualCents so alerts follow Display EUR', async () => {
+    const { evaluateRuleViolations } = await import('../src/lib/bankroll/ruleViolations.mjs');
+    const lossEntry = { id: 'e1', category: 'poker_cash', entry_date: '2026-11-28', gross_in: 1000, gross_out: 200 };
+    const winEntry = { id: 'e2', category: 'poker_cash', entry_date: '2026-11-28', gross_in: 200, gross_out: 1200 };
+    const lossViolations = evaluateRuleViolations({
+        rules: [
+            { rule_type: 'stop_loss_session', value: 500, is_active: true },
+            { rule_type: 'stop_loss_day', value: 500, is_active: true },
+            { rule_type: 'stop_loss_month', value: 500, is_active: true },
+        ],
+        entry: lossEntry,
+        monthEntries: [lossEntry],
+        bankrollCents: 1000000,
+    });
+    assert.equal(lossViolations.length, 3);
+    for (const v of lossViolations) {
+        assert.equal(v.limitCents, 50000);
+        assert.equal(v.actualCents, -80000);
+    }
+    const winViolations = evaluateRuleViolations({
+        rules: [{ rule_type: 'win_goal_session', value: 500, is_active: true }],
+        entry: winEntry,
+        monthEntries: [winEntry],
+        bankrollCents: 1000000,
+    });
+    assert.equal(winViolations.length, 1);
+    assert.equal(winViolations[0].limitCents, 50000);
+    assert.equal(winViolations[0].actualCents, 100000);
+    assert.equal(winViolations[0].signedActual, true);
 });

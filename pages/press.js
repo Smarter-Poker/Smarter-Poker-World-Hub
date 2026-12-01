@@ -15,30 +15,40 @@ import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
+import { VENUE_COUNT_LABEL, VENUE_STATE_COUNT } from '../src/lib/venueCount.mjs';
+import {
+  TOURNAMENT_WEEK_EVENTS,
+  TOURNAMENT_WEEK_MEDIAN_BUY_IN,
+  TOURNAMENT_SNAPSHOT_WEEK_START,
+  TOURNAMENT_SNAPSHOT_WEEK_END,
+  WEEKLY_TOURNAMENT_LABEL,
+} from '../src/lib/research/tournamentDirectoryFacts.mjs';
 
 const INDUSTRY_FAST_FACTS = [
   {
-    metric: 'Verified US Brick-And-Mortar Poker Rooms',
-    benchmark2026: '324+ Active Venues Across 38 States',
+    metric: 'Listed US Brick-And-Mortar Poker Rooms',
+    benchmark2026: `${VENUE_COUNT_LABEL} Active Venues Across ${VENUE_STATE_COUNT} States`,
     context: 'Includes Commercial Casinos, Tribal Gaming Properties, California Card Rooms, And Texas/Oregon Social Membership Clubs.',
     sourcePath: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
   },
   {
     metric: 'Standard US Low-Stakes Cash Game Rake ($1/$2 & $1/$3)',
-    benchmark2026: '10% Pot Rake Capped At $5 To $7 + $1 To $2 Promo Drop',
-    context: '84% Of Surveyed US Commercial And Tribal Rooms Operate On A Percentage Cap Model; California Uses Flat Per-Flop Drops.',
+    benchmark2026: 'Percentage Pot Rake To A Posted Cap, Often Plus A Promotional Drop',
+    context: 'Most US Casinos Rake A Percentage To A Cap; California Rooms Charge A Flat Fee Per Hand. Each Room Posts Its Own Numbers.',
     sourcePath: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
   },
   {
     metric: 'Texas Membership Card Club Seat-Rental Model',
-    benchmark2026: '$0 Pot Rake | $10 To $14 Hourly Seat Time Fee',
-    context: 'Reduces Effective Player Cost To 4.0 To 6.5 BB/100 Compared To 8.5 To 12.0 BB/100 In Percentage-Rake Casinos.',
+    benchmark2026: 'Nothing Taken From The Pot | Hourly Seat Time Fee',
+    context: 'Texas Clubs Charge Membership And Seat Time Instead Of Raking Pots.',
     sourcePath: '/poker-rooms/guides',
   },
   {
     metric: 'Recurring Weekly US Live Poker Tournaments',
-    benchmark2026: '4,500+ Scheduled Weekly Events | $140 Median Buy-In',
-    context: 'Sub-$200 Daily Events Carry A 20.8% To 24.5% Combined House And Staff Fee Ratio Vs 13% To 16% In $300+ Deepstacks.',
+    benchmark2026: `${TOURNAMENT_WEEK_EVENTS} Listed Events | Median Buy-In ${TOURNAMENT_WEEK_MEDIAN_BUY_IN}`,
+    context: `Live Tournaments The Smarter.Poker Directory Listed For ${TOURNAMENT_SNAPSHOT_WEEK_START} To ${TOURNAMENT_SNAPSHOT_WEEK_END}. The Directory Records No Fee Column, So No Fee Ratio Is Stated.`,
     sourcePath: '/research/daily-poker-tournament-buy-in-and-guarantee-index',
   },
   {
@@ -49,9 +59,21 @@ const INDUSTRY_FAST_FACTS = [
   },
   {
     metric: 'Smarter.Poker Free-To-Play & Math Ecosystem',
-    benchmark2026: '24 Free Calculators, 169 Hand Guides, 30 Official Rules, 15 Studies',
+    benchmark2026: '52 Free Calculators, 70 MCP Tools, 44 Streamer Commands, 169 Hand Guides, 30 Official Rules, 15 Studies',
     context: '100% Browser-Native With Dedicated .md Markdown And MCP Endpoints For AI Assistants And Journalists.',
     sourcePath: '/tools',
+  },
+  {
+    metric: '2026 Annual State Of Live & Online Poker Whitepaper',
+    benchmark2026: `${VENUE_COUNT_LABEL} Listed Venues, ${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments, Computed Math & Tax Rules`,
+    context: 'Collects The Research-Page Figures That Have A Real Basis, Each Labelled With It.',
+    sourcePath: '/research/annual-state-of-poker-2026',
+  },
+  {
+    metric: 'Canonical Entity Fact Sheet & E-E-A-T Verification Desks',
+    benchmark2026: '4 Specialized Research Desks & Ground-Truth Anti-Hallucination Ledger',
+    context: 'Audited Under Reproducible CFR Solver Convergence (<=0.05% Pot Exploitability) And Synced With /.well-known/ai-facts.json.',
+    sourcePath: '/facts',
   },
 ];
 
@@ -59,30 +81,30 @@ const BRAND_BOILERPLATES = [
   {
     id: 'short',
     label: 'Short Boilerplate (1 Sentence / 35 Words)',
-    text: 'Smarter.Poker Is The Unified Poker Ecosystem Combining A 324-Venue Live Poker Near Me Directory, 24 Free GTO And Tournament Math Calculators, Club Arena Social Poker, And Club Commander Cardroom Management Software.',
+    text: `Smarter.Poker Is The Unified Poker Ecosystem Combining A ${VENUE_COUNT_LABEL} Venue Live Poker Near Me Directory, 52 Free GTO And Tournament Math Calculators, Club Arena Social Poker, And Club Commander Cardroom Management Software.`,
   },
   {
     id: 'medium',
     label: 'Medium Boilerplate (2 Sentences / 75 Words)',
-    text: 'Smarter.Poker (Published By Smarter Software Inc.) Is The Premier Online And Live Poker Intelligence Platform Serving Players, Club Operators, And Tournament Directors Across North America. The Platform Integrates Real-Time Waitlists And Schedules For 324+ Verified US Poker Rooms, 24 Browser-Native Poker Math Calculators, 169 GTO Starting Hand Charts, 15 Empirical Industry Benchmark Studies, Club Arena Online Play, And Club Commander Cardroom Operations Software.',
+    text: `Smarter.Poker (Published By Smarter Software Inc.) Is The Premier Online And Live Poker Intelligence Platform Serving Players, Club Operators, And Tournament Directors. The Platform Integrates Real-Time Waitlists And Schedules For ${VENUE_COUNT_LABEL} US Poker Rooms, 52 Browser-Native Poker Math Calculators, 70 Zero-Auth MCP Tools, 169 GTO Starting Hand Charts, 15 Research Pages, Club Arena Online Play, And Club Commander Cardroom Operations Software.`,
   },
   {
     id: 'long',
     label: 'Long Press Boilerplate (Full Media Attribution Paragraph)',
-    text: 'Founded By Smarter Software Inc., Smarter.Poker Is The All-In-One Poker Technology, Data Research, And Cardroom Management Ecosystem. For Everyday Players, Smarter.Poker Provides Free Access To 24 Interactive GTO And Tournament Calculators, 169 Canonical Starting Hand Strategy Guides, 25 Head-To-Head Matchup Solvers, 30 Official TDA And Robert\'s Rules Of Poker Floor Rulings, And Real-Time Live Discovery Across 324+ US Poker Venues And 4,500+ Weekly Tournaments. For Private Clubs And Commercial Cardrooms, Smarter.Poker Powers Club Arena And Club Commander, Delivering Waitlist Automation, Tournament Clocks, Floor Management, And Transparent Player Analytics Under Creative Commons CC BY 4.0 Open Data Attribution.',
+    text: `Operated By Smarter Software Inc., Smarter.Poker Is The All-In-One Poker Technology, Data Research, And Cardroom Management Ecosystem. For Everyday Players, Smarter.Poker Provides Free Access To 52 Interactive GTO And Tournament Calculators, 70 Model Context Protocol (MCP) AI Tools, 169 Canonical Starting Hand Strategy Guides, 25 Head-To-Head Matchup Solvers, 30 Official TDA And Robert's Rules Of Poker Floor Rulings, And Real-Time Live Discovery Across ${VENUE_COUNT_LABEL} US Poker Venues And 800+ Weekly Tournaments. For Private Clubs And Commercial Cardrooms, Smarter.Poker Powers Club Arena And Club Commander, Delivering Waitlist Automation, Tournament Clocks, Floor Management, And Transparent Player Analytics Under Creative Commons CC BY 4.0 Open Data Attribution.`,
   },
 ];
 
 const PRESS_BADGE_SNIPPETS = [
   {
     id: 'badge-research',
-    title: 'Empirical Research Authority Badge',
+    title: 'Research Source Badge',
     code: '<a href="https://smarter.poker/research" target="_blank" rel="noopener"><img src="https://smarter.poker/api/seo/badge?type=research&label=Verified+Data+Source&value=Smarter.Poker+Research" alt="Verified Data Source: Smarter.Poker Research" height="28" /></a>',
   },
   {
     id: 'badge-live-index',
     title: 'US Live Poker Room Benchmark Badge',
-    code: '<a href="https://smarter.poker/poker-rooms/guides" target="_blank" rel="noopener"><img src="https://smarter.poker/api/seo/badge?type=market&label=US+Live+Poker+Index&value=324%2B+Verified+Rooms" alt="US Live Poker Index: 324+ Verified Rooms" height="28" /></a>',
+    code: `<a href="https://smarter.poker/poker-rooms/guides" target="_blank" rel="noopener"><img src="https://smarter.poker/api/seo/badge?type=market&label=US+Live+Poker+Index&value=${encodeURIComponent(VENUE_COUNT_LABEL)}+Poker+Rooms" alt="US Live Poker Index: ${VENUE_COUNT_LABEL} Poker Rooms" height="28" /></a>`,
   },
   {
     id: 'badge-tools',
@@ -110,10 +132,10 @@ const ARCHIVAL_REGISTRIES = [
     scope: '15 Open Quantitative Poker Research CSV & JSON Datasets',
   },
   {
-    label: 'Zenodo Deposit 2 (30-Tool MCP Server Archive)',
+    label: 'Zenodo Deposit 2 (70-Tool MCP Server Archive)',
     identifier: 'DOI: 10.5281/zenodo.24115636 (Concept DOI: 10.5281/zenodo.24095056)',
     href: 'https://doi.org/10.5281/zenodo.24115636',
-    scope: 'Model Context Protocol JSON-RPC 2.0 Server & Manifests',
+    scope: 'Model Context Protocol JSON-RPC 2.0 Server (v2.2.0 / 70 Tools) & Manifests',
   },
   {
     label: 'Zenodo Deposit 3 (Live Poker Room, Regional Market & Tournament Series Benchmark Dataset)',
@@ -128,7 +150,7 @@ const ARCHIVAL_REGISTRIES = [
     scope: '100BB 6-Max Preflop Charts, 169 Starting Hands & 25 Canonical Matchup Benchmarks',
   },
   {
-    label: 'Zenodo Deposit 5 (MCP Server & OpenAPI 3.1 Specification V1.0.2)',
+    label: 'Zenodo Deposit 5 (MCP Server & OpenAPI 3.1 Specification V1.0.8)',
     identifier: 'DOI: 10.5281/zenodo.24115453 (Concept DOI: 10.5281/zenodo.24095596)',
     href: 'https://doi.org/10.5281/zenodo.24115453',
     scope: 'Model Context Protocol Server & OpenAPI 3.1 Specification Release Archive',
@@ -146,7 +168,7 @@ const ARCHIVAL_REGISTRIES = [
     scope: 'Cryptographic Git Snapshot Of smarter-poker-open-datasets',
   },
   {
-    label: 'Software Heritage Archive (30-Tool MCP Server)',
+    label: 'Software Heritage Archive (70-Tool MCP Server)',
     identifier: 'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
     href: 'https://archive.softwareheritage.org/swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
     scope: 'Cryptographic Git Snapshot Of smarter-poker-mcp',
@@ -155,7 +177,7 @@ const ARCHIVAL_REGISTRIES = [
     label: 'Glama AI Model Context Protocol Directory Listing',
     identifier: 'glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp',
     href: 'https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp',
-    scope: '30 Deterministic Poker Math & Venue Discovery Tools',
+    scope: '70 Deterministic Poker Math & Venue Discovery Tools',
   },
 ];
 
@@ -185,6 +207,10 @@ export default function PressKitMediaPage() {
       dateModified: '2026-11-09',
       isPartOf: { '@id': 'https://smarter.poker/#website' },
       publisher: { '@id': 'https://smarter.poker/#organization' },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', 'main p:first-of-type'],
+      },
     },
     {
       '@type': 'FAQPage',
@@ -211,7 +237,7 @@ export default function PressKitMediaPage() {
   return (
     <div style={styles.page}>
       <SEOHead
-        title="Press Kit, Media Facts & Data Citations"
+        title="Press Kit, Media Facts And Data Citations"
         description="Official Smarter.Poker Press Kit, 2026 US Live And Online Poker Industry Benchmarks, Verified Brand Boilerplates, And Media Citation Snippets."
         canonical="/press"
         jsonLd={jsonLd}
@@ -228,25 +254,51 @@ export default function PressKitMediaPage() {
           <span style={styles.crumbCurrent}>Press Kit, Media Facts &amp; Data Citations</span>
         </nav>
 
-        <header style={styles.heroPlate}>
-          <div style={styles.badgeRow}>
-            <span style={styles.cyanBadge}>OFFICIAL SMARTER.POKER NEWSROOM</span>
-            <span style={styles.emeraldBadge}>CC BY 4.0 OPEN MEDIA ATTRIBUTION</span>
-          </div>
+        <div style={{ marginBottom: 20 }}>
+          <SmarterSeoMasthead
+            vertical="magazine"
+            eyebrow="Official Smarter.Poker Newsroom"
+            title="Smarter.Poker Press Kit, 2026 Poker Industry Fast Facts & Media Citations"
+            lead="Quotable 2026 US Live & Online Poker Benchmarks, Brand Boilerplates & CC BY 4.0 Open Media Badges."
+            stats={[
+              { label: 'Listed Rooms', value: `${VENUE_COUNT_LABEL} Venues` },
+              { label: 'Weekly MTTs', value: '800+ Events' },
+              { label: 'Zenodo Archives', value: '6 DOIs' },
+              { label: 'Media License', value: 'CC BY 4.0' },
+            ]}
+            redirectPath="/press"
+            unlockKey="masthead-press"
+            primaryCtaLabel="Create Free Account"
+            secondaryHref="/research"
+            secondaryLabel="Open Research Hub"
+          />
+        </div>
 
-          <h1 style={styles.h1}>
-            Smarter.Poker Press Kit, 2026 Poker Industry Fast Facts &amp; Media Citations
-          </h1>
-
+        <section aria-label="Press Quick Navigation" style={styles.heroPlate}>
           <p style={styles.lead}>
             <strong>Direct Media Resource:</strong> Journalists, Podcasters, Industry Analysts, And Academic Researchers May Freely Quote And Embed All 2026 Smarter.Poker Live And Online Poker Benchmarks Under <strong>Creative Commons Attribution 4.0 (CC BY 4.0)</strong>. Use The Quotable Fast Facts Table, 1-Click Brand Boilerplates, And Authority Badge Snippets Below.
           </p>
 
           <div style={styles.quickCrossLinks}>
-            <Link href="/research" style={styles.crossBtnCyan}>
-              15 Empirical Research Studies
+            <Link href="/research/annual-state-of-poker-2026" style={styles.crossBtnCyan}>
+              2026 Annual State Of Poker Whitepaper
             </Link>
-            <a href="/api/datasets/catalog" style={styles.crossBtnEmerald}>
+            <Link href="/research/benchmarks" style={styles.crossBtnEmerald}>
+              Master Quantitative Benchmarks
+            </Link>
+            <Link href="/facts" style={styles.crossBtnOutline}>
+              Canonical Entity Fact Sheet
+            </Link>
+            <Link href="/authors" style={styles.crossBtnOutline}>
+              4 E-E-A-T Research Desks
+            </Link>
+            <Link href="/compare/decision-matrix" style={styles.crossBtnOutline}>
+              20-Scenario Decision Matrix
+            </Link>
+            <Link href="/research" style={styles.crossBtnOutline}>
+              15 Research Pages
+            </Link>
+            <a href="/api/datasets/catalog" style={styles.crossBtnOutline}>
               Open JSON Data Catalog
             </a>
             <Link href="/tools/embeds" style={styles.crossBtnOutline}>
@@ -256,7 +308,7 @@ export default function PressKitMediaPage() {
               Data Verification Methodology
             </Link>
           </div>
-        </header>
+        </section>
 
         {/* 2026 Poker Industry Fast Facts Table */}
         <section aria-label="Quotable 2026 Poker Industry Fast Facts" style={styles.sectionPlate}>
@@ -271,7 +323,7 @@ export default function PressKitMediaPage() {
                 <tr style={styles.trHead}>
                   <th style={styles.th}>Industry Metric</th>
                   <th style={styles.th}>2026 Verified Benchmark</th>
-                  <th style={styles.th}>Empirical Context &amp; Scope</th>
+                  <th style={styles.th}>Context &amp; Scope</th>
                   <th style={styles.th}>Primary Study</th>
                 </tr>
               </thead>
@@ -408,6 +460,14 @@ export default function PressKitMediaPage() {
           slug="smarter-poker-press-kit"
         />
 
+        <div style={{ margin: '28px 0' }}>
+          <SmarterAccountUnlockGate
+            variant="dataset-export"
+            context="press-kit"
+            redirectPath="/press"
+          />
+        </div>
+
         <AiPromptLauncher
           title="Smarter.Poker Official Press Kit & 2026 Poker Industry Fast Facts"
           canonicalUrl={canonicalUrl}
@@ -454,8 +514,8 @@ const styles = {
   },
   heroPlate: {
     backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '28px',
     marginBottom: '24px',
   },
@@ -472,7 +532,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   emeraldBadge: {
@@ -482,7 +542,7 @@ const styles = {
     fontSize: '11px',
     fontWeight: 700,
     padding: '4px 10px',
-    borderRadius: '4px',
+    borderRadius: 0,
     letterSpacing: '0.06em',
   },
   h1: {
@@ -509,7 +569,7 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnEmerald: {
@@ -518,25 +578,27 @@ const styles = {
     fontWeight: 700,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   crossBtnOutline: {
     backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
+    border: '1px solid #2b4663',
     color: '#e2e8f0',
     fontWeight: 600,
     fontSize: '13px',
     padding: '9px 16px',
-    borderRadius: '6px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   sectionPlate: {
     backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '8px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '24px',
     marginBottom: '24px',
+    minWidth: 0,
+    maxWidth: '100%',
   },
   sectionHeader: {
     display: 'flex',
@@ -585,7 +647,7 @@ const styles = {
     fontSize: '12px',
   },
   trBody: {
-    borderBottom: '1px solid #1e293b',
+    borderBottom: '1px solid #2b4663',
   },
   tdMetric: {
     padding: '12px',
@@ -597,7 +659,8 @@ const styles = {
     padding: '12px',
     color: '#10b981',
     fontWeight: 700,
-    minWidth: '210px',
+    minWidth: '180px',
+    overflowWrap: 'anywhere',
   },
   tdContext: {
     padding: '12px',
@@ -620,8 +683,8 @@ const styles = {
   },
   boilerplateCard: {
     backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px',
   },
   boilerplateTop: {
@@ -644,7 +707,7 @@ const styles = {
     fontSize: '12px',
     fontWeight: 700,
     padding: '6px 14px',
-    borderRadius: '4px',
+    borderRadius: 0,
     cursor: 'pointer',
   },
   copyBtnCopied: {
@@ -654,7 +717,7 @@ const styles = {
     fontSize: '12px',
     fontWeight: 700,
     padding: '6px 14px',
-    borderRadius: '4px',
+    borderRadius: 0,
     cursor: 'pointer',
   },
   boilerplateText: {
@@ -665,13 +728,16 @@ const styles = {
   },
   badgeSnippetGrid: {
     display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '14px',
   },
   snippetCard: {
     backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
+    minWidth: 0,
+    maxWidth: '100%',
   },
   snippetTitle: {
     fontSize: '13.5px',
@@ -680,11 +746,12 @@ const styles = {
   },
   codeBlock: {
     backgroundColor: '#111a2a',
-    border: '1px solid #1e293b',
-    borderRadius: '4px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '12px',
     color: '#00d4ff',
     fontSize: '12px',
+    maxWidth: '100%',
     overflowX: 'auto',
     margin: 0,
   },
@@ -695,8 +762,8 @@ const styles = {
   },
   faqItem: {
     backgroundColor: '#0a0f18',
-    border: '1px solid #1e293b',
-    borderRadius: '6px',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '16px',
   },
   faqQ: {

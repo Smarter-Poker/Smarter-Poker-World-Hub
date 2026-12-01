@@ -17,8 +17,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerIqTestMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const IQ_QUESTIONS = [
   {
@@ -211,6 +217,11 @@ export default function PokerIqTestPage() {
     }
   }, [router.isReady, router.query]);
 
+  useSolvedSpotUrlSync({
+    ans: answers.join(','),
+    score: answers.filter((a, i) => a === IQ_QUESTIONS[i]?.correctIdx).length,
+  });
+
   const diagnosis = useMemo(() => {
     let correctCount = 0;
     const domainResults = IQ_QUESTIONS.map((q, idx) => {
@@ -235,7 +246,7 @@ export default function PokerIqTestPage() {
       tierColor = '#25c8ff';
     } else if (iqScore >= 125) {
       tierLabel = '125-145 Studying Reg';
-      tierColor = '#f2b84b';
+      tierColor = '#38bdf8';
     }
 
     const missedQuestions = domainResults.filter((r) => !r.isCorrect);
@@ -338,7 +349,7 @@ export default function PokerIqTestPage() {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#f2b84b',
+                color: '#38bdf8',
                 background: '#101a20',
                 border: '1px solid #334155',
                 borderRadius: '2px',
@@ -356,9 +367,16 @@ export default function PokerIqTestPage() {
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> Benchmark Your Quantitative Poker Mastery On A <strong>100 To 200 Poker IQ Scale</strong> Across Ten Essential Domains: <strong>Pot Odds &amp; MDF, Positional RFI, Satellite ICM, PKO Bounties, Flop C-Bet Textures, Official TDA Rules, 3-Bet Sizing, SPR Commitment, Combinatorics, And Risk Of Ruin</strong>.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> Benchmark Your Quantitative Poker Mastery On A <strong>100 To 200 Poker IQ Scale</strong> Across Ten Essential Domains: <strong>Pot Odds &amp; MDF, Positional RFI, Satellite ICM, PKO Bounties, Flop C-Bet Textures, Official TDA Rules, 3-Bet Sizing, SPR Commitment, Combinatorics, And Risk Of Ruin</strong>.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="GTO And Live Poker IQ Diagnostic Test"
+              toolPath={canonicalPath}
+              summaryText={`Quantitative Poker IQ Score: ${diagnosis.iqScore}/200 (${diagnosis.tierLabel} - ${diagnosis.correctCount}/10 Correct Domains)`}
+            />
+          </>
         )}
 
         <section
@@ -398,8 +416,8 @@ export default function PokerIqTestPage() {
                 style={{
                   padding: '8px 14px',
                   background: copiedShare ? '#059669' : '#020608',
-                  color: '#f2b84b',
-                  border: '1px solid #f2b84b',
+                  color: '#38bdf8',
+                  border: '1px solid #38bdf8',
                   borderRadius: '2px',
                   fontSize: 12,
                   fontWeight: 700,
@@ -491,7 +509,7 @@ export default function PokerIqTestPage() {
 
                 <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5 }}>
                   <strong>Solver Proof:</strong> {item.explanation}{' '}
-                  <Link href={item.toolHref} style={{ color: '#f2b84b', fontWeight: 700, textDecoration: 'none' }}>
+                  <Link href={item.toolHref} style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
                     Open {item.toolLabel}
                   </Link>
                 </div>
@@ -499,6 +517,26 @@ export default function PokerIqTestPage() {
             ))}
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="poker-iq-test"
+              toolName="Poker IQ Diagnostic Assessment"
+              eyebrow="Free Diagnostic Cloud Sync"
+              title="Save Your Poker IQ Score & Leak Report Free"
+              description="Keep Your 10-Domain Quantitative Poker IQ Score & Targeted GTO Drill Recommendations Synced Free."
+              ctaLabel="Save IQ Score Free"
+              summaryText={`Quantitative Poker IQ Score: ${diagnosis.iqScore}/200 (${diagnosis.tierLabel} - ${diagnosis.correctCount}/10 Correct Domains)`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-poker-iq-test"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Cross-Links */}
         <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
@@ -509,20 +547,31 @@ export default function PokerIqTestPage() {
             <Link href="/tools/format-quiz" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Poker Format &amp; 7-Day Study Roadmap Quiz
             </Link>
-            <Link href="/learn" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/learn" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               GTO Strategy Academy
             </Link>
             <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
               13x13 GTO Preflop Range Matrix
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 34 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Your Poker IQ Score & Close Leaks In 107 GTO Games"
+              description="Track Diagnostic Progress Over Time, Drill Weakest Spots Free, And Log Live Results In Bankroll Manager."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/poker-iq-test&src=poker-iq"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/poker-iq-test"
+            />
+
             <FaqSection faqs={IQ_FAQS} />
 
             <CitationBacklinkBox
@@ -565,5 +614,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

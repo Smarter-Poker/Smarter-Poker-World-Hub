@@ -1,247 +1,386 @@
+import { useState, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain } from 'lucide-react';
+import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
-import GameCard from '../../../../src/components/training/GameCard';
 import { getGamesByCategory } from '../../../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../../../src/hooks/useTrainingProgress';
+import useTrainingFavorites from '../../../../src/hooks/useTrainingFavorites';
+import { useAvatar } from '../../../../src/contexts/AvatarContext';
+import TrainingFavoritesNotice from '../../../../src/components/training/lobby/TrainingFavoritesNotice';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
-import { getGameImage } from '../../../../src/data/GAME_IMAGES';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
-import TrainingGameArt from '../../../../src/components/training/TrainingGameArt';
+import TrainingImageHeader from '../../../../src/components/training/TrainingImageHeader';
+import TrainingLobbyResults from '../../../../src/components/training/lobby/TrainingLobbyResults';
+const TrainingFiltersSheet = dynamic(
+  () => import('../../../../src/components/training/lobby/TrainingFiltersSheet'),
+  { ssr: false }
+);
+import TrainingSortBar from '../../../../src/components/training/lobby/TrainingSortBar';
+const TrainingGamePreviewSheet = dynamic(
+  () => import('../../../../src/components/training/lobby/TrainingGamePreviewSheet'),
+  { ssr: false }
+);
+import lobbyStyles from '../../../../src/components/training/lobby/TrainingLobby.module.css';
+import { resolvePresetForGame, VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
+import {
+  DEFAULT_LOBBY_FILTERS,
+  buildLobbyGameMeta,
+  countAdvancedFilters,
+  filterAndSortTrainingGames,
+} from '../../../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../../../src/lib/training/gameAnswerSourceRegistry.mjs';
 
 const CATEGORY_META = {
-    MTT: {
-        title: 'Tournament Command',
-        sector: 'MTT Mastery',
-        Icon: Trophy,
-        accent: '#f3b151',
-        description: 'Tournament pressure, stack survival, ICM and final-table execution.'
-    },
-    CASH: {
-        title: 'Cash Game Command',
-        sector: 'Cash Game Grind',
-        Icon: DollarSign,
-        accent: '#62e9a6',
-        description: 'Street-by-street range discipline for deep, repeatable cash-game decisions.'
-    },
-    SPINS: {
-        title: 'Spin Command',
-        sector: 'Spins And SNGs',
-        Icon: Rocket,
-        accent: '#ffe16a',
-        description: 'Fast stack transitions, heads-up pressure and hyper-turbo execution.'
-    },
-    PSYCHOLOGY: {
-        title: 'Mental Game Command',
-        sector: 'Psychology',
-        Icon: Brain,
-        accent: '#c99cff',
-        description: 'Decision discipline, emotional control and resilient performance under pressure.'
-    },
-    ADVANCED: {
-        title: 'Solver Command',
-        sector: 'Advanced Theory',
-        Icon: Atom,
-        accent: '#68d8ff',
-        description: 'Range construction, equilibrium mechanics and high-resolution strategic theory.'
-    },
+  MTT: {
+    title: 'Tournaments',
+    Icon: Trophy,
+    accent: '#86daff',
+    description: 'Tournament pressure, stack survival, ICM and final-table execution.',
+  },
+  CASH: {
+    title: 'Cash Games',
+    Icon: DollarSign,
+    accent: '#62e9a6',
+    description: 'Street-by-street range discipline for deep, repeatable cash-game decisions.',
+  },
+  SPINS: {
+    title: 'Spins & SNGs',
+    Icon: Rocket,
+    accent: '#86daff',
+    description: 'Fast stack transitions, heads-up pressure and hyper-turbo execution.',
+  },
+  PSYCHOLOGY: {
+    title: 'Mental Game',
+    Icon: Brain,
+    accent: '#86daff',
+    description: 'Decision discipline, emotional control and resilient performance under pressure.',
+  },
+  ADVANCED: {
+    title: 'Poker Strategy',
+    Icon: Atom,
+    accent: '#68d8ff',
+    description: 'Range construction, equilibrium mechanics and high-resolution strategic theory.',
+  },
 };
 
 export default function CategoryPage() {
-    const router = useRouter();
-    const categoryId = typeof router.query.categoryId === 'string'
-        ? router.query.categoryId.toUpperCase()
-        : '';
-    const { getGameProgress } = useTrainingProgress();
-    useTrainingBus('training-category', { categoryId });
+  const router = useRouter();
+  const categoryId = typeof router.query.categoryId === 'string'
+    ? router.query.categoryId.toUpperCase()
+    : '';
+  const { getGameProgress } = useTrainingProgress();
+  useTrainingBus('training-category', { categoryId });
 
-    // AEO phase 3 (2026-09-18): the head used to sit below this guard.
-    // The guard is true on the server, so the branch a crawler always
-    // takes returned nothing and the page served a 200 with no title and
-    // zero words. The head is hoisted above it and returned from it, so
-    // the page says what it is before it says it is still loading.
-    // categoryId comes from router.query, which is empty during the server
-    // render, so the head has to work without it rather than assume it.
-    const category = CATEGORY_META[categoryId];
-    const pageHead = (
-      <SEOHead
-          title={category ? `${category.title} | Training` : 'GTO Training Category'}
-          description={category?.description || 'A Category Of Smarter.Poker GTO Training Drills.'}
-          noindex={true}
-      />
-    );
+  const { user: authUser, initializing } = useAvatar();
 
-    if (!router.isReady) return pageHead;
+  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+    useTrainingFavorites(authUser, initializing);
+  const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
+  const [categoryFilters, setCategoryFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const [viewMode, setViewMode] = useState('grid');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { query, favoritesOnly, variant } = categoryFilters;
+  const advancedCount = countAdvancedFilters(categoryFilters);
+  const updateFilters = (patch) => setCategoryFilters((previous) => ({ ...previous, ...patch }));
+  const resetFilters = () => setCategoryFilters(DEFAULT_LOBBY_FILTERS);
+  const [previewItem, setPreviewItem] = useState(null);
+  const controlsRef = useRef(null);
+  const searchRef = useRef(null);
 
-    const games = category ? getGamesByCategory(categoryId) : [];
-    const heroArtId = games[0]?.id || 'quiz-gauntlet';
+  const category = CATEGORY_META[categoryId];
+  const pageHead = (
+    <SEOHead
+      title={category ? `${category.title} | Training` : 'GTO Training Category'}
+      description={category?.description || 'A Category Of Smarter.Poker GTO Training Drills.'}
+      noindex={true}
+    />
+  );
 
-    if (!category || games.length === 0) {
-        return (
-            <PageTransition>
-                <UniversalHeader pageDepth={2} />
-                <main className="sp-category-missing">
-                    <p>Training Sector Unavailable.</p>
-                    <button type="button" onClick={() => router.push('/hub/training')}>Return To Training</button>
-                </main>
-            </PageTransition>
-        );
-    }
+  const games = useMemo(() => (category ? getGamesByCategory(categoryId) : []), [category, categoryId]);
 
-    const Icon = category.Icon;
+  const metaMap = useMemo(() => {
+    const map = new Map();
+    for (const g of games) map.set(g.id, buildLobbyGameMeta(g));
+    return map;
+  }, [games]);
 
+  const items = useMemo(() => (
+    filterAndSortTrainingGames(games, categoryFilters, {
+      metaMap,
+      favoriteIds,
+      getProgress: (id) => getGameProgress?.(id)?.completionPercent ?? 0,
+      getAnswerSource: (id) => getGameAnswerSource(id).id,
+    })
+  ), [games, categoryFilters, metaMap, favoriteIds, getGameProgress]);
+
+  if (!router.isReady) return pageHead;
+
+  const featuredGame = games[0] || null;
+  const featuredPreset = featuredGame ? resolvePresetForGame(featuredGame) : null;
+
+  if (!category || games.length === 0) {
     return (
-        <PageTransition>
-            {pageHead}
-            <div className="sp-training-category" style={{ '--category-accent': category.accent }}>
-                <UniversalHeader pageDepth={2} />
+      <PageTransition>
+        <UniversalHeader pageDepth={2} />
+        <main className="sp-category-missing">
+          <p>Training Sector Unavailable.</p>
+          <button type="button" className="sd-button" onClick={() => router.push('/hub/training')}>
+            Return To Training
+          </button>
+        </main>
+      </PageTransition>
+    );
+  }
 
-                <main>
-                    <section className="sp-category-hero">
-                        <TrainingGameArt
-                            gameId={heroArtId}
-                            className="sp-category-hero-art"
-                            sizes="(max-width: 700px) 100vw, 1500px"
-                            loading="eager"
-                            fetchPriority="high"
-                        />
-                        <div className="sp-category-hero-shade" aria-hidden="true" />
-                        <button className="sp-category-back" type="button" onClick={() => router.push('/hub/training')}>
-                            <ArrowLeft size={15} aria-hidden="true" /> Training Hub
-                        </button>
-                        <div className="sp-category-copy">
-                            <div className="sp-category-kicker"><i aria-hidden="true" /> Training Sector / {category.sector}</div>
-                            <div className="sp-category-title-row">
-                                <span className="sp-category-icon"><Icon size={24} aria-hidden="true" /></span>
-                                <h1>{category.title}</h1>
-                            </div>
-                            <p>{category.description}</p>
-                            <div className="sp-category-readouts">
-                                <span><b>{games.length}</b> Training Games</span>
-                                <span><b>{games.length * 12}</b> Campaign Levels</span>
-                                <span><b>Club Arena</b> Gameplay</span>
-                            </div>
-                        </div>
-                        <div className="sp-category-plate">
-                            <span>Casino Training System</span>
-                            <strong>Sector Online</strong>
-                        </div>
-                    </section>
+  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+    ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
+    : null) => {
+    if (!game) return;
+    const focusPosition = overrides?.heroPosition || overrides?.position || (Array.isArray(overrides?.targetPositions) ? overrides.targetPositions[0] : overrides?.targetPositions) || null;
+    router.push({
+      pathname: '/hub/training/arena/[gameId]',
+      query: {
+        gameId: game.id,
+        start: '1',
+        source: 'training-category',
+        ...(overrides?.variant ? { variant: overrides.variant } : {}),
+        ...(overrides?.bettingStructure ? { bettingStructure: overrides.bettingStructure } : {}),
+        ...(overrides?.format ? { format: overrides.format } : {}),
+        ...(overrides?.targetStreet ? { targetStreet: overrides.targetStreet } : {}),
+        ...(focusPosition ? { position: focusPosition } : {}),
+        ...(Number.isInteger(overrides?.questionsCount) ? { hands: String(overrides.questionsCount) } : {}),
+      },
+    });
+  };
 
-                    <section className="sp-category-library" aria-labelledby="category-library-title">
-                        <header className="sp-category-library-head">
-                            <div>
-                                <span>Campaign Inventory</span>
-                                <h2 id="category-library-title">Choose Your Training Game</h2>
-                            </div>
-                            <p><i aria-hidden="true" /> {games.length} Systems Ready</p>
-                        </header>
+  return (
+    <PageTransition>
+      {pageHead}
+      <div className="sp-training-category" style={{ '--category-accent': 'var(--sd-ice)' }}>
+        <UniversalHeader pageDepth={2} />
 
-                        <div className="sp-category-grid">
-                            {games.map((game, index) => (
-                                <GameCard
-                                    key={game.id}
-                                    game={game}
-                                    progress={getGameProgress(game.id)}
-                                    onClick={(selected) => router.push(`/hub/training/play/${selected.id}`)}
-                                    index={index}
-                                    image={getGameImage(game.id)}
-                                />
-                            ))}
-                        </div>
-                    </section>
-                </main>
+        <main className={`sp-arena-lobby-shell ${lobbyStyles.shell}`}>
+          <div className="sp-training-head">
+            <div className="sd-back-row">
+              <button
+                className={`sd-button sp-cat-back-btn ${lobbyStyles.chromeButton}`}
+                type="button"
+                onClick={() => router.push('/hub/training')}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>All Training Games</span>
+              </button>
+            </div>
+            <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={category.title} help={category.description}>
+              <p className="sp-head-note"><strong className="sp-num">{games.length}</strong> Games</p>
+            </TrainingImageHeader>
+          </div>
+
+          {featuredGame && (
+            <section
+              className="sp-category-hero-launch sp-arena-quickbar sp-cat-quickbar"
+              data-category-preset-summary="true"
+              data-category-hero-launch={featuredGame.id}
+              onClick={(event) => {
+                if (event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+                playGame(featuredGame);
+              }}
+            >
+              <div className="sp-arena-quickbar__copy">
+                <span className="sp-arena-quickbar__tag">Top Drill</span>
+                <span className="sp-arena-quickbar__text">
+                  {featuredGame.name} · {featuredPreset?.summary || 'Preset Ready'}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-category-quick-start="true"
+                className={`sp-arena-quickbar__cta sd-button sd-primary ${lobbyStyles.chromeButton} ${lobbyStyles.primaryButton}`}
+                onClick={() => playGame(featuredGame)}
+              >
+                Play Now
+              </button>
+            </section>
+          )}
+
+          <section className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="category-library-title">
+            <div className={`sp-arena-deck ${lobbyStyles.controls}`} ref={controlsRef}>
+              <div className="sp-arena-deck__heading-row">
+                <h2 id="category-library-title" className="sp-arena-deck__heading">
+                  Choose A Game
+                </h2>
+                <span className="sp-arena-deck__count sp-num">
+                  {favoritesOnly && favoritesUnavailable ? 'Favorites' : `${items.length} Of ${games.length}`}
+                </span>
+              </div>
+
+              <div className={lobbyStyles.searchRow}>
+                <label className={lobbyStyles.searchWell}>
+                  <Search size={18} aria-hidden="true" />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    aria-label={`Search ${category.title}`}
+                    placeholder={`Search ${category.title}…`}
+                    value={query}
+                    onChange={(e) => updateFilters({ query: e.target.value })}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className={lobbyStyles.clearSearch}
+                      aria-label="Clear Search"
+                      onClick={() => updateFilters({ query: '' })}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </label>
+                <div className="sp-cat-filter-actions">
+                  <button
+                    type="button"
+                    className={`sp-arena-pill sd-button ${lobbyStyles.chromeButton} ${lobbyStyles.iconButton}`}
+                    aria-label="Favorite Games"
+                    aria-pressed={favoritesOnly}
+                    onClick={() => updateFilters({ favoritesOnly: !favoritesOnly })}
+                  >
+                    <Star size={18} aria-hidden="true" fill={favoritesOnly ? 'currentColor' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`sp-arena-pill sd-button ${lobbyStyles.chromeButton} ${lobbyStyles.filtersButton}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setFiltersOpen(true)}
+                  >
+                    <SlidersHorizontal size={18} aria-hidden="true" /> Filters{advancedCount > 0 ? ` (${advancedCount})` : ''}
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <style jsx>{`
-                .sp-training-category {
-                    min-height: 100dvh;
-                    color: #eaf3f6;
-                    background:
-                        repeating-linear-gradient(90deg, rgba(117,203,235,.018) 0 1px, transparent 1px 5px),
-                        radial-gradient(circle at 50% -8%, color-mix(in srgb, var(--category-accent) 18%, transparent), transparent 38%),
-                        #020608;
-                    font-family: var(--font-rajdhani, 'Rajdhani'), sans-serif;
-                }
-                main { width: min(1500px, calc(100% - 40px)); margin: 0 auto; padding: 22px 0 90px; }
-                .sp-category-hero {
-                    position: relative;
-                    min-height: 480px;
-                    overflow: hidden;
-                    border: 1px solid #5f7480;
-                    border-top-color: #d8e9ee;
-                    border-bottom: 2px solid color-mix(in srgb, var(--category-accent) 78%, #111);
-                    border-radius: 0;
-                    background: #020507;
-                    box-shadow: inset 0 1px rgba(255,255,255,.13), 0 32px 70px rgba(0,0,0,.72);
-                }
-                .sp-category-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; filter: saturate(1.02) contrast(1.1) brightness(.8); }
-                .sp-category-hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(1,4,6,.98) 0%, rgba(1,5,8,.91) 32%, rgba(1,5,8,.42) 62%, rgba(1,4,6,.08) 100%), linear-gradient(0deg, rgba(0,3,5,.76), transparent 45%); }
-                .sp-category-back {
-                    position: absolute;
-                    z-index: 3;
-                    top: 24px;
-                    left: 25px;
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 9px;
-                    min-height: 39px;
-                    padding: 0 14px;
-                    border: 1px solid #718894 !important;
-                    border-top-color: #dbe9ee !important;
-                    border-radius: 0 !important;
-                    color: #dce8ed !important;
-                    background: linear-gradient(180deg, #26343b, #06090b 74%) !important;
-                    box-shadow: inset 0 1px rgba(255,255,255,.14), 0 8px 19px rgba(0,0,0,.58) !important;
-                    font: 700 12px/1 var(--font-orbitron, 'Orbitron'), sans-serif;
-                    letter-spacing: .08em;
-                    cursor: pointer;
-                }
-                .sp-category-copy { position: relative; z-index: 2; width: min(610px, 62%); padding: 112px 0 60px clamp(28px, 5.3vw, 78px); }
-                .sp-category-kicker { display: flex; align-items: center; gap: 10px; color: #a4b7bf; font: 700 12px/1.3 var(--font-orbitron, 'Orbitron'), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }
-                .sp-category-kicker i { width: 28px; height: 1px; background: var(--category-accent); box-shadow: 0 0 10px var(--category-accent); }
-                .sp-category-title-row { display: flex; align-items: center; gap: 16px; margin-top: 21px; }
-                .sp-category-icon { display: grid; width: 50px; height: 50px; place-items: center; border: 1px solid #78909b; border-top-color: #e6f3f6; color: var(--category-accent); background: linear-gradient(145deg, #263941, #05090b 72%); box-shadow: inset 0 1px rgba(255,255,255,.17), 0 10px 22px #000, 0 0 19px color-mix(in srgb, var(--category-accent) 24%, transparent); }
-                h1 { margin: 0; color: #f0f5f7; font: 450 clamp(34px, 4.6vw, 67px)/1.05 var(--font-orbitron, 'Orbitron'), sans-serif; letter-spacing: .01em; text-shadow: 0 3px 2px #000, 0 15px 34px #000; }
-                .sp-category-copy > p { max-width: 560px; margin: 23px 0 27px; color: #c2d0d5; font-size: clamp(16px, 1.45vw, 20px); line-height: 1.55; text-shadow: 0 2px 7px #000; }
-                .sp-category-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #42535b; border-top-color: #8ba0a9; background: rgba(2,6,8,.82); box-shadow: inset 0 1px rgba(255,255,255,.06), 0 14px 28px rgba(0,0,0,.55); }
-                .sp-category-readouts span { min-height: 65px; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; border-right: 1px solid #33434a; color: #8298a2; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-                .sp-category-readouts span:last-child { border-right: 0; }
-                .sp-category-readouts b { margin-bottom: 5px; color: var(--category-accent); font: 550 16px/1 var(--font-orbitron, 'Orbitron'), sans-serif; letter-spacing: .02em; }
-                .sp-category-plate { position: absolute; right: 27px; bottom: 25px; z-index: 2; display: flex; gap: 13px; padding: 8px 12px; border: 1px solid rgba(178,205,214,.36); color: #80949d; background: rgba(1,5,7,.82); box-shadow: 0 8px 22px #000; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-                .sp-category-plate strong { color: var(--category-accent); font-weight: 700; }
-                .sp-category-library { margin-top: 43px; }
-                .sp-category-library-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 20px; padding: 17px 20px 18px; border: 1px solid #3c4d55; border-top-color: #8fa3ac; background: linear-gradient(180deg, #172127, #05080a 72%); box-shadow: inset 0 1px rgba(255,255,255,.08), 0 14px 31px rgba(0,0,0,.48); }
-                .sp-category-library-head span { display: block; margin-bottom: 4px; color: #758c96; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-                h2 { margin: 0; color: #edf4f6; font: 450 clamp(20px, 2.2vw, 29px)/1.2 var(--font-orbitron, 'Orbitron'), sans-serif; }
-                .sp-category-library-head p { display: flex; align-items: center; gap: 9px; margin: 0 0 3px; color: #8fa3ac; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-                .sp-category-library-head p i { width: 4px; height: 4px; transform: rotate(45deg); background: var(--category-accent); box-shadow: 0 0 8px var(--category-accent); }
-                .sp-category-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
-                .sp-category-missing { min-height: calc(100dvh - 60px); display: grid; place-content: center; gap: 14px; color: #dce9ee; background: #020608; text-align: center; }
-                @media (max-width: 900px) { .sp-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-category-copy { width: min(620px, 74%); } }
-                @media (max-width: 768px) {
-                    main { width: 100%; padding: 0 0 calc(74px + env(safe-area-inset-bottom, 0px)); }
-                    .sp-category-hero { min-height: 620px; border-left: 0; border-right: 0; }
-                    .sp-category-hero-art { height: 300px; object-position: 62% center; }
-                    .sp-category-hero-shade { background: linear-gradient(180deg, rgba(1,4,6,.12), rgba(1,5,8,.2) 30%, rgba(1,5,8,.93) 48%, #020608 66%); }
-                    .sp-category-back { top: 14px; left: 13px; }
-                    .sp-category-copy { width: auto; padding: 285px 16px 24px; }
-                    .sp-category-title-row { align-items: flex-start; gap: 11px; }
-                    .sp-category-icon { width: 42px; height: 42px; flex: 0 0 auto; }
-                    h1 { font-size: clamp(28px, 9vw, 40px); }
-                    .sp-category-copy > p { margin: 17px 0 20px; font-size: 16px; }
-                    .sp-category-readouts { grid-template-columns: 1fr; }
-                    .sp-category-readouts span { min-height: 48px; border-right: 0; border-bottom: 1px solid #33434a; flex-direction: row; align-items: center; justify-content: space-between; }
-                    .sp-category-readouts span:last-child { border-bottom: 0; }
-                    .sp-category-readouts b { margin: 0; }
-                    .sp-category-plate { display: none; }
-                    .sp-category-library { margin-top: 22px; padding: 0 10px; }
-                    .sp-category-library-head { align-items: start; margin-bottom: 12px; padding: 14px; }
-                    .sp-category-library-head p { display: none; }
-                    .sp-category-grid { grid-template-columns: 1fr; gap: 13px; }
-                }
-            `}</style>
-        </PageTransition>
-    );
+            <TrainingSortBar
+              filters={categoryFilters}
+              filteredCount={favoritesOnly && favoritesUnavailable ? null : items.length}
+              totalCount={games.length}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              fiveMinuteLeakFix={featuredGame ? {
+                game: featuredGame,
+                basis: 'daily-warmup',
+                title: `10-Hand Warmup: ${featuredGame.name}`,
+                overrides: {
+                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY'
+                    ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
+                    : {}),
+                  questionsCount: 10,
+                },
+              } : null}
+              onPlayGame={playGame}
+              onSortChange={(sortKey, sortDir) => updateFilters({ sortKey, sortDir })}
+              onToggleFavorites={() => updateFilters({ favoritesOnly: !favoritesOnly })}
+              onOpenFilters={() => setFiltersOpen(true)}
+              onJumpToControls={(focusSearch) => {
+                controlsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (focusSearch) searchRef.current?.focus({ preventScroll: true });
+              }}
+              controlsRef={controlsRef}
+              favoriteCount={favoriteCount}
+            />
+
+            <TrainingFavoritesNotice
+              loading={favoritesOnly && favoritesLoading}
+              error={favoritesError}
+              onRetry={retryFavorites}
+            />
+            {favoritesOnly && favoritesUnavailable ? null : items.length > 0 ? (
+              <TrainingLobbyResults
+                key={JSON.stringify([categoryId, categoryFilters])}
+                sections={[{ id: categoryId, label: category.title, items }]}
+                filters={{ ...categoryFilters, category: categoryId }}
+                viewMode={viewMode}
+                onStart={playGame}
+                favoritesUnavailable={favoritesUnavailable}
+                onToggleFavorite={toggleFavorite}
+                onOpenPreview={setPreviewItem}
+                selectedVariant={variant}
+              />
+            ) : (
+              <div className="sp-arena-empty" role="status">
+                <p>{favoritesOnly && favoriteCount === 0
+                  ? 'No Favorite Games Yet. Tap The Star On Any Game To Pin It Here.'
+                  : `No ${category.title} Drills Match Your Filter.`}</p>
+                <button
+                  type="button"
+                  className={`sd-button ${lobbyStyles.chromeButton}`}
+                  onClick={resetFilters}
+                >
+                  Reset Filters
+                </button>
+              </div>
+            )}
+          </section>
+
+          <TrainingFiltersSheet
+            isOpen={filtersOpen}
+            onClose={() => setFiltersOpen(false)}
+            filters={categoryFilters}
+            onUpdateFilters={updateFilters}
+            onResetFilters={resetFilters}
+            matchingCount={items.length}
+          />
+
+          <TrainingGamePreviewSheet
+            item={previewItem}
+            isFavorite={favoriteIds.has(previewItem?.game.id)}
+            onClose={() => setPreviewItem(null)}
+            onLaunch={playGame}
+            defaultVariant={variant}
+            favoritesUnavailable={favoritesUnavailable}
+            onToggleFavorite={toggleFavorite}
+          />
+        </main>
+      </div>
+
+      <style jsx>{`
+        .sp-training-category {
+          min-height: 100dvh;
+          color: #f2f7ff;
+          background: #040d18;
+        }
+        .sp-cat-filter-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+        .sp-cat-quickbar {
+          margin-top: 10px;
+          cursor: pointer;
+        }
+        .sp-cat-quickbar__text {
+          min-width: 0;
+        }
+        .sp-cat-back-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 44px;
+          padding: 0 12px;
+          font-size: 13px;
+          font-weight: 800;
+        }
+        .sp-category-missing {
+          min-height: calc(100dvh - 60px);
+          display: grid;
+          place-content: center;
+          gap: 14px;
+          color: #f2f7ff;
+          background: #040d18;
+          text-align: center;
+        }
+      `}</style>
+    </PageTransition>
+  );
 }

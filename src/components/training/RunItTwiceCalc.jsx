@@ -14,11 +14,11 @@ const RIT_SCENARIOS = [
     explain: 'Massive favorite. You\'ll win both runs most of the time, but occasionally split.',
     varianceReduction: '~50% less variance. Fewer cooler moments where you lose an 82% spot.',
     shouldRun: 'Optional - you\'re a big favorite. RIT slightly reduces your upside but protects downside.' },
-  { spot: 'Coinflip (AKs vs QQ)', equity: 46, potSize: 500, color: '#f59e0b',
+  { spot: 'Coinflip (AKs vs QQ)', equity: 46, potSize: 500, color: '#86daff',
     explain: 'Near 50/50. Running it twice means you\'ll split the pot very frequently.',
     varianceReduction: '~50% less variance. Coinflips become half-pots much more often.',
     shouldRun: 'Strong yes - coinflips are the highest variance spots. RIT smooths them out.' },
-  { spot: 'Combo Draw vs Two Pair', equity: 42, potSize: 280, color: '#8b5cf6',
+  { spot: 'Combo Draw vs Two Pair', equity: 42, potSize: 280, color: '#86daff',
     explain: 'Slight underdog with many outs. Good chance to win at least one run.',
     varianceReduction: '~50% less variance. You\'ll win one board more often than winning or losing both.',
     shouldRun: 'Yes - with 42% equity and lots of outs, you\'ll frequently split instead of losing all.' },
@@ -36,7 +36,7 @@ export default function RunItTwiceCalc() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Run It Twice Calculator
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Same EV, Less Variance. When Does It Matter Most?</p>
@@ -53,7 +53,7 @@ export default function RunItTwiceCalc() {
       </div>
 
       <motion.div key={scenIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: scen.color, marginBottom: 8 }}>{scen.spot}</div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
@@ -65,17 +65,17 @@ export default function RunItTwiceCalc() {
             <div style={{ fontSize: 12, color: '#64748b' }}>Pot Size</div>
             <div style={{ fontSize: 18, fontWeight: 800, color: '#22c55e' }}>${scen.potSize}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.1)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Your EV</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#f59e0b' }}>${evOnce}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#86daff' }}>${evOnce}</div>
           </div>
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 10 }}>{scen.explain}</p>
 
         <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ background: 'rgba(139,92,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #8b5cf6' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#8b5cf6' }}>Variance Impact</div>
+          <div style={{ background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #60a5fa' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Variance Impact</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{scen.varianceReduction}</div>
           </div>
           <div style={{ background: `${scen.color}08`, borderRadius: 8, padding: 10, borderLeft: `3px solid ${scen.color}` }}>
@@ -85,8 +85,8 @@ export default function RunItTwiceCalc() {
         </div>
       </motion.div>
 
-      <div style={{ background: 'rgba(139,92,246,0.06)', borderRadius: 10, padding: 12, textAlign: 'center' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#8b5cf6', marginBottom: 4 }}>Key Insight</div>
+      <div style={{ background: 'rgba(96, 165, 250,0.06)', borderRadius: 10, padding: 12, textAlign: 'center' }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Key Insight</div>
         <div style={{ fontSize: 12, color: '#94a3b8' }}>Running It Twice NEVER Changes Your EV - Only Your Variance. Always Accept RIT As The Underdog.</div>
       </div>
     </div>

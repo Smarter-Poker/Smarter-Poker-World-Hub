@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming, reconcileAnswerKey, resolveSyncedHandForTrainingDrill } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, reconcileAnswerKey, resolveSyncedHandForTrainingDrill, evaluateTrainingSpotWithHorseBrain } from '../../../src/utils/trainingApiUtils';
 import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
 import { applyDeterministicEnginePatches } from '../../../src/engines/deterministicEnginePatches';
 // 2026-07-19 engine-audit runtime patches (see that module's header)
@@ -18,6 +18,7 @@ import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import { capHandsPerSolvedSpot } from '../../../src/lib/training/solverSpotTypes.mjs';
 import { streetOfCachedRow } from '../../../src/lib/training/declaredStreet';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { enforceSolverClaimHonesty, normalizeAuditedChartQuestion } from '../../../src/lib/training/solverDecisionEvidence';
@@ -78,6 +79,278 @@ function getSupabase() {
     return _supabase;
 }
 
+const WARM_QUESTION_CACHE = new Map();
+const WARM_CACHE_TTL_MS = 300_000;
+const WARM_CACHE_MAX_ENTRIES = 256;
+
+export function buildWarmCacheKey({
+    gameId,
+    level,
+    variant = null,
+    bettingStructure = null,
+    format = null,
+} = {}) {
+    if (!gameId) return '';
+    const normLevel = Math.min(12, Math.max(1, parseInt(level, 10) || 1));
+    const normVariant = variant ? String(variant).trim().toLowerCase() : 'default';
+    const normBetting = bettingStructure ? String(bettingStructure).trim().toLowerCase() : 'default';
+    const normFormat = format ? String(format).trim().toLowerCase() : 'default';
+    return `${gameId}:L${normLevel}:v=${normVariant}:bs=${normBetting}:fmt=${normFormat}`;
+}
+
+const PLO8_CURATED_HANDS = [
+    ['As', '2s', 'Kd', '3d'],
+    ['Ah', '2c', '4h', '5c'],
+    ['Ad', '3d', 'Qh', 'Jc'],
+    ['Ac', '2d', '5c', '6d'],
+    ['As', '3s', '4d', '7d'],
+    ['Ah', '2h', 'Ks', 'Qs'],
+];
+
+const PLO4_CURATED_HANDS = [
+    ['As', 'Ks', 'Qh', 'Jd'],
+    ['Ah', 'Kh', 'Tc', '9c'],
+    ['Ad', 'Kd', 'Qc', 'Jc'],
+    ['As', 'Ah', 'Ks', 'Kh'],
+    ['Qd', 'Qc', '7h', '7c'],
+    ['8h', '6c', '5d', '3h'],
+];
+
+const PLO5_CURATED_HANDS = [
+    ['As', 'Ks', 'Qh', 'Jd', 'Tc'],
+    ['Ah', 'Kh', 'Qc', 'Jc', '9d'],
+    ['Ad', 'Kd', 'Qh', 'Ts', '9s'],
+    ['As', 'Ah', 'Ks', 'Kh', 'Qd'],
+    ['Qd', 'Qc', '7h', '7c', 'Ac'],
+    ['8h', '6c', '5d', '3h', '2d'],
+];
+
+const PLO6_CURATED_HANDS = [
+    ['As', 'Ks', 'Qh', 'Jd', 'Tc', '9h'],
+    ['Ah', 'Kh', 'Qc', 'Jc', '9d', '8d'],
+    ['Ad', 'Kd', 'Qh', 'Ts', '9s', '8c'],
+    ['As', 'Ah', 'Ks', 'Kh', 'Qd', 'Jc'],
+    ['Qd', 'Qc', '7h', '7c', 'Ac', 'Kc'],
+    ['8h', '6c', '5d', '3h', '2d', '9c'],
+];
+
+const NLH_CURATED_HANDS = [
+    ['As', 'Kd'],
+    ['Ah', 'Kc'],
+    ['Ks', 'Qd'],
+    ['Ad', 'Jc'],
+    ['Qd', 'Qc'],
+    ['8h', '3d'],
+];
+
+const FALLBACK_NON_COLLIDING_DECK = [
+    'As', '2s', '3d', '4h', '5c', '6s', '7d', '8h', '9c', 'Ts', 'Jd', 'Qh', 'Kc',
+    'Ah', '2h', '3c', '4s', '5d', '6h', '7c', '8s', '9d', 'Th', 'Jc', 'Qs', 'Kd',
+    'Ad', '2d', '3s', '4c', '5h', '6c', '7s', '8d', '9h', 'Tc', 'Js', 'Qd', 'Kh',
+    'Ac', '2c', '3h', '4d', '5s', '6d', '7h', '8c', '9s', 'Td', 'Jh', 'Qc', 'Ks',
+];
+
+function dealNonCollidingHoleCards(basePreset, boardCards = [], holeCardsCount = 4) {
+    const boardSet = new Set(
+        (Array.isArray(boardCards) ? boardCards : [])
+            .map((c) => String(c || '').trim().toLowerCase())
+            .filter(Boolean),
+    );
+    const chosen = [];
+    const chosenSet = new Set();
+    for (const card of Array.isArray(basePreset) ? basePreset : []) {
+        const clean = String(card || '').trim();
+        const lower = clean.toLowerCase();
+        if (clean.length === 2 && !boardSet.has(lower) && !chosenSet.has(lower)) {
+            chosen.push(`${clean[0].toUpperCase()}${clean[1].toLowerCase()}`);
+            chosenSet.add(lower);
+            if (chosen.length === holeCardsCount) return chosen;
+        }
+    }
+    for (const card of FALLBACK_NON_COLLIDING_DECK) {
+        const lower = card.toLowerCase();
+        if (!boardSet.has(lower) && !chosenSet.has(lower)) {
+            chosen.push(card);
+            chosenSet.add(lower);
+            if (chosen.length === holeCardsCount) return chosen;
+        }
+    }
+    return chosen.slice(0, holeCardsCount);
+}
+
+export function adaptQuestionToVariant(question, requestedVariant, index = 0, extraOptions = {}) {
+    if (!question || typeof question !== 'object') return question;
+    const scenario = question.scenario && typeof question.scenario === 'object' ? question.scenario : {};
+    const rawVar = String(requestedVariant || extraOptions?.variant || scenario.variant || '').trim().toLowerCase();
+    const normVariant = ['plo8', 'omaha8', 'plo_hilo'].includes(rawVar)
+        ? 'plo8'
+        : ['plo6', 'omaha6'].includes(rawVar)
+            ? 'plo6'
+            : ['plo5', 'omaha5'].includes(rawVar)
+                ? 'plo5'
+                : ['plo4', 'omaha4', 'plo', 'omaha'].includes(rawVar)
+                    ? 'plo4'
+                    : rawVar === 'nlh' || rawVar === 'holdem'
+                        ? 'nlh'
+                        : null;
+
+    const rawBetting = String(extraOptions?.bettingStructure || scenario.bettingStructure || '').trim().toLowerCase();
+    const resolvedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(rawBetting)
+        ? rawBetting
+        : (normVariant && normVariant.startsWith('plo'))
+            ? 'pot_limit'
+            : 'no_limit';
+
+    const rawFormat = String(extraOptions?.format || scenario.format || '').trim().toLowerCase();
+    const resolvedFormat = ['cash', 'mtt', 'spins', 'hu', '9max'].includes(rawFormat)
+        ? rawFormat
+        : (extraOptions?.gameId && String(extraOptions.gameId).startsWith('mtt-'))
+            ? 'mtt'
+            : (extraOptions?.gameId && String(extraOptions.gameId).startsWith('spins-'))
+                ? 'spins'
+                : 'cash';
+
+    const effectiveVariant = normVariant || scenario.variant || 'nlh';
+    const holeCardsCount = effectiveVariant === 'plo6' ? 6
+        : effectiveVariant === 'plo5' ? 5
+        : (effectiveVariant === 'plo4' || effectiveVariant === 'plo8') ? 4
+        : 2;
+
+    const boardCards = Array.isArray(question.boardCards)
+        ? question.boardCards
+        : Array.isArray(scenario.boardCards)
+            ? scenario.boardCards
+            : [];
+
+    let heroCards = Array.isArray(question.heroCards) ? [...question.heroCards] : [];
+    const presetPool = effectiveVariant === 'plo8' ? PLO8_CURATED_HANDS
+        : effectiveVariant === 'plo6' ? PLO6_CURATED_HANDS
+        : effectiveVariant === 'plo5' ? PLO5_CURATED_HANDS
+        : effectiveVariant === 'plo4' ? PLO4_CURATED_HANDS
+        : NLH_CURATED_HANDS;
+
+    if (
+        heroCards.length !== holeCardsCount
+        || (effectiveVariant === 'plo8' && !scenario.hiLo && scenario.variant !== 'plo8')
+    ) {
+        const preset = presetPool[Math.abs(Number(index) || 0) % presetPool.length];
+        heroCards = dealNonCollidingHoleCards(preset, boardCards, holeCardsCount);
+    } else {
+        heroCards = dealNonCollidingHoleCards(heroCards, boardCards, holeCardsCount);
+    }
+
+    let brainResult = null;
+    if (typeof evaluateTrainingSpotWithHorseBrain === 'function') {
+        try {
+            brainResult = evaluateTrainingSpotWithHorseBrain({
+                gameId: extraOptions?.gameId || question.gameId || 'cash-001',
+                variant: effectiveVariant,
+                bettingStructure: resolvedBettingStructure,
+                format: resolvedFormat,
+                street: scenario.street || question.street || (boardCards.length === 0 ? 'preflop' : boardCards.length === 3 ? 'flop' : boardCards.length === 4 ? 'turn' : 'river'),
+                heroCards,
+                boardCards,
+                heroPosition: scenario.heroPosition || 'BTN',
+                villainPosition: scenario.villainPosition || 'BB',
+                pot: scenario.pot,
+                toCall: scenario.toCall,
+                stackDepth: scenario.stackDepth || scenario.heroStack || 100,
+                isPKO: Boolean(scenario.isPKO),
+                bountyBb: scenario.bountyBb,
+                isICM: Boolean(scenario.isICM || resolvedFormat === 'mtt'),
+                bubbleFactor: scenario.bubbleFactor,
+                villainStats: scenario.villainStats,
+            });
+        } catch (_err) {
+            brainResult = null;
+        }
+    }
+
+    const isPlo8 = effectiveVariant === 'plo8';
+    const plo8LowEvaluation = isPlo8
+        ? (brainResult?.plo8LowEvaluation || brainResult?.brainEvaluation?.plo8LowEvaluation || scenario.plo8LowEvaluation || null)
+        : (brainResult?.plo8LowEvaluation || null);
+    const engineModule = isPlo8
+        ? 'plo8-brain.js'
+        : (brainResult?.engineModule || brainResult?.brainEvaluation?.engineModule || scenario.brainEvaluation?.engineModule || null);
+
+    const mergedBrainEvaluation = brainResult?.brainEvaluation
+        ? {
+            ...brainResult.brainEvaluation,
+            ...(isPlo8 ? { engineModule: 'plo8-brain.js', hiLo: true, plo8LowEvaluation } : {}),
+            bettingStructure: resolvedBettingStructure,
+            format: resolvedFormat,
+        }
+        : (scenario.brainEvaluation
+            ? {
+                ...scenario.brainEvaluation,
+                ...(isPlo8 ? { engineModule: 'plo8-brain.js', hiLo: true, plo8LowEvaluation } : {}),
+                bettingStructure: resolvedBettingStructure,
+                format: resolvedFormat,
+            }
+            : (isPlo8
+                ? {
+                    engineModule: 'plo8-brain.js',
+                    variant: 'plo8',
+                    hiLo: true,
+                    plo8LowEvaluation,
+                    bettingStructure: resolvedBettingStructure,
+                    format: resolvedFormat,
+                }
+                : null));
+
+    return {
+        ...question,
+        heroCards,
+        variant: effectiveVariant,
+        bettingStructure: resolvedBettingStructure,
+        format: resolvedFormat,
+        ...(engineModule ? { engineModule } : {}),
+        ...(isPlo8 ? { hiLo: true, plo8LowEvaluation } : {}),
+        scenario: {
+            ...scenario,
+            variant: effectiveVariant,
+            holeCardCount: heroCards.length,
+            bettingStructure: resolvedBettingStructure,
+            format: resolvedFormat,
+            ...(engineModule ? { engineModule } : {}),
+            ...(isPlo8 ? { hiLo: true, plo8LowEvaluation } : {}),
+            ...(mergedBrainEvaluation ? { brainEvaluation: mergedBrainEvaluation } : {}),
+            ...(brainResult?.madeHandCategory ? { madeHandCategory: brainResult.madeHandCategory } : {}),
+            ...(brainResult?.potLimitSizing ? { potLimitSizing: brainResult.potLimitSizing } : {}),
+        },
+    };
+}
+
+export function getWarmCachedQuestions(cacheKey) {
+    if (!cacheKey || typeof cacheKey !== 'string') return null;
+    const entry = WARM_QUESTION_CACHE.get(cacheKey);
+    if (!entry) return null;
+    if (Date.now() - entry.timestamp > WARM_CACHE_TTL_MS) {
+        WARM_QUESTION_CACHE.delete(cacheKey);
+        return null;
+    }
+    WARM_QUESTION_CACHE.delete(cacheKey);
+    WARM_QUESTION_CACHE.set(cacheKey, entry);
+    return Array.isArray(entry.rows) ? entry.rows : null;
+}
+
+export function setWarmCachedQuestions(cacheKey, rows) {
+    if (!cacheKey || typeof cacheKey !== 'string' || !Array.isArray(rows) || rows.length === 0) {
+        return;
+    }
+    if (WARM_QUESTION_CACHE.has(cacheKey)) {
+        WARM_QUESTION_CACHE.delete(cacheKey);
+    } else if (WARM_QUESTION_CACHE.size >= WARM_CACHE_MAX_ENTRIES) {
+        const oldestKey = WARM_QUESTION_CACHE.keys().next().value;
+        if (oldestKey !== undefined) WARM_QUESTION_CACHE.delete(oldestKey);
+    }
+    WARM_QUESTION_CACHE.set(cacheKey, {
+        rows,
+        timestamp: Date.now(),
+    });
+}
+
 /**
  * Losslessly normalize a canonical row, then enforce the receipt authority
  * boundary. This deliberately does not add cards, a board, seats, a street,
@@ -108,8 +381,8 @@ function normalizeCampaignQuestionWithoutFabrication(question, rejections = null
     if ((!question.gtoFrequencies || Object.keys(question.gtoFrequencies).length === 0)
         && question.frequencies && typeof question.frequencies === 'object') {
         const measured = Object.fromEntries(Object.entries(question.frequencies)
-            .filter(([, value]) => Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1)
-            .map(([action, value]) => [action, Math.round(Number(value) * 100)]));
+            .filter(([, value]) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1)
+            .map(([action, value]) => [action, Number((value * 100).toFixed(6))]));
         if (Object.keys(measured).length > 0) question.gtoFrequencies = measured;
     }
 
@@ -167,7 +440,10 @@ export default async function handler(req, res) {
           gameMode: rawGameMode,
           handSelection: rawHandSelection,
           variant: rawVariant,
+          bettingStructure: rawBettingStructure,
+          format: rawFormat,
           duelToken: rawDuelToken,
+          duelRole: rawDuelRole,
           createDuel: rawCreateDuel,
           syncedHandId: rawSyncedHandId,
           attestationContinuationRule: rawAttestationContinuationRule,
@@ -176,8 +452,27 @@ export default async function handler(req, res) {
       const gameId = sanitizeParam(rawGameId, 100);
       const syncedHandId = sanitizeParam(rawSyncedHandId, 120);
       const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
-      const requestedVariant = ['nlh', 'plo4', 'plo5', 'plo6'].includes(normalizedRawVariant)
-          ? normalizedRawVariant
+      const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)
+          ? 'plo8'
+          : ['plo6', 'omaha6', 'plo-6', '6-card-plo'].includes(normalizedRawVariant)
+              ? 'plo6'
+              : ['plo5', 'omaha5', 'plo-5', '5-card-plo'].includes(normalizedRawVariant)
+                  ? 'plo5'
+                  : ['plo4', 'plo', 'omaha', 'omaha4', 'plo-4', '4-card-plo', 'flo'].includes(normalizedRawVariant)
+                      ? 'plo4'
+                      : ['nlh', 'holdem', 'nlhe', 'flh'].includes(normalizedRawVariant)
+                          ? 'nlh'
+                          : normalizedRawVariant;
+      const requestedVariant = ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(mappedRawVariant)
+          ? mappedRawVariant
+          : null;
+      const normalizedRawBettingStructure = sanitizeParam(rawBettingStructure, 24)?.toLowerCase() || '';
+      const requestedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(normalizedRawBettingStructure)
+          ? normalizedRawBettingStructure
+          : null;
+      const normalizedRawFormat = sanitizeParam(rawFormat, 24)?.toLowerCase() || '';
+      const requestedFormat = ['cash', 'mtt', 'spins', 'hu', '9max'].includes(normalizedRawFormat)
+          ? normalizedRawFormat
           : null;
       const createDuelRequested = String(rawCreateDuel || '') === '1';
       const trimmedDuelToken = typeof rawDuelToken === 'string' ? rawDuelToken.trim() : '';
@@ -189,9 +484,15 @@ export default async function handler(req, res) {
               code: 'TRAINING_DUEL_TOKEN_INVALID',
           });
       }
-      const effectiveVariant = duelPayload?.variant && ['nlh', 'plo4', 'plo5', 'plo6'].includes(String(duelPayload.variant))
+      const effectiveVariant = duelPayload?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(duelPayload.variant))
           ? String(duelPayload.variant)
           : requestedVariant;
+      const effectiveBettingStructure = (duelPayload?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(duelPayload.bettingStructure)))
+          ? String(duelPayload.bettingStructure)
+          : (requestedBettingStructure || (effectiveVariant && String(effectiveVariant).startsWith('plo') ? 'pot_limit' : null));
+      const effectiveFormat = (duelPayload?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(duelPayload.format)))
+          ? String(duelPayload.format)
+          : (requestedFormat || null);
       const attestationContinuationRequested =
           rawAttestationContinuationRule !== undefined
           || rawAttestationContinuationPrecommit !== undefined;
@@ -219,13 +520,15 @@ export default async function handler(req, res) {
           const gameLevel = Math.min(12, Math.max(1, parseInt(level, 10) || 1));
           const requestedQuestionCount = Math.min(50, Math.max(1, parseInt(count, 10) || 25));
           const attemptTargetHands = trainingMasteryMinimum(gameLevel);
-          const isTenHandCustomSession = Boolean(createDuelRequested || duelPayload || syncedHandId);
+          const isTenHandCustomSession = Boolean(
+              createDuelRequested || duelPayload || syncedHandId || requestedQuestionCount === 10
+          );
           const effectiveSessionKind = isTenHandCustomSession ? 'custom' : 'campaign';
           const effectiveTargetHands = isTenHandCustomSession ? 10 : attemptTargetHands;
           const isSingleHandRecovery = requestedQuestionCount === 1;
           // Campaign attempts always own the Level Registry's complete hand
-          // count. Duels and server-resolved synced-hand drills use the
-          // approved 10-hand custom challenge contract.
+          // count. Duels, synced-hand drills, and 10-hand leak-fix/shared-pack
+          // sprints use the approved 10-hand custom challenge contract.
           const questionCount = isSingleHandRecovery ? 1 : effectiveTargetHands;
           const gameMode = normalizeTrainingGameMode(rawGameMode);
           const handSelection = normalizeTrainingHandSelection(rawHandSelection);
@@ -249,7 +552,7 @@ export default async function handler(req, res) {
 
           // ●●● PHASE 15: Parse targeting params ●●●
           const targetPositions = rawTargetPositions
-              ? rawTargetPositions.split(',').map(p => p.trim().toUpperCase()).filter(p => ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB', 'HJ', 'UTG+1', 'MP+1'].includes(p))
+              ? rawTargetPositions.split(',').map(p => p.trim().toUpperCase()).filter(p => ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB', 'HJ', 'LJ', 'UTG+1', 'UTG+2', 'MP+1'].includes(p))
               : null;
           const validStreets = ['flop', 'turn', 'river', 'preflop'];
           const targetStreet = rawTargetStreet && validStreets.includes(rawTargetStreet.toLowerCase())
@@ -311,6 +614,8 @@ export default async function handler(req, res) {
               handSelection,
               targetStreet: enforcedTargetStreet,
               ...(effectiveVariant ? { variant: effectiveVariant } : {}),
+              ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
+              ...(effectiveFormat ? { format: effectiveFormat } : {}),
               ...(duelPayload?.duelId ? { duelId: String(duelPayload.duelId) } : {}),
               ...(syncedHandId ? { syncedHandId: String(syncedHandId) } : {}),
               ...(attestationContinuationPrecommit
@@ -341,6 +646,20 @@ export default async function handler(req, res) {
                           userId: _authUser.id,
                           delivery: recovered,
                       });
+                      const shouldAdaptRecovered = Boolean(
+                          effectiveVariant
+                          || effectiveBettingStructure
+                          || effectiveFormat
+                          || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId),
+                      );
+                      const adaptedRecoveredQuestions = shouldAdaptRecovered
+                          ? recovered.questions.map((q, idx) => adaptQuestionToVariant(q, effectiveVariant, idx, {
+                              gameId,
+                              variant: effectiveVariant,
+                              bettingStructure: effectiveBettingStructure,
+                              format: effectiveFormat,
+                          }))
+                          : recovered.questions;
                       return res.status(200).json({
                           success: true,
                           gameId,
@@ -349,8 +668,8 @@ export default async function handler(req, res) {
                           attemptId: recovered.attemptId,
                           sessionKind: recovered.sessionKind,
                           targetHands: recovered.targetHands,
-                          count: recovered.questions.length,
-                          questions: recovered.questions,
+                          count: adaptedRecoveredQuestions.length,
+                          questions: adaptedRecoveredQuestions,
                       });
                   }
               } catch (recoveryError) {
@@ -390,29 +709,38 @@ export default async function handler(req, res) {
           // shuffle meant Postgres returned the same first-N rows every call —
           // users looped the identical 15 questions per level forever. Over-
           // fetch the pool, then shuffle, then slice.
-          // ●●● SEEN-QUESTION EXCLUSION (fail-safe, non-blocking) ●●●
+          // ●●● SEEN-QUESTION EXCLUSION (fail-safe, non-blocking) & CACHE READ ●●●
           let seenIds = new Set();
-          if (!duelPayload) {
-              try {
-                  const { data: seen } = await runTrainingPersistenceQuery(
-                      () => getSupabase()
-                          .from('user_seen_questions')
-                          .select('question_id')
-                          .eq('user_id', _authUser.id)
-                          .eq('game_id', gameId)
-                          .limit(2000),
-                      { label: 'BatchPreload:seen-read' },
-                  );
-                  seenIds = new Set((seen || []).map((r) => r.question_id));
-              } catch (e) {
-                  console.warn('[BatchPreload] Seen history unavailable; continuing without exclusion:', e.message);
-              }
-          }
-
-          // Fetch questions from cache (over-fetch so seen-filtering has room)
           let questions;
-          try {
-              const cacheResult = await runTrainingPersistenceQuery(
+          const seenPromise = !duelPayload && _authUser?.id
+              ? runTrainingPersistenceQuery(
+                  () => getSupabase()
+                      .from('user_seen_questions')
+                      .select('question_id')
+                      .eq('user_id', _authUser.id)
+                      .eq('game_id', gameId)
+                      .limit(2000),
+                  { label: 'BatchPreload:seen-read' },
+              ).then((res) => ({ data: res?.data || [], error: null }))
+               .catch((e) => ({ data: [], error: e }))
+              : Promise.resolve({ data: [], error: null });
+
+          const warmCacheKey = !duelPayload
+              ? buildWarmCacheKey({
+                  gameId,
+                  level: gameLevel,
+                  variant: effectiveVariant,
+                  bettingStructure: effectiveBettingStructure,
+                  format: effectiveFormat,
+              })
+              : '';
+          const warmCachedRows = warmCacheKey ? getWarmCachedQuestions(warmCacheKey) : null;
+          const warmHit = Array.isArray(warmCachedRows) && warmCachedRows.length > 0;
+          res.setHeader('X-Training-Cache-Mode', warmHit ? 'WARM_MEM' : 'DB_READ');
+
+          const cachePromise = warmHit
+              ? Promise.resolve({ data: getWarmCachedQuestions(warmCacheKey), error: null })
+              : runTrainingPersistenceQuery(
                   () => {
                       let query = getSupabase()
                           .from('training_question_cache')
@@ -422,16 +750,40 @@ export default async function handler(req, res) {
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
+                      } else if (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER') {
+                          // A push/fold game keeps hundreds of rows per level
+                          // from charts it no longer deals (no ante, legacy
+                          // archive). Unordered, this bounded read could
+                          // return only those, and the rows from today's
+                          // charts would never be found again. Newest first.
+                          query = query.order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },
                   { label: 'BatchPreload:cache-read' },
-              );
-              questions = cacheResult.data;
-          } catch (cacheError) {
-              console.warn('[BatchPreload] Canonical cache read unavailable:', cacheError.message);
+              ).then((res) => {
+                  if (!duelPayload && warmCacheKey && Array.isArray(res?.data) && res.data.length > 0) {
+                      setWarmCachedQuestions(warmCacheKey, res?.data);
+                  }
+                  return { data: res?.data, error: null };
+              })
+               .catch((err) => ({ data: null, error: err }));
+
+          const [seenOutcome, cacheOutcome] = await Promise.all([seenPromise, cachePromise]);
+
+          if (!duelPayload) {
+              if (seenOutcome.error) {
+                  console.warn('[BatchPreload] Seen history unavailable; continuing without exclusion:', seenOutcome.error.message);
+              } else {
+                  seenIds = new Set((seenOutcome.data || []).map((r) => r.question_id));
+              }
+          }
+
+          if (cacheOutcome.error) {
+              console.warn('[BatchPreload] Canonical cache read unavailable:', cacheOutcome.error.message);
               return res.status(503).json(trainingPersistenceUnavailableBody());
           }
+          questions = cacheOutcome.data;
 
           // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
           // SOLVER ENGINE FALLBACK: If cache is empty or insufficient,
@@ -461,8 +813,14 @@ export default async function handler(req, res) {
               || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : null);
           const expectedHoleCardCount = targetVariantFilter === 'plo6' ? 6
               : targetVariantFilter === 'plo5' ? 5
-              : targetVariantFilter === 'plo4' ? 4
+              : (targetVariantFilter === 'plo4' || targetVariantFilter === 'plo8') ? 4
               : targetVariantFilter === 'nlh' ? 2
+              : null;
+          const expectedEngineModule = targetVariantFilter === 'plo8' ? 'plo8-brain.js'
+              : targetVariantFilter === 'plo6' ? 'plo6-brain.js'
+              : targetVariantFilter === 'plo5' ? 'plo5-brain.js'
+              : targetVariantFilter === 'plo4' ? 'plo-core.js'
+              : targetVariantFilter === 'nlh' ? 'holdem-brain.js'
               : null;
           const requiresPkoScenarioTelemetry = ['mtt-005', 'mtt-020'].includes(gameId);
           const requiresExploitScenarioTelemetry = ['adv-003', 'adv-015', 'adv-016', 'cash-020'].includes(gameId);
@@ -487,7 +845,20 @@ export default async function handler(req, res) {
                   if (expectedHoleCardCount !== null) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
-                      if (!q.scenario?.brainEvaluation?.engineModule) return false;
+                      const rowEngine = String(q.scenario?.brainEvaluation?.engineModule || '');
+                      if (!rowEngine) return false;
+                      if (expectedEngineModule && rowEngine !== expectedEngineModule) return false;
+                      if (targetVariantFilter === 'plo8' && !q.scenario?.hiLo && q.scenario?.variant !== 'plo8') return false;
+                      if (targetVariantFilter === 'plo4' && (q.scenario?.hiLo || q.scenario?.variant === 'plo8')) return false;
+                  }
+                  // A tournament push/fold game serves only charts solved
+                  // with the big-blind ante it displays. Rows cached from the
+                  // older no-ante charts stay in the table but are not dealt.
+                  if (declaredCfg?.sourceOfTruth === 'ICMIZER'
+                      && /^(mtt|sng|spins?)-/i.test(String(gameId))
+                      && String(q.type || '').toUpperCase() === 'CHART'
+                      && !/^chart\|Tournament_(?:\d+max_)?bba\|/.test(String(q.scenario?.chartScenarioHash || ''))) {
+                      return false;
                   }
                   if (requiresPkoScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.bountyBb)) || !q.scenario?.brainEvaluation?.engineModule)) {
                       return false;
@@ -531,7 +902,40 @@ export default async function handler(req, res) {
           // pool before slicing. Sampling four arbitrary rows for a one-hand
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
-          const cachedQuestions = usable.slice(0, candidateQuestionCount);
+          // One solved spot gives a batch at most a few hands, however many
+          // of its hands the shared cache has collected across sessions. A
+          // fixed selection (duel, synced hand, one-hand recovery, attestation
+          // cohort) is served exactly as it was fixed.
+          const boundsSolvedSpotRepeats = !duelPayload
+              && !isSingleHandRecovery
+              && !attestationContinuationPrecommit
+              && !syncedResolution?.questions?.length;
+          const cachedQuestions = (boundsSolvedSpotRepeats
+              ? capHandsPerSolvedSpot(usable, { questionOf: (row) => row?.question_data })
+              : usable
+          ).slice(0, candidateQuestionCount);
+          const isChartGame = declaredCfg?.sourceOfTruth === 'ICMIZER';
+          const isAggressiveAnswer = (q) => {
+              const ca = q?.question_data?.correctAnswer || '';
+              // A push/fold chart has two classes: put the chips in, or fold.
+              // Calling a shove is the first, not a second kind of fold.
+              if (isChartGame) return String(ca).toLowerCase() !== 'fold';
+              return /^b|^r|all[_-]?in|jam|push/i.test(String(ca));
+          };
+          const cachedAggressiveCount = cachedQuestions.filter(isAggressiveAnswer).length;
+          const cachedPassiveCount = cachedQuestions.length - cachedAggressiveCount;
+          const minMinorityNeeded = Math.max(2, Math.floor(questionCount * 0.35));
+          const cachedNeedsClassBalance = !isSingleHandRecovery
+              && !syncedResolution?.questions?.length
+              && isChartGame
+              && (cachedAggressiveCount < minMinorityNeeded || cachedPassiveCount < minMinorityNeeded);
+          // Ask for one class only when the cached questions actually lean
+          // the other way. With nothing cached (0 and 0) this used to resolve
+          // to "no folds", so a chart game's whole first batch was all-in or
+          // call and never a fold; the engine alternates when left alone.
+          const preferFoldBalanceFill = cachedNeedsClassBalance && cachedPassiveCount !== cachedAggressiveCount
+              ? (cachedPassiveCount < cachedAggressiveCount)
+              : undefined;
           let solverQuestions = [];
           // Server-only count of engine-built parents before the four-choice
           // and campaign-eligibility contracts filtered them. It lets the
@@ -540,6 +944,7 @@ export default async function handler(req, res) {
           let generatedParentCandidates = 0;
 
           if (cachedQuestions.length < candidateQuestionCount
+              || cachedNeedsClassBalance
               || attestationContinuationPrecommit) {
               const pioConfig = effectiveVariant && declaredCfg
                   ? { ...declaredCfg, variant: effectiveVariant }
@@ -555,12 +960,13 @@ export default async function handler(req, res) {
                   deterministicEngine.setSupabaseClient(getSupabase());
                   try {
                       // A warm mutable cache can hold a full browsing pool
-                      // while containing zero exact continuation parents. The
-                      // audit cohort therefore performs one bounded, read-only
-                      // solver-catalog fetch even when cache capacity is full.
+                      // while containing zero exact continuation parents or
+                      // zero fold hands from legacy sparse-chart caching.
                       const needed = attestationContinuationPrecommit
                           ? 25
-                          : candidateQuestionCount - cachedQuestions.length;
+                          : cachedNeedsClassBalance
+                              ? Math.max(candidateQuestionCount - cachedQuestions.length, Math.ceil(questionCount * 0.75))
+                              : candidateQuestionCount - cachedQuestions.length;
                       const generationSeenIds = Array.from(new Set([
                           ...seenIds,
                           ...cachedQuestions.flatMap((row) => [row?.id, row?.question_data?.id]).filter(Boolean),
@@ -594,6 +1000,7 @@ export default async function handler(req, res) {
                               spotTypes: scenarioConfig?.spotTypes || undefined,
                               stackDepths: scenarioConfig?.stackDepths || undefined,
                               seenIds: generationSeenIds,
+                              ...(typeof preferFoldBalanceFill === 'boolean' ? { preferFold: preferFoldBalanceFill } : {}),
                               // Campaign attempts admit only progress-bearing
                               // authority; the engine uses this to choose its
                               // honest fallback instead of rows this route
@@ -671,7 +1078,14 @@ export default async function handler(req, res) {
                       question_data: normalizeCampaignQuestionWithoutFabrication(question),
                   }))
                   .filter((row) => row.question_data)
-              : [...cachedQuestions, ...solverQuestions];
+              : boundsSolvedSpotRepeats
+                  // Cached hands come first, so a freshly generated hand of a
+                  // spot the cache already supplied is the one left out.
+                  ? capHandsPerSolvedSpot(
+                      [...cachedQuestions, ...solverQuestions],
+                      { questionOf: (row) => row?.question_data },
+                  )
+                  : [...cachedQuestions, ...solverQuestions];
 
           if (allQuestions.length === 0) {
               // ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●
@@ -699,14 +1113,8 @@ export default async function handler(req, res) {
               }
 
               // ●●● 2026-07-19 ENGINE AUDIT FIX — ANSWER-CLASS BALANCE ●●●
-              // Live sampling showed 73% of served questions graded "Check" as
-              // correct — a user who always checks passes levels. When the pool
-              // allows it, interleave passive-answer and aggressive-answer
-              // questions so no single action dominates the answer key.
-              const isAggressiveAnswer = (q) => {
-                  const ca = q?.question_data?.correctAnswer || '';
-                  return /^b|^r|allin|jam|push/i.test(String(ca));
-              };
+              // Interleave passive-answer (fold/check/call) and aggressive-answer
+              // (bet/raise/all_in/push/jam) questions so no single action dominates.
               const aggressive = shuffled.filter(isAggressiveAnswer);
               const passive = shuffled.filter(q => !isAggressiveAnswer(q));
               if (aggressive.length > 0 && passive.length > 0) {
@@ -818,7 +1226,7 @@ export default async function handler(req, res) {
           const canonicalPairs = [];
           const canonicalQuestionIds = new Set();
           const questionKind = String(gameId).startsWith('psy-') ? 'SCENARIO'
-              : (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER' && !['plo4', 'plo5', 'plo6'].includes(effectiveVariant || '')) ? 'CHART' : 'PIO';
+              : (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER' && !['plo4', 'plo5', 'plo6', 'plo8'].includes(effectiveVariant || '')) ? 'CHART' : 'PIO';
           const gameType = String(gameId).startsWith('mtt-') ? 'tournament'
               : String(gameId).startsWith('spins-') ? 'sng' : 'cash';
           for (const question of configuredCandidates) {
@@ -927,27 +1335,51 @@ export default async function handler(req, res) {
               });
           }
           const canonicalRows = selectedCanonicalPairs.map(({ row }) => row);
+          const unchangedReceiptByQuestionId = new Map();
+          const dirtyCanonicalRows = canonicalRows.filter((row) => {
+              const questionId = String(row?.question_id || '');
+              const existingRow = originalCacheRowByQuestionId.get(questionId);
+              const existingChecksum = existingRow?.question_data?.canonical_policy?.policy_checksum
+                  || existingRow?.policy_checksum;
+              const rowChecksum = row?.question_data?.canonical_policy?.policy_checksum
+                  || row?.policy_checksum
+                  || row?.question_data?.policyChecksum;
+              if (
+                  existingRow
+                  && Boolean(rowChecksum)
+                  && existingChecksum === rowChecksum
+                  && cacheRowIsServingEligible(existingRow)
+              ) {
+                  unchangedReceiptByQuestionId.set(questionId, existingRow);
+                  return false;
+              }
+              return true;
+          });
           // Two players preloading the same game/level upsert the same
           // deterministic question ids. Submitting them in one stable
           // question_id order means both writers lock rows in the same
           // sequence; the served order below still follows
           // selectedCanonicalPairs and is unaffected.
-          const canonicalRowsForWrite = orderRowsForConcurrentWrite(canonicalRows, 'question_id');
+          const canonicalRowsForWrite = orderRowsForConcurrentWrite(canonicalRows, 'question_id')
+              .filter((row) => !unchangedReceiptByQuestionId.has(String(row?.question_id || '')));
 
           let servedBatch;
           try {
-              const persisted = await runTrainingPersistenceQuery(
-                  () => getSupabase().from('training_question_cache')
-                      .upsert(canonicalRowsForWrite, {
-                          onConflict: 'question_id',
-                          defaultToNull: false,
-                      })
-                      .select('question_id, question_data, canonical_policy, source_classification, quality_status, policy_version, policy_checksum'),
-                  { label: 'BatchPreload:canonicalize' },
-              );
-              const receiptByQuestionId = new Map(
-                  (persisted.data || []).map((row) => [row.question_id, row]),
-              );
+              const persisted = canonicalRowsForWrite.length > 0
+                  ? await runTrainingPersistenceQuery(
+                      () => getSupabase().from('training_question_cache')
+                          .upsert(canonicalRowsForWrite, {
+                              onConflict: 'question_id',
+                              defaultToNull: false,
+                          })
+                          .select('question_id, question_data, canonical_policy, source_classification, quality_status, policy_version, policy_checksum'),
+                      { label: 'BatchPreload:canonicalize' },
+                  )
+                  : { data: [] };
+              const receiptByQuestionId = new Map([
+                  ...unchangedReceiptByQuestionId.entries(),
+                  ...(persisted.data || []).map((row) => [row.question_id, row]),
+              ]);
               if (receiptByQuestionId.size !== canonicalRows.length) {
                   throw new Error('Database did not return one canonical receipt per question');
               }
@@ -958,6 +1390,9 @@ export default async function handler(req, res) {
                       receiptByQuestionId.get(questionId),
                   );
               });
+              if (!duelPayload && !warmHit && warmCacheKey && Array.isArray(persisted.data) && persisted.data.length > 0) {
+                  setWarmCachedQuestions(warmCacheKey, [...(questions || []), ...persisted.data]);
+              }
           } catch (canonicalizeError) {
               console.warn('[BatchPreload] Refusing to serve uncanonicalized questions:', canonicalizeError.message);
               return res.status(503).json(trainingPersistenceUnavailableBody());
@@ -999,6 +1434,21 @@ export default async function handler(req, res) {
               return res.status(503).json(trainingPersistenceUnavailableBody());
           }
 
+          const shouldAdaptServed = Boolean(
+              effectiveVariant
+              || effectiveBettingStructure
+              || effectiveFormat
+              || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId),
+          );
+          const finalDeliveredQuestions = shouldAdaptServed
+              ? (delivery.questions || []).map((q, idx) => adaptQuestionToVariant(q, effectiveVariant, idx, {
+                  gameId,
+                  variant: effectiveVariant,
+                  bettingStructure: effectiveBettingStructure,
+                  format: effectiveFormat,
+              }))
+              : delivery.questions;
+
           let duelResponse = null;
           if (createDuelRequested || duelPayload) {
               try {
@@ -1008,13 +1458,21 @@ export default async function handler(req, res) {
                       || 'Player';
                   const activeDuelId = duelPayload?.duelId
                       || `duel_${String(delivery.attemptId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`;
+                  const resolvedDuelVariant = effectiveVariant
+                      || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : 'nlh');
+                  const resolvedDuelStructure = effectiveBettingStructure
+                      || (resolvedDuelVariant.startsWith('plo') ? 'pot_limit' : 'no_limit');
+                  const resolvedDuelFormat = effectiveFormat
+                      || (String(gameId).startsWith('mtt-') ? 'mtt' : String(gameId).startsWith('spins-') ? 'spins' : 'cash');
                   const activeDuelToken = duelPayload
                       ? trimmedDuelToken
                       : createSignedTrainingDuelToken({
                           duelId: activeDuelId,
                           gameId,
                           level: gameLevel,
-                          variant: effectiveVariant || 'nlh',
+                          variant: resolvedDuelVariant,
+                          bettingStructure: resolvedDuelStructure,
+                          format: resolvedDuelFormat,
                           targetHands: servedQuestionIds.length,
                           questionIds: servedQuestionIds,
                           challengerId: _authUser.id,
@@ -1022,10 +1480,14 @@ export default async function handler(req, res) {
                           challengerAttemptId: delivery.attemptId,
                       });
                   const isChallengerUser = !duelPayload
-                      || String(_authUser.id) === String(duelPayload.challengerId || '')
-                      || String(delivery.attemptId) === String(duelPayload.challengerAttemptId || '');
-                  const role = isChallengerUser ? 'challenger' : 'opponent';
-                  const recordKey = `${activeDuelId}_${String(delivery.attemptId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`.slice(0, 150);
+                      || (rawDuelRole !== 'opponent' && (
+                          String(_authUser.id) === String(duelPayload.challengerId || '')
+                          || String(delivery.attemptId) === String(duelPayload.challengerAttemptId || '')
+                      ));
+                  const role = rawDuelRole === 'opponent' ? 'opponent' : (isChallengerUser ? 'challenger' : 'opponent');
+                  const recordKey = role === 'opponent' && String(_authUser.id) === String(duelPayload?.challengerId || '')
+                      ? `${activeDuelId}:opponent:${_authUser.id}`
+                      : `${activeDuelId}:${_authUser.id}`;
                   await getSupabase()
                       .from('training_tool_records')
                       .upsert({
@@ -1078,8 +1540,11 @@ export default async function handler(req, res) {
               attemptId: delivery.attemptId,
               sessionKind: delivery.sessionKind,
               targetHands: delivery.targetHands,
-              count: delivery.questions.length,
-              questions: delivery.questions,
+              count: finalDeliveredQuestions.length,
+              questions: finalDeliveredQuestions,
+              ...(effectiveVariant ? { variant: effectiveVariant } : {}),
+              ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
+              ...(effectiveFormat ? { format: effectiveFormat } : {}),
               ...(duelResponse ? { duel: duelResponse } : {}),
               ...(syncedResolution?.syncedHand ? { syncedHand: syncedResolution.syncedHand } : {}),
               ...(attestationContinuationCohort

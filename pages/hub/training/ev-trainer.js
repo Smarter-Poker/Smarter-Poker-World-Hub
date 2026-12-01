@@ -1,5 +1,12 @@
-import CanonicalTrainingRedirect from '../../../src/components/training/CanonicalTrainingRedirect';
+import TrainingGameEntry from '../../../src/components/training/TrainingGameEntry';
 
 export default function EvTrainerPage() {
-  return <CanonicalTrainingRedirect title="EV Calculations" description="Opening the authored expected-value curriculum with four meaningful answer choices, explicit grading, and manual Next progression." href="/hub/training/arena/adv-006?level=1&source=ev-trainer" action="Continue To EV Calculations" />;
+  return (
+    <TrainingGameEntry
+      title="Expected Value"
+      description="Practice Choosing The Action With The Best Long-Term Value."
+      gameId="adv-006"
+      gameHref="/hub/training/arena/adv-006?level=1&source=ev-trainer"
+    />
+  );
 }

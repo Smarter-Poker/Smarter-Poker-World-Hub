@@ -10,9 +10,12 @@
     display: block;
     width: 100%;
     min-width: 0;
+    box-sizing: border-box;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 5px stretch;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    background-color: #000;
+    background-color: #040d18;
     background-image: var(--trivia-art-preview, none);
     background-position: 50% 50%;
     background-repeat: no-repeat;
@@ -41,5 +44,11 @@
 @media (min-width: 768px) {
     .art {
         aspect-ratio: 12 / 5;
+    }
+}
+
+@media (min-width: 900px) {
+    .art {
+        max-height: 260px;
     }
 }

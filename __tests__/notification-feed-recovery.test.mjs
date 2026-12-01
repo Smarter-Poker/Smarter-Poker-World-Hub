@@ -52,7 +52,9 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
     process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' } }, console: { warn() {}, error() {} },
     require: () => ({ applyCors: () => true }),
   });
+  assert.ok(vm.SourceTextModule, 'run with node --experimental-vm-modules, as build-safety-gate CHECK 8 does');
   const module = new vm.SourceTextModule(readFileSync(file, 'utf8'), { context });
+  const { FEED_VISIBLE_TYPE_OR_FILTER } = await import('../src/lib/notificationVisibility.mjs');
   const mocks = {
     createClient: () => client,
     getServerUserWithFallback: async () => ({ user: state.userId ? { id: state.userId } : null }),
@@ -61,6 +63,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
     applyRateLimit: () => true,
     LIMITS: { write: {} },
     getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }),
+    FEED_VISIBLE_TYPE_OR_FILTER,
   };
   await module.link(() => new vm.SyntheticModule(Object.keys(mocks), function () {
     for (const [key, value] of Object.entries(mocks)) this.setExport(key, value);

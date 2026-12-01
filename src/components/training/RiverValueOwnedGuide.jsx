@@ -30,7 +30,7 @@ export default function RiverValueOwnedGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Value-Own Prevention
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Stop Betting When You Only Get Called By Better Hands.</p>
@@ -39,7 +39,7 @@ export default function RiverValueOwnedGuide() {
         {TRAP_HANDS.map((s, i) => (
           <button key={i} onClick={() => setSpotIdx(i)}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: spotIdx === i ? 'linear-gradient(135deg, #f59e0b, #ef4444)' : 'rgba(255,255,255,0.06)',
+              background: spotIdx === i ? 'linear-gradient(135deg, #38bdf8, #ef4444)' : 'rgba(255,255,255,0.06)',
               color: spotIdx === i ? '#fff' : '#94a3b8' }}>
             {s.hand.split(' on ')[0]}
           </button>
@@ -47,7 +47,7 @@ export default function RiverValueOwnedGuide() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 8 }}>{spot.hand}</div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
@@ -62,8 +62,8 @@ export default function RiverValueOwnedGuide() {
         </div>
 
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{spot.reason}</p>
-        <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b'}}> Rule</div>
+        <div style={{ background: 'rgba(56, 189, 248,0.08)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff'}}> Rule</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{spot.rule}</div>
         </div>
       </motion.div>

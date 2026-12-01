@@ -34,7 +34,7 @@ export default function RangePolarizerTool() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Range Polarizer
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Visualize How Your Range Splits Between Value, Bluffs, And Medium.</p>
@@ -42,10 +42,10 @@ export default function RangePolarizerTool() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
         {STREET_RANGES.map((s, i) => (
           <button key={i} onClick={() => setStreetIdx(i)}
-            style={{ padding: '8px 6px', borderRadius: 8, border: streetIdx === i ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.06)',
-              background: streetIdx === i ? 'rgba(139,92,246,0.15)' : 'rgba(0,0,0,0.2)', cursor: 'pointer', textAlign: 'center' }}>
+            style={{ padding: '8px 6px', borderRadius: 8, border: streetIdx === i ? '2px solid #60a5fa' : '1px solid rgba(255,255,255,0.06)',
+              background: streetIdx === i ? 'rgba(96, 165, 250,0.15)' : 'rgba(0,0,0,0.2)', cursor: 'pointer', textAlign: 'center' }}>
             <div style={{ fontSize: 18 }}>{s.icon}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: streetIdx === i ? '#8b5cf6' : '#64748b' }}>{s.street}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: streetIdx === i ? '#86daff' : '#64748b' }}>{s.street}</div>
           </button>
         ))}
       </div>
@@ -61,7 +61,7 @@ export default function RangePolarizerTool() {
                 {r.value > 8 && `${r.value}%`}
               </motion.div>
               <motion.div initial={{ width: 0 }} animate={{ width: `${r.medium}%` }} transition={{ duration: 0.6, delay: 0.1 }}
-                style={{ background: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
+                style={{ background: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#000' }}>
                 {r.medium > 8 && `${r.medium}%`}
               </motion.div>
               <motion.div initial={{ width: 0 }} animate={{ width: `${r.bluff}%` }} transition={{ duration: 0.6, delay: 0.2 }}
@@ -72,7 +72,7 @@ export default function RangePolarizerTool() {
             </div>
             <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#64748b' }}>
               <span><span style={{ color: '#22c55e' }}>●</span> Value {r.value}%</span>
-              <span><span style={{ color: '#f59e0b' }}>●</span> Medium {r.medium}%</span>
+              <span><span style={{ color: '#86daff' }}>●</span> Medium {r.medium}%</span>
               <span><span style={{ color: '#ef4444' }}>●</span> Bluff {r.bluff}%</span>
               <span><span style={{ color: '#475569' }}>●</span> Check {r.check}%</span>
             </div>

@@ -51,7 +51,7 @@ function GeometricSizingCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#14b8a6' }}>Geometric Sizing Calculator</h3>
 
         {/* Inputs */}
@@ -92,7 +92,7 @@ function GeometricSizingCalc() {
         {/* Street Breakdown */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
           {calc.streets.map((s, i) => {
-            const colors = ['#3b82f6', '#10b981', '#f59e0b'];
+            const colors = ['#3b82f6', '#10b981', '#38bdf8'];
             return (
               <div key={i} style={{
                 display: 'grid', gridTemplateColumns: '60px 1fr 70px 70px 50px', alignItems: 'center', gap: 8,
@@ -118,7 +118,7 @@ function GeometricSizingCalc() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Total Invested</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: calc.allIn ? '#10b981' : '#f59e0b' }}>{calc.allIn ? 'YES' : 'NO'}</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: calc.allIn ? '#10b981' : '#86daff' }}>{calc.allIn ? 'YES' : 'NO'}</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>All-In By River</div>
           </div>
           <div style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>

@@ -1,3 +1,4 @@
+import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
  * ===========================================================================
@@ -37,6 +38,7 @@ import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../..
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
+import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -85,12 +87,17 @@ const DIGEST_LABEL = {
     home_game_invite: 'game invites',
     home_group_announcement: 'group announcements',
     club_announcement: 'club announcements',
+    notice_board_mention: 'notice board mentions',
+    notice_board_reply: 'notice board replies',
+    cashout_overdue: 'unfulfilled payouts',
+    cashout_prebreach_warning: 'pending payout reminders',
     table_invite: 'table invites',
     tournament_starting: 'tournaments starting',
     // Raw event string again: the engine writes `tournament_resumed` after the
     // hourly maintenance break, and the alias to `tournament_starting` happens
     // inside the gate, after this lookup.
     tournament_resumed: 'tournaments resumed',
+    trivia_nightly_reminder: 'trivia nightly reminders',
     // Keyed on the RAW event string, which is what carrier.event holds -- the
     // engine writes `waitlist_seat_open`, and the alias to `seat_open` happens
     // later, inside the gate. Without this entry the commonest notification on
@@ -124,6 +131,9 @@ const DIGEST_LABEL = {
 const EVENT_TTL_SECONDS = {
     waitlist_seat_open: 3 * 60 + 30,
     waitlist_offer_expired: 10 * 60,
+    // 7:45 PM CT reminder for the 8:00 PM CT Tonight at 8 Trivia Nightly;
+    // expire shortly after start so reconnecting phones never buzz hours later.
+    trivia_nightly_reminder: 20 * 60,
 };
 
 // Notifications that REPLACE a banner rather than announcing something new.
@@ -132,7 +142,7 @@ const EVENT_TTL_SECONDS = {
 // whether the OS re-alerts on a tag it already has on screen. Buzzing a phone
 // to tell somebody an offer they already missed has now formally lapsed is a
 // second interruption for strictly less news than the first.
-const QUIET_EVENTS = new Set(['waitlist_offer_expired']);
+const QUIET_EVENTS = new Set(['waitlist_offer_expired', 'weekly_rakeback_credit']);
 
 let _supabase = null;
 function getSupabase() {
@@ -149,6 +159,7 @@ function currentSlot() {
 }
 
 async function handler(req, res) {
+    if (typeof res?.setHeader === 'function') res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     let authed;
     try {
         authed = validateCronAuth(req);
@@ -173,7 +184,8 @@ async function handler(req, res) {
         if (String(runErr.code) === '23505' || /duplicate key/i.test(runErr.message || '')) {
             return res.status(200).json({ ok: true, skipped: 'slot_already_claimed', slot });
         }
-        return res.status(500).json({ error: runErr.message });
+        console.warn('[push-dispatch] slot claim failed:', runErr.message || runErr);
+        return res.status(500).json({ error: 'slot_claim_failed' });
     }
     const runId = runRow?.id || null;
 
@@ -197,13 +209,16 @@ async function handler(req, res) {
         } catch { /* ignore */ }
     };
 
+    // Preserve other pushes even when the email provider is unavailable.
+    stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
+    const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
     if (!isPushConfigured()) {
         const routing = await routeQueuedOperationalPushes(supabase);
         stats.skipped = routing.routed;
         stats.failed = routing.pending;
         const reason = routing.error ? 'operational_inbox_pending' : 'vapid_not_configured';
         await finish(reason);
-        return res.status(routing.error ? 503 : 200).json({ ok: false, reason, ...stats });
+        return res.status(routing.error || emailIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
     }
 
     try {
@@ -218,7 +233,8 @@ async function handler(req, res) {
 
         if (claimErr) {
             await finish(`claim_failed:${claimErr.message}`);
-            return res.status(500).json({ error: claimErr.message });
+            console.warn('[push-dispatch] outbox claim failed:', claimErr.message || claimErr);
+            return res.status(500).json({ error: 'outbox_claim_failed' });
         }
 
         const claimedRows = batch || [];
@@ -245,8 +261,8 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : 'nothing_pending');
-            return res.status(routing.pending ? 503 : 200).json({ ok: routing.pending === 0, ...stats, slot });
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : 'nothing_pending');
+            return res.status(routing.pending || emailIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete, ...stats, slot });
         }
 
         // Daily-cap counts for the whole batch in one query, but ONLY for the
@@ -293,7 +309,7 @@ async function handler(req, res) {
                 continue;
             }
             const ageMs = Date.now() - Date.parse(row.created_at || 0);
-            if (Number.isFinite(ageMs) && ageMs > MAX_DELIVERY_AGE_MS) {
+            if (row.event !== 'weekly_rakeback_credit' && Number.isFinite(ageMs) && ageMs > MAX_DELIVERY_AGE_MS) {
                 suppress(row, 'too_stale_to_deliver');
                 continue;
             }
@@ -309,6 +325,17 @@ async function handler(req, res) {
                 gateOpts.sentToday = capCounts.get(row.recipient_user_id) || 0;
             }
             const gate = gateDecision(entry, row.event, gateOpts);
+            if (!gate.allowed && row.event === 'weekly_rakeback_credit'
+                && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
+                const deferred = await supabase.from('push_outbox').update({
+                    status: 'pending', claimed_at: null, attempts: Math.max(0, row.attempts - 1),
+                    next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+                    failure_reason: gate.reason,
+                }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
+                if (deferred.error || deferred.data?.length !== 1) throw new Error('Weekly rakeback push deferral unconfirmed');
+                stats.deferred += 1;
+                continue;
+            }
             if (!gate.allowed) { suppress(row, gate.reason); continue; }
 
             deliverable.push(row);
@@ -347,7 +374,7 @@ async function handler(req, res) {
         const digestGroups = new Map();
         for (const row of deliverable) {
             if (!row.event || isTournamentReminder(row)) continue;
-            if (isAccountingPush(row)) continue;
+            if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
             const key = `${row.recipient_user_id}|${row.event}`;
             if (!digestGroups.has(key)) digestGroups.set(key, []);
             digestGroups.get(key).push(row);
@@ -500,10 +527,16 @@ async function handler(req, res) {
             // One recipient's devices go out in parallel. A slow Apple endpoint
             // must not delay that user's Android tablet, and sequential sends
             // across 100 recipients is what pushes this run past its budget.
+            // DEVICE RECEIPT (2026-11-11). A reliability escalation carries a
+            // per-device token so the receiving worker can prove THIS push
+            // reached THIS device (src/lib/push/device-receipt.js). A mint
+            // failure sends the push exactly as before, without a token.
             const results = await Promise.all(
-                subs.map((sub) =>
-                    sendPush(sub, payload, typeof ttl === 'number' ? { ttl } : undefined)
-                )
+                subs.map(async (sub) => {
+                    const token = isReceiptEvent(row.event) ? await mintDeviceReceipt(supabase, row, sub) : null;
+                    return sendPush(sub, withDeviceReceipt(payload, row.id, token),
+                        typeof ttl === 'number' ? { ttl } : undefined);
+                })
             );
 
             await Promise.all(results.map(async (result, i) => {
@@ -564,11 +597,12 @@ async function handler(req, res) {
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);
-        return res.status(500).json({ error: e?.message || 'push-dispatch failed' });
+        console.warn('[push-dispatch] fatal:', e?.message || e);
+        return res.status(500).json({ error: 'push_dispatch_failed' });
     }
 }
 

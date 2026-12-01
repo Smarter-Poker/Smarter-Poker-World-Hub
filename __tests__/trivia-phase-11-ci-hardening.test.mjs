@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 
@@ -234,7 +236,7 @@ test('the Trivia performance project is pinned to Chromium for CDP metrics', () 
     assert.doesNotMatch(project, /devices\['iPhone 13'\]/, 'a WebKit-default device profile would break newCDPSession');
 });
 
-test('approved shared chrome is responsive and below-fold lobby art waits for the viewport', () => {
+test('approved shared chrome is responsive and below-fold lobby art waits for the viewport', async () => {
     const header = read('src/components/ui/UniversalHeader.js');
     const footer = JSON.parse(read('src/config/world-footer-navigation.json'))
         .worlds.find((world) => world.id === 'trivia')?.artwork;
@@ -242,23 +244,29 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
     const frameCard = read('src/components/trivia/console/TriviaFrameCard.jsx');
     const footerBrowserGate = read('e2e/global-footer-visual.spec.ts');
 
-    assert.match(header, /<picture className="approved-global-header__picture">/);
-    assert.match(header, /global-header-desktop-824\.625ee4e7dd\.webp 824w/);
-    assert.match(header, /global-header-desktop-1200\.c58360aee1\.webp 1200w/);
+    const headerSkin = read('src/components/ui/approvedHeaderSkin.js');
+    const { approvedHeaderAssets, approvedHeaderCss, approvedHeaderSurfaceHeight } = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
+    assert.match(header, /<ApprovedHeaderSurface\b/);
+    assert.equal(approvedHeaderSurfaceHeight, 'clamp(58px, 10.2vw, 168px)');
+    assert.match(approvedHeaderCss, /\.approved-global-header,\s*\.approved-global-header__clearance\s*\{\s*--approved-header-surface-height: clamp\(58px, 10\.2vw, 168px\);/);
+    assert.ok(approvedHeaderCss.includes(`--sp-header-surface-height: ${approvedHeaderSurfaceHeight};`));
+    assert.match(approvedHeaderCss, /\.sp-header-frame\s*\{[^}]*height: var\(--sp-header-surface-height\);/);
+    assert.match(header, /\.approved-global-header__clearance\s*\{\s*height: calc\(var\(--approved-header-safe-top\) \+ var\(--approved-header-surface-height\)\);/);
+    assert.doesNotMatch(header, /--approved-header-surface-height\s*:/);
+    const headerArt = Object.values(approvedHeaderAssets);
+    assert.equal(headerArt.length, 3, 'the complete native header has navigation, leather and action artwork');
     assert.ok(
-        statSync(join(ROOT, 'public/images/global-header/global-header-desktop-824.625ee4e7dd.webp')).size <= 75 * 1024,
-        'the phone header derivative must stay below 75KB',
+        headerArt.reduce((total, formats) => total + statSync(join(ROOT, 'public', formats.avif)).size, 0) <= 75 * 1024,
+        'the combined phone header assets must stay below the existing 75KB cap',
     );
 
     for (const relativePath of [
-        'public/images/global-header/global-header-desktop-824.625ee4e7dd.webp',
-        'public/images/global-header/global-header-desktop-1200.c58360aee1.webp',
-        'public/images/global-header/global-header-desktop-1648.0660349552.webp',
+        ...headerArt.flatMap((formats) => Object.values(formats).map((url) => `public${url}`)),
         'public/images/footers/world-hub/footer-poker-trivia-v2-640.8127741cce.webp',
         'public/images/footers/world-hub/footer-poker-trivia-v2-960.ce11e590da.webp',
         'public/images/footers/world-hub/footer-poker-trivia-v2-1916.d526120ec9.webp',
     ]) {
-        const hashToken = basename(relativePath).match(/\.([0-9a-f]{10})\.webp$/)?.[1];
+        const hashToken = basename(relativePath).match(/\.([0-9a-f]{10})\.(?:avif|webp)$/)?.[1];
         assert.ok(hashToken, `${relativePath} carries a content hash`);
         const actualHash = createHash('sha256').update(readFileSync(join(ROOT, relativePath))).digest('hex');
         assert.equal(actualHash.slice(0, 10), hashToken, `${relativePath} bytes match its URL`);
@@ -281,10 +289,8 @@ test('approved shared chrome is responsive and below-fold lobby art waits for th
     assert.match(frameCard, /src=\{artReady \? FRAME_ASSETS\[resolvedFamily\] : TRANSPARENT_PIXEL\}/);
 
     const responsiveArt = read('src/components/trivia/console/ResponsiveModeArt.jsx');
-    const lobby = read('src/components/trivia/TriviaLobby.jsx');
     assert.match(responsiveArt, /srcSet=\{ready \? art\.mobile\.webp : undefined\}/);
     assert.match(responsiveArt, /src=\{ready \? art\.mobile\.src : art\.preview\}/);
-    assert.match(lobby, /src=\{quickStakesArtReady \? TRIVIA_QUICK_STAKES_MODE\.image : TRANSPARENT_PIXEL\}/);
 });
 
 // The forecast is enforced by the existing Phase 11 required check.
@@ -314,4 +320,19 @@ test('30/90-day forecasts conserve journals, model depletion, refunds and daily 
         assert.equal(stress.variance, 0);
         assert.equal(stress.terminalEscrow, 0);
     }
+});
+
+// Regression guard (2026-11-27): PR #3136 added VipUpgradePrompt -> checkoutAuthorization
+// (which imports getFreshAccessToken from authUtils) onto pages/hub/trivia/endless.js,
+// breaking scripts/trivia/browser-race-proof/build.cjs in Global Footer E2E because
+// fixture.jsx did not export getFreshAccessToken. Bundling here in required CI catches
+// any fixture-export drift before merge in under a second.
+test('Trivia browser-race-proof fixture bundles cleanly against current Trivia pages', async (t) => {
+    const outDir = mkdtempSync(join(tmpdir(), 'trivia-race-bundle-check-'));
+    t.after(() => rmSync(outDir, { recursive: true, force: true }));
+    const require = createRequire(import.meta.url);
+    const buildFixture = require('../scripts/trivia/browser-race-proof/build.cjs');
+    await buildFixture(outDir);
+    assert.ok(existsSync(join(outDir, 'bundle.js')), 'browser-race-proof must emit bundle.js');
+    assert.ok(statSync(join(outDir, 'bundle.js')).size > 1000, 'bundle.js must be non-empty');
 });

@@ -27,6 +27,17 @@ const ICONS = {
 // Display order · tightest to loosest, GTO baseline last.
 const ORDER = ['nit', 'tag', 'lag', 'calling_station', 'fish', 'maniac', 'gto_neutral'];
 
+// Crisp #SmarterDesign palette override for archetype badges (no yellow/amber/purple text)
+const ARCHETYPE_TONES = {
+    nit: '#83DEFF',
+    tag: '#4DE0A5',
+    lag: '#56D8FF',
+    calling_station: '#AEC0D0',
+    fish: '#63E7FF',
+    maniac: '#FF6B7A',
+    gto_neutral: '#F1F5FC',
+};
+
 /** Tiny 13x13 preview so the user sees the shape of what they are applying. */
 function RangeMiniMap({ range }) {
     const cells = useMemo(() => parseRange(range || ''), [range]);
@@ -40,7 +51,7 @@ function RangeMiniMap({ range }) {
         >
             {RANKS.flatMap((_, i) => RANKS.map((__, j) => {
                 const on = !!cells[`${i},${j}`];
-                const tone = i === j ? T.success : i < j ? T.accent : T.warn;
+                const tone = i === j ? T.success : i < j ? T.accent : T.textMuted;
                 return (
                     <div
                         key={`${i},${j}`}
@@ -91,7 +102,7 @@ export default function VillainPresetPicker({
                 id,
                 name: cfg.name,
                 icon: cfg.icon,
-                colour: cfg.color || T.accent,
+                colour: ARCHETYPE_TONES[id] || T.accent,
                 desc: cfg.description || '',
                 tip: cfg.postflopTip || '',
                 range,

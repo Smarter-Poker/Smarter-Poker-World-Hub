@@ -72,7 +72,7 @@ export default function OddsOracleWidget() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Odds Oracle</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Quick-Reference Poker Odds And Probabilities</div>
@@ -112,7 +112,7 @@ export default function OddsOracleWidget() {
                 <span style={{ color: '#94a3b8', fontSize: 12 }}>{m.type}</span>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{
-                    color: m.equity >= 60 ? '#22c55e' : m.equity >= 50 ? '#f59e0b' : '#ef4444',
+                    color: m.equity >= 60 ? '#22c55e' : m.equity >= 50 ? '#86daff' : '#ef4444',
                     fontSize: 12, fontWeight: 800,
                   }}>{m.equity}%</span>
                 </div>
@@ -125,14 +125,14 @@ export default function OddsOracleWidget() {
           <>
             {/* Rule of 2 & 4 calculator */}
             <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 8, padding: 12, marginBottom: 16 }}>
-              <div style={{ color: '#f59e0b', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>RULE OF 2 & 4 CALCULATOR</div>
+              <div style={{ color: '#86daff', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>RULE OF 2 & 4 CALCULATOR</div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span style={{ color: '#64748b', fontSize: 12, fontWeight: 600 }}>Number Of Outs</span>
-                <span style={{ color: '#f59e0b', fontSize: 18, fontWeight: 800 }}>{outsInput}</span>
+                <span style={{ color: '#86daff', fontSize: 18, fontWeight: 800 }}>{outsInput}</span>
               </div>
               <input type="range" min={1} max={20} value={outsInput}
                 onChange={e => setOutsInput(Number(e.target.value))}
-                style={{ width: '100%', accentColor: '#f59e0b', height: 4, cursor: 'pointer', marginBottom: 10 }} />
+                style={{ width: '100%', accentColor: '#38bdf8', height: 4, cursor: 'pointer', marginBottom: 10 }} />
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
                 <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
@@ -162,7 +162,7 @@ export default function OddsOracleWidget() {
                   padding: '4px 6px', borderRadius: 4,
                   background: outsInput === o.outs ? 'rgba(59,130,246,0.08)' : 'transparent',
                 }}>
-                  <span style={{ color: '#f59e0b', fontSize: 12, fontWeight: 800 }}>{o.outs}</span>
+                  <span style={{ color: '#86daff', fontSize: 12, fontWeight: 800 }}>{o.outs}</span>
                   <span style={{ color: '#3b82f6', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.flop}%</span>
                   <span style={{ color: '#22c55e', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.turn}%</span>
                   <span style={{ color: '#64748b', fontSize: 12 }}>{o.desc}</span>
@@ -183,12 +183,12 @@ export default function OddsOracleWidget() {
                 <div style={{ width: 60, height: 8, background: 'rgba(0,0,0,0.2)', borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
                   <div style={{
                     width: `${Math.min(100, p.prob)}%`, height: '100%', borderRadius: 4,
-                    background: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#f59e0b' : '#ef4444',
+                    background: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6,
                   }} />
                 </div>
                 <span style={{
-                  color: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#f59e0b' : '#ef4444',
+                  color: p.prob > 30 ? '#22c55e' : p.prob > 10 ? '#86daff' : '#ef4444',
                   fontSize: 12, fontWeight: 800, width: 40, textAlign: 'right', flexShrink: 0,
                 }}>{p.prob}%</span>
               </div>
@@ -199,7 +199,7 @@ export default function OddsOracleWidget() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Odds Oracle</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

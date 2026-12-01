@@ -17,7 +17,14 @@ import {
 import {
   evaluateTrainingSpotWithHorseBrain,
   validateDealAndPotLimitBounds,
+  resolvePrimaryTwoCardSubset,
+  evaluateOmahaExactTwoPlusThree,
+  evaluateMultiwayPostflopSpot,
+  evaluateFullHandLineAndBranchComparison,
 } from '../src/lib/training/horseBrainTrainingAdapter.js';
+import brainCore from '../src/lib/poker-engine/brain/core.js';
+
+const { getPreflopStrength } = brainCore;
 import {
   resolveSyncedHandForTrainingDrill,
 } from '../src/lib/training/syncedHandDrillResolver.js';
@@ -35,6 +42,20 @@ import {
   computeClubArenaParityState,
   applyClubArenaAction,
   evaluateCustomRaiseSizing,
+  NINE_MAX_POSITIONS,
+  CLUB_ARENA_TABLE_SKINS,
+  CLUB_ARENA_CARD_BACKS,
+  normalizeGameFormat,
+  rotateDealerButtonPosition,
+  buildPreDecisionActionChoreography,
+  evaluateAllInEquityAndInsuranceOffer,
+  resolveRabbitHuntBoard,
+  evaluatePreActionSelection,
+  computeKillPotEscalation,
+  HERO_ACTED_FENCE_MS,
+  evaluateHeroActedFence,
+  shouldInterceptFreeCheckFold,
+  computePracticeStackReload,
 } from '../src/lib/training/clubArenaTableParity.js';
 import {
   analyzeVerifiedTrainingWeaknesses,
@@ -91,12 +112,11 @@ test('PLO selector normalizes Holdem, PLO4, PLO5, and PLO6 and deals exact hole 
       const allDealt = [...q.heroCards, ...(q.boardCards || [])].map((c) => c.toUpperCase());
       assert.equal(new Set(allDealt).size, allDealt.length, `Duplicate card dealt in ${key}`);
 
-      if (expectedStructure === 'pot_limit') {
-        assert.ok(
-          q.options.some((opt) => /Pot/i.test(opt.text)),
-          `Expected Pot-Limit legal action sizing in ${key}`,
-        );
-      }
+      // The curated bank asks concept questions only. It used to take an
+      // action answer key (with pot-limit sizing options) from the horse
+      // brain, which is a playing heuristic and not a solved answer.
+      assert.equal(q.scenario.isActionDrill, false, `Curated ${key} question must not be a heuristic-keyed action drill`);
+      assert.equal(q.structuredExplanation, undefined);
     }
   }
 });
@@ -385,10 +405,13 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.deepEqual(ownerResult.questions[0].boardCards, ['Qs', '7d', '2c']);
   assert.equal(ownerResult.questions[0].scenario.syncedHandId, 'hand-server-auth-901');
   assert.equal(ownerResult.questions[0].solverPolicy?.kind, 'curated');
+  // The synced-hand drill takes its answer key from the horse brain. Until a
+  // synced hand is graded from a solver row or a computed chart, the serving
+  // gate refuses it rather than grade the player against a heuristic.
   assert.equal(
     isTrainingQuestionCampaignEligible(ownerResult.questions[0]),
-    true,
-    'Synced hand primary question must pass campaign eligibility check',
+    ownerResult.questions[0].scenario?.isActionDrill !== true,
+    'A heuristic-keyed synced hand question must not pass campaign eligibility',
   );
   assert.equal(ownerResult.syncedHand.participantVerified, true);
   assert.equal(ownerResult.syncedHand.optimalAction, undefined, 'Pre-answer syncedHand metadata must not leak optimalAction');
@@ -461,7 +484,8 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.equal(plo5Href, '/hub/training/arena/cash-005?level=1&source=weakness-scanner&variant=plo5&street=flop&position=BB');
 
   const equityApi = read('pages/api/training/equity.js');
-  assert.match(equityApi, /function bestOmaha5/);
+  assert.match(read('src/lib/poker/trainingEquity.js'), /function bestOmaha5/);
+  assert.match(equityApi, /calcEquity\(validPlayers/);
   assert.match(equityApi, /horseBrainAnalysis/);
 
   const equityCalcUi = read('pages/hub/training/equity-calculator.js');
@@ -477,18 +501,20 @@ test('Train This Hand resolves strictly from server storage, enforces participan
 
   // 8. Phase 3 Upgrades: 1:1 Club Arena Table Play Clone Parity + Multi-Table Variants + Specialty Brain Panels + Study Tools Server Sync
   const universalTable = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.match(universalTable, /data-club-arena-action-bar="true"/);
-  assert.match(universalTable, /data-club-arena-raise-panel="true"/);
-  assert.match(universalTable, /data-club-arena-raise-slider="true"/);
-  assert.match(universalTable, /data-club-arena-preset=/);
-  assert.match(universalTable, /data-club-arena-raise-confirm="true"/);
+  // Owner instruction 2026-11-29: the sizing preset row (2X / 2.5X / 3X / POT /
+  // ALL-IN), its slider and its confirm button are removed from every training
+  // game. Answers are only the fixed option buttons.
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-panel/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-slider/);
+  assert.doesNotMatch(universalTable, /data-club-arena-preset=/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-confirm/);
   assert.match(universalTable, /data-pot-display-mode-toggle="true"/);
   assert.match(universalTable, /data-display-toggle-source="toolbar"/);
   assert.match(universalTable, /data-display-toggle-source="pot-pill"/);
   assert.match(universalTable, /data-display-toggle-source="seat-stack"/);
   assert.match(universalTable, /data-display-toggle-source="settings"/);
   assert.match(universalTable, /data-training-stakes-badge="true"/);
-  assert.match(universalTable, /data-custom-sizing-disclosure="true"/);
+  assert.doesNotMatch(universalTable, /data-custom-sizing-disclosure/);
   assert.match(universalTable, /data-club-arena-pot-pill="true"/);
   assert.match(universalTable, /data-club-arena-street-pot-pill="true"/);
   assert.match(universalTable, /data-seat-stack-display="true"/);
@@ -498,13 +524,10 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.match(multiTableUi, /tool_id:\s*'multi-table'/);
 
   const finalTableSimUi = read('pages/hub/training/final-table-sim.js');
-  assert.match(finalTableSimUi, /data-icm-brain-panel="true"/);
-  assert.match(finalTableSimUi, /evaluateTrainingSpotWithHorseBrain/);
-  assert.match(finalTableSimUi, /tool_id:\s*'final-table-sim'/);
+  assert.match(finalTableSimUi, /gameHref="\/hub\/training\/arena\/final-table-sim\?level=1/);
 
   const icmSimUi = read('pages/hub/training/icm-simulator.js');
-  assert.match(icmSimUi, /data-icm-brain-panel="true"/);
-  assert.match(icmSimUi, /evaluateTrainingSpotWithHorseBrain/);
+  assert.doesNotMatch(icmSimUi, /data-specialty-brain-panel|data-icm-brain-panel/);
   assert.match(icmSimUi, /tool_id:\s*'icm-simulator'/);
 
   const weaknessScannerUi = read('pages/hub/training/weakness-scanner.js');
@@ -512,11 +535,11 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.match(weaknessScannerUi, /data-fix-top-leak-cta="true"/);
   assert.match(weaknessScannerUi, /data-leak-basis=/);
   assert.match(weaknessScannerUi, /data-leak-sample-count=/);
-  assert.match(weaknessScannerUi, /data-leak-ev-loss-bb=/);
-  assert.match(weaknessScannerUi, /data-exploit-tendency-selector="true"/);
+  assert.match(weaknessScannerUi, /topLeak.sample >= 3/);
+  assert.doesNotMatch(weaknessScannerUi, /DEFAULT_LAST_HAND|data-exploit-tendency-selector/);
 
   const spotTrainerUi = read('pages/hub/training/spot-trainer.js');
-  assert.match(spotTrainerUi, /data-pot-geometry-simulator="true"/);
+  assert.doesNotMatch(spotTrainerUi, /data-pot-geometry-simulator/);
 
   const flashcardsUi = read('pages/hub/training/flashcards.js');
   assert.match(flashcardsUi, /tool_id:\s*'flashcards'/);
@@ -535,6 +558,10 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   const sessionNotesUi = read('pages/hub/training/session-notes.js');
   assert.match(sessionNotesUi, /tool_id:\s*'session-notes'/);
   assert.match(sessionNotesUi, /tool_id=session-notes/);
+  // Title and Back control come from the shared #SMARTERDESIGN page head.
+  assert.match(sessionNotesUi, /<TrainingPageHead slug="training-session-notes"/);
+  assert.match(sessionNotesUi, /renderNoteText\(note\.freeText\)/);
+  assert.doesNotMatch(sessionNotesUi, /dangerouslySetInnerHTML/);
 
   const glossaryUi = read('pages/hub/training/glossary.js');
   assert.match(glossaryUi, /tool_id:\s*'glossary'/);
@@ -737,6 +764,969 @@ test('Personalized leak-to-drill loop identifies highest-EV-loss (variant, stree
         villainPosition: 'BTN',
       });
       assert.equal(evalResult.ok, true, `Expected ${v} ${st} to evaluate without card collision`);
+      assert.ok(evalResult.engineModule, 'Expected top-level engineModule alias');
+      assert.ok(evalResult.recommendedAction, 'Expected top-level recommendedAction alias');
+      assert.ok(evalResult.coachingExplanation, 'Expected top-level coachingExplanation alias');
     }
   }
+
+  // Deep-sweep checks:
+  // 1) NLH preflop AA evaluates to premium handScore (> 80) instead of fallback 20
+  const preflopAa = evaluateTrainingSpotWithHorseBrain({
+    variant: 'nlh',
+    street: 'preflop',
+    heroCards: ['As', 'Ad'],
+    boardCards: [],
+    pot: 1.5,
+    toCall: 1,
+    stackDepth: 100,
+  });
+  assert.ok(preflopAa.brainEvaluation.handScore >= 85, `Expected AA preflop handScore >= 85, got ${preflopAa.brainEvaluation.handScore}`);
+
+  // 2) evaluateCustomRaiseSizing converts %-of-pot label to BB when sizingBb is omitted
+  const pctSizing = evaluateCustomRaiseSizing({
+    chosenSizingBb: 9,
+    potBb: 12,
+    callBb: 0,
+    stakes: '1/2',
+    gradedOption: { id: 'b67', text: 'Bet 67% Pot' },
+  });
+  assert.equal(pctSizing.gradedSizingBb, 8.04);
+});
+
+test('Root-cause regression hardening laws: preflop notation lookup, Omaha straight outs, zero preset card collisions, zero client-card URL params, and study-tool record_key contracts', async () => {
+  // 1. Preflop Strength Lookup Invariance (getPreflopStrength & resolvePrimaryTwoCardSubset)
+  assert.ok(
+    getPreflopStrength('AA') > getPreflopStrength('KK'),
+    `Expected getPreflopStrength('AA') (${getPreflopStrength('AA')}) > getPreflopStrength('KK') (${getPreflopStrength('KK')})`,
+  );
+  assert.ok(
+    getPreflopStrength('KK') > getPreflopStrength('AKs'),
+    `Expected getPreflopStrength('KK') (${getPreflopStrength('KK')}) > getPreflopStrength('AKs') (${getPreflopStrength('AKs')})`,
+  );
+  assert.ok(
+    getPreflopStrength('AKs') > getPreflopStrength('72o'),
+    `Expected getPreflopStrength('AKs') (${getPreflopStrength('AKs')}) > getPreflopStrength('72o') (${getPreflopStrength('72o')})`,
+  );
+
+  const primarySubset = resolvePrimaryTwoCardSubset(['7c', '2d', 'As', 'Ad']);
+  assert.equal(primarySubset.notation, 'AA');
+  assert.ok(
+    primarySubset.strength >= 85,
+    `Expected resolvePrimaryTwoCardSubset(['7c', '2d', 'As', 'Ad']).strength >= 85, got ${primarySubset.strength}`,
+  );
+
+  // 2. Omaha Straight/Wrap Out Counting Invariance (evaluateOmahaExactTwoPlusThree)
+  const omahaWrapEval = evaluateOmahaExactTwoPlusThree(['Jc', 'Td', '9s', '6h'], ['8c', '7d', '2s']);
+  const omahaStraightOuts = Number(
+    omahaWrapEval.straightOuts ?? omahaWrapEval.straightDraw?.outs ?? omahaWrapEval.wrapDraw?.wrapOuts ?? 0,
+  );
+  assert.ok(
+    omahaStraightOuts >= 8,
+    `Expected straightOuts >= 8 on wrap board ['Jc', 'Td', '9s', '6h'] vs ['8c', '7d', '2s'], got ${omahaStraightOuts}`,
+  );
+
+  // 3. Static Source Scan Across ALL pages/hub/training/*.js Files for Disjoint Hero/Board Presets
+  const trainingPagesDir = path.join(ROOT, 'pages/hub/training');
+  const trainingPageFiles = fs
+    .readdirSync(trainingPagesDir)
+    .filter((file) => file.endsWith('.js'))
+    .sort();
+  assert.ok(trainingPageFiles.length > 0, 'Expected pages/hub/training/*.js files to exist');
+
+  for (const file of trainingPageFiles) {
+    const src = read(path.join('pages/hub/training', file));
+
+    // 4. Forbid client-controlled card URL params across all training pages
+    assert.doesNotMatch(
+      src,
+      /syncedHeroCards=|syncedBoard=/,
+      `Forbidden client-card URL param found in pages/hub/training/${file}`,
+    );
+
+    const heroBlockMatch = src.match(/(?:HERO_CARDS_BY_VARIANT|heroCardsByVariant)\s*=\s*\{[\s\S]*?\};/);
+    const boardBlockMatch = src.match(
+      /(?:BOARD_CARDS_BY_STREET|BOARD_CARDS|boardByStreet)\s*=\s*(?:\{[\s\S]*?\}|\[[\s\S]*?\]);/,
+    );
+    if (heroBlockMatch && boardBlockMatch) {
+      const extractCards = (block) =>
+        [
+          ...new Set(
+            (block.match(/['"]([2-9TJQKA][shdc])['"]/gi) || []).map((token) =>
+              token.slice(1, -1).toUpperCase(),
+            ),
+          ),
+        ];
+      const heroCards = extractCards(heroBlockMatch[0]);
+      const boardCards = extractCards(boardBlockMatch[0]);
+      const overlap = heroCards.filter((card) => boardCards.includes(card));
+      assert.equal(
+        overlap.length,
+        0,
+        `Preset card collision in pages/hub/training/${file}: overlapping cards [${overlap.join(', ')}]`,
+      );
+    }
+  }
+
+  // 5. Static Source Scan Across Study-Tool Pages for Cross-Device Sync Contracts
+  const flashcardsSrc = read('pages/hub/training/flashcards.js');
+  assert.match(flashcardsSrc, /json\?\.records/, 'flashcards.js must check json?.records');
+  assert.match(flashcardsSrc, /setDeckGenKey/, 'flashcards.js must call setDeckGenKey');
+  assert.match(flashcardsSrc, /record_key:\s*'sm2_state'/, "flashcards.js must send record_key: 'sm2_state'");
+
+  const quizBuilderSrc = read('pages/hub/training/quiz-builder.js');
+  assert.match(quizBuilderSrc, /json\?\.records/, 'quiz-builder.js must check json?.records');
+  assert.match(quizBuilderSrc, /record_key:\s*String\(quiz\.id\)/, 'quiz-builder.js must send record_key: String(quiz.id)');
+  assert.match(quizBuilderSrc, /const deleteQuiz[\s\S]*?method:\s*'DELETE'/, "quiz-builder.js deleteQuiz must send method: 'DELETE'");
+
+  for (const studyToolFile of ['session-notes.js', 'glossary.js', 'gto-news.js', 'hand-lab.js']) {
+    const toolSrc = read(path.join('pages/hub/training', studyToolFile));
+    assert.match(
+      toolSrc,
+      /\/api\/training\/tool-records[\s\S]*?method:\s*'POST'[\s\S]*?record_key:/,
+      `pages/hub/training/${studyToolFile} must include record_key in /api/training/tool-records POST payload`,
+    );
+  }
+
+  const toolRecordsApiSrc = read('pages/api/training/tool-records.js');
+  assert.match(toolRecordsApiSrc, /req\.body\?\.toolId[\s\S]*?req\.body\?\.tool_id/, 'tool-records.js must normalize toolId and tool_id');
+  assert.match(toolRecordsApiSrc, /req\.body\?\.recordKey[\s\S]*?req\.body\?\.record_key/, 'tool-records.js must normalize recordKey and record_key');
+  assert.match(toolRecordsApiSrc, /req\.body\?\.data[\s\S]*?req\.body\?\.payload/, 'tool-records.js must normalize data and payload');
+
+  // 6. Club Arena 1:1 Table Play & Multi-Caller Pot Invariance
+  const liveRaisePots = computeMainAndSidePots([
+    { position: 'BTN', committedBb: 12, stackRemainingBb: 88, folded: false, allIn: false },
+    { position: 'BB', committedBb: 4, stackRemainingBb: 88, folded: false, allIn: false },
+  ]);
+  assert.equal(
+    liveRaisePots.uncalledReturnBb,
+    0,
+    'Live raise must never be prematurely refunded while an active player still has chips behind to call',
+  );
+  assert.equal(liveRaisePots.totalPotBb, 16);
+});
+
+test('Phase 7 Package A-J: Parallel API latency optimization, Runout What-If Explorer, Omaha Best-5 Pill, Mistake Replay, Hand Leak Priority, Duel Hand-by-Hand Comparison, Dynamic Leak Curriculum, and 11-Page Horse Brain Expansion', async () => {
+  // 1. Item A & E: batch-preload.js & record-question.js Promise.all parallelization and checksum-gated canonical write skip
+  const batchPreloadSrc = read('pages/api/training/batch-preload.js');
+  assert.match(batchPreloadSrc, /Promise\.all\(\[seenPromise,\s*cachePromise\]\)/, 'batch-preload.js must parallelize user_seen_questions and training_question_cache reads');
+  assert.match(batchPreloadSrc, /existingChecksum\s*===\s*rowChecksum/, 'batch-preload.js must skip re-upserting already-canonicalized rows with matching policy_checksum');
+
+  const recordQuestionSrc = read('pages/api/training/record-question.js');
+  assert.match(recordQuestionSrc, /Promise\.all\(\[\s*Promise\.resolve\(snapshot\)/, 'record-question.js must resolve snapshot and canonical question reads via Promise.all');
+  assert.match(recordQuestionSrc, /Promise\.all\(\[seenUpsertPromise,\s*answerInsertPromise\]\)/, 'record-question.js must parallelize user_seen_questions upsert and training_answers insert');
+
+  // 2. Item H: rankImportedHandsByEvLeak in syncedHandDrillResolver.js / audit-hand-history.js and #1 leak badges/CTA in live-hud-sync.js
+  const { rankImportedHandsByEvLeak } = await import('../src/lib/training/syncedHandDrillResolver.js');
+  assert.equal(typeof rankImportedHandsByEvLeak, 'function');
+  const auditApiPhase7Src = read('pages/api/training/audit-hand-history.js');
+  assert.match(auditApiPhase7Src, /rankImportedHandsByEvLeak/);
+  assert.match(auditApiPhase7Src, /topLeakHand/);
+  const rankedHands = rankImportedHandsByEvLeak([
+    { id: 'h-low', variant: 'nlh', street: 'flop', heroPosition: 'BTN', heroCards: ['As', 'Kd'], boardCards: ['8d', '5c', '2s'], potSizeBb: 6, facingBetBb: 2, evLoss: 0.35 },
+    { id: 'h-high', variant: 'plo5', street: 'turn', heroPosition: 'BB', heroCards: ['As', 'Ks', 'Qh', 'Jh', 'Td'], boardCards: ['8d', '5c', '2s', '6h'], potSizeBb: 24, facingBetBb: 16, evLoss: 3.85 },
+  ]);
+  assert.equal(rankedHands.length, 2);
+  assert.equal(rankedHands[0].id, 'h-high');
+  assert.equal(rankedHands[0].leakPriorityRank, 1);
+  assert.equal(rankedHands[1].id, 'h-low');
+  assert.equal(rankedHands[1].leakPriorityRank, 2);
+  assert.ok(rankedHands[0].estimatedEvLossBb > rankedHands[1].estimatedEvLossBb);
+
+  const liveHudSyncSrc = read('pages/hub/training/live-hud-sync.js');
+  assert.match(liveHudSyncSrc, /data-hand-leak-priority=/);
+  assert.match(liveHudSyncSrc, /data-estimated-ev-loss-bb=/);
+  assert.match(liveHudSyncSrc, /data-train-top-imported-leak=\{hand.leakPriorityRank === 1/);
+  assert.doesNotMatch(liveHudSyncSrc, /PRESET_IMPORTED_HANDS|scoreAndRankHandsClient/);
+
+  // 3. Item B, F, G: UniversalDynamicTable Runout What-If Explorer, Omaha 2-Hole+3-Board Best-5 Pill, and Session Mistake Replay CTA
+  const universalTableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(universalTableSrc, /data-runout-whatif-explorer="true"/);
+  assert.match(universalTableSrc, /data-runout-card-option=/);
+  assert.match(universalTableSrc, /data-whatif-recommended-action=/);
+  assert.match(universalTableSrc, /data-omaha-best-five-highlight="true"/);
+  assert.match(universalTableSrc, /data-omaha-best-two-hole=/);
+  assert.match(universalTableSrc, /data-omaha-best-three-board=/);
+  assert.match(universalTableSrc, /data-drill-session-mistakes-cta="true"/);
+
+  for (const reportFile of ['pages/hub/training/session-dashboard.js', 'pages/hub/training/reports.js']) {
+    const source = read(reportFile);
+    assert.doesNotMatch(source, /DEFAULT_LAST_HAND|CANONICAL_PLO8_LEAK_BUCKETS|compute(?:Reports|Dashboard)DecisionPacing/);
+  }
+
+  // 4. Item I: Completed Duel Hand 1-10 Side-by-Side Comparison + Rematch button in pvp-lobby.js
+  const pvpLobbySrc = read('pages/hub/training/pvp-lobby.js');
+  assert.match(pvpLobbySrc, /scoreboard\.status\s*===\s*'completed'/);
+  assert.match(pvpLobbySrc, /data-duel-hand-by-hand="true"/);
+  assert.match(pvpLobbySrc, /data-duel-hand-row=/);
+  assert.match(pvpLobbySrc, /data-duel-rematch-btn="true"/);
+
+  // 5. Item J: Live Leak-Driven Weekly Curriculum in study-plan.js and jarvis.js
+  for (const curriculumFile of ['pages/hub/training/study-plan.js', 'pages/hub/training/jarvis.js']) {
+    const curSrc = read(curriculumFile);
+    assert.match(curSrc, /analyzeVerifiedTrainingWeaknesses/, `${curriculumFile} must import analyzeVerifiedTrainingWeaknesses`);
+    assert.match(curSrc, /data-dynamic-leak-curriculum="true"/, `${curriculumFile} must expose data-dynamic-leak-curriculum="true"`);
+    assert.match(curSrc, /data-leak-variant=/, `${curriculumFile} must expose data-leak-variant`);
+    assert.match(curSrc, /data-leak-street=/, `${curriculumFile} must expose data-leak-street`);
+    assert.match(curSrc, /data-leak-position=/, `${curriculumFile} must expose data-leak-position`);
+    assert.match(curSrc, /data-drill-priority-leak-cta="true"/, `${curriculumFile} must expose data-drill-priority-leak-cta="true"`);
+  }
+
+  // 6. Item C & D: Offline equity fallback + 13 newly wired Horse Brain Spot Preview & 1:1 Club Arena Launcher surfaces
+  const equityCalcSrc = read('pages/hub/training/equity-calculator.js');
+  assert.match(equityCalcSrc, /data-offline-equity-fallback="true"/);
+
+  const report = read('pages/hub/training/reports.js');
+  assert.match(report, /authedFetch\(`\/api\/training\/gto-reports/);
+  assert.doesNotMatch(report, /data-specialty-brain-panel|data-solver-provenance-telemetry/);
+
+});
+
+test('Phase 8 Master 12-Point Package: Zero route-state coverage gaps, 100% Horse Brain + Club Arena page coverage, 4-entry unit toggle parity, multi-street felt continuation, villain node-locking, ICM/PKO felt pill, Study HUD, warm LRU cache, SM-2 mistake flashcards, 6-max positional seat leak heatmap, last-hand quick drill, solver provenance telemetry, and custom-solve heatmap', () => {
+  // 1. Audit inventory guarantees zero gaps across all 752 route-state cells, CTAs, markers, and functions
+  const inventory = JSON.parse(read('.agent/audits/2026-08-31-training-phase-2-inventory.json'));
+  assert.equal(inventory.counts.routeStateCoverageGaps, 0, 'All 752 route-state cells must be covered (0 routeStateCoverageGaps)');
+  assert.equal(inventory.counts.routeStateUnassignedGaps, 0);
+  assert.equal(inventory.counts.ctaWiringGaps, 0);
+  assert.equal(inventory.counts.markerPhaseReview, 0);
+  assert.equal(inventory.counts.functionPhaseReview, 0);
+
+  // 2. UniversalDynamicTable Phase 8 Master enhancements
+  const tableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(tableSrc, /data-unit-toggle-entry="toolbar"/);
+  assert.match(tableSrc, /data-unit-toggle-entry="pot-pill"/);
+  assert.match(tableSrc, /data-unit-toggle-entry="seat-stack"/);
+  assert.match(tableSrc, /data-unit-toggle-entry="settings"/);
+  assert.match(tableSrc, /data-play-next-street-on-felt="true"/);
+  assert.match(tableSrc, /data-multistreet-continuation-active="true"/);
+  assert.match(tableSrc, /data-villain-nodelock-panel="true"/);
+  assert.match(tableSrc, /data-table-icm-pko-pill="true"/);
+  assert.match(tableSrc, /data-study-hud-overlay="true"/);
+  assert.match(tableSrc, /data-shot-clock-toggle="true"/);
+  assert.match(tableSrc, /data-share-training-spot="true"/);
+
+  // 3. Sub-500ms Warm LRU Cache in batch-preload.js & SM-2 Mistake Enqueueing in record-question.js + flashcards.js
+  const batchPreloadSrc = read('pages/api/training/batch-preload.js');
+  assert.match(batchPreloadSrc, /getWarmCachedQuestions/);
+  assert.match(batchPreloadSrc, /setWarmCachedQuestions/);
+  assert.match(batchPreloadSrc, /X-Training-Cache-Mode/);
+
+  const recordQuestionSrc = read('pages/api/training/record-question.js');
+  assert.match(recordQuestionSrc, /flashcard-srs/);
+  assert.match(recordQuestionSrc, /mistakeEnqueuedToFlashcards/);
+
+  const flashcardsSrc = read('pages/hub/training/flashcards.js');
+  assert.match(flashcardsSrc, /data-mistake-srs-queue="true"/);
+  assert.match(flashcardsSrc, /data-drill-mistake-card-cta="true"/);
+
+  // 4. Custom-Solve Hand-Class Action Frequency Heatmap & Multi-Table Active Action Focus Queue
+  const customSolveSrc = read('pages/hub/training/custom-solve.js');
+  assert.match(customSolveSrc, /data-custom-solve-heatmap="true"/);
+  assert.match(customSolveSrc, /data-lock-spot-drill-cta="true"/);
+
+  const multiTableSrc = read('pages/hub/training/multi-table.js');
+  assert.match(multiTableSrc, /data-multitable-focus-queue="true"/);
+  assert.match(multiTableSrc, /data-jump-next-pending-table="true"/);
+
+  const scanner = read('pages/hub/training/weakness-scanner.js');
+  assert.match(scanner, /authedFetch\('\/api\/training\/get-sessions/);
+  assert.doesNotMatch(scanner, /data-positional-leak-heatmap|data-last-club-arena-hand-bar/);
+
+  const aggregate = read('pages/hub/training/aggregate.js');
+  assert.match(aggregate, /Aggregate Reports Are Paused/);
+  assert.match(aggregate, /href="\/hub\/training\/reports"/);
+  assert.doesNotMatch(aggregate, /data-solver-provenance-telemetry|21212|data-specialty-brain-panel/);
+
+  const studyGroupSrc = read('pages/hub/training/study-group.js');
+  assert.match(studyGroupSrc, /data-study-group-spot-share="true"/);
+  assert.match(studyGroupSrc, /data-share-training-spot="true"/);
+
+
+});
+
+test('Phase 9 Deep Sweep & Root-Cause Anti-Regression Hardening: LevelSelector query forwarding, Arena exit context preservation, get-question parallel Promise.all & 4-variant Horse Brain enrichment, useGTOTrainer custom-train variant & inside-loop network retry outbox, and 100% dynamic + core page Horse Brain DOM contract', () => {
+  // 1. Root Cause #1: LevelSelector.tsx must forward active variant/street/position/source/duel/syncedHand query params into /hub/training/arena/[gameId] and /auth/login?redirect=...
+  const levelSelectorSrc = read('src/components/training/LevelSelector.tsx');
+  assert.match(levelSelectorSrc, /FORWARDED_ARENA_QUERY_KEYS/, 'LevelSelector.tsx must define FORWARDED_ARENA_QUERY_KEYS');
+  assert.match(levelSelectorSrc, /buildForwardedArenaQuery/, 'LevelSelector.tsx must use buildForwardedArenaQuery so variant/street/position/duelToken/syncedHandId are never stripped on level selection');
+  assert.match(levelSelectorSrc, /data-level-selector-forwarded-variant=/, 'LevelSelector.tsx must expose data-level-selector-forwarded-variant');
+
+  // 2. Root Cause #2: pages/hub/training/arena/[gameId].js must preserve variant and source on exit
+  const arenaPageSrc = read('pages/hub/training/arena/[gameId].js');
+  assert.doesNotMatch(arenaPageSrc, /evaluateTrainingSpotWithHorseBrain|data-arena-horse-brain-engine/);
+  assert.match(arenaPageSrc, /\['variant',\s*'bettingStructure',\s*'format',\s*'street',\s*'position',\s*'source'\]/, 'arena/[gameId].js handleExit must preserve router.query.variant and full context when returning to /hub/training/play/[gameId]');
+
+  // 3. Root Cause #3: pages/api/training/get-question.js must parallelize GetQuestion:seen-read & GetQuestion:cache-read via Promise.all and enrich variant questions with evaluateTrainingSpotWithHorseBrain
+  const getQuestionSrc = read('pages/api/training/get-question.js');
+  assert.match(getQuestionSrc, /Promise\.all\(\[seenPromise,\s*cachePromise\]\)/, 'get-question.js must parallelize user_seen_questions and training_question_cache reads');
+  assert.match(getQuestionSrc, /evaluateTrainingSpotWithHorseBrain/, 'get-question.js must import and invoke evaluateTrainingSpotWithHorseBrain for variant-aware single-question delivery');
+  assert.match(getQuestionSrc, /applyHorseBrainEnrichment/, 'get-question.js must apply Horse Brain enrichment to variant questions');
+
+  // 4. Root Cause #4: src/hooks/useGTOTrainer.js must forward variant in custom-train mode, catch transient network errors INSIDE the 3-attempt recordAnswer loop, and persist/flush failed submissions via sp_training_record_outbox
+  const useGtoTrainerSrc = read('src/hooks/useGTOTrainer.js');
+  assert.match(useGtoTrainerSrc, /sp_training_record_outbox/, 'useGTOTrainer.js must maintain an idempotent sessionStorage outbox (sp_training_record_outbox)');
+  assert.match(useGtoTrainerSrc, /enqueueFailedAnswerOutbox/, 'useGTOTrainer.js must enqueue network-failed answer submissions');
+  assert.match(useGtoTrainerSrc, /flushFailedAnswerOutbox/, 'useGTOTrainer.js must flush queued answer submissions when online');
+
+  const icm = read('pages/hub/training/icm-simulator.js');
+  assert.match(icm, /tool_id:\s*'icm-simulator'/);
+
+});
+
+test('Phase 10 Live-Play Parity & Complete Game Coverage: 5 variants (NLH, PLO4, PLO5, PLO6, PLO8 Hi-Lo 8-or-Better), 3 betting structures (No-Limit, Pot-Limit, Fixed-Limit), 4 formats (Cash, MTT, Spins 3-Max, Heads-Up), 50/50 Hi-Lo pot split, PokerSoundManager audio parity, and Practice Isolation', async () => {
+  const parityModule = await import('../src/lib/training/clubArenaTableParity.js');
+  const {
+    HOLE_CARD_COUNT_BY_VARIANT,
+    normalizeTrainingVariant,
+    isHiLoVariant,
+    normalizeBettingStructure,
+    normalizeGameFormat,
+    computeLegalBettingBounds,
+    resolveNextActor,
+    evaluateShowdownAndAllocatePots,
+    verifyTrainingPracticeIsolation,
+  } = parityModule;
+
+  // 1. 5-Variant normalization & exact hole-card requirements (NLH=2, PLO4=4, PLO5=5, PLO6=6, PLO8=4)
+  assert.equal(normalizeTrainingVariant('plo8'), 'plo8');
+  assert.equal(normalizeTrainingVariant('omaha8'), 'plo8');
+  assert.equal(normalizeTrainingVariant('plo_hilo'), 'plo8');
+  assert.equal(isHiLoVariant('plo8'), true);
+  assert.equal(isHiLoVariant('plo4'), false);
+  assert.equal(HOLE_CARD_COUNT_BY_VARIANT.nlh, 2);
+  assert.equal(HOLE_CARD_COUNT_BY_VARIANT.plo4, 4);
+  assert.equal(HOLE_CARD_COUNT_BY_VARIANT.plo5, 5);
+  assert.equal(HOLE_CARD_COUNT_BY_VARIANT.plo6, 6);
+  assert.equal(HOLE_CARD_COUNT_BY_VARIANT.plo8, 4);
+
+  // 2. 3 Betting structures: No-Limit, Pot-Limit, and Fixed-Limit (1 BB preflop/flop, 2 BB turn/river, 4-raise cap)
+  assert.equal(normalizeBettingStructure('fixed_limit', 'nlh'), 'fixed_limit');
+  assert.equal(normalizeBettingStructure('pot_limit', 'plo8'), 'pot_limit');
+  assert.equal(normalizeBettingStructure('no_limit', 'nlh'), 'no_limit');
+
+  const flFlopBounds = computeLegalBettingBounds({
+    variant: 'nlh',
+    bettingStructure: 'fixed_limit',
+    street: 'flop',
+    potBb: 6,
+    heroStackBb: 50,
+    heroCommittedBb: 1,
+    facingBetBb: 2,
+    bigBlindBb: 1,
+    numRaisesOnStreet: 1,
+    maxRaisesPerRound: 4,
+  });
+  assert.equal(flFlopBounds.isFixedLimit, true);
+  assert.equal(flFlopBounds.fixedIncrementBb, 1);
+  assert.equal(flFlopBounds.canRaise, true);
+  assert.equal(flFlopBounds.minRaiseToBb, 3);
+  assert.equal(flFlopBounds.maxRaiseToBb, 3);
+
+  const flTurnBounds = computeLegalBettingBounds({
+    variant: 'plo8',
+    bettingStructure: 'fixed_limit',
+    street: 'turn',
+    potBb: 12,
+    heroStackBb: 50,
+    heroCommittedBb: 0,
+    facingBetBb: 2,
+    bigBlindBb: 1,
+    numRaisesOnStreet: 2,
+    maxRaisesPerRound: 4,
+  });
+  assert.equal(flTurnBounds.isFixedLimit, true);
+  assert.equal(flTurnBounds.fixedIncrementBb, 2);
+  assert.equal(flTurnBounds.minRaiseToBb, 4);
+  assert.equal(flTurnBounds.maxRaiseToBb, 4);
+
+  const flCappedBounds = computeLegalBettingBounds({
+    variant: 'nlh',
+    bettingStructure: 'fixed_limit',
+    street: 'river',
+    potBb: 24,
+    heroStackBb: 50,
+    heroCommittedBb: 4,
+    facingBetBb: 8,
+    bigBlindBb: 1,
+    numRaisesOnStreet: 4,
+    maxRaisesPerRound: 4,
+  });
+  assert.equal(flCappedBounds.raiseCapReached, true);
+  assert.equal(flCappedBounds.canRaise, false);
+
+  // 3. 4 Formats: Cash (6-max), MTT, Spins (3-max), Heads-Up (2-max BTN=SB first preflop, BB first postflop)
+  assert.equal(normalizeGameFormat('hu'), 'hu');
+  assert.equal(normalizeGameFormat('spins'), 'spins');
+  assert.equal(normalizeGameFormat('mtt'), 'mtt');
+  assert.equal(normalizeGameFormat('cash'), 'cash');
+
+  const huPreflopOrder = resolveNextActor({
+    format: 'hu',
+    street: 'preflop',
+    activePositions: ['BTN', 'BB'],
+    actedPositions: [],
+  });
+  assert.equal(huPreflopOrder, 'BTN', 'In Heads-Up preflop, Dealer/BTN (Small Blind) acts first');
+
+  const huPostflopOrder = resolveNextActor({
+    format: 'hu',
+    street: 'flop',
+    activePositions: ['BTN', 'BB'],
+    actedPositions: [],
+  });
+  assert.equal(huPostflopOrder, 'BB', 'In Heads-Up postflop, Big Blind acts first and Dealer/BTN acts last');
+
+  const spinsPreflopOrder = resolveNextActor({
+    format: 'spins',
+    street: 'preflop',
+    activePositions: ['BTN', 'SB', 'BB'],
+    actedPositions: [],
+  });
+  assert.equal(spinsPreflopOrder, 'BTN', 'In 3-Max Spins preflop, BTN acts first');
+
+  // 4. PLO8 Hi-Lo 8-or-Better Showdown & 50/50 High/Low Split vs 100% High Scoop
+  const hiLoSplitShowdown = evaluateShowdownAndAllocatePots({
+    variant: 'plo8',
+    hiLo: true,
+    boardCards: ['7s', '6d', '5c', 'Kh', 'Kd'],
+    seats: [
+      { id: 'hero', position: 'BTN', committedBb: 20, folded: false, holeCards: ['As', '2s', '3h', '4c'] },
+      { id: 'villain', position: 'BB', committedBb: 20, folded: false, holeCards: ['Ks', 'Kc', 'Qh', 'Jd'] },
+    ],
+  });
+  assert.equal(hiLoSplitShowdown.isHiLo, true);
+  assert.equal(hiLoSplitShowdown.hasQualifyingLow, true);
+  assert.equal(hiLoSplitShowdown.payoutsBySeatId.villain, 20, 'Villain wins 50% High half with quad Kings');
+  assert.equal(hiLoSplitShowdown.payoutsBySeatId.hero, 20, 'Hero wins 50% Low half with A-2 with 7-6-5 board');
+
+  const hiOnlyShowdown = evaluateShowdownAndAllocatePots({
+    variant: 'plo8',
+    hiLo: true,
+    boardCards: ['Ks', 'Qd', 'Jc', 'Th', '9d'],
+    seats: [
+      { id: 'hero', position: 'BTN', committedBb: 20, folded: false, holeCards: ['As', '2s', '3h', '4c'] },
+      { id: 'villain', position: 'BB', committedBb: 20, folded: false, holeCards: ['Ah', 'Kh', 'Qc', 'Jd'] },
+    ],
+  });
+  assert.equal(hiOnlyShowdown.hasQualifyingLow, false, 'Board K-Q-J-T-9 has fewer than 3 cards <= 8 so no Low can qualify');
+  assert.equal(hiOnlyShowdown.payoutsBySeatId.villain, 40, 'When no Low qualifies, 100% of pot goes to best High hand');
+
+  // 5. Horse Brain PLO8 & Fixed-Limit Evaluation
+  const plo8BrainSpot = evaluateTrainingSpotWithHorseBrain({
+    variant: 'plo8',
+    bettingStructure: 'pot_limit',
+    format: 'cash',
+    street: 'flop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    heroCards: ['As', '2s', 'Kd', '3d'],
+    boardCards: ['7s', '6d', '2c'],
+    potSizeBb: 12,
+    facingBetBb: 4,
+    effectiveStackBb: 100,
+  });
+  assert.equal(plo8BrainSpot.ok, true);
+  assert.equal(plo8BrainSpot.engineModule, 'plo8-brain.js');
+  assert.ok(plo8BrainSpot.plo8LowEvaluation, 'Expected plo8LowEvaluation on PLO8 Horse Brain evaluation');
+  assert.equal(plo8BrainSpot.plo8LowEvaluation.hasLow, true);
+  assert.equal(plo8BrainSpot.plo8LowEvaluation.hasNutLow, true);
+
+  // 6. Practice Isolation Contract
+  const isolationClean = verifyTrainingPracticeIsolation({ mode: 'training-arena' });
+  assert.equal(isolationClean.isolated, true);
+  assert.equal(isolationClean.walletMutationAllowed, false);
+  assert.equal(isolationClean.liveSeatMutationAllowed, false);
+  assert.equal(isolationClean.livePayoutCreationAllowed, false);
+
+  const isolationViolation = verifyTrainingPracticeIsolation({ tableName: 'diamond_ledger' });
+  assert.equal(isolationViolation.isolated, false);
+
+  // 7. UniversalDynamicTable Phase 10 Live-Play Parity DOM Contracts & PokerSoundManager API Contract
+  const { PokerSoundManager } = await import('../src/components/poker/PokerSoundManager.js');
+  const testSoundMgr = new PokerSoundManager();
+  assert.equal(typeof testSoundMgr.isEnabled, 'function', 'PokerSoundManager must expose isEnabled() method');
+  assert.equal(testSoundMgr.isEnabled(), true);
+  assert.equal(testSoundMgr.enabled, true);
+  testSoundMgr.setEnabled(false);
+  assert.equal(testSoundMgr.isEnabled(), false);
+  assert.equal(testSoundMgr.enabled, false);
+  testSoundMgr.setSoundPack('minimal');
+  assert.equal(testSoundMgr.soundPack, 'minimal');
+
+  const tableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(tableSrc, /data-plo8-hilo-pill="true"/, 'UniversalDynamicTable must expose PLO8 Hi-Lo 8-or-Better pill');
+  assert.match(tableSrc, /data-betting-structure-selector="true"/, 'UniversalDynamicTable must expose Betting Structure switcher');
+  assert.match(tableSrc, /data-fixed-limit-controls="true"/, 'UniversalDynamicTable must expose Fixed-Limit controls');
+  assert.match(tableSrc, /data-game-format-selector="true"/, 'UniversalDynamicTable must expose Game Format switcher');
+  assert.match(tableSrc, /data-table-audio-control="true"/, 'UniversalDynamicTable must expose Live Audio & Motion control');
+  assert.match(tableSrc, /data-scenario-restart-btn="true"/, 'UniversalDynamicTable must expose Scenario Restart button');
+  assert.match(tableSrc, /data-winner-seat-anchored="true"/, 'UniversalDynamicTable must expose winner-seat anchoring');
+  assert.match(tableSrc, /data-practice-isolation-verified="true"/, 'UniversalDynamicTable must expose practice isolation verification');
+});
+
+test('Phase 11 Master 16-Point Package: Showdown Reveal, 100% 5-Variant PLO8 Hub-Wide Coverage, Continuous Live-Session Mode, Mixed 4-Table Spatial Audio Grinder, PLO8/FL Leak Diagnostics, Tab-Switch Prefetch Cache, Side-Pot & Short All-In Badges, Table Rules & Double-Board Bomb Pot, Run It Twice Dual-Board Simulator, Villain Bucket What-If, Hotkey HUD, Async Duel Spot Challenge, Decision Pacing Telemetry, 4-Color Deck/Felt Theme Sync, and Hand History Exporter', async () => {
+  const parityModule = await import('../src/lib/training/clubArenaTableParity.js');
+  const adapterModule = await import('../src/lib/training/horseBrainTrainingAdapter.js');
+  const scannerModule = await import('../src/lib/training/weaknessScannerEngine.js');
+
+  const {
+    computeTableRuleDeadMoney,
+    evaluateRunItTwiceShowdown,
+    rotateDealerButtonPosition,
+    formatTrainingHandAsPokerStarsHistory,
+  } = parityModule;
+  const { evaluateDoubleBoardBombPot } = adapterModule;
+  const { analyzePlo8AndFixedLimitLeaks, analyzeDecisionPacingTelemetry } = scannerModule;
+
+  // 1. Table Rules & Dead-Money Calculator (Item 8 & 13)
+  const bbAnteRule = computeTableRuleDeadMoney({ tableRule: 'bb_ante', basePotBb: 6.5, playerCount: 6 });
+  assert.equal(bbAnteRule.tableRule, 'bb_ante');
+  assert.equal(bbAnteRule.deadMoneyAddedBb, 1);
+  assert.equal(bbAnteRule.adjustedPotBb, 7.5);
+
+  const straddleRule = computeTableRuleDeadMoney({ tableRule: 'utg_straddle', basePotBb: 6.5, playerCount: 6 });
+  assert.equal(straddleRule.tableRule, 'utg_straddle');
+  assert.equal(straddleRule.deadMoneyAddedBb, 2);
+  assert.equal(straddleRule.effectiveMinOpenBb, 4);
+
+  const dblBombRule = computeTableRuleDeadMoney({ tableRule: 'double_board_bomb_pot', basePotBb: 0, playerCount: 6 });
+  assert.equal(dblBombRule.tableRule, 'double_board_bomb_pot');
+  assert.equal(dblBombRule.deadMoneyAddedBb, 24);
+  assert.equal(dblBombRule.skipsPreflop, true);
+  assert.equal(dblBombRule.isDoubleBoard, true);
+
+  // 2. Double-Board Bomb-Pot Evaluator (Item 13)
+  const dblBombEval = evaluateDoubleBoardBombPot({
+    variant: 'plo4',
+    heroCards: ['As', 'Ks', 'Qh', 'Jh'],
+    boardACards: ['Ts', '9s', '2d'],
+    boardBCards: ['Ad', 'Kd', '4c'],
+    potSizeBb: 24,
+    facingBetBb: 8,
+    effectiveStackBb: 100,
+  });
+  assert.equal(dblBombEval.ok, true);
+  assert.ok(dblBombEval.boardAScore > 0 && dblBombEval.boardBScore > 0);
+  assert.ok(dblBombEval.scoopStatusLabel);
+
+  // 3. Run-It-Twice Dual-Board Showdown Evaluator (Item 9)
+  const ritResult = evaluateRunItTwiceShowdown({
+    variant: 'plo8',
+    hiLo: true,
+    baseBoardCards: ['7s', '6d', '5c'],
+    seats: [
+      { id: 'hero', position: 'BTN', committedBb: 50, folded: false, holeCards: ['As', '2s', '3h', '4c'] },
+      { id: 'villain', position: 'BB', committedBb: 50, folded: false, holeCards: ['Ks', 'Kc', 'Qh', 'Jd'] },
+    ],
+  });
+  assert.equal(ritResult.board1Cards.length, 5);
+  assert.equal(ritResult.board2Cards.length, 5);
+  assert.ok(ritResult.combinedPayoutsBySeatId.hero + ritResult.combinedPayoutsBySeatId.villain === 100);
+
+  // 4. Continuous Live-Session Dealer Button Rotation (Item 3)
+  assert.equal(rotateDealerButtonPosition('BTN', 'hu'), 'BB');
+  assert.equal(rotateDealerButtonPosition('BB', 'hu'), 'BTN');
+  assert.equal(rotateDealerButtonPosition('BTN', 'spins'), 'SB');
+  assert.equal(rotateDealerButtonPosition('BTN', 'cash'), 'SB');
+
+  // 5. 1-Click Hand History Export in PokerStars / Club Arena Format (Item 16)
+  const exportedHh = formatTrainingHandAsPokerStarsHistory({
+    handId: '9910023',
+    gameId: 'cash-005',
+    variant: 'plo8',
+    bettingStructure: 'pot_limit',
+    format: 'cash',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    heroCards: ['As', '2s', 'Kd', '3d'],
+    boardCards: ['7s', '6d', '2c'],
+    potBb: 18,
+  });
+  assert.match(exportedHh, /PokerStars Hand #9910023:/);
+  assert.match(exportedHh, /\*\*\* HOLE CARDS \*\*\*/);
+  assert.match(exportedHh, /Dealt to Hero \[As 2s Kd 3d\]/);
+  assert.match(exportedHh, /\*\*\* FLOP \*\*\* \[7s 6d 2c\]/);
+  assert.match(exportedHh, /\*\*\* SUMMARY \*\*\*/);
+
+  // 6. PLO8 Hi-Lo & Fixed-Limit Leak Diagnostics + Decision Pacing Telemetry (Item 5 & 14)
+  const plo8Leaks = analyzePlo8AndFixedLimitLeaks([]);
+  assert.equal(Array.isArray(plo8Leaks.buckets), true);
+  assert.equal(plo8Leaks.buckets.length, 4);
+  assert.ok(plo8Leaks.topPlo8Leak);
+  assert.match(plo8Leaks.drillHref, /variant=plo8/);
+
+  const pacingTelemetry = analyzeDecisionPacingTelemetry([
+    { timeSpentMs: 1400, isCorrect: false, evLoss: 2.1 },
+    { timeSpentMs: 5200, isCorrect: true, evLoss: 0.05 },
+    { timeSpentMs: 13500, isCorrect: false, evLoss: 1.4 },
+  ]);
+  assert.equal(Array.isArray(pacingTelemetry.buckets), true);
+  assert.equal(pacingTelemetry.buckets.length, 3);
+  assert.ok(pacingTelemetry.primaryPacingLeak);
+
+  // 7. UniversalDynamicTable Phase 11 12-Feature On-Felt DOM Contract
+  const tableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(tableSrc, /data-table-rules-selector="true"/);
+  assert.match(tableSrc, /data-double-board-bomb-pot="true"/);
+  assert.match(tableSrc, /data-side-pot-breakdown="true"/);
+  assert.match(tableSrc, /data-short-allin-reopen-badge="true"/);
+  assert.match(tableSrc, /data-continuous-session-toggle="true"/);
+  assert.match(tableSrc, /data-rotate-dealer-btn="true"/);
+  assert.match(tableSrc, /data-felt-hand-history-drawer="true"/);
+  assert.match(tableSrc, /data-table-theme-customizer="true"/);
+  assert.match(tableSrc, /data-four-color-deck-toggle="true"/);
+  assert.match(tableSrc, /data-felt-theme-cycle="true"/);
+  assert.match(tableSrc, /data-variant-prefetch-cache="true"/);
+  assert.match(tableSrc, /data-keyboard-shortcut-hud="true"/);
+  assert.match(tableSrc, /data-challenge-spot-duel="true"/);
+  assert.match(tableSrc, /data-export-hand-history-btn="true"/);
+  assert.match(tableSrc, /data-exported-hand-history-preview="true"/);
+  assert.match(tableSrc, /data-villain-hand-whatif="true"/);
+  assert.match(tableSrc, /data-showdown-reveal-panel="true"/);
+  assert.match(tableSrc, /data-run-it-twice-btn="true"/);
+  assert.match(tableSrc, /data-run-it-twice-panel="true"/);
+
+  // 8. Preset Multi-Table launcher and verified leak diagnostics
+  const multiTableSrc = read('pages/hub/training/multi-table.js');
+  assert.doesNotMatch(multiTableSrc, /data-pane-variant-selector|data-pane-format-selector|data-apply-mixed-rotation-btn/);
+  assert.match(multiTableSrc, /<GodModeArena\s+presetOnly/);
+  assert.match(multiTableSrc, /playSpatial/);
+
+  const weaknessScannerSrc = read('pages/hub/training/weakness-scanner.js');
+  assert.match(weaknessScannerSrc, /variant: topLeak.variant \|\| 'nlh'/);
+  assert.doesNotMatch(weaknessScannerSrc, /data-plo8-leak-diagnostics|data-decision-pacing-telemetry/);
+
+});
+
+test('Phase 12 Deep Sweep & Root-Cause Anti-Regression Hardening Laws: dedicated category browsing and training tool contracts, end-to-end timeSpentMs & variant/bettingStructure/format persistence pipeline, Arena exit full query preservation & zero display:none, and SSG module-scope createClient guard', () => {
+  // Category pages open the selected drill directly. Other training tools retain their specialized launch controls.
+  const walkTrainingPages = (dir) => {
+    let out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out = out.concat(walkTrainingPages(fullPath));
+      } else if (fullPath.endsWith('.js') || fullPath.endsWith('.jsx') || fullPath.endsWith('.tsx')) {
+        out.push(fullPath);
+      }
+    }
+    return out;
+  };
+
+  const allTrainingPagePaths = walkTrainingPages(path.join(ROOT, 'pages/hub/training')).sort();
+  let trainingRouteCount = 0;
+  for (const absPath of allTrainingPagePaths) {
+    const relPath = path.relative(ROOT, absPath);
+    const src = fs.readFileSync(absPath, 'utf8');
+    trainingRouteCount += 1;
+    assert.doesNotMatch(src, /data-specialty-brain-panel/, `${relPath} must keep the main action free of calibration panels`);
+    if (relPath === 'pages/hub/training/category/[categoryId].js') {
+      assert.match(src, /onStart=\{playGame\}/);
+    }
+  }
+  assert.ok(
+    trainingRouteCount >= 90,
+    `Expected at least 90 training routes, scanned ${trainingRouteCount}`,
+  );
+
+  // 2. Law #2 (Root Cause #1): End-to-End Decision Pacing (timeSpentMs) & Variant/BettingStructure/Format Metadata Persistence Pipeline
+  const useGtoTrainerSrc = read('src/hooks/useGTOTrainer.js');
+  assert.match(
+    useGtoTrainerSrc,
+    /questionActivatedAtRef\s*=\s*useRef\(Date\.now\(\)\)/,
+    'useGTOTrainer.js must track question activation timestamp via questionActivatedAtRef',
+  );
+  assert.match(
+    useGtoTrainerSrc,
+    /questionActivatedAtRef\.current\s*=\s*Date\.now\(\)/,
+    'useGTOTrainer.js must reset questionActivatedAtRef.current when activating a new training question',
+  );
+  assert.match(
+    useGtoTrainerSrc,
+    /timeSpentMs:\s*Math\.max\(50,\s*Date\.now\(\)\s*-\s*\(questionActivatedAtRef\.current/,
+    'useGTOTrainer.js must compute bounded timeSpentMs in submitAnswer',
+  );
+  assert.match(
+    useGtoTrainerSrc,
+    /timeSpentMs:\s*submissionPayload\.timeSpentMs/,
+    'useGTOTrainer.js must pass timeSpentMs into recordAnswer POST payload',
+  );
+
+  const recordQuestionSrc = read('pages/api/training/record-question.js');
+  assert.match(
+    recordQuestionSrc,
+    /plo8LowEvaluation:\s*[\s\S]*?canonicalScenario\.plo8LowEvaluation/,
+    'record-question.js buildRecordedAnswerResponse must return plo8LowEvaluation in feedback',
+  );
+  assert.match(
+    recordQuestionSrc,
+    /evidence_metadata:\s*\{[\s\S]*?variant:\s*canonicalScenario\.variant[\s\S]*?bettingStructure:\s*canonicalScenario\.bettingStructure[\s\S]*?format:\s*canonicalScenario\.format[\s\S]*?timeSpentMs:/,
+    'record-question.js must persist variant, bettingStructure, format, and timeSpentMs inside evidence_metadata',
+  );
+  assert.match(
+    recordQuestionSrc,
+    /const\s+mistakePayload\s*=\s*\{[\s\S]*?variant:\s*canonicalScenario\.variant[\s\S]*?bettingStructure:\s*canonicalScenario\.bettingStructure[\s\S]*?format:\s*canonicalScenario\.format[\s\S]*?street:\s*canonicalScenario\.street[\s\S]*?position:\s*canonicalScenario\.heroPosition/,
+    'record-question.js mistakePayload must persist variant, bettingStructure, format, street, and position for flashcard-srs mistake cards',
+  );
+
+  const getSessionsSrc = read('pages/api/training/get-sessions.js');
+  assert.match(
+    getSessionsSrc,
+    /evidence_metadata/,
+    'get-sessions.js must select evidence_metadata from training_answers',
+  );
+  assert.match(
+    getSessionsSrc,
+    /row\?\.evidence_metadata\?\.variant[\s\S]*?row\?\.evidence_metadata\?\.bettingStructure[\s\S]*?row\?\.evidence_metadata\?\.format[\s\S]*?row\?\.evidence_metadata\?\.timeSpentMs/,
+    'get-sessions.js must project variant, bettingStructure, format, and timeSpentMs onto recentAnswers rows',
+  );
+
+  // 3. Law #3 (Root Cause #4): Arena Exit Full Context Preservation & Zero display:none
+  const arenaPageSrc = read('pages/hub/training/arena/[gameId].js');
+  assert.match(
+    arenaPageSrc,
+    /\['variant',\s*'bettingStructure',\s*'format',\s*'street',\s*'position',\s*'source'\]/,
+    'arena/[gameId].js handleExit must preserve variant, bettingStructure, format, street, position, and source',
+  );
+  assert.doesNotMatch(
+    arenaPageSrc,
+    /display:\s*['"]none['"]/,
+    'arena/[gameId].js must not use display: none on its Horse Brain metadata contract element',
+  );
+
+  // 4. Law #4 (Root Cause #5): SSG Module-Scope createClient Guard
+  const drillBuilderSrc = read('pages/hub/training/drill-builder.js');
+  const createClientLines = drillBuilderSrc
+    .split('\n')
+    .filter((line) => line.includes('createClient('));
+  assert.ok(createClientLines.length > 0, 'Expected drill-builder.js to call createClient');
+  for (const line of createClientLines) {
+    assert.match(
+      line,
+      /typeof\s+window\s*!==\s*['"]undefined['"]/,
+      `Every createClient( call in drill-builder.js must have a same-line typeof window !== 'undefined' guard: ${line}`,
+    );
+  }
+});
+
+test('Phase 13 True 1:1 Club Arena Clone Parity & 20-Point Master Package works end to end', () => {
+  // 1. Item 1: Sequential Pre-Decision Villain Action Choreography
+  const choreography = buildPreDecisionActionChoreography({
+    format: '9max',
+    street: 'preflop',
+    heroPosition: 'BTN',
+    villainPosition: 'CO',
+    facingBetBb: 2.5,
+    potBb: 4.0,
+  });
+  assert.equal(choreography.format, '9max');
+  assert.ok(Array.isArray(choreography.steps) && choreography.steps.length >= 2);
+  assert.ok(choreography.steps.some((s) => s.position === 'CO' && s.sound === 'raise' && s.amountBb === 2.5));
+
+  // 2. Item 2 & 16: Full-Hand Multi-Street Scorecard & Branch-Line Rewind Sandbox
+  const branchEval = evaluateFullHandLineAndBranchComparison({
+    gameId: 'cash-005',
+    variant: 'plo4',
+    bettingStructure: 'pot_limit',
+    format: '6max',
+    heroCards: ['As', 'Ks', 'Qs', 'Js'],
+    fullBoardCards: ['Ts', '9s', '2d', '4c', '8h'],
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    basePotBb: 6.5,
+    effectiveStackBb: 100,
+    chosenBranch: 'aggressive_line',
+  });
+  assert.equal(branchEval.streetEvaluations.length, 4);
+  assert.deepEqual(
+    branchEval.streetEvaluations.map((s) => s.street),
+    ['preflop', 'flop', 'turn', 'river'],
+  );
+  assert.equal(branchEval.branches.length, 3);
+  assert.equal(branchEval.activeBranch.branchId, 'aggressive_line');
+
+  // 3. Item 3: On-Felt All-In Equity % Seat Badges & Interactive All-In Insurance EV Calculator
+  const insuranceOffer = evaluateAllInEquityAndInsuranceOffer({
+    variant: 'nlh',
+    potBb: 50,
+    heroEquityPct: 72,
+    houseMarginPct: 5.0,
+  });
+  assert.equal(insuranceOffer.isPositiveEvToAccept, false);
+  assert.equal(insuranceOffer.heroEquityPct, 72);
+  assert.equal(insuranceOffer.villainEquityPct, 28);
+  assert.equal(insuranceOffer.uninsuredEvBb, 36);
+  assert.ok(insuranceOffer.lockedCashoutBb < insuranceOffer.uninsuredEvBb);
+  assert.ok(insuranceOffer.chargedPremiumBb > 0);
+  assert.match(insuranceOffer.recommendedInsuranceDecision, /Decline Insurance/i);
+
+  // 4. Item 4: 9-Max Full-Ring & Final-Table Seat Layout Switcher
+  assert.equal(NINE_MAX_POSITIONS.length, 9);
+  assert.equal(normalizeGameFormat('9max'), '9max');
+  assert.equal(normalizeGameFormat('full_ring'), '9max');
+  assert.equal(rotateDealerButtonPosition('BTN', '9max'), 'SB');
+  assert.equal(rotateDealerButtonPosition('BB', '9max'), 'UTG');
+
+  // 5. Item 6: On-Felt Rabbit Hunting (`boardForRabbitReveal` Parity)
+  const rabbit = resolveRabbitHuntBoard({
+    visibleBoardCards: ['Qh', 'Jd', '4c'],
+    heroCards: ['As', 'Ks'],
+    villainCards: ['9c', '9d'],
+    fullCompletedBoard: ['Qh', 'Jd', '4c', 'Ts', '2h'],
+  });
+  assert.equal(rabbit.completedBoardCards.length, 5);
+  assert.deepEqual(rabbit.rabbitCards, ['Ts', '2h']);
+  assert.equal(rabbit.rabbitCount, 2);
+
+  // 6. Item 7: Live Pre-Action Checkboxes (`PreActionBar` & `usePreActionBoundary` Parity)
+  const preActionFree = evaluatePreActionSelection({
+    selectedPreAction: 'check_fold',
+    toCallBb: 0,
+    previousToCallBb: 0,
+  });
+  assert.equal(preActionFree.invalidatedByBetIncrease, false);
+  assert.equal(preActionFree.autoTriggeredAction, 'check');
+
+  const preActionInvalidated = evaluatePreActionSelection({
+    selectedPreAction: 'call_current',
+    toCallBb: 12,
+    previousToCallBb: 3,
+  });
+  assert.equal(preActionInvalidated.invalidatedByBetIncrease, true);
+  assert.equal(preActionInvalidated.autoTriggeredAction, null);
+
+  // 7. Item 10: Fixed-Limit & PLO8 Half-Kill (1.5x) and Full-Kill (2.0x) Pot Mechanics
+  const halfKill = computeKillPotEscalation({
+    killMode: 'half_kill',
+    consecutiveWins: 2,
+    previousPotWonBb: 12,
+    street: 'turn',
+  });
+  assert.equal(halfKill.isKillActive, true);
+  assert.equal(halfKill.multiplier, 1.5);
+  assert.equal(halfKill.streetFixedBetBb, 3);
+
+  const fullKill = computeKillPotEscalation({
+    killMode: 'full_kill',
+    consecutiveWins: 2,
+    previousPotWonBb: 15,
+    street: 'river',
+  });
+  assert.equal(fullKill.isKillActive, true);
+  assert.equal(fullKill.multiplier, 2.0);
+  assert.equal(fullKill.streetFixedBetBb, 4);
+
+  // 8. Item 12: Canonical 5-Skin Club Arena Felt Registry & 3 Card-Back Styles
+  assert.equal(CLUB_ARENA_TABLE_SKINS.length, 5);
+  assert.equal(CLUB_ARENA_CARD_BACKS.length, 3);
+
+  // 9. Item 13: Deterministic `HeroActedFence` Double-Tap & Street-Transition Action Lock
+  assert.equal(HERO_ACTED_FENCE_MS, 650);
+  const lockedFence = evaluateHeroActedFence({
+    fenceArmedAtMs: 1000,
+    nowMs: 1300,
+    fenceDecisionKey: '1:flop',
+    currentDecisionKey: '1:flop',
+  });
+  assert.equal(lockedFence.isLocked, true);
+  assert.equal(lockedFence.remainingLockMs, 350);
+
+  const unlockedStreetFence = evaluateHeroActedFence({
+    fenceArmedAtMs: 1000,
+    nowMs: 2000,
+    fenceDecisionKey: '1:flop',
+    currentDecisionKey: '1:turn',
+  });
+  assert.equal(unlockedStreetFence.isLocked, false);
+
+  // 10. Item 15: Multi-Way (2-Way, 3-Way, 4-Way) Postflop Pot Support
+  const multiway3 = evaluateMultiwayPostflopSpot({
+    gameId: 'cash-005',
+    variant: 'plo4',
+    street: 'flop',
+    activePlayerCount: 3,
+    heroCards: ['As', 'Ks', 'Qs', 'Js'],
+    boardCards: ['Ts', '8s', '3d'],
+    potSizeBb: 9,
+    facingBetBb: 4.5,
+  });
+  assert.equal(multiway3.activePlayerCount, 3);
+  assert.equal(multiway3.isMultiway, true);
+  assert.ok(multiway3.multiwayMdfPct < multiway3.headsUpMdfPct);
+
+  // 11. Item 17: Club Arena Fold Protection Modal When Checking Is Free (`toCall === 0`)
+  const foldIntercept = shouldInterceptFreeCheckFold({
+    actionType: 'fold',
+    toCallBb: 0,
+    foldProtectionEnabled: true,
+  });
+  assert.equal(foldIntercept.shouldIntercept, true);
+
+  const foldFacingBet = shouldInterceptFreeCheckFold({
+    actionType: 'fold',
+    toCallBb: 4,
+    foldProtectionEnabled: true,
+  });
+  assert.equal(foldFacingBet.shouldIntercept, false);
+
+  // 12. Item 19: Continuous Session Stack Drift & Practice Auto Top-Up to 100 BB
+  const reloadedStack = computePracticeStackReload({
+    currentStackBb: 82,
+    targetTopUpBb: 100,
+    autoTopUpEnabled: true,
+    handDeltaBb: -5,
+  });
+  assert.equal(reloadedStack.toppedUp, true);
+  assert.equal(reloadedStack.resultingStackBb, 100);
+  assert.equal(reloadedStack.addedPracticeBb, 23);
+
+  // 13. UniversalDynamicTable.jsx DOM Contract Assertions for All 20 Phase 13 Features
+  const tableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  const requiredPhase13DomContracts = [
+    'data-phase13-club-arena-clone-bar="true"',
+    'data-action-choreography="true"',
+    'data-choreography-ff-toggle="true"',
+    'data-full-hand-playthrough-mode="true"',
+    'data-allin-equity-badge="true"',
+    'data-insurance-offer-panel="true"',
+    'data-game-format-btn=',
+    'data-open-seat-hud-btn="true"',
+    'data-seat-hud-popover="true"',
+    'data-rabbit-hunt-btn="true"',
+    'data-pre-action-bar="true"',
+    'data-pre-action-btn=',
+    'data-chip-flight-layer="true"',
+    'data-card-squeeze-control="true"',
+    'data-kill-pot-pill="true"',
+    'data-action-clock-ring="true"',
+    'data-timebank-reserve-btn="true"',
+    'data-club-arena-skin-selector="true"',
+    'data-hero-acted-fence="true"',
+    'data-live-math-aid-toggle="true"',
+    'data-multiway-pot-indicator="true"',
+    'data-replay-hand-from-preflop="true"',
+    'data-rewind-street-btn=',
+    'data-branch-line-btn=',
+    'data-fold-protection-modal="true"',
+    'data-lightning-next-hand-btn="true"',
+    'data-practice-auto-topup-toggle="true"',
+    'data-bbj-mini-plate="true"',
+  ];
+  for (const selector of requiredPhase13DomContracts) {
+    assert.ok(
+      tableSrc.includes(selector),
+      `Expected UniversalDynamicTable.jsx to include Phase 13 Club Arena clone contract: ${selector}`,
+    );
+  }
+
+  // 14. Anti-Regression TDZ Ordering Law: activeVillainHandObj & completedFiveCardBoard must be declared before allInEquityOffer, rabbitHuntOutcome, and fullHandBranchComparison
+  const idxCompletedBoard = tableSrc.indexOf('const completedFiveCardBoard = useMemo(');
+  const idxVillainObj = tableSrc.indexOf('const activeVillainHandObj =');
+  const idxAllInOffer = tableSrc.indexOf('const allInEquityOffer = useMemo(');
+  const idxRabbitOutcome = tableSrc.indexOf('const rabbitHuntOutcome = useMemo(');
+  const idxFullHandBranch = tableSrc.indexOf('const fullHandBranchComparison = useMemo(');
+  assert.ok(idxCompletedBoard > 0 && idxVillainObj > idxCompletedBoard, 'activeVillainHandObj must follow completedFiveCardBoard');
+  assert.ok(idxAllInOffer > idxVillainObj, 'allInEquityOffer must be declared after activeVillainHandObj (zero TDZ)');
+  assert.ok(idxRabbitOutcome > idxVillainObj, 'rabbitHuntOutcome must be declared after activeVillainHandObj and completedFiveCardBoard (zero TDZ)');
+  assert.ok(idxFullHandBranch > idxCompletedBoard, 'fullHandBranchComparison must be declared after completedFiveCardBoard (zero TDZ)');
 });

@@ -7,14 +7,22 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { checkSandboxAccess, isFeatureAccessible } from '../../../../src/lib/personal-assistant/contextAuthority';
 import { ephemeralResult, persistedResult, persistenceFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
 import { gradeAction } from '../../../../src/lib/sandbox/actionGrading';
 
 let _supabase = null;
+export function _setSupabaseForTesting(client) {
+    _supabase = client;
+}
+
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL are required');
+        }
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -83,26 +91,49 @@ async function loadOwnedSessionResult(supabase, sessionId, userId) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   try {
+      if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
+          return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
+
       // Unbounded writes feed the leaderboard/session-stats aggregations —
       // limit before doing any work.
       if (!applyRateLimit(req, res, LIMITS.write)) return;
-
-      if (req.method !== 'POST') {
-          return res.status(405).json({ success: false, error: 'Method not allowed' });
-      }
 
       try {
           const supabase = getSupabase();
 
           // Authenticate
           let userId = null;
-          const { user: authUser } = await getServerUserWithFallback(req, supabase);
+          const hasExplicitAuth = Boolean(req.headers.authorization && String(req.headers.authorization).trim());
+          const { user: authUser, status: authStatus } = await getServerUserWithFallback(req, supabase);
+          if (authStatus === 503) {
+              return res.status(503).json({ success: false, error: 'Session verification unavailable' });
+          }
           if (authUser) userId = authUser.id;
 
-          // Guest submissions are allowed but not stored
+          // If caller sent an explicit Authorization header that failed verification, return 401
+          // rather than silently downgrading to an ephemeral guest response.
           if (!userId) {
+              if (hasExplicitAuth) {
+                  return res.status(401).json({ success: false, error: 'Invalid or expired authorization token' });
+              }
               return res.status(200).json(ephemeralResult('guest', null, { stored: false }));
+          }
+
+          const contextAccess = await checkSandboxAccess(supabase, userId);
+          if (!contextAccess?.allowed || !isFeatureAccessible(contextAccess.accessLevel, 'sandbox_analyze')) {
+              return res.status(403).json({
+                  success: false,
+                  blocked: true,
+                  stored: false,
+                  contextState: contextAccess?.contextState || 'session_active_unknown',
+                  accessLevel: contextAccess?.accessLevel || 'hard_block',
+                  error: contextAccess?.message || 'Sandbox coach grading is unavailable during live play or post-session cooldown.',
+              });
           }
 
           // Identity comes from the verified Bearer token above and nowhere
@@ -145,6 +176,31 @@ export default async function handler(req, res) {
           }
           const authoritativeAction = String(ownedSession.result.primary_action).slice(0, 40);
           const authoritativeCorrect = gradeAction(userPick, authoritativeAction);
+
+          // Deduplicate per (user_id, session_id) so replaying one owned session cannot
+          // inflate sandbox_coach_results / sandbox_coach_accuracy / leaderboard scores.
+          const { data: existingResult, error: existingErr } = await supabase
+              .from('sandbox_coach_results')
+              .select('id, is_correct')
+              .eq('user_id', userId)
+              .eq('session_id', ownedSession.id)
+              .limit(1)
+              .maybeSingle();
+          if (existingErr && existingErr.code !== '42P01') {
+              console.warn('[coach-result] Dedup lookup error:', existingErr.message);
+              return res.status(503).json(persistenceFailure(
+                  'Coach progress could not be verified. Try again shortly.',
+                  'read_failed',
+                  { stored: false },
+              ));
+          }
+          if (existingResult) {
+              return res.status(200).json(persistedResult(existingResult, {
+                  id: existingResult.id,
+                  stored: true,
+                  alreadyRecorded: true,
+              }));
+          }
 
           const { data, error } = await supabase
               .from('sandbox_coach_results')

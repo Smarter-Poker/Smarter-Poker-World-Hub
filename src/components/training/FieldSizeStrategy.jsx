@@ -16,12 +16,12 @@ const FIELD_SIZES = [
     roi: 'Good players achieve 5-10% ROI in 6-max, 3-8% in 9-max.',
     strategy: 'Early game: tight. Bubble: ICM-aware. Push/fold charts essential for short stacks.',
     edge: 'Great for consistent grinders. Lower variance than MTTs but lower upside too.' },
-  { size: 'Small MTT (50-200 players)', icon: '■', color: '#f59e0b',
+  { size: 'Small MTT (50-200 players)', icon: '■', color: '#86daff',
     variance: 'Medium - need 200+ tournament sample for meaningful results.',
     roi: 'Strong players: 15-30% ROI.',
     strategy: 'Standard MTT approach. Early accumulation, bubble ICM, final table aggression.',
     edge: 'Sweet spot: enough runners for good prizes, small enough that skill matters quickly.' },
-  { size: 'Large MTT (500-5,000)', icon: '○', color: '#8b5cf6',
+  { size: 'Large MTT (500-5,000)', icon: '○', color: '#86daff',
     variance: 'High - massive fields mean long stretches without cashing.',
     roi: 'Elite players: 30-80% ROI. But you need a 1,000+ sample to verify.',
     strategy: 'Early: chip accumulation is key. You need a big stack to navigate deep. ICM matters late.',
@@ -56,7 +56,7 @@ export default function FieldSizeStrategy() {
       </div>
 
       <motion.div key={sizeIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{field.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: field.color }}>{field.size}</span>

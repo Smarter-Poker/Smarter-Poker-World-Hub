@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { Save, FolderPlus } from 'lucide-react';
-import { getAccessToken } from '../../lib/authUtils';
+import { getFreshAccessToken } from '../../lib/authUtils';
 import { readPersistenceResponse, persistenceMessage } from '../../lib/personal-assistant/persistenceContract';
 import { T, F, S, R, btn } from './paTokens';
 import {
@@ -38,22 +38,38 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
     const [loadError, setLoadError] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
+    const [blockedMessage, setBlockedMessage] = useState(null);
     const folderRequestId = useRef(0);
-    const requestFolders = useAbortableFetch();
+    const saveRequestId = useRef(0);
+    const mountedRef = useRef(true);
+    const requestFolders = useAbortableFetch(12000);
+    const requestSave = useAbortableFetch(12000);
 
-    useEffect(() => () => { folderRequestId.current += 1; }, []);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            folderRequestId.current += 1;
+            saveRequestId.current += 1;
+        };
+    }, []);
 
     const fetchFolders = useCallback(async () => {
         const requestId = ++folderRequestId.current;
         setLoading(true);
         setAuthError(false);
         setLoadError(null);
+        setBlockedMessage(null);
         try {
-            const token = getAccessToken();
-            const headers = {};
-            if (token) headers.Authorization = `Bearer ${token}`;
+            const token = await getFreshAccessToken();
+            if (requestId !== folderRequestId.current) return;
+            if (!token) {
+                setAuthError(true);
+                return;
+            }
+            const headers = { Authorization: `Bearer ${token}` };
 
-            const res = await requestFolders('/api/sandbox/saved-hands', { headers });
+            const res = await requestFolders('/api/sandbox/saved-hands', { headers, timeoutMs: 12000 });
             if (requestId !== folderRequestId.current) return;
             if (res.status === 401) {
                 setAuthError(true);
@@ -62,6 +78,10 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
             const result = await readPersistenceResponse(res);
             if (requestId !== folderRequestId.current) return;
             const json = result.json;
+            if (res.status === 403 && json?.blocked) {
+                setBlockedMessage(json.error || 'Sandbox Saving Is Unavailable During Active Play.');
+                return;
+            }
             if (!res.ok || !json?.success) {
                 setLoadError('Could not load your existing folders.');
                 return;
@@ -96,12 +116,16 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
 
     const handleSave = useCallback(async () => {
         if (!resolvedFolder) { setError('Give the folder a name first.'); return; }
+        const requestId = ++saveRequestId.current;
+        const saveStamp = new Date().toISOString();
         setSaving(true);
         setError(null);
+        setBlockedMessage(null);
 
         try {
             const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean).slice(0, 10);
-            const token = getAccessToken();
+            const token = await getFreshAccessToken();
+            if (requestId !== saveRequestId.current) return;
             if (!token) {
                 setError('Sign in to save scenarios.');
                 return;
@@ -111,34 +135,69 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
             const payload = {
                 folder_name: resolvedFolder,
                 tags,
-                state_json: note.trim()
-                    ? { ...(sandboxState || {}), note: note.trim().slice(0, 500) }
-                    : sandboxState,
+                state_json: {
+                    ...(sandboxState || {}),
+                    ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}),
+                    clientSaveStamp: saveStamp,
+                },
             };
 
-            const res = await fetch('/api/sandbox/save-hand', { method: 'POST', headers, body: JSON.stringify(payload) });
+            const res = await requestSave('/api/sandbox/save-hand', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload),
+                timeoutMs: 12000,
+            });
+            if (requestId !== saveRequestId.current) return;
             const result = await readPersistenceResponse(res);
+            if (requestId !== saveRequestId.current) return;
             const json = result.json;
 
             if (res.status === 401) {
                 setError('Sign in to save scenarios.');
                 return;
             }
+            if (res.status === 403 && json?.blocked) {
+                setBlockedMessage(json.error || 'Sandbox Saving Is Unavailable During Active Play.');
+                return;
+            }
             if (result.success && result.persisted) {
-                window.dispatchEvent(new CustomEvent('sandbox-hand-saved', { detail: { hand: json.hand } }));
-                toast.success(`Saved to "${resolvedFolder}"`);
-                onSaveComplete?.(json.hand);
+                window.dispatchEvent(new CustomEvent('sandbox-hand-saved', { detail: { hand: json?.hand } }));
+                toast.success(`Saved To "${resolvedFolder}"`);
+                onSaveComplete?.(json?.hand);
                 onClose?.();
                 return;
             }
             setError(persistenceMessage(result, 'Could not save that scenario. Please try again.'));
         } catch (err) {
-            console.warn('[SaveHandModal] save error:', err?.message || err);
-            setError('Could not save that scenario. Check your connection.');
+            if (!mountedRef.current || requestId !== saveRequestId.current) return;
+            console.warn('[SaveHandModal] uncertain save outcome, verifying server state:', err?.message || err);
+            // Recovery after uncertain write: read durable server outcome before retrying
+            try {
+                const token = await getFreshAccessToken();
+                if (token && mountedRef.current && requestId === saveRequestId.current) {
+                    const verifyRes = await requestFolders('/api/sandbox/saved-hands', {
+                        headers: { Authorization: `Bearer ${token}` },
+                        timeoutMs: 8000,
+                    });
+                    const verifyJson = await verifyRes.json().catch(() => null);
+                    const matched = Array.isArray(verifyJson?.hands)
+                        ? verifyJson.hands.find((h) => h?.state_json?.clientSaveStamp === saveStamp)
+                        : null;
+                    if (matched) {
+                        window.dispatchEvent(new CustomEvent('sandbox-hand-saved', { detail: { hand: matched } }));
+                        toast.success(`Verified Saved In "${resolvedFolder}"`);
+                        onSaveComplete?.(matched);
+                        onClose?.();
+                        return;
+                    }
+                }
+            } catch (_verifyErr) { /* report uncertain save below */ }
+            setError('Save Timed Out Or Dropped. Server Verification Found No Confirmed Copy. Tap Save To Retry.');
         } finally {
-            setSaving(false);
+            if (mountedRef.current && requestId === saveRequestId.current) setSaving(false);
         }
-    }, [resolvedFolder, tagsInput, note, sandboxState, onSaveComplete, onClose]);
+    }, [resolvedFolder, tagsInput, note, sandboxState, onSaveComplete, onClose, requestSave, requestFolders]);
 
     return (
         <BottomSheet
@@ -146,9 +205,9 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
             onClose={onClose}
             title="Save to study folder"
             titleIcon={<Save size={18} strokeWidth={2} color={T.accent} />}
-            subtitle="Keep this exact spot to drill later."
+            subtitle="Keep This Exact Spot In Your Ungraded Study Archive."
             ariaLabel="Save scenario to a study folder"
-            footer={!loading && !authError ? (
+            footer={!loading && !authError && !blockedMessage ? (
                 <button
                     type="button"
                     className="pa-btn"
@@ -156,7 +215,7 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
                     disabled={saving || !resolvedFolder}
                     style={{ ...btn('primary', { block: true, disabled: saving || !resolvedFolder }) }}
                 >
-                    {saving ? 'Saving…' : isExisting ? `Save to ${resolvedFolder}` : 'Create folder and save'}
+                    {saving ? 'Saving…' : isExisting ? `Save To ${resolvedFolder}` : 'Create Folder And Save'}
                 </button>
             ) : null}
         >
@@ -169,6 +228,13 @@ export default function SaveHandModal({ onClose, sandboxState, onSaveComplete })
                     <Skeleton h={14} w="45%" />
                     <Skeleton h={44} />
                 </div>
+            ) : blockedMessage ? (
+                <ErrorState
+                    title="Active Play Restriction"
+                    body={blockedMessage}
+                    onRetry={fetchFolders}
+                    retryLabel="Recheck Status"
+                />
             ) : authError ? (
                 <SignInState
                     title="Sign in to save scenarios"

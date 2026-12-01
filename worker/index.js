@@ -62,7 +62,7 @@ self.addEventListener('message', (event) => {
 // clients while rejected art remains would let an installed PWA reload into a
 // mixed release; keeping the previous worker active is the safe outcome.
 // ---------------------------------------------------------------------------
-const TRIVIA_ART_CACHE = 'trivia-art-2aeb3f37c9';
+const TRIVIA_ART_CACHE = 'trivia-art-5556cd8152';
 
 async function retireStaleTriviaArt() {
     const cacheStorage = self.caches;
@@ -222,6 +222,8 @@ self.addEventListener('push', (event) => {
     // Same display restriction as /push/sw.js for legacy root subscriptions.
     // Old provider payloads must not restore private text through this worker.
     const details = data?.data && typeof data.data === 'object' ? data.data : {};
+    const deliveryReceipt = readDeliveryReceipt(details);
+    let displayed = false;
     const accounting = data?.event === 'accounting_invoice' || details.event === 'accounting_invoice' ||
         data?.accountingNotificationId != null || details.accountingNotificationId != null ||
         (typeof data?.tag === 'string' && data.tag.startsWith('accounting:'));
@@ -264,6 +266,7 @@ self.addEventListener('push', (event) => {
         self.registration
             .showNotification(title, options)
             .then(() => {
+                displayed = true;
                 // App-icon badge (installed PWA). Best-effort: unsupported on
                 // several platforms, and a badge failure must never swallow the
                 // notification that already displayed.
@@ -297,12 +300,46 @@ self.addEventListener('push', (event) => {
                 // (actions, renotify, timestamp). Degrade rather than show nothing.
                 return self.registration.showNotification(title, {
                     body: options.body, data: options.data, tag: options.tag, renotify: false,
-                });
+                }).then(() => { displayed = true; });
             })
             .then(() => sendReceipt())
             .catch(() => { /* never let a receipt failure surface */ })
+            .then(() => sendDeliveryReceipt(deliveryReceipt, displayed ? 'displayed' : 'received'))
+            .catch(() => {})
     );
 });
+
+/**
+ * PER-PUSH DEVICE RECEIPT (2026-11-11). A reliability escalation carries
+ * data.receipt = { id, token }: the push_outbox id and a token minted for THIS
+ * device at send time (src/lib/push/device-receipt.js). Posting it back is the
+ * only proof that this push reached this device; provider acceptance is not.
+ * One attempt, no retry, every failure swallowed: an acknowledgement must
+ * never delay, block or repeat a notification. 'displayed' when the OS accepted
+ * the banner, 'received' when the worker ran but the banner was refused.
+ */
+function readDeliveryReceipt(details) {
+    const r = details && typeof details === 'object' ? details.receipt : null;
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.token !== 'string') return null;
+    if (!/^[0-9a-f]{64}$/.test(r.token)) return null;
+    return { id: r.id, token: r.token };
+}
+
+function sendDeliveryReceipt(receipt, stage) {
+    if (!receipt) return Promise.resolve(null);
+    try {
+        return fetch('/api/push/delivery-receipt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: receipt.id, token: receipt.token, stage }),
+            credentials: 'same-origin',
+            keepalive: true,
+        }).catch(() => null);
+    } catch (e) {
+        return Promise.resolve(null);
+    }
+}
+
 
 /**
  * Best-effort worker acknowledgment after showNotification resolves. This is
@@ -458,4 +495,105 @@ function urlBase64ToUint8Array(base64String) {
     const output = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; ++i) output[i] = raw.charCodeAt(i);
     return output;
+}
+
+// ---------------------------------------------------------------------------
+// OFFLINE-FIRST PERSONAL ASSISTANT & CLUB ARENA ASSET CACHING.
+// Serves Club Arena table skins, room backdrops, 4-color card sprites, and
+// Personal Assistant chrome/artwork reliably in low-signal poker rooms without
+// touching document navigation, API responses, or push handlers.
+// ---------------------------------------------------------------------------
+const PA_ARENA_ASSET_CACHE = 'pa-club-arena-assets-v1';
+const PA_ARENA_CACHE_FIRST_PREFIXES = [
+    '/hub/table-theme/tables/',
+    '/hub/table-theme/backgrounds/',
+    '/hub/club-arena/cards/',
+    '/cards/optimized/',
+];
+const PA_ARENA_SWR_PREFIXES = [
+    '/images/personal-assistant/',
+];
+
+function classifyArenaOfflineAsset(requestUrl) {
+    try {
+        const origin = (typeof self !== 'undefined' && self.location && self.location.origin)
+            ? self.location.origin
+            : 'https://smarter.poker';
+        const parsed = new URL(requestUrl, origin);
+        if (typeof self !== 'undefined' && self.location && self.location.origin && parsed.origin !== self.location.origin) {
+            return null;
+        }
+        const pathname = parsed.pathname || '';
+        for (let i = 0; i < PA_ARENA_CACHE_FIRST_PREFIXES.length; i++) {
+            if (pathname.indexOf(PA_ARENA_CACHE_FIRST_PREFIXES[i]) === 0) return 'cache-first';
+        }
+        for (let i = 0; i < PA_ARENA_SWR_PREFIXES.length; i++) {
+            if (pathname.indexOf(PA_ARENA_SWR_PREFIXES[i]) === 0) return 'stale-while-revalidate';
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function isCacheableAssetResponse(response) {
+    return !!(response && response.ok && (response.type === 'basic' || response.type === 'cors'));
+}
+
+async function handleArenaCacheFirst(request) {
+    const cacheStorage = typeof self !== 'undefined' ? self.caches : null;
+    if (!cacheStorage) return fetch(request);
+    const cache = await cacheStorage.open(PA_ARENA_ASSET_CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (isCacheableAssetResponse(response)) {
+        try {
+            await cache.put(request, response.clone());
+        } catch (e) { /* quota exceeded or read-only storage */ }
+    }
+    return response;
+}
+
+async function handleArenaStaleWhileRevalidate(request, event) {
+    const cacheStorage = typeof self !== 'undefined' ? self.caches : null;
+    if (!cacheStorage) return fetch(request);
+    const cache = await cacheStorage.open(PA_ARENA_ASSET_CACHE);
+    const cached = await cache.match(request);
+    const networkFetch = fetch(request)
+        .then(async (response) => {
+            if (isCacheableAssetResponse(response)) {
+                try {
+                    await cache.put(request, response.clone());
+                } catch (e) { /* ignore storage quota failure */ }
+            }
+            return response;
+        })
+        .catch((err) => {
+            if (cached) return cached;
+            throw err;
+        });
+
+    if (cached) {
+        if (event && typeof event.waitUntil === 'function') {
+            event.waitUntil(networkFetch.catch(() => null));
+        }
+        return cached;
+    }
+    return networkFetch;
+}
+
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+    self.addEventListener('fetch', (event) => {
+        const request = event && event.request;
+        if (!request || request.method !== 'GET' || !self.caches) return;
+        const strategy = classifyArenaOfflineAsset(request.url);
+        if (!strategy) return;
+
+        if (strategy === 'cache-first') {
+            event.respondWith(handleArenaCacheFirst(request));
+        } else if (strategy === 'stale-while-revalidate') {
+            event.respondWith(handleArenaStaleWhileRevalidate(request, event));
+        }
+    });
 }

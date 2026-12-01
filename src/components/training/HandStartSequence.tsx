@@ -47,9 +47,9 @@ interface HandStartSequenceProps {
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const COLORS = {
-    orange: '#f59e0b',
+    orange: '#38bdf8',
     cyan: '#00d4ff',
-    gold: '#FFD700',
+    gold: '#86daff',
     darkBg: '#0a0a1a'
 };
 
@@ -307,7 +307,7 @@ export function HandStartSequence({
                                     transform: 'translateX(-50%)',
                                     padding: '8px 20px',
                                     background: 'rgba(0,0,0,0.8)',
-                                    borderRadius: '20px',
+                                    borderRadius: 0,
                                     border: '2px solid rgba(255,255,255,0.2)',
                                     color: COLORS.gold,
                                     fontSize: '16px',

@@ -88,7 +88,7 @@ export default function WinRateProjector() {
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ marginBottom: 16 }}>
           <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: 0 }}>Win Rate Projector</h3>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>Project Your Long-Term Earnings And Variance</div>
@@ -98,9 +98,9 @@ export default function WinRateProjector() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
           {[
             { label: 'Win Rate (bb/100)', value: winRate, set: setWinRate, min: -10, max: 20, step: 0.5, color: '#22c55e', suffix: ' bb/100' },
-            { label: 'Std Deviation', value: stdDev, set: setStdDev, min: 40, max: 150, step: 5, color: '#f59e0b', suffix: ' bb/100' },
+            { label: 'Std Deviation', value: stdDev, set: setStdDev, min: 40, max: 150, step: 5, color: '#86daff', suffix: ' bb/100' },
             { label: 'Hours/Week', value: hoursPerWeek, set: setHoursPerWeek, min: 2, max: 60, step: 2, color: '#3b82f6', suffix: 'h' },
-            { label: 'Hands/Hour', value: handsPerHour, set: setHandsPerHour, min: 25, max: 300, step: 25, color: '#a78bfa', suffix: '' },
+            { label: 'Hands/Hour', value: handsPerHour, set: setHandsPerHour, min: 25, max: 300, step: 25, color: '#86daff', suffix: '' },
           ].map(inp => (
             <div key={inp.label} style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -119,9 +119,9 @@ export default function WinRateProjector() {
           {STAKES.map((s, i) => (
             <button key={i} onClick={() => setSelectedStake(i)} style={{
               padding: '4px 8px', borderRadius: 4, cursor: 'pointer', whiteSpace: 'nowrap',
-              background: selectedStake === i ? 'rgba(245,158,11,0.15)' : 'rgba(0,0,0,0.1)',
-              border: selectedStake === i ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent',
-              color: selectedStake === i ? '#f59e0b' : '#94a3b8', fontSize: 12, fontWeight: 600,
+              background: selectedStake === i ? 'rgba(56, 189, 248,0.15)' : 'rgba(0,0,0,0.1)',
+              border: selectedStake === i ? '1px solid rgba(56, 189, 248,0.3)' : '1px solid transparent',
+              color: selectedStake === i ? '#86daff' : '#94a3b8', fontSize: 12, fontWeight: 600,
             }}>{s.label}</button>
           ))}
         </div>
@@ -160,7 +160,7 @@ export default function WinRateProjector() {
             <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 5, overflow: 'hidden', position: 'relative' }}>
               <div style={{
                 position: 'absolute', left: '20%', right: '20%', top: 0, bottom: 0,
-                background: 'linear-gradient(90deg, #ef4444, #f59e0b, #22c55e)', opacity: 0.4, borderRadius: 5,
+                background: 'linear-gradient(90deg, #ef4444, #38bdf8, #22c55e)', opacity: 0.4, borderRadius: 5,
               }} />
               <div style={{
                 position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2,
@@ -187,14 +187,14 @@ export default function WinRateProjector() {
           </div>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Risk Of Ruin</div>
-            <div style={{ color: projections.ror < 1 ? '#22c55e' : projections.ror < 5 ? '#f59e0b' : '#ef4444', fontSize: 14, fontWeight: 800 }}>
+            <div style={{ color: projections.ror < 1 ? '#22c55e' : projections.ror < 5 ? '#86daff' : '#ef4444', fontSize: 14, fontWeight: 800 }}>
               {projections.ror < 0.01 ? '<0.01%' : `${projections.ror.toFixed(1)}%`}
             </div>
             <div style={{ color: '#475569', fontSize: 12 }}>At ${bankroll.toLocaleString()} Roll</div>
           </div>
           <div style={{ background: 'rgba(0,0,0,0.15)', borderRadius: 6, padding: 8, textAlign: 'center' }}>
             <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Rec. Stake</div>
-            <div style={{ color: '#f59e0b', fontSize: 14, fontWeight: 800 }}>
+            <div style={{ color: '#86daff', fontSize: 14, fontWeight: 800 }}>
               {STAKES[projections.recommendedStakeIdx].name}
             </div>
             <div style={{ color: '#475569', fontSize: 12 }}>30 Buy-In Rule</div>
@@ -211,12 +211,12 @@ export default function WinRateProjector() {
                 <div style={{ flex: 1, height: 10, background: 'rgba(0,0,0,0.2)', borderRadius: 3, overflow: 'hidden' }}>
                   <div style={{
                     width: `${bp.prob}%`, height: '100%', borderRadius: 3,
-                    background: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#f59e0b' : '#ef4444',
+                    background: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6, transition: 'width 0.3s',
                   }} />
                 </div>
                 <span style={{
-                  color: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#f59e0b' : '#ef4444',
+                  color: bp.prob > 80 ? '#22c55e' : bp.prob > 60 ? '#86daff' : '#ef4444',
                   fontSize: 12, fontWeight: 800, width: 36, textAlign: 'right',
                 }}>{bp.prob}%</span>
               </div>
@@ -227,7 +227,7 @@ export default function WinRateProjector() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Win Rate Projector</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

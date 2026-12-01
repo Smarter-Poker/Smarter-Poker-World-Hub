@@ -49,9 +49,9 @@ test('the hub is built on the phase 0a foundation', () => {
   assert.match(src, /<HubPageShell className="training"/);
   assert.match(src, /<PullToRefresh onRefresh=\{refreshDashboard\}/);
   assert.match(src, /useLoadFailsafe\(dataLoading, setDataLoading\)/);
-  assert.match(src, /useModalHistory\(Boolean\(setupGame\), handleSetupClose\)/);
+  assert.doesNotMatch(src, /SessionSetupModal|GodModeArena/);
   assert.match(src, /const haptic = useHaptics\(\)/);
-  assert.match(src, /const startDrill = useCallback\(\(game\) => \{\s*if \(!game\) return;\s*if \(!requireOnline\(\)\) return;/,
+  assert.match(src, /const playGame = useCallback\(\(game, focus\) => \{\s*if \(!game \|\| !requireOnline\(\)\) return;/,
     'starting a drill checks requireOnline first');
 });
 
@@ -120,7 +120,12 @@ test('the tutorial is registered for the prefix with eight steps whose targets e
   const tut = read(TUTORIAL);
   assert.equal((tut.match(/^\s{4}\{\s*$/gm) || []).length, 8);
   assert.ok(!tut.includes(EM_DASH));
-  const dom = read(HUB);
+  const dom = [
+    read(HUB),
+    read('src/components/training/lobby/TrainingLobbyHeader.jsx'),
+    read('src/components/training/lobby/TrainingLobbyControls.jsx'),
+    read('src/components/training/lobby/TrainingLobbyResults.jsx'),
+  ].join('\n');
   for (const t of [...tut.matchAll(/target: '([^']+)'/g)].flatMap((m) => m[1].split('|'))) {
     assert.match(dom, new RegExp(`data-tutorial="${t}"`), `no data-tutorial="${t}" on the hub`);
   }

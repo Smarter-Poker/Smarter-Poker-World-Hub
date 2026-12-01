@@ -73,7 +73,7 @@ PUBLIC215_PIPELINE_FILES = REQUIRED_PIPELINE_FILES | {
     "scripts/horse-solver-v31/final_public215_training.py",
 }
 PUBLIC215_MANIFEST_FIELDS = {"pipeline_contract_version", "policy_representation", "public215_contexts", "public215_template_files", "public215_protocols", "public215_protocol_files"}
-PUBLIC215_FEATURE_CONTRACT_VERSIONS = frozenset({"holdem-public-hist215-v1", "holdem-public-hist215-v2"})
+PUBLIC215_FEATURE_CONTRACT_VERSIONS = frozenset({"holdem-public-hist215-v1", "holdem-public-hist215-v2", "holdem-public-hist215-v3"})
 FEATURE_CONTRACT_VERSIONS = frozenset({"rank-suit-count-v1", "holdem-board-relative-v2"}) | PUBLIC215_FEATURE_CONTRACT_VERSIONS
 
 
@@ -94,6 +94,27 @@ def feature_contract_version(value: dict[str, Any]) -> str:
     if not isinstance(version, str) or version not in FEATURE_CONTRACT_VERSIONS:
         raise ContractError("unknown feature_contract_version")
     return version
+
+
+PUBLIC215_FEATURE_CONTRACT_V3 = "holdem-public-hist215-v3"
+
+
+def require_feature_and_cell_contracts_agree(feature_version: Any, cell_contracts: Any) -> None:
+    """Feature contract holdem-public-hist215-v3 and cell contract v3 are tied both ways.
+
+    `cell_contracts` lists each scenario's (or registered cell's) declared cell
+    contract, None for v2. hist215-v3 needs every one to be v3 (a large-bet or
+    donk cell must carry its line-keyed v3 key), and a v3 one may not sit under
+    the older public215 feature contracts (hist215-v1 or v2 have no category
+    for its "big" facing bucket or "donk" role). Club Arena enforces the same
+    in the engine (gtoV31FeatureContractVersion) and at dataset insert
+    (fn_gto_v31_dataset_matches_registration). Matrix contracts are unaffected.
+    """
+    contracts = list(cell_contracts)
+    if feature_version == PUBLIC215_FEATURE_CONTRACT_V3 and (not contracts or any(c != "v3" for c in contracts)):
+        raise ContractError("feature contract holdem-public-hist215-v3 requires cell contract v3 on every scenario and cell")
+    if feature_version in PUBLIC215_FEATURE_CONTRACT_VERSIONS - {PUBLIC215_FEATURE_CONTRACT_V3} and any(c is not None for c in contracts):
+        raise ContractError("cell contract v3 requires feature contract holdem-public-hist215-v3, not " + str(feature_version))
 
 
 def manifest_keys(value: Any) -> set[str]:
@@ -832,6 +853,9 @@ def _validate_target(raw: Any, scenario: dict[str, Any], index: int) -> dict[str
     facing = target["facing_kind"]
     bucket = target["facing_size_bucket"]
     open_roles = {"open", "cbet", "probe", "delayed_cbet", "barrel"}
+    # Cell contract v3 adds the lead into the previous street's aggressor.
+    if scenario.get("cell_contract") == "v3":
+        open_roles = open_roles | {"donk"}
     response_roles = {"facing_bet", "facing_raise", "check_raise", "bet_raise", "all_in"}
     if role not in open_roles | response_roles:
         raise ContractError(f"target[{index}] node role is invalid")
@@ -869,7 +893,7 @@ def _validate_scenario(
     icm_models: dict[str, dict[str, Any]],
     verify_inputs: bool,
 ) -> dict[str, Any]:
-    keys = SCENARIO_KEYS | ({"purpose", "conditional_root_action", "conditional_history"} & set(raw) if isinstance(raw, dict) else set())
+    keys = SCENARIO_KEYS | ({"purpose", "conditional_root_action", "conditional_history", "range_construction", "subgame_inputs", "cell_contract"} & set(raw) if isinstance(raw, dict) else set())
     scenario = _exact_keys(raw, keys, f"scenarios[{index}]")
     if scenario.get("purpose", "harvest") not in ("harvest", "self_test"):
         raise ContractError(f"scenarios[{index}].purpose must be harvest or self_test")
@@ -906,7 +930,11 @@ def _validate_scenario(
         or scenario["oop_position"] == scenario["ip_position"]
     ):
         raise ContractError(f"scenarios[{index}] positions are invalid")
-    if scenario["depth_bucket"] not in {10, 20, 40, 80, 150}:
+    # Cell contract v3 (declared per scenario, absent = v2) adds the 200 bb
+    # bucket; a v2 scenario keeps exactly the v2 bucket set.
+    if "cell_contract" in scenario and scenario["cell_contract"] != "v3":
+        raise ContractError(f"scenarios[{index}].cell_contract must be v3 when declared")
+    if scenario["depth_bucket"] not in ({10, 20, 40, 80, 150, 200} if "cell_contract" in scenario else {10, 20, 40, 80, 150}):
         raise ContractError(f"scenarios[{index}].depth_bucket is invalid")
     if scenario["pot_type"] not in {"limped", "srp", "3bet", "4bet_plus"}:
         raise ContractError(f"scenarios[{index}].pot_type is invalid")
@@ -1006,7 +1034,114 @@ def _validate_scenario(
         seen_nodes.add(target["node"])
     validate_conditional_root_action(scenario)
     validate_conditional_history(scenario)
+    validate_range_construction(scenario)
     return scenario
+
+
+# How a scenario's node ranges were produced (Club Arena migration
+# 20261112185251, RANGE-DESIGN.md section 3). "forced" is the
+# conditional_history / conditional_root_action model: earlier actions are
+# fixed and both players keep their full input ranges. It stays loadable for
+# explicitly labelled research and can never be registered as a round.
+RANGE_CONSTRUCTIONS = ("root", "natural", "subgame", "forced")
+REGISTRABLE_RANGE_CONSTRUCTIONS = ("root", "natural", "subgame")
+
+
+def scenario_range_construction(scenario: dict[str, Any]) -> str | None:
+    """The declared construction, or None for a manifest written before the declaration existed."""
+    return scenario.get("range_construction")
+
+
+def validate_range_construction(scenario: dict[str, Any]) -> None:
+    """A declaration must be one of the four models and agree with how the scenario is solved."""
+    conditioned = "conditional_history" in scenario or "conditional_root_action" in scenario
+    if "range_construction" not in scenario:
+        return
+    declared = scenario["range_construction"]
+    if not isinstance(declared, str) or declared not in RANGE_CONSTRUCTIONS:
+        raise ContractError("range_construction must be root, natural, subgame or forced")
+    if conditioned and declared != "forced":
+        raise ContractError(
+            "a conditional_history or conditional_root_action scenario forces earlier actions with "
+            "unnarrowed ranges and must declare range_construction forced")
+    if not conditioned and declared == "forced":
+        raise ContractError("range_construction forced requires a conditional_history or conditional_root_action scenario")
+    if declared == "subgame":
+        # A subgame's inputs are another solve's natural ranges at a later node:
+        # the scenario names that solve and that non-root node. Club Arena
+        # records the checksum; it does not hold the upstream solve.
+        inputs = _exact_keys(scenario.get("subgame_inputs"), {"upstream_solve_checksum", "upstream_node"}, "subgame_inputs")
+        _nonzero_hex(inputs["upstream_solve_checksum"], 64, "subgame_inputs.upstream_solve_checksum")
+        node = inputs["upstream_node"]
+        if not isinstance(node, str) or not node.startswith("r:0:") or len(node) <= len("r:0:"):
+            raise ContractError("subgame_inputs.upstream_node must be the non-root upstream node whose ranges start the subgame")
+    elif "subgame_inputs" in scenario:
+        raise ContractError("only a subgame scenario may declare subgame_inputs")
+    if declared == "root":
+        for target in scenario["targets"]:
+            # Same rule as the database: no root range after any step at which
+            # the betting tree offered more than one action.
+            if any(count > 1 for count in tree_available_actions(scenario, target["node"])):
+                raise ContractError(
+                    f"target {target['target_id']} follows a decision with more than one available action and "
+                    "cannot be a root-range node; declare natural or subgame")
+
+
+def tree_available_actions(scenario: dict[str, Any], node: str) -> list[int]:
+    """How many actions the scenario's own betting tree offered at each public step before `node`.
+
+    Pio add_line lines are cumulative chips-since-root per action. At a step,
+    the options are the distinct next values of every tree line sharing the
+    line so far, plus the passive action (check, or call when facing a wager)
+    which Pio always builds, plus fold when facing a wager. Counting the
+    passive action even when no line spells it out can only raise the count,
+    so a decision is never mistaken for a one-action step.
+    """
+    from pio_upi import CARD, PioError, analyze_node, scenario_cell_contract
+    try:
+        line = analyze_node(node, root_pot_chips=scenario["pot_chips"],
+                            effective_stack_chips=scenario["effective_stack_chips"],
+                            preflop_aggressor=scenario["preflop_aggressor_solver_player"],
+                            cell_contract=scenario_cell_contract(scenario)).cumulative_line
+    except (PioError, ValueError, TypeError) as error:
+        raise ContractError(f"invalid node {node}: {error}") from error
+    # Chips each solver seat has put in since the root, before each action
+    # (analyze_node proved the line legal; equal totals mean nobody faces a wager).
+    spent, actor, counts = [0, 0], 0, []
+    for token in node.split(":")[2:]:
+        if CARD.fullmatch(token):
+            actor = 0
+            continue
+        done = line[:len(counts)]
+        options = {tree[len(done)] for tree in scenario["tree_lines"]
+                   if len(tree) > len(done) and tuple(tree[:len(done)]) == done}
+        if line[len(counts)] not in options:
+            raise ContractError(f"node {node} leaves the scenario's betting tree")
+        options.add(max(spent))
+        counts.append(len(options) + (1 if spent[0] != spent[1] else 0))
+        spent[actor] = line[len(counts) - 1]
+        actor = 1 - actor
+    return counts
+
+
+def scenario_public_history(scenario: dict[str, Any], target: dict[str, Any]) -> list[dict[str, Any]]:
+    """The exact public history the solved node records, each step with the tree's available_actions.
+
+    The history comes from pio_upi.complete_node_state, the same owner that
+    writes complete_public_state.public_history. It depends only on the node,
+    stacks, pot and positions, so the utility is neutralised (no ICM model is
+    needed to know who checked or bet what).
+    """
+    from pio_upi import PioError, complete_node_state
+    view = scenario if scenario.get("objective") != "icm" else {**scenario, "objective": "chip_ev", "icm_model_id": None, "rake": [0, 0]}
+    try:
+        history = complete_node_state(view, target, icm_model_checksum="f" * 64)["public_history"]
+    except PioError as error:
+        raise ContractError(f"target {target.get('target_id')} has no public history: {error}") from error
+    counts = tree_available_actions(scenario, target["node"])
+    if len(counts) != len(history):
+        raise ContractError(f"target {target.get('target_id')} history and tree disagree")
+    return [{**step, "available_actions": count} for step, count in zip(history, counts)]
 
 
 def validate_conditional_root_action(scenario: dict[str, Any]) -> None:
@@ -1046,12 +1181,13 @@ def validate_conditional_history(scenario: dict[str, Any]) -> tuple[int, ...] | 
     if assumption["target_node"] != target["node"] or target["node"] == "r:0":
         raise ContractError("conditional history must end exactly before its non-root target")
     # Lazy import uses the actual chronology owner without a second node parser.
-    from pio_upi import PioError, analyze_node, target_context
+    from pio_upi import PioError, analyze_node, scenario_cell_contract, target_context
     try:
         target_context(scenario, target)
         line = analyze_node(target["node"], root_pot_chips=scenario["pot_chips"],
                             effective_stack_chips=scenario["effective_stack_chips"],
-                            preflop_aggressor=scenario["preflop_aggressor_solver_player"])
+                            preflop_aggressor=scenario["preflop_aggressor_solver_player"],
+                            cell_contract=scenario_cell_contract(scenario))
     except (PioError, ValueError, TypeError) as error:
         raise ContractError(f"invalid conditional history: {error}") from error
     prefix = line.cumulative_line
@@ -1108,6 +1244,10 @@ def load_manifest(
     decoded = _json_bytes(payload, "manifest")
     manifest = _exact_keys(decoded, manifest_keys(decoded), "manifest")
     feature_contract_version(manifest)
+    raw_scenarios = manifest.get("scenarios")
+    require_feature_and_cell_contracts_agree(
+        manifest.get("feature_contract_version"),
+        [s.get("cell_contract") if isinstance(s, dict) else None for s in raw_scenarios] if isinstance(raw_scenarios, list) else [])
     policy_export_schema(manifest)
     executable_files = required_pipeline_files(manifest)
     if manifest["contract"] != MANIFEST_CONTRACT:

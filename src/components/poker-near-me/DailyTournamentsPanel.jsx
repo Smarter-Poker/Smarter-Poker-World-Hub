@@ -43,7 +43,7 @@ function formatTime(timeStr) {
 
 const SOURCE_COLORS = {
   daily:   { bg: 'rgba(0, 212, 255, 0.15)', border: 'rgba(0, 212, 255, 0.4)',  text: '#00D4FF', label: 'Daily' },
-  series:  { bg: 'rgba(168, 85, 247, 0.15)', border: 'rgba(168, 85, 247, 0.4)', text: '#A855F7', label: 'Series' },
+  series:  { bg: 'rgba(90,169,255, 0.15)', border: 'rgba(90,169,255, 0.4)', text: '#5abff2', label: 'Series' },
   tour:    { bg: 'rgba(255, 255, 255, 0.12)', border: 'rgba(255, 255, 255, 0.35)', text: '#FFFFFF', label: 'Tour' },
   charity: { bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.4)', text: '#60A5FA', label: 'Charity' },
   home:    { bg: 'rgba(148, 163, 184, 0.15)', border: 'rgba(148, 163, 184, 0.4)', text: '#94A3B8', label: 'Home Game' },
@@ -149,7 +149,7 @@ function safeHref(url) {
 
 // Buy-in color coding: green <$100, gold $100-500, red $500+
 const getBuyinColor = (buyIn) => {
-  if (!buyIn) return { color: 'rgba(200,214,229,0.5)', bg: 'rgba(200,214,229,0.06)', border: 'rgba(200,214,229,0.12)' };
+  if (!buyIn) return { color: '#9fbacc', bg: 'rgba(200,214,229,0.06)', border: 'rgba(200,214,229,0.12)' };
   if (buyIn < 100) return { color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.25)' };
   if (buyIn <= 500) return { color: '#ffffff', bg: 'rgba(255,255,255,0.1)', border: 'rgba(255,255,255,0.25)' };
   return { color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.25)' };
@@ -449,7 +449,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
               </span>
             )}
             {t.start_time && (
-              <span className="ev-meta-item" style={{ color: '#ec4899', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span className="ev-meta-item" style={{ color: '#5aa9ff', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
                 <ClockIcon />
                 {formatTime(t.start_time)} 
               </span>
@@ -483,14 +483,14 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
               background: 'linear-gradient(180deg, rgba(14,165,233,0.15), rgba(2,132,199,0.05))', color: '#38bdf8', border: '1px solid rgba(14,165,233,0.2)',
               padding: '6px 12px', borderRadius: 6, marginTop: 10, textDecoration: 'none', letterSpacing: '0.05em'
             }}>
-              VIEW STRUCTURE PDF
+              View Structure PDF
             </a>
           )}
           
           {/* Clustered Flights Dropdown */}
           {t.is_clustered && isExpanded && t.flights?.length > 1 && (
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Included Flights</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 8, letterSpacing: '0.05em' }}>Included Flights</div>
                 <div style={{ display: 'grid', gap: 6 }}>
                       {t.flights.map((f, idx) => (
                         <div key={f.id || `${f.start_time || ''}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(255,255,255,0.03)', padding: '6px 10px', borderRadius: 4, fontSize: 12, color: '#cbd5e1' }}>
@@ -521,8 +521,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
               border: selectedDay === day ? '1.5px solid rgba(255,255,255,0.5)' : '1.5px solid rgba(148,163,184,0.12)',
               background: selectedDay === day ? 'linear-gradient(180deg, rgba(255,255,255,0.15), rgba(200,214,229,0.08))' : 'linear-gradient(180deg, rgba(25,35,55,0.9), rgba(15,23,42,0.95))',
               color: selectedDay === day ? '#ffffff' : 'rgba(148,163,184,0.6)',
-              fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-              textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.25s', boxShadow: selectedDay === day ? 'inset 0 1px 0 rgba(255,255,255,0.15), 0 0 10px rgba(255,255,255,0.1)' : 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 4px rgba(0,0,0,0.3)'
+              fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.05em', transition: 'all 0.25s', boxShadow: selectedDay === day ? 'inset 0 1px 0 rgba(255,255,255,0.15), 0 0 10px rgba(255,255,255,0.1)' : 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 4px rgba(0,0,0,0.3)'
             }}
           >
             {/* [DTP1] Uses todayIndex from useMemo inside component, not stale module-level TODAY_INDEX */}
@@ -624,7 +623,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
       <div ref={loadMoreRef} style={{ height: 20, opacity: 0 }} />
 
       {filtered.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 40, color: 'rgba(200,214,229,0.4)' }}>
+        <div style={{ textAlign: 'center', padding: 40, color: '#9fbacc' }}>
           <p style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>No Tournaments Found For {selectedDay}</p>
           <p style={{ fontSize: 13 }}>Try Another Day, Adjust Filters, Or Enable GPS To See Tournaments Near You.</p>
         </div>
@@ -658,8 +657,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
           color: rgba(255,255,255,0.5); font-size: 18px; font-weight: 700;
         }
         .ev-source {
-          display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
-          text-transform: uppercase; padding: 2px 6px; border-radius: 4px; border: 1px solid;
+          display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 4px; border: 1px solid;
         }
 
         @media (max-width: 640px) {

@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 const COACHING_MODES = [
   { id: 'realtime', label: 'Real-Time', icon: '', color: '#ef4444', desc: 'Tips after every decision'},
   { id: 'post', label: 'Post-Hand', icon: '', color: '#3b82f6', desc: 'Analysis after each hand'},
-  { id: 'session', label: 'Session Review', icon: '', color: '#8b5cf6', desc: 'End-of-session summary'},
+  { id: 'session', label: 'Session Review', icon: '', color: '#86daff', desc: 'End-of-session summary'},
 ];
 
 const RECENT_TIPS = [
@@ -55,7 +55,7 @@ const SESSION_STATS = {
 const COACHING_FOCUS = [
   { area: 'C-Bet Frequency', your: '72%', gto: '58%', status: 'over', color: '#ef4444',
     tip: 'You\'re c-betting too often. Check back on boards that favor the caller\'s range.' },
-  { area: 'River Fold Freq', your: '68%', gto: '52%', status: 'over', color: '#f59e0b',
+  { area: 'River Fold Freq', your: '68%', gto: '52%', status: 'over', color: '#86daff',
     tip: 'Folding too much on rivers. You\'re being exploited by river bluffs.' },
   { area: '3-Bet %', your: '5%', gto: '8%', status: 'under', color: '#3b82f6',
     tip: 'Add more 3-bet bluffs. You\'re too passive preflop - opponents play freely against you.' },
@@ -96,15 +96,15 @@ export default function SessionCoachingEngine() {
           { label: 'EV Lost', value: `${SESSION_STATS.evLostTotal}bb`, color: '#dc2626' },
         ].map((s, i) => (
           <div key={i} style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: s.color, fontFamily: 'monospace' }}>{s.value}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: s.color, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{s.value}</div>
             <div style={{ fontSize: 12, color: '#64748b' }}>{s.label}</div>
           </div>
         ))}
       </div>
 
       {/* Coaching Focus Areas */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b', marginBottom: 10 }}>FOCUS AREAS</div>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 10 }}>FOCUS AREAS</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {COACHING_FOCUS.map((f, i) => (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 8, padding: 10, borderLeft: `3px solid ${f.color}` }}>
@@ -127,10 +127,10 @@ export default function SessionCoachingEngine() {
         {(showAllTips ? RECENT_TIPS : RECENT_TIPS.slice(0, 3)).map((tip, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1 }}
             style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12,
-              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#22c55e' : tip.type === 'warning' ? '#f59e0b' : '#3b82f6'}` }}>
+              borderLeft: `3px solid ${tip.type === 'mistake' ? '#ef4444' : tip.type === 'good' ? '#22c55e' : tip.type === 'warning' ? '#38bdf8' : '#3b82f6'}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{tip.icon} {tip.hand} - {tip.street}</span>
-              <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
+              <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 color: tip.evImpact.startsWith('-') ? '#ef4444' : tip.evImpact === '0' ? '#64748b' : '#22c55e' }}>{tip.evImpact}</span>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 4 }}>{tip.message}</div>

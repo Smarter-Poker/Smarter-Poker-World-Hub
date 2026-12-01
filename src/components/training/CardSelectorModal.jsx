@@ -7,7 +7,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
@@ -23,6 +23,15 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
     const deadSet = useMemo(() => {
         return new Set((deadCards || []).map(c => c.toLowerCase()));
     }, [deadCards]);
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose?.();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
 
     if (!isOpen) return null;
 
@@ -43,17 +52,22 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                     }}
                 >
                     <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={title}
+                        className="smarterdesign sp-training-modal-surface"
                         initial={{ scale: 0.85, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0.85, opacity: 0 }}
                         transition={{ type: 'spring', damping: 25, stiffness: 350 }}
                         onClick={e => e.stopPropagation()}
                         style={{
-                            background: 'linear-gradient(145deg, #1a1a2e 0%, #16213e 100%)',
-                            border: '1px solid rgba(0,212,255,0.25)',
+                            background: 'linear-gradient(165deg, #0c2031 0%, #040d18 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
+                            border: '2px solid transparent',
                             borderRadius: 16,
-                            padding: '24px 28px',
-                            boxShadow: '0 12px 48px rgba(0,0,0,0.6)',
+                            padding: '22px 24px',
+                            boxShadow: '0 20px 64px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.22)',
                             maxWidth: 520,
                             width: '95%',
                         }}
@@ -61,22 +75,30 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                         {/* Header */}
                         <div style={{
                             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            marginBottom: 20,
+                            marginBottom: 18,
+                            paddingBottom: 12,
+                            borderBottom: '1px solid #688299',
                         }}>
                             <h3 style={{
-                                margin: 0, fontSize: 18, fontWeight: 800,
-                                background: 'linear-gradient(135deg, #00d4ff, #7c3aed)',
-                                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-                                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                                margin: 0, fontSize: 20, fontWeight: 800,
+                                color: '#f3f7fb',
+                                fontFamily: "var(--font-rajdhani), 'Rajdhani', sans-serif",
+                                textShadow: '0 1px 2px #000',
                             }}>
                                 {title}
                             </h3>
                             <button
+                                type="button"
+                                aria-label="Close Card Selector"
                                 onClick={onClose}
                                 style={{
-                                    background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-                                    borderRadius: 8, padding: '4px 10px', color: '#94a3b8',
-                                    cursor: 'pointer', fontSize: 14,
+                                    minWidth: 44, minHeight: 44,
+                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    background: 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
+            backgroundOrigin: 'border-box',
+                                    border: '2px solid transparent',
+                                    borderRadius: 10, padding: '0 10px', color: '#f3f7fb',
+                                    cursor: 'pointer', fontSize: 16, fontWeight: 700,
                                 }}
                             >
                                 ✕
@@ -84,7 +106,7 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                         </div>
 
                         {/* Card Grid: 4 rows (suits) × 13 cols (ranks) */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div data-allow-small="true" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             {SUITS.map(suit => (
                                 <div key={suit.code} style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
                                     {/* Suit Label */}
@@ -102,6 +124,10 @@ export default function CardSelectorModal({ isOpen, onClose, onSelectCard, deadC
                                         return (
                                             <motion.button
                                                 key={card}
+                                                type="button"
+                                                data-allow-small="true"
+                                                data-training-raw-control="true"
+                                                aria-label={`${rank === 'T' ? '10' : rank} Of ${suit.name}`}
                                                 whileHover={!isDead ? { scale: 1.15, zIndex: 10 } : {}}
                                                 whileTap={!isDead ? { scale: 0.95 } : {}}
                                                 onClick={() => !isDead && onSelectCard(card)}

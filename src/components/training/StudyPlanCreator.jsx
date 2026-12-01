@@ -16,12 +16,12 @@ const STUDY_PLANS = [
     focus: ['Postflop hand reading - narrowing ranges street by street', 'Bet sizing theory - geometric sizing, pot geometry', 'Turn and river play - barreling and river decisions', 'Exploitative adjustments vs regular opponents'],
     ratio: '55% play : 45% study',
     milestone: 'Positive winrate at NL50 over 100K hands' },
-  { level: 'Mid Stakes (NL100-NL200)', icon: '▲', color: '#f59e0b',
+  { level: 'Mid Stakes (NL100-NL200)', icon: '▲', color: '#86daff',
     weeklyHours: '10-15 hours',
     focus: ['GTO solver work - study key spots in PioSolver/GTO Wizard', 'Range construction - build balanced betting and checking ranges', 'Multi-street planning - plan all streets before acting', 'Database review - filter and analyze specific spot types'],
     ratio: '50% play : 50% study',
     milestone: 'Sustain positive winrate at NL200 over 200K hands' },
-  { level: 'High Stakes (NL500+)', icon: '◆', color: '#8b5cf6',
+  { level: 'High Stakes (NL500+)', icon: '◆', color: '#86daff',
     weeklyHours: '12-20 hours',
     focus: ['Deep solver analysis - run custom sims for complex spots', 'Mixed strategy implementation - practice randomization', 'Advanced exploitation - dynamic opponent modeling', 'Mental game mastery - peak performance psychology'],
     ratio: '45% play : 55% study',
@@ -39,7 +39,7 @@ export default function StudyPlanCreator() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Study Plan Creator
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Structured Study Plans By Skill Level.</p>
@@ -56,7 +56,7 @@ export default function StudyPlanCreator() {
       </div>
 
       <motion.div key={planIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 24 }}>{plan.icon}</span>

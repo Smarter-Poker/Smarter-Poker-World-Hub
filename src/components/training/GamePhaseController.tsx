@@ -611,7 +611,7 @@ export function PhaseIndicator({
             gap: '16px',
             padding: '8px 16px',
             background: 'rgba(0,0,0,0.6)',
-            borderRadius: '12px'
+            borderRadius: 0
         }}>
             {/* Hand Counter */}
             <div style={{
@@ -625,12 +625,12 @@ export function PhaseIndicator({
             {/* Phase Label */}
             <div style={{
                 padding: '4px 12px',
-                background: isActionPhase ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.1)',
-                border: `1px solid ${isActionPhase ? '#f59e0b' : 'rgba(255,255,255,0.2)'}`,
-                borderRadius: '20px',
+                background: isActionPhase ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.1)',
+                border: `1px solid ${isActionPhase ? '#38bdf8' : 'rgba(255,255,255,0.2)'}`,
+                borderRadius: 0,
                 fontSize: '12px',
                 fontWeight: 600,
-                color: isActionPhase ? '#f59e0b' : '#888'
+                color: isActionPhase ? '#86daff' : '#888'
             }}>
                 {phaseLabels[phase]}
             </div>
@@ -692,9 +692,9 @@ export function SessionReport({
                 width: '100%',
                 maxWidth: '600px',
                 background: 'linear-gradient(135deg, #0a0a1a, #1a1a3a)',
-                borderRadius: '24px',
-                border: `2px solid ${passed ? '#22c55e' : '#f59e0b'}`,
-                boxShadow: `0 0 60px ${passed ? 'rgba(34,197,94,0.3)' : 'rgba(245,158,11,0.3)'}`,
+                borderRadius: 0,
+                border: `2px solid ${passed ? '#22c55e' : '#38bdf8'}`,
+                boxShadow: `0 0 60px ${passed ? 'rgba(34,197,94,0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
                 overflow: 'hidden'
             }}>
                 {/* Header */}
@@ -703,7 +703,7 @@ export function SessionReport({
                     textAlign: 'center',
                     background: passed
                         ? 'linear-gradient(135deg, rgba(34,197,94,0.2), transparent)'
-                        : 'linear-gradient(135deg, rgba(245,158,11,0.2), transparent)'
+                        : 'linear-gradient(135deg, rgba(56, 189, 248, 0.2), transparent)'
                 }}>
                     <div style={{ fontSize: '64px', marginBottom: '16px' }}>
                         {passed ? '★' : '■'}
@@ -711,7 +711,7 @@ export function SessionReport({
                     <h2 style={{
                         fontSize: '28px',
                         fontWeight: 800,
-                        color: passed ? '#22c55e' : '#f59e0b',
+                        color: passed ? '#22c55e' : '#86daff',
                         margin: 0
                     }}>
                         {passed ? 'Level Complete!' : 'Keep Practicing'}
@@ -733,10 +733,10 @@ export function SessionReport({
                     padding: '1px'
                 }}>
                     <StatBox label="Correct" value={stats.correctCount} color="#22c55e" />
-                    <StatBox label="Mistakes" value={stats.mistakeCount} color="#f59e0b" />
+                    <StatBox label="Mistakes" value={stats.mistakeCount} color="#86daff" />
                     <StatBox label="Critical" value={stats.criticalMistakes} color="#ef4444" />
                     <StatBox label="Diamonds" value={`+${stats.diamondsEarned}`} color="#00d4ff" />
-                    <StatBox label="Diamonds" value={`+${stats.diamondsEarned}`} color="#a855f7" />
+                    <StatBox label="Diamonds" value={`+${stats.diamondsEarned}`} color="#86daff" />
                     <StatBox label="Avg Time" value={`${stats.averageTime.toFixed(1)}s`} color="#888" />
                 </div>
 

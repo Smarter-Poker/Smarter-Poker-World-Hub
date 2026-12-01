@@ -20,6 +20,7 @@ import { usePersistedFilters } from '../../../src/hooks/usePersistedFilters';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { datasetSchema } from '../../../src/lib/seo/hubPageSchema';
 import HubPageSummary, { HUB_PAGE_SUMMARIES } from '../../../src/components/seo/HubPageSummary';
+import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -55,6 +56,7 @@ import { useModalHistory } from '../../../src/hooks/useModalHistory';
 import toast from '../../../src/stores/toastStore';
 import { TUTORIAL_WILL_OPEN_EVENT } from '../../../src/tutorials';
 import DiscoveryStatusRail from '../../../src/components/poker-near-me/DiscoveryStatusRail';
+import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { FavLiveToast, TabErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import LazyPanel from '../../../src/components/poker-near-me/LazyPanel';
@@ -62,7 +64,13 @@ import { PokerNearMePanelShell } from '../../../src/components/poker-near-me/Pok
 import {
   EVENT_SECTIONS,
   PRIMARY_SECTIONS,
+  eventSectionForSlug,
+  isForeignScroll,
+  orderedEventSections,
+  orderedPrimarySections,
+  primarySectionForSlug,
   scrollToSection,
+  sectionAnchorDelta,
   sectionForSlug,
   sectionId,
 } from '../../../src/components/poker-near-me/pnmSections';
@@ -71,6 +79,7 @@ import { fetchVenueDirectoryResilient } from '../../../src/lib/poker-near-me/ven
 import { isPokerDiscoveryRouteIndexable } from '../../../src/lib/poker-near-me/sitemapRoutes';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
+import { fetchShared } from '../../../src/lib/poker-near-me/sharedGet';
 import {
   buildLiveCashGameIndex,
   cashGameCountLabel,
@@ -103,6 +112,7 @@ import {
   trackSearchEvent,
   venueMatchesGameType,
   venueMatchesStakes,
+  mergeLiveVenuesIntoMapDirectory,
 } from '../../../src/components/poker-near-me/discoveryController';
 const GlobalSearchOverlay = dynamic(
   () => import('../../../src/components/poker-near-me/GlobalSearchOverlay'),
@@ -114,10 +124,18 @@ const FullScreenPageOverlay = dynamic(
   { ssr: false }
 );
 
+import CardSkeletons, {
+  DAILY_SKELETON_CARDS,
+  VENUE_SKELETON_CARDS,
+} from '../../../src/components/poker-near-me/CardSkeletons';
+
 // Every panel is a dynamic chunk (code splitting) and the heavy ones (map,
 // live feed, tournaments, tours, series, calendar, the More tools) are also
 // wrapped in LazyPanel below so they mount when scrolled near, not on first
-// paint. Loading placeholders share the one .pnm-skel shimmer.
+// paint. Loading placeholders share the one .pnm-skel shimmer, except where
+// a panel takes over from the first-paint card skeleton: there the placeholder
+// is that same skeleton, so no hand-off collapses a section above the reader
+// (src/components/poker-near-me/CardSkeletons.jsx and its law).
 const PanelSkeleton = ({ height = 240 }) => (
   <div className="pnm-skel" style={{ minHeight: height }} aria-hidden="true" />
 );
@@ -127,7 +145,7 @@ const MapTabPanel = dynamic(() => import('../../../src/components/poker-near-me/
 });
 const VenuesTabPanel = dynamic(
   () => import('../../../src/components/poker-near-me/VenuesTabPanel'),
-  { ssr: false }
+  { ssr: false, loading: () => <CardSkeletons count={VENUE_SKELETON_CARDS} /> }
 );
 const ToursTabPanel = dynamic(() => import('../../../src/components/poker-near-me/ToursTabPanel'), {
   ssr: false,
@@ -139,7 +157,7 @@ const SeriesTabPanel = dynamic(
 );
 const DailyTournamentsTabPanel = dynamic(
   () => import('../../../src/components/poker-near-me/DailyTournamentsTabPanel'),
-  { ssr: false, loading: () => <PanelSkeleton /> }
+  { ssr: false, loading: () => <CardSkeletons count={DAILY_SKELETON_CARDS} /> }
 );
 const FavoritesTabPanel = dynamic(
   () => import('../../../src/components/poker-near-me/FavoritesTabPanel'),
@@ -178,6 +196,19 @@ const LocationEnableModal = dynamic(
 // ---- Geofence Alert Banner (bottom of screen) ----------------------------
 export default function PokerNearMePage({ initialDirectory = null }) {
   const router = useRouter();
+  // Route-first section ordering: derive the initial entry slug from the
+  // dynamic route parameter so SSR and initial client hydration match 100%,
+  // and keep it stable during in-page anchor clicks (which use native
+  // pushState and do not change router.query.pnmTab).
+  const requestedCanonicalSlug = normalizeRouteSlug(router.query.pnmTab);
+  const [entrySlug, setEntrySlug] = useState(requestedCanonicalSlug || 'venues');
+  useEffect(() => {
+    if (requestedCanonicalSlug) {
+      setEntrySlug(requestedCanonicalSlug);
+    }
+  }, [requestedCanonicalSlug]);
+  const leadingPrimary = primarySectionForSlug(entrySlug);
+  const leadingEvent = eventSectionForSlug(entrySlug);
   const { user } = useAvatar();
   const bus = eventBus;
   const userId = user?.id;
@@ -573,25 +604,41 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // ratings trickling in over several seconds. The server caps a request at 50
   // ids (reviews.js), so chunking is required, but the chunks are now issued in
   // parallel with a small concurrency bound and merged in a single setState.
-  const reviewStatsInFlightRef = useRef(false);
+  // REQUEST FLOOD FIX (2026-11-28): the previous run was cancelled (and its
+  // answers thrown away) whenever `venues` changed identity mid-flight, and
+  // the next run asked for the same ids again - every venue poll and live
+  // merge restarted the whole rating fan-out. Each id is now requested once
+  // per page session (until it fails), and a response is kept even when the
+  // list changed underneath it; only an unmounted page drops it.
+  const requestedReviewIdsRef = useRef(new Set());
+  const reviewStatsMountedRef = useRef(true);
   useEffect(() => {
-    if (venues.length === 0) return undefined;
-    if (reviewStatsInFlightRef.current) return undefined;
-    const missing = venues
-      .map((v) => v.id)
+    reviewStatsMountedRef.current = true;
+    return () => {
+      reviewStatsMountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (venues.length === 0) return;
+    const requested = requestedReviewIdsRef.current;
+    const missing = [];
+    for (const v of venues) {
       // Social-page discovery entries use synthetic `sp-*` identifiers while
       // venue_reviews.venue_id is an integer FK. Keep those identities out of
       // the ratings request rather than asking Postgres to coerce them.
-      .filter((id) => /^\d+$/.test(String(id)) && !pnmReviewStatsRef.current[String(id)]);
-    if (missing.length === 0) return undefined;
+      const { id } = v;
+      if (!/^\d+$/.test(String(id))) continue;
+      const key = String(id);
+      if (pnmReviewStatsRef.current[key] || requested.has(key) || missing.includes(key)) continue;
+      missing.push(key);
+    }
+    if (missing.length === 0) return;
+    missing.forEach((id) => requested.add(id));
 
     const CHUNK = 50;
     const CONCURRENCY = 4;
     const chunks = [];
     for (let i = 0; i < missing.length; i += CHUNK) chunks.push(missing.slice(i, i + CHUNK));
-
-    let cancelled = false;
-    reviewStatsInFlightRef.current = true;
 
     const runChunk = (ids) =>
       fetch('/api/poker/reviews?stats_only=true&venue_ids=' + ids.join(','))
@@ -600,29 +647,28 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         .catch((e) => {
           console.warn('[App] Handled promise rejection:', e?.message || e);
           return null;
+        })
+        .then((stats) => {
+          // A failed chunk may be asked for again by a later venue list.
+          if (!stats) ids.forEach((id) => requested.delete(id));
+          return stats;
         });
 
     (async () => {
       const merged = {};
       for (let i = 0; i < chunks.length; i += CONCURRENCY) {
-        if (cancelled) break;
+        if (!reviewStatsMountedRef.current) return;
         const batch = await Promise.all(chunks.slice(i, i + CONCURRENCY).map(runChunk));
         batch.forEach((stats) => {
           if (stats) Object.assign(merged, stats);
         });
       }
-      reviewStatsInFlightRef.current = false;
-      if (!cancelled && Object.keys(merged).length > 0) {
+      if (reviewStatsMountedRef.current && Object.keys(merged).length > 0) {
         setPnmReviewStatsMap((prev) => ({ ...prev, ...merged }));
       }
     })();
-
-    return () => {
-      cancelled = true;
-      reviewStatsInFlightRef.current = false;
-    };
-    // Deliberately NOT depending on pnmReviewStatsMap any more — every missing id
-    // is requested in this single pass, so there is no chunk-chaining re-run.
+    // Deliberately NOT depending on pnmReviewStatsMap - every missing id is
+    // requested in this single pass, so there is no chunk-chaining re-run.
   }, [venues]);
 
   // ─── Live Cash Game Data Merger ───
@@ -646,7 +692,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, []);
 
   const buildLiveDataMap = useCallback(() => {
-    fetch('/api/poker/live-tables')
+    // Shared with LiveGamesFeed's mount read: one request, two readers.
+    fetchShared('/api/poker/live-tables')
       .then((r) => {
         if (!r.ok) throw new Error(`Live table feed returned ${r.status}`);
         return r.json();
@@ -1109,7 +1156,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // LiveGamesFeed, which does its own fetching and polling.
   // HYDRATION FIX: `favorites` is read during render (the FavLiveToast block), so
   // seeding it from localStorage in the useState initializer made the first client
-  // render differ from the server HTML — the exact React #418 hazard this file
+  // render differ from the server HTML — the exact React #116088 hazard this file
   // already fixed for `filters`. Server-safe default + mount hydration instead.
   // `favoritesPersistSkipRef` makes the persist effect below ignore its first run
   // so the empty default is never written back over the stored blob.
@@ -1824,39 +1871,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   useEffect(() => {
     if (!venues || venues.length === 0) return;
 
-    // Extract social pages
-    const socialWithCoords = venues.filter((v) => v.is_social_page && v.latitude && v.longitude);
-    // GAP FIX (home groups): standalone home games arrive from the venues API's
-    // top-level `home_groups` key and are tagged `is_home_group` by fetchVenues.
-    // They are absent from the static all-venues.json the map is built from, so
-    // without this they showed on the card list but never got a pin.
-    const homeGroupsWithCoords = venues.filter(
-      (v) => v.is_home_group && v.latitude && v.longitude
-    );
-
-    // Build a map of updated standard venues from the live fetch
-    const liveUpdates = {};
-    venues.forEach((v) => {
-      if (!v.is_social_page && !v.is_home_group && v.id) {
-        liveUpdates[String(v.id)] = v;
-      }
-    });
-
-    setAllVenuesForMap((prev) => {
-      // 1. Remove previously merged social pages and home groups
-      const withoutSocial = prev.filter(
-        (v) => !String(v.id).startsWith('sp-') && !v.is_home_group
-      );
-
-      // 2. Overwrite standard venues with fresh live data (to sync has_tournaments, etc)
-      const syncedStandard = withoutSocial.map((v) => {
-        const fresh = liveUpdates[String(v.id)];
-        return fresh ? { ...v, ...fresh } : v;
-      });
-
-      // 3. Append fresh social pages + standalone home groups
-      return [...syncedStandard, ...socialWithCoords, ...homeGroupsWithCoords];
-    });
+    // REQUEST FLOOD FIX (2026-11-28): the merge keeps `prev` when nothing
+    // changed, so a re-fetch of the same venues no longer hands every
+    // directory consumer (map, geofence, the Discovery Tools) a new array.
+    // Social pages and standalone home groups (tagged by fetchVenues) still
+    // get pins, and fresh fields still overwrite catalog venues.
+    setAllVenuesForMap((prev) => mergeLiveVenuesIntoMapDirectory(prev, venues));
   }, [venues]);
 
   // --- NEW: Persist favorites to localStorage + bus sync ---
@@ -3058,10 +3078,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     // Set unconditionally so the writer effect can activate when router is ready
     paramsAbsorbed.current = true;
 
-    // Map-first entry keeps the primary canvas in view. The URL still owns
-    // filters and section state; explicit section controls and history retain
-    // their existing destination scrolling below.
-    const landingSection = 'map';
+    // Route-first entry: every non-map route puts its own section at the top
+    // and lands cleanly at scrollY = 0 with header and tool visible. Only the
+    // dedicated /map route anchors #pnm-section-map under --sp-header-height.
+    const initialRouteSlug = normalizeRouteSlug(
+      window.location.pathname.split('/').filter(Boolean).at(-1)
+    );
+    const landingSection = initialRouteSlug === 'map' ? 'map' : null;
     if (landingSection) {
       landingSectionRef.current = landingSection;
       scrollToSurface(landingSection, { behavior: 'auto' });
@@ -3075,13 +3098,29 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // screens away from the viewport. Keep the requested section anchored for a
   // short, bounded hydration window, but stop immediately when the visitor
   // expresses scroll/navigation intent so the page never fights them.
+  //
+  // Intent is not only wheel/touch/pointer/key input. A scrollbar drag,
+  // find-in-page, an anchor link, assistive technology or another script
+  // moves the document with none of those events, and the hold used to drag
+  // the document straight back for up to 6.4 seconds. Every scroll is now
+  // checked (isForeignScroll in pnmSections.js): one that moved both the
+  // position and the held section ends the hold before the next realignment
+  // can run.
   useEffect(() => {
     if (loading || !landingSectionRef.current || typeof window === 'undefined') return undefined;
     const key = landingSectionRef.current;
     let cancelled = false;
     let resizeTimer = null;
     let observer = null;
+    let heldY = window.scrollY;
     const timers = [];
+
+    const visitorMoved = () => isForeignScroll({
+      heldY,
+      scrollY: window.scrollY,
+      anchorDelta: sectionAnchorDelta(key),
+      viewportHeight: window.innerHeight,
+    });
 
     const cleanup = () => {
       if (cancelled) return;
@@ -3094,12 +3133,29 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       window.removeEventListener('touchstart', cleanup, true);
       window.removeEventListener('pointerdown', cleanup, true);
       window.removeEventListener('keydown', cleanup, true);
+      window.removeEventListener('scroll', onDocumentScroll);
     };
 
-    const realign = () => {
-      if (!cancelled && landingSectionRef.current === key) {
-        scrollToSurface(key, { behavior: 'auto' });
+    // The hold's own corrections and browser scroll anchoring keep the
+    // section anchored, so they only move the baseline forward.
+    function onDocumentScroll() {
+      if (cancelled) return;
+      if (visitorMoved()) {
+        cleanup();
+        return;
       }
+      heldY = window.scrollY;
+    }
+
+    const realign = () => {
+      if (cancelled || landingSectionRef.current !== key) return;
+      // A timer can fire before the scroll event of a foreign scroll is
+      // dispatched; read the document directly instead of waiting for it.
+      if (visitorMoved()) {
+        cleanup();
+        return;
+      }
+      scrollToSurface(key, { behavior: 'auto' });
     };
 
     [0, 140, 360, 760, 1400, 2400, 3800, 5600].forEach((delay) => {
@@ -3119,6 +3175,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     window.addEventListener('touchstart', cleanup, { capture: true, passive: true });
     window.addEventListener('pointerdown', cleanup, { capture: true, passive: true });
     window.addEventListener('keydown', cleanup, true);
+    window.addEventListener('scroll', onDocumentScroll, { passive: true });
 
     return cleanup;
   }, [loading, scrollToSurface]);
@@ -3244,19 +3301,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [clearPersistedLocation]);
 
   // Loading skeleton component
-  const renderSkeletons = (count = 8) => (
-    <div className="card-grid">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="entity-card skeleton-card">
-          <div className="skel skel-header"></div>
-          <div className="skel skel-title"></div>
-          <div className="skel skel-text"></div>
-          <div className="skel skel-tags"></div>
-          <div className="skel skel-footer"></div>
-        </div>
-      ))}
-    </div>
-  );
+  const renderSkeletons = (count = VENUE_SKELETON_CARDS) => <CardSkeletons count={count} />;
 
   // Render content based on active tab
 
@@ -3349,7 +3394,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             : 'Table Counts Come From The Live Games Feed.'}
         </p>
       </PokerNearMePanelShell>
-      <LazyPanel minHeight={320}>
+      <LazyPanel eager={leadingPrimary === 'live'} minHeight={320}>
         <TabErrorBoundary>
           {/* WIRING FIX: LiveGamesFeed declares `checkinCounts = {}` and the page
               holds a populated map, but it was never passed — the Live tab showed
@@ -3386,7 +3431,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
         <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
       </header>
-      <LazyPanel minHeight={360}>
+      <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
         <TabErrorBoundary>
           <MapTabPanel
             allVenuesForMap={allVenuesWithTours}
@@ -3418,22 +3463,24 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
       </PokerNearMePanelShell>
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
-      <TabErrorBoundary>
-        <PlayerPlanningPanel userId={userId} />
-        <FavoritesTabPanel
-          allVenuesForMap={allVenuesForMap}
-          venues={venues}
-          isFavorited={isFavorited}
-          favorites={favorites}
-          toggleFavorite={toggleFavorite}
-          venueMaxGtd={venueMaxGtd}
-          promotionVenueIds={promotionVenueIds}
-          pnmReviewStatsMap={pnmReviewStatsMap}
-          setActiveTab={navigateActiveTab}
-          router={router}
-          openVenueModal={openVenueModal}
-        />
-      </TabErrorBoundary>
+      <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
+        <TabErrorBoundary>
+          <PlayerPlanningPanel userId={userId} />
+          <FavoritesTabPanel
+            allVenuesForMap={allVenuesForMap}
+            venues={venues}
+            isFavorited={isFavorited}
+            favorites={favorites}
+            toggleFavorite={toggleFavorite}
+            venueMaxGtd={venueMaxGtd}
+            promotionVenueIds={promotionVenueIds}
+            pnmReviewStatsMap={pnmReviewStatsMap}
+            setActiveTab={navigateActiveTab}
+            router={router}
+            openVenueModal={openVenueModal}
+          />
+        </TabErrorBoundary>
+      </LazyPanel>
     </section>
   );
 
@@ -3449,7 +3496,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
       </PokerNearMePanelShell>
       <TabErrorBoundary>
-        {hasSearched && (venueLoading || firstPaintSkeleton) ? renderSkeletons(8) : venuesTabJsx}
+        {hasSearched && (venueLoading || firstPaintSkeleton) ? (
+          renderSkeletons(VENUE_SKELETON_CARDS)
+        ) : (
+          <LazyPanel
+            eager={leadingPrimary === 'venues'}
+            placeholder={<CardSkeletons count={VENUE_SKELETON_CARDS} />}
+          >
+            {venuesTabJsx}
+          </LazyPanel>
+        )}
       </TabErrorBoundary>
     </section>
   );
@@ -3486,82 +3542,97 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         })}
       </nav>
       </PokerNearMePanelShell>
-      <div id={sectionId('daily')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Daily Tournaments</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          {firstPaintSkeleton ? (
-            renderSkeletons(4)
-          ) : (
-            <LazyPanel>
-              <DailyTournamentsTabPanel
-                dailyTournaments={dailyTournaments}
-                filters={filters}
-                setFilters={setFilters}
-                fetchDailyTournaments={fetchDailyTournaments}
-              />
-            </LazyPanel>
-          )}
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('tours')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Poker Tours</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            <ToursTabPanel
-              tours={tours}
-              filters={filters}
-              setFilters={setFilters}
-              displayCount={displayCount}
-              loadMore={loadMore}
-              isFavorited={isFavorited}
-              toggleFavorite={toggleFavorite}
-              router={router}
-              openVenueModal={openVenueModal}
-            />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('series')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Poker Series</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            <SeriesTabPanel
-              series={series}
-              filters={filters}
-              setFilters={setFilters}
-              displayCount={displayCount}
-              loadMore={loadMore}
-              seriesViewMode={seriesViewMode}
-              setSeriesViewMode={setSeriesViewMode}
-              isFavorited={isFavorited}
-              toggleFavorite={toggleFavorite}
-              router={router}
-              openVenueModal={openVenueModal}
-            />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('calendar')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Events Calendar</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            {/* WIRING FIX: SeasonalCalendar's signature is ({ series, tours }) —
-                dailyTournaments was silently dropped, so the prop only implied a
-                daily schedule that was never rendered. Removed rather than faked;
-                folding daily tournaments into the calendar needs a change in
-                SeasonalCalendar.jsx, which is outside this file. */}
-            <SeasonalCalendar series={series} tours={tours} />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
+      {(() => {
+        const eventSubsections = {
+          daily: (
+            <div id={sectionId('daily')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Daily Tournaments</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                {firstPaintSkeleton ? (
+                  renderSkeletons(DAILY_SKELETON_CARDS)
+                ) : (
+                  <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
+                    <DailyTournamentsTabPanel
+                      dailyTournaments={dailyTournaments}
+                      filters={filters}
+                      setFilters={setFilters}
+                      fetchDailyTournaments={fetchDailyTournaments}
+                    />
+                  </LazyPanel>
+                )}
+              </TabErrorBoundary>
+            </div>
+          ),
+          tours: (
+            <div id={sectionId('tours')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Poker Tours</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'tours'}>
+                  <ToursTabPanel
+                    tours={tours}
+                    filters={filters}
+                    setFilters={setFilters}
+                    displayCount={displayCount}
+                    loadMore={loadMore}
+                    isFavorited={isFavorited}
+                    toggleFavorite={toggleFavorite}
+                    router={router}
+                    openVenueModal={openVenueModal}
+                  />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+          series: (
+            <div id={sectionId('series')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Poker Series</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'series'}>
+                  <SeriesTabPanel
+                    series={series}
+                    filters={filters}
+                    setFilters={setFilters}
+                    displayCount={displayCount}
+                    loadMore={loadMore}
+                    seriesViewMode={seriesViewMode}
+                    setSeriesViewMode={setSeriesViewMode}
+                    isFavorited={isFavorited}
+                    toggleFavorite={toggleFavorite}
+                    router={router}
+                    openVenueModal={openVenueModal}
+                  />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+          calendar: (
+            <div id={sectionId('calendar')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Events Calendar</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'calendar'}>
+                  {/* WIRING FIX: SeasonalCalendar's signature is ({ series, tours }) —
+                      dailyTournaments was silently dropped, so the prop only implied a
+                      daily schedule that was never rendered. Removed rather than faked;
+                      folding daily tournaments into the calendar needs a change in
+                      SeasonalCalendar.jsx, which is outside this file. */}
+                  <SeasonalCalendar series={series} tours={tours} />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+        };
+        return orderedEventSections(entrySlug).map((sub) => (
+          <React.Fragment key={sub.key}>{eventSubsections[sub.key]}</React.Fragment>
+        ));
+      })()}
     </section>
   );
 
@@ -3580,6 +3651,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <MoreTabPanel
           activeMoreTab={activeMoreTab}
           setActiveMoreTab={navigateActiveMoreTab}
+          entrySlug={entrySlug}
           allVenuesForMap={allVenuesForMap}
           venues={venues}
           userLocation={userLocation}
@@ -3629,7 +3701,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // dynamic route until the mount parser has absorbed it, then let UI state own
   // the canonical URL. This prevents /venues, /series, etc. from initially
   // publishing the persisted/default /map identity to crawlers.
-  const requestedCanonicalSlug = normalizeRouteSlug(router.query.pnmTab);
   const canonicalSlug = !paramsAbsorbed.current && requestedCanonicalSlug
     ? requestedCanonicalSlug
     : stateCanonicalSlug;
@@ -3751,7 +3822,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       datasetSchema({
         path: `/hub/poker-near-me/${canonicalSlug}`,
         name: routeMeta.title || 'Smarter.Poker Live Poker Rooms & Venues Directory Dataset',
-        description: routeMeta.description || 'Verified North American Live Poker Venues, Casino Cardrooms, Active Cash Game Stakes, And Weekly Tournament Schedules.',
+        description: routeMeta.description || 'US Live Poker Venues, Casino Cardrooms, Active Cash Game Stakes, And Weekly Tournament Schedules.',
         keywords: ['Live Poker Rooms', 'Casino Cardrooms', 'Poker Near Me', 'United States Poker Venues', 'Cash Game Waitlists'],
         variableMeasured: ['Active Poker Tables', 'Cash Game Stakes', 'Weekly Tournament Count', 'Room Amenities & Coordinates'],
       }),
@@ -3866,50 +3937,12 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             <div className="space-overlay"></div>
 
             {/* ═══ PAGE TITLE ═══ */}
-            <div className="pnm-title-bar">
-              <h1 className="pnm-title">{routeMeta.heading}</h1>
-              <p className="pnm-subtitle">
-                {dbStats.total === 0 && liveTableCount === 0 ? (
-                  'Loading Live Data...'
-                ) : (
-                  <>
-                    {dbStats.total > 0 ? dbStats.total.toLocaleString() : '-'} Public Venues &nbsp;&bull;&nbsp;
-                    {/* UX FIX: 'mixed' means the published total is real observations
-                        PLUS simulator output, so it must carry the approximate label
-                        too. Pending and offline feeds cannot prove a zero count, so
-                        they render a dash instead of a misleading zero. */}
-                    {liveDataMode == null || liveDataMode === 'none'
-                      ? '-'
-                      : liveDataMode === 'catalog'
-                        ? 'Unknown'
-                      : liveTableCount.toLocaleString()}{' '}
-                    {liveDataMode === 'estimated' || liveDataMode === 'mixed'
-                      ? 'Tables (Approx.)'
-                      : liveDataMode === 'catalog'
-                        ? 'Live Table Count'
-                        : 'Live Tables'}
-                    {typeof liveDataAgeMinutes === 'number' && liveDataAgeMinutes > 60 && (
-                      <span style={{ opacity: 0.6 }}>
-                        {' '}
-                        ({Math.round(liveDataAgeMinutes / 60)}h Old)
-                      </span>
-                    )}
-                    {/* BUG FIX: this figure is for filters.selectedDay, which the day
-                        selector lets the user change, but it always read "Today" — so
-                        after picking Saturday the header claimed that many tournaments
-                        were running today. Label it with the day it actually counts. */}
-                    {dbStats.tournaments > 0 && (
-                      <>
-                        &nbsp;&bull;&nbsp;
-                        {dbStats.tournaments.toLocaleString()} Tournaments{' '}
-                        {!dbStats.tournamentsDay || dbStats.tournamentsDay === getCurrentDay()
-                          ? 'Today'
-                          : dbStats.tournamentsDay}
-                      </>
-                    )}
-                  </>
-                )}
-              </p>
+            <div className="pnm-title-bar pnm-sd-titlebar smarterdesign">
+              {/* #SMARTERDESIGN image header (Dan, 2026-11-27). The counts that
+                  used to repeat here as a subtitle are the status readouts
+                  below; the explanation lives behind the header's "?". */}
+              <PnmImageHeader route={canonicalSlug} />
+              <div className="pnm-sd-status">
               <DiscoveryStatusRail
                 venueCount={dbStats.total}
                 mappedVenueCount={mappedVenueCount}
@@ -3923,6 +3956,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     : dbStats.tournamentsDay
                 }
               />
+              </div>
               {(directorySource !== 'supabase' || !directoryProgress.complete) && (
                 <div className="pnm-directory-source" role="status" aria-live="polite" data-directory-source={directorySource}>
                   <span>
@@ -4207,8 +4241,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     </button>
                   )}
 
-                  {stackedSections.map}
-                  {PRIMARY_SECTIONS.filter((tab) => tab.key !== 'map').map((tab) => (
+                  {orderedPrimarySections(entrySlug).map((tab) => (
                     <React.Fragment key={tab.key}>{stackedSections[tab.key]}</React.Fragment>
                   ))}
                 </div>
@@ -4225,7 +4258,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                       <span>National Room Registry</span>
                       <h2 id="pnm-ssr-directory-title">Featured Poker Rooms</h2>
                     </div>
-                    <a href="/hub/poker-near-me/in">Browse By State</a>
+                    <a href="/hub/poker-near-me/in" className="sd-button">Browse By State</a>
                   </div>
                   <div className="pnm-ssr-directory-grid">
                     {initialVenues.slice(0, 8).map((venue) => (
@@ -4261,6 +4294,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 gave each tab a name; nothing gave it a body. This is the
                 body, and it renders on the server for the tab the URL asks
                 for. */}
+            <div style={{ margin: '20px auto', maxWidth: 1120, padding: '0 16px' }}>
+              <SmarterAccountUnlockGate
+                variant="live-venue-intel"
+                context={`pnm-tab-${canonicalSlug}`}
+                title="See Live Waitlists, Peak Hours & Seat Alerts With A Free Account"
+                signedInTitle="See Live Waitlists, Peak Hours And Seat Alerts"
+                redirectPath={`/hub/poker-near-me/${canonicalSlug}`}
+              />
+            </div>
+
             {HUB_PAGE_SUMMARIES[`pnm-${canonicalSlug}`] && (
               <HubPageSummary page={`pnm-${canonicalSlug}`} />
             )}

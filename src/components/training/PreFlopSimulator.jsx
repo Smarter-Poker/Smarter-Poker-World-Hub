@@ -75,14 +75,14 @@ function PreFlopSimulator() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
-        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#e879f9' }}>Preflop Simulator</h3>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
+        <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Preflop Simulator</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
           {ACTION_TREES.map(t => (
             <button key={t.id} onClick={() => setSelectedId(t.id)} style={{
               padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedId === t.id ? '#e879f9' : 'rgba(255,255,255,0.06)',
+              background: selectedId === t.id ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: selectedId === t.id ? '#000' : 'rgba(255,255,255,0.7)', border: 'none',
             }}>{t.name}</button>
           ))}
@@ -94,8 +94,8 @@ function PreFlopSimulator() {
             <React.Fragment key={i}>
               <div style={{
                 padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600,
-                background: 'rgba(232,121,249,0.1)', color: '#e879f9',
-                border: '1px solid rgba(232,121,249,0.2)',
+                background: 'rgba(96, 165, 250,0.1)', color: '#60a5fa',
+                border: '1px solid rgba(96, 165, 250,0.2)',
               }}>{step}</div>
               {i < tree.sequence.length - 1 && <span style={{ color: 'rgba(255,255,255,0.3)', fontSize: 16 }}>→</span>}
             </React.Fragment>
@@ -103,8 +103,8 @@ function PreFlopSimulator() {
         </div>
 
         {/* Opener Range */}
-        <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #e879f9' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#e879f9', marginBottom: 4 }}>Opening Range</div>
+        <div style={{ padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #60a5fa' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Opening Range</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>{tree.openerRange}</div>
         </div>
 
@@ -141,8 +141,8 @@ function PreFlopSimulator() {
         </div>
 
         {/* Postflop Notes */}
-        <div style={{ padding: 10, background: 'rgba(232,121,249,0.06)', borderRadius: 8, border: '1px solid rgba(232,121,249,0.12)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#e879f9', marginBottom: 4 }}>Postflop Notes</div>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250,0.12)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Postflop Notes</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>{tree.postflopNotes}</div>
         </div>
       </div>

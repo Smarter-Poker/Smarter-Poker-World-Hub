@@ -49,7 +49,7 @@ const SCENARIOS = [
     id: 5, hand: '6♠5♠', board: 'A♠ 9♥ 7♣', position: 'BB vs CO', street: 'Flop', pot: 8.5,
     situation: 'Gutshot + backdoor flush. Facing a c-bet. GTO mixes between calling and check-raising.',
     actions: [
-      { label: 'Check-Raise', freq: 22, ev: 0.25, color: '#f59e0b' },
+      { label: 'Check-Raise', freq: 22, ev: 0.25, color: '#86daff' },
       { label: 'Call', freq: 58, ev: 0.18, color: '#22c55e' },
       { label: 'Fold', freq: 20, ev: 0.00, color: '#64748b' },
     ],
@@ -115,12 +115,12 @@ export default function MixedStrategyTrainer() {
   const driftStatus = scenarioHistory.length < 5 ? 'gathering' :
     maxDrift < 8 ? 'excellent' : maxDrift < 15 ? 'good' : maxDrift < 25 ? 'drifting' : 'off_track';
 
-  const driftColors = { gathering: '#64748b', excellent: '#22c55e', good: '#34d399', drifting: '#f59e0b', off_track: '#ef4444' };
+  const driftColors = { gathering: '#64748b', excellent: '#22c55e', good: '#34d399', drifting: '#38bdf8', off_track: '#ef4444' };
   const driftLabels = { gathering: 'Gathering Data...', excellent: 'Excellent Execution', good: 'Good Frequency', drifting: 'Slight Drift', off_track: 'Off Track' };
 
   try {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
@@ -138,7 +138,7 @@ export default function MixedStrategyTrainer() {
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, overflowX: 'auto' }}>
           {SCENARIOS.map((s, i) => (
             <button key={s.id} onClick={() => setScenarioIdx(i)} style={{
-              padding: '5px 10px', borderRadius: 5, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
+              padding: '5px 10px', borderRadius: 5, cursor: 'pointer', whiteSpace: 'nowrap',
               background: scenarioIdx === i ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.04)',
               color: scenarioIdx === i ? '#3b82f6' : '#94a3b8', fontSize: 12, fontWeight: 600,
               border: scenarioIdx === i ? '1px solid rgba(59,130,246,0.3)' : '1px solid transparent',
@@ -159,12 +159,12 @@ export default function MixedStrategyTrainer() {
             </div>
             <div>
               <div style={{ color: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>Pot</div>
-              <div style={{ color: '#f59e0b', fontSize: 22, fontWeight: 800 }}>{scenario.pot}bb</div>
+              <div style={{ color: '#86daff', fontSize: 22, fontWeight: 800 }}>{scenario.pot}bb</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
             <span style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(59,130,246,0.1)', color: '#3b82f6', fontSize: 12, fontWeight: 600 }}>{scenario.position}</span>
-            <span style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontSize: 12, fontWeight: 600 }}>{scenario.street}</span>
+            <span style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', fontSize: 12, fontWeight: 600 }}>{scenario.street}</span>
           </div>
           <div style={{ color: '#94a3b8', fontSize: 12, lineHeight: 1.5 }}>{scenario.situation}</div>
         </div>
@@ -203,7 +203,7 @@ export default function MixedStrategyTrainer() {
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
           <button onClick={rollRng} style={{
             padding: '8px 20px', borderRadius: 8, border: 'none', cursor: 'pointer',
-            background: 'linear-gradient(135deg, #a855f7, #6366f1)', color: '#fff',
+            background: 'linear-gradient(135deg, #60a5fa, #6366f1)', color: '#fff',
             fontSize: 13, fontWeight: 700,
           }}>
             {showRng ? `RNG: ${rngValue}` : 'Roll RNG'}
@@ -232,7 +232,7 @@ export default function MixedStrategyTrainer() {
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${scenario.actions.length}, 1fr)`, gap: 8, marginBottom: 16 }}>
           {scenario.actions.map((a, i) => (
             <button key={i} onClick={() => recordAction(i)} style={{
-              padding: '14px 8px', borderRadius: 8, border: 'none', cursor: 'pointer',
+              padding: '14px 8px', borderRadius: 8, cursor: 'pointer',
               background: `${a.color}15`, color: a.color, fontSize: 14, fontWeight: 700,
               border: `1px solid ${a.color}30`, transition: 'all 0.2s',
             }}>
@@ -252,7 +252,7 @@ export default function MixedStrategyTrainer() {
               <div key={i} style={{ marginBottom: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                   <span style={{ color: d.color, fontSize: 12, fontWeight: 600 }}>{d.action}</span>
-                  <span style={{ color: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#f59e0b' : '#ef4444', fontSize: 12 }}>
+                  <span style={{ color: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#86daff' : '#ef4444', fontSize: 12 }}>
                     {d.actual}% Actual Vs {d.target}% Target (Drift: {d.drift}%)
                   </span>
                 </div>
@@ -265,7 +265,7 @@ export default function MixedStrategyTrainer() {
                   {/* Actual bar */}
                   <div style={{
                     width: `${d.actual}%`, height: '100%', borderRadius: 6,
-                    background: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#f59e0b' : '#ef4444',
+                    background: d.drift < 10 ? '#22c55e' : d.drift < 20 ? '#38bdf8' : '#ef4444',
                     opacity: 0.6, transition: 'width 0.3s',
                   }} />
                 </div>
@@ -277,7 +277,7 @@ export default function MixedStrategyTrainer() {
     );
   } catch (err) {
     return (
-      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
         <h3 style={{ color: '#f1f5f9', fontSize: 18, margin: 0 }}>Mixed Strategy Trainer</h3>
         <p style={{ color: '#64748b', fontSize: 13 }}>Component Loading... Please Refresh If This Persists.</p>
       </div>

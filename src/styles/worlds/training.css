@@ -14,6 +14,8 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 body.world-training {
+    font-family: var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
     /* Primary: Smarter.Poker cyan */
     --world-primary: #00d4ff;
     --world-primary-rgb: 0, 212, 255;
@@ -51,7 +53,7 @@ body.world-training .sp-arena-shell {
     --sp-ink-3: #64748b;
     --sp-primary: #00d4ff;
     --sp-primary-ink: #001a22;
-    --sp-warn: #f59e0b;
+    --sp-warn: #86daff;
     --sp-good: #22c55e;
     --sp-bad: #ef4444;
     --sp-r-md: 12px;
@@ -113,7 +115,7 @@ body.world-training .sp-arena-lobby__heading {
 
 body.world-training .sp-arena-lobby__heading > div:first-child {
     color: #f4fcff !important;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(23px, 4.5vw, 31px) !important;
     font-weight: 800 !important;
     letter-spacing: 0.8px !important;
@@ -175,7 +177,7 @@ body.world-training .sp-arena-lobby__start {
     border-radius: 0 !important;
     background: linear-gradient(180deg, #d9f8ff 0%, #42c6ed 12%, #087ca9 51%, #05364c 100%) !important;
     color: #f7fdff !important;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     letter-spacing: 0.8px !important;
     text-shadow: 0 2px 2px rgba(0, 0, 0, 0.72);
     box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.52), inset 0 -3px 0 rgba(0, 0, 0, 0.72), 0 12px 24px rgba(0, 92, 129, 0.35) !important;
@@ -282,12 +284,12 @@ body.world-training {
    visible appearance is unchanged.
    ────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
-    body.world-training button:not([data-compact]),
-    body.world-training a[role="button"]:not([data-compact]),
-    body.world-training input[type="button"]:not([data-compact]),
-    body.world-training input[type="submit"]:not([data-compact]),
-    body.world-training [role="tab"]:not([data-compact]),
-    body.world-training [role="menuitem"]:not([data-compact]) {
+    body.world-training button:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *),
+    body.world-training a[role="button"]:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *),
+    body.world-training input[type="button"]:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *),
+    body.world-training input[type="submit"]:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *),
+    body.world-training [role="tab"]:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *),
+    body.world-training [role="menuitem"]:not([data-compact], [data-training-raw-control='true'], .sp-club-gto-table *) {
         min-height: 44px;
         min-width: 44px;
     }
@@ -344,6 +346,7 @@ body.world-training .sp-level-command-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: clamp(22px, 4vw, 42px);
 }
@@ -355,7 +358,7 @@ body.world-training .sp-level-game-info {
 body.world-training .sp-level-eyebrow {
     margin-bottom: 8px;
     color: #78dfff;
-    font: 700 12px/1.2 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1.2 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: 0.04em;
     text-transform: uppercase !important;
 }
@@ -396,12 +399,12 @@ body.world-training .sp-level-stats > div + div {
 
 body.world-training .sp-level-stats strong {
     color: #f1fbff;
-    font: 800 clamp(18px, 2.4vw, 28px)/1 var(--font-orbitron, sans-serif);
+    font: 800 clamp(18px, 2.4vw, 28px)/1 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
 }
 
 body.world-training .sp-level-stats span {
     color: #7f9eae;
-    font: 700 12px/1.2 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1.2 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: .09em;
     text-transform: uppercase !important;
 }
@@ -449,7 +452,7 @@ body.world-training .sp-level-command-art-label {
     align-items: end;
     gap: 12px;
     color: #cdefff;
-    font: 700 12px/1.2 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1.2 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: 0.04em;
     text-transform: uppercase !important;
 }
@@ -546,7 +549,7 @@ body.world-training .sp-setup-live {
     left: 18px;
     bottom: 14px;
     color: #c8f3ff;
-    font: 700 12px/1 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: 0.04em;
     text-transform: uppercase !important;
 }
@@ -602,14 +605,14 @@ body.world-training .sp-setup-config-heading > div {
 
 body.world-training .sp-setup-config-heading span {
     color: #7e9cab;
-    font: 700 12px/1.3 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1.3 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: .04em;
     text-transform: uppercase !important;
 }
 
 body.world-training .sp-setup-config-heading strong {
     color: #ecfaff;
-    font: 700 18px/1.2 var(--font-orbitron, sans-serif);
+    font: 700 18px/1.2 var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
 }
 
 body.world-training .sp-setup-field-grid {
@@ -666,7 +669,7 @@ body.world-training .sp-setup-launch > div {
 
 body.world-training .sp-setup-launch span {
     color: #7897a8;
-    font: 700 12px/1.3 var(--font-jetbrains-mono, monospace);
+    font: 700 12px/1.3 var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     letter-spacing: .04em;
     text-transform: uppercase !important;
 }
@@ -697,7 +700,7 @@ body.world-training .sp-arena-review__header {
 }
 
 body.world-training .sp-arena-review__title {
-    font-family: var(--font-orbitron, sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     letter-spacing: .08em !important;
 }
 
@@ -945,7 +948,7 @@ body.world-training .sp-dynamics-panel {
         inset 0 -1px 0 rgba(0,0,0,.9),
         0 18px 42px rgba(0,0,0,.55),
         0 0 28px rgba(56,221,255,.08);
-    font-family: var(--font-share-tech-mono, 'Share Tech Mono', monospace);
+    font-family: var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 body.world-training .sp-dynamics-panel::before,
@@ -1002,7 +1005,7 @@ body.world-training .sp-dynamics-seat-ledger h4,
 body.world-training .sp-dynamics-adjustments h4 {
     margin: 0;
     color: #f5fbff;
-    font-family: var(--font-orbitron, 'Orbitron', sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     text-transform: none;
     text-shadow: 0 2px 0 #000, 0 0 16px rgba(56,221,255,.18);
 }
@@ -1071,7 +1074,7 @@ body.world-training .sp-dynamics-source strong {
 body.world-training .sp-dynamics-dock {
     min-width: 122px;
     padding: 0 14px;
-    font-family: var(--font-orbitron, 'Orbitron', sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
@@ -1119,7 +1122,7 @@ body.world-training .sp-dynamics-scenario-rail button > span {
 
 body.world-training .sp-dynamics-scenario-rail button > strong {
     color: inherit;
-    font-family: var(--font-orbitron, 'Orbitron', sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 12px;
 }
 
@@ -1158,7 +1161,7 @@ body.world-training .sp-dynamics-classification div > span {
 }
 
 body.world-training .sp-dynamics-classification div > strong {
-    font-family: var(--font-orbitron, 'Orbitron', sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 17px;
 }
 
@@ -1198,15 +1201,15 @@ body.world-training .sp-dynamics-metric span {
 
 body.world-training .sp-dynamics-metric strong {
     color: currentColor;
-    font-family: var(--font-orbitron, 'Orbitron', sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 21px;
 }
 
 body.world-training .sp-dynamics-tone--positive { color: #5df5a7; }
-body.world-training .sp-dynamics-tone--warning { color: #ffc65d; }
+body.world-training .sp-dynamics-tone--warning { color: #86daff; }
 body.world-training .sp-dynamics-tone--danger { color: #ff7777; }
 body.world-training .sp-dynamics-tone--info { color: #64bdff; }
-body.world-training .sp-dynamics-tone--accent { color: #c293ff; }
+body.world-training .sp-dynamics-tone--accent { color: #86daff; }
 
 body.world-training .sp-dynamics-instruments {
     position: relative;
@@ -1414,10 +1417,10 @@ body.world-training .sp-dynamics-adjustment p {
 }
 
 body.world-training .sp-dynamics-adjustment--positive { color: #5df5a7; }
-body.world-training .sp-dynamics-adjustment--warning { color: #ffc65d; }
+body.world-training .sp-dynamics-adjustment--warning { color: #86daff; }
 body.world-training .sp-dynamics-adjustment--danger { color: #ff7777; }
 body.world-training .sp-dynamics-adjustment--info { color: #64bdff; }
-body.world-training .sp-dynamics-adjustment--accent { color: #c293ff; }
+body.world-training .sp-dynamics-adjustment--accent { color: #86daff; }
 
 @media (max-width: 768px) {
     body.world-training .sp-dynamics-panel--floating {
@@ -1585,7 +1588,7 @@ body.world-training .sp-training-command > :where(h1, h2) {
     color: #f4fbff !important;
     -webkit-text-fill-color: initial !important;
     background: none !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(23px, 3vw, 36px) !important;
     line-height: 1.08 !important;
     letter-spacing: 0.018em !important;
@@ -1691,7 +1694,7 @@ body.world-training .sp-training-command button:disabled {
 
 body.world-training .sp-training-command :where(h2, h3, h4) {
     color: #e9f9ff !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     letter-spacing: 0.02em !important;
     text-shadow: 0 1px 0 #000, 0 0 18px rgba(67, 211, 255, 0.2);
 }
@@ -1746,7 +1749,7 @@ body.world-training .sp-command-verdict > strong {
     display: block;
     margin-bottom: 12px;
     color: #ff8799;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif);
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: clamp(24px, 5vw, 34px);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -2331,23 +2334,23 @@ body.world-training .sp-skeleton-block {
    Each token has a paired -rgb form for use in rgba(var(--sp-*-rgb) / .12).
    ═══════════════════════════════════════════════════════════════════════════ */
 body.world-training {
-    /* Trainer accent palette */
+    /* Trainer accent palette — #SMARTERDESIGN compliant (no yellow/amber/orange/purple text tokens) */
     --sp-accent-cyan:   #00d4ff;
-    --sp-accent-purple: #a855f7;
+    --sp-accent-purple: #86daff;
     --sp-accent-green:  #22c55e;
     --sp-accent-emerald:#10b981;
-    --sp-accent-amber:  #fbbf24;
-    --sp-accent-orange: #f97316;
+    --sp-accent-amber:  #86daff;
+    --sp-accent-orange: #86daff;
     --sp-accent-red:    #ef4444;
     --sp-accent-blue:   #3b82f6;
 
     /* RGB triplets (use with rgba(var(--sp-accent-cyan-rgb), 0.12)) */
     --sp-accent-cyan-rgb:    0, 212, 255;
-    --sp-accent-purple-rgb:  168, 85, 247;
+    --sp-accent-purple-rgb:  134, 218, 255;
     --sp-accent-green-rgb:   34, 197, 94;
     --sp-accent-emerald-rgb: 16, 185, 129;
-    --sp-accent-amber-rgb:   251, 191, 36;
-    --sp-accent-orange-rgb:  249, 115, 22;
+    --sp-accent-amber-rgb:   134, 218, 255;
+    --sp-accent-orange-rgb:  134, 218, 255;
     --sp-accent-red-rgb:     239, 68, 68;
     --sp-accent-blue-rgb:    59, 130, 246;
 
@@ -2366,7 +2369,7 @@ body.world-training {
 
     /* Semantic verdict colors */
     --sp-verdict-correct:   var(--sp-accent-green);
-    --sp-verdict-mixed:     var(--sp-accent-amber);
+    --sp-verdict-mixed:     #86daff;
     --sp-verdict-incorrect: var(--sp-accent-red);
 
     /* Spacing scale already covered by --sp-space-* tokens elsewhere; not
@@ -2489,9 +2492,12 @@ body.world-training {
    from 480 by MOBILE PHASE 5, because the standard sanctions three
    breakpoints only (900, 768, 600). Four stat columns inside a 599px viewport
    is about 140px a cell, which is the tight end of legible, so two columns is
-   the safe side of the same intent. */
+   the safe side of the same intent.
+   Only strips of FOUR or more stats split: a three-stat strip forced into two
+   columns left its third cell alone on a second row (Hand Comparison), which
+   is taller and harder to scan than three ~110px cells. */
 @media (max-width: 600px) {
-    body.world-training [data-stats-grid] {
+    body.world-training [data-stats-grid]:has(> :nth-child(4)) {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 6px !important;
     }
@@ -2597,32 +2603,26 @@ body.world-training .sp-training-route-shell {
     isolation: isolate;
     min-height: 100dvh;
     overflow-x: clip;
-    color: #eaf8ff;
-    background:
-        linear-gradient(90deg, rgba(35, 215, 255, 0.04) 1px, transparent 1px) 0 0 / 72px 72px,
-        linear-gradient(rgba(35, 215, 255, 0.035) 1px, transparent 1px) 0 0 / 72px 72px,
-        radial-gradient(circle at 50% -10%, rgba(0, 111, 255, 0.28), transparent 42%),
-        linear-gradient(180deg, #07141f 0%, #020910 44%, #01060b 100%);
-}
-
-body.world-training .sp-training-route-shell::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0.28;
-    background:
-        linear-gradient(90deg, transparent 0 49.8%, rgba(35, 215, 255, 0.1) 50%, transparent 50.2%),
-        url('/circuit-brain-bg.webp') center top / cover fixed;
-    mix-blend-mode: screen;
+    background: #040d18;
 }
 
 body.world-training .sp-training-page-stage {
     position: relative;
     min-height: calc(100dvh - 59px);
-    color: #eaf8ff;
-    text-transform: capitalize;
+    background: linear-gradient(155deg, #13273c, #040d18 46%);
+}
+
+.sp-training-state {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: calc(100dvh - 59px);
+    padding: 24px;
+    text-align: center;
+}
+
+.sp-training-state > .sd-panel {
+    width: min(100%, 32rem);
 }
 
 /* Every catalog game's secondary surfaces inherit its own rendered scene.
@@ -2649,24 +2649,30 @@ body.world-training .sp-training-page-stage :where(input, textarea, select, code
     text-transform: none !important;
 }
 
-body.world-training .sp-training-page-stage :where(h1, h2, h3):not(.universal-header *) {
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif !important;
-    color: #f4fbff !important;
-    letter-spacing: 0.035em;
-    text-shadow: 0 2px 0 #000, 0 0 22px rgba(35, 215, 255, 0.26);
+body.world-training .sp-training-page-stage :where(h1, h2, h3):not(.universal-header *, .sp-arena-lobby-shell *) {
+    font-family: var(--sd-type) !important;
+    color: var(--sd-text) !important;
+    letter-spacing: .015em;
+    text-shadow: 0 2px 0 #040d18;
 }
 
-body.world-training .sp-training-page-stage :where(p, label, legend):not(.universal-header *) {
+body.world-training .sp-training-page-stage :where(p, label, legend):not(.universal-header *, .sp-arena-lobby-shell *) {
     color: #b9d1de !important;
 }
 
-/* Straight 90-degree controls and cards: no clipped corners or ornamental boxes. */
-body.world-training .sp-training-page-stage :where(button, [role='button'], .sp-card, .sp-card-sm, .sp-card-lg):not(.universal-header *) {
+/* Straight 90-degree controls and cards: no clipped corners or ornamental boxes.
+   Exclude the approved chrome Training Lobby (.sp-arena-lobby-shell) which owns
+   its own rounded metallic-chrome border-box tokens in TrainingLobby.module.css. */
+body.world-training .sp-training-page-stage :where(button, [role='button'], .sp-card, .sp-card-sm, .sp-card-lg):not(.universal-header *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
     border-radius: 0 !important;
     clip-path: none !important;
 }
 
-body.world-training .sp-training-page-stage :where(button, [role='button']):not(.universal-header *) {
+/* The painted image-header "?" (.sd-header-help, #SmarterDesign standard) is a
+   transparent 44px target around its icon. It is not a control slab, so it never
+   takes the square corners or the bevel and drop shadow below: on ICM, Hand Lab
+   and Equity those drew a dark box around the icon. */
+body.world-training .sp-training-page-stage :where(button, [role='button']):not(.universal-header *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
     min-height: 44px;
     color: #eefbff !important;
     border-color: rgba(154, 226, 255, 0.52) !important;
@@ -2674,26 +2680,13 @@ body.world-training .sp-training-page-stage :where(button, [role='button']):not(
     text-shadow: 0 1px 1px #000;
 }
 
-body.world-training .sp-training-page-stage :where(.sp-card, .sp-card-sm, .sp-card-lg, article, fieldset):not(.universal-header *) {
+body.world-training .sp-training-page-stage :where(.sp-card, .sp-card-sm, .sp-card-lg, article, fieldset):not(.universal-header *, .sp-arena-lobby-shell *) {
     border-color: var(--sp-console-line) !important;
     background: linear-gradient(145deg, rgba(24, 48, 63, 0.96), rgba(3, 13, 21, 0.98) 42%, rgba(12, 31, 43, 0.96)) !important;
     box-shadow: var(--sp-console-shadow) !important;
 }
 
-/* Convert the common inline card recipes used by legacy trainers into the
-   same straight-railed metal panels without touching circular avatars. */
-body.world-training .sp-training-page-stage div[style*='border-radius: 8px'][style*='border'],
-body.world-training .sp-training-page-stage div[style*='border-radius: 10px'][style*='border'],
-body.world-training .sp-training-page-stage div[style*='border-radius: 12px'][style*='border'],
-body.world-training .sp-training-page-stage div[style*='border-radius: 16px'][style*='border'] {
-    border-radius: 0 !important;
-    clip-path: none !important;
-    border-color: rgba(139, 234, 255, 0.38) !important;
-    background-image: linear-gradient(145deg, rgba(28, 52, 67, 0.88), rgba(3, 13, 22, 0.96) 48%, rgba(10, 29, 41, 0.92)) !important;
-    box-shadow: var(--sp-console-shadow) !important;
-}
-
-body.world-training .sp-training-page-stage :where(input, textarea, select):not(.universal-header *) {
+body.world-training .sp-training-page-stage :where(input, textarea, select):not(.universal-header *, .sp-arena-lobby-shell *) {
     border-radius: 0 !important;
     border: 1px solid rgba(139, 234, 255, 0.42) !important;
     background: linear-gradient(180deg, rgba(1, 7, 12, 0.96), rgba(10, 26, 37, 0.96)) !important;
@@ -2705,13 +2698,32 @@ body.world-training .sp-training-page-stage :where(input, textarea)::placeholder
     color: #7893a3 !important;
 }
 
-body.world-training .sp-training-route-shell:not([data-training-route='/hub/training']):not([data-training-route='/hub/training/arena/[gameId]']) .sp-training-page-stage > div:first-child {
-    border-left: 1px solid rgba(139, 234, 255, 0.2);
-    border-right: 1px solid rgba(139, 234, 255, 0.2);
-    background:
-        linear-gradient(90deg, rgba(255,255,255,0.025), transparent 18%, transparent 82%, rgba(255,255,255,0.025)),
-        rgba(2, 9, 15, 0.34) !important;
-    box-shadow: 0 0 70px rgba(0, 0, 0, 0.52), inset 0 0 48px rgba(35, 215, 255, 0.025);
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], .sd-button):not(.universal-header *, .approved-global-header__button, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *) {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    overflow-wrap: normal;
+    word-break: normal;
+    touch-action: manipulation;
+}
+
+/* Form fields retain the platform's single inset focus indicator. */
+body.world-training .sp-training-page-stage :where(button, a, summary, [role='button'], [role='tab']):focus-visible:not(.universal-header *, [data-focus-custom]) {
+    outline: 2px solid var(--sd-ice) !important;
+    outline-offset: 2px;
+}
+
+body.world-training .sp-training-page-stage :is(.sd-button, .sp-training-next-button) {
+    background: var(--sd-control) !important;
+    box-shadow: none;
+}
+
+body.world-training .sp-training-page-stage .sd-button:is(.sd-primary, [aria-current='page'], [aria-pressed='true'], [aria-selected='true']) {
+    background: var(--sd-cobalt) !important;
+}
+
+body.world-training .sp-training-page-stage :where(button, [role='button']):is(:disabled, [aria-disabled='true']):not(.universal-header *) {
+    color: var(--sd-silver) !important;
+    cursor: default;
 }
 
 /* These match the SERIALIZED inline style of arena descendants, so the unit in
@@ -2992,10 +3004,10 @@ body.world-training .sp-training-tool--analysis {
     --sp-analysis-panel: rgba(4, 16, 25, 0.94);
     min-height: 100dvh !important;
     background:
-        radial-gradient(circle at 82% 8%, rgba(35, 215, 255, 0.13), transparent 30%),
+        radial-gradient(circle at 82% 8%, rgba(16, 118, 226, 0.14), transparent 30%),
         linear-gradient(90deg, rgba(139, 234, 255, 0.035) 1px, transparent 1px) 0 0 / 46px 46px,
         linear-gradient(rgba(139, 234, 255, 0.025) 1px, transparent 1px) 0 0 / 46px 46px,
-        linear-gradient(180deg, #071520 0%, #020a11 48%, #01060a 100%) !important;
+        linear-gradient(180deg, #040d18 0%, #030b14 48%, #02070d 100%) !important;
 }
 
 body.world-training .sp-training-analysis-header {
@@ -3226,11 +3238,11 @@ body.world-training .sp-training-journey {
     overflow-x: clip !important;
     color: #edfaff !important;
     background:
-        radial-gradient(circle at 78% 6%, rgba(0, 149, 255, 0.16), transparent 31%),
+        radial-gradient(circle at 78% 6%, rgba(16, 118, 226, 0.16), transparent 31%),
         radial-gradient(circle at 9% 41%, rgba(73, 222, 255, 0.08), transparent 26%),
         linear-gradient(rgba(66, 195, 255, 0.025) 1px, transparent 1px),
         linear-gradient(90deg, rgba(66, 195, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(145deg, #02070b 0%, #07131c 48%, #02070a 100%) !important;
+        linear-gradient(145deg, #040d18 0%, #091727 48%, #02070d 100%) !important;
     background-size: auto, auto, 34px 34px, 34px 34px, auto !important;
     font-family: var(--sp-font-ui, "Rajdhani", "Arial Narrow", sans-serif) !important;
 }
@@ -3286,7 +3298,7 @@ body.world-training .sp-journey-header h1,
 body.world-training .sp-journey-header > div > div:first-child,
 body.world-training .sp-journey-header > div > div > div:first-child {
     color: #f4fbff !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(17px, 2.2vw, 23px) !important;
     font-weight: 700 !important;
     letter-spacing: 0.015em;
@@ -3324,7 +3336,7 @@ body.world-training .sp-journey-title {
     border-radius: 0 !important;
     color: #f5fbff !important;
     -webkit-text-fill-color: initial !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(25px, 4.2vw, 43px) !important;
     letter-spacing: 0.015em !important;
     text-align: left !important;
@@ -3387,7 +3399,7 @@ body.world-training .sp-journey-stat-card {
 }
 
 body.world-training .sp-journey-stat-card > div:first-child {
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-variant-numeric: tabular-nums;
 }
 
@@ -3402,7 +3414,7 @@ body.world-training .sp-journey-section {
 body.world-training .sp-journey-section h2 {
     margin: 0 0 15px !important;
     color: #dff8ff !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(17px, 2vw, 22px) !important;
 }
 
@@ -3543,10 +3555,10 @@ body.world-training .sp-training-intelligence {
     --intel-panel: rgba(3, 13, 20, 0.96);
     color: #edfaff !important;
     background:
-        radial-gradient(circle at 78% 4%, rgba(31, 177, 255, 0.15), transparent 31%),
+        radial-gradient(circle at 78% 4%, rgba(16, 118, 226, 0.15), transparent 31%),
         linear-gradient(rgba(73, 202, 255, 0.025) 1px, transparent 1px),
         linear-gradient(90deg, rgba(73, 202, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(145deg, #02070b 0%, #07131c 48%, #02070a 100%) !important;
+        linear-gradient(145deg, #040d18 0%, #091727 48%, #02070d 100%) !important;
     background-size: auto, 38px 38px, 38px 38px, auto !important;
 }
 
@@ -3590,7 +3602,7 @@ body.world-training .sp-intelligence-header {
         0 15px 34px rgba(0,0,0,0.4);
 }
 
-body.world-training .sp-intelligence-header::after,
+body.world-training .sp-intelligence-header:not(.sd-masthead)::after,
 body.world-training .sp-training-intelligence--leaderboard::before {
     content: "";
     position: absolute;
@@ -3609,12 +3621,27 @@ body.world-training .sp-training-intelligence--leaderboard > h1 {
     color: #f5fbff !important;
     -webkit-text-fill-color: initial !important;
     background: none !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: clamp(22px, 3vw, 34px) !important;
     line-height: 1.08 !important;
     letter-spacing: 0.018em !important;
     text-align: left !important;
     text-shadow: 0 2px 0 #000, 0 0 22px rgba(54, 213, 255, 0.3) !important;
+}
+
+body.world-training .sp-intelligence-header.sd-masthead {
+    margin: 8px auto 0;
+    width: min(calc(100% - 16px), 1080px);
+    padding: clamp(12px, 3vw, 26px) !important;
+    background: var(--sd-navy) !important;
+    border: 5px solid transparent !important;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;
+    box-shadow: none;
+}
+
+body.world-training .sp-intelligence-header.sd-masthead :is(h1, h2) {
+    font-family: var(--sd-type) !important;
+    text-shadow: none !important;
 }
 
 body.world-training .sp-intelligence-header p,
@@ -3705,7 +3732,7 @@ body.world-training .sp-training-intelligence--leaderboard a[style] {
     text-shadow: 0 1px 1px #000;
 }
 
-body.world-training .sp-training-intelligence button[aria-pressed="true"] {
+body.world-training .sp-training-intelligence button[aria-pressed="true"]:not(.sd-button) {
     color: #031018 !important;
     border-color: #c5f8ff !important;
     background: linear-gradient(180deg, #e9fcff 0%, #8feaff 45%, #25b8e4 52%, #86e8ff 100%) !important;
@@ -3715,7 +3742,7 @@ body.world-training .sp-training-intelligence button[aria-pressed="true"] {
 
 body.world-training .sp-training-intelligence :where(h2, h3) {
     color: #e8f9ff !important;
-    font-family: var(--sp-font-display, "Orbitron", sans-serif) !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     letter-spacing: 0.025em !important;
     text-shadow: 0 1px 0 #000, 0 0 16px rgba(59, 210, 255, 0.18);
 }
@@ -3853,7 +3880,7 @@ body.world-training .sp-training-command--coach.sp-coach-casino {
     --coach-chrome: #e3edf1;
     --coach-blue: #26b9ff;
     --coach-blue-rgb: 38, 185, 255;
-    --coach-gold: #d4ae62;
+    --coach-gold: #86daff;
     position: relative;
     isolation: isolate;
     width: 100%;
@@ -3975,7 +4002,7 @@ body.world-training .sp-training-command--coach .sp-coach-kicker {
     gap: 10px;
     margin-bottom: 17px;
     color: #a8c1cd;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -3995,7 +4022,7 @@ body.world-training .sp-training-command--coach .sp-coach-hero h1,
 body.world-training .sp-training-command--coach .sp-coach-console h1 {
     margin: 0;
     color: #eff5f7;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: clamp(39px, 4.4vw, 70px);
     font-weight: 430;
     letter-spacing: 0.012em;
@@ -4016,6 +4043,8 @@ body.world-training .sp-training-command--coach .sp-coach-hero-copy > p {
     line-height: 1.55;
     text-shadow: 0 2px 7px #000;
 }
+
+.sp-coach-study-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 body.world-training .sp-training-command--coach .sp-coach-hero-actions {
     display: flex;
@@ -4048,7 +4077,7 @@ body.world-training .sp-training-command--coach .sp-coach-primary {
         0 7px 0 #05131b,
         0 12px 22px rgba(0, 0, 0, 0.55),
         0 0 23px rgba(var(--coach-blue-rgb), 0.2);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif !important;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif) !important;
     font-size: 12px !important;
     font-weight: 750 !important;
     letter-spacing: 0.055em;
@@ -4089,7 +4118,7 @@ body.world-training .sp-training-command--coach .sp-coach-completion {
 
 body.world-training .sp-training-command--coach .sp-coach-completion strong {
     color: var(--coach-blue);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 26px;
     font-weight: 450;
     text-shadow: 0 0 14px rgba(var(--coach-blue-rgb), 0.6);
@@ -4153,7 +4182,7 @@ body.world-training .sp-training-command--coach .sp-coach-hero-plate {
 
 body.world-training .sp-training-command--coach .sp-coach-hero-plate strong {
     color: var(--coach-gold);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-weight: 550;
 }
 
@@ -4188,7 +4217,7 @@ body.world-training .sp-training-command--coach .sp-coach-section-header span {
 body.world-training .sp-training-command--coach .sp-coach-section-header h2 {
     margin: 0;
     color: #edf4f6;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: clamp(20px, 2.3vw, 29px);
     font-weight: 430;
     letter-spacing: 0.02em;
@@ -4342,7 +4371,7 @@ body.world-training .sp-training-command--coach .sp-coach-module-body {
 body.world-training .sp-training-command--coach .sp-coach-module-name {
     display: block;
     color: #edf4f6;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: clamp(18px, 1.65vw, 23px);
     font-weight: 430;
     letter-spacing: 0.02em;
@@ -4379,7 +4408,7 @@ body.world-training .sp-training-command--coach .sp-coach-module-data > span {
 
 body.world-training .sp-training-command--coach .sp-coach-module-data b {
     color: var(--coach-blue);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 13px;
     font-weight: 500;
 }
@@ -4442,7 +4471,7 @@ body.world-training .sp-training-command--coach .sp-coach-phase-readout span {
 
 body.world-training .sp-training-command--coach .sp-coach-lesson-title strong {
     color: #eaf2f5;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 15px;
     font-weight: 450;
     letter-spacing: 0.03em;
@@ -4457,7 +4486,7 @@ body.world-training .sp-training-command--coach .sp-coach-phase-readout {
 
 body.world-training .sp-training-command--coach .sp-coach-phase-readout strong {
     color: var(--coach-blue);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 12px;
     font-weight: 550;
     letter-spacing: 0.03em;
@@ -4568,7 +4597,7 @@ body.world-training .sp-training-command--coach .sp-coach-visual-label strong {
     display: block;
     margin-top: 4px;
     color: #d6e3e8;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 13px;
     font-weight: 430;
 }
@@ -4695,7 +4724,7 @@ body.world-training .sp-training-command--coach .sp-coach-option-key {
     color: var(--coach-blue);
     background: linear-gradient(180deg, #202c33, #05080a);
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 4px 10px #000;
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 12px;
 }
 
@@ -4775,7 +4804,7 @@ body.world-training .sp-training-command--coach .sp-coach-verdict-answer span {
 }
 
 body.world-training .sp-training-command--coach .sp-coach-verdict-status strong {
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 18px;
     font-weight: 500;
     letter-spacing: 0.08em;
@@ -4884,7 +4913,7 @@ body.world-training .sp-training-command--coach .sp-coach-score {
 
 body.world-training .sp-training-command--coach .sp-coach-score strong {
     color: var(--coach-blue);
-    font-family: var(--font-orbitron, 'Orbitron'), sans-serif;
+    font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif);
     font-size: 58px;
     font-weight: 430;
     line-height: 1;
@@ -5175,3 +5204,348 @@ body.world-training .sp-training-command--coach .sp-coach-score small {
         animation-iteration-count: 1 !important;
     }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   OWNER-APPROVED MTT LOBBY & ARENA WORKSPACE DESIGN CONSISTENCY
+   ═══════════════════════════════════════════════════════════════════════════
+   Matches Club Arena src/components/lobby/MttSurfaces.css & ArenaWorkspace.css
+   and PersonalAssistantHub.module.css:
+   - Canvas: #040d18 obsidian-navy
+   - Panel surface: radial-gradient(ellipse at 90% -40%, rgba(30,56,83,0.48), transparent 63%), linear-gradient(145deg, #091727, #030b14 74%)
+   - Ledger row surface: linear-gradient(108deg, #13253a, #060e18 72%)
+   - Metallic steel borders: 1px solid #688299 with #aec0d0 top-lit rim, 7px radius
+   - Primary CTA & active tab: linear-gradient(180deg, #087cfa 0%, #0044ac 55%, #002b68 100%) with 1px solid #56d8ff / #b3eaff top rim and 3px solid #83deff active underline
+   - Secondary controls: linear-gradient(180deg, #152639 0%, #06111e 65%) with 1px solid #688299 / #aec0d0
+   - Touch targets >= 44px, typography >= 12px, only 900/768/600 breakpoints
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+body.world-training {
+    --mtt-bg: #040d18;
+    --mtt-panel: radial-gradient(ellipse at 90% -40%, rgba(30, 56, 83, 0.48), transparent 63%), linear-gradient(145deg, #091727, #030b14 74%);
+    --mtt-row: linear-gradient(108deg, #13253a, #060e18 72%);
+    --mtt-border: #688299;
+    --mtt-border-hi: #aec0d0;
+    --mtt-text: #f1f5fc;
+    --mtt-muted: #b6c8d6;
+    --mtt-dim: #9aabba;
+    --mtt-accent: #83deff;
+    --mtt-cta-bg: linear-gradient(180deg, #087cfa 0%, #0044ac 55%, #002b68 100%);
+    --mtt-cta-border: #56d8ff;
+    --mtt-cta-border-hi: #b3eaff;
+    --mtt-sec-bg: linear-gradient(180deg, #152639 0%, #06111e 65%);
+    background: #040d18;
+    color: #f1f5fc;
+}
+
+body.world-training .sp-mtt-interior {
+    width: min(600px, calc(100% - 12px));
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+body.world-training .sp-mtt-frame,
+body.world-training .sp-setup-console,
+body.world-training .sp-arena-lobby__content,
+body.world-training .sp-arena-review__score,
+body.world-training .sp-arena-review__summary,
+body.world-training .sp-arena-review__classification,
+body.world-training [data-specialty-brain-panel='true'] {
+    border: 1px solid #688299 !important;
+    border-top-color: #aec0d0 !important;
+    border-radius: 7px !important;
+    background: radial-gradient(ellipse at 90% -40%, rgba(30, 56, 83, 0.48), transparent 63%), linear-gradient(145deg, #091727, #030b14 74%) !important;
+    box-shadow: none !important;
+    color: #f1f5fc;
+}
+
+body.world-training .sp-mtt-row,
+body.world-training .sp-level-card,
+body.world-training .sp-arena-lobby__panel {
+    border: 1px solid #688299 !important;
+    border-top-color: #aec0d0 !important;
+    border-radius: 7px !important;
+    background: linear-gradient(108deg, #13253a, #060e18 72%) !important;
+    box-shadow: none !important;
+}
+
+body.world-training .sp-mtt-cta-primary,
+body.world-training .sp-cta-primary,
+body.world-training .sp-arena-lobby__start,
+body.world-training .sp-level-play,
+body.world-training [data-launch-club-arena-cta='true'] {
+    min-height: 44px;
+    border: 1px solid #56d8ff !important;
+    border-top-color: #b3eaff !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, #087cfa 0%, #0044ac 55%, #002b68 100%) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+
+body.world-training .sp-mtt-cta-secondary,
+body.world-training .sp-cta-secondary,
+body.world-training .sp-arena-lobby__back,
+body.world-training .sp-level-back {
+    min-height: 44px;
+    border: 1px solid #688299 !important;
+    border-top-color: #aec0d0 !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, #152639 0%, #06111e 65%) !important;
+    color: #dce5ef !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+}
+
+body.world-training .sp-cat-chip[aria-pressed='true']:not(.sp-arena-subtab),
+body.world-training .sp-arena-lobby__option[data-selected='true'],
+body.world-training [role='radio'][aria-checked='true'],
+body.world-training [data-brain-variant-tab][data-active='true'] {
+    background: linear-gradient(180deg, #087cfa 0%, #0044ac 55%, #002b68 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid #56d8ff !important;
+    border-top-color: #b3eaff !important;
+    border-block-end: 3px solid #83deff !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+}
+
+body.world-training details.sp-mtt-disclosure {
+    border: 1px solid #688299;
+    border-top-color: #aec0d0;
+    border-radius: 7px;
+    background: linear-gradient(108deg, #13253a, #060e18 72%);
+    overflow: hidden;
+}
+
+body.world-training details.sp-mtt-disclosure > summary {
+    min-height: 44px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    color: #f0f6ff;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    list-style: none;
+}
+
+body.world-training details.sp-mtt-disclosure > summary::-webkit-details-marker {
+    content: '';
+}
+
+body.world-training details.sp-mtt-disclosure > summary::after {
+    content: '▾';
+    color: #83deff;
+    font-size: 14px;
+    transition: transform 0.16s ease;
+}
+
+body.world-training details.sp-mtt-disclosure[open] > summary {
+    border-bottom: 1px solid #53738b;
+    background: rgba(8, 124, 250, 0.12);
+}
+
+body.world-training details.sp-mtt-disclosure[open] > summary::after {
+    transform: rotate(180deg);
+}
+
+body.world-training .sp-mtt-disclosure__body {
+    padding: 12px 14px;
+}
+
+/* =========================================================================
+   GLOBAL #SMARTERDESIGN BRUSHED-CHROME HARDWARE LAYER (ALL TRAINING ROUTES)
+   =========================================================================
+   Applies the approved #SMARTERDESIGN brushed-chrome metallic rim, ink-navy
+   surface, cobalt primary/selected control state, and ice-blue focus ring
+   globally across every Training page, sub-page, button, card, form well,
+   and popup/dialog/modal, while preserving the locked UniversalHeader,
+   .sp-arena-lobby-shell module rules, 13x13 range matrices, and Phase 8
+   analysis instrument surfaces.
+   ========================================================================= */
+body.world-training {
+    --sd-training-chrome: linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%);
+    --sd-training-face: linear-gradient(180deg, #1d3242 0%, #0d1d2b 24%, #06111b 72%, #0e2232 100%);
+    --sd-training-blue: linear-gradient(180deg, #2ca9ff 0%, #0b74ee 32%, #0648b8 80%, #0c5dd6 100%);
+    --sd-training-panel: linear-gradient(165deg, #0c2031 0%, #06131f 48%, #020a12 100%);
+}
+
+/* The painted image-header "?" (.sd-header-help) is never a chrome control
+   slab: these rules would wrap it in a 2px chrome square that touches the
+   header frame. See docs/SMARTERDESIGN.md, "The image-header question mark".
+   Active/selected buttons ([aria-pressed='true'], [aria-selected='true'], etc.)
+   are excluded from the unselected dark face rule so Phase 8 analysis cyan
+   states and Rule 2 cobalt active states are never clobbered back to unselected. */
+/* 1. Every Training button, tab, and action link across all sub-pages & popups */
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):not(.universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
+    min-height: 44px;
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: var(--sd-training-face) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #f3f7fb !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 10px rgba(0, 0, 0, 0.42) !important;
+    text-shadow: 0 1px 2px #000 !important;
+    transition: box-shadow 140ms ease, filter 140ms ease;
+}
+
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):hover:not(:disabled, [aria-disabled='true'], .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(101, 211, 255, 0.65), 0 0 14px rgba(0, 138, 211, 0.25) !important;
+}
+
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):active:not(:disabled, [aria-disabled='true'], .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-coach-module-card, .sp-casino-game-card, [data-action]) {
+    filter: brightness(0.9);
+}
+
+/* 2. Primary, active, pressed, and selected controls in cobalt #SMARTERDESIGN chrome */
+body.world-training .sp-training-page-stage.sp-training-page-stage :where(.sd-primary, .sp-cta-primary, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-arena-lobby__start, .sp-level-play, .sp-coach-primary, [data-launch-club-arena-cta='true'], button[aria-pressed='true'], button[aria-selected='true'], [role='tab'][aria-selected='true'], [role='radio'][aria-checked='true'], a[aria-current='page'], [data-active='true'], [data-selected='true']):not(.sp-training-tool--analysis *, .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], [data-allow-small] *, [data-hand-cell], .matrix-cell, [data-action]) {
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: var(--sd-training-blue) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 0 14px rgba(6, 115, 199, 0.3) !important;
+}
+
+/* 2b. Club Arena 1:1 semantic poker action buttons (Fold=Red, Check/Call=Blue, Bet/Raise=Green, All-In=Cyan)
+   framed inside the #SMARTERDESIGN brushed-chrome metallic bezel */
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='fold']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='fold'] {
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: linear-gradient(180deg, #ff4b52 0%, #f00819 56%, #a5000b 100%) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(165, 0, 11, 0.34) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72) !important;
+}
+
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='check']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='call']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='check'],
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='call'] {
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: linear-gradient(180deg, #1aa2ff 0%, #0879ef 56%, #004aa8 100%) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(0, 74, 168, 0.34) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72) !important;
+}
+
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='raise']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='bet']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='raise'],
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='bet'] {
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: linear-gradient(180deg, #14df75 0%, #00ad4e 56%, #006d30 100%) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(0, 109, 48, 0.34) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72) !important;
+}
+
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action='allin']:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action='allin'] {
+    border: 2px solid transparent !important;
+    border-radius: 10px !important;
+    background: linear-gradient(180deg, #51c9ff 0%, #0873ff 52%, #0648e2 100%) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -3px 5px rgba(0, 0, 0, 0.32), 0 6px 14px rgba(6, 72, 226, 0.38) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72) !important;
+}
+
+body.world-training .sp-training-page-stage.sp-training-page-stage .sp-club-gto-actions [data-action]:hover:not(:disabled),
+body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-answer][data-action]:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+/* 3. Every Training sub-page panel, card, fieldset, and disclosure */
+body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead, .sp-card, .sp-card-sm, .sp-card-lg, .sp-mtt-frame, .sp-mtt-row, .sp-level-card, .sp-arena-lobby__content, .sp-arena-lobby__panel, .sp-arena-review__score, .sp-arena-review__summary, .sp-arena-review__classification, details.sp-mtt-disclosure, fieldset):not(.universal-header *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) {
+    border: 2px solid transparent !important;
+    border-radius: 14px !important;
+    background: var(--sd-training-panel) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 32px rgba(0, 0, 0, 0.52) !important;
+}
+
+/* 3a. That 2px chrome border is the image header's whole frame on Training, so
+   the painted "?" keeps its 3px clearance from it (docs/SMARTERDESIGN.md,
+   "The image-header question mark"): 2px border, all of it painted. */
+body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead):not(.universal-header *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) .sd-header-help {
+    --sd-help-border: 2px;
+    --sd-help-rim: 2px;
+}
+
+/* 3b. Clip the right-side header scene artwork to the 14px metallic chrome frame
+   (12px inner padding-box radius after the 2px chrome border) so the sharp scene
+   corners never paint over the curved upper-right or lower-right chrome rim. */
+body.world-training .sp-training-page-stage .sd-masthead {
+    overflow: hidden;
+    overflow: clip;
+}
+
+body.world-training .sp-training-page-stage .sd-masthead > img {
+    border-radius: 0 12px 12px 0;
+}
+
+/* 4. Every Training input, textarea, and select well */
+body.world-training .sp-training-page-stage :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):not(.universal-header *, .sp-arena-lobby-shell *) {
+    min-height: 44px;
+    border: 1px solid #91a5b2 !important;
+    border-radius: 9px !important;
+    background: linear-gradient(180deg, #020a10, #061822) !important;
+    color: #f4f8fc !important;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* 5. Every Training popup, modal, dialog, sheet, and drawer (including portals) */
+body.world-training :where(dialog, .sp-training-modal-surface, .sp-setup-console, .sp-trainer-config-modal):not(.universal-header *, .sp-arena-lobby-shell *) {
+    border: 2px solid transparent !important;
+    border-radius: 16px !important;
+    background: var(--sd-training-panel) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #f3f7fb !important;
+    box-shadow: 0 22px 84px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+body.world-training .sp-training-drawer-surface {
+    border: 2px solid transparent !important;
+    border-left: 0 !important;
+    border-radius: 0 18px 18px 0 !important;
+    background: var(--sd-training-panel) padding-box, var(--sd-training-chrome) border-box !important;
+    background-origin: border-box !important;
+    color: #f3f7fb !important;
+    box-shadow: 8px 0 36px rgba(0, 0, 0, 0.78), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
+}
+
+body.world-training dialog::backdrop {
+    background: rgba(1, 9, 19, 0.8);
+    backdrop-filter: blur(6px);
+}
+
+/* 6. Clickable artwork hover & focus affordance across all Training surfaces */
+body.world-training :where([data-setup-art-launch], [data-level-art-launch], .sp-coach-hero[data-coach-hero-launch]) {
+    cursor: pointer;
+}
+
+body.world-training :where([data-setup-art-launch], [data-level-art-launch]):hover {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(0, 154, 227, 0.35) !important;
+}
+
+body.world-training :where([data-setup-art-launch], [data-level-art-launch]):focus-visible {
+    outline: 3px solid #8de6ff !important;
+    outline-offset: 3px;
+}
+
+

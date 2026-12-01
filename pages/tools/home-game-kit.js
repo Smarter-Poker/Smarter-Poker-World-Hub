@@ -16,8 +16,14 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderHomeGameKitMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const STAKE_PRESETS = {
   'cash-25-50': {
@@ -131,6 +137,13 @@ export default function HomeGameKitPage({
       setGameFormat(STAKE_PRESETS[String(q.preset)].format);
     }
   }, [router.isReady, router.query]);
+
+  useSolvedSpotUrlSync({
+    format: gameFormat,
+    players,
+    set: chipSetSize,
+    preset: presetKey,
+  });
 
   const handleFormatChange = (newFormat) => {
     setGameFormat(newFormat);
@@ -251,10 +264,76 @@ export default function HomeGameKitPage({
         </h1>
 
         {!isEmbed && (
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-            <strong>Direct Answer:</strong> For An 8-To-10 Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.
-          </p>
+          <>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
+              <strong>Direct Answer:</strong> For An 8-To-10 Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.
+            </p>
+            <CalculatorShareAndPresets
+              toolTitle="Home Game Chip Set And Setup Calculator"
+              toolPath={canonicalPath}
+              summaryText={`${kitMetrics.activePreset.label} (${kitMetrics.safePlayers} Players, ${kitMetrics.safeSetSize} Chip Set): ${kitMetrics.chipsPerPlayer} Chips/Player (${kitMetrics.totalStartingChipsIssued} Issued, ${kitMetrics.remainingBankReserveChips} Reserve)`}
+              presets={[
+                { id: 'p_cash_25_50', label: '$0.25/$0.50 Micro Cash (8 Players / 500 Set)', format: 'cash', players: 8, set: 500, preset: 'cash-25-50' },
+                { id: 'p_cash_1_2', label: '$1/$2 Standard Cash (9 Players / 500 Set)', format: 'cash', players: 9, set: 500, preset: 'cash-1-2' },
+                { id: 'p_t10k', label: 'T10,000 Single-Table MTT (9 Players / 500 Set)', format: 'tournament', players: 9, set: 500, preset: 't10000' },
+                { id: 'p_t25k', label: 'T25,000 Deepstack MTT (10 Players / 1000 Set)', format: 'tournament', players: 10, set: 1000, preset: 't25000' },
+              ]}
+              onSelectPreset={(p) => {
+                setGameFormat(p.format);
+                setPlayers(p.players);
+                setChipSetSize(p.set);
+                setPresetKey(p.preset);
+              }}
+            />
+          </>
         )}
+
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+            @media print {
+              nav, footer, button, [aria-label="Cite Or Link To This Research"], [aria-label="Verify Or Analyze With AI Assistants"] {
+                display: none !important;
+              }
+              body, main, div, article, section, header, table, th, td {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
+              }
+            }
+          `,
+          }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '10px 14px',
+            background: '#081217',
+            border: '1px solid #1e293b',
+            borderRadius: '2px',
+            marginBottom: '24px',
+            maxWidth: '460px',
+          }}
+        >
+          <img
+            src="/api/seo/qr?path=%2Ftools%2Fhome-game-kit"
+            alt="Scannable QR Code For Home Game Chip Set And Setup Calculator"
+            width="64"
+            height="64"
+            style={{ display: 'block', borderRadius: '2px', background: '#ffffff' }}
+          />
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#25c8ff' }}>
+              SCAN FOR HOME GAME CHIP KIT &amp; FLOOR RULES
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#cbd5e1' }}>
+              {canonicalUrl}
+            </div>
+          </div>
+        </div>
 
         {/* Interactive Chip Set Builder */}
         <section
@@ -354,7 +433,7 @@ export default function HomeGameKitPage({
                     borderRadius: '2px',
                     border: '1px solid #334155',
                     background: '#020608',
-                    color: '#f2b84b',
+                    color: '#38bdf8',
                     fontSize: 15,
                     fontWeight: 700,
                   }}
@@ -413,11 +492,11 @@ export default function HomeGameKitPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f2b84b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Starting Chips On Table ({kitMetrics.safePlayers} Seats)
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f2b84b', marginTop: 4 }}>
+              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {kitMetrics.totalStartingChipsIssued} Chips Issued
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
@@ -461,7 +540,7 @@ export default function HomeGameKitPage({
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 800 }}>{row.tubeQty}x Chips</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.playerSubValue}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.issuedTotal} Chips</td>
-                    <td style={{ padding: '10px 14px', color: '#f2b84b', fontWeight: 700 }}>{row.recommendedSetCount} Chips</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.recommendedSetCount} Chips</td>
                     <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.colorUp}</td>
                   </tr>
                 ))}
@@ -469,6 +548,26 @@ export default function HomeGameKitPage({
             </table>
           </div>
         </section>
+
+        {!isEmbed && (
+          <div style={{ marginBottom: 32 }}>
+            <SmarterCalculatorSaveBar
+              toolSlug="home-game-kit"
+              toolName="Home Game Chip Set & Setup Calculator"
+              eyebrow="Free Chip Kit Cloud Sync"
+              title="Save This Home Game Chip Breakdown Free"
+              description="Keep Starting Stack Denominations, Bank Reserves & Rebuy Chip Counts Synced In Your Free Account."
+              ctaLabel="Save Chip Kit Free"
+              summaryText={`${kitMetrics.activePreset.label} (${kitMetrics.safePlayers} Players, ${kitMetrics.safeSetSize} Chip Set): ${kitMetrics.chipsPerPlayer} Chips/Player (${kitMetrics.totalStartingChipsIssued} Issued, ${kitMetrics.remainingBankReserveChips} Reserve)`}
+              redirectPath={canonicalPath}
+            />
+            <SmarterAccountUnlockGate
+              variant="calculator-pro"
+              context="tools-home-game-kit"
+              redirectPath={canonicalPath}
+            />
+          </div>
+        )}
 
         {/* Print-Ready Home Game House Rules & Official Hand Rankings Card */}
         <section style={{ marginBottom: 36 }}>
@@ -490,7 +589,7 @@ export default function HomeGameKitPage({
             </div>
 
             <div style={{ background: '#101a20', border: '1px solid #1e293b', borderRadius: '2px', padding: 20 }}>
-              <h3 style={{ fontSize: 17, fontWeight: 700, color: '#f2b84b', margin: '0 0 12px 0' }}>
+              <h3 style={{ fontSize: 17, fontWeight: 700, color: '#38bdf8', margin: '0 0 12px 0' }}>
                 Official 10-Tier Poker Hand Rankings (High To Low)
               </h3>
               <div style={{ overflowX: 'auto' }}>
@@ -526,7 +625,7 @@ export default function HomeGameKitPage({
             <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Tournament Blind Structure Generator
             </Link>
-            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#f2b84b', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Prize Pool &amp; Payout Calculator
             </Link>
             <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
@@ -536,13 +635,24 @@ export default function HomeGameKitPage({
               Full Poker Hand Rankings Cheat Sheet
             </Link>
             <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-              All 24 Poker Calculators
+              Explore All 52 Free Poker Calculators
             </Link>
           </div>
         </section>
 
         {!isEmbed && (
           <>
+            <SmarterConversionCta
+              compact
+              eyebrow="Free Smarter.Poker Account"
+              title="Save Your Home Game Chip Setups & Host Faster Free"
+              description="Bookmark Chip Denominations And Rebuy Reserves, Manage Home Games, And Unlock 107 Free GTO Games."
+              primaryLabel="Create Free Account"
+              primaryHref="/auth/signup?redirect=/tools/home-game-kit&src=home-game-kit"
+              secondaryLabel="Sign In"
+              secondaryHref="/auth/login?redirect=/tools/home-game-kit"
+            />
+
             <FaqSection faqs={HOME_GAME_KIT_FAQS} />
 
             <CitationBacklinkBox
@@ -586,5 +696,6 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }

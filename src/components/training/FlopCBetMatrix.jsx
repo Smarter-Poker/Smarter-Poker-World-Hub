@@ -49,7 +49,7 @@ function FlopCBetMatrix() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#06b6d4' }}>Flop C-Bet Matrix</h3>
 
         {/* Position Selector */}
@@ -71,7 +71,7 @@ function FlopCBetMatrix() {
         {/* Board Selector */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
           {BOARD_TYPES.map((b, i) => {
-            const catColor = b.category === 'dry' ? '#3b82f6' : b.category === 'wet' ? '#ef4444' : '#f59e0b';
+            const catColor = b.category === 'dry' ? '#3b82f6' : b.category === 'wet' ? '#ef4444' : '#38bdf8';
             return (
               <button key={b.name} onClick={() => setSelectedBoard(i)} style={{
                 padding: '4px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
@@ -91,7 +91,7 @@ function FlopCBetMatrix() {
         {/* Strategy */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
-            <div style={{ fontSize: 28, fontWeight: 900, color: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#f59e0b' : '#ef4444' }}>{strat.freq}%</div>
+            <div style={{ fontSize: 28, fontWeight: 900, color: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#86daff' : '#ef4444' }}>{strat.freq}%</div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>C-Bet Frequency</div>
           </div>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
@@ -100,7 +100,7 @@ function FlopCBetMatrix() {
           </div>
           <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, marginBottom: 8, marginTop: 10 }}>
-              <div style={{ width: `${strat.freq}%`, height: '100%', background: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#f59e0b' : '#ef4444', borderRadius: 4 }} />
+              <div style={{ width: `${strat.freq}%`, height: '100%', background: strat.freq > 50 ? '#10b981' : strat.freq > 30 ? '#38bdf8' : '#ef4444', borderRadius: 4 }} />
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Frequency Bar</div>
           </div>
@@ -116,7 +116,7 @@ function FlopCBetMatrix() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
           {['dry', 'mid', 'wet'].map(cat => {
             const s = STRATEGIES[position][cat];
-            const color = cat === 'dry' ? '#3b82f6' : cat === 'wet' ? '#ef4444' : '#f59e0b';
+            const color = cat === 'dry' ? '#3b82f6' : cat === 'wet' ? '#ef4444' : '#86daff';
             return (
               <div key={cat} style={{ padding: 8, background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center', borderTop: `3px solid ${color}` }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color, marginBottom: 2 }}>{cat.toUpperCase()}</div>

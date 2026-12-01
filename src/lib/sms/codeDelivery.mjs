@@ -3,7 +3,7 @@
  * phone (2026-11-07). Every word starts with a capital (World Hub title-case
  * rule); the carrier's reason comes from the same labels the digest uses.
  */
-import { SMS_ERROR_LABELS } from '../dailyDigest/assemble.mjs';
+import { SMS_ERROR_LABELS } from './smsErrorLabels.mjs';
 
 const titleCase = (text) => String(text || '').replace(/\b([a-z])/g, (m) => m.toUpperCase());
 

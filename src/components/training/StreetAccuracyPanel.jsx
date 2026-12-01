@@ -9,17 +9,17 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 const STREET_CONFIG = {
-    PREFLOP: { label: 'Preflop', color: '#8b5cf6', icon: '◇', order: 0 },
+    PREFLOP: { label: 'Preflop', color: '#86daff', icon: '◇', order: 0 },
     FLOP:    { label: 'Flop',    color: '#3b82f6', icon: '▣',  order: 1 },
-    TURN:    { label: 'Turn',    color: '#f59e0b', icon: '◆',  order: 2 },
+    TURN:    { label: 'Turn',    color: '#86daff', icon: '◆',  order: 2 },
     RIVER:   { label: 'River',   color: '#ef4444', icon: '◉',  order: 3 },
 };
 
 const CLASSIFICATION_COLORS = {
     best: '#3b82f6',
     correct: '#22c55e',
-    inaccuracy: '#fbbf24',
-    wrong: '#f97316',
+    inaccuracy: '#86daff',
+    wrong: '#38bdf8',
     blunder: '#ef4444',
 };
 
@@ -116,7 +116,7 @@ export default function StreetAccuracyPanel({ streetAccuracy }) {
                             <div style={styles.statsCol}>
                                 <span style={{
                                     ...styles.accuracyValue,
-                                    color: street.accuracy >= 75 ? '#22c55e' : street.accuracy >= 50 ? '#fbbf24' : '#ef4444',
+                                    color: street.accuracy >= 75 ? '#22c55e' : street.accuracy >= 50 ? '#86daff' : '#ef4444',
                                 }}>
                                     {street.accuracy}%
                                 </span>
@@ -159,7 +159,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     title: {
@@ -191,7 +191,7 @@ const styles = {
         display: 'flex', flexDirection: 'column', gap: 1,
     },
     accuracyValue: { fontSize: 13, fontWeight: 'bold' },
-    evValue: { fontSize: 12, color: '#ef4444', fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" },
+    evValue: { fontSize: 12, color: '#ef4444', fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" },
     countCol: {
         width: 32, textAlign: 'right',
         display: 'flex', flexDirection: 'column',

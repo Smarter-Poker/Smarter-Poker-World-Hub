@@ -31,7 +31,7 @@ export default function DoubleBarrelGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Double Barrel Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master The Turn Continuation Bet - When To Fire And When To Give Up.</p>
@@ -41,20 +41,20 @@ export default function DoubleBarrelGuide() {
         {SCENARIOS.map((s, i) => (
           <button key={i} onClick={() => { setSelectedIdx(i); setShowVerdict(false); }}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedIdx === i ? 'linear-gradient(135deg, #f59e0b, #ef4444)' : 'rgba(255,255,255,0.06)', color: selectedIdx === i ? '#000' : '#94a3b8' }}>
+              background: selectedIdx === i ? 'linear-gradient(135deg, #38bdf8, #ef4444)' : 'rgba(255,255,255,0.06)', color: selectedIdx === i ? '#000' : '#94a3b8' }}>
             {s.label}
           </button>
         ))}
       </div>
 
       {/* Board display */}
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 12 }}>
           {scenario.board.map((c, i) => (
             <motion.div key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i * 0.1 }}
-              style={{ width: 48, height: 64, background: i === 3 ? 'linear-gradient(135deg, #f59e0b, #b45309)' : 'linear-gradient(135deg, #1e293b, #334155)',
+              style={{ width: 48, height: 64, background: i === 3 ? 'linear-gradient(135deg, #38bdf8, #0c4ea9)' : 'linear-gradient(135deg, #1e293b, #334155)',
                 borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800,
-                border: i === 3 ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)',
+                border: i === 3 ? '2px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
                 color: c.includes('♥') || c.includes('♦') ? '#ef4444' : '#e2e8f0' }}>
               {c}
             </motion.div>
@@ -64,7 +64,7 @@ export default function DoubleBarrelGuide() {
           {!showVerdict ? (
             <button onClick={() => setShowVerdict(true)}
               style={{ padding: '8px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-                background: 'linear-gradient(135deg, #f59e0b, #ef4444)', color: '#000', fontSize: 14 }}>
+                background: 'linear-gradient(135deg, #38bdf8, #ef4444)', color: '#000', fontSize: 14 }}>
               Barrel Or Check?
             </button>
           ) : (
@@ -79,11 +79,11 @@ export default function DoubleBarrelGuide() {
       </div>
 
       {/* Key factors */}
-      <h4 style={{ fontSize: 14, fontWeight: 700, color: '#f59e0b', marginBottom: 8 }}>Key Decision Factors</h4>
+      <h4 style={{ fontSize: 14, fontWeight: 700, color: '#86daff', marginBottom: 8 }}>Key Decision Factors</h4>
       <div style={{ display: 'grid', gap: 6 }}>
         {FACTORS.map((f, i) => (
-          <div key={i} style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: '8px 12px', borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#f59e0b' }}>{f.name}</div>
+          <div key={i} style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: '8px 12px', borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#86daff' }}>{f.name}</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{f.desc}</div>
           </div>
         ))}

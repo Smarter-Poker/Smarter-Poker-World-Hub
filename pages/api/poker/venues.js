@@ -1,5 +1,5 @@
 /**
- * Poker Venues API - Serves ALL verified poker venues (uncapped)
+ * Poker Venues API - Serves ALL listed poker venues (uncapped)
  * Supports filtering, GPS-based search, and daily tournament schedule lookups
  *
  * Query params:
@@ -26,10 +26,12 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { jitterCoord, publicDistanceToGroup } from '../../../src/lib/home-games/geoPrivacy';
 import { homeGameUrl } from '../../../src/lib/home-games/urls';
 import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../../../src/lib/home-games/publicVenueProjection.mjs';
+import { redactPublicVenue, redactPublicVenues } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { isVenueWithinPokerMapBounds, parsePokerMapBounds } from '../../../src/lib/poker-near-me/mapBounds';
 import { applyVenueIntegrity } from '../../../src/lib/poker-near-me/venueIntegrityServer';
 import { fetchVenueDirectoryResilient } from '../../../src/lib/poker-near-me/venueDirectoryServer';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, isRecurringScheduleRow, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -739,7 +741,7 @@ export default async function handler(req, res) {
                   res.setHeader('X-PNM-Snapshot-Generated-At', directory.snapshot.generated_at);
               }
               if (directory.degraded) res.setHeader('Cache-Control', 'no-store');
-              return res.status(200).json({ success: true, ...directory, home_groups: [], total_home_groups: 0 });
+              return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
               if (directoryError?.statusCode === 400) {
                   return res.status(400).json({ success: false, error: directoryError.message });
@@ -1101,7 +1103,7 @@ export default async function handler(req, res) {
                   }
               }
           } else {
-              // --- Venue listing: Supabase-first (live 500+ venue dataset) ---
+              // --- Venue listing: Supabase-first (the live listed-room dataset) ---
               let usedSupabase = false;
               if (req.query.listing_source !== 'snapshot') {
               try {
@@ -1901,7 +1903,7 @@ export default async function handler(req, res) {
                   if (venue.game_schedule === undefined) venue.game_schedule = null;
                   return res.status(200).json({
                       success: true,
-                      data: venue,
+                      data: redactPublicVenue(venue),
                       total: 1,
                       hasGpsData: hasGps,
                       data_integrity: integritySummary,
@@ -1910,6 +1912,7 @@ export default async function handler(req, res) {
 
               // === LIVE DB FIRST: Query Supabase venue_daily_tournaments ===
               let usedLiveData = false;
+              let freshnessRows = [];
               try {
                   const { rows: liveTourn, error: ltErr, truncated } = await readVenueTournamentRows(getSupabase(), numericVenueId);
                   venue.schedule_read_error = Boolean(ltErr || truncated);
@@ -1926,6 +1929,7 @@ export default async function handler(req, res) {
                       venue.last_scraped = safeTourn[0].last_scraped || null;
                       usedLiveData = true;
                   }
+                  if (!ltErr) freshnessRows = safeTourn;
               } catch (dbErr) {
                   venue.schedule_read_error = true;
                   console.warn('[venues] Live tournament DB query failed, using static fallback:', dbErr.message);
@@ -1940,6 +1944,10 @@ export default async function handler(req, res) {
                   venue.daily_tournaments_source = null;
                   venue.schedule_unavailable = true;
               }
+              // Same derivation as the venue page's getServerSideProps: the
+              // badge and empty state read this, not the legacy last_scraped
+              // column the collector no longer writes.
+              venue.schedule_freshness = describeVenueScheduleFreshness(venue, freshnessRows);
 
               // === VENUE NEWS from Supabase ===
               try {
@@ -1982,7 +1990,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({
                   success: true,
-                  data: venue,
+                  data: redactPublicVenue(venue),
                   total: 1,
                   hasGpsData: hasGps,
               });
@@ -2336,7 +2344,7 @@ export default async function handler(req, res) {
 
           return res.status(200).json({
               success: true,
-              data: limited,
+              data: redactPublicVenues(limited),
               home_groups: homeGroupsOut,
               total,
               total_home_groups: homeGroupsOut.length,
@@ -2378,7 +2386,7 @@ export default async function handler(req, res) {
           return res.status(200).json({
               success: true,
               degraded: true,
-              data: fallbackVenues,
+              data: redactPublicVenues(fallbackVenues),
               home_groups: [],
               total: fallbackVenues.length,
               total_home_groups: 0,

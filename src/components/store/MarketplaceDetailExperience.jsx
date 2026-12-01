@@ -6,6 +6,7 @@ import Link from 'next/link';
 import UniversalHeader from '../ui/UniversalHeader';
 import PageTransition from '../transitions/PageTransition';
 import MarketplaceCommerceNav from './MarketplaceCommerceNav';
+import StoreImageHeader from '../diamond-store/StoreImageHeader';
 import styles from './MarketplaceDetailExperience.module.css';
 import { marketplaceCopy, marketplaceStructuredData } from '../../lib/store/marketplaceCopy';
 
@@ -73,6 +74,8 @@ export default function MarketplaceDetailExperience({
   commerceActive = 'store',
   openGraphType = 'website',
   presentation = 'record',
+  masthead = null,
+  header = null,
   children,
 }) {
   const safeImage = resolveMarketplaceImage(image);
@@ -181,7 +184,7 @@ export default function MarketplaceDetailExperience({
       <UniversalHeader pageDepth={2} />
       <PageTransition disableInitialAnimation>
         <main
-          className={styles.page}
+          className={`smarterdesign ${styles.page}`}
           data-marketplace-route={canonical}
           data-title-case-strategy="normalized"
         >
@@ -201,6 +204,15 @@ export default function MarketplaceDetailExperience({
             ))}
           </nav>
 
+          {/* The store image header sits below the breadcrumbs (route links never
+              live inside it). A VIP masthead replaces both header and panel. */}
+          {!masthead && header && (
+            <StoreImageHeader heading="p" className={styles.imageHeader} {...header} />
+          )}
+
+          {/* A product family with its own #SMARTERDESIGN masthead (VIP) supplies
+              it whole; the generic command panel is then not drawn under it. */}
+          {masthead || (
           <article
             className={`${styles.hero} ${presentationClass}`}
             data-presentation={safePresentation}
@@ -353,6 +365,7 @@ export default function MarketplaceDetailExperience({
               {copySecurity && <p className={styles.securityCopy}>{copySecurity}</p>}
             </div>
           </article>
+          )}
 
           <section className={styles.detailDeck}>{children}</section>
         </main>

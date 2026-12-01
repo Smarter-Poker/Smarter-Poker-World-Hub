@@ -1,6 +1,9 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText } from './render.mjs';
+import { buildHtml, buildSubject, buildText, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
+import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
+
+export { SMS_ERROR_LABELS };
 
 /**
  * A database statement that was cancelled for running past its limit. The
@@ -65,6 +68,42 @@ export async function loadFreeBuyFunding(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+/**
+ * BBJ rake and the horse fleet's cash result in chips (fn_sp_digest_house_figures,
+ * Dan 2026-11-11). BBJ rake for the Central day, the trailing seven Central days
+ * and the Central month to date; the horses' cash result split into the rake and
+ * BBJ they paid the house and what they won or lost against the other players.
+ * A failure never stops the digest; the rows then say what could not be read.
+ */
+export async function loadHouseFigures(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_house_figures', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
+ * Promo Chips (fn_sp_digest_promo_chips, Dan 2026-11-14): every promo-funded
+ * chip credit to a player wallet that Chicago day. Agent sends are broken down
+ * agent to player with the amount; automated systems (welcome-back, weekly
+ * distribution, Diamond games, leaderboards) by system and recipient. Read
+ * from chip_ledger, so the totals are every promo chip that landed. A failure
+ * never stops the digest; the Daily Update then says it could not be read.
+ */
+export async function loadPromoChips(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_promo_chips', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export async function loadDailyResults(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_daily_results', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
 /** One Needs Your Attention line naming every event funded over or under. */
 export function fundingOffTitle(f) {
     const off = Array.isArray(f.off) ? f.off : [];
@@ -92,15 +131,6 @@ export async function loadSignups(sb, day, retry = {}) {
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
  * Twilio error code so a blocked number or a bad list shows at a glance.
  */
-export const SMS_ERROR_LABELS = {
-    30003: 'phone unreachable',
-    30005: 'number unknown or blocked by the carrier',
-    30006: 'landline or unreachable carrier',
-    30007: 'filtered by the carrier as spam',
-    30008: 'unknown carrier error',
-    21610: 'player texted STOP',
-};
-
 export async function loadUndeliveredTexts(sb, day) {
     try {
         const from = `${day}T00:00:00.000Z`;
@@ -238,6 +268,132 @@ export async function loadWeeklySummary(sb, day) {
     }
 }
 
+/**
+ * Tour schedule sources (2026-11-20). Since World Hub #2900 one failing tour
+ * site no longer fails the collector run (scripts/tour_stealth_scraper.py);
+ * the failure is recorded only on its public.tour_source_registry row:
+ * scrape_status 'error', last_successful_scrape left at the last good run.
+ * This is the reader for that record, so a site broken for weeks is a Needs
+ * Your Attention item instead of a silent row.
+ *
+ * Selection rule (pinned by __tests__/daily-digest-tour-sources.test.mjs):
+ *   - only active rows (is_active true);
+ *   - manual sources are skipped exactly as load_tours skips them
+ *     (scrape_method 'manual', case and spaces ignored); they are never scraped;
+ *   - a row is stale when last_successful_scrape is null or more than
+ *     TOUR_STALE_DAYS old;
+ *   - a 'pending' row (between seasons, dates not yet published) is not a
+ *     failure: the collector reached and verified the page but deliberately
+ *     does not stamp success. It is listed only if the collector itself has
+ *     not checked it in TOUR_STALE_DAYS (last_checked_at null or older),
+ *     because then "pending" is an old answer, not a current one.
+ */
+export const TOUR_STALE_DAYS = 7;
+const DAY_MS = 86400000;
+
+function daysSince(iso, nowMs) {
+    if (!iso) return null;
+    const t = Date.parse(iso);
+    if (Number.isNaN(t)) return null;
+    return Math.max(0, Math.floor((nowMs - t) / DAY_MS));
+}
+
+export function isManualTourSource(row) {
+    return String(row?.scrape_method || '').trim().toLowerCase() === 'manual';
+}
+
+export function selectStaleTourSources(rows, nowMs = Date.now(), staleDays = TOUR_STALE_DAYS) {
+    const out = [];
+    for (const r of rows || []) {
+        if (!r || r.is_active !== true || isManualTourSource(r)) continue;
+        const status = String(r.scrape_status || '').trim().toLowerCase() || 'unknown';
+        const sinceSuccess = daysSince(r.last_successful_scrape, nowMs);
+        const sinceCheck = daysSince(r.last_checked_at, nowMs);
+        let reason = null;
+        if (status === 'pending') {
+            if (sinceCheck === null || sinceCheck > staleDays) reason = 'not_checked';
+        } else if (sinceSuccess === null || sinceSuccess > staleDays) {
+            reason = 'stale_success';
+        }
+        if (!reason) continue;
+        out.push({
+            tour_code: String(r.tour_code || '').trim().toUpperCase(),
+            tour_name: r.tour_name || r.tour_code || '',
+            scrape_status: status,
+            days_since_success: sinceSuccess,
+            days_since_check: sinceCheck,
+            reason,
+        });
+    }
+    // Longest broken first; never-succeeded (null) leads.
+    return out.sort((a, b) => (b.days_since_success ?? Infinity) - (a.days_since_success ?? Infinity)
+        || a.tour_code.localeCompare(b.tour_code));
+}
+
+export async function loadTourSourceHealth(sb, nowMs = Date.now()) {
+    try {
+        const { data, error } = await sb.from('tour_source_registry')
+            .select('tour_code, tour_name, scrape_method, scrape_status, is_active, last_successful_scrape, last_checked_at')
+            .eq('is_active', true)
+            .limit(1000);
+        if (error) return { error: error.message };
+        if (!Array.isArray(data)) return { error: 'Registry returned no rows array' };
+        const scraped = data.filter((r) => r?.is_active === true && !isManualTourSource(r));
+        return {
+            stale_days: TOUR_STALE_DAYS,
+            active: scraped.length,
+            manual: data.length - scraped.length,
+            stale: selectStaleTourSources(data, nowMs),
+        };
+    } catch (err) {
+        return { error: String(err?.message || err) };
+    }
+}
+
+function tourDaysText(s) {
+    if (s.reason === 'not_checked') return s.days_since_check === null ? 'never checked' : `not checked in ${s.days_since_check} days`;
+    return s.days_since_success === null ? 'never succeeded' : `${s.days_since_success} days`;
+}
+
+/** One Needs Your Attention line naming every stale tour source. */
+export function tourSourcesStaleTitle(h) {
+    const stale = Array.isArray(h?.stale) ? h.stale : [];
+    const n = stale.length;
+    const names = stale.slice(0, 6).map((s) => `${s.tour_code} ${tourDaysText(s)}, ${s.scrape_status}`);
+    return `${n} tour schedule source${n === 1 ? ' has' : 's have'} not scraped successfully in over ${h.stale_days || TOUR_STALE_DAYS} days (${names.join('; ')}${n > 6 ? '; more in the card' : ''})`;
+}
+
+/** Append a Needs Your Attention item and keep attention_status counts synchronized. */
+export function pushAttention(digest, item) {
+    if (!digest || !item) return;
+    digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
+    digest.attention.push(item);
+    if (!digest.attention_status || typeof digest.attention_status !== 'object') {
+        digest.attention_status = { fixed: 0, in_progress: 0, not_picked_up: 0, tracked: 0 };
+    }
+    const bucket = ['fixed', 'in_progress', 'not_picked_up', 'tracked'].includes(item.status)
+        ? item.status
+        : 'not_picked_up';
+    digest.attention_status[bucket] = Number(digest.attention_status[bucket] || 0) + 1;
+}
+
+/** Adds the tour source item to Needs Your Attention, counted like the others. */
+export function addTourSourceAttention(digest, health) {
+    if (!digest) return;
+    digest.tour_sources = health;
+    let item = null;
+    if (!health || health.error) {
+        item = { rule: 'tour_sources_unreadable', severity: 'warning', status: 'not_picked_up',
+            title: 'Tour schedule source health could not be read (tour_source_registry)',
+            detail: { error: health?.error || 'Report unavailable' }, dispatch: false };
+    } else if (health.stale.length) {
+        item = { rule: 'tour_sources_stale', severity: 'warning', status: 'not_picked_up',
+            title: tourSourcesStaleTitle(health), detail: { stale: health.stale }, dispatch: false };
+    }
+    if (!item) return;
+    pushAttention(digest, item);
+}
+
 /** Time the report loads may keep retrying, out of the route's 300 s. */
 const REPORT_BUDGET_MS = 150000;
 
@@ -255,16 +411,33 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const spinsSpend = await loadSpinsSpend(sb, day, withBudget);
     const signups = await loadSignups(sb, day, withBudget);
     const freeBuyFunding = await loadFreeBuyFunding(sb, day, withBudget);
+    const houseFigures = await loadHouseFigures(sb, day, withBudget);
+    const dailyResults = await loadDailyResults(sb, day, withBudget);
+    const promoChips = await loadPromoChips(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
+    if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
     if (digest) digest.signups = signups;
     if (digest) digest.free_buy_funding = freeBuyFunding;
+    if (digest) digest.house_figures = houseFigures;
+    if (digest) digest.daily_results = dailyResults;
+    // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
+    // here means a guard was bypassed; it leads the email, not the card.
+    if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {
+        pushAttention(digest, { rule: 'promo_rule_violation', severity: 'critical', status: 'not_picked_up',
+            title: promoViolationTitle(promoChips), detail: promoChips.violations, dispatch: false });
+    }
+    if (digest && (dailyResults?.error || dailyResults?.reconciliation?.status !== 'balanced')) {
+        pushAttention(digest, { rule: 'daily_chip_reconciliation', severity: 'critical', status: 'not_picked_up',
+            title: !dailyResults?.error && dailyResults?.reconciliation?.status === 'discrepancy'
+                ? 'Daily chip reconciliation has discrepancies; see Daily Update'
+                : 'Daily chip reconciliation could not be verified', dispatch: false });
+    }
     // The Free Buy funding watch already raised a Production Alert for each
     // event; this is the same fact in the morning email, so it is not sent again.
     if (digest && freeBuyFunding && !freeBuyFunding.error
         && (Number(freeBuyFunding.over) || 0) + (Number(freeBuyFunding.under) || 0) > 0) {
-        digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
-        digest.attention.push({
+        pushAttention(digest, {
             rule: 'free_buy_funding_off',
             severity: 'critical',
             status: 'tracked',
@@ -272,17 +445,13 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             detail: { over: freeBuyFunding.over, under: freeBuyFunding.under, off: freeBuyFunding.off },
             dispatch: false,
         });
-        if (digest.attention_status && typeof digest.attention_status === 'object') {
-            digest.attention_status.tracked = Number(digest.attention_status.tracked || 0) + 1;
-        }
     }
     // The Midway Union promo wallet funds the welcome-back chips. At or under
     // the owner's line (sp_digest_settings promo_wallet_low_chips) it is a
     // Needs Your Attention item, not a number buried in a card.
     const pw = signups && !signups.error && signups.promo_wallet;
     if (digest && pw && pw.low) {
-        digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
-        digest.attention.push({
+        pushAttention(digest, {
             rule: 'promo_wallet_low',
             severity: 'warning',
             status: 'not_picked_up',
@@ -290,11 +459,6 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             detail: pw,
             dispatch: false,
         });
-        // The header count and the "not yet picked up" line both read
-        // attention_status, so the added item is counted there too.
-        if (digest.attention_status && typeof digest.attention_status === 'object') {
-            digest.attention_status.not_picked_up = Number(digest.attention_status.not_picked_up || 0) + 1;
-        }
     }
     await loadAlertFixes(sb, digest);
     if (digest && !digest.week) {
@@ -303,8 +467,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const undelivered = await loadUndeliveredTexts(sb, day);
     if (digest) digest.undelivered_texts = undelivered;
     if (digest && undelivered && !undelivered.error && undelivered.total > 0) {
-        digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
-        digest.attention.push({
+        pushAttention(digest, {
             rule: 'texts_not_delivered',
             severity: 'warning',
             status: 'not_picked_up',
@@ -312,10 +475,8 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             detail: undelivered,
             dispatch: false,
         });
-        if (digest.attention_status && typeof digest.attention_status === 'object') {
-            digest.attention_status.not_picked_up = Number(digest.attention_status.not_picked_up || 0) + 1;
-        }
     }
+    if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
 }

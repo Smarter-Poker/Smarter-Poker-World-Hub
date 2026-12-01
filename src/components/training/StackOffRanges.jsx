@@ -11,7 +11,7 @@ const STACKOFF_SPOTS = [
     why: 'With 1-2x pot behind, you\'re committed with almost anything. Folding top pair is a mistake.',
     example: 'Pot $100, you have $150 behind (SPR 1.5). Top pair = always stack off.',
     avoid: 'Don\'t fold TPTK in low SPR spots. The math demands you get it in.' },
-  { spr: 'SPR 3-5 (Medium)', color: '#f59e0b', icon: '⌁',
+  { spr: 'SPR 3-5 (Medium)', color: '#86daff', icon: '⌁',
     stackOff: 'Overpairs+, top pair with strong kicker, combo draws.',
     why: 'Medium SPR means two pair and sets are premium. Top pair is still strong but be cautious.',
     example: 'Pot $100, you have $400 behind (SPR 4). TPTK = value bet/call. Second pair = pot control.',
@@ -26,7 +26,7 @@ const STACKOFF_SPOTS = [
     why: 'Very deep stacks mean implied odds are huge. Speculative hands gain value.',
     example: 'Pot $100, you have $1500 behind (SPR 15). TPTK is just a bluff-catcher at this depth.',
     avoid: 'Never play for stacks with one pair at SPR 13+. You\'ll only get called by sets and better.' },
-  { spr: 'SPR Calculation', color: '#8b5cf6', icon: '■',
+  { spr: 'SPR Calculation', color: '#86daff', icon: '■',
     stackOff: 'SPR = Effective Stack / Pot Size (after preflop action)',
     why: 'SPR tells you how "deep" you are relative to the pot. Lower SPR = more committed.',
     example: 'You raise to $10, villain calls. Pot is $23. Effective stacks are $190. SPR = $190/$23 = 8.3.',
@@ -56,9 +56,9 @@ export default function StackOffRanges() {
       </div>
 
       <motion.div key={sprIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: spr.color, marginBottom: 4 }}>{spr.spr}</div>
-        <div style={{ background: `${spr.color}10`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: `${spr.color}10`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Stack-Off Range</div>
           <div style={{ fontSize: 12, color: spr.color }}>{spr.stackOff}</div>
         </div>

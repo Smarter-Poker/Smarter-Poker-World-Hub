@@ -130,6 +130,11 @@ JOB_TIMEOUTS = {
     '/api/cron/scrape-sports-clips':   300,
     '/api/cron/scrape-poker-clips':    300,
     '/api/cron/revalidate-poker-clips': 120,
+    '/api/news/digest':                300,
+    '/api/news/digest?days=7':         300,
+    '/api/news/magazine-vault':        300,
+    '/api/news/magazine':              300,
+    '/api/news/magazine?action=monthly_publish': 300,
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -363,17 +368,37 @@ def _alert_bind(key, state):
     return state
 
 
-def _drain_alert_outbox(entry, limit=20):
+def _alert_jobname(key):
+    """Extract the stable job/check scope name from an alert persistence key."""
+    if not isinstance(key, str):
+        return None
+    trimmed = key.strip()
+    if not trimmed or trimmed == 'unknown':
+        return None
+    if trimmed.startswith('critical:'):
+        trimmed = trimmed[len('critical:'):].strip()
+    return trimmed[:120] or None
+
+
+def _drain_alert_outbox(entry, key=None, limit=20):
     delivered = 0
     pending = entry.setdefault('pending', [])
+    fallback_jobname = _alert_jobname(key)
     while pending and delivered < limit:
         event = pending[0]
-        if not _send_sms(event['body'], event_key=event['id'], recovery=event['recovery']):
+        if not _send_sms(
+            event['body'],
+            event_key=event['id'],
+            recovery=event['recovery'],
+            resolves=event.get('resolves'),
+            jobname=event.get('jobname') or fallback_jobname,
+        ):
             return False
         pending.pop(0)
         delivered += 1
         entry['last_digest'] = None if event['recovery'] else event['digest']
         entry['last_sent_at'] = time.time()
+        entry['alert_sent'] = not event['recovery']
         _alert_state_save()
     return True
 
@@ -382,10 +407,10 @@ def _drain_alert_outbox(entry, limit=20):
 def _drain_all_alert_outboxes():
     # Independent of a retired/daily producer: retry on the five-minute health tick.
     deadline = time.monotonic() + 10
-    for entry in list(_alert_persist.values()):
+    for key, entry in list(_alert_persist.items()):
         if time.monotonic() >= deadline:
             break
-        if not _drain_alert_outbox(entry, limit=1):
+        if not _drain_alert_outbox(entry, key=key, limit=1):
             break  # common transport is unavailable; preserve every remaining event
 
 
@@ -396,18 +421,34 @@ def _alert_flush(state):
         return
     entry = _alert_persist.setdefault(key, {})
     entry['consec_fail'] = state.get('consec_fail', 0)
-    entry['alert_sent'] = bool(state.get('alert_sent'))
+    entry['alert_sent'] = (
+        bool(state.get('alert_sent'))
+        if entry['consec_fail'] == 0
+        else bool(state.get('alert_sent') or entry.get('alert_sent'))
+    )
     for numeric in ('pages_sent', 'last_page_at', 'failing_since'):
         if numeric in state:
             entry[numeric] = state[numeric]
     pending = entry.setdefault('pending', [])
-    # A condition can recover before its first delivery succeeds. Keep both
-    # transitions, including when the caller has cleared alert_sent already.
-    if state.get('consec_fail', 0) == 0 and pending and not pending[-1]['recovery']:
-        pending.append({'id': str(uuid.uuid4()), 'body': '[RESOLVED] ' + key,
-                        'recovery': True, 'digest': None})
+    jobname = _alert_jobname(key)
+    # A condition can recover before its first delivery succeeds, or after the
+    # five-minute outbox drain delivers firing while the caller's in-memory
+    # alert_sent is still False. Keep the correlated recovery transition and
+    # clear active_episode_id in both cases.
+    has_pending_firing = bool(pending and not pending[-1]['recovery'])
+    if state.get('consec_fail', 0) == 0 and (
+        has_pending_firing or bool(entry.get('active_episode_id'))
+    ):
+        resolves = entry.pop('active_episode_id', None) or (
+            pending[-1].get('id') if has_pending_firing else None
+        )
+        event_id = f'{resolves}:resolved' if resolves else str(uuid.uuid4())
+        pending.append({'id': event_id, 'body': '[RESOLVED] ' + key,
+                        'recovery': True, 'digest': None,
+                        'resolves': resolves, 'jobname': jobname})
+        entry['last_digest'] = None
     _alert_state_save()
-    _drain_alert_outbox(entry)
+    _drain_alert_outbox(entry, key=key)
 
 
 @_with_alert_lock
@@ -415,10 +456,14 @@ def _alert(state, body, recovery=False):
     """Persist each transition before delivery; retry the same event receipt.
 
     A fresh failure following a recovery gets a new identity even when its
-    text is identical. Undelivered firing and recovery events survive restart.
+    text is identical. Firing re-pages within one episode reuse the episode's
+    eventKey, and recovery emits `<episode_id>:resolved` with `payload.resolves`
+    equal to the firing `episode_id` so the reliability controller correlates
+    and auto-resolves the exact episode. Undelivered events survive restart.
     """
     key = state.get('_key', 'unknown')
     entry = _alert_persist.setdefault(key, {})
+    jobname = _alert_jobname(key)
     digest = hashlib.sha256(body.encode('utf-8')).hexdigest()[:16]
     now = time.time()
     pending = entry.setdefault('pending', [])
@@ -429,13 +474,26 @@ def _alert(state, body, recovery=False):
     last = pending[-1] if pending else None
     event = last if last and last['digest'] == digest and last['recovery'] == recovery else None
     if event is None:
-        event = {'id': str(uuid.uuid4()), 'body': body, 'digest': digest, 'recovery': recovery}
+        if recovery:
+            resolves = entry.pop('active_episode_id', None)
+            if not resolves and last and not last.get('recovery'):
+                resolves = last.get('id')
+            event_id = f'{resolves}:resolved' if resolves else str(uuid.uuid4())
+            event = {'id': event_id, 'body': body, 'digest': digest, 'recovery': True,
+                     'resolves': resolves, 'jobname': jobname}
+        else:
+            episode_id = entry.get('active_episode_id')
+            if not isinstance(episode_id, str) or not episode_id:
+                episode_id = str(uuid.uuid4())
+                entry['active_episode_id'] = episode_id
+            event = {'id': episode_id, 'body': body, 'digest': digest, 'recovery': False,
+                     'jobname': jobname}
         pending.append(event)
     # Clear the cooldown on recovery whether transport is online or offline.
     if recovery:
         entry['last_digest'] = None
     _alert_state_save()
-    _drain_alert_outbox(entry)
+    _drain_alert_outbox(entry, key=key)
     sent = event not in pending
     if sent:
         entry['last_digest'] = None if recovery else digest
@@ -544,6 +602,10 @@ ALL_CRONS = [
     # Personal Assistant lifecycle retention. The normal assistant route is
     # outside pages/api/cron because that directory has a strict CI file cap.
     ('/api/assistant/retention-maintenance', dict(hour=3, minute=17)),
+    # Personal Assistant consolidated maintenance (stalled audit recovery,
+    # due spaced-repetition nudges with 72h throttle, and weekly coaching digest
+    # with 7-day throttle).
+    ('/api/assistant/maintenance-jobs',      dict(minute='*/15')),
     ('/api/cron/venue-review-prompts',      dict(hour='*/6', minute=0)),
     # RETIRED 2026-10-15: /api/cron/tour-schedule-scraper (workers /cron/tour-schedule-scraper).
     # Its configuration tables tour_schedule_sources and tour_schedule_registry
@@ -778,12 +840,13 @@ ALL_CRONS = [
     # measured no-op, exactly like Phase 6. Not a CRITICAL_JOB for 7.1.
     ('/api/cron/phase7-content',                  dict(minute=40)),          # hourly; due reveals, then capped publishing
     # Fleet Content Programme Phase 9 (the hand replay renderer). Hourly at
-    # :25: the workers route picks ONE winning hand from the fleet's own
+    # :35 (offset from horse-video-reels at :25 so both never fire in the same
+    # minute): the workers route picks ONE winning hand from the fleet's own
     # review table and enqueues one hand_clip_jobs row; the Vercel cron
     # /api/cron/render-hand-clips renders it within the next few minutes.
     # The hand_clip mode row ships disabled, so until the owner approves it
     # the rendered clip stays ready and unpublished. Not a CRITICAL_JOB.
-    ('/api/cron/phase9-content',                  dict(minute=25)),          # hourly; one clip enqueue, bounded by the fleet slot
+    ('/api/cron/phase9-content',                  dict(minute=35)),          # hourly; one clip enqueue, bounded by the fleet slot
     # Fleet Content Programme Phase 10 (one engine, measured): the weekly
     # digest. Monday 09:30 UTC; the workers route reads the same
     # fn_fleet_content_metrics the horses admin page shows, plus the
@@ -971,6 +1034,10 @@ ALL_CRONS = [
     # on the manual button harmless; workflow_dispatch is kept for that.)
     ('/api/news/digest?days=7',                   dict(day_of_week='tue', hour=14, minute=0)),
 
+    # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
+    ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),
+    ('/api/news/magazine?action=monthly_publish', dict(day=1, hour=15, minute=0)),
+
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash
     # between outbox INSERT and send, or transient FCM/APNs failure). Inline
@@ -1011,13 +1078,13 @@ OVERFLOW_CRONS = ALL_CRONS
 # settlement. The workers route holds a database lease with a fencing token
 # per invocation, so an active/passive dispatcher pair can never both act, and
 # it only calls the authoritative trivia_tournament_* RPCs.
-# Enabling is root's Phase 12 cutover step: flip the constant below in a
-# reviewed PR in the same window that retires the dormant Vercel tick, with
-# TRIVIA_TOURNAMENTS_ENABLED (and, separately, TRIVIA_TOURNAMENT_HORSES_ENABLED)
-# set on the workers host. Every minute; the worker keeps ticking for ~45 s
-# while an event is in its population or live window.
+# Phase 12 cutover (2026-11-24): all five database competitive cutover
+# certificates (including tournament_scheduler v2) are certified and enabled;
+# TRIVIA_TOURNAMENTS_ENABLED and TRIVIA_TOURNAMENT_HORSES_ENABLED are set on
+# the workers host. Every minute; the worker keeps ticking for ~45 s while an
+# event is in its population or live window.
 TRIVIA_NIGHTLY_TOURNAMENT_JOB = '/api/cron/trivia-nightly-tournament'
-TRIVIA_NIGHTLY_TOURNAMENT_SCHEDULE_ENABLED = False
+TRIVIA_NIGHTLY_TOURNAMENT_SCHEDULE_ENABLED = True
 FLAG_GATED_CRONS = [
     (TRIVIA_NIGHTLY_TOURNAMENT_JOB, dict(minute='*'), TRIVIA_NIGHTLY_TOURNAMENT_SCHEDULE_ENABLED),
 ]
@@ -1026,6 +1093,527 @@ FLAG_GATED_CRONS = [
 def active_flag_gated_crons():
     """(path, trigger_kwargs) for the flag-gated jobs whose switch is on."""
     return [(path, kwargs) for path, kwargs, enabled in FLAG_GATED_CRONS if enabled is True]
+
+
+# ─── Phase 12 (2026-11-24): Read-only 7:00 PM CT nightly tournament pre-flight ─
+# Non-destructive readiness check running once per Chicago day inside the
+# existing TRIVIA_NIGHTLY_TOURNAMENT_JOB flow during 19:00-19:04 America/Chicago
+# (one hour before 8:00 PM CT start, 15 min before 7:15 PM CT horse fill).
+# Reads only trivia_tournament_health_v1, trivia_ledger_health_v1, and
+# trivia_competitive_cutover_status_v1; never mutates DB state and never blocks
+# the primary nightly tick if transient network errors occur.
+TRIVIA_NIGHTLY_PREFLIGHT_HOUR_CT = 19
+TRIVIA_NIGHTLY_PREFLIGHT_MINUTE_MAX = 4
+TRIVIA_NIGHTLY_PREFLIGHT_TREASURY_WARN = 6000
+_trivia_preflight_state = {'consec_fail': 0, 'alert_sent': False, 'last_date': None}
+
+
+def _chicago_local_now(now_utc=None):
+    """Return current America/Chicago wall-clock datetime using stdlib zoneinfo."""
+    dt = now_utc or datetime.now(timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.astimezone(ZoneInfo('America/Chicago'))
+    except Exception:
+        return dt
+
+
+def evaluate_trivia_nightly_preflight(tournament_health, ledger_health, cutover_status):
+    """Pure read-only evaluator for the 7:00 PM CT nightly tournament pre-flight."""
+    failures = []
+    warnings = []
+    if not isinstance(tournament_health, dict) or tournament_health.get('healthy') is not True:
+        failures.append('trivia_tournament_health_v1 unhealthy')
+    upcoming = (tournament_health or {}).get('upcoming_public_instances')
+    if not isinstance(upcoming, int) or upcoming < 7:
+        failures.append(f'upcoming_public_instances={upcoming} (<7)')
+    if not isinstance(ledger_health, dict) or ledger_health.get('healthy') is not True:
+        failures.append('trivia_ledger_health_v1 unhealthy')
+    elif int(ledger_health.get('exception_count') or 0) > 0:
+        failures.append(f"ledger exception_count={ledger_health.get('exception_count')}")
+    if not isinstance(cutover_status, dict) or cutover_status.get('ledger_clean') is not True:
+        failures.append('competitive_cutover ledger_clean is false')
+    gates = (cutover_status or {}).get('gates') or {}
+    for gate_name in ('tournament_public', 'tournament_horses', 'tournament_scheduler'):
+        if (gates.get(gate_name) or {}).get('enabled') is not True:
+            failures.append(f'cutover gate {gate_name} disabled')
+    treasury = (cutover_status or {}).get('treasury') or {}
+    balance = treasury.get('balance')
+    if isinstance(balance, (int, float)) and balance < TRIVIA_NIGHTLY_PREFLIGHT_TREASURY_WARN:
+        warnings.append(f'treasury balance {balance} below warning threshold {TRIVIA_NIGHTLY_PREFLIGHT_TREASURY_WARN}')
+    status = 'fail' if failures else ('warning' if warnings else 'ready')
+    return {
+        'status': status,
+        'failures': failures,
+        'warnings': warnings,
+        'upcoming_public_instances': upcoming,
+        'treasury_balance': balance,
+    }
+
+
+def _trivia_nightly_preflight_readiness(now_utc=None):
+    """Run non-destructive 7:00 PM CT pre-flight check once per Chicago evening."""
+    local_dt = _chicago_local_now(now_utc)
+    if local_dt.hour != TRIVIA_NIGHTLY_PREFLIGHT_HOUR_CT or local_dt.minute > TRIVIA_NIGHTLY_PREFLIGHT_MINUTE_MAX:
+        return None
+    local_date = local_dt.date().isoformat()
+    if _trivia_preflight_state.get('last_date') == local_date:
+        return None
+    sb_url = os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').rstrip('/')
+    sb_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    if not sb_url or not sb_key:
+        log.warning('[trivia-nightly-preflight] skipped: Supabase config unavailable')
+        return None
+    headers = {
+        'apikey': sb_key,
+        'Authorization': f'Bearer {sb_key}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        t_resp = requests.post(f'{sb_url}/rest/v1/rpc/trivia_tournament_health_v1', headers=headers, json={}, timeout=10)
+        l_resp = requests.post(f'{sb_url}/rest/v1/rpc/trivia_ledger_health_v1', headers=headers, json={}, timeout=10)
+        c_resp = requests.post(f'{sb_url}/rest/v1/rpc/trivia_competitive_cutover_status_v1', headers=headers, json={}, timeout=10)
+        if t_resp.status_code != 200 or l_resp.status_code != 200 or c_resp.status_code != 200:
+            log.warning(
+                '[trivia-nightly-preflight] read-only RPC check returned HTTP %s/%s/%s',
+                t_resp.status_code, l_resp.status_code, c_resp.status_code,
+            )
+            return None
+        report = evaluate_trivia_nightly_preflight(t_resp.json(), l_resp.json(), c_resp.json())
+        report['local_date'] = local_date
+        _trivia_preflight_state['last_date'] = local_date
+        log_line = '[trivia-nightly-preflight] ' + json.dumps(report, sort_keys=True, separators=(',', ':'))
+        if report['status'] == 'fail':
+            log.error(log_line)
+            _trivia_preflight_state['consec_fail'] = int(_trivia_preflight_state.get('consec_fail', 0)) + 1
+            _trivia_preflight_state['alert_sent'] = _alert(
+                _trivia_preflight_state,
+                f"Trivia 7:00 PM CT pre-flight FAILED ({local_date}): {'; '.join(report['failures'])}",
+            )
+        elif report['status'] == 'warning':
+            log.warning(log_line)
+            _trivia_preflight_state['consec_fail'] = 0
+        else:
+            log.info(log_line)
+            if _trivia_preflight_state.get('alert_sent'):
+                _alert(_trivia_preflight_state, f'Trivia 7:00 PM CT pre-flight READY ({local_date})', recovery=True)
+            _trivia_preflight_state['consec_fail'] = 0
+            _trivia_preflight_state['alert_sent'] = False
+        _alert_flush(_trivia_preflight_state)
+        return report
+    except Exception as exc:
+        log.warning(f'[trivia-nightly-preflight] probe error ({type(exc).__name__}): {exc}')
+        return None
+
+
+# ─── Wave 2 Track 4 (2026-11-24): 7:45 PM CT nightly reminder dispatch ───────
+# Idempotently dispatches in-app reminders for opted-in players during the
+# 19:40-19:59 America/Chicago pre-start window (20 min before 8:00 PM CT).
+# Calls trivia_dispatch_nightly_reminders_v1 (FOR UPDATE SKIP LOCKED + stamps
+# notified_at) inside a non-fatal try/except so it NEVER blocks or interferes
+# with nightly tournament lifecycle advancement.
+TRIVIA_NIGHTLY_REMINDER_HOUR_CT = 19
+TRIVIA_NIGHTLY_REMINDER_MINUTE_MIN = 40
+TRIVIA_NIGHTLY_REMINDER_MINUTE_MAX = 59
+TRIVIA_NIGHTLY_REMINDER_WINDOW_MINUTES = 20
+
+
+def is_trivia_nightly_reminder_window(now_utc=None):
+    """Return True during the 19:40-19:59 America/Chicago pre-start reminder window."""
+    local_dt = _chicago_local_now(now_utc)
+    return (
+        local_dt.hour == TRIVIA_NIGHTLY_REMINDER_HOUR_CT
+        and TRIVIA_NIGHTLY_REMINDER_MINUTE_MIN <= local_dt.minute <= TRIVIA_NIGHTLY_REMINDER_MINUTE_MAX
+    )
+
+
+def _trivia_nightly_reminder_dispatch(now_utc=None):
+    """Invoke idempotent trivia_dispatch_nightly_reminders_v1 during 7:40-7:59 PM CT."""
+    if not is_trivia_nightly_reminder_window(now_utc):
+        return None
+    sb_url = os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').rstrip('/')
+    sb_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    if not sb_url or not sb_key:
+        log.warning('[trivia-nightly-reminders] skipped: Supabase config unavailable')
+        return None
+    headers = {
+        'apikey': sb_key,
+        'Authorization': f'Bearer {sb_key}',
+        'Content-Type': 'application/json',
+    }
+    try:
+        resp = requests.post(
+            f'{sb_url}/rest/v1/rpc/trivia_dispatch_nightly_reminders_v1',
+            headers=headers,
+            json={'p_window_minutes': TRIVIA_NIGHTLY_REMINDER_WINDOW_MINUTES},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            log.warning(
+                '[trivia-nightly-reminders] RPC returned HTTP %s',
+                resp.status_code,
+            )
+            return None
+        payload = resp.json() if hasattr(resp, 'json') else {}
+        dispatched = int((payload or {}).get('dispatched_count') or 0)
+        in_app_created = int((payload or {}).get('in_app_notifications_created') or 0)
+        push_handoff = int((payload or {}).get('push_handoff_count') or 0)
+        push_status = (payload or {}).get('push_outbox_status')
+        skipped_reason = (payload or {}).get('skipped_reason')
+        tournament_id = (payload or {}).get('tournament_id')
+        log.info(
+            '[trivia-nightly-reminders] dispatched_count=%s in_app_created=%s push_handoff_count=%s push_outbox_status=%s tournament_id=%s skipped_reason=%s',
+            dispatched, in_app_created, push_handoff, push_status, tournament_id, skipped_reason,
+        )
+        return payload
+    except Exception as exc:
+        log.warning(f'[trivia-nightly-reminders] non-fatal dispatch error ({type(exc).__name__}): {exc}')
+        return None
+
+
+# ─── Wave 3 Track 1 (2026-11-25): Sanitized Realtime Broadcasts on Nightly ───
+# Emits strictly sanitized, answer-free state-change broadcasts to Supabase
+# Realtime (`POST ${SUPABASE_URL}/realtime/v1/api/broadcast`) on channel
+# `trivia:tournament:${tournament_id}` whenever the nightly tick opens live
+# play, advances a round, resolves live matchups, or settles a tournament.
+# Hard 1.5s timeout, fail-safe (never raises or blocks tournament advancement),
+# and explicitly refuses any answer key, horse plan, secret, or private PII.
+TRIVIA_RT_BROADCAST_TIMEOUT_SECONDS = 1.5
+TRIVIA_RT_STATE_READ_TIMEOUT_SECONDS = 2.0
+TRIVIA_RT_MAX_TRACKED_TOURNAMENTS = 16
+TRIVIA_RT_ID_RE = re.compile(r'^[A-Za-z0-9_-]{3,128}$')
+TRIVIA_RT_TOKEN_RE = re.compile(r'^[A-Za-z0-9_:-]{1,64}$')
+TRIVIA_RT_FORBIDDEN_KEYS = frozenset({
+    'correct_index',
+    'correctindex',
+    'chosen_original_index',
+    'chosenoriginalindex',
+    'planned_correct',
+    'plannedcorrect',
+    'horse_plan',
+    'horseplan',
+    'horse_plan_key',
+    'horseplankey',
+    'permutations',
+    'revision_id',
+    'revisionid',
+    'seed_secret',
+    'seedsecret',
+    'secret',
+    'answer',
+    'answers',
+    'correct_answer',
+    'correctanswer',
+    'explanation',
+    'opponent_score',
+    'opponentscore',
+    'opponent_answers',
+    'opponentanswers',
+    'token',
+    'access_token',
+    'accesstoken',
+    'password',
+    'email',
+    'phone',
+    'service_role_key',
+    'servicerolekey',
+    'apikey',
+    'user_id',
+    'userid',
+    'users',
+    'entrants',
+    'players',
+})
+TRIVIA_RT_EVENT_MAP = {
+    'tournament_update': 'tournament_update',
+    'live_opened': 'tournament_update',
+    'tournament_started': 'tournament_update',
+    'round_update': 'round_update',
+    'round_advanced': 'round_update',
+    'round_opened': 'round_update',
+    'bracket_update': 'bracket_update',
+    'matchup_resolved': 'bracket_update',
+    'settlement_update': 'settlement_update',
+    'settled': 'settlement_update',
+    'settling': 'settlement_update',
+    'tournament_settled': 'settlement_update',
+}
+_trivia_rt_last_seq = 0
+_trivia_tournament_rt_state = {}
+
+
+def _next_trivia_rt_seq(now_ms=None):
+    """Return strictly increasing positive integer sequence for Realtime dedupe."""
+    global _trivia_rt_last_seq
+    candidate = int(now_ms) if isinstance(now_ms, (int, float)) and now_ms > 0 else int(time.time() * 1000)
+    if candidate <= _trivia_rt_last_seq:
+        candidate = _trivia_rt_last_seq + 1
+    _trivia_rt_last_seq = candidate
+    return candidate
+
+
+def _find_forbidden_trivia_rt_keys(value, prefix='', depth=0):
+    """Recursively scan nested structures for answer/secret/PII keys."""
+    if depth > 8 or value is None:
+        return []
+    hits = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            key_str = str(k)
+            path = f'{prefix}.{key_str}' if prefix else key_str
+            if key_str.lower() in TRIVIA_RT_FORBIDDEN_KEYS:
+                hits.append(path)
+            if isinstance(v, (dict, list, tuple)):
+                hits.extend(_find_forbidden_trivia_rt_keys(v, path, depth + 1))
+    elif isinstance(value, (list, tuple)):
+        for idx, item in enumerate(value):
+            if isinstance(item, (dict, list, tuple)):
+                hits.extend(_find_forbidden_trivia_rt_keys(item, f'{prefix}[{idx}]', depth + 1))
+    return hits
+
+
+def _sanitize_trivia_realtime_payload(tournament_id, state, current_round, event_type, seq=None, updated_at=None, extra=None):
+    """Build strictly sanitized, answer-free state_change broadcast payload.
+
+    Returns `(topic, broadcast_event, payload)` or `None` if any input is
+    malformed or contains forbidden answer/PII/secret keys.
+    """
+    if extra is not None and _find_forbidden_trivia_rt_keys(extra):
+        return None
+    if not isinstance(tournament_id, str):
+        return None
+    clean_tid = tournament_id.strip()
+    if not TRIVIA_RT_ID_RE.match(clean_tid):
+        return None
+
+    clean_state = state.strip() if isinstance(state, str) else ''
+    if not clean_state or not TRIVIA_RT_TOKEN_RE.match(clean_state):
+        return None
+
+    clean_event = event_type.strip() if isinstance(event_type, str) else ''
+    if not clean_event or not TRIVIA_RT_TOKEN_RE.match(clean_event):
+        return None
+
+    clean_round = None
+    if current_round is not None and not isinstance(current_round, bool):
+        try:
+            round_int = int(current_round)
+            if round_int >= 0:
+                clean_round = round_int
+        except (TypeError, ValueError):
+            return None
+    elif isinstance(current_round, bool):
+        return None
+
+    resolved_seq = int(seq) if isinstance(seq, int) and not isinstance(seq, bool) and seq > 0 else _next_trivia_rt_seq()
+    resolved_updated_at = (
+        updated_at.strip()[:48]
+        if isinstance(updated_at, str) and updated_at.strip()
+        else datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+    )
+    broadcast_event = TRIVIA_RT_EVENT_MAP.get(clean_event.lower(), 'tournament_update')
+    payload = {
+        'type': 'state_change',
+        'seq': resolved_seq,
+        'entityId': clean_tid,
+        'state': clean_state,
+        'currentRound': clean_round,
+        'eventType': clean_event,
+        'updatedAt': resolved_updated_at,
+    }
+    if _find_forbidden_trivia_rt_keys(payload):
+        return None
+    return (f'trivia:tournament:{clean_tid}', broadcast_event, payload)
+
+
+def _emit_trivia_tournament_realtime_broadcast(tournament_id, state, current_round, event_type):
+    """Fail-safe Supabase Realtime HTTP Broadcast for sanitized nightly transitions.
+
+    Posts ONLY answer-free, PII-free state signals to
+    `${SUPABASE_URL}/realtime/v1/api/broadcast` on channel
+    `trivia:tournament:${tournament_id}` with a 1.5s timeout. Never raises.
+    """
+    try:
+        sanitized = _sanitize_trivia_realtime_payload(tournament_id, state, current_round, event_type)
+        if sanitized is None:
+            return {'ok': False, 'sent': 0, 'status': 0, 'reason': 'invalid_payload'}
+        topic, broadcast_event, payload = sanitized
+
+        sb_url = (os.environ.get('NEXT_PUBLIC_SUPABASE_URL') or os.environ.get('SUPABASE_URL') or '').strip().rstrip('/')
+        sb_key = (os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or '').strip()
+        if not sb_url or not sb_key:
+            return {
+                'ok': False,
+                'sent': 0,
+                'status': 0,
+                'reason': 'broadcast_unconfigured',
+                'topic': topic,
+                'event': broadcast_event,
+                'payload': payload,
+            }
+
+        resp = requests.post(
+            f'{sb_url}/realtime/v1/api/broadcast',
+            headers={
+                'Content-Type': 'application/json',
+                'apikey': sb_key,
+                'Authorization': f'Bearer {sb_key}',
+            },
+            json={
+                'messages': [
+                    {
+                        'topic': topic,
+                        'event': broadcast_event,
+                        'payload': payload,
+                    }
+                ]
+            },
+            timeout=TRIVIA_RT_BROADCAST_TIMEOUT_SECONDS,
+        )
+        ok = 200 <= int(getattr(resp, 'status_code', 0) or 0) < 300
+        if not ok:
+            log.warning(
+                '[trivia-realtime-broadcast] HTTP %s for topic=%s event=%s',
+                getattr(resp, 'status_code', 0), topic, broadcast_event,
+            )
+        return {
+            'ok': ok,
+            'sent': 1 if ok else 0,
+            'status': int(getattr(resp, 'status_code', 0) or 0),
+            'reason': 'sent' if ok else 'http_error',
+            'topic': topic,
+            'event': broadcast_event,
+            'payload': payload,
+        }
+    except Exception as exc:
+        log.warning(f'[trivia-realtime-broadcast] non-fatal error ({type(exc).__name__}): {exc}')
+        return {
+            'ok': False,
+            'sent': 0,
+            'status': 0,
+            'reason': 'timeout' if isinstance(exc, TimeoutError) else 'network_error',
+        }
+
+
+def _detect_trivia_tournament_transitions(prev_state_map, tournaments, tick_payload=None):
+    """Pure transition detector comparing previous state against tick/DB rows.
+
+    Returns a list of `(tournament_id, state, current_round, event_type)` tuples
+    for live openings, round advancements, matchup resolutions, and settlements,
+    and updates `prev_state_map` in place (bounded to 16 entries).
+    """
+    transitions = []
+    emitted_keys = set()
+    actions = (tick_payload or {}).get('actions') if isinstance(tick_payload, dict) else None
+    if not isinstance(actions, dict):
+        actions = {}
+
+    row_by_id = {}
+    for row in (tournaments or []):
+        if not isinstance(row, dict):
+            continue
+        tid = str(row.get('id') or '').strip()
+        if not tid or not TRIVIA_RT_ID_RE.match(tid):
+            continue
+        state = str(row.get('lifecycle_state') or '').strip()
+        raw_round = row.get('current_round')
+        cur_round = int(raw_round) if isinstance(raw_round, int) and not isinstance(raw_round, bool) and raw_round >= 0 else 0
+        row_by_id[tid] = (state, cur_round)
+
+    def _queue(tid, state, cur_round, event_type):
+        key = (tid, event_type)
+        if key not in emitted_keys:
+            emitted_keys.add(key)
+            transitions.append((tid, state, cur_round, event_type))
+
+    # 1. Explicit tick action signals (start:<tid>, settle:<tid>)
+    for action_key in actions.keys():
+        if not isinstance(action_key, str) or ':' not in action_key:
+            continue
+        prefix, tid = action_key.split(':', 1)
+        tid = tid.strip()
+        if not TRIVIA_RT_ID_RE.match(tid):
+            continue
+        state, cur_round = row_by_id.get(tid, ('', None))
+        if prefix == 'start':
+            _queue(tid, state or 'live', cur_round if cur_round is not None else 1, 'tournament_update')
+        elif prefix == 'settle':
+            _queue(tid, state or 'settled', cur_round, 'settlement_update')
+
+    # 2. Authoritative state/round diff against previous tick observation
+    resolved_count = 0
+    try:
+        resolved_count = int(actions.get('resolved') or 0)
+    except (TypeError, ValueError):
+        resolved_count = 0
+
+    for tid, (cur_state, cur_round) in row_by_id.items():
+        if not cur_state:
+            continue
+        prev = prev_state_map.get(tid)
+        if prev is not None:
+            prev_state, prev_round = prev
+            if prev_state != 'live' and cur_state == 'live':
+                _queue(tid, cur_state, cur_round, 'tournament_update')
+            elif cur_state == 'live' and cur_round > prev_round:
+                _queue(tid, cur_state, cur_round, 'round_update')
+            elif prev_state != cur_state and cur_state in ('settling', 'settled'):
+                _queue(tid, cur_state, cur_round, 'settlement_update')
+            elif cur_state == 'live' and resolved_count > 0:
+                _queue(tid, cur_state, cur_round, 'bracket_update')
+        elif cur_state == 'live' and resolved_count > 0:
+            _queue(tid, cur_state, cur_round, 'bracket_update')
+
+        prev_state_map[tid] = (cur_state, cur_round)
+
+    # Bound in-memory state tracker
+    while len(prev_state_map) > TRIVIA_RT_MAX_TRACKED_TOURNAMENTS:
+        oldest_key = next(iter(prev_state_map))
+        prev_state_map.pop(oldest_key, None)
+
+    return transitions
+
+
+def _trivia_nightly_sync_and_broadcast_transitions(tick_payload=None):
+    """Read-only post-tick state check emitting sanitized Realtime broadcasts."""
+    try:
+        if isinstance(tick_payload, dict) and tick_payload.get('owner') is False:
+            return []
+        sb_url = (os.environ.get('NEXT_PUBLIC_SUPABASE_URL') or os.environ.get('SUPABASE_URL') or '').strip().rstrip('/')
+        sb_key = (os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or '').strip()
+        rows = []
+        if sb_url and sb_key:
+            try:
+                r = requests.get(
+                    f'{sb_url}/rest/v1/trivia_tournaments',
+                    params={
+                        'schedule_kind': 'eq.public_nightly',
+                        'select': 'id,lifecycle_state,current_round',
+                        'order': 'start_time.desc',
+                        'limit': '4',
+                    },
+                    headers={
+                        'apikey': sb_key,
+                        'Authorization': f'Bearer {sb_key}',
+                        'Accept': 'application/json',
+                    },
+                    timeout=TRIVIA_RT_STATE_READ_TIMEOUT_SECONDS,
+                )
+                if int(getattr(r, 'status_code', 0) or 0) == 200 and hasattr(r, 'json'):
+                    parsed = r.json()
+                    if isinstance(parsed, list):
+                        rows = parsed
+            except Exception as read_exc:
+                log.warning(f'[trivia-realtime-broadcast] non-fatal state read error ({type(read_exc).__name__}): {read_exc}')
+
+        transitions = _detect_trivia_tournament_transitions(_trivia_tournament_rt_state, rows, tick_payload)
+        results = []
+        for tid, state, cur_round, event_type in transitions:
+            results.append(_emit_trivia_tournament_realtime_broadcast(tid, state, cur_round, event_type))
+        return results
+    except Exception as exc:
+        log.warning(f'[trivia-realtime-broadcast] non-fatal transition sync error ({type(exc).__name__}): {exc}')
+        return []
 
 
 # Host-portability (2026-08-29). SCRAPER_PY used to resolve only against
@@ -1323,6 +1911,9 @@ CRITICAL_JOBS = {
     '/api/cron/video-reel-candidates':  3,   # ten-minute cadence; three misses = stalled candidate supply
     '/api/cron/video-native-studio':    3,   # repeated render failures require operator investigation
     '/api/cron/horse-video-reels':      3,   # hourly; 3 = three hours without the horse video supply path
+    '/api/cron/scrape-poker-clips':     2,   # twice daily; 2 = one full day of failed poker clip ingestion
+    '/api/cron/content-supply-watchdog': 2,  # twice daily; 2 = one full day of failed supply monitoring
+    '/api/cron/phase6-content':         3,   # hourly; 3 = three hours of failing Phase 6 local/club content runs
     # The cache audit has two daily idempotent passes. Page if both fail, so a
     # full day can never lose its integrity audit without reaching an operator.
     '/api/cron/training-cache-drift-audit': 2,
@@ -1347,6 +1938,9 @@ CRITICAL_RUNBOOKS = {
     '/api/cron/video-reel-candidates':  'World-Hub .planning/video-reels-upgrade/STATE.md + journalctl -u openclaw | grep video-reel-candidates',
     '/api/cron/video-native-studio':    'World-Hub .planning/video-reels-upgrade/STATE.md + journalctl -u openclaw | grep video-native-studio',
     '/api/cron/horse-video-reels':      'World-Hub .planning/video-reels-upgrade/STATE.md + journalctl -u openclaw | grep horse-video-reels',
+    '/api/cron/scrape-poker-clips':     'smarter-poker-workers src/routes/scrape-poker-clips.ts + journalctl -u openclaw | grep scrape-poker-clips',
+    '/api/cron/content-supply-watchdog': 'smarter-poker-workers src/routes/content-supply-watchdog.ts + journalctl -u openclaw | grep content-supply-watchdog',
+    '/api/cron/phase6-content':         'smarter-poker-workers src/routes/phase6-content.ts + journalctl -u openclaw | grep phase6-content',
     '/api/cron/training-cache-drift-audit': 'World-Hub .agent/audits/2026-09-08-horse-phase3-certification.md',
     '/api/cron/table-socket-probe':     'club-arena/docs/runbooks/tables-say-reconnecting.md',
     '/api/cron/trivia-nightly-tournament': 'World-Hub docs/trivia/PHASE-6-RELEASE-REPORT.md (runbook) + trivia_tournament_health_v1()',
@@ -1541,6 +2135,15 @@ def fire_cron(path: str):
         if resp.status_code == 200:
             log.info(f'✅ {path} → {target_label} {resp.status_code} [{elapsed}s]')
             _critical_record(path, True)
+            if path == TRIVIA_NIGHTLY_TOURNAMENT_JOB:
+                try:
+                    tick_payload = resp.json() if hasattr(resp, 'json') else None
+                except Exception:
+                    tick_payload = None
+                try:
+                    _trivia_nightly_sync_and_broadcast_transitions(tick_payload)
+                except Exception as rt_exc:
+                    log.warning(f'[trivia-realtime-broadcast] non-fatal post-tick hook error ({type(rt_exc).__name__}): {rt_exc}')
         else:
             log.warning(f'⚠️ {path} → {target_label} {resp.status_code} [{elapsed}s]: {resp.text[:200]}')
             _critical_record(path, False, f'HTTP {resp.status_code} {resp.text[:120]}')
@@ -1670,7 +2273,7 @@ def fire_script(path: str, extra_args: list):
         _critical_record(path, False, f'{type(e).__name__}: {e}')
 
 
-def _send_sms(body: str, event_key=None, recovery=False):
+def _send_sms(body: str, event_key=None, recovery=False, resolves=None, jobname=None):
     """Legacy call site name: deliver to the durable Codex inbox, never SMS.
 
     The caller's existing pending/retry state is acknowledged only after the
@@ -1680,13 +2283,20 @@ def _send_sms(body: str, event_key=None, recovery=False):
         log.error('[alert] Operational inbox authentication is missing')
         return False
     try:
+        alert_payload = {'message': body}
+        if isinstance(resolves, str) and resolves.strip():
+            alert_payload['resolves'] = resolves.strip()
+        if isinstance(jobname, str) and jobname.strip():
+            clean_job = jobname.strip()[:120]
+            alert_payload['jobname'] = clean_job
+            alert_payload['labels'] = {'job': clean_job, 'jobname': clean_job}
         payload = {
             'source': 'openclaw',
             'eventKey': event_key or str(uuid.uuid4()),
             'alertname': 'OpenClawOperationalAlert',
             'status': 'resolved' if recovery else 'firing',
             'severity': 'critical',
-            'payload': {'message': body},
+            'payload': alert_payload,
         }
         resp = requests.post(
             BASE_URL + '/api/internal/operational-alert',
@@ -2127,6 +2737,7 @@ _alert_state_load()
 _alert_bind('workers-health', _workers_health_state)
 _alert_bind('auth-drift', _auth_drift_state)
 _alert_bind('pnm-directory-health', _pnm_directory_health_state)
+_alert_bind('trivia-nightly-preflight', _trivia_preflight_state)
 
 
 INTERNAL_JOBS = {
@@ -2182,6 +2793,15 @@ def make_job(path):
                 log.error(f'❌ {path} script error: {e}')
     elif _workers_dispatch(path):
         def _job():
+            if path == TRIVIA_NIGHTLY_TOURNAMENT_JOB:
+                try:
+                    _trivia_nightly_preflight_readiness()
+                except Exception as exc:
+                    log.warning(f'[trivia-nightly-preflight] non-fatal wrapper error: {type(exc).__name__}: {exc}')
+                try:
+                    _trivia_nightly_reminder_dispatch()
+                except Exception as exc:
+                    log.warning(f'[trivia-nightly-reminders] non-fatal wrapper error: {type(exc).__name__}: {exc}')
             fire_cron(path)   # fire_cron auto-routes to workers via _workers_dispatch
     elif path in SCRIPT_JOBS:
         extra_args = SCRIPT_JOBS[path]

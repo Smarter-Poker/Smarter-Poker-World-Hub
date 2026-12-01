@@ -97,6 +97,13 @@ const os = require('os');
 // prevent 8-core machines from OOMing" - on a machine that now has 16 GB and a
 // 7 GB max-old-space. The cap outlived the hardware that justified it.
 //
+// The machine changed again. Since at least 2026-11-11 hub-vanguard builds on
+// a fixed "4 cores, 8 GB (Standard Build Machine)", so this derives 3 workers,
+// and build:vercel's heap ceiling is sized to THAT machine (see the law test
+// the-pipeline-does-not-fight-itself): the old 7 GB ceiling let the main
+// process grow to ~6 GB beside three workers, and deployment
+// dpl_CvwKska6XPK6DAeqyQxwwy74msDd was SIGKILLed (exit 137, Vercel OOM report).
+//
 // The other half is the 2026-07-21 note: a 2-core sandbox hits an export-worker
 // race in the /_not-found prerender under parallel export, and needed a MANUAL
 // `BUILD_CPUS=1` to avoid it. Deriving from the core count applies that
@@ -368,7 +375,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/images/trivia/'),
         handler: 'CacheFirst',
         options: {
-          cacheName: 'trivia-art-2aeb3f37c9',
+          cacheName: 'trivia-art-5556cd8152',
           expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
@@ -638,6 +645,33 @@ const nextConfig = {
     // Derivation, and the two incidents behind it, are at resolveBuildCpus().
     // BUILD_CPUS=<n> still overrides, and BUILD_CPUS=1 remains the escape hatch.
     cpus: resolveBuildCpus(),
+    // ─── Compile in a worker that exits (BUILD OOM ROOT CAUSE, 2026-11-28) ──
+    // Next runs each webpack compiler (server, edge, client) in its own child
+    // process, ended when that compiler finishes, ONLY when there is no custom
+    // `webpack()` in this file (next/dist/build/index.js: `useBuildWorker =
+    // webpackBuildWorker || (webpackBuildWorker === undefined && !config.webpack)`).
+    // We have one (aliases and deployment-keyed CSS loaders, below), so all
+    // three compilations ran inside the main `next build` process, and
+    // everything they allocated - module graphs, sources, SWC buffers - was
+    // still held when "Collecting page data" forked three more workers.
+    //
+    // Measured with scripts/ci/measure-build-memory.py on GitHub's 4-core
+    // runner (same 3 workers as Vercel's 4-core / 8 GB machine), whole
+    // process tree, see .agent/audits/2026-11-28-build-oom-root-cause.md:
+    // the main process alone reached ~5.75 GB RSS under a 4 GB heap cap (6.7
+    // GB with a restored build cache, as Vercel builds), and the tree peaked
+    // at the start of page-data collection: 7,022 MB for 5c4112aa and 8,212
+    // MB with #3299, warm. That is the 8 GB container's ceiling, so #3299's
+    // ~1,100 lines tipped every build into exit 137.
+    //
+    // `webpackBuildWorker: true` is what Next would choose for us without the
+    // custom webpack(). Each compiler's worker exits when it finishes, so the
+    // main process stays at ~2.4 GB and the tree peaks at ~5.3 GB in compile
+    // (main + #3299, warm cache): 8,212 MB -> 5,345 MB, compile 67 s -> 106 s.
+    // `webpackMemoryOptimizations` was measured too and left OFF: a further
+    // 143 MB (5,202 MB) for another 56 s of compile on every deployment.
+    // Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
+    webpackBuildWorker: true,
     // instrumentationHook removed — no longer an experimental key in Next.js 16.
     // instrumentation.js is loaded by default; the old flag is ignored (causes
     // "Unrecognized key" build warning). No replacement needed.
@@ -667,7 +701,18 @@ const nextConfig = {
   // applies to both Vercel production builds AND local dev builds.
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, config: nextConfig }) => {
+    // CSS and font url()s carry ?dpl=<deployment id>; key those loaders to the
+    // deployment so a restored build cache cannot ship CSS that points at an
+    // earlier deployment (it made every page download its fonts twice). See
+    // src/lib/build/deploymentKeyedCssLoaders.js.
+    if (!dev) {
+      require(require('path').join(__dirname, 'src/lib/build/deploymentKeyedCssLoaders')).keyCssLoadersToDeployment(
+        config,
+        (nextConfig && nextConfig.deploymentId) || process.env.NEXT_DEPLOYMENT_ID
+      );
+    }
+
     // ─── Supabase Client Resolution Fix ─────────────────────────────────────────
     // Both supabase.ts (real client) and supabase.js (Node ESM test mock) exist
     // in src/lib/. Without this alias, imports with explicit .js extension
@@ -826,7 +871,7 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -837,7 +882,7 @@ const nextConfig = {
       imgSrcDirective(),
       // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
       //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker data:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net data:",
       // Media: self + blob (audio/video playback). data: carries the inline
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
@@ -1235,7 +1280,7 @@ const nextConfig = {
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
       {
-        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms/guides|poker-rooms/guides/.*|tools/.*|about|verification-methodology|editorial-standards|freerolls)',
+        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
         headers: [
           {
             key: 'X-Robots-Tag',
@@ -1244,6 +1289,58 @@ const nextConfig = {
           {
             key: 'Vary',
             value: 'Accept',
+          },
+        ],
+      },
+      // Raw Markdown (.md) AI-ingestion mirrors remain 200 OK for LLM crawlers
+      // (ChatGPT, Claude, Perplexity) while signaling Googlebot to keep Web Search
+      // indexation focused on the canonical HTML pages rather than .md mirrors.
+      {
+        source: '/:path*.md',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, follow',
+          },
+        ],
+      },
+      // [GEO / AI Agent Link Discovery Headers] Advertises /llms.txt, /.well-known/mcp.json,
+      // and /.well-known/ai-facts.json via RFC 8288 HTTP Link headers site-wide across all
+      // public surfaces (homepage, Hub, tools, learn, research, poker rooms, compare,
+      // features, glossary, rules, games, poker-series, authors, about, facts, press, freerolls).
+      {
+        source: '/:surface(tools|learn|research|poker-rooms|hub|compare|features|glossary|rules|games|poker-series|authors)/:path*',
+        headers: [
+          {
+            key: 'Link',
+            value: '</llms.txt>; rel="llms-txt", </.well-known/mcp.json>; rel="service-desc", </.well-known/ai-facts.json>; rel="describedby"',
+          },
+        ],
+      },
+      {
+        source: '/:surface(tools|learn|research|hub|compare|features|glossary|rules|games|authors|about|facts|press|freerolls)',
+        headers: [
+          {
+            key: 'Link',
+            value: '</llms.txt>; rel="llms-txt", </.well-known/mcp.json>; rel="service-desc", </.well-known/ai-facts.json>; rel="describedby"',
+          },
+        ],
+      },
+      {
+        source: '/',
+        headers: [
+          {
+            key: 'Link',
+            value: '</llms.txt>; rel="llms-txt", </.well-known/mcp.json>; rel="service-desc", </.well-known/ai-facts.json>; rel="describedby"',
+          },
+        ],
+      },
+      {
+        source: '/search',
+        headers: [
+          {
+            key: 'Link',
+            value: '</llms.txt>; rel="llms-txt", </.well-known/mcp.json>; rel="service-desc", </.well-known/ai-facts.json>; rel="describedby"',
           },
         ],
       },
@@ -1273,6 +1370,13 @@ const nextConfig = {
   // Club Arena pages are served directly from this deployment (no external proxy)
   async redirects() {
     return [
+      // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
+      // route them cleanly into Personal Assistant Leak Finder (preserving query params).
+      { source: '/hub/jarvis', destination: '/hub/personal-assistant/leaks', permanent: false },
+      { source: '/hub/jarvis/:path*', destination: '/hub/personal-assistant/leaks', permanent: false },
+      // Legacy /hub/sandbox links route cleanly to the Personal Assistant Sandbox boundary.
+      { source: '/hub/sandbox', destination: '/hub/personal-assistant/sandbox', permanent: false },
+      { source: '/hub/sandbox/:path*', destination: '/hub/personal-assistant/sandbox', permanent: false },
       // Retired Club JAQK page IDs still occur in previously shared posts.
       // Keep those backlinks on the same club's current social identity.
       { source: '/hub/social-pages/:legacy([cC][lL][uU][bB]-?[jJ][aA][qQ][kK])/:path*', destination: '/hub/social-pages/the-felt-society/:path*', permanent: true },
@@ -1295,13 +1399,206 @@ const nextConfig = {
       { source: '/auth/sign' + 'in', destination: '/auth/login', permanent: true },
       { source: '/signup', destination: '/auth/sign' + 'up', permanent: true },
       { source: '/register', destination: '/auth/sign' + 'up', permanent: true },
+      // Legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
+      {
+        source: '/research/plo4-plo5-plo6-equity-and-variance-study',
+        destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study',
+        permanent: true,
+      },
+      // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4/who-is-the-best-poker-player-of-all-time',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20/corey-eyring-getting-steamrolled',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/hungry-horse-s-downfall-was-expected',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/most-ridiculous-fun-hand-of-all-time',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/how-to-play-live-101',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/ben-vs-gig-em-gage-all-in-for-a-10k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/garrett-adelstein-calls-out-daniel-negreanu',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/can-the-sickest-fool-make-the-sickest-fold',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/doni-and-pat-go-heads-up-for-an-11k-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/kings-vs-world-champion-in-all-in-pot',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Wildcard catch-all redirects for all 10 removed YouTube video IDs so alternate/truncated slugs never 404
+      {
+        source: '/hub/video-library/watch/gy5wNpDc_f4/:slug*',
+        destination: '/learn/best-poker-players',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/gW_J_uIbE20/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xxM8Q76ddHI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/u_Yk0kC_4c4/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/IGYA_OwBpYY/:slug*',
+        destination: '/poker-rooms/first-time-guide',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/JVVD7d59zuE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/Qz2tz1JkvfI/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/7X5iF4ERDcE/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/bWtzp1aDAUk/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/hub/video-library/watch/xjqzhy4XgkU/:slug*',
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      {
+        source: '/research/plo4-plo5-plo6-equity-and-variance-study.md',
+        destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study.md',
+        permanent: true,
+      },
+      {
+        source: '/research/live-poker-tournament-guarantee-and-overlay-study',
+        destination: '/research/daily-poker-tournament-buy-in-and-guarantee-index',
+        permanent: true,
+      },
+      {
+        source: '/research/live-poker-tournament-guarantee-and-overlay-study.md',
+        destination: '/research/daily-poker-tournament-buy-in-and-guarantee-index.md',
+        permanent: true,
+      },
+      {
+        source: '/research/live-cash-game-winrate-variance-and-bankroll-study',
+        destination: '/research/live-low-stakes-1-2-and-2-5-nlh-population-tendencies-report',
+        permanent: true,
+      },
+      {
+        source: '/research/live-cash-game-winrate-variance-and-bankroll-study.md',
+        destination: '/research/live-low-stakes-1-2-and-2-5-nlh-population-tendencies-report.md',
+        permanent: true,
+      },
+      {
+        source: '/research/state-by-state-live-poker-legal-and-regulatory-guide',
+        destination: '/poker-rooms/states',
+        permanent: true,
+      },
+      {
+        source: '/research/state-by-state-live-poker-legal-and-regulatory-guide.md',
+        destination: '/poker-rooms/states.md',
+        permanent: true,
+      },
       // /privacy is a real, server-rendered page since 2026-09-08 (the app
       // stores read the privacy policy URL with a crawler, and the tab inside
       // /terms is client-rendered). Only the legacy alias redirects now.
       { source: '/legal/privacy', destination: '/privacy', permanent: true },
       { source: '/legal/terms', destination: '/terms', permanent: true },
       // Live help → messenger with Jarvis
-      { source: '/hub/live-help', destination: '/hub/messenger?chat=jarvis', permanent: false },
+      { source: '/hub/live-help', destination: '/hub/messenger', permanent: false },
       // Club Arena — /hub/club-arena IS the lobby (the SPA). The native lobby.js was removed.
       { source: '/hub/club-arena/lobby', destination: '/hub/club-arena', permanent: true },
       // Push producers still emit /table/<id>; keep their seat alert click live.
@@ -1312,7 +1609,9 @@ const nextConfig = {
       { source: '/invite/:id*', destination: '/hub/club-arena/invite/:id*', permanent: true },
       { source: '/profile/:id*', destination: '/hub/club-arena/profile/:id*', permanent: true },
       { source: '/replay/:id*', destination: '/hub/club-arena/replay/:id*', permanent: true },
-      { source: '/share/hand/:id*', destination: '/hub/club-arena/share/hand/:id*', permanent: true },
+      // Use :id+ (one or more segments) so tokenized /share/hand/<token> Club Arena
+      // links keep redirecting while bare /share/hand?view=review reaches pages/share/hand.js.
+      { source: '/share/hand/:id+', destination: '/hub/club-arena/share/hand/:id+', permanent: true },
       // Legacy avatar page names (Club Arena's ProfilePage/AvatarService still
       // link to /hub/avatars-complete, which no longer exists as a page)
       { source: '/hub/avatars-complete', destination: '/hub/avatars', permanent: true },
@@ -1383,6 +1682,11 @@ const nextConfig = {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/compare-markdown?slug=index',
+        },
+        {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
         },
         {
           source: '/compare/:slug',
@@ -1493,6 +1797,86 @@ const nextConfig = {
           source: '/learn/live-poker-tells',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/learn/live-poker-tells',
+        },
+        {
+          source: '/learn/player-types',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/player-types',
+        },
+        {
+          source: '/learn/player-types/:type',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/player-types/:type',
+        },
+        {
+          source: '/learn/board-textures',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures',
+        },
+        {
+          source: '/learn/board-textures/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures/:slug',
+        },
+        {
+          source: '/learn/mental-game',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/mental-game',
+        },
+        {
+          source: '/learn/poker-as-a-business',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/poker-as-a-business',
+        },
+        {
+          source: '/learn/formulas',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/formulas',
+        },
+        {
+          source: '/learn/formulas/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/formulas/:slug',
+        },
+        {
+          source: '/learn/tournament-stages',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages',
+        },
+        {
+          source: '/learn/tournament-stages/:stage',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages/:stage',
+        },
+        {
+          source: '/learn/leaks',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/leaks',
+        },
+        {
+          source: '/learn/leaks/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/leaks/:slug',
+        },
+        {
+          source: '/learn/hud-stats',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats',
+        },
+        {
+          source: '/learn/hud-stats/:stat',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats/:stat',
+        },
+        {
+          source: '/learn/poker-myths-debunked',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/poker-myths-debunked',
+        },
+        {
+          source: '/learn/format-migration-guide',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/learn/format-migration-guide',
         },
         {
           source: '/learn/:slug',
@@ -1665,6 +2049,176 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/tools/poker-iq-test',
         },
         {
+          source: '/tools/gto-leak-finder',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/gto-leak-finder',
+        },
+        {
+          source: '/tools/plo-outs-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/plo-outs-calculator',
+        },
+        {
+          source: '/tools/late-reg-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/late-reg-calculator',
+        },
+        {
+          source: '/tools/winrate-confidence-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/winrate-confidence-calculator',
+        },
+        {
+          source: '/tools/poker-trip-planner',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/poker-trip-planner',
+        },
+        {
+          source: '/tools/shot-clock',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/shot-clock',
+        },
+        {
+          source: '/tools/geometric-bet-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/geometric-bet-calculator',
+        },
+        {
+          source: '/tools/table-selection-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/table-selection-calculator',
+        },
+        {
+          source: '/tools/mtt-grind-planner',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/mtt-grind-planner',
+        },
+        {
+          source: '/tools/multiway-all-in-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/multiway-all-in-calculator',
+        },
+        {
+          source: '/tools/mystery-bounty-tracker',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/mystery-bounty-tracker',
+        },
+        {
+          source: '/tools/bubble-factor-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/bubble-factor-calculator',
+        },
+        {
+          source: '/tools/bluff-catching-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/bluff-catching-calculator',
+        },
+        {
+          source: '/tools/multi-street-ev-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/multi-street-ev-calculator',
+        },
+        {
+          source: '/tools/heads-up-push-fold-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/heads-up-push-fold-calculator',
+        },
+        {
+          source: '/tools/blind-vs-blind-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/blind-vs-blind-calculator',
+        },
+        {
+          source: '/tools/shot-taking-calculator',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/shot-taking-calculator',
+        },
+        {
+          source: '/tools/warmup-cooldown-routine',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/warmup-cooldown-routine',
+        },
+        {
+          source: '/tools/home-game-director',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/home-game-director',
+        },
+        {
+          source: '/tools/what-beats-what',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/who-wins-calculator',
+        },
+        {
+          source: '/authors',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/authors',
+        },
+        {
+          source: '/authors/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/authors/:slug',
+        },
+        {
+          source: '/poker-rooms',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms',
+        },
+        {
+          source: '/poker-rooms/corridors',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors',
+        },
+        {
+          source: '/poker-rooms/corridors/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors/:slug',
+        },
+        {
+          source: '/poker-rooms/by-game',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game',
+        },
+        {
+          source: '/poker-rooms/by-game/:game',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game/:game',
+        },
+        {
+          source: '/poker-rooms/security-and-disputes-guide',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/security-and-disputes-guide',
+        },
+        {
+          source: '/poker-rooms/seasonal-calendar',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/seasonal-calendar',
+        },
+        {
+          source: '/research/annual-state-of-poker-2026',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/research/annual-state-of-poker-2026',
+        },
+        {
+          source: '/research/benchmarks',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/research/benchmarks',
+        },
+        {
+          source: '/facts',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/facts',
+        },
+        {
+          source: '/poker-rooms/international',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international',
+        },
+        {
+          source: '/poker-rooms/international/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international/:slug',
+        },
+        {
           source: '/poker-rooms/states',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/poker-rooms/states',
@@ -1678,6 +2232,51 @@ const nextConfig = {
           source: '/poker-rooms/comps-and-tipping-guide',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/poker-rooms/comps-and-tipping-guide',
+        },
+        {
+          source: '/learn/player-types',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/player-types',
+        },
+        {
+          source: '/learn/player-types/:type',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/player-types/:type',
+        },
+        {
+          source: '/learn/board-textures',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures',
+        },
+        {
+          source: '/learn/board-textures/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures/:slug',
+        },
+        {
+          source: '/learn/mental-game',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/mental-game',
+        },
+        {
+          source: '/learn/poker-as-a-business',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/poker-as-a-business',
+        },
+        {
+          source: '/poker-rooms/international',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international',
+        },
+        {
+          source: '/poker-rooms/international/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international/:slug',
+        },
+        {
+          source: '/tools/:tool',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/tools/:tool',
         },
         {
           source: '/learn/positions',
@@ -1755,14 +2354,119 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/poker-rooms/comps-and-tipping-guide',
         },
         {
-          source: '/learn/matchups',
-          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
-          destination: '/api/hub-tool-markdown?path=/learn/matchups',
+          source: '/learn/formulas',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/formulas',
         },
         {
-          source: '/learn/matchups/:slug',
-          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
-          destination: '/api/hub-tool-markdown?path=/learn/matchups/:slug',
+          source: '/learn/formulas/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/formulas/:slug',
+        },
+        {
+          source: '/learn/tournament-stages',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages',
+        },
+        {
+          source: '/learn/tournament-stages/:stage',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages/:stage',
+        },
+        {
+          source: '/learn/leaks',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/leaks',
+        },
+        {
+          source: '/learn/leaks/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/leaks/:slug',
+        },
+        {
+          source: '/learn/hud-stats',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats',
+        },
+        {
+          source: '/learn/hud-stats/:stat',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats/:stat',
+        },
+        {
+          source: '/learn/poker-myths-debunked',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/poker-myths-debunked',
+        },
+        {
+          source: '/learn/format-migration-guide',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/learn/format-migration-guide',
+        },
+        {
+          source: '/authors',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/authors',
+        },
+        {
+          source: '/authors/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/authors/:slug',
+        },
+        {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
+        },
+        {
+          source: '/poker-rooms',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms',
+        },
+        {
+          source: '/poker-rooms/corridors',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors',
+        },
+        {
+          source: '/poker-rooms/corridors/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors/:slug',
+        },
+        {
+          source: '/poker-rooms/by-game',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game',
+        },
+        {
+          source: '/poker-rooms/by-game/:game',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game/:game',
+        },
+        {
+          source: '/poker-rooms/security-and-disputes-guide',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/security-and-disputes-guide',
+        },
+        {
+          source: '/poker-rooms/seasonal-calendar',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/seasonal-calendar',
+        },
+        {
+          source: '/research/annual-state-of-poker-2026',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/research/annual-state-of-poker-2026',
+        },
+        {
+          source: '/research/benchmarks',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/research/benchmarks',
+        },
+        {
+          source: '/facts',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/facts',
         },
         {
           source: '/poker-series/guides',
@@ -1800,6 +2504,12 @@ const nextConfig = {
         { source: '/llms-fr.txt', destination: '/api/ai/corpus?lang=fr&format=md' },
         { source: '/llms-it.txt', destination: '/api/ai/corpus?lang=it&format=md' },
         { source: '/llms-ja.txt', destination: '/api/ai/corpus?lang=ja&format=md' },
+        { source: '/llms-tools.txt', destination: '/api/ai/corpus?topic=tools&format=md' },
+        { source: '/llms-venues.txt', destination: '/api/ai/corpus?topic=venues&format=md' },
+        { source: '/llms-gto.txt', destination: '/api/ai/corpus?topic=gto&format=md' },
+        { source: '/llms-rules.txt', destination: '/api/ai/corpus?topic=rules&format=md' },
+        { source: '/api/datasets/citation.bib', destination: '/api/datasets/citation?format=bibtex' },
+        { source: '/api/datasets/citation.ris', destination: '/api/datasets/citation?format=ris' },
         /* Clean Hub Freerolls Alias */
         { source: '/hub/freerolls', destination: '/freerolls' },
         /* THE CLUB ARENA APP (2026-09-08). iOS and Android verify that this
@@ -2053,12 +2763,216 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/tools/who-wins-calculator',
         },
         {
+          source: '/tools/what-beats-what.md',
+          destination: '/api/hub-tool-markdown?path=/tools/who-wins-calculator',
+        },
+        {
           source: '/tools/mixed-game-placards.md',
           destination: '/api/hub-tool-markdown?path=/tools/mixed-game-placards',
         },
         {
           source: '/tools/poker-iq-test.md',
           destination: '/api/hub-tool-markdown?path=/tools/poker-iq-test',
+        },
+        {
+          source: '/tools/gto-leak-finder.md',
+          destination: '/api/hub-tool-markdown?path=/tools/gto-leak-finder',
+        },
+        {
+          source: '/tools/plo-outs-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/plo-outs-calculator',
+        },
+        {
+          source: '/tools/late-reg-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/late-reg-calculator',
+        },
+        {
+          source: '/tools/winrate-confidence-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/winrate-confidence-calculator',
+        },
+        {
+          source: '/tools/poker-trip-planner.md',
+          destination: '/api/hub-tool-markdown?path=/tools/poker-trip-planner',
+        },
+        {
+          source: '/tools/shot-clock.md',
+          destination: '/api/hub-tool-markdown?path=/tools/shot-clock',
+        },
+        {
+          source: '/tools/geometric-bet-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/geometric-bet-calculator',
+        },
+        {
+          source: '/tools/table-selection-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/table-selection-calculator',
+        },
+        {
+          source: '/tools/mtt-grind-planner.md',
+          destination: '/api/hub-tool-markdown?path=/tools/mtt-grind-planner',
+        },
+        {
+          source: '/tools/multiway-all-in-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/multiway-all-in-calculator',
+        },
+        {
+          source: '/tools/mystery-bounty-tracker.md',
+          destination: '/api/hub-tool-markdown?path=/tools/mystery-bounty-tracker',
+        },
+        {
+          source: '/tools/bubble-factor-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/bubble-factor-calculator',
+        },
+        {
+          source: '/tools/bluff-catching-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/bluff-catching-calculator',
+        },
+        {
+          source: '/tools/multi-street-ev-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/multi-street-ev-calculator',
+        },
+        {
+          source: '/tools/heads-up-push-fold-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/heads-up-push-fold-calculator',
+        },
+        {
+          source: '/tools/blind-vs-blind-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/blind-vs-blind-calculator',
+        },
+        {
+          source: '/tools/shot-taking-calculator.md',
+          destination: '/api/hub-tool-markdown?path=/tools/shot-taking-calculator',
+        },
+        {
+          source: '/tools/warmup-cooldown-routine.md',
+          destination: '/api/hub-tool-markdown?path=/tools/warmup-cooldown-routine',
+        },
+        {
+          source: '/tools/home-game-director.md',
+          destination: '/api/hub-tool-markdown?path=/tools/home-game-director',
+        },
+        {
+          source: '/learn/formulas.md',
+          destination: '/api/hub-tool-markdown?path=/learn/formulas',
+        },
+        {
+          source: '/learn/formulas/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/learn/formulas/:slug',
+        },
+        {
+          source: '/learn/tournament-stages.md',
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages',
+        },
+        {
+          source: '/learn/tournament-stages/:stage.md',
+          destination: '/api/hub-tool-markdown?path=/learn/tournament-stages/:stage',
+        },
+        {
+          source: '/learn/leaks.md',
+          destination: '/api/hub-tool-markdown?path=/learn/leaks',
+        },
+        {
+          source: '/learn/leaks/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/learn/leaks/:slug',
+        },
+        {
+          source: '/learn/hud-stats.md',
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats',
+        },
+        {
+          source: '/learn/hud-stats/:stat.md',
+          destination: '/api/hub-tool-markdown?path=/learn/hud-stats/:stat',
+        },
+        {
+          source: '/learn/poker-myths-debunked.md',
+          destination: '/api/hub-tool-markdown?path=/learn/poker-myths-debunked',
+        },
+        {
+          source: '/learn/format-migration-guide.md',
+          destination: '/api/hub-tool-markdown?path=/learn/format-migration-guide',
+        },
+        {
+          source: '/authors.md',
+          destination: '/api/hub-tool-markdown?path=/authors',
+        },
+        {
+          source: '/authors/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/authors/:slug',
+        },
+        {
+          source: '/compare/decision-matrix.md',
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
+        },
+        {
+          source: '/poker-rooms.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms',
+        },
+        {
+          source: '/poker-rooms/corridors.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors',
+        },
+        {
+          source: '/poker-rooms/corridors/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/corridors/:slug',
+        },
+        {
+          source: '/poker-rooms/by-game.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game',
+        },
+        {
+          source: '/poker-rooms/by-game/:game.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/by-game/:game',
+        },
+        {
+          source: '/poker-rooms/security-and-disputes-guide.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/security-and-disputes-guide',
+        },
+        {
+          source: '/poker-rooms/seasonal-calendar.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/seasonal-calendar',
+        },
+        {
+          source: '/research/annual-state-of-poker-2026.md',
+          destination: '/api/hub-tool-markdown?path=/research/annual-state-of-poker-2026',
+        },
+        {
+          source: '/research/benchmarks.md',
+          destination: '/api/hub-tool-markdown?path=/research/benchmarks',
+        },
+        {
+          source: '/facts.md',
+          destination: '/api/hub-tool-markdown?path=/facts',
+        },
+        {
+          source: '/learn/player-types.md',
+          destination: '/api/hub-tool-markdown?path=/learn/player-types',
+        },
+        {
+          source: '/learn/player-types/:type.md',
+          destination: '/api/hub-tool-markdown?path=/learn/player-types/:type',
+        },
+        {
+          source: '/learn/board-textures.md',
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures',
+        },
+        {
+          source: '/learn/board-textures/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/learn/board-textures/:slug',
+        },
+        {
+          source: '/learn/mental-game.md',
+          destination: '/api/hub-tool-markdown?path=/learn/mental-game',
+        },
+        {
+          source: '/learn/poker-as-a-business.md',
+          destination: '/api/hub-tool-markdown?path=/learn/poker-as-a-business',
+        },
+        {
+          source: '/poker-rooms/international.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international',
+        },
+        {
+          source: '/poker-rooms/international/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/international/:slug',
         },
         {
           source: '/learn/poker-hand-rankings.md',
@@ -2207,10 +3121,6 @@ const nextConfig = {
         {
           source: '/poker-rooms/guides/:city.md',
           destination: '/api/hub-tool-markdown?path=/poker-rooms/guides/:city',
-        },
-        {
-          source: '/openapi.json',
-          destination: '/api/openapi',
         },
         {
           source: '/api/seo/backlink-opportunities',

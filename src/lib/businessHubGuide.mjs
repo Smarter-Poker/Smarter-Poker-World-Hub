@@ -3,7 +3,7 @@ export const GUIDE_VERSION = '2026-11-11.1';
 export const GUIDE_DESTINATIONS = {
   training: '/hub/training', poker_near_me: '/hub/poker-near-me/lobby',
   bankroll: '/hub/bankroll-manager', club_arena: '/hub/club-arena',
-  commander: '/hub/commander', venue_onboarding: 'mailto:support@smarter.poker?subject=Venue%20Onboarding',
+  commander: '/hub/commander', venue_onboarding: '/hub/help#venue-inquiry',
   signup: '/auth/signup', login: '/auth/login', support: 'mailto:support@smarter.poker',
 };
 export const GUIDE_COPY = {
@@ -21,7 +21,7 @@ export const GUIDE_COPY = {
       { id: 'players', title: 'For Players', faqs: [
         ['Can I Start Without An Account?', 'Public Calculators And Guides Can Be Read Without Signing In. Saved Training Progress, Private Clubs And Personal Session Records May Require An Account. Follow The Requirements Shown In The Tool.', 'training'],
         ['Does Poker Near Me Reserve A Seat?', 'It Helps You Discover Rooms And Schedules. A Listing Is Not A Reservation Or A Guarantee That A Game Is Running. Confirm Current Details Directly With The Venue.', 'poker_near_me'],
-        ['Can I Cash Out Chips Or Diamonds?', 'Chips And Diamonds Have No Cash Value And Are Not Redeemable For Cash. The Platform Does Not Offer Real-Money Gambling. Optional Purchases Are Separate From Free Play; Payment Does Not Increase Reward Chances. Any Promotion Has Its Own Official Rules And Eligibility.', null],
+        ['Can I Cash Out Chips Or Diamonds?', 'Chips And Diamonds Have No Cash Value And Are Not Redeemable For Cash, Gift Cards, Cash Prizes, Or Tournament Buy-Ins. Diamonds Are Play-Money. Players May Transfer Diamonds To Each Other; A Transfer Is Not A Sale For Cash. The Platform Does Not Offer Real-Money Gambling. Optional Purchases Are Separate From Free Play; Payment Does Not Increase Reward Chances.', null],
         ['Is Diamond Arena Open?', 'Funded Diamond Games Are Not Open For Play Yet. Do Not Treat A Marketing Page, Menu Or Calendar Entry As Proof Of Launch. Current Terms And Official Rules Govern Availability And Eligibility.', null],
       ] },
       { id: 'clubs', title: 'For Private Club Owners', faqs: [
@@ -53,7 +53,7 @@ export const GUIDE_COPY = {
       { id: 'players', title: 'Para Jugadores', faqs: [
         ['¿Necesito Una Cuenta?', 'Las Calculadoras Y Guías Públicas No Requieren Iniciar Sesión. Guardar Progreso, Acceder A Clubs Privados Y Registrar Sesiones Puede Requerir Una Cuenta. Sigue Los Requisitos De Cada Herramienta.', 'training'],
         ['¿Poker Near Me Reserva Asientos?', 'Ayuda A Encontrar Salas Y Horarios. Una Ficha No Es Una Reserva Ni Garantiza Un Juego En Curso. Confirma Los Datos Actuales Con El Local.', 'poker_near_me'],
-        ['¿Puedo Retirar Fichas O Diamantes?', 'Las Fichas Y Los Diamantes No Tienen Valor Monetario Ni Son Canjeables Por Dinero. La Plataforma No Ofrece Apuestas Con Dinero Real. Las Compras Opcionales Son Independientes Del Juego Gratuito; Pagar No Aumenta Las Probabilidades De Recompensa. Cada Promoción Tiene Reglas Y Requisitos Propios.', null],
+        ['¿Puedo Retirar Fichas O Diamantes?', 'Las Fichas Y Los Diamantes No Tienen Valor Monetario Ni Son Canjeables Por Dinero, Tarjetas De Regalo Ni Entradas De Torneo. Los Diamantes Son Dinero De Juego. Los Jugadores Pueden Transferir Diamantes Entre Cuentas; Una Transferencia No Es Una Venta Por Dinero. La Plataforma No Ofrece Apuestas Con Dinero Real. Las Compras Opcionales Son Independientes Del Juego Gratuito; Pagar No Aumenta Las Probabilidades De Recompensa.', null],
         ['¿Está Abierto Diamond Arena?', 'Los Juegos Financiados Con Diamantes Aún No Están Abiertos. Una Página Promocional, Menú O Calendario No Demuestra Su Lanzamiento. Los Términos Y Las Reglas Oficiales Determinan Disponibilidad Y Elegibilidad.', null],
       ] },
       { id: 'clubs', title: 'Para Propietarios De Clubs', faqs: [

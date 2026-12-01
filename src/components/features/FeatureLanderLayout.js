@@ -3,6 +3,9 @@ import Link from 'next/link';
 import SEOHead, { schemas } from '../seo/SEOHead';
 import AiPromptLauncher from '../seo/AiPromptLauncher';
 import CitationBacklinkBox from '../seo/CitationBacklinkBox';
+import SmarterConversionCta from '../seo/SmarterConversionCta';
+import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
+import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 const FEATURE_SEMANTIC_MESH = {
   '/features/preflop-charts-matrix': {
@@ -112,8 +115,9 @@ const FEATURE_SEMANTIC_MESH = {
       { href: '/glossary/must-move-table', label: 'Must-Move Table' },
     ],
     tools: [
+      { href: '/hub/toke-tracker', label: 'Poker Dealer Toke Tracker App' },
       { href: '/hub/commander/venues', label: 'Club Commander Live Poker Rooms' },
-      { href: '/compare/smarter-poker-vs-downcount', label: 'Smarter.Poker Vs DownCount Comparison' },
+      { href: '/research/poker-dealer-toke-and-hourly-rate-benchmark', label: 'Poker Dealer Toke And Hourly Rate Benchmark' },
     ],
   },
   '/features/poker-ai-coach': {
@@ -260,7 +264,7 @@ const FEATURE_SEMANTIC_MESH = {
     tools: [
       { href: '/hub/club-arena', label: 'Poker Arena Private Club Hub' },
       { href: '/compare/best-poker-club-apps', label: 'Best Private Poker Club Apps Compared' },
-      { href: '/research/private-poker-club-and-cardroom-software-economics', label: 'Private Poker Club Economics Study' },
+      { href: '/research/private-poker-club-software-and-platform-economics', label: 'Private Poker Club Economics Study' },
     ],
   },
   '/features/poker-reels-social-feed': {
@@ -301,6 +305,8 @@ export default function FeatureLanderLayout({
   faqs = [],
   jsonLd = [],
 }) {
+  // This page's room-count read (venueStatsContext), live when its data function passed one.
+  const roomLabel = useRoomLabel();
   const schemaList = [
     schemas.organization,
     {
@@ -391,6 +397,9 @@ export default function FeatureLanderLayout({
     });
   }
 
+  const signupHref = `/auth/signup?redirect=${encodeURIComponent(primaryCtaHref || '/hub')}&src=feature-lander`;
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(primaryCtaHref || '/hub')}`;
+
   return (
     <>
       <SEOHead
@@ -423,6 +432,9 @@ export default function FeatureLanderLayout({
             <div style={styles.ctaGroup}>
               <Link href={primaryCtaHref} style={styles.primaryBtn}>
                 {primaryCtaText}
+              </Link>
+              <Link href={signupHref} style={styles.signupBtn}>
+                Create Free Account
               </Link>
               {secondaryCtaHref && (
                 <a href={secondaryCtaHref} style={styles.secondaryBtn}>
@@ -493,6 +505,23 @@ export default function FeatureLanderLayout({
             </section>
           )}
 
+          <div style={{ marginTop: 32 }}>
+            <SmarterAccountUnlockGate
+              variant={
+                String(canonical || '').includes('poker-near-me') || String(canonical || '').includes('commander')
+                  ? 'live-venue-intel'
+                  : String(canonical || '').includes('preflop') || String(canonical || '').includes('training') || String(canonical || '').includes('sandbox')
+                    ? 'solver-matrix'
+                    : String(canonical || '').includes('calculator') || String(canonical || '').includes('bankroll')
+                      ? 'calculator-pro'
+                      : 'study-deck'
+              }
+              context={`feature-${String(canonical || 'hub').replace(/^\/features\//, '')}`}
+              title={`See Full ${title} Workspace With A Free Account`}
+              redirectPath={canonical || '/hub'}
+            />
+          </div>
+
           {faqs.length > 0 && (
             <section style={styles.section}>
               <h2 style={styles.h2}>Frequently Asked Questions</h2>
@@ -549,6 +578,19 @@ export default function FeatureLanderLayout({
             markdownUrl={markdownUrl || `https://smarter.poker${canonical}.md`}
           />
 
+          <div style={styles.conversionWrap}>
+            <SmarterConversionCta
+              eyebrow="Free Smarter.Poker Account"
+              title={`Unlock ${title} With A Free Account`}
+              description={`Save Your Drills, Sync Bankroll Sessions, Track ${roomLabel} Live Poker Rooms, And Access Every Smarter.Poker Tool With Zero Subscription Fees.`}
+              primaryLabel="Create Free Account"
+              primaryHref={signupHref}
+              secondaryLabel="Sign In"
+              secondaryHref={loginHref}
+              highlights={['100% Free Forever', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
+            />
+          </div>
+
           <footer style={styles.footer}>
             <p style={styles.footerNote}>
               Free To Play Platform Operated By Smarter Software Inc. Zero Financial Deposit Required.
@@ -563,6 +605,9 @@ export default function FeatureLanderLayout({
               <Link href="/about" style={styles.footerLink}>
                 About Smarter.Poker
               </Link>
+              <Link href="/sitemap" style={styles.footerLink}>
+                HTML Sitemap
+              </Link>
             </div>
           </footer>
         </article>
@@ -574,121 +619,156 @@ export default function FeatureLanderLayout({
 const styles = {
   page: {
     minHeight: '100vh',
-    background: 'linear-gradient(180deg, #0a0a12 0%, #050510 100%)',
-    color: '#e6ecf5',
+    background: 'linear-gradient(180deg, #060d1a 0%, #081121 100%)',
+    color: '#ffffff',
     fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
   },
   article: { maxWidth: 920, margin: '0 auto', padding: '40px 20px 64px' },
   breadcrumb: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     fontSize: 13,
-    color: '#7f8ca3',
-    marginBottom: 28,
+    color: '#94a3b8',
+    marginBottom: 24,
   },
-  breadcrumbLink: { color: '#00c6ff', textDecoration: 'none' },
-  breadcrumbSeparator: { color: '#4a5568' },
-  breadcrumbCurrent: { color: '#b8c4d6', fontWeight: 500 },
+  breadcrumbLink: {
+    color: '#38bdf8',
+    textDecoration: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  breadcrumbSeparator: { color: '#64748b' },
+  breadcrumbCurrent: { color: '#cbd5e1', fontWeight: 500 },
   header: { marginBottom: 44 },
   badge: {
     display: 'inline-block',
-    background: 'rgba(0, 198, 255, 0.1)',
-    border: '1px solid rgba(0, 198, 255, 0.3)',
-    color: '#00c6ff',
-    padding: '4px 12px',
-    borderRadius: 20,
-    fontSize: 12,
-    fontWeight: 600,
-    letterSpacing: '0.5px',
-    marginBottom: 16,
+    background: 'linear-gradient(180deg, #12406f 0%, #082341 100%)',
+    border: '1px solid #3a7fbd',
+    boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.45)',
+    color: '#86daff',
+    padding: '5px 12px',
+    borderRadius: 0,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: '0.09em',
     textTransform: 'uppercase',
+    marginBottom: 14,
   },
   h1: {
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 'clamp(26px, 4.5vw, 38px)',
-    fontWeight: 700,
-    lineHeight: 1.25,
-    color: '#ffffff',
+    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+    fontSize: 'clamp(28px, 4.8vw, 42px)',
+    fontWeight: 800,
+    lineHeight: 1.12,
+    color: '#f2f7ff',
     margin: '0 0 16px',
-    letterSpacing: '0.5px',
+    letterSpacing: '0.01em',
   },
   lead: {
-    fontSize: 17,
-    lineHeight: 1.7,
-    color: '#c7d2e2',
+    fontSize: 16.5,
+    lineHeight: 1.68,
+    color: '#bdd0e2',
     margin: '0 0 24px',
   },
   ctaGroup: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: 10,
     marginTop: 20,
   },
   primaryBtn: {
-    display: 'inline-block',
-    background: 'linear-gradient(135deg, #00c6ff 0%, #0072ff 100%)',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    background: 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
+    border: '1px solid #5bc0ff',
+    boxShadow: 'inset 0 1px 0 rgba(186, 234, 255, 0.55), 0 4px 12px rgba(17, 68, 158, 0.4)',
     color: '#ffffff',
-    fontWeight: 600,
+    fontWeight: 800,
     fontSize: 15,
-    padding: '12px 24px',
-    borderRadius: 8,
+    padding: '10px 22px',
+    borderRadius: 0,
     textDecoration: 'none',
-    letterSpacing: '0.5px',
+    letterSpacing: '0.03em',
+  },
+  signupBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    background: 'linear-gradient(180deg, #172b42 0%, #0b1827 100%)',
+    border: '1px solid #4895d9',
+    boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.35)',
+    color: '#ffffff',
+    fontWeight: 800,
+    fontSize: 15,
+    padding: '10px 22px',
+    borderRadius: 0,
+    textDecoration: 'none',
+    letterSpacing: '0.03em',
   },
   secondaryBtn: {
-    display: 'inline-block',
-    background: 'rgba(255, 255, 255, 0.05)',
-    border: '1px solid rgba(255, 255, 255, 0.2)',
-    color: '#e6ecf5',
-    fontWeight: 600,
-    fontSize: 15,
-    padding: '12px 24px',
-    borderRadius: 8,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    background: '#071321',
+    border: '1px solid #2b4663',
+    color: '#bdd0e2',
+    fontWeight: 700,
+    fontSize: 14,
+    padding: '10px 18px',
+    borderRadius: 0,
     textDecoration: 'none',
   },
   section: {
-    marginTop: 48,
-    paddingTop: 36,
-    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+    marginTop: 44,
+    paddingTop: 32,
+    borderTop: '1px solid #243c56',
   },
   h2: {
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 'clamp(20px, 3vw, 24px)',
-    fontWeight: 600,
-    color: '#ffffff',
-    margin: '0 0 24px',
-    letterSpacing: '0.5px',
+    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+    fontSize: 'clamp(21px, 3vw, 26px)',
+    fontWeight: 800,
+    color: '#f2f7ff',
+    margin: '0 0 22px',
+    letterSpacing: '0.02em',
   },
   grid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-    gap: 16,
+    gap: 14,
   },
   card: {
-    background: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(0, 198, 255, 0.15)',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.16)',
+    borderRadius: 0,
     padding: '20px 18px',
   },
   cardTitle: {
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 15,
-    fontWeight: 600,
-    color: '#00c6ff',
+    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+    fontSize: 17,
+    fontWeight: 800,
+    color: '#86daff',
     margin: '0 0 8px',
-    letterSpacing: '0.3px',
+    letterSpacing: '0.02em',
   },
   cardText: {
     fontSize: 14,
     lineHeight: 1.6,
-    color: '#b8c4d6',
+    color: '#bdd0e2',
     margin: 0,
   },
   tableWrapper: {
     overflowX: 'auto',
-    borderRadius: 12,
-    border: '1px solid rgba(0, 198, 255, 0.2)',
+    borderRadius: 0,
+    border: '6px solid transparent',
+    borderImage: "url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch",
+    background: '#06111e',
   },
   table: {
     width: '100%',
@@ -697,28 +777,28 @@ const styles = {
     textAlign: 'left',
   },
   th: {
-    background: 'rgba(0, 198, 255, 0.12)',
+    background: 'rgba(29, 78, 216, 0.22)',
     color: '#ffffff',
     fontWeight: 600,
     padding: '14px 16px',
-    borderBottom: '1px solid rgba(0, 198, 255, 0.2)',
+    borderBottom: '1px solid rgba(148, 184, 224, 0.28)',
   },
   tr: {
-    background: 'rgba(255, 255, 255, 0.02)',
+    background: '#060d1a',
   },
   trAlt: {
-    background: 'rgba(255, 255, 255, 0.04)',
+    background: '#081121',
   },
   td: {
     padding: '14px 16px',
-    color: '#c7d2e2',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+    color: '#cbd5e1',
+    borderBottom: '1px solid rgba(148, 184, 224, 0.14)',
   },
   tdBold: {
     padding: '14px 16px',
     color: '#ffffff',
     fontWeight: 600,
-    borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+    borderBottom: '1px solid rgba(148, 184, 224, 0.14)',
   },
   stepList: {
     listStyle: 'none',
@@ -730,20 +810,21 @@ const styles = {
   stepItem: {
     display: 'flex',
     gap: 16,
-    background: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px 20px',
   },
   stepNumber: {
-    fontFamily: "var(--font-orbitron), sans-serif",
+    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
     fontSize: 18,
-    fontWeight: 700,
-    color: '#00c6ff',
-    background: 'rgba(0, 198, 255, 0.12)',
+    fontWeight: 800,
+    color: '#86daff',
+    background: 'linear-gradient(180deg, #12406f 0%, #082341 100%)',
+    border: '1px solid #3a7fbd',
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 0,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -751,57 +832,65 @@ const styles = {
   },
   stepTitle: {
     fontSize: 16,
-    fontWeight: 600,
-    color: '#ffffff',
+    fontWeight: 700,
+    color: '#f2f7ff',
     margin: '0 0 6px',
   },
   stepDescription: {
     fontSize: 14,
     lineHeight: 1.6,
-    color: '#b8c4d6',
+    color: '#bdd0e2',
     margin: 0,
   },
   faqList: {
     display: 'grid',
-    gap: 16,
+    gap: 12,
   },
   faqItem: {
-    background: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(0, 198, 255, 0.12)',
-    borderRadius: 12,
+    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
+    border: '1px solid #2b4663',
+    borderRadius: 0,
     padding: '18px 20px',
   },
   faqQuestion: {
     fontSize: 16,
-    fontWeight: 600,
-    color: '#00c6ff',
+    fontWeight: 700,
+    color: '#86daff',
     margin: '0 0 8px',
   },
   faqAnswer: {
     fontSize: 14,
     lineHeight: 1.6,
-    color: '#c7d2e2',
+    color: '#bdd0e2',
     margin: 0,
   },
+  conversionWrap: {
+    marginTop: 40,
+  },
   footer: {
-    marginTop: 56,
+    marginTop: 48,
     paddingTop: 28,
-    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+    borderTop: '1px solid rgba(148, 184, 224, 0.2)',
     textAlign: 'center',
   },
   footerNote: {
     fontSize: 13,
-    color: '#7f8ca3',
+    color: '#94a3b8',
     margin: '0 0 14px',
   },
   footerLinks: {
     display: 'flex',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 18,
+    gap: 16,
   },
   footerLink: {
     fontSize: 13,
-    color: '#9fd8ff',
+    color: '#38bdf8',
     textDecoration: 'underline',
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: 44,
+    padding: '0 4px',
   },
 };

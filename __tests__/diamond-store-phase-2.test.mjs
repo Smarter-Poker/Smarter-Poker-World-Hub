@@ -88,10 +88,8 @@ test('gives merchandise cards useful structure and product-specific purchase nam
   assert.match(merch, /const ProductHeading = `h\$\{headingLevel\}`;/);
   assert.match(merch, /<ProductHeading\s+id=\{titleId\}/);
   assert.match(merch, /aria-label=\{`Buy \$\{product\.name\} With Card For/);
-  assert.match(
-    merch,
-    /aria-label=\{`Buy \$\{product\.name\} With \$\{fmt\(diamondCost\)\} Diamonds`\}/
-  );
+  assert.match(merch, /Diamonds Cannot Buy Merchandise/);
+  assert.doesNotMatch(merch, /With \$\{fmt\(diamondCost\)\} Diamonds/);
   assert.match(merch, /role="alert"/);
   assert.match(merch, /role="status"/);
 });

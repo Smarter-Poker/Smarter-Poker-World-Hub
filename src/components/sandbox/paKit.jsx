@@ -31,7 +31,15 @@ export { usePrefersReducedMotion };
 
 /* ═══════════════════════════════════════════════════════════════════════
    safeStorage · localStorage throws in Safari private mode / iframes.
+   Throttles console.warn to at most once per session to avoid log spam.
    ═══════════════════════════════════════════════════════════════════════ */
+let safeStorageWarned = false;
+function warnSafeStorageOnce(action, err) {
+    if (safeStorageWarned) return;
+    safeStorageWarned = true;
+    console.warn(`[safeStorage] ${action} blocked:`, err?.message || err);
+}
+
 export const safeStorage = {
     get(key, fallback = null) {
         try {
@@ -39,7 +47,7 @@ export const safeStorage = {
             const v = window.localStorage.getItem(key);
             return v == null ? fallback : v;
         } catch (e) {
-            console.warn('[safeStorage] read blocked:', e?.message || e);
+            warnSafeStorageOnce('read', e);
             return fallback;
         }
     },
@@ -49,7 +57,7 @@ export const safeStorage = {
             window.localStorage.setItem(key, String(value));
             return true;
         } catch (e) {
-            console.warn('[safeStorage] write blocked:', e?.message || e);
+            warnSafeStorageOnce('write', e);
             return false;
         }
     },
@@ -59,9 +67,12 @@ export const safeStorage = {
             window.localStorage.removeItem(key);
             return true;
         } catch (e) {
-            console.warn('[safeStorage] remove blocked:', e?.message || e);
+            warnSafeStorageOnce('remove', e);
             return false;
         }
+    },
+    resetWarn() {
+        safeStorageWarned = false;
     },
 };
 
@@ -102,69 +113,143 @@ export function hashString(str) {
 export function PAStyles() {
     return (
         <style dangerouslySetInnerHTML={{ __html: `
-            .pa-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-            .pa-btn:active:not(:disabled) { transform: scale(0.97); filter: brightness(1.12); }
-            .pa-btn:focus-visible { outline: 2px solid ${T.accent}; outline-offset: 2px; }
+            html {
+                scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+            }
+            .pa-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; position: relative; }
+            .pa-btn:active:not(:disabled) { filter: brightness(1.08); }
+            .pa-btn:focus-visible { outline: 2px solid #83DEFF; outline-offset: 2px; }
+            .pa-replay-tab {
+                -webkit-tap-highlight-color: transparent;
+                touch-action: manipulation;
+                transition: background .14s ease, border-color .14s ease, color .14s ease, transform .12s ease;
+            }
+            .pa-replay-tab:hover:not(:disabled):not([aria-selected="true"]) {
+                background: rgba(19, 37, 58, 0.72) !important;
+                color: #F1F5FC !important;
+            }
+            .pa-replay-tab:active:not(:disabled) { filter: brightness(1.08); }
+            .pa-replay-tab:focus-visible { outline: 2px solid #83deff; outline-offset: 2px; }
+            .pa-progress-fill {
+                transform-origin: left center;
+                will-change: transform;
+                transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+            }
+            .pa-seg-btn[aria-pressed="true"]::after,
+            .pa-seg-btn[aria-selected="true"]::after {
+                content: '';
+                position: absolute;
+                inset: auto 8px 0;
+                border-block-end: 3px solid #83DEFF;
+                pointer-events: none;
+            }
+            .pa-disclosure {
+                border: 3px solid transparent;
+                border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+                border-radius: ${R.md}px;
+                background: linear-gradient(155deg, #162b40 0%, #0b1c2c 46%, #050e18 90%);
+                overflow: clip;
+            }
+            .pa-disclosure > summary {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                min-height: 44px;
+                padding: 10px 14px;
+                cursor: pointer;
+                color: #DCE5EF;
+                font: 700 13px/1.2 'Arial Narrow', Arial, sans-serif;
+                list-style: none;
+                user-select: none;
+                transition: background .14s ease, color .14s ease;
+            }
+            .pa-disclosure > summary:hover {
+                background: rgba(19, 37, 58, 0.55);
+                color: #F1F5FC;
+            }
+            .pa-disclosure > summary::-webkit-details-marker { color: transparent; width: 0; }
+            .pa-disclosure > summary:focus-visible { outline: 2px solid #83DEFF; outline-offset: -2px; }
+            .pa-disclosure > summary::after {
+                content: '▾';
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 13px;
+                line-height: 1;
+                color: #83DEFF;
+                flex-shrink: 0;
+                transform: rotate(0deg);
+                transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .pa-disclosure[open] > summary {
+                border-bottom: 1px solid #253E57;
+                color: #F1F5FC;
+            }
+            .pa-disclosure[open] > summary::after {
+                transform: rotate(180deg);
+            }
+            .pa-disclosure-body {
+                padding: 12px 14px;
+            }
             .pa-sheet-backdrop { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+            .pa-sheet-backdrop.pa-sheet-centered {
+                align-items: center !important;
+                justify-content: center !important;
+                padding: max(16px, env(safe-area-inset-top, 0px)) 12px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+            }
+            .pa-sheet.pa-sheet-centered-dialog {
+                border-radius: 14px !important;
+                max-height: 86dvh !important;
+            }
             .pa-sheet {
                 isolation: isolate;
                 position: relative;
                 color: ${T.text};
-                border-radius: 0 !important;
+                border-radius: ${R.sheet} !important;
                 text-transform: capitalize;
             }
             .pa-sheet :is(input, textarea)::placeholder { text-transform: capitalize; }
-            .pa-sheet::before {
-                position: absolute; inset: 0; z-index: -1; pointer-events: none; content: '';
-                background:
-                    linear-gradient(rgba(99,231,255,.035) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(99,231,255,.025) 1px, transparent 1px);
-                background-size: 24px 24px;
-                -webkit-mask-image: linear-gradient(to bottom, #000, transparent 72%);
-                mask-image: linear-gradient(to bottom, #000, transparent 72%);
-            }
             .pa-sheet-telemetry {
                 display: flex; align-items: center; justify-content: space-between; gap: 12px;
-                padding: 2px 16px 8px; color: ${T.accent};
-                font: 600 12px/1.3 'IBM Plex Mono', monospace; letter-spacing: .1em;
+                padding: 2px 16px 8px; color: #83DEFF;
+                font: 600 12px/1.3 'IBM Plex Mono', monospace; letter-spacing: .08em;
                 text-transform: uppercase; white-space: nowrap;
             }
-            .pa-sheet-telemetry span:last-child { color: ${T.textDim}; letter-spacing: .1em; }
-            .pa-sheet-header { background: linear-gradient(180deg, rgba(23,41,56,.74), rgba(3,9,14,.42)); }
+            .pa-sheet-telemetry span:last-child { color: ${T.textDim}; letter-spacing: .08em; }
+            .pa-sheet-header {
+                background: radial-gradient(ellipse at 20% 110%, rgba(25, 129, 236, 0.28), transparent 62%), linear-gradient(180deg, #182d43, #0a1829);
+                border-bottom: 1px solid #445e77 !important;
+            }
             .pa-sheet-title {
-                font-family: 'Rajdhani','Arial Narrow',sans-serif;
-                font-size: clamp(20px, 4vw, 25px) !important;
-                letter-spacing: .015em;
+                font-family: 'Arial Narrow','Rajdhani',Arial,sans-serif;
+                font-size: clamp(19px, 4vw, 23px) !important;
+                letter-spacing: 0;
+                text-shadow: 0 2px 0 #243951, 0 3px 6px #020914;
             }
             .pa-sheet-scroll { scrollbar-color: ${T.borderHi} transparent; scrollbar-width: thin; }
             .pa-sheet-scroll :is(input, select, textarea) {
-                border-radius: 2px !important;
-                border-color: ${T.borderHi} !important;
-                background-color: rgba(7,17,27,.86) !important;
+                border-radius: 6px !important;
+                border: 2px solid #445e77 !important;
+                border-top-color: #8ea6bd !important;
+                background-color: #06111e !important;
                 color: ${T.text} !important;
+                box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
             }
             .pa-sheet-scroll :is(input, select, textarea):focus-visible {
-                outline: 2px solid ${T.accent}; outline-offset: 1px;
-                box-shadow: 0 0 0 3px rgba(99,231,255,.1);
+                outline: 2px solid #83DEFF; outline-offset: 1px;
             }
             .pa-chart-panel {
-                position: relative; overflow: hidden; border: 1px solid ${T.borderHi} !important;
-                border-radius: 4px !important;
-                background:
-                    linear-gradient(rgba(99,231,255,.025) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(99,231,255,.02) 1px, transparent 1px),
-                    linear-gradient(180deg, #0b1c27, #03090e) !important;
-                background-size: 20px 20px, 20px 20px, auto !important;
-                box-shadow: inset 0 1px 0 rgba(216,251,255,.12), 0 14px 28px rgba(0,0,0,.32) !important;
-            }
-            .pa-chart-panel::after {
-                position: absolute; inset: 0 0 auto; height: 1px; content: '';
-                background: linear-gradient(90deg, transparent, ${T.accent}, transparent);
-                opacity: .72; pointer-events: none;
+                position: relative; overflow: hidden;
+                border: 5px solid transparent !important;
+                border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;
+                border-radius: ${R.md}px !important;
+                background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) !important;
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
             }
             .pa-range-grid {
                 min-width: 0; width: 100%; max-width: 100%;
-                box-shadow: 0 0 0 1px ${T.borderHi}, inset 0 0 24px rgba(0,142,214,.08);
+                box-shadow: 0 0 0 1px ${T.border};
             }
             .pa-range-grid-scroll {
                 width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden;
@@ -173,17 +258,36 @@ export function PAStyles() {
             }
             .pa-range-grid > :is(button, [role="button"]) {
                 min-width: 0; font-family: 'IBM Plex Mono', monospace !important;
-                font-size: clamp(8px, 2.45vw, 11px) !important;
+                font-size: clamp(12px, 2.5vw, 13px) !important;
             }
             .pa-data-label {
                 font-family: 'IBM Plex Mono', monospace !important;
-                letter-spacing: .08em !important; text-transform: uppercase;
+                letter-spacing: .06em !important; text-transform: uppercase;
             }
             .pa-row:active { background: ${T.surface2}; }
-            .pa-skel { animation: paSkel 1.4s ease-in-out infinite; }
+            .pa-skel { opacity: .55; }
+            @media (prefers-reduced-motion: no-preference) {
+                .pa-skel { animation: paSkel 1.4s ease-in-out infinite; }
+                .pa-spin { animation: paSpin 1s linear infinite; }
+                .pa-btn:active:not(:disabled),
+                .pa-replay-tab:active:not(:disabled) { transform: scale(0.98); }
+                .pa-disclosure[open] > .pa-disclosure-body {
+                    animation: paDisclosureFade 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .pa-feedback-reveal {
+                    animation: paFeedbackReveal 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+                }
+            }
             @keyframes paSkel { 0%, 100% { opacity: .35 } 50% { opacity: .7 } }
-            .pa-spin { animation: paSpin 1s linear infinite; }
             @keyframes paSpin { to { transform: rotate(360deg) } }
+            @keyframes paDisclosureFade {
+                from { opacity: 0; transform: translateY(-2px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            @keyframes paFeedbackReveal {
+                from { opacity: 0; transform: translateY(4px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
             .pa-sheet-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
             .pa-vh {
                 position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -191,7 +295,7 @@ export function PAStyles() {
             }
             @media (min-width: 769px) {
                 .pa-sheet-backdrop { align-items: center; }
-                .pa-sheet { border-radius: ${R.lg}px; max-height: 88dvh; border-bottom: 1px solid ${T.borderHi} !important; }
+                .pa-sheet { border-radius: ${R.lg}px !important; max-height: 88dvh; }
                 .pa-sheet-telemetry { padding-inline: 24px; }
             }
             @media (max-width: 768px) {
@@ -207,13 +311,16 @@ export function PAStyles() {
                 }
             }
             @media (prefers-reduced-motion: reduce) {
-                .pa-skel { animation: none; opacity: .5 }
-                .pa-spin { animation: none }
-                *, *::before, *::after {
-                    animation-duration: 0.01ms !important;
-                    animation-iteration-count: 1 !important;
-                    transition-duration: 0.01ms !important;
-                    scroll-behavior: auto !important;
+                .pa-range-grid-scroll { scroll-behavior: auto; }
+                .pa-btn,
+                .pa-disclosure > summary,
+                .pa-disclosure > summary::after,
+                .pa-disclosure-body,
+                .pa-progress-fill,
+                .pa-replay-tab,
+                .pa-feedback-reveal {
+                    transition: none !important;
+                    animation: none !important;
                 }
             }
         ` }} />
@@ -235,6 +342,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input
  * shortcut handler ran as well.
  */
 const openSheets = [];
+let savedBodyOverflow = '';
 
 export function BottomSheet({
     open = true,
@@ -252,10 +360,14 @@ export function BottomSheet({
     /** Fully hides the close button · only ever for blocking flows. Avoid. */
     hideClose = false,
     closeLabel = 'Close',
+    /** Optional hook invoked before Escape closes the sheet; return true to consume Escape without closing. */
+    onBeforeEscape = null,
     bodyStyle = null,
     sheetStyleOverride = null,
     /** Rendered between the header and the scrolling body (sticky sub-header). */
     stickyTop = null,
+    /** When true, always opens centered in the middle of the viewport on both mobile and desktop. */
+    centered = false,
 }) {
     const reduce = usePrefersReducedMotion();
     const [mounted, setMounted] = useState(false);
@@ -263,6 +375,8 @@ export function BottomSheet({
     const previouslyFocused = useRef(null);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
+    const onBeforeEscapeRef = useRef(onBeforeEscape);
+    onBeforeEscapeRef.current = onBeforeEscape;
     const closeSheet = useCallback(() => onCloseRef.current?.(), []);
 
     useEffect(() => { setMounted(true); }, []);
@@ -271,8 +385,10 @@ export function BottomSheet({
     useEffect(() => {
         if (!open || typeof document === 'undefined') return undefined;
         previouslyFocused.current = document.activeElement;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        if (openSheets.length === 0) {
+            savedBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+        }
 
         const token = {};
         openSheets.push(token);
@@ -282,9 +398,11 @@ export function BottomSheet({
             // so no sibling sheet listener and no page-level shortcut sees it.
             if (openSheets[openSheets.length - 1] !== token) return;
             if (e.key === 'Escape') {
+                if (hideClose) return;
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation?.();
+                if (onBeforeEscapeRef.current?.() === true) return;
                 closeSheet();
                 return;
             }
@@ -294,8 +412,14 @@ export function BottomSheet({
             if (nodes.length === 0) return;
             const first = nodes[0];
             const last = nodes[nodes.length - 1];
-            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            const active = document.activeElement;
+            if (e.shiftKey && (active === first || active === sheetRef.current || !sheetRef.current.contains(active))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (active === last || !sheetRef.current.contains(active))) {
+                e.preventDefault();
+                first.focus();
+            }
         };
         document.addEventListener('keydown', onKey, true);
 
@@ -311,22 +435,24 @@ export function BottomSheet({
             const at = openSheets.indexOf(token);
             if (at >= 0) openSheets.splice(at, 1);
             document.removeEventListener('keydown', onKey, true);
-            document.body.style.overflow = prevOverflow;
+            if (openSheets.length === 0) {
+                document.body.style.overflow = savedBodyOverflow;
+            }
             try { previouslyFocused.current?.focus?.({ preventScroll: true }); } catch (e) { /* node gone */ }
         };
-    }, [open, closeSheet]);
+    }, [open, closeSheet, hideClose]);
 
     const motionProps = reduce
         ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0 } }
         : {
-            // Never mount an actionable sheet outside the viewport. Browsers
-            // can throttle entrance animation frames in background tabs,
-            // leaving a visible footer unreachable. Exit motion is safe.
-            initial: false, animate: { y: 0 }, exit: { y: '100%' },
-            transition: { type: 'spring', stiffness: 320, damping: 34 },
+            // Gentle in-viewport entrance animation so sheets enter smoothly without sliding off-screen.
+            initial: { opacity: 0, scale: 0.985 },
+            animate: { opacity: 1, scale: 1 },
+            exit: { opacity: 0, scale: 0.985 },
+            transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
         };
 
-    const dragProps = (reduce || !dismissOnBackdrop) ? {} : {
+    const dragProps = (reduce || !dismissOnBackdrop || centered) ? {} : {
         drag: 'y',
         dragConstraints: { top: 0, bottom: 0 },
         dragElastic: { top: 0, bottom: 0.5 },
@@ -340,16 +466,21 @@ export function BottomSheet({
             {open && (
                 <motion.div
                     key="pa-backdrop"
-                    className="pa-sheet-backdrop"
+                    className={centered ? 'pa-sheet-backdrop pa-sheet-centered' : 'pa-sheet-backdrop'}
+                    data-modal-placement={centered ? 'center' : 'bottom'}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={{ duration: reduce ? 0 : 0.18 }}
-                    style={{ ...sheetBackdrop, fontFamily: FONT }}
+                    style={{
+                        ...sheetBackdrop,
+                        ...(centered ? { alignItems: 'center', justifyContent: 'center', padding: 12 } : {}),
+                        fontFamily: FONT,
+                    }}
                     onClick={(e) => { if (dismissOnBackdrop && e.target === e.currentTarget) onClose?.(); }}
                 >
                     <motion.div
                         key="pa-sheet"
                         ref={sheetRef}
-                        className="pa-sheet"
+                        className={centered ? 'pa-sheet pa-sheet-centered-dialog' : 'pa-sheet'}
                         role="dialog"
                         aria-modal="true"
                         aria-label={ariaLabel || (typeof title === 'string' ? title : 'Dialog')}
@@ -357,14 +488,14 @@ export function BottomSheet({
                         {...motionProps}
                         {...dragProps}
                         onClick={(e) => e.stopPropagation()}
-                        style={{ ...sheetStyle, maxWidth, ...(sheetStyleOverride || {}) }}
+                        style={{
+                            ...sheetStyle,
+                            ...(centered ? { borderRadius: 14, maxHeight: '86dvh' } : {}),
+                            maxWidth,
+                            ...(sheetStyleOverride || {}),
+                        }}
                     >
-                        <div style={sheetGrip} aria-hidden="true" />
-
-                        <div className="pa-sheet-telemetry" aria-hidden="true">
-                            <span>Smarter.Poker</span>
-                            <span>Jarvis // Module Active</span>
-                        </div>
+                        {!centered && <div style={sheetGrip} aria-hidden="true" />}
 
                         <div className="pa-sheet-header" style={sheetHeader}>
                             <div style={{ minWidth: 0, flex: 1 }}>
@@ -392,7 +523,7 @@ export function BottomSheet({
                                     aria-label={closeLabel}
                                     style={iconBtn({ color: T.textMuted })}
                                 >
-                                    <X size={18} strokeWidth={2} />
+                                    <X size={18} strokeWidth={2} aria-hidden="true" />
                                 </button>
                             )}
                         </div>
@@ -438,7 +569,7 @@ export function SkeletonCard({ rows = 3, title = true }) {
 export function EmptyState({ icon, title, body, action, compact = false }) {
     return (
         <div style={{ ...emptyWrap, padding: compact ? `${S.lg}px ${S.md}px` : `${S.xl}px ${S.lg}px` }}>
-            <div style={emptyIcon}>{icon || <Inbox size={22} strokeWidth={2} />}</div>
+            <div style={emptyIcon}>{icon || <Inbox size={22} strokeWidth={2} aria-hidden="true" />}</div>
             <h4 style={emptyTitle}>{title}</h4>
             {body && <p style={emptyBody}>{body}</p>}
             {action}
@@ -450,13 +581,13 @@ export function ErrorState({ title = 'Something went wrong', body, onRetry, retr
     return (
         <div style={errorWrap} role="alert">
             <p style={errorTitle}>
-                <AlertTriangle size={18} strokeWidth={2} />
+                <AlertTriangle size={18} strokeWidth={2} aria-hidden="true" />
                 {title}
             </p>
             {body && <p style={errorBody}>{body}</p>}
             {onRetry && (
                 <button type="button" className="pa-btn" onClick={onRetry} style={btn('secondary')}>
-                    <RefreshCw size={18} strokeWidth={2} />
+                    <RefreshCw size={18} strokeWidth={2} aria-hidden="true" />
                     {retryLabel}
                 </button>
             )}
@@ -473,7 +604,7 @@ export function SignInState({
     return (
         <EmptyState
             compact={compact}
-            icon={<LogIn size={22} strokeWidth={2} />}
+            icon={<LogIn size={22} strokeWidth={2} aria-hidden="true" />}
             title={title}
             body={body}
             action={<a className="pa-btn" href={href} style={{ ...btn('primary'), textDecoration: 'none' }}>Sign In</a>}
@@ -485,12 +616,18 @@ export function SignInState({
    Segmented control · chips that respect the 44px / 8px touch rules.
    ═══════════════════════════════════════════════════════════════════════ */
 export function Segmented({ options, value, onChange, label, tone = 'accent', columns = null, idPrefix = 'seg' }) {
-    const active = {
-        accent: [T.accent, T.accentSoft, 'rgba(99,231,255,0.45)'],
-        purple: [T.purple, T.purpleSoft, 'rgba(167,139,250,0.45)'],
-        success: [T.success, T.successSoft, 'rgba(77,224,165,0.45)'],
-        warn: [T.warn, T.warnSoft, 'rgba(255,198,109,0.45)'],
-    }[tone] || [T.accent, T.accentSoft, 'rgba(99,231,255,0.45)'];
+    const activeBg = {
+        accent: 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)',
+        purple: 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)',
+        success: 'linear-gradient(180deg, #16865A 0%, #0B4D33 60%, #073121 100%)',
+        warn: 'linear-gradient(180deg, #1269C9 0%, #0A469B 55%, #062C63 100%)',
+    }[tone] || 'linear-gradient(180deg, #1981EC, #0C55C0 26%, #07377E 76%, #125BBA)';
+    const activeBorder = {
+        accent: '#56D8FF',
+        purple: '#63E7FF',
+        success: '#4DE0A5',
+        warn: '#86DAFF',
+    }[tone] || '#56D8FF';
 
     return (
         <div role="group" aria-label={label}>
@@ -499,7 +636,7 @@ export function Segmented({ options, value, onChange, label, tone = 'accent', co
                 display: columns ? 'grid' : 'flex',
                 gridTemplateColumns: columns ? `repeat(${columns}, minmax(0,1fr))` : undefined,
                 flexWrap: columns ? undefined : 'wrap',
-                gap: S.sm,
+                gap: 6,
             }}>
                 {options.map(optRaw => {
                     const opt = typeof optRaw === 'object' ? optRaw : { value: optRaw, label: String(optRaw) };
@@ -508,18 +645,18 @@ export function Segmented({ options, value, onChange, label, tone = 'accent', co
                         <button
                             key={`${idPrefix}-${opt.value}`}
                             type="button"
-                            className="pa-btn"
+                            className="pa-btn pa-seg-btn"
                             aria-pressed={on}
                             onClick={() => onChange?.(opt.value)}
                             style={{
-                                ...btn('secondary'),
-                                padding: '0 14px',
+                                ...(on ? btn('primary') : btn('secondary')),
+                                padding: '6px 10px',
                                 minHeight: 44,
-                                flex: columns ? undefined : '0 0 auto',
-                                background: on ? active[1] : T.surface2,
-                                color: on ? active[0] : T.textMuted,
-                                borderColor: on ? active[2] : T.borderHi,
-                                fontSize: F.label,
+                                flex: columns ? undefined : '1 1 auto',
+                                background: on ? activeBg : 'linear-gradient(180deg, #263F58, #112338 39%, #071420 77%, #12283C)',
+                                color: on ? '#FFFFFF' : '#E4EEF7',
+                                ...(on && tone === 'success' ? { border: `1px solid ${activeBorder}`, borderImage: 'none' } : {}),
+                                fontSize: F.caption,
                             }}
                         >
                             {opt.label}
@@ -548,12 +685,13 @@ export function useThrottledRefresh(fn, { enabled = true, minIntervalMs = 60000,
         fnRef.current?.();
     }, [minIntervalMs]);
 
+    const eventsKey = Array.isArray(events) ? events.join('|') : '';
     useEffect(() => {
-        if (!enabled || typeof document === 'undefined') return undefined;
+        if (!enabled || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
         run(true);
         const onVisible = () => { if (document.visibilityState === 'visible') run(false); };
         document.addEventListener('visibilitychange', onVisible);
-        const extra = events.map(name => {
+        const extra = (Array.isArray(events) ? events : []).map(name => {
             const h = () => run(true);
             window.addEventListener(name, h);
             return [name, h];
@@ -562,21 +700,38 @@ export function useThrottledRefresh(fn, { enabled = true, minIntervalMs = 60000,
             document.removeEventListener('visibilitychange', onVisible);
             extra.forEach(([name, h]) => window.removeEventListener(name, h));
         };
-    }, [enabled, run, events.join('|')]);
+    }, [enabled, run, eventsKey]);
 
     return run;
 }
 
-/** Wraps fetch with an AbortController that is cancelled on unmount. */
-export function useAbortableFetch() {
+/** Wraps fetch with an AbortController, request deadline timeout, and cancel-on-unmount. */
+export function useAbortableFetch(defaultTimeoutMs = 15000) {
     const ctrlRef = useRef(null);
-    useEffect(() => () => { try { ctrlRef.current?.abort(); } catch (e) { /* noop */ } }, []);
-    return useCallback((url, opts = {}) => {
+    const timerRef = useRef(null);
+    useEffect(() => () => {
+        if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
         try { ctrlRef.current?.abort(); } catch (e) { /* noop */ }
+    }, []);
+    return useCallback((url, opts = {}) => {
+        if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+        try { ctrlRef.current?.abort(); } catch (e) { /* noop */ }
+        const { timeoutMs = defaultTimeoutMs, ...fetchOpts } = opts || {};
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         ctrlRef.current = ctrl;
-        return fetch(url, ctrl ? { ...opts, signal: ctrl.signal } : opts);
-    }, []);
+        if (ctrl && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+            timerRef.current = setTimeout(() => {
+                try { ctrl.abort(); } catch (e) { /* noop */ }
+            }, timeoutMs);
+        }
+        const promise = fetch(url, ctrl ? { ...fetchOpts, signal: ctrl.signal } : fetchOpts);
+        return promise.finally(() => {
+            if (ctrlRef.current === ctrl && timerRef.current) {
+                clearTimeout(timerRef.current);
+                timerRef.current = null;
+            }
+        });
+    }, [defaultTimeoutMs]);
 }
 
 /** True when an abort caused the rejection (do not surface those as errors). */
@@ -585,17 +740,17 @@ export function isAbortError(e) {
 }
 
 /**
- * Deep-links a position/street focus into the sandbox. The sandbox page reads
- * `p` (hero position) and the leak-practice trio (leak/leakType/drill).
+ * Deep-links a position/street focus into the Personal Assistant Leak Finder
+ * where active corrective drills actually run (never the retired sandbox boundary).
  */
 export function buildPracticeHref({ position = null, street = null, label = null } = {}) {
     const params = new URLSearchParams();
-    if (position && position !== 'Any') params.set('p', position);
+    if (position && position !== 'Any') params.set('position', position);
     const type = label || [position, street].filter(Boolean).join(' ');
     if (type) params.set('leakType', type);
-    if (street && street !== 'Any') params.set('drill', String(street).toLowerCase());
+    if (street && street !== 'Any') params.set('street', String(street).toLowerCase());
     const qs = params.toString();
-    return `/hub/personal-assistant/sandbox${qs ? `?${qs}` : ''}`;
+    return `/hub/personal-assistant/leaks${qs ? `?${qs}` : ''}`;
 }
 
 export const kitTokens = { T, F, S, R, Z, btn, iconBtn };

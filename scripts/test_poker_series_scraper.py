@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import re
 import sys
 import unittest
 from datetime import date
@@ -87,6 +88,26 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
                 series, [{"start_date": "2099-08-01"}],
             ),
             (False, "event_start_date_outside_parent_window"),
+        )
+
+    def test_the_window_guard_allows_the_same_day_of_slack_as_the_year_pickers(self):
+        # 2026-11-29: Rock 'n' Roll Poker Open, header Nov 18 - Dec 2, first
+        # row a Nov 17 satellite. The picker kept it; the guard then dropped
+        # all 106 events.
+        series = {"start_date": "2026-11-18", "end_date": "2026-12-02"}
+        self.assertEqual(
+            "2026-11-17",
+            scraper.series_event_date("Nov", "17", 2026, ("2026-11-18", "2026-12-02")),
+        )
+        self.assertEqual(
+            (True, "matched"),
+            series_events_fit_parent_window(
+                series, [{"start_date": "2026-11-17"}, {"start_date": "2026-12-03"}],
+            ),
+        )
+        self.assertEqual(
+            (False, "event_start_date_outside_parent_window"),
+            series_events_fit_parent_window(series, [{"start_date": "2026-11-16"}]),
         )
 
     def test_missing_parent_window_does_not_invent_date_bounds(self):
@@ -529,6 +550,33 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
         self.assertEqual(0, control["error_streak"])
         self.assertEqual(6 * 60 * 60, control["sleep_seconds"])
 
+    def test_healthy_empty_cycles_survive_twelve_hours_without_restart(self):
+        elapsed = [0]
+        cycles = []
+        def cycle():
+            cycles.append(elapsed[0])
+            if len(cycles) == 3:
+                scraper.STOP_REQUESTED = True
+            return 0
+        def sleep(seconds):
+            elapsed[0] += seconds
+        with (mock.patch.object(scraper, "main", side_effect=cycle),
+              mock.patch.object(scraper.time, "sleep", side_effect=sleep),
+              mock.patch.object(scraper.time, "time", side_effect=lambda: elapsed[0]),
+              mock.patch.object(scraper, "log"),
+              mock.patch("signal.signal"),
+              mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True)):
+            scraper.run_daemon()
+        self.assertEqual([0, 21600, 43200], cycles)
+
+    def test_daemon_programming_failure_remains_a_failure(self):
+        with (mock.patch.object(scraper, "main", side_effect=TypeError("broken cycle")),
+              mock.patch.object(scraper, "log"), mock.patch("signal.signal"),
+              mock.patch("traceback.print_exc")):
+            with self.assertRaises(SystemExit) as stopped:
+                scraper.run_daemon()
+        self.assertEqual(1, stopped.exception.code)
+
     def test_numeric_official_source_is_fetched_once_and_identity_checked(self):
         wrong_page = """
         <html><head><title>Casino Lisboa Poker Tournaments</title></head>
@@ -541,7 +589,6 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
                 return_value=(wrong_page, 200, wrong_page.encode(), "b" * 64),
             ) as fetch,
             mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
-            mock.patch.object(scraper, "_try_hendonmob", return_value=[]),
             mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
             mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
         ):
@@ -733,6 +780,655 @@ class PokerSeriesDiscoveryTests(unittest.TestCase):
         self.assertEqual(patch["events_count"], 1)
 
 
+class LiveListingAndCardPlayerCoverage(unittest.TestCase):
+    """2026-11-29: the series collector read only page 1 of the PokerAtlas
+    listing, stored whole cards as series names, failed every run on series
+    with no published schedule, and its CardPlayer reader used a disallowed
+    search URL and looked for buy-ins on series rows."""
+
+    PA_CARDS = """
+    <a href="/poker-tournament-series/tampa-december-2026-mega-stack-hard-rock-tampa-2026">
+      <div class="series"><div class="logo"><img alt="Tampa"></div></div>
+      <div class="series-meta"><h2><span class="location"> Tampa, FL </span></h2>
+      <div class="details"><div class="event"><span class="title"> Tampa December 2026 Mega Stack </span>
+      <span class="venue"> Seminole Hard Rock Tampa </span></div>
+      <div class="other"><span class="date">Dec 3 - 6, 2026</span></div></div></div>
+    </a>
+    <a href="/poker-tournament-series/deepstack-extravaganza-iv-2026-venetian-las-vegas-2026">
+      <div class="series-meta"><h2><span class="location"> Las Vegas, NV </span></h2>
+      <div class="details"><div class="event"><span class="title"> DeepStack Extravaganza IV 2026 </span>
+      <span class="venue"> Venetian Las Vegas </span></div>
+      <div class="other"><span class="date">Nov 16 - Dec 23, 2026</span><span class="count">64 Events</span></div></div></div>
+    </a>
+    <a href="/poker-tournament-series/kelowna-cup-chances-casino-kelowna-2026">
+      <div class="series-meta"><h2><span class="location"> Kelowna, BC </span></h2>
+      <div class="details"><div class="event"><span class="title"> Kelowna Cup </span>
+      <span class="venue"> Chances Casino Kelowna </span></div>
+      <div class="other"><span class="date">Oct 30 - Feb 26, 2027</span><span class="count">16 Events</span></div></div></div>
+    </a>
+    """
+
+    CP_LISTING = """
+    <table class="w-100 cp-poker-table"><thead><tr><th>Dates</th><th>Series</th><th>Casino</th></tr></thead><tbody>
+    <tr data-seriesid="1776883"> <td>Nov 29, &#039;26 - Dec 20, &#039;26</td>
+      <td> <a class="brown-color" data-series_id="1776883" href="https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open"> 2026 Aria Poker Open </a> </td>
+      <td> <a class="brown-color" href="https://www.cardplayer.com/poker-tournaments?search%5Bquery%5D=Aria">Aria Resort &#8211; Casino</a> <span class="d-block">Las Vegas</span> </td>
+      <td></td><td></td><td></td></tr>
+    <tr data-seriesid="1500001"> <td>Nov 30, &#039;25 - Dec 21, &#039;25</td>
+      <td> <a href="https://www.cardplayer.com/poker-tournaments/1500001-2025-aria-poker-open"> 2025 Aria Poker Open </a> </td>
+      <td> <a href="#">Aria Resort &#8211; Casino</a> <span class="d-block">Las Vegas</span> </td></tr>
+    </tbody></table>
+    """
+
+    CP_SERIES_PAGE = """
+    <html><head><title>2026 Aria Poker Open Schedule (Nov 29, '26 - Dec 20, '26) - Poker Tournaments</title></head>
+    <body><h1>2026 Aria Poker Open</h1>
+    <table class="w-100 cp-poker-table"><tr><th>Event</th><th>Starts</th><th>Days</th><th>Buy-In</th><th>POY</th><th>Coverage</th></tr>
+    <tr><td> <a href="https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open/1776995"> $600 Pot-Limit Omaha $30K GTD </a> </td><td> Nov 29 </td><td> 1 </td><td> $600 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> $250 No-Limit Hold'em $10K GTD </a> </td><td> Nov 29 </td><td> 1 </td><td> $250 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> $10,100 No-Limit Hold'em Main Event* </a> </td><td> Dec 18 </td><td> 3 </td><td> $10,100 </td><td></td><td></td></tr>
+    <tr><td> <a href="#"> Outside The Window </a> </td><td> Mar 2 </td><td> 1 </td><td> $100 </td><td></td><td></td></tr>
+    <tr><td colspan="6">* Indicates multiple starting days</td></tr>
+    </table></body></html>
+    """
+
+    def test_listing_reads_title_venue_location_dates_and_count(self):
+        rows = {row["id"]: row for row in extract_pa_series_listing(self.PA_CARDS)}
+        tampa = rows["pa_tampa-december-2026-mega-stack-hard-rock-tampa-2026"]
+        self.assertEqual("Tampa December 2026 Mega Stack", tampa["name"])
+        self.assertEqual("Seminole Hard Rock Tampa", tampa["venue_name"])
+        self.assertEqual(("Tampa", "FL"), (tampa["city"], tampa["state"]))
+        self.assertEqual(("2026-12-03", "2026-12-06"), (tampa["start_date"], tampa["end_date"]))
+        self.assertEqual("pending", tampa["schedule_status"])
+        deepstack = rows["pa_deepstack-extravaganza-iv-2026-venetian-las-vegas-2026"]
+        self.assertEqual(("2026-11-16", "2026-12-23"), (deepstack["start_date"], deepstack["end_date"]))
+        self.assertEqual(64, deepstack["listed_event_count"])
+        self.assertEqual("published", deepstack["schedule_status"])
+        kelowna = rows["pa_kelowna-cup-chances-casino-kelowna-2026"]
+        self.assertEqual(("2026-10-30", "2027-02-26"), (kelowna["start_date"], kelowna["end_date"]))
+
+    def test_listing_dates_never_guess(self):
+        self.assertEqual((None, None), scraper.parse_pa_listing_dates("Coming Soon"))
+        self.assertEqual((None, None), scraper.parse_pa_listing_dates("Feb 30 - 31, 2026"))
+        self.assertEqual(("2026-12-05", "2026-12-05"), scraper.parse_pa_listing_dates("Dec 5, 2026"))
+
+    def test_listing_pages_after_the_first(self):
+        self.assertEqual(scraper.PA_SERIES_LISTING_URL, scraper.pa_series_listing_page_url(1))
+        self.assertTrue(scraper.pa_series_listing_page_url(2).endswith("?page=2"))
+        main_src = Path(scraper.__file__).read_text()
+        self.assertIn("pa_series_listing_page_url(listing_page)", main_src)
+
+    def test_unpublished_series_check_cardplayer_only_then_wait(self):
+        pending = next(row for row in extract_pa_series_listing(self.PA_CARDS)
+                       if row["schedule_status"] == "pending")
+        with (
+            mock.patch.object(scraper, "fetch_with_retry") as fetch,
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]) as cardplayer,
+            mock.patch.object(scraper, "_try_bravo_venue") as bravo,
+        ):
+            result = scraper.scrape_series(pending, object(), "00000000-0000-0000-0000-000000000001")
+        self.assertEqual(1, cardplayer.call_count)
+        fetch.assert_not_called()
+        bravo.assert_not_called()
+        self.assertTrue(result["skipped"])
+        self.assertFalse(result["found"])
+        self.assertIn("schedule_not_published", result["flags"])
+        self.assertFalse(scraper.record_unresolved_series_attempt(result))
+
+    def test_unpublished_series_use_a_cardplayer_schedule_when_one_exists(self):
+        pending = next(row for row in extract_pa_series_listing(self.PA_CARDS)
+                       if row["schedule_status"] == "pending")
+        events = scraper.extract_cardplayer_series_events(
+            self.CP_SERIES_PAGE.replace("Nov 29, '26 - Dec 20, '26", "Dec 3, '26 - Dec 6, '26")
+                               .replace("Nov 29", "Dec 3").replace("Dec 18", "Dec 5"),
+            pending["id"], pending["name"], "b",
+            "https://www.cardplayer.com/poker-tournaments/1-2026-tampa-december-mega-stack", "e" * 64, "FL",
+        )
+        self.assertTrue(events)
+        with (
+            mock.patch.object(scraper, "fetch_with_retry") as fetch,
+            mock.patch.object(scraper, "_try_cardplayer", return_value=events),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+        ):
+            result = scraper.scrape_series(pending, object(), "00000000-0000-0000-0000-000000000001")
+        fetch.assert_not_called()
+        self.assertTrue(result["found"])
+        self.assertEqual("cardplayer", result["source"])
+
+    def test_status_note_for_a_series_without_a_catalog_row_is_not_a_failure(self):
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"[]"
+        response.__enter__.return_value = response
+        before = scraper.RUN_ERRORS["patch_failed"]
+        with mock.patch.object(scraper.urllib.request, "urlopen", return_value=response):
+            self.assertIsNone(scraper.sb_patch_series("pa_x", {"scrape_status": "failed"}, missing_ok=True))
+            self.assertFalse(scraper.sb_patch_series("pa_x", {"scrape_status": "failed"}))
+        self.assertEqual(before + 1, scraper.RUN_ERRORS["patch_failed"])
+        scraper.RUN_ERRORS["patch_failed"] = before
+
+    def test_cardplayer_listing_rows_are_series_with_dates_and_venue(self):
+        rows = scraper.extract_cardplayer_listing(self.CP_LISTING)
+        self.assertEqual(2, len(rows))
+        self.assertEqual("2026 Aria Poker Open", rows[0]["name"])
+        self.assertEqual(("2026-11-29", "2026-12-20"), (rows[0]["start_date"], rows[0]["end_date"]))
+        self.assertEqual("Las Vegas", rows[0]["city"])
+        self.assertIn("Aria Resort", rows[0]["venue"])
+
+    def test_cardplayer_match_needs_identity_and_an_overlapping_window(self):
+        rows = scraper.extract_cardplayer_listing(self.CP_LISTING)
+        hit = scraper.match_cardplayer_series(
+            "Aria Poker Open", rows, "2026-11-29", "2026-12-20", "Aria Resort & Casino")
+        self.assertEqual("1776883", hit["series_id"])
+        self.assertIsNone(scraper.match_cardplayer_series(
+            "Aria Poker Open", rows, "2027-11-28", "2027-12-19"))
+        self.assertIsNone(scraper.match_cardplayer_series(
+            "Venetian DeepStack Extravaganza", rows, "2026-11-29", "2026-12-20"))
+
+    def test_cardplayer_never_requests_its_disallowed_search(self):
+        source = Path(scraper.__file__).read_text()
+        start = source.index("def cardplayer_listing")
+        end = source.index("def _try_cardplayer")
+        self.assertNotIn("?search", source[start:end].replace("``*?search``", ""))
+        try_cp = source[end:source.index("\n\ndef ", end + 10)]
+        self.assertNotIn("?search", try_cp)
+
+    def test_cardplayer_schedule_rows_become_dated_events(self):
+        events = scraper.extract_cardplayer_series_events(
+            self.CP_SERIES_PAGE, "pa_aria-poker-open-2026", "Aria Poker Open",
+            "00000000-0000-0000-0000-000000000001",
+            "https://www.cardplayer.com/poker-tournaments/1776883-2026-aria-poker-open",
+            "c" * 64, "NV", venue_name="Aria Resort & Casino", city="Las Vegas",
+        )
+        by_name = {event["event_name"]: event for event in events}
+        self.assertEqual(3, len(events))
+        plo = by_name["$600 Pot-Limit Omaha $30K GTD"]
+        self.assertEqual(("2026-11-29", 600, 30000, "PLO"),
+                         (plo["start_date"], plo["buy_in"], plo["guarantee"], plo["game_type"]))
+        nlh = by_name["$250 No-Limit Hold'em $10K GTD"]
+        self.assertEqual("NL Holdem", nlh["game_type"])
+        main = by_name["$10,100 No-Limit Hold'em Main Event"]
+        self.assertEqual(("2026-12-18", 10100), (main["start_date"], main["buy_in"]))
+        self.assertIsNone(main["start_time"])
+        self.assertEqual("cardplayer", main["source"])
+        self.assertNotIn("Outside The Window", by_name)
+
+    def test_cardplayer_page_without_a_window_yields_nothing(self):
+        page = self.CP_SERIES_PAGE.replace("(Nov 29, '26 - Dec 20, '26)", "")
+        self.assertEqual([], scraper.extract_cardplayer_series_events(
+            page, "x", "Aria Poker Open", "b", "u", "d" * 64))
+
+    def test_hyphenated_no_limit_is_not_limit_holdem(self):
+        self.assertEqual("NL Holdem", scraper.game_from_pa("No-Limit Hold'em"))
+        self.assertEqual("Limit Holdem", scraper.game_from_pa("Limit Hold'em"))
+        self.assertEqual("Omaha Hi-Lo", scraper.game_from_pa("Omaha Hi-Lo"))
+        self.assertEqual("Mixed", scraper.game_from_pa("8-Game Mix"))
+        self.assertEqual("Mixed", scraper.game_from("8-Game"))
+
+    def test_hendonmob_is_no_longer_a_source(self):
+        self.assertFalse(hasattr(scraper, "_try_hendonmob"))
+        source = Path(scraper.__file__).read_text()
+        self.assertNotIn("thehendonmob.com/event.php", source)
+
+
+class SeriesEventYearTests(unittest.TestCase):
+    """2026-11-29: six December-into-January series were stored as running all
+    year, because January 2027 rows were stamped January 2026."""
+
+    PAGE = """
+    <ol>
+      <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">30</span>
+        <span class="hour">11:00am</span><span class="detail name">NLH Winter Kickoff</span>
+        <div class="buy-in">$250</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">31</span>
+        <span class="hour">11:00am</span><span class="detail name">NLH New Year's Eve Deepstack</span>
+        <div class="buy-in">$400</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">2</span>
+        <span class="hour">12:00pm</span><span class="detail name">NLH Main Event Day 1A</span>
+        <div class="buy-in">$1,100</div><div class="type">NL Holdem</div></li>
+      <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">4</span>
+        <span class="hour">12:00pm</span><span class="detail name">NLH Main Event Final Day</span>
+        <div class="buy-in">$1,100</div><div class="type">NL Holdem</div></li>
+    </ol>
+    """
+
+    def _rows(self, uid, window=(None, None)):
+        return extract_pokeratlas_html_events(
+            self.PAGE, uid, "The Gardens Winter Series",
+            "00000000-0000-0000-0000-000000000001", "https://example.test/series",
+            "a" * 64, "CA", window=window,
+        )
+
+    def test_january_rows_roll_into_the_next_year_in_page_order(self):
+        rows = self._rows("pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026")
+        self.assertEqual(
+            ["2026-12-30", "2026-12-31", "2027-01-02", "2027-01-04"],
+            [row["start_date"] for row in rows],
+        )
+
+    def test_the_listing_window_decides_the_year_even_for_a_reused_old_slug(self):
+        # The year in a slug says nothing about the edition; the window does.
+        rows = self._rows(
+            "pa_new-years-extravaganza-venetian-las-vegas-2017",
+            window=("2026-12-30", "2027-01-04"),
+        )
+        self.assertEqual(
+            ["2026-12-30", "2026-12-31", "2027-01-02", "2027-01-04"],
+            [row["start_date"] for row in rows],
+        )
+
+    def test_a_row_that_fits_no_year_in_the_window_is_dropped_not_guessed(self):
+        rows = self._rows(
+            "pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026",
+            window=("2026-12-29", "2026-12-31"),
+        )
+        self.assertEqual(["2026-12-30", "2026-12-31"], [row["start_date"] for row in rows])
+
+    def test_series_event_date_rules(self):
+        self.assertEqual("2027-01-02", scraper.series_event_date("Jan", "2", 2026, (None, None), "2026-12-31"))
+        self.assertEqual("2026-03-25", scraper.series_event_date("Mar", "25", 2026))
+        self.assertEqual("2026-11-30", scraper.series_event_date("Nov", "30", 2026, (None, None), "2026-11-29"))
+        self.assertIsNone(scraper.series_event_date("Feb", "30", 2026))
+
+
+class DuplicateSeriesGuardTests(unittest.TestCase):
+    """2026-11-29: the Series tab listed the Venetian's New Year's
+    Extravaganza and the Rock 'n' Roll Poker Open twice each."""
+
+    VENETIAN_2017 = {"id": 1309, "series_uid": "pa_new-years-extravaganza-venetian-las-vegas-2017",
+                     "series_name": "New Year’s Extravaganza", "start_date": "2026-12-21",
+                     "end_date": "2027-01-07"}
+    RRPO_MANUAL = {"id": 1021, "series_uid": None, "series_name": "2026 Rock 'N' Roll Poker Open",
+                   "start_date": "2026-11-18", "end_date": "2026-12-02", "city": "Hollywood",
+                   "state": "FL", "tour_code": "SHRPO"}
+    MSPT_STOP = {"id": 1003, "series_uid": None,
+                 "series_name": "MSPT Rock 'N' Roll Poker Open (Main Event #331)",
+                 "start_date": "2026-11-18", "end_date": "2026-12-02", "state": "FL", "tour_code": "MSPT"}
+
+    def test_the_two_listings_seen_twice_are_recognised(self):
+        venetian = {"series_uid": "pa_new-years-extravaganza-2027-venetian-las-vegas-2026",
+                    "series_name": "New Year's Extravaganza 2027", "start_date": "2026-12-24",
+                    "end_date": "2027-01-10", "city": "Las Vegas", "state": "NV"}
+        self.assertEqual(self.VENETIAN_2017["series_uid"],
+                         scraper.series_duplicate_of(venetian, [self.VENETIAN_2017]))
+        rrpo = {"series_uid": "pa_2026-rock-n-roll-poker-open-hard-rock-hollywood-ft-lauderdale-2026",
+                "series_name": "2026 Rock ‘n’ Roll Poker Open", "start_date": "2026-11-17",
+                "end_date": "2026-12-02", "state": "FL"}
+        self.assertEqual("1021", scraper.series_duplicate_of(rrpo, [self.MSPT_STOP, self.RRPO_MANUAL]))
+
+    def test_distinct_listings_are_left_alone(self):
+        rrpo = {"series_uid": "pa_rrpo", "series_name": "2026 Rock 'n' Roll Poker Open",
+                "start_date": "2026-11-17", "end_date": "2026-12-02", "state": "FL"}
+        # The tour stop inside the festival, a same-name series in another
+        # state, a later edition, and a suppressed row are not duplicates.
+        others = [
+            self.MSPT_STOP,
+            dict(self.RRPO_MANUAL, state="NV", city="Las Vegas"),
+            dict(self.RRPO_MANUAL, start_date="2027-11-17", end_date="2027-12-01"),
+            dict(self.RRPO_MANUAL, is_suppressed=True),
+            dict(self.RRPO_MANUAL, series_uid="pa_rrpo"),
+        ]
+        self.assertIsNone(scraper.series_duplicate_of(rrpo, others))
+
+    def test_a_duplicate_is_skipped_without_degrading_the_run(self):
+        result = {
+            "series_uid": "pa_new-years-extravaganza-2027-venetian-las-vegas-2026",
+            "series_name": "New Year's Extravaganza 2027",
+            "resolved_url": "https://example.test/series", "source": "pokeratlas_html",
+            "found": True,
+            "events": [{"event_uid": "e1", "buy_in": 400, "start_date": "2026-12-24",
+                        "scrape_html_hash": "a" * 64,
+                        "scrape_timestamp": "2026-11-30T00:00:00+00:00",
+                        "source": "pokeratlas_html", "series_uid":
+                        "pa_new-years-extravaganza-2027-venetian-las-vegas-2026"}],
+        }
+
+        class Empty:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return b"[]"
+
+        with (
+            mock.patch.object(scraper.urllib.request, "urlopen", return_value=Empty()),
+            mock.patch.object(scraper, "sb_find_duplicate_series",
+                              return_value=self.VENETIAN_2017["series_uid"]),
+            mock.patch.object(scraper, "sb_upsert_events_confirmed") as upsert,
+            mock.patch.object(scraper, "log"),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            written = scraper.flush_chunk([result], "00000000-0000-0000-0000-000000000001", False)
+            self.assertEqual(0, written)
+            upsert.assert_not_called()
+            self.assertFalse(any(scraper.RUN_ERRORS.values()))
+        self.assertEqual(self.VENETIAN_2017["series_uid"], result["duplicate_of"])
+
+
+class ServedWithinWindowInvariantTests(unittest.TestCase):
+    """2026-11-29: 73 servable rows sat outside their own series' dates for
+    days while every run reported success. The run now reads back what it
+    wrote and counts every such row as an error."""
+
+    ROWS = [
+        {"id": "jan-2026", "start_date": "2026-01-04", "data_quality": "scraped_inferred"},
+        {"id": "satellite", "start_date": "2026-12-25", "data_quality": "scraped_inferred"},
+        {"id": "inside", "start_date": "2027-01-04", "data_quality": "scraped_verified"},
+        {"id": "manual-outside", "start_date": "2026-11-01", "data_quality": "manual_research"},
+        {"id": "retired", "start_date": "2026-01-05", "data_quality": "stale"},
+        {"id": "undated", "start_date": None, "data_quality": "scraped_inferred"},
+    ]
+
+    def test_only_servable_rows_beyond_the_slack_are_counted(self):
+        self.assertEqual(
+            ["jan-2026", "manual-outside"],
+            scraper.series_rows_outside_window(self.ROWS, "2026-12-26", "2027-01-11"),
+        )
+
+    def test_a_violation_degrades_the_run(self):
+        with (
+            mock.patch.object(scraper, "sb_get_series_events_for_reconciliation",
+                              return_value=self.ROWS),
+            mock.patch.object(scraper, "log"),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            found = scraper.verify_series_served_within_window(
+                "pa_the-gardens-winter-series", {"start_date": "2026-12-26", "end_date": "2027-01-11"})
+            self.assertEqual(2, found)
+            self.assertEqual(2, scraper.RUN_ERRORS["window_violations"])
+            control = scraper.daemon_cycle_control(10, dict(scraper.RUN_ERRORS), 0)
+        self.assertTrue(control["degraded"])
+
+    def test_no_window_or_unreadable_rows_counts_nothing(self):
+        with (
+            mock.patch.object(scraper, "sb_get_series_events_for_reconciliation", return_value=None),
+            mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True),
+        ):
+            self.assertEqual(0, scraper.verify_series_served_within_window("pa_x", {"start_date": "2026-12-26",
+                                                                                  "end_date": "2027-01-11"}))
+            self.assertEqual(0, scraper.verify_series_served_within_window("pa_x", {}))
+            self.assertEqual(0, scraper.RUN_ERRORS["window_violations"])
+
+    def test_collector_and_site_agree_on_what_is_served(self):
+        api = (Path(__file__).resolve().parents[1] / "pages" / "api" / "poker" / "series.js").read_text()
+        match = re.search(r"SERVABLE_EVENT_QUALITIES\s*=\s*\[([^\]]*)\]", api)
+        self.assertIsNotNone(match)
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", match.group(1))),
+                         set(scraper.SERVABLE_SERIES_EVENT_QUALITIES))
+
+
+class SeriesPageHeaderTests(unittest.TestCase):
+    """2026-11-29: the Venetian's New Year's Extravaganza 2027 was stored as
+    running 2027-01-01 to 2027-12-31, its December events a year late, and the
+    run that should have fixed it read its year window from that same wrong
+    row. Every PokerAtlas-collected series was also stored without its room,
+    city or state. The series page's own header carries all four."""
+
+    UID = "pa_new-years-extravaganza-2027-venetian-las-vegas-2026"
+    SLUG = UID[3:]
+
+    def _page(self, header_dates="Dec 24 - Jan 10, 2027", location="Las Vegas, NV"):
+        return f"""
+        <html><head>
+          <link rel="canonical" href="https://www.pokeratlas.com/poker-tournament-series/{self.SLUG}">
+          <title>New Year's Extravaganza 2027 Tournament Schedule and Information - PokerAtlas</title>
+        </head><body><header>
+          <h1>New Year's Extravaganza 2027</h1>
+          <div class="date">{header_dates}</div>
+
+          <div class="address">
+            <span class="name"><a href="/poker-room/venetian-las-vegas">Venetian Las Vegas</a></span>
+            <span class="location">{location}</span>
+          </div>
+        </header>
+        <ol>
+          <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">24</span>
+            <span class="hour">11:00am</span><span class="detail name">NYE 2027 #01 $400 NLH (1Day)</span>
+            <div class="buy-in">$400</div><div class="type">NL Holdem</div></li>
+          <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">31</span>
+            <span class="hour">11:00am</span><span class="detail name">NYE 2027 #12 $600 NLH Deepstack</span>
+            <div class="buy-in">$600</div><div class="type">NL Holdem</div></li>
+          <li class="panel tournament-item one-time"><span class="month">Jan</span><span class="day">10</span>
+            <span class="hour">12:00pm</span><span class="detail name">NYE 2027 #32 $200 NLH Bounty (1Day)</span>
+            <div class="buy-in">$200</div><div class="type">NL Holdem</div></li>
+        </ol></body></html>
+        """
+
+    def test_header_gives_the_dated_window_and_the_room(self):
+        self.assertEqual(
+            {
+                "start_date": "2026-12-24", "end_date": "2027-01-10",
+                "venue_name": "Venetian Las Vegas", "city": "Las Vegas", "state": "NV",
+            },
+            scraper.parse_pa_series_page_header(self._page()),
+        )
+
+    def test_header_reads_a_canadian_province_and_an_unreadable_range(self):
+        header = scraper.parse_pa_series_page_header(
+            self._page(header_dates="Sometime soon", location="Kelowna, BC"),
+        )
+        self.assertEqual({"venue_name": "Venetian Las Vegas", "city": "Kelowna", "state": "BC"}, header)
+        self.assertEqual({}, scraper.parse_pa_series_page_header("<div class='date'>Dec 1</div>"))
+
+    def test_window_choice(self):
+        page = {"start_date": "2026-12-24", "end_date": "2027-01-10"}
+        choose = scraper.pa_page_window_for_series
+        self.assertEqual(
+            ("2026-12-24", "2027-01-10", "page_window"),
+            choose({"start_date": "2027-01-01", "end_date": "2027-12-31"}, page),
+        )
+        self.assertEqual(("2026-12-24", "2027-01-10", "page_window"), choose({}, page))
+        self.assertEqual(
+            ("2026-03-01", "2026-03-09", "page_window_disjoint"),
+            choose({"start_date": "2026-03-01", "end_date": "2026-03-09"}, page),
+        )
+        self.assertEqual(
+            ("2026-12-26", "2027-01-10", "no_page_window"),
+            choose({"start_date": "2026-12-26", "end_date": "2027-01-10"}, {}),
+        )
+
+    def _scrape(self, stored):
+        page = self._page()
+        with (
+            mock.patch.object(scraper, "fetch_with_retry",
+                              return_value=(page, 200, page.encode(), "c" * 64)),
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
+            mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+            mock.patch.object(scraper, "log"),
+        ):
+            return scraper.scrape_series(
+                {"id": self.UID, "name": "New Year's Extravaganza 2027", **stored},
+                object(), "00000000-0000-0000-0000-000000000001",
+            )
+
+    def test_a_wrong_stored_window_is_corrected_from_the_page_not_kept(self):
+        result = self._scrape({"start_date": "2027-01-01", "end_date": "2027-12-31"})
+        self.assertTrue(result["found"], result["flags"])
+        self.assertEqual(
+            ["2026-12-24", "2026-12-31", "2027-01-10"],
+            sorted(row["start_date"] for row in result["events"]),
+        )
+        parent = build_series_parent_record(result, "00000000-0000-0000-0000-000000000001")
+        self.assertEqual(("2026-12-24", "2027-01-10"), (parent["start_date"], parent["end_date"]))
+        self.assertEqual(
+            ("Venetian Las Vegas", "Las Vegas", "NV"),
+            (parent["venue_name"], parent["city"], parent["state"]),
+        )
+
+    def test_a_page_answering_for_another_edition_is_refused_not_redated(self):
+        # Dec 24 and Jan 10 fit last season's window too; without the header
+        # check these rows would be stored as last season's events.
+        result = self._scrape({"start_date": "2025-12-24", "end_date": "2026-01-10"})
+        self.assertFalse(result["found"])
+        self.assertEqual([], result["events"])
+        self.assertIn("page_edition_mismatch", result["flags"])
+        self.assertNotIn("venue_name", result)
+
+    def test_a_parent_without_an_address_does_not_blank_a_stored_venue(self):
+        parent = build_series_parent_record(
+            {
+                "series_uid": self.UID, "series_name": "New Year's Extravaganza 2027",
+                "resolved_url": "https://example.test/series", "source": "pokeratlas_html",
+                "found": True,
+                "events": [{"start_date": "2026-12-24", "buy_in": 400,
+                            "scrape_html_hash": "d" * 64,
+                            "scrape_timestamp": "2026-11-30T00:00:00+00:00",
+                            "source": "pokeratlas_html"}],
+            },
+            "00000000-0000-0000-0000-000000000001",
+        )
+        self.assertIsNotNone(parent)
+        for key in ("venue_name", "city", "state"):
+            self.assertNotIn(key, parent)
+
+
+
+class SeriesEditionYearGuardTests(unittest.TestCase):
+    """2026-11-30: pokeratlas.com/poker-tournament-series/deepstack-extravaganza-iv-
+    venetian-las-vegas-2017 carries a CURRENT-year header ("Oct 30 - Dec 23, 2026")
+    over the 2017 edition: its description says "October 30 - November 26, 2017"
+    and its events are the 2017 schedule. The header overlapped the stored
+    window, so the 2017 edition would have been re-dated as running now."""
+
+    STALE_UID = "pa_deepstack-extravaganza-iv-venetian-las-vegas-2017"
+    CURRENT_UID = "pa_new-years-extravaganza-2027-venetian-las-vegas-2026"
+
+    @staticmethod
+    def _page(slug, title, header_dates, description):
+        return f"""
+        <html><head>
+          <link rel="canonical" href="https://www.pokeratlas.com/poker-tournament-series/{slug}">
+          <title>{title} Tournament Schedule and Information - PokerAtlas</title>
+          <meta name="description" content="{description}">
+        </head><body><header>
+          <h1>{title}</h1>
+          <div class="date">{header_dates}</div>
+          <div class="address">
+            <span class="name"><a href="/poker-room/venetian-las-vegas">Venetian Las Vegas</a></span>
+            <span class="location">Las Vegas, NV</span>
+          </div>
+        </header>
+        <div class="series-description"><p>{description}</p></div>
+        <ol>
+          <li class="panel tournament-item one-time"><span class="month">Nov</span><span class="day">2</span>
+            <span class="hour">11:00am</span><span class="detail name">DSE IV #01 $250 NLH</span>
+            <div class="buy-in">$250</div><div class="type">NL Holdem</div></li>
+          <li class="panel tournament-item one-time"><span class="month">Dec</span><span class="day">24</span>
+            <span class="hour">11:00am</span><span class="detail name">NYE #01 $400 NLH</span>
+            <div class="buy-in">$400</div><div class="type">NL Holdem</div></li>
+        </ol></body></html>
+        """
+
+    def _scrape(self, uid, page, stored):
+        with (
+            mock.patch.object(scraper, "fetch_with_retry",
+                              return_value=(page, 200, page.encode(), "f" * 64)),
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
+            mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+            mock.patch.object(scraper, "log"),
+        ):
+            return scraper.scrape_series({"id": uid, "name": "Series", **stored},
+                                         object(), "00000000-0000-0000-0000-000000000001")
+
+    def test_stale_2017_page_with_a_current_year_header_is_refused(self):
+        page = self._page(
+            self.STALE_UID[3:], "DeepStack Extravaganza IV", "Oct 30 - Dec 23, 2026",
+            "DeepStack Extravaganza IV runs October 30 - November 26, 2017 at the Venetian.",
+        )
+        header = scraper.parse_pa_series_page_header(page)
+        self.assertEqual(("2026-10-30", "2026-12-23"), (header["start_date"], header["end_date"]))
+        self.assertEqual([2017], header["description_years"])
+        stored = {"start_date": "2026-11-01", "end_date": "2026-12-23"}
+        self.assertEqual(
+            ("2026-11-01", "2026-12-23", "page_edition_mismatch"),
+            scraper.pa_page_window_for_series({"id": self.STALE_UID, **stored}, header),
+        )
+        result = self._scrape(self.STALE_UID, page, stored)
+        self.assertFalse(result["found"])
+        self.assertEqual([], result["events"])
+        self.assertIn("page_edition_mismatch", result["flags"])
+        self.assertNotIn("venue_name", result)
+
+    def test_slug_year_alone_refuses_a_header_two_years_on(self):
+        header = {"start_date": "2026-10-30", "end_date": "2026-12-23"}
+        self.assertEqual(
+            "page_edition_mismatch",
+            scraper.pa_page_window_for_series({"id": self.STALE_UID}, header)[2],
+        )
+
+    def test_a_description_in_another_year_refuses_the_header(self):
+        header = {"start_date": "2026-10-30", "end_date": "2026-12-23", "description_years": [2017]}
+        self.assertEqual(
+            "page_edition_mismatch",
+            scraper.pa_page_window_for_series({"id": "pa_deepstack-extravaganza-iv"}, header)[2],
+        )
+
+    def test_a_2026_series_running_into_january_2027_is_accepted(self):
+        page = self._page(
+            self.CURRENT_UID[3:], "New Year's Extravaganza 2027", "Dec 24 - Jan 10, 2027",
+            "New Year's Extravaganza 2027 runs December 24, 2026 - January 10, 2027.",
+        )
+        header = scraper.parse_pa_series_page_header(page)
+        self.assertEqual([2026, 2027], header["description_years"])
+        self.assertEqual(
+            ("2026-12-24", "2027-01-10", "page_window"),
+            scraper.pa_page_window_for_series(
+                {"id": self.CURRENT_UID, "start_date": "2027-01-01", "end_date": "2027-12-31"},
+                header,
+            ),
+        )
+        self.assertEqual(2026, scraper.pa_series_edition_year({"id": self.CURRENT_UID}))
+        result = self._scrape(self.CURRENT_UID, page,
+                              {"start_date": "2026-12-24", "end_date": "2027-01-10"})
+        self.assertNotIn("page_edition_mismatch", result["flags"])
+        self.assertIn("2026-12-24", [row["start_date"] for row in result["events"]])
+
+
+class SeriesDaemonCadenceTests(unittest.TestCase):
+    """The 6-hourly series cycle drifted to 6h24m-6h42m: it counted 21,600
+    one-second sleeps after each cycle ended."""
+
+    def test_cycles_start_every_six_hours_from_the_previous_start(self):
+        clock = [0.0]
+        starts = []
+
+        def cycle():
+            starts.append(clock[0])
+            clock[0] += 600.0                     # a ten-minute cycle
+            if len(starts) == 3:
+                scraper.STOP_REQUESTED = True
+            return 5
+
+        def slow_sleep(seconds):
+            clock[0] += seconds * 1.05            # every tick overshoots by 5%
+
+        with (mock.patch.object(scraper, "main", side_effect=cycle),
+              mock.patch.object(scraper.time, "sleep", side_effect=slow_sleep),
+              mock.patch.object(scraper.time, "time", side_effect=lambda: clock[0]),
+              mock.patch.object(scraper, "log"),
+              mock.patch("signal.signal"),
+              mock.patch.dict(scraper.RUN_ERRORS, {k: 0 for k in scraper.RUN_ERRORS}, clear=True)):
+            try:
+                scraper.run_daemon()
+            finally:
+                scraper.STOP_REQUESTED = False
+        gaps = [b - a for a, b in zip(starts, starts[1:])]
+        self.assertEqual(2, len(gaps))
+        for gap in gaps:
+            self.assertGreaterEqual(gap, 21600.0)
+            self.assertLess(gap, 21600.0 + 1.1)
+
+    def test_degraded_backoff_counts_from_the_end_of_the_failed_cycle(self):
+        control = {"degraded": True, "sleep_seconds": 300}
+        self.assertEqual(1300.0, scraper.daemon_next_cycle_at(0.0, 1000.0, control))
+        control = {"degraded": False, "sleep_seconds": 21600}
+        self.assertEqual(21600.0, scraper.daemon_next_cycle_at(0.0, 1000.0, control))
+
 class AuthoritativeEventReconciliationTests(unittest.TestCase):
     SOURCE_URL = (
         "https://www.pokeratlas.com/poker-tournament-series/"
@@ -796,6 +1492,62 @@ class AuthoritativeEventReconciliationTests(unittest.TestCase):
             ),
             ["retire"],
         )
+
+    def test_a_past_row_outside_the_page_dates_is_not_history(self):
+        # 2026-11-29: The Gardens Winter Series (Dec 26 - Jan 11, 2027) kept
+        # its January 2027 events dated January 2026 as "history".
+        rows = [
+            self._row("retire-misdated", "jan-2026", source_url=self.SOURCE_URL,
+                      start_date="2026-01-04"),
+            self._row("keep-real-history", "dec-27", source_url=self.SOURCE_URL,
+                      start_date="2026-12-27"),
+            self._row("keep-satellite", "dec-25", source_url=self.SOURCE_URL,
+                      start_date="2026-12-25"),
+        ]
+        later = date(2027, 1, 30)
+        self.assertEqual(
+            ["retire-misdated"],
+            scraper.retirable_series_event_ids(
+                rows, {"current-event"}, "pa_daytona", self.SOURCE_URL,
+                today=later, window=("2026-12-26", "2027-01-11"),
+            ),
+        )
+        # Without page-verified dates the grace window still protects all past rows.
+        self.assertEqual(
+            [],
+            scraper.retirable_series_event_ids(
+                rows, {"current-event"}, "pa_daytona", self.SOURCE_URL, today=later,
+            ),
+        )
+
+    def test_a_series_page_carries_its_dates_into_reconciliation(self):
+        uid = "pa_the-gardens-winter-series-the-gardens-hawaiian-gardens-2026"
+        page = (
+            f'<link rel="canonical" href="https://www.pokeratlas.com/poker-tournament-series/{uid[3:]}">'
+            '<h1>The Gardens Winter Series</h1>'
+            '<div class="date">Dec 26 - Jan 11, 2027</div>'
+            '<div class="address"><span class="name"><a href="/poker-room/the-gardens-casino">'
+            'The Gardens Casino</a></span><span class="location">Hawaiian Gardens, CA</span></div>'
+            '<ol><li class="panel tournament-item one-time"><span class="month">Jan</span>'
+            '<span class="day">4</span><span class="hour">12:00pm</span>'
+            '<span class="detail name">Winter Series NLH</span><div class="buy-in">$130</div>'
+            '<div class="type">NL Holdem</div></li></ol>'
+        )
+        with (
+            mock.patch.object(scraper, "fetch_with_retry",
+                              return_value=(page, 200, page.encode(), "e" * 64)),
+            mock.patch.object(scraper, "_try_cardplayer", return_value=[]),
+            mock.patch.object(scraper, "_try_bravo_venue", return_value=[]),
+            mock.patch.object(scraper, "save_evidence", return_value="evidence.json"),
+            mock.patch.object(scraper, "log"),
+        ):
+            result = scraper.scrape_series(
+                {"id": uid, "name": "The Gardens Winter Series"},
+                object(), "00000000-0000-0000-0000-000000000001",
+            )
+        self.assertTrue(result["reconcile_complete"])
+        self.assertEqual(("2026-12-26", "2027-01-11"), result["reconcile_window"])
+        self.assertEqual(["2027-01-04"], [row["start_date"] for row in result["events"]])
 
     def test_empty_or_unproven_current_set_can_never_retire_rows(self):
         rows = [self._row("do-not-retire", "old-event", source_url=self.SOURCE_URL)]
@@ -982,6 +1734,200 @@ class AuthoritativeEventReconciliationTests(unittest.TestCase):
             self.assertEqual(scraper.flush_chunk([result], "batch", False), 1)
         patch_parent.assert_not_called()
         reconcile.assert_not_called()
+
+
+class SessionTeardownStopsPlaywright(unittest.TestCase):
+    """2026-11-17, incident 10dabbbe: one failed close wedged the series daemon.
+
+    Playwright's sync API keeps its asyncio loop registered as running on the
+    thread until Playwright.stop(). Scrapling 0.4.7 SyncSession.close() closes
+    context, browser, then Playwright, and stops at the first error, so a dead
+    context left the loop running and every later create_session() refused
+    with "cannot start sync Playwright inside a running event loop".
+    """
+
+    class _Playwright:
+        def __init__(self):
+            import asyncio
+            self.loop = asyncio.new_event_loop()
+            asyncio._set_running_loop(self.loop)
+            self.stopped = 0
+
+        def stop(self):
+            import asyncio
+            self.stopped += 1
+            asyncio._set_running_loop(None)
+            self.loop.close()
+
+    class _DeadContext:
+        def close(self):
+            raise RuntimeError("Target page, context or browser has been closed")
+
+    class _Browser:
+        def __init__(self):
+            self.closed = 0
+
+        def close(self):
+            self.closed += 1
+
+    def _session(self):
+        outer = self
+
+        class ScraplingLikeSession:
+            # The exact order and early exit of scrapling SyncSession.close().
+            def __init__(self):
+                self.playwright = outer._Playwright()
+                self.browser = outer._Browser()
+                self.context = outer._DeadContext()
+                self._is_alive = True
+
+            def close(self):
+                if not self._is_alive:
+                    return
+                if self.context:
+                    self.context.close()
+                    self.context = None
+                if self.browser:
+                    self.browser.close()
+                    self.browser = None
+                if self.playwright:
+                    self.playwright.stop()
+                    self.playwright = None
+                self._is_alive = False
+
+        return ScraplingLikeSession()
+
+    def tearDown(self):
+        import asyncio
+        asyncio._set_running_loop(None)
+
+    def _running_loop(self):
+        import asyncio
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        return True
+
+    def test_the_old_swallowed_close_leaves_the_loop_running(self):
+        session = self._session()
+        playwright = session.playwright
+        try:
+            session.close()
+        except Exception:
+            pass
+        self.assertTrue(self._running_loop(), "reproduces the wedge create_session() refuses")
+        playwright.stop()
+
+    def test_close_session_stops_playwright_after_a_dead_context(self):
+        session = self._session()
+        playwright, browser = session.playwright, session.browser
+        with mock.patch.object(scraper, "log"):
+            scraper.close_session(session)
+        self.assertFalse(self._running_loop(), "the next create_session() must be able to start")
+        self.assertEqual(playwright.stopped, 1)
+        self.assertEqual(browser.closed, 1)
+        self.assertIsNone(session.playwright)
+        self.assertIsNone(session.browser)
+        self.assertIsNone(session.context)
+
+    def test_close_session_is_once_and_tolerates_none_and_clean_sessions(self):
+        with mock.patch.object(scraper, "log"):
+            scraper.close_session(None)
+            session = self._session()
+            session.context = None
+            playwright = session.playwright
+            scraper.close_session(session)
+            scraper.close_session(session)
+        self.assertEqual(playwright.stopped, 1)
+        self.assertFalse(self._running_loop())
+
+    def test_every_session_release_goes_through_close_session(self):
+        import re as _re
+        source = Path(scraper.__file__).read_text()
+        helper = source[source.index("def close_session("):source.index("def create_session(")]
+        self.assertEqual(len(_re.findall(r"session\.close\(\)", source)),
+                         len(_re.findall(r"session\.close\(\)", helper)))
+        self.assertNotRegex(source, r"try: session\.close\(\)")
+
+
+class RestartPublishesTheLiveSession(unittest.TestCase):
+    """2026-11-17, incident 10dabbbe: the drift restart left the closed session
+    published, so fetch_with_retry() fetched on it and its recovery tried to
+    start a second Playwright beside the live replacement."""
+
+    class _Session:
+        def __init__(self, name):
+            self.name = name
+            self.closed = False
+            self.fetches = 0
+
+        def fetch(self, url, **kwargs):
+            self.fetches += 1
+            if self.closed:
+                raise RuntimeError("Context manager has been closed")
+            return mock.Mock(status=200, body=b"<html>" + self.name.encode() + b"</html>")
+
+        def close(self):
+            self.closed = True
+
+    def setUp(self):
+        self.saved = scraper.CURRENT_SESSION
+        self.made = []
+
+        def make():
+            session = self._Session("replacement-%d" % len(self.made))
+            self.made.append(session)
+            return session
+
+        patches = [mock.patch.object(scraper, "create_session", side_effect=make),
+                   mock.patch.object(scraper, "log"),
+                   mock.patch.object(scraper.time, "sleep")]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        scraper.CURRENT_SESSION = self.saved
+
+    def test_a_restart_publishes_the_replacement_and_fetches_follow_it(self):
+        old = self._Session("old")
+        scraper.CURRENT_SESSION = old
+        new = scraper.restart_session(old)
+        self.assertTrue(old.closed)
+        self.assertIs(scraper.CURRENT_SESSION, new)
+        html, status, _, _ = scraper.fetch_with_retry(new, "https://example.invalid/series")
+        self.assertEqual(status, 200)
+        self.assertIn("replacement-0", html)
+        self.assertEqual(old.fetches, 0, "nothing may fetch on the closed session")
+        self.assertEqual(len(self.made), 1, "no second browser beside the live one")
+
+    def test_the_old_unpublished_drift_restart_fetched_on_the_closed_session(self):
+        # The pre-fix drift branch: close, create, rebind the local only.
+        old = self._Session("old")
+        scraper.CURRENT_SESSION = old
+        scraper.close_session(old)
+        new = scraper.create_session()
+        scraper.fetch_with_retry(new, "https://example.invalid/series")
+        self.assertGreater(old.fetches, 0)
+        self.assertEqual(new.fetches, 0)
+        self.assertGreater(len(self.made), 1, "its recovery started a second browser")
+
+    def test_every_restart_site_goes_through_restart_session(self):
+        import re as _re
+        source = Path(scraper.__file__).read_text()
+        body = source[source.index("def restart_session("):source.index("def create_session(")]
+        for match in _re.finditer(r"^( *)(\w+) = create_session\(\)\n", source, _re.M):
+            if body.find(match.group(0).strip()) != -1 and match.start() > source.index("def restart_session(") \
+                    and match.start() < source.index("def create_session("):
+                continue
+            following = source[match.end():match.end() + 200].lstrip()
+            self.assertTrue(following.startswith("CURRENT_SESSION = " + match.group(2)),
+                            "an unpublished session start: " + source[match.start():match.end() + 80])
+        for marker in ('log("  ⚡ Drift detected', 'log("  🔄 6h session refresh',
+                       'log(f"  ♻️  Recycle at', 'log(f"  ⚡ Circuit breaker'):
+            start = source.index(marker)
+            self.assertIn("restart_session(session", source[start:start + 300], marker)
 
 
 if __name__ == "__main__":

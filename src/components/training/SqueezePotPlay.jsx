@@ -22,7 +22,7 @@ const SQUEEZE_SPOTS = [
       { action: 'C-bet 60-70%', detail: 'Slightly higher c-bet frequency because of the dead money and strong perceived range.' },
       { action: 'Don\'t slow play', detail: 'With dead money in the pot, build it with your strong hands. No need to get cute.' },
     ]},
-  { title: 'You Squeezed and Got 4-Bet', color: '#8b5cf6',
+  { title: 'You Squeezed and Got 4-Bet', color: '#86daff',
     desc: 'Someone 4-bet your squeeze. This is a big decision point.',
     strategy: [
       { action: 'With AA, KK: 5-bet shove', detail: 'Always. These hands are too strong to flat and risk seeing a flop multi-way.' },
@@ -38,7 +38,7 @@ export default function SqueezePotPlay() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Squeeze Pot Dynamics
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>After The Squeeze - How To Navigate These Bloated Pots.</p>

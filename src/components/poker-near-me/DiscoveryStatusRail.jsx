@@ -8,10 +8,15 @@ function formatAge(minutes) {
 }
 
 function liveFeedLabel(mode) {
-  if (mode === 'live') return { label: 'Live observations', tone: 'live' };
-  if (mode === 'mixed') return { label: 'Observed + modeled', tone: 'modeled' };
-  if (mode === 'estimated') return { label: 'Modeled coverage', tone: 'modeled' };
-  if (mode === 'none') return { label: 'Feed offline', tone: 'offline' };
+  if (mode === 'live') return { label: 'Live Observations', tone: 'live' };
+  if (mode === 'mixed') return { label: 'Observed + Modeled', tone: 'modeled' };
+  if (mode === 'estimated') return { label: 'Modeled Coverage', tone: 'modeled' };
+  if (mode === 'none') return { label: 'Feed Offline', tone: 'offline' };
+  // The catalog mode (games each room lists, no live count) is what the feed
+  // reports while observed and modeled history are unavailable. It fell
+  // through to "Connecting", so the rail said Connecting forever above a
+  // zero table count (measured 2026-11-29, 12s after a 0.7s response).
+  if (mode === 'catalog') return { label: 'Games Listed', tone: 'neutral' };
   return { label: 'Connecting', tone: 'pending' };
 }
 
@@ -48,7 +53,9 @@ export default function DiscoveryStatusRail({
             ? 'Pending'
             : liveDataMode === 'none'
               ? 'Unavailable'
-              : liveTableCount.toLocaleString()}
+              : liveDataMode === 'catalog'
+                ? 'Not Reported'
+                : liveTableCount.toLocaleString()}
         </dd>
       </div>
       <div className="pnm-status-rail__item">

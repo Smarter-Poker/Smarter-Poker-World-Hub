@@ -21,12 +21,12 @@ const PAYOUT_TYPES = [
     strategy: 'Survival matters more. Each pay jump is significant. Tighter play is rewarded.',
     adjust: 'ICM impact is extreme. Avoid marginal spots. Let short stacks bust. Ladder up.',
     examples: 'Satellite tournaments (all qualifiers get equal prize), some invitational formats.' },
-  { structure: 'Progressive Knockout (PKO)', icon: '»', color: '#f59e0b',
+  { structure: 'Progressive Knockout (PKO)', icon: '»', color: '#86daff',
     distribution: '50% to bounties, 50% to prizes. Each knockout = cash in your pocket.',
     strategy: 'Bounties change the math. Call wider when you can win a bounty. Your own bounty grows with each KO.',
     adjust: 'Adjust calling ranges based on bounty size vs risk. Large bounties = call much wider.',
     examples: 'PKO format on PokerStars, GGPoker Progressive KO tournaments.' },
-  { structure: 'Turbo / Hyper-Turbo', icon: '⌁', color: '#8b5cf6',
+  { structure: 'Turbo / Hyper-Turbo', icon: '⌁', color: '#86daff',
     distribution: 'Same as standard, but blind levels are fast (3-5 min each).',
     strategy: 'Push/fold comes much earlier. Less postflop play. Preflop ranges and shove/fold math are critical.',
     adjust: 'Study push/fold charts extensively. You\'ll be in shove/fold mode by level 5-6.',
@@ -39,7 +39,7 @@ export default function PayoutStructure() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Payout Structures
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>How Prize Distribution Shapes Your Strategy.</p>
@@ -56,12 +56,12 @@ export default function PayoutStructure() {
       </div>
 
       <motion.div key={structIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 24 }}>{struct.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: struct.color }}>{struct.structure}</span>
         </div>
-        <div style={{ background: `${struct.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'monospace' }}>
+        <div style={{ background: `${struct.color}08`, borderRadius: 8, padding: 8, marginBottom: 10, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
           <div style={{ fontSize: 12, color: '#64748b' }}>Distribution</div>
           <div style={{ fontSize: 12, color: struct.color }}>{struct.distribution}</div>
         </div>
@@ -74,8 +74,8 @@ export default function PayoutStructure() {
             <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6' }}>Key Adjustment</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{struct.adjust}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Examples</div>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Examples</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{struct.examples}</div>
           </div>
         </div>

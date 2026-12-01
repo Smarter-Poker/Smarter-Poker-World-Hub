@@ -24,7 +24,7 @@
 
 // The worker body, as a string. Pure data — importing it costs nothing at
 // runtime and it is never touched during SSR. See the worker section below.
-import { EQUITY_WORKER_SOURCE } from './equityWorkerSource';
+import { EQUITY_WORKER_SOURCE } from './equityWorkerSource.js';
 
 /* @equity-core:start */
 
@@ -98,8 +98,8 @@ function evaluateHand(cards) {
     for (let i = 0; i < cards.length; i++) {
         const c = cards[i];
         if (!c || c.length < 2) continue;
-        const v = RANK_VALUES[c[0]];
-        const s = SUIT_INDEX[c[1]];
+        const v = RANK_VALUES[c[0].toUpperCase()];
+        const s = SUIT_INDEX[c[1].toLowerCase()];
         if (!v || s === undefined) continue;
         rankCount[v] += 1;
         suitCount[s] += 1;
@@ -186,13 +186,15 @@ function evaluateHand(cards) {
  */
 function expandNotation(hand) {
     const combos = [];
-    if (!hand || hand.length < 2) return combos;
+    if (!hand || hand.length < 2 || hand.length > 3) return combos;
     const r1 = hand[0].toUpperCase();
     const r2 = hand[1].toUpperCase();
     if (!RANK_VALUES[r1] || !RANK_VALUES[r2]) return combos;
     const suffix = (hand[2] || '').toLowerCase();
+    if (suffix && suffix !== 's' && suffix !== 'o') return combos;
 
     if (r1 === r2) {
+        if (suffix) return combos;
         for (let i = 0; i < 4; i++) {
             for (let j = i + 1; j < 4; j++) combos.push([`${r1}${SUITS[i]}`, `${r2}${SUITS[j]}`]);
         }
@@ -212,30 +214,101 @@ function expandNotation(hand) {
     return combos;
 }
 
+function normalizeCardToken(card) {
+    if (typeof card !== 'string') return null;
+    const raw = card.trim();
+    const clean = raw.startsWith('10') ? `T${raw.slice(2)}` : raw;
+    if (clean.length !== 2) return null;
+    const rank = clean[0].toUpperCase();
+    const suit = clean[1].toLowerCase();
+    if (!RANK_VALUES[rank] || !SUITS.includes(suit)) return null;
+    return `${rank}${suit}`;
+}
+
+function normalizeUniqueCards(heroCards, boardCards) {
+    const hero = (heroCards || []).map(normalizeCardToken);
+    const board = (boardCards || []).slice(0, 5).map(normalizeCardToken);
+    if (hero.some(c => !c) || board.some(c => !c)) return { ok: false, error: 'invalid_card', hero: [], board: [] };
+    const all = [...hero, ...board];
+    if (new Set(all).size !== all.length) return { ok: false, error: 'card_collision', hero, board };
+    return { ok: true, hero, board };
+}
+
+function hasExplicitRangeSpec(range) {
+    if (!range) return false;
+    if (Array.isArray(range)) return range.some(tok => String(tok || '').trim().length > 0);
+    return String(range).trim().length > 0;
+}
+
 /**
  * Expand a '+' shorthand ('77+', 'A2s+', 'KTo+') into explicit notations.
  */
 function expandPlus(token) {
     const base = token.slice(0, -1);
     if (base.length < 2) return [];
-    const hi = base[0].toUpperCase();
-    const lo = base[1].toUpperCase();
+    const r0 = base[0].toUpperCase();
+    const r1 = base[1].toUpperCase();
     const suffix = base.slice(2).toLowerCase();
-    const hiV = RANK_VALUES[hi], loV = RANK_VALUES[lo];
-    if (!hiV || !loV) return [];
+    const v0 = RANK_VALUES[r0], v1 = RANK_VALUES[r1];
+    if (!v0 || !v1) return [];
 
     const out = [];
-    if (hi === lo) {
-        for (let v = loV; v <= 14; v++) {
+    if (r0 === r1) {
+        for (let v = v1; v <= 14; v++) {
             const r = RANKS[v - 2];
             out.push(`${r}${r}`);
         }
         return out;
     }
+    const hiV = Math.max(v0, v1);
+    const loV = Math.min(v0, v1);
+    const hi = RANKS[hiV - 2];
     for (let v = loV; v < hiV; v++) {
         out.push(`${hi}${RANKS[v - 2]}${suffix}`);
     }
     return out;
+}
+
+function expandDash(token) {
+    const parts = token.split('-').map(p => p.trim()).filter(Boolean);
+    if (parts.length !== 2) return [];
+    const [a, b] = parts;
+    if (a.length < 2 || a.length > 3 || b.length < 2 || b.length > 3) return [];
+    const a1 = a[0].toUpperCase(), a2 = a[1].toUpperCase(), sa = (a[2] || '').toLowerCase();
+    const b1 = b[0].toUpperCase(), b2 = b[1].toUpperCase(), sb = (b[2] || '').toLowerCase();
+    if (sa !== sb || (sa && sa !== 's' && sa !== 'o')) return [];
+    const av1 = RANK_VALUES[a1], av2 = RANK_VALUES[a2], bv1 = RANK_VALUES[b1], bv2 = RANK_VALUES[b2];
+    if (!av1 || !av2 || !bv1 || !bv2) return [];
+
+    const out = [];
+    if (a1 === a2 && b1 === b2 && !sa) {
+        const lo = Math.min(av1, bv1), hi = Math.max(av1, bv1);
+        for (let v = lo; v <= hi; v++) {
+            const r = RANKS[v - 2];
+            out.push(`${r}${r}`);
+        }
+        return out;
+    }
+    if (a1 === b1 && a1 !== a2 && b1 !== b2) {
+        const lo = Math.min(av2, bv2), hi = Math.max(av2, bv2);
+        for (let v = lo; v <= hi; v++) {
+            if (v === av1) continue;
+            out.push(`${a1}${RANKS[v - 2]}${sa}`);
+        }
+        return out;
+    }
+    // Diagonal connector / gapper spans (e.g. 'JTs-54s', 'T9o-76o', 'J9s-64s')
+    const aHi = Math.max(av1, av2), aLo = Math.min(av1, av2);
+    const bHi = Math.max(bv1, bv2), bLo = Math.min(bv1, bv2);
+    const gap = aHi - aLo;
+    if (gap > 0 && gap === (bHi - bLo)) {
+        const lo = Math.min(aHi, bHi), hi = Math.max(aHi, bHi);
+        for (let v = lo; v <= hi; v++) {
+            out.push(`${RANKS[v - 2]}${RANKS[v - gap - 2]}${sa}`);
+        }
+        return out;
+    }
+    return [];
 }
 
 /**
@@ -247,6 +320,11 @@ function expandPlus(token) {
  */
 export function expandRangeToCombos(range, deadCards = new Set()) {
     if (!range) return [];
+    const normalizedDead = new Set(
+        Array.from(deadCards || [], (c) => (
+            typeof c === 'string' && c.length >= 2 ? `${c[0].toUpperCase()}${c[1].toLowerCase()}` : c
+        )),
+    );
     const tokens = Array.isArray(range)
         ? range
         : String(range).split(/[,\s]+/);
@@ -256,10 +334,12 @@ export function expandRangeToCombos(range, deadCards = new Set()) {
     tokens.forEach(rawToken => {
         const token = String(rawToken || '').trim();
         if (!token) return;
-        const notations = token.endsWith('+') ? expandPlus(token) : [token];
+        const notations = token.endsWith('+')
+            ? expandPlus(token)
+            : (token.includes('-') ? expandDash(token) : [token]);
         notations.forEach(notation => {
             expandNotation(notation).forEach(([a, b]) => {
-                if (deadCards.has(a) || deadCards.has(b)) return;
+                if (normalizedDead.has(a) || normalizedDead.has(b)) return;
                 const key = a < b ? `${a}${b}` : `${b}${a}`;
                 if (seen.has(key)) return;
                 seen.add(key);
@@ -328,14 +408,24 @@ function makeRng(seed) {
  * @param {number|null} seed
  */
 function calculateEquityMultiway(heroCards, board, simulations, villainRanges, seed) {
+    const norm = normalizeUniqueCards(heroCards, board);
+    if (!norm.ok) {
+        return { heroEquity: null, villainEquity: null, ties: 0, sampleSize: 0, rangeCombos: 0, villains: villainRanges.length, invalid: true, error: norm.error };
+    }
+    heroCards = norm.hero;
+    board = norm.board;
     const usedCards = new Set([...heroCards, ...board]);
     const deck = makeDeckState(buildDeck().filter(c => !usedCards.has(c)));
     const cardsNeeded = Math.max(0, 5 - board.length);
 
-    // Per-villain combo lists. A villain whose range is empty (or fully dead)
-    // draws random cards instead — same degradation the heads-up path has.
+    const explicitFlags = villainRanges.map(hasExplicitRangeSpec);
     const comboLists = villainRanges.map(r => expandRangeToCombos(r, usedCards));
     const nVillains = comboLists.length;
+    for (let i = 0; i < nVillains; i++) {
+        if (explicitFlags[i] && comboLists[i].length === 0) {
+            return { heroEquity: null, villainEquity: null, ties: 0, sampleSize: 0, rangeCombos: 0, villains: nVillains, blocked: true };
+        }
+    }
     let totalCombos = 0;
     for (let i = 0; i < nVillains; i++) totalCombos += comboLists[i].length;
 
@@ -425,7 +515,7 @@ function calculateEquityMultiway(heroCards, board, simulations, villainRanges, s
     }
 
     if (trials === 0) {
-        return { heroEquity: 50, villainEquity: 50, ties: 0, sampleSize: 0, rangeCombos: totalCombos, villains: nVillains };
+        return { heroEquity: null, villainEquity: null, ties: 0, sampleSize: 0, rangeCombos: totalCombos, villains: nVillains, blocked: true };
     }
 
     const heroEquity = Math.round((heroShare / trials) * 1000) / 10;
@@ -475,12 +565,21 @@ export function calculateEquity(heroCards, boardCards = [], simulations = 2000, 
         villainRange = list.length === 1 ? list[0] : null;
     }
 
-    const board = (boardCards || []).slice(0, 5);
+    const norm = normalizeUniqueCards(heroCards, boardCards);
+    if (!norm.ok) {
+        return { heroEquity: null, villainEquity: null, ties: 0, sampleSize: 0, rangeCombos: 0, invalid: true, error: norm.error };
+    }
+    heroCards = norm.hero;
+    const board = norm.board;
     const usedCards = new Set([...heroCards, ...board]);
     const deck = makeDeckState(buildDeck().filter(c => !usedCards.has(c)));
     const cardsNeeded = Math.max(0, 5 - board.length);
 
+    const hasRangeSpec = hasExplicitRangeSpec(villainRange);
     const combos = expandRangeToCombos(villainRange, usedCards);
+    if (hasRangeSpec && combos.length === 0) {
+        return { heroEquity: null, villainEquity: null, ties: 0, sampleSize: 0, rangeCombos: 0, blocked: true };
+    }
     const useRange = combos.length > 0;
 
     const rnd = makeRng(seed);
@@ -591,6 +690,11 @@ export function simulateRunouts(heroCards, boardCards, trials = 300, villainRang
     // A complete board has no next card to simulate.
     if (boardCards.length > 4) return empty;
 
+    const norm = normalizeUniqueCards(heroCards, boardCards);
+    if (!norm.ok) return empty;
+    heroCards = norm.hero;
+    boardCards = norm.board;
+
     const key = runoutCacheKey(heroCards, boardCards, trials, villainRange, seed);
     if (RUNOUT_CACHE.has(key)) return RUNOUT_CACHE.get(key);
 
@@ -599,6 +703,7 @@ export function simulateRunouts(heroCards, boardCards, trials = 300, villainRang
 
     // Hero's equity as the board stands — the yardstick for "improve"/"worsen".
     const baseline = calculateEquity(heroCards, boardCards, trials, villainRange, seed).heroEquity;
+    if (baseline === null) return empty;
 
     // Reuse one board buffer; only the last slot changes per candidate card.
     const newBoard = [...boardCards, null];
@@ -606,7 +711,8 @@ export function simulateRunouts(heroCards, boardCards, trials = 300, villainRang
         newBoard[newBoard.length - 1] = card;
         const eq = calculateEquity(heroCards, newBoard, trials, villainRange, seed);
         return { card, equity: eq.heroEquity };
-    });
+    }).filter(entry => entry.equity !== null);
+    if (cardEquities.length === 0) return empty;
 
     cardEquities.sort((a, b) => b.equity - a.equity);
 
@@ -679,7 +785,16 @@ function asyncRunoutKey(message) {
     if (!message || message.op !== 'runouts') return null;
     const hero = Array.isArray(message.hero) ? message.hero.join('') : String(message.hero || '');
     const board = Array.isArray(message.board) ? message.board.join('') : String(message.board || '');
-    const range = Array.isArray(message.range) ? message.range.join(',') : (message.range || '');
+    let range;
+    if (Array.isArray(message.range)) {
+        range = message.range.join(',');
+    } else if (message.range && typeof message.range === 'object' && Array.isArray(message.range.villains)) {
+        range = 'mw:' + message.range.villains
+            .map(r => (Array.isArray(r) ? r.join(',') : String(r || '')))
+            .join('||');
+    } else {
+        range = message.range || '';
+    }
     const seed = (message.seed === null || message.seed === undefined) ? '' : String(message.seed);
     return `${hero}|${board}|${message.sims}|${range}|${seed}`;
 }
@@ -845,6 +960,7 @@ function dispatch(message, signal) {
             if (!pending.has(id)) return;
             pending.delete(id);
             if (signal && signal.removeEventListener) signal.removeEventListener('abort', cancel);
+            recycleWorker();
             const syncResult = runJobSync(message);
             rememberRunout(message, syncResult);
             resolve(syncResult);

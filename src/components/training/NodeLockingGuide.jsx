@@ -15,10 +15,10 @@ const CONCEPTS = [
   { title: 'Lock: Villain Over-Calls', icon: '▲', color: '#ef4444',
     content: 'When villain calls too much, lock their calling frequency high. Solver will tell you to value bet thinner and bluff less.',
     example: 'Villain calls 80% of river bets → Lock → Solver says: bet top pair for value, never bluff.' },
-  { title: 'Lock: Villain Over-Bluffs', icon: '◇', color: '#f59e0b',
+  { title: 'Lock: Villain Over-Bluffs', icon: '◇', color: '#86daff',
     content: 'When villain bluffs too much on the river, lock their bluff frequency high. Solver says call down wider.',
     example: 'Villain bluffs 40% of river bets → Lock → Solver says: call with any pair, fold only air.' },
-  { title: 'Practical Application', icon: '●', color: '#8b5cf6',
+  { title: 'Practical Application', icon: '●', color: '#86daff',
     content: 'Use HUD stats to identify leaks. Enter the leak into the solver via node locking. Apply the solver\'s counter-strategy at the table.',
     example: '1) Notice villain folds to 3-bet 75% | 2) Lock this in solver | 3) Solver says 3-bet very wide | 4) Print money.' },
 ];
@@ -29,7 +29,7 @@ export default function NodeLockingGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Node Locking Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Fix Villain's Strategy, Find The Perfect Exploit.</p>
@@ -46,7 +46,7 @@ export default function NodeLockingGuide() {
       </div>
 
       <motion.div key={conceptIdx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 24 }}>{concept.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: concept.color }}>{concept.title}</span>

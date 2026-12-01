@@ -23,9 +23,19 @@ import { POKER_VARIANTS, GAMES_AS_OF } from '../../../src/content/games/variants
 import { POKER_MARKET_GUIDES, MARKET_GUIDES_AS_OF } from '../../../src/content/guides/markets.js';
 import { HAND_MATCHUPS, MATCHUPS_AS_OF } from '../../../src/content/learn/matchups.js';
 import { SERIES_GUIDES, SERIES_GUIDES_AS_OF } from '../../../src/content/guides/seriesGuides.js';
+import { POKER_POSITIONS, POSITIONS_AS_OF } from '../../../src/content/learn/positions.js';
+import { POKER_STAKES, STAKES_AS_OF } from '../../../src/content/learn/stakes.js';
+import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF } from '../../../src/content/learn/famousHands.js';
+import { POKER_ROADMAPS, ROADMAPS_AS_OF } from '../../../src/content/learn/roadmaps.js';
+import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF } from '../../../src/content/learn/playerTypes.js';
+import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF } from '../../../src/content/learn/boardTextures.js';
+import { US_POKER_STATES, STATES_AS_OF } from '../../../src/content/guides/states.js';
+import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF } from '../../../src/content/guides/internationalMarkets.js';
 import { SCHEMA_ROUTES } from '../../../src/lib/seo/summarySchema.js';
 import { getHubPageSummaries } from '../../../src/lib/seo/hubPageSummariesData.js';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY.js';
+import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -35,14 +45,14 @@ const VERTICAL_APPLICATIONS = [
     name: 'Smarter.Poker Live Poker Near Me Directory',
     category: 'SportsApplication',
     url: `${SITE}/features/poker-near-me`,
-    description: 'Real-Time Directory Of 324+ Verified Live Poker Rooms, 4,500+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.',
+    get description() { return `Directory Of ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Daily Tournaments, WSOP/WPT/MSPT Series And GPS Roadtrip Routing.`; },
   },
   {
     id: 'bankroll-tax-tracker',
     name: 'Smarter.Poker Bankroll & Form W-2G Tax Ledger',
     category: 'FinanceApplication',
     url: `${SITE}/features/bankroll-tax-tracker`,
-    description: 'Free Cloud Poker Bankroll Accounting, Session Win-Rate Analytics, Receipt OCR And IRS Form W-2G / Schedule C Export.',
+    description: 'Free Cloud Poker Bankroll Session Accounting, With Win-Rate Analytics, Receipt OCR And IRS Form W-2G / Schedule C Export In Bankroll Pro.',
   },
   {
     id: 'poker-dealer-toke-tracker',
@@ -130,10 +140,10 @@ const VERTICAL_APPLICATIONS = [
   },
   {
     id: 'poker-equity-calculators',
-    name: 'Smarter.Poker 24-Tool Multiway Odds, ICM & Bankroll Calculator Suite (35 MCP Tools)',
+    name: 'Smarter.Poker 52-Tool Multiway Odds, ICM & Bankroll Calculator Suite (70 MCP Tools & 44 Streamer Commands)',
     category: 'UtilitiesApplication',
     url: `${SITE}/features/poker-equity-calculators`,
-    description: '24 Free Browser Calculators And 35 Zero-Auth MCP Tools For Multiway Holdem/PLO Equity, Tournament ICM/Chop Payouts, Variance, Tax W-2G, Staking And Isolation Sizing.',
+    description: '52 Free Browser Calculators, 70 Zero-Auth MCP Tools, And 44 Streamer Bot Commands For Multiway Holdem/PLO Equity, Tournament ICM/Chop Payouts, Pairwise Bubble Factors, Mystery Bounties, Variance, Tax W-2G, Staking And Isolation Sizing.',
   },
 ];
 
@@ -149,8 +159,8 @@ export function buildKnowledgeGraph() {
         url: SITE,
         logo: `${SITE}/images/logo.png`,
         description:
-          'Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 24 Free Poker Calculators, 35 Zero-Auth MCP Tools, 324+ Verified Live Poker Rooms, 4,500+ Weekly Tournaments And Free Cloud Tools.',
-        foundingDate: '2025',
+          `Smarter.Poker Is The Premier Poker Training, Live Venue Discovery And Club Management Platform Offering 100+ GTO Training Games, 52 Free Poker Calculators, 70 Zero-Auth MCP Tools, 44 Streamer Bot Commands, ${currentRoomLabel()} Live Poker Rooms, 800+ Weekly Tournaments And Free Cloud Tools.`,
+        foundingDate: '2025-10',
         publishingPrinciples: `${SITE}/editorial-standards`,
         verificationFactCheckingPolicy: `${SITE}/verification-methodology`,
         correctionsPolicy: `${SITE}/editorial-standards#corrections`,
@@ -197,8 +207,8 @@ export function buildKnowledgeGraph() {
       {
         '@type': 'Dataset',
         '@id': `${SITE}/hub/poker-near-me/venues#dataset`,
-        name: 'North American Verified Live Poker Room Directory Dataset',
-        description: 'Structured Directory Of 324+ Active Casino Poker Rooms, Cardrooms And Social Poker Clubs Across The United States And Canada.',
+        name: 'US Live Poker Room Directory Dataset',
+        description: `Structured Directory Of ${currentRoomLabel()} Active Casino Poker Rooms, Cardrooms And Social Poker Clubs Across The United States.`,
         url: `${SITE}/hub/poker-near-me/venues`,
         license: 'https://creativecommons.org/licenses/by/4.0/',
         creator: { '@id': `${SITE}/#organization` },
@@ -211,7 +221,7 @@ export function buildKnowledgeGraph() {
         '@type': 'Dataset',
         '@id': `${SITE}/hub/daily-tournaments#dataset`,
         name: 'North American Daily Poker Tournament Schedule Dataset',
-        description: 'Recurring Weekly And Daily Live Poker Tournament Schedules, Buy-Ins, Blind Levels And Guarantees Across 324+ Venues.',
+        description: `Recurring Weekly And Daily Live Poker Tournament Schedules, Buy-Ins, Blind Levels And Guarantees Across ${currentRoomLabel()} Venues.`,
         url: `${SITE}/hub/daily-tournaments`,
         license: 'https://creativecommons.org/licenses/by/4.0/',
         creator: { '@id': `${SITE}/#organization` },
@@ -300,6 +310,78 @@ export function buildKnowledgeGraph() {
         numberOfItems: SERIES_GUIDES.length,
       },
       {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/positions#positions`,
+        name: 'Smarter.Poker 9-Seat Poker Position Strategy Encyclopedia',
+        url: `${SITE}/learn/positions`,
+        dateModified: POSITIONS_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: POKER_POSITIONS.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/stakes#stakes`,
+        name: 'Smarter.Poker Stake Level & Move-Up Readiness Authority Hub',
+        url: `${SITE}/learn/stakes`,
+        dateModified: STAKES_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: POKER_STAKES.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/famous-hands#famous-hands`,
+        name: 'Smarter.Poker Famous Historic Poker Hands & GTO Solver Archive',
+        url: `${SITE}/learn/famous-hands`,
+        dateModified: FAMOUS_HANDS_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: FAMOUS_HANDS.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/roadmaps#roadmaps`,
+        name: 'Smarter.Poker 90-Day Structured Poker Player Progression Roadmaps',
+        url: `${SITE}/learn/roadmaps`,
+        dateModified: ROADMAPS_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: POKER_ROADMAPS.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/player-types#player-types`,
+        name: 'Smarter.Poker 8 Poker Player Archetypes & Exploitative Strategy Hub',
+        url: `${SITE}/learn/player-types`,
+        dateModified: PLAYER_TYPES_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: PLAYER_ARCHETYPES.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/board-textures#board-textures`,
+        name: 'Smarter.Poker 12 Canonical Flop Board Textures & GTO C-Bet Encyclopedia',
+        url: `${SITE}/learn/board-textures`,
+        dateModified: BOARD_TEXTURES_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: BOARD_TEXTURES.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/poker-rooms/states#states`,
+        name: `Smarter.Poker ${US_POKER_STATES.length} US State & DC Poker Legality, Tax Withholding & Room Directory`,
+        url: `${SITE}/poker-rooms/states`,
+        dateModified: STATES_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: US_POKER_STATES.length,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/poker-rooms/international#international`,
+        name: 'Smarter.Poker 10 International Live Poker Destinations & Global Casino Authority Guide',
+        url: `${SITE}/poker-rooms/international`,
+        dateModified: INTERNATIONAL_GUIDES_AS_OF,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: INTERNATIONAL_POKER_GUIDES.length,
+      },
+      {
         '@type': 'HowTo',
         '@id': `${SITE}/poker-rooms/first-time-guide#guide`,
         name: 'First-Time Live Poker Room Etiquette, Tipping & Check-In Guide',
@@ -311,19 +393,90 @@ export function buildKnowledgeGraph() {
       {
         '@type': 'WebPage',
         '@id': `${SITE}/press#press-kit`,
-        name: 'Smarter.Poker Official Media & Press Fact Sheet (24 Calculators & 35 MCP Tools)',
+        name: 'Smarter.Poker Official Media & Press Fact Sheet (52 Calculators, 70 MCP Tools & 44 Commands)',
         description:
-          'Verified 2026 Industry Benchmarks, CC-BY 4.0 Open Datasets, Academic Citations (BibTeX/APA), 24 Free Poker Calculators And 35 Zero-Auth MCP Tools.',
+          'Verified 2026 Industry Benchmarks, CC-BY 4.0 Open Datasets, Academic Citations (BibTeX/APA), 52 Free Poker Calculators, 70 Zero-Auth MCP Tools And 44 Streamer Bot Commands.',
         url: `${SITE}/press`,
         publisher: { '@id': `${SITE}/#organization` },
       },
       {
         '@type': 'CollectionPage',
         '@id': `${SITE}/tools#calculators`,
-        name: 'Smarter.Poker 24 Free Interactive Poker Math, ICM, Tax & Strategy Calculators',
+        name: 'Smarter.Poker 52 Free Interactive Poker Math, ICM, Tax & Strategy Calculators',
         url: `${SITE}/tools`,
         publisher: { '@id': `${SITE}/#organization` },
-        numberOfItems: 24,
+        numberOfItems: 52,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/formulas#formulas`,
+        name: 'Smarter.Poker 15 Quantitative Poker Math Formulas & LaTeX Proofs Encyclopedia',
+        url: `${SITE}/learn/formulas`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 15,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/tournament-stages#stages`,
+        name: 'Smarter.Poker 8-Stage Multi-Table Tournament (MTT) Strategy Playbook',
+        url: `${SITE}/learn/tournament-stages`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 8,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/leaks#leaks`,
+        name: 'Smarter.Poker 12 Common Poker Leaks & BB/100 EV Cures Diagnostic Hub',
+        url: `${SITE}/learn/leaks`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 12,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/hud-stats#hud-stats`,
+        name: 'Smarter.Poker 15 Poker HUD Statistics GTO 6-Max & 9-Max Benchmark Hub',
+        url: `${SITE}/learn/hud-stats`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 15,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/learn/poker-myths-debunked#myths`,
+        name: 'Smarter.Poker 15 Poker Myths Debunked With Solver Equilibrium Proof',
+        url: `${SITE}/learn/poker-myths-debunked`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 15,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/poker-rooms/corridors#corridors`,
+        name: 'Smarter.Poker 10 US Airport & Metro Border Live Poker Travel Corridors',
+        url: `${SITE}/poker-rooms/corridors`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 10,
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE}/poker-rooms/by-game#by-game`,
+        name: 'Smarter.Poker Live Poker Rooms By Game Variant Directory (6 Variants)',
+        url: `${SITE}/poker-rooms/by-game`,
+        publisher: { '@id': `${SITE}/#organization` },
+        numberOfItems: 6,
+      },
+      {
+        '@type': 'Report',
+        '@id': `${SITE}/research/annual-state-of-poker-2026#whitepaper`,
+        headline: '2026 Annual State Of Live & Online Poker Whitepaper',
+        url: `${SITE}/research/annual-state-of-poker-2026`,
+        publisher: { '@id': `${SITE}/#organization` },
+      },
+      {
+        '@type': 'Dataset',
+        '@id': `${SITE}/facts#facts-ledger`,
+        name: 'Smarter.Poker Atomic Poker Facts & AI Citation Ledger',
+        url: `${SITE}/facts`,
+        license: 'https://creativecommons.org/licenses/by/4.0/',
+        creator: { '@id': `${SITE}/#organization` },
       },
       ...RESEARCH_REPORTS.map((r) => ({
         '@type': 'Report',
@@ -360,16 +513,17 @@ export function buildKnowledgeGraph() {
   };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const graph = buildKnowledgeGraph();
+  // Every room count in the graph states one live read (snapshot fallback), as /api/ai/facts does.
+  const body = await renderWithLiveVenueStats(() => JSON.stringify(buildKnowledgeGraph(), null, 2));
   res.setHeader('Content-Type', 'application/ld+json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
-  return res.status(200).send(JSON.stringify(graph, null, 2));
+  return res.status(200).send(body);
 }

@@ -14,7 +14,7 @@ const STRUCTURES = [
       { spot: 'Pot Odds', change: 'Standard pot odds. 1.5bb dead money in the pot from blinds.' },
     ],
     impact: 'Baseline - all other formats compared against this.' },
-  { name: 'Button Straddle ($4)', ante: 0, straddle: true, blinds: '1/2/4', icon: '▲', color: '#f59e0b',
+  { name: 'Button Straddle ($4)', ante: 0, straddle: true, blinds: '1/2/4', icon: '▲', color: '#86daff',
     adjustments: [
       { spot: 'Open Sizing', change: '3x straddle = 12 from EP. Smaller opens (2.5x) work from late position.' },
       { spot: 'Position Value', change: 'BTN straddler acts last preflop but first postflop. Mixed blessing - play tighter from straddle.' },
@@ -58,7 +58,7 @@ export default function StraddleAnteSolver() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Straddle & Ante Solver
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>Strategy Solutions For Live Poker Straddles, Antes, And Bomb Pots.</p>
@@ -83,7 +83,7 @@ export default function StraddleAnteSolver() {
         </div>
 
         {/* Adjustments */}
-        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: struct.color, marginBottom: 10 }}>STRATEGY ADJUSTMENTS</div>
           <div style={{ display: 'grid', gap: 8 }}>
             {struct.adjustments.map((a, i) => (
@@ -97,7 +97,7 @@ export default function StraddleAnteSolver() {
 
         {/* Math Table */}
         <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, overflow: 'hidden' }}>
-          <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>
+          <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>
             STRADDLE / ANTE MATH COMPARISON
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1.2fr 1fr 1fr', padding: '6px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -109,10 +109,10 @@ export default function StraddleAnteSolver() {
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1.2fr 1fr 1fr', padding: '6px 12px',
               borderBottom: '1px solid rgba(255,255,255,0.03)', background: structIdx === i ? `${STRUCTURES[i].color}08` : i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
               <span style={{ fontSize: 12, color: '#e2e8f0' }}>{row.structure}</span>
-              <span style={{ fontSize: 12, color: '#f59e0b', fontFamily: 'monospace' }}>{row.deadMoney}</span>
-              <span style={{ fontSize: 12, color: '#3b82f6', fontFamily: 'monospace' }}>{row.openSize}</span>
-              <span style={{ fontSize: 12, color: '#22c55e', fontFamily: 'monospace' }}>{row.potPreflop}</span>
-              <span style={{ fontSize: 12, color: '#8b5cf6', fontFamily: 'monospace', fontWeight: 700 }}>{row.adjust}</span>
+              <span style={{ fontSize: 12, color: '#86daff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.deadMoney}</span>
+              <span style={{ fontSize: 12, color: '#3b82f6', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.openSize}</span>
+              <span style={{ fontSize: 12, color: '#22c55e', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>{row.potPreflop}</span>
+              <span style={{ fontSize: 12, color: '#86daff', fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontWeight: 700 }}>{row.adjust}</span>
             </div>
           ))}
         </div>

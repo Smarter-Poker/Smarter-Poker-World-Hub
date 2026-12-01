@@ -11,8 +11,43 @@
 import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
+import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
+import {
+  PLAYER_ARCHETYPES,
+  findPlayerArchetype,
+  renderPlayerTypesIndexMarkdown,
+  renderPlayerTypeDetailMarkdown,
+} from '../../src/content/learn/playerTypes.js';
+import {
+  BOARD_TEXTURES,
+  findBoardTexture,
+  renderBoardTexturesIndexMarkdown,
+  renderBoardTextureDetailMarkdown,
+} from '../../src/content/learn/boardTextures.js';
+import {
+  INTERNATIONAL_POKER_GUIDES,
+  findInternationalGuide,
+  renderInternationalGuidesIndexMarkdown,
+  renderInternationalGuideDetailMarkdown,
+} from '../../src/content/guides/internationalMarkets.js';
+// The HUD stat Markdown twins render from the same catalog as the HTML pages
+// (/learn/hud-stats and /learn/hud-stats/[stat]), so the .md route can never
+// serve a slug, field or stat the page does not have.
+import {
+  renderHudStatsIndexMarkdown,
+  renderHudStatDetailMarkdown,
+} from '../../src/content/learn/hudStats.js';
 import {
   renderToolsDirectoryMarkdown,
+  renderEmbedsMarkdown,
+  renderPokerOddsCalculatorMarkdown,
+  renderIcmCalculatorMarkdown,
+  renderPotOddsCalculatorMarkdown,
+  renderBankrollCalculatorMarkdown,
+  renderPushFoldCalculatorMarkdown,
+  renderBountyCalculatorMarkdown,
+  renderPokerWinrateCalculatorMarkdown,
+  renderPreflopRangesMarkdown,
   renderSidePotCalculatorMarkdown,
   renderBlindStructureCalculatorMarkdown,
   renderSprCalculatorMarkdown,
@@ -67,9 +102,377 @@ import {
   renderOnlineVsLiveMarkdown,
   renderLivePokerTellsMarkdown,
   renderCompsAndTippingMarkdown,
+  renderFormulasIndexMarkdown,
+  renderFormulaDetailMarkdown,
+  renderTournamentStagesIndexMarkdown,
+  renderTournamentStageDetailMarkdown,
+  renderPokerLeaksIndexMarkdown,
+  renderPokerLeakDetailMarkdown,
+  renderPokerMythsDebunkedMarkdown,
+  renderFormatMigrationGuideMarkdown,
+  renderAuthorsIndexMarkdown,
+  renderAuthorDetailMarkdown,
+  renderCompareDecisionMatrixMarkdown,
+  renderPokerCorridorsIndexMarkdown,
+  renderPokerCorridorDetailMarkdown,
+  renderPokerRoomsByGameIndexMarkdown,
+  renderPokerRoomsByGameDetailMarkdown,
+  renderSecurityAndDisputesGuideMarkdown,
+  renderSeasonalCalendarMarkdown,
+  renderAnnualStateOfPoker2026Markdown,
+  renderResearchBenchmarksMarkdown,
+  renderFactsLedgerMarkdown,
 } from '../../src/lib/seo/markdownIngestion.mjs';
+// Room counts state the read this request made: the handler renders inside
+// renderWithLiveVenueStats (live, or the snapshot when the database cannot answer).
+import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
+import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 
 const SITE = 'https://smarter.poker';
+
+export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
+  slug: a.slug,
+  name: a.name,
+  vpipPfr: `${a.vpipRange} / ${a.pfrRange}`,
+  threeBet: a.threeBetRange,
+  coreLeak: a.coreLeaks?.[0] || a.summary,
+  exploit: a.preflopAdjustments?.[0] || a.summary,
+}));
+
+export const BOARD_TEXTURES_MD_CATALOG = BOARD_TEXTURES.map((t) => ({
+  slug: t.slug,
+  name: t.name,
+  cbetFreq: t.gtoCbetFreq,
+  sizing: t.optimalCbetSize,
+  xrPct: t.checkRaiseFreq,
+  advantage: t.rangeAdvantage,
+  turnPlan: t.bestTurnBarrels,
+}));
+
+export const INTERNATIONAL_CITIES_MD_CATALOG = INTERNATIONAL_POKER_GUIDES.map((g) => ({
+  slug: g.slug,
+  city: g.city,
+  country: g.country,
+  currency: g.currency,
+  venues: (g.topPokerRooms || []).map((r) => r.name).join(', '),
+  stakes: g.typicalStakes,
+  rakeAndTax: `${g.rakeCap} | ${g.visitorTaxRule}`,
+  festivals: g.flagshipSeries,
+}));
+
+export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
+  const qKeys = Object.keys(query || {}).filter((k) => k !== 'path' && k !== 'section' && k !== 'slug' && k !== 'format');
+  if (qKeys.length === 0) return '';
+
+  if (cleanPath === '/tools/m-ratio-calculator' && (query.stack || query.bb)) {
+    const stack = Math.max(100, Number(query.stack) || 25000);
+    const sb = Math.max(1, Number(query.sb || query.small_blind) || 500);
+    const bb = Math.max(2, Number(query.bb || query.big_blind) || 1000);
+    const ante = Math.max(0, Number(query.ante ?? query.ante_total ?? bb));
+    const players = Math.max(2, Math.min(10, Math.round(Number(query.players) || 9)));
+    const orbitCost = sb + bb + ante;
+    const mRatio = (stack / orbitCost).toFixed(2);
+    const effM = ((stack / orbitCost) * (players / 10)).toFixed(2);
+    const zone = Number(effM) >= 20 ? 'Green Zone' : Number(effM) >= 10 ? 'Yellow Zone' : Number(effM) >= 6 ? 'Orange Zone' : Number(effM) >= 1 ? 'Red Zone (Push/Fold)' : 'Dead Zone';
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Hero Stack**: ${stack.toLocaleString('en-US')} Chips (${(stack / bb).toFixed(1)} BB)`,
+      `- **Blinds & Ante**: ${sb.toLocaleString('en-US')} / ${bb.toLocaleString('en-US')} (Total Orbit Ante: ${ante.toLocaleString('en-US')})`,
+      `- **Orbit Cost**: ${orbitCost.toLocaleString('en-US')} Chips`,
+      `- **Harrington M-Ratio**: ${mRatio}`,
+      `- **Short-Handed Effective M (${players} Players)**: ${effM}`,
+      `- **Harrington Zone Verdict**: **${zone}**`,
+      '',
+    ].join('\n');
+  }
+
+  if ((cleanPath === '/tools/geometric-bet-calculator' || cleanPath === '/tools/spr-calculator') && (query.pot || query.stack || query.effectiveStack)) {
+    const pot = Math.max(1, Number(query.pot || query.pot_size) || 100);
+    const stack = Math.max(1, Number(query.stack || query.effectiveStack || query.effective_stack) || 300);
+    const streets = Math.max(1, Math.min(3, Math.round(Number(query.streets) || 3)));
+    const spr = (stack / pot).toFixed(2);
+    const geoFrac = (Math.pow((2 * stack + pot) / pot, 1 / streets) - 1) / 2;
+    const geoPct = (geoFrac * 100).toFixed(1);
+    const firstBet = (pot * geoFrac).toFixed(1);
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Starting Pot**: ${pot}`,
+      `- **Remaining Effective Stack**: ${stack}`,
+      `- **Stack-To-Pot Ratio (SPR)**: ${spr}`,
+      `- **Target Streets (${streets}e)**: ${streets} Betting Streets`,
+      `- **Equal Geometric Bet Fraction**: **${geoPct}% Of Pot Per Street** (First Street Bet: ${firstBet})`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/board-texture-analyzer' && (query.board || query.flop)) {
+    const rawBoard = String(query.board || query.flop || 'AsKh7d').trim();
+    const tokens = rawBoard.match(/(?:10|[2-9TJQKA])[shdc]/gi) || ['As', 'Kh', '7d'];
+    const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
+    const suits = new Set(cards.map((c) => c.slice(-1))).size;
+    const suitType = suits === 1 ? 'Monotone' : suits === 2 ? 'Two-Tone' : 'Rainbow';
+    const cbetRec = suits === 1 ? '25%-33% Pot Small Sizing (44% Frequency)' : suits === 3 ? '33% Pot Range Bet (85% Frequency)' : '66%-75% Pot Polarized Or 33% Mixed';
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Analyzed Flop Board**: \`[${cards.join(' ')}]\``,
+      `- **Suit Texture**: ${suitType}`,
+      `- **Recommended GTO C-Bet Strategy**: **${cbetRec}**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/pot-odds-calculator' && (query.pot || query.bet || query.call)) {
+    const pot = Math.max(1, Number(query.pot) || 100);
+    const bet = Math.max(1, Number(query.bet || query.call) || 50);
+    const totalAfterCall = pot + bet * 2;
+    const reqEq = ((bet / totalAfterCall) * 100).toFixed(1);
+    const mdf = ((pot / (pot + bet)) * 100).toFixed(1);
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Pot Before Bet**: ${pot}`,
+      `- **Opponent Bet / Call Size**: ${bet}`,
+      `- **Total Pot After Call**: ${totalAfterCall}`,
+      `- **Break-Even Calling Equity Required**: **${reqEq}%**`,
+      `- **Minimum Defense Frequency (MDF)**: **${mdf}%**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/plo-outs-calculator' && (query.outs || query.wrap)) {
+    const outs = Math.max(1, Math.min(25, Number(query.outs || query.wrap) || 17));
+    const turnPct = ((outs / 45) * 100).toFixed(1);
+    const flopToRiverPct = ((1 - ((45 - outs) / 45) * ((44 - outs) / 44)) * 100).toFixed(1);
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Omaha Wrap / Total Clean Outs**: ${outs} Outs`,
+      `- **Turn Hit Probability**: ${turnPct}%`,
+      `- **Flop-To-River Completion Equity**: **${flopToRiverPct}%**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/late-reg-calculator' && (query.buyin || query.bb)) {
+    const buyin = Math.max(10, Number(query.buyin) || 1000);
+    const bb = Math.max(5, Number(query.bb) || 20);
+    const icmVal = Math.round(buyin * 0.9 * 1.139);
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Tournament Buy-In**: $${buyin.toLocaleString('en-US')}`,
+      `- **Late-Reg Entry Stack**: ${bb} BB`,
+      `- **Instant ICM Equity Value**: **$${icmVal.toLocaleString('en-US')}**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/winrate-confidence-calculator' && (query.winrate || query.hands)) {
+    const wr = Number(query.winrate ?? 5);
+    const sd = Math.max(10, Number(query.sd || query.stdDev) || 85);
+    const hands = Math.max(1000, Number(query.hands) || 50000);
+    const se = sd / Math.sqrt(hands / 100);
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Observed Winrate**: ${wr} BB/100 (StdDev: ${sd} BB/100)`,
+      `- **Sample Size**: ${hands.toLocaleString('en-US')} Hands`,
+      `- **95% Confidence Interval**: **[${(wr - 1.96 * se).toFixed(2)}, +${(wr + 1.96 * se).toFixed(2)} BB/100]**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/table-selection-calculator' && (query.whales || query.stack || query.recs || query.depth)) {
+    const whales = Math.max(0, Math.min(8, Number(query.whales ?? query.recs) || 3));
+    const stack = Math.max(30, Number(query.stack ?? query.depth) || 150);
+    const rake = Math.max(0, Number(query.rake) || 5);
+    const score = Math.min(100, Math.max(10, Math.round(whales * 22 + Math.min(30, (stack / 200) * 25) + 14 - rake * 1.6)));
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Recreational VPIP Whales**: ${whales}`,
+      `- **Average Stack Depth**: ${stack} BB ($${rake} Rake Cap)`,
+      `- **Table Profitability Score**: **${score} / 100**`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath.startsWith('/tools/')) {
+    const slug = cleanPath.slice('/tools/'.length).replace(/\/.*$/, '');
+    const normalizedQuery = { ...query };
+
+    if ((slug === 'icm-calculator' || slug === 'chop-calculator') && (query.stacks || query.payouts)) {
+      normalizedQuery.stacks = query.stacks || '50000,30000,20000';
+      normalizedQuery.payouts = query.payouts || '5000,3000,2000';
+    } else if (slug === 'bankroll-calculator' && (query.wr !== undefined || query.winrate !== undefined || query.sd !== undefined || query.stdDev !== undefined || query.bi !== undefined || query.buyins !== undefined)) {
+      normalizedQuery.wr = query.wr ?? query.winrate ?? 5;
+      normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
+      normalizedQuery.bi = query.bi ?? query.buyins ?? 30;
+    } else if (slug === 'push-fold-calculator' && (query.stack !== undefined || query.bb !== undefined || query.pos !== undefined || query.position !== undefined)) {
+      normalizedQuery.stack = query.stack ?? query.bb ?? 12;
+      normalizedQuery.pos = query.pos ?? query.position ?? 'BTN';
+    } else if (slug === 'bounty-calculator' && (query.startStack !== undefined || query.startBounty !== undefined || query.targetBounty !== undefined || query.pot !== undefined || query.call !== undefined)) {
+      normalizedQuery.startStack = query.startStack ?? 10000;
+      normalizedQuery.startBounty = query.startBounty ?? 50;
+      normalizedQuery.targetBounty = query.targetBounty ?? 100;
+      normalizedQuery.pot = query.pot ?? 12000;
+      normalizedQuery.call = query.call ?? 8000;
+    } else if (slug === 'poker-winrate-calculator' && (query.profit !== undefined || query.bb !== undefined || query.hours !== undefined || query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)) {
+      const bbVal = Number(query.bb) || 5;
+      const handsVal = Number(query.hands) || 2800;
+      const hphVal = Number(query.hph) || 28;
+      const hrsVal = Number(query.hours) || Math.max(1, Math.round(handsVal / hphVal));
+      const wrVal = Number(query.wr ?? query.winrate ?? 6);
+      const profitVal = query.profit !== undefined ? Number(query.profit) : (wrVal * (handsVal / 100) * bbVal);
+      normalizedQuery.profit = profitVal;
+      normalizedQuery.bb = bbVal;
+      normalizedQuery.hours = hrsVal;
+      normalizedQuery.hph = hphVal;
+    } else if (slug === 'variance-calculator' && (query.wr !== undefined || query.winrate !== undefined || query.sd !== undefined || query.stdDev !== undefined || query.hands !== undefined)) {
+      normalizedQuery.wr = query.wr ?? query.winrate ?? 5;
+      normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
+      normalizedQuery.hands = query.hands ?? 50000;
+    } else if (slug === 'side-pot-calculator' && (query.stacks !== undefined || query.deadMoney !== undefined || query.dead !== undefined)) {
+      normalizedQuery.stacks = query.stacks || '100,250,400';
+      normalizedQuery.deadMoney = query.deadMoney ?? query.dead ?? 0;
+    } else if (slug === 'plo-bet-calculator' && (query.pot !== undefined || query.bet !== undefined || query.call !== undefined || query.trail !== undefined)) {
+      normalizedQuery.pot = query.pot ?? 100;
+      normalizedQuery.bet = query.bet ?? query.call ?? 50;
+      normalizedQuery.trail = query.trail ?? 0;
+    } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined)) {
+      normalizedQuery.bb = query.bb ?? 5;
+      normalizedQuery.cap = query.cap ?? 6;
+      normalizedQuery.promo = query.promo ?? 2;
+      normalizedQuery.time = query.time ?? 7;
+    } else if (slug === '3bet-calculator' && (query.open !== undefined || query.callers !== undefined || query.pos !== undefined || query.stack !== undefined)) {
+      normalizedQuery.open = query.open ?? 2.5;
+      normalizedQuery.stack = query.stack ?? 100;
+      normalizedQuery.callers = query.callers ?? 0;
+      normalizedQuery.pos = query.pos ?? 'IP';
+    } else if (slug === 'outs-calculator' && (query.outs !== undefined || query.street !== undefined)) {
+      normalizedQuery.outs = query.outs ?? 9;
+      normalizedQuery.street = query.street ?? 'flop';
+    } else if (slug === 'poker-tax-calculator' && (query.wins !== undefined || query.losses !== undefined || query.status !== undefined)) {
+      normalizedQuery.wins = query.wins ?? 85000;
+      normalizedQuery.losses = query.losses ?? 40000;
+      normalizedQuery.status = query.status ?? 'recreational';
+    } else if (slug === 'staking-calculator' && (query.package !== undefined || query.markup !== undefined || query.sold !== undefined)) {
+      normalizedQuery.package = query.package ?? 10000;
+      normalizedQuery.markup = query.markup ?? 1.2;
+      normalizedQuery.sold = query.sold ?? 50;
+    } else if (slug === 'iso-calculator' && (query.bb !== undefined || query.limpers !== undefined || query.pos !== undefined || query.stack !== undefined)) {
+      normalizedQuery.bb = query.bb ?? 5;
+      normalizedQuery.limpers = query.limpers ?? 2;
+      normalizedQuery.stack = query.stack ?? 100;
+      normalizedQuery.pos = query.pos ?? 'IP';
+    } else if (slug === 'session-planner' && (query.stake !== undefined || query.wr !== undefined || query.hrs !== undefined)) {
+      normalizedQuery.stake = query.stake ?? '2/5';
+      normalizedQuery.wr = query.wr ?? 8;
+      normalizedQuery.hrs = query.hrs ?? 6;
+    } else if (slug === 'straddle-calculator' && (query.stack !== undefined || query.ante !== undefined || query.players !== undefined)) {
+      normalizedQuery.stack = query.stack ?? 1000;
+      normalizedQuery.ante = query.ante ?? 10;
+      normalizedQuery.players = query.players ?? 8;
+    } else if (slug === 'satellite-calculator' && (query.total !== undefined || query.seats !== undefined || query.hero !== undefined || query.rem !== undefined)) {
+      const seatsVal = Number(query.seats) || 10;
+      normalizedQuery.total = query.total ?? 100;
+      normalizedQuery.seats = seatsVal;
+      normalizedQuery.rem = query.rem ?? (seatsVal + 2);
+    } else if (slug === 'promo-ev-calculator' && (query.pool !== undefined || query.drop !== undefined)) {
+      normalizedQuery.pool = query.pool ?? 150000;
+      normalizedQuery.drop = query.drop ?? 2;
+    } else if (slug === 'poker-trip-planner' && (query.days !== undefined || query.flight !== undefined || query.hotel !== undefined || query.food !== undefined || query.buyins !== undefined)) {
+      normalizedQuery.days = query.days ?? 7;
+      normalizedQuery.buyins = query.buyins ?? 10000;
+      normalizedQuery.flight = query.flight ?? 480;
+      normalizedQuery.hotel = query.hotel ?? 165;
+      normalizedQuery.food = query.food ?? 85;
+    } else if (slug === 'mtt-grind-planner' && (query.mtts !== undefined || query.abi !== undefined || query.bullets !== undefined || query.roi !== undefined)) {
+      normalizedQuery.mtts = query.mtts ?? 12;
+      normalizedQuery.abi = query.abi ?? 55;
+      normalizedQuery.bullets = query.bullets ?? 30;
+      normalizedQuery.roi = query.roi ?? 22;
+    } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined)) {
+      const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
+      const eqParts = query.eq ? String(query.eq).split(',').map(Number) : [];
+      normalizedQuery.p1 = query.p1 ?? stackParts[0] ?? 40;
+      normalizedQuery.p2 = query.p2 ?? stackParts[1] ?? 100;
+      normalizedQuery.p3 = query.p3 ?? stackParts[2] ?? 100;
+      normalizedQuery.eq1 = query.eq1 ?? eqParts[0] ?? 36;
+      normalizedQuery.eq2 = query.eq2 ?? eqParts[1] ?? 34;
+      normalizedQuery.eq3 = query.eq3 ?? eqParts[2] ?? 30;
+      normalizedQuery.dead = query.dead ?? query.dead_money ?? 2.5;
+    } else if (slug === 'mystery-bounty-tracker' && (query.pool !== undefined || query.envelopes !== undefined || query.env !== undefined || query.topBounty !== undefined || query.top !== undefined)) {
+      normalizedQuery.pool = query.pool ?? 200000;
+      normalizedQuery.envelopes = query.envelopes ?? query.env ?? 40;
+      normalizedQuery.topBounty = query.topBounty ?? query.top ?? 50000;
+    } else if (slug === 'bubble-factor-calculator' && (query.s1 !== undefined || query.s2 !== undefined || query.hero !== undefined || query.villain !== undefined || query.bf !== undefined || query.stacks !== undefined)) {
+      const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
+      normalizedQuery.s1 = query.s1 ?? query.hero ?? stackParts[0] ?? 40;
+      normalizedQuery.s2 = query.s2 ?? query.villain ?? stackParts[1] ?? 25;
+      normalizedQuery.s3 = query.s3 ?? stackParts[2] ?? 22;
+      normalizedQuery.s4 = query.s4 ?? stackParts[3] ?? 13;
+    } else if (slug === 'bluff-catching-calculator' && (query.pot !== undefined || query.bet !== undefined || query.bluffs !== undefined || query.value !== undefined || query.bluffCombos !== undefined || query.valueCombos !== undefined)) {
+      normalizedQuery.pot = query.pot ?? query.pot_size ?? 100;
+      normalizedQuery.bet = query.bet ?? query.bet_size ?? 75;
+      normalizedQuery.valueCombos = query.valueCombos ?? query.value ?? query.villain_value_combos ?? 18;
+      normalizedQuery.bluffCombos = query.bluffCombos ?? query.bluffs ?? query.villain_bluff_combos ?? 11;
+      normalizedQuery.blockerPct = query.blockerPct ?? query.blocker ?? 35;
+    } else if (slug === 'multi-street-ev-calculator' && (query.pot !== undefined || query.fBet !== undefined || query.f1 !== undefined || query.tBet !== undefined || query.f2 !== undefined || query.rBet !== undefined || query.f3 !== undefined)) {
+      normalizedQuery.pot = query.pot ?? 10;
+      normalizedQuery.fBet = query.fBet ?? query.f1 ?? 33;
+      normalizedQuery.fFold = query.fFold ?? 32;
+      normalizedQuery.tBet = query.tBet ?? query.f2 ?? 66;
+      normalizedQuery.tFold = query.tFold ?? 42;
+      normalizedQuery.rBet = query.rBet ?? query.f3 ?? 75;
+      normalizedQuery.rFold = query.rFold ?? 48;
+    } else if (slug === 'heads-up-push-fold-calculator' && (query.bb !== undefined || query.stack !== undefined || query.role !== undefined || query.ante !== undefined)) {
+      normalizedQuery.bb = query.bb ?? query.stack ?? 10;
+      const rawRole = String(query.role || 'sb_push').toLowerCase();
+      normalizedQuery.role = rawRole === 'sb' ? 'sb_push' : rawRole === 'bb' ? 'bb_call' : rawRole === 'limp' ? 'sb_limp' : rawRole;
+      normalizedQuery.ante = query.ante === 'bba' ? 12.5 : (Number(query.ante) || 0);
+    } else if (slug === 'blind-vs-blind-calculator' && (query.bb !== undefined || query.stack !== undefined || query.action !== undefined || query.sizing !== undefined || query.rake !== undefined)) {
+      normalizedQuery.bb = query.bb ?? query.stack ?? 100;
+      const rawAct = String(query.action || 'sb_first_in').toLowerCase();
+      normalizedQuery.action = rawAct === 'limp' ? 'bb_vs_limp' : rawAct === 'raise' ? 'bb_vs_raise' : rawAct === '3bet' ? 'sb_vs_3bet' : 'sb_first_in';
+      normalizedQuery.sizing = query.sizing ?? (rawAct === 'limp' ? 'limp_mix' : '3.0bb');
+    } else if (slug === 'shot-taking-calculator' && (query.bankroll !== undefined || query.br !== undefined || query.shotBb !== undefined || query.shot !== undefined || query.baseBb !== undefined || query.cur !== undefined || query.stopLossBi !== undefined || query.bullets !== undefined)) {
+      const rawShot = Number(query.shotBb ?? query.shot ?? 10);
+      const rawBase = Number(query.baseBb ?? query.cur ?? 5);
+      normalizedQuery.bankroll = query.bankroll ?? query.br ?? 12000;
+      normalizedQuery.shotBb = rawShot >= 50 ? rawShot / 100 : rawShot;
+      normalizedQuery.baseBb = rawBase >= 50 ? rawBase / 100 : rawBase;
+      normalizedQuery.stopLossBi = query.stopLossBi ?? query.bullets ?? 3;
+    } else if (slug === 'warmup-cooldown-routine' && (query.focusScore !== undefined || query.focus !== undefined || query.tiltScore !== undefined || query.tilt !== undefined || query.sleep !== undefined || query.duration !== undefined)) {
+      normalizedQuery.focusScore = query.focusScore ?? query.focus ?? query.sleep ?? 9;
+      normalizedQuery.tiltScore = query.tiltScore ?? query.tilt ?? 2;
+      normalizedQuery.duration = query.duration ?? query.stop ?? 5;
+      normalizedQuery.game = query.game ?? 'live_cash';
+    } else if (slug === 'home-game-director' && (query.players !== undefined || query.buyin !== undefined || query.rebuys !== undefined || query.addons !== undefined)) {
+      normalizedQuery.players = query.players ?? 9;
+      normalizedQuery.buyin = query.buyin ?? 100;
+      normalizedQuery.rebuys = query.rebuys ?? 3;
+      normalizedQuery.addons = query.addons ?? 6;
+    }
+
+    const solved = computeValidatedSolvedSpot(slug, normalizedQuery);
+    if (solved && solved.hasValidatedSpot) {
+      return [
+        '',
+        '## Live Computed Scenario Analysis',
+        `- **Scenario Label**: ${solved.statLabel}`,
+        `- **Computed Metric**: **${solved.statValue}**`,
+        `- **Detailed Analysis**: ${solved.summaryText}`,
+        '',
+      ].join('\n');
+    }
+  }
+
+  return '';
+}
 
 const PATH_TO_SUMMARY_KEY = {
   '/hub': 'hub',
@@ -231,7 +634,7 @@ const CUSTOM_SURFACE_MARKDOWN = {
         heading: 'Diamond Currency Rules & Compliance',
         bullets: [
           '**Zero Real-Money Gambling**: Smarter.Poker Operates Zero Real-Money Gambling. Club Chips Are Free Play Credits With No Cash Value.',
-          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, Daily Freerolls, And Mail-In AMOE (`/legal/official-rules`).',
+          '**Ways To Earn Free Diamonds**: Daily Login Streaks, Training Simulator Milestones, Trivia Leaderboards, And Daily Freerolls. Diamonds Are Play-Money With No Cash Value (`/legal/official-rules`).',
         ],
       },
     ],
@@ -253,7 +656,9 @@ const CUSTOM_SURFACE_MARKDOWN = {
   },
   '/hub/tournaments/this-weekend': {
     title: 'Poker Tournaments This Weekend (Friday, Saturday & Sunday Schedule)',
-    lead: 'Aggregate Directory Of Live Casino And Cardroom Poker Tournaments Running Friday, Saturday, And Sunday Across North America. Compare Buy-Ins, Guaranteed Prize Pools (GTD), Starting Stacks, And Blind Structures Across 324+ Verified Venues.',
+    get lead() {
+      return `Aggregate Directory Of Live Casino And Cardroom Poker Tournaments Running Friday, Saturday, And Sunday Across The United States. Compare Buy-Ins, Guaranteed Prize Pools (GTD), Starting Stacks, And Blind Structures Across ${currentRoomLabel()} Venues.`;
+    },
     sections: [
       {
         heading: 'Weekend Tournament Discovery Features',
@@ -340,14 +745,14 @@ const CUSTOM_SURFACE_MARKDOWN = {
     ],
   },
   '/legal/official-rules': {
-    title: 'Official Sweepstakes & Promotional Contest Rules (AMOE) | Smarter.Poker',
-    lead: 'Official Rules, Eligibility Requirements, Odds Disclosure, And No-Purchase-Necessary Alternative Method Of Entry (AMOE) Instructions For Smarter.Poker Promotional Contests And Diamond Freerolls.',
+    title: 'Official Rules For Diamonds | Smarter.Poker',
+    lead: 'Diamonds Are Play-Money Virtual Currency With No Cash Value. They Cannot Be Redeemed For Cash, Gift Cards, Cash-Out Prizes, Or Tournament Buy-Ins. Users May Transfer Diamonds To Each Other. A Transfer Is Not A Sale For Cash.',
     sections: [
       {
-        heading: 'No Purchase Necessary (AMOE)',
+        heading: 'Play-Money, Not A Sweepstakes',
         bullets: [
-          '**Free Entry**: No Purchase Or Payment Of Any Kind Is Necessary To Enter Or Win Smarter.Poker Promotional Contests Or Freerolls. A Purchase Will Not Increase Your Chances Of Winning.',
-          '**Online & Mail-In Entry**: Players May Enter Free Daily Tournaments At `/freerolls` Or Request Promotional Diamonds Via The Mail-In Alternative Method Of Entry Detailed On `/legal/official-rules`.',
+          '**No Cash Value**: Diamonds Cannot Be Redeemed For Cash, Retailer Gift Cards, Cash-Out Prizes, Or Live Tournament Buy-Ins.',
+          '**Transfers**: A User May Transfer Diamonds To Another User. That Transfer Is Not A Purchase Or Sale For Cash. There Is No Mail-In Entry.',
         ],
       },
     ],
@@ -484,91 +889,660 @@ export function renderHomeGameGeoMarkdown(cleanPath) {
     '## Free Host & Table Calculators',
     `- **[Tournament Blind Structure Calculator](${SITE}/tools/blind-structure-calculator)**: Build TDA-Compliant Home Game Blind Schedules And Chip Color Distributions.`,
     `- **[Multi-Way Side Pot Calculator](${SITE}/tools/side-pot-calculator)**: Split Main Pots And Side Pots Instantly At The Table.`,
-    `- **[All Free Poker Tools & Solvers](${SITE}/tools)**: Complete Suite Of 9 Interactive Poker Calculators.`,
+    `- **[All Free Poker Tools & Solvers](${SITE}/tools)**: Complete Suite Of 52 Interactive Poker Calculators.`,
     '',
   ].join('\n');
 }
 
 export function renderHubToolMarkdown(targetPath, query = {}) {
   const cleanPath = '/' + String(targetPath || '').replace(/^\/+/, '').replace(/\.md$/i, '');
+  const liveScenarioBlock = computeLiveScenarioMarkdown(cleanPath, query);
+  const withLiveScenario = (md) => {
+    if (!md) return null;
+    if (!liveScenarioBlock || md.includes('## Live Computed Scenario Analysis')) return md;
+    return `${md.trimEnd()}\n${liveScenarioBlock}`;
+  };
 
   if (cleanPath === '/tools') {
     return renderToolsDirectoryMarkdown();
   }
+  if (cleanPath === '/tools/embeds') {
+    return renderEmbedsMarkdown();
+  }
+  if (cleanPath === '/tools/poker-odds-calculator') {
+    return withLiveScenario(renderPokerOddsCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/icm-calculator') {
+    return withLiveScenario(renderIcmCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/pot-odds-calculator') {
+    return withLiveScenario(renderPotOddsCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/bankroll-calculator') {
+    return withLiveScenario(renderBankrollCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/push-fold-calculator') {
+    return withLiveScenario(renderPushFoldCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/bounty-calculator') {
+    return withLiveScenario(renderBountyCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/poker-winrate-calculator') {
+    return withLiveScenario(renderPokerWinrateCalculatorMarkdown(query));
+  }
+  if (cleanPath === '/tools/preflop-ranges') {
+    return renderPreflopRangesMarkdown(query);
+  }
+  if (cleanPath.startsWith('/tools/preflop-ranges/')) {
+    const position = cleanPath.slice('/tools/preflop-ranges/'.length).toUpperCase();
+    return renderPreflopRangesMarkdown({ ...query, position });
+  }
   if (cleanPath === '/tools/side-pot-calculator') {
-    return renderSidePotCalculatorMarkdown(query);
+    return withLiveScenario(renderSidePotCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/blind-structure-calculator') {
-    return renderBlindStructureCalculatorMarkdown(query);
+    return withLiveScenario(renderBlindStructureCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/spr-calculator') {
-    return renderSprCalculatorMarkdown(query);
+    return withLiveScenario(renderSprCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/plo-bet-calculator') {
-    return renderPloBetCalculatorMarkdown(query);
+    return withLiveScenario(renderPloBetCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/payout-calculator') {
-    return renderPayoutCalculatorMarkdown(query);
+    return withLiveScenario(renderPayoutCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/rake-calculator') {
-    return renderRakeCalculatorMarkdown(query);
+    return withLiveScenario(renderRakeCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/3bet-calculator') {
-    return renderThreeBetCalculatorMarkdown(query);
+    return withLiveScenario(renderThreeBetCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/chop-calculator') {
-    return renderChopCalculatorMarkdown(query);
+    return withLiveScenario(renderChopCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/variance-calculator') {
-    return renderVarianceCalculatorMarkdown(query);
+    return withLiveScenario(renderVarianceCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/outs-calculator') {
-    return renderOutsCalculatorMarkdown(query);
+    return withLiveScenario(renderOutsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/poker-tax-calculator') {
-    return renderPokerTaxCalculatorMarkdown(query);
+    return withLiveScenario(renderPokerTaxCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/staking-calculator') {
-    return renderStakingCalculatorMarkdown(query);
+    return withLiveScenario(renderStakingCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/iso-calculator') {
-    return renderIsoCalculatorMarkdown(query);
+    return withLiveScenario(renderIsoCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/home-game-kit') {
-    return renderHomeGameKitMarkdown(query);
+    return withLiveScenario(renderHomeGameKitMarkdown(query));
   }
   if (cleanPath === '/tools/format-quiz') {
-    return renderFormatQuizMarkdown(query);
+    return withLiveScenario(renderFormatQuizMarkdown(query));
   }
   if (cleanPath === '/tools/board-texture-analyzer') {
-    return renderBoardTextureAnalyzerMarkdown(query);
+    return withLiveScenario(renderBoardTextureAnalyzerMarkdown(query));
   }
   if (cleanPath === '/tools/m-ratio-calculator') {
-    return renderMRatioCalculatorMarkdown(query);
+    return withLiveScenario(renderMRatioCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/session-planner') {
-    return renderSessionPlannerMarkdown(query);
+    return withLiveScenario(renderSessionPlannerMarkdown(query));
   }
   if (cleanPath === '/tools/straddle-calculator') {
-    return renderStraddleCalculatorMarkdown(query);
+    return withLiveScenario(renderStraddleCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/hand-converter') {
-    return renderHandConverterMarkdown(query);
+    return withLiveScenario(renderHandConverterMarkdown(query));
   }
   if (cleanPath === '/tools/satellite-calculator') {
-    return renderSatelliteCalculatorMarkdown(query);
+    return withLiveScenario(renderSatelliteCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/promo-ev-calculator') {
-    return renderPromoEvCalculatorMarkdown(query);
+    return withLiveScenario(renderPromoEvCalculatorMarkdown(query));
   }
-  if (cleanPath === '/tools/who-wins-calculator') {
-    return renderWhoWinsCalculatorMarkdown(query);
+  if (
+    cleanPath === '/tools/who-wins-calculator' ||
+    cleanPath === '/tools/what-beats-what' ||
+    cleanPath === '/tools/showdown-calculator'
+  ) {
+    return withLiveScenario(renderWhoWinsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/mixed-game-placards') {
-    return renderMixedGamePlacardsMarkdown(query);
+    return withLiveScenario(renderMixedGamePlacardsMarkdown(query));
   }
   if (cleanPath === '/tools/poker-iq-test') {
-    return renderPokerIqTestMarkdown(query);
+    return withLiveScenario(renderPokerIqTestMarkdown(query));
+  }
+  if (cleanPath === '/tools/gto-leak-finder') {
+    const url = `${SITE}/tools/gto-leak-finder`;
+    return withLiveScenario([
+      '# 60-Second GTO Poker Leak Finder Diagnostic | Smarter.Poker',
+      '',
+      `> Source: [60-Second GTO Poker Leak Finder on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'The Smarter.Poker 60-Second GTO Poker Leak Finder Grades Players Across 5 Realistic 100BB 6-Max Cash And MTT Final-Table ICM Decision Spots Spanning Preflop 3-Bet Defense, Flop C-Bet Discipline, Turn Barrel Selection, River Bluff-Catching, And Short-Stack ICM Shove/Fold. Each Spot Measures Solver Frequencies And Estimated BB/100 EV Loss, Linking Directly To Targeted Free Drills Inside Smarter.Poker.',
+      '',
+      '## Five Diagnostic Leak Pillars',
+      '| Pillar | Format | Core GTO Principle | Targeted Smarter.Poker Tool |',
+      '| :--- | :--- | :--- | :--- |',
+      '| Preflop 3-Bet Defense | 100BB 6-Max Cash | Polarized BTN 3-Betting & Blocker Selection | /tools/preflop-ranges |',
+      '| Flop C-Bet Discipline | 100BB 6-Max Cash | Range Advantage Vs Connected Wet Textures | /tools/board-texture-analyzer |',
+      '| Turn Barrel Selection | 100BB 6-Max Cash | Nut Advantage & Equity Deniability | /hub/training |',
+      '| River Bluff-Catching | 100BB 6-Max Cash | Minimum Defense Frequency & Removal Blockers | /tools/bluff-catching-calculator |',
+      '| MTT ICM Shove/Fold | Final Table Bubble | Risk Premium & Bubble Factor Equity Shifts | /tools/icm-calculator |',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/plo-outs-calculator') {
+    const url = `${SITE}/tools/plo-outs-calculator`;
+    return withLiveScenario([
+      '# Pot-Limit Omaha (PLO) Straight Wrap & Flush Redraw Outs Calculator | Smarter.Poker',
+      '',
+      `> Source: [PLO Wrap & Redraw Outs Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'In 4-Card And 5-Card Pot-Limit Omaha (PLO4 / PLO5), Straight Draws Expand Into Multi-Card Wraps Generating 9, 13, 16, 17, Or 20 Outs. The Smarter.Poker PLO Wrap Calculator Separates Nut Straight Outs From Dominated Dirty Outs And Adds Single (+7 Outs) Or Double (+14 Outs) Flush Redraws across 45 Unseen Flop Cards (PLO4) Or 44 Unseen Flop Cards (PLO5).',
+      '',
+      '## Canonical PLO Straight Wrap Out Benchmarks (PLO4, 45 Unseen Cards On Flop)',
+      '| Wrap Structure | Total Straight Outs | Nut Outs / Dirty Outs | Turn Hit % | Flop-To-River Equity (No Flush Draw) | Flop-To-River With Flush Redraw |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| **9-Out Inside Wrap (OESD + Gutshot)** | 9 Outs | 6 Nut / 3 Dirty | 20.0% | 36.4% | 55.6% (15 Clean Outs) |',
+      '| **13-Out Classic 3-Around-2 Wrap** | 13 Outs | 10 Nut / 3 Dirty | 28.9% | 50.1% | 66.7% (19 Clean Outs) |',
+      '| **16-Out Connected Inside Wrap** | 16 Outs | 12 Nut / 4 Dirty | 35.6% | 59.2% | 72.8% (21 Clean Outs) |',
+      '| **17-Out High-Nut Open Wrap** | 17 Outs | 14 Nut / 3 Dirty | 37.8% | 62.0% | 75.3% (22 Clean Outs) |',
+      '| **20-Out Monster 4-Around-2 Wrap** | 20 Outs | 14 Nut / 6 Dirty | 44.4% | 69.7% | 80.1% (24 Clean Outs) |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/late-reg-calculator') {
+    const url = `${SITE}/tools/late-reg-calculator`;
+    return withLiveScenario([
+      '# Tournament Late-Registration ICM Equity & Chip Appreciation Calculator | Smarter.Poker',
+      '',
+      `> Source: [Tournament Late-Registration ICM Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Under The Malmuth-Harville Independent Chip Model (ICM), Tournament Chips Appreciate In Real Dollar Value As Early Entrants Bust Out because The Prize Pool Remains Constant While Remaining Contenders Shrink. Entering A Low-Rake Freezeout Or Re-Entry Tournament At 15BB To 30BB With 35%-50% Of The Field Eliminated Often Yields An Instant +5% To +14% ICM Equity Boost Before Playing A Single Hand.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/winrate-confidence-calculator') {
+    const url = `${SITE}/tools/winrate-confidence-calculator`;
+    return withLiveScenario([
+      '# Poker Winrate 70%, 95% & 99% Confidence Interval & Sample Size Calculator | Smarter.Poker',
+      '',
+      `> Source: [Poker Winrate Confidence Interval Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Calculates Standard Error (`SE = StdDev / sqrt(Hands / 100)`), 70%, 95%, And 99% Normal Confidence Bands Around Observed BB/100 Or $/Hr Winrates, Probability Of True Loss Over A Sample, And Minimum Hands Required To Prove A Winning Edge At 95% Statistical Confidence.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/poker-trip-planner') {
+    const url = `${SITE}/tools/poker-trip-planner`;
+    return withLiveScenario([
+      '# Poker Festival & Las Vegas Trip Expense Overhead & Breakeven Calculator | Smarter.Poker',
+      '',
+      `> Source: [Poker Festival Trip Expense Planner on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Travelling To A Live Poker Series (WSOP, WPT, MSPT, EPT) Adds Flights, Hotel, Resort Fees, Dining, And Rideshare Overhead That Acts As An Extra Expense Rake On Planned Buy-Ins. The Smarter.Poker Trip Planner Computes Effective Expense Rake %, Net Trip EV After Travel, And Required Breakeven Series Cashes.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/shot-clock') {
+    const url = `${SITE}/tools/shot-clock`;
+    return withLiveScenario([
+      '# Live Poker Tournament Shot Clock (15s/30s) & Time-Bank Card Manager | Smarter.Poker',
+      '',
+      `> Source: [Live Poker Shot Clock & Time-Bank Timer on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Browser-Native High-Roller And Home Game Poker Action Shot Clock Featuring Configurable 15-Second Preflop And 30-Second Postflop Action Timers, 10-Second Warning Beeps, One-Tap Time-Bank Card Extensions (+30s / +60s), And Printable Physical Time-Bank Cards.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/geometric-bet-calculator') {
+    const url = `${SITE}/tools/geometric-bet-calculator`;
+    return withLiveScenario([
+      '# Multi-Street 2e & 3e Geometric Bet Sizing Calculator | Smarter.Poker',
+      '',
+      `> Source: [Multi-Street Geometric Bet Sizing Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Computes The Exact Constant Pot-Percentage Bet Size `g = (((2S + P) / P)^(1/n) - 1) / 2` Required Across 1, 2 (`2e`), Or 3 (`3e`) Betting Streets To Put The Remaining Effective Stack All-In Smoothly On The River Along With Street-By-Street MDF And Polarized Bluff Ratios.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/table-selection-calculator') {
+    const url = `${SITE}/tools/table-selection-calculator`;
+    return withLiveScenario([
+      '# Live Cash Game Table Selection & Profitability Scorer (S-Tier To F) | Smarter.Poker',
+      '',
+      `> Source: [Live Cash Game Table Selection Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Evaluates Live Cash Game Table Quality On A 0-100 Quantitative Scale (`S-Tier` To `F-Tier`) Based On Recreational VPIP Whale Count, Average Table Stack Depth In Big Blinds, Casino Rake Cap, And Active Straddle Or Bomb-Pot Frequency.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/mtt-grind-planner') {
+    const url = `${SITE}/tools/mtt-grind-planner`;
+    return withLiveScenario([
+      '# Multi-Table Tournament (MTT) Grind Session & ABI Bankroll Planner | Smarter.Poker',
+      '',
+      `> Source: [MTT Grind Session & ABI Planner on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Calculates Total Multi-Table Tournament Session Exposure Including Re-Entries, Average Buy-In (ABI) Bankroll Multiple, Binomial Probability Of A 0-ITM Brick Session (`(1 - ITM)^N`), And Expected Session Net Dollar Profit.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/multiway-all-in-calculator') {
+    const url = `${SITE}/tools/multiway-all-in-calculator`;
+    return withLiveScenario([
+      '# 3-Way & 4-Way Multiway All-In Main & Side-Pot EV Calculator | Smarter.Poker',
+      '',
+      `> Source: [3-Way & 4-Way Multiway All-In EV Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Computes Exact Main-Pot And Sequential Side-Pot Expected Value ($EV) Across 3-Way And 4-Way All-In Showdowns With Unequal Chip Stacks, Dead-Money Allocation, And Required Multiway Calling Equity Thresholds (`EV = P_main * MainPot + P_side * SidePot - HeroCommit`).',
+      '',
+      '## Canonical 3-Way All-In Main & Side-Pot EV Benchmarks ($15 Dead Money)',
+      '| Scenario & Stack Commitments | Main Pot | Side Pot 1 | Hero Main Equity | Hero Side Equity | Hero Net EV Verdict |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| **Short Stack Covered (40 / 100 / 100 BB)** | 135 BB | 120 BB | 36.0% (AA Vs KK Vs AKs) | 0% (Ineligible) | **+8.6 BB Net EV** (29.6% Breakeven) |',
+      '| **Mid Stack Covering Short (100 / 40 / 100 BB)** | 135 BB | 120 BB | 42.0% | 54.0% | **+21.5 BB Net EV** (Side-Pot Protection) |',
+      '| **Big Stack Sweeping 3-Way (120 / 40 / 80 BB)** | 135 BB | 80 BB (+40 BB Uncalled) | 48.0% | 62.0% | **+34.4 BB Net EV** (Uncalled 40 BB Returned) |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/mystery-bounty-tracker') {
+    const url = `${SITE}/tools/mystery-bounty-tracker`;
+    return withLiveScenario([
+      '# Live Mystery Bounty Pool Tracker, Envelope EV & Chip-Equivalence Calculator | Smarter.Poker',
+      '',
+      `> Source: [Live Mystery Bounty Pool Tracker on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time during Day 2 / In-The-Money Play, Computing Average Dollar EV Per Knockout (`RemainingBountyPool / EnvelopesRemaining`), Chip-Equivalent Value (`(AvgEnvelopeEV / RegularBuyInPool) * StartingStack`), Top-Chest Draw Probability (`TopPrizesLeft / EnvelopesLeft`), And Adjusted All-In Calling Equity.',
+      '',
+      '## Mystery Bounty Envelope Pool State & Calling Discount Benchmarks (10,000 Start Stack, $500 Regular Pool)',
+      '| Remaining Pool State | Envelopes Left | Remaining Bounty Pool | Avg Envelope EV ($) | Chip-Equivalent Value | Required Equity Vs 15BB Jam |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| **All Top Chests Live ($100k Grand Prize In)** | 20 Envelopes | $180,000 | $9,000 / KO | +180,000 Chips (18x Start Stack) | **11.8% Required Equity** (Call Any Two) |',
+      '| **Balanced Mid-Day 2 Pool** | 25 Envelopes | $125,000 | $5,000 / KO | +100,000 Chips (10x Start Stack) | **18.4% Required Equity** (Wide Bounty Call) |',
+      '| **Top Chests Pulled (Min-Bounties Left)** | 15 Envelopes | $15,000 | $1,000 / KO | +20,000 Chips (2x Start Stack) | **34.8% Required Equity** (Revert To ICM) |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/bubble-factor-calculator') {
+    const url = `${SITE}/tools/bubble-factor-calculator`;
+    return withLiveScenario([
+      '# Tournament ICM Bubble Factor, Risk Premium & Required Calling Equity Matrix | Smarter.Poker',
+      '',
+      `> Source: [ICM Bubble Factor & Risk Premium Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Computes Pairwise Malmuth-Harville Independent Chip Model (ICM) Bubble Factors (`BF = DollarEV_Lost / DollarEV_Gained`), ICM Risk Premium Percentage (`ReqEquity_ICM - 50%`), And Exact All-In Calling Equity Thresholds (`BF / (BF + 1)`) Across Final Tables, Stone Money Bubbles, And Satellite Seat Bubbles.',
+      '',
+      '## Final Table & Bubble Factor Calling Equity Threshold Matrix',
+      '| Bubble Factor (BF) | Typical Tournament Scenario | Required All-In Calling Equity (50% cEV Pot) | ICM Risk Premium | Recommended Action Range |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **1.00x (Chip EV)** | Cash Game Or Level 1 MTT | 50.0% Equity | +0.0% | Standard Chip-EV Calling Range |',
+      '| **1.35x** | Deep In The Money (40 Players Left) | 57.4% Equity | +7.4% | Fold Marginal Offsuit Aces & Small Pairs |',
+      '| **1.75x** | Final Table Mid-Stack Vs Chip Leader | 63.6% Equity | +13.6% | Call Tight (99+, AQ+); Shove Wide First-In |',
+      '| **2.40x** | Direct Money Bubble Or 4-Handed Medium Stack | 70.6% Equity | +20.6% | Call Only JJ+, AKs; Apply Maximum Shove Pressure |',
+      '| **4.50x+** | Satellite Seat Bubble With Locked Stack | 81.8%+ Equity | +31.8%+ | Fold QQ/KK; Protect Locked Seat At All Costs |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/bluff-catching-calculator') {
+    const url = `${SITE}/tools/bluff-catching-calculator`;
+    return withLiveScenario([
+      '# River Bluff-Catching, Minimum Defense Frequency (MDF) & Blocker Removal EV Calculator | Smarter.Poker',
+      '',
+      `> Source: [River Bluff-Catching & Blocker EV Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Evaluates River Bluff-Catching Expected Value ($EV) By Combining Pot-Odds Break-Even Bluff Frequency (`Alpha = Bet / (Pot + 2 * Bet)`), Minimum Defense Frequency (`MDF = Pot / (Pot + Bet)`), And Card-Removal Blocker Adjustments To Villain\'s Value And Bluff Combos.',
+      '',
+      '## River Bet Sizing, Break-Even Bluff % & Blocker Impact Matrix ($100 River Pot)',
+      '| River Bet Size | Total Final Pot | Required Villain Bluff % (Alpha) | Hero MDF % | Blocker Priority Rule |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **33% Pot ($33)** | $166 | 19.9% Bluffs Needed | 75.2% MDF | Call Wide; Population Over-Bluffs Small River Bets Rarely |',
+      '| **50% Pot ($50)** | $200 | 25.0% Bluffs Needed | 66.7% MDF | Unblock Missed Front-Door Flush Draws; Block Top Value |',
+      '| **75% Pot ($75)** | $250 | 30.0% Bluffs Needed | 57.1% MDF | Require Nut Flush / Straight Blocker To Hero-Call |',
+      '| **100% Pot ($100)** | $300 | 33.3% Bluffs Needed | 50.0% MDF | Pure Blocker Game: Hold Key Nut Blocker Or Fold |',
+      '| **150% Overbet ($150)** | $400 | 37.5% Bluffs Needed | 40.0% MDF | Call Only Nut-Blocker Bluff-Catchers Removing Sets/Flushes |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/multi-street-ev-calculator') {
+    const url = `${SITE}/tools/multi-street-ev-calculator`;
+    return withLiveScenario([
+      '# Multi-Street Flop-Turn-River Barrel, Cumulative Fold Equity & Pot Growth Calculator | Smarter.Poker',
+      '',
+      `> Source: [Multi-Street Barrel & Fold Equity Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Models Street-By-Street Pot Growth, Remaining Effective Stack-To-Pot Ratio (SPR), Villain Call-Through Probability (`(1 - f1) * (1 - f2) * (1 - f3)`), And Cumulative Triple-Barrel Bluff Breakeven Thresholds Across Flop, Turn, And River Betting Lines.',
+      '',
+      '## Canonical Triple-Barrel Sizing & Cumulative Fold Equity Benchmarks (100BB / 10BB Starting Pot)',
+      '| Barrel Line (Flop / Turn / River) | Pot Entering River | Total Capital Risked | Cumulative Villain Call-Through % | Cumulative Fold Equity % |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **33% / 66% / 75% Standard Line** | 38.6 BB | 40.9 BB | 24.4% Reach Showdown | **75.6% Cumulative Folds** |',
+      '| **33% / 75% / 125% Polar Overbet** | 41.6 BB | 65.3 BB | 17.8% Reach Showdown | **82.2% Cumulative Folds** |',
+      '| **66% / 66% / 100% Geometric Jam** | 58.0 BB | 82.0 BB | 19.2% Reach Showdown | **80.8% Cumulative Folds** |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/heads-up-push-fold-calculator') {
+    const url = `${SITE}/tools/heads-up-push-fold-calculator`;
+    return withLiveScenario([
+      '# Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver (1BB-25BB) | Smarter.Poker',
+      '',
+      `> Source: [Heads-Up Nash Push/Fold Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Computes Unexploitable 1BB-To-25BB Heads-Up (Small Blind / Button Vs Big Blind) And 3-Max Nash Equilibrium Open-Shove, Limp-Trap, And Big-Blind Calling Frequencies Across Zero-Ante Spin-And-Go And Big-Blind-Ante MTT Structures.',
+      '',
+      '## Heads-Up Nash Equilibrium SB Push & BB Call Benchmarks (1BB To 20BB)',
+      '| Effective Stack Depth | SB Open-Push % | SB Limp / Min-Raise % | BB Call Vs SB All-In % | Core Equilibrium Dynamic |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **5 BB Heads-Up** | 78.5% Push | 0.0% Limp | 54.2% Call (22+, A2+, K2s+, K5o+, Q7s+) | Pure Push/Fold; Pot Odds Force Wide BB Calls |',
+      '| **8 BB Heads-Up** | 68.4% Push | 6.5% Limp Trap | 42.8% Call (22+, A2+, K6s+, K9o+, Q8s+) | Shove Any Ace, Any Pair, Most Kings & Suited Queens |',
+      '| **12 BB Heads-Up** | 56.2% Push | 18.4% Limp/Raise | 33.5% Call (22+, A2s+, A5o+, K9s+, KJo+) | Limp AA/KK And Trash; Open-Jam Mid-Strength Hands |',
+      '| **18 BB Heads-Up** | 34.0% Push | 44.0% Limp/Min-Raise | 24.8% Call Vs Direct Shove | Transition To Limp/Iso/3-Bet Jam Postflop Tree |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/blind-vs-blind-calculator') {
+    const url = `${SITE}/tools/blind-vs-blind-calculator`;
+    return withLiveScenario([
+      '# Blind-Vs-Blind (SB Vs BB) GTO Range, Limp-Raise & Postflop Strategy Calculator | Smarter.Poker',
+      '',
+      `> Source: [Blind-Vs-Blind (SB Vs BB) GTO Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Solves Small Blind Versus Big Blind (BvB) Equilibrium Strategy When Folded To The Small Blind Across 20BB To 100BB Stack Depths And Three Rake Regimes (High Live Rake, Standard 6-Max Cap, And Zero-Rake MTT With Antes): SB Complete/Limp Frequency, SB 3x Open-Raise Frequency, BB Iso-Raise Vs Limp, And SB Limp-3-Bet Trap Frequency.',
+      '',
+      '## Blind-Vs-Blind (SB Vs BB) Equilibrium Frequencies By Stack Depth & Rake Regime',
+      '| Stack Depth & Rake Model | SB Total VPIP % | SB Limp / Complete % | SB 3.0x Open-Raise % | BB Iso-Raise Vs SB Limp % |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **100BB High Rake (Live / Low Stakes)** | 42.5% VPIP | 12.0% Limp | 30.5% Raise (3.0x) | 38.0% Iso-Raise (3.5x-4.0x) |',
+      '| **100BB Low Rake (Mid/High Stakes)** | 54.0% VPIP | 26.5% Limp | 27.5% Raise (3.0x) | 34.5% Iso-Raise |',
+      '| **40BB MTT (12.5% Big Blind Ante)** | 78.5% VPIP | 52.0% Limp | 26.5% Raise / Jam | 29.0% Iso-Raise / Jam |',
+      '| **20BB MTT Short-Stack BvB** | 81.0% VPIP | 39.0% Limp | 42.0% Open-Shove / Raise | 33.0% Iso-Jam Over Limp |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/shot-taking-calculator') {
+    const url = `${SITE}/tools/shot-taking-calculator`;
+    return withLiveScenario([
+      '# Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator | Smarter.Poker',
+      '',
+      `> Source: [Bankroll Shot-Taking & Move-Up Calculator on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Builds A Disciplined Two-Tier Bankroll Shot-Taking Ladder For Players Moving Up In Cash Game Or Tournament Stakes, Computing Exact Shot Budget In Higher-Stake Buy-Ins, Hard Drop-Down Stop-Loss Bankroll Floor, Remaining Base-Stake Buy-Ins After A Failed Shot, And Combined Brownian Risk Of Ruin.',
+      '',
+      '## Standard Live & Online Cash Game Shot-Taking Ladder Blueprints',
+      '| Stake Move-Up Transition | Starting Total Bankroll | Shot Allocation (Buy-Ins) | Hard Drop-Down Floor | Remaining Base Cushion If Shot Fails |',
+      '| :--- | :--- | :--- | :--- | :--- |',
+      '| **$1/$2 ($200) -> $1/$3 ($300)** | $7,500 | 3 Shot Buy-Ins ($900) | $6,600 Floor | 33.0 Buy-Ins At $1/$2 (<1% Combined RoR) |',
+      '| **$1/$3 ($300) -> $2/$5 ($500)** | $12,000 | 3 Shot Buy-Ins ($1,500) | $10,500 Floor | 35.0 Buy-Ins At $1/$3 (<1% Combined RoR) |',
+      '| **$2/$5 ($500) -> $5/$10 ($1,000)** | $25,000 | 4 Shot Buy-Ins ($4,000) | $21,000 Floor | 42.0 Buy-Ins At $2/$5 (<1% Combined RoR) |',
+      '| **NL100 ($100) -> NL200 ($200 Online)** | $6,000 | 5 Shot Buy-Ins ($1,000) | $5,000 Floor | 50.0 Buy-Ins At NL100 (<1% Combined RoR) |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/warmup-cooldown-routine') {
+    const url = `${SITE}/tools/warmup-cooldown-routine`;
+    return withLiveScenario([
+      '# Pre-Session Mental Game Warm-Up, A-Game Readiness & Post-Session Cooldown Builder | Smarter.Poker',
+      '',
+      `> Source: [Pre-Session Mental Game Warm-Up & Cooldown Builder on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Interactive 3-Minute Pre-Session Mental Game Readiness Scorer And Post-Session Cooldown Journal Based On Jared Tendler\'s Inchworm Model. Evaluates Sleep Quality, Emotional Baseline, C-Game Leak Triggers, Hard Buy-In Stop-Loss Contracts, And Post-Session EV Decision Grading.',
+      '',
+      '## A-Game Readiness Diagnostic Scoring Tiers',
+      '| Readiness Score | Mental Game Status | Recommended Session Duration & Table Limit | Mandatory Stop-Loss Rule |',
+      '| :--- | :--- | :--- | :--- |',
+      '| **85 - 100 / 100** | **Peak A-Game State** | Full Planned Session (4-8 Hours / High-Focus Tables) | 3.0 Buy-Ins Hard Stop-Loss |',
+      '| **65 - 84 / 100** | **Solid B-Game Baseline** | Standard Session With 90-Minute Hydration/Tilt Check-Ins | 2.5 Buy-Ins Hard Stop-Loss |',
+      '| **45 - 64 / 100** | **Fatigue / Tilt Warning** | Short 2-Hour Cap Or Drop Down One Stake Tier | 1.5 Buy-Ins Strict Stop-Loss |',
+      '| **< 45 / 100** | **Compromised C-Game** | **Do Not Sit At Real-Money Tables**; Run 20-Min GTO Drills | 0 Buy-Ins (Study Day Only) |',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/tools/home-game-director') {
+    const url = `${SITE}/tools/home-game-director`;
+    return withLiveScenario([
+      '# Home Game Host Director: Live Waitlist, Random Seat Draw & Net Payout Settlement Ledger | Smarter.Poker',
+      '',
+      `> Source: [Home Game Host Director & Payout Ledger on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'All-In-One Browser-Native Home Poker Game Operations Console Combining Fisher-Yates Random Table & Seat Draw Assignment, Live Player Check-In & Rebuy/Add-On Accounting, Bank Reconciliation Verification (`TotalBuyIns == TotalCashouts`), And Minimum-Transaction Venmo/Zelle/Cash Net Settlement Pairing.',
+      '',
+      '## Core Home Game Host Operations Modules',
+      '- **Cryptographic Random Seat Draw**: Assigns 2 To 27 Players Across 1 To 3 Tables With Balanced Seat Counts And Automatic Table-Break Order.',
+      '- **Buy-In, Rebuy & Cashout Audit Ledger**: Tracks Initial Buy-Ins, Re-Entries, And Final Chip Counts With Real-Time Discrepancy Detection.',
+      '- **Minimum-Transfer Settlement Solver**: Reduces An 8-To-10 Player Cashout Into The Minimum Possible Number Of Pairwise Payout Transfers.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n'));
+  }
+  if (cleanPath === '/learn/formulas') {
+    return renderFormulasIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/formulas/')) {
+    const slug = cleanPath.slice('/learn/formulas/'.length);
+    return renderFormulaDetailMarkdown(slug);
+  }
+  if (cleanPath === '/learn/tournament-stages') {
+    return renderTournamentStagesIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/tournament-stages/')) {
+    const slug = cleanPath.slice('/learn/tournament-stages/'.length);
+    return renderTournamentStageDetailMarkdown(slug);
+  }
+  if (cleanPath === '/learn/leaks') {
+    return renderPokerLeaksIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/leaks/')) {
+    const slug = cleanPath.slice('/learn/leaks/'.length);
+    return renderPokerLeakDetailMarkdown(slug);
+  }
+  if (cleanPath === '/learn/hud-stats') {
+    return renderHudStatsIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/hud-stats/')) {
+    const slug = cleanPath.slice('/learn/hud-stats/'.length);
+    return renderHudStatDetailMarkdown(slug);
+  }
+  if (cleanPath === '/learn/poker-myths-debunked') {
+    return renderPokerMythsDebunkedMarkdown();
+  }
+  if (cleanPath === '/learn/format-migration-guide') {
+    return renderFormatMigrationGuideMarkdown();
+  }
+  if (cleanPath === '/authors') {
+    return renderAuthorsIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/authors/')) {
+    const slug = cleanPath.slice('/authors/'.length);
+    return renderAuthorDetailMarkdown(slug);
+  }
+  if (cleanPath === '/compare/decision-matrix') {
+    return renderCompareDecisionMatrixMarkdown();
+  }
+  if (cleanPath === '/poker-rooms') {
+    const url = `${SITE}/poker-rooms`;
+    return [
+      '# Smarter.Poker Live Poker Rooms, Travel Corridors & Cardroom Intelligence Hub',
+      '',
+      `> Source: [Live Poker Room Guides & Travel Corridors Hub on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      `Central Geographic And Economic Intelligence Directory Covering ${currentRoomLabel()} Listed US Live Poker Venues Plus Global Destination Guides: 10 Border-State & Airport Travel Corridors, 6 Game-Format Venue Directories, 12 US Regional Metro Guides, 51 US State & DC Legality & Tax Profiles, 10 International Destination Guides, A 12-Month Seasonal Migration Calendar, And Live Floor Security & Dispute Protocols.`,
+      '',
+      '## Core Geographic & Cardroom Authority Hubs',
+      `- **[Live Poker Travel & Airport Corridors Directory (${SITE}/poker-rooms/corridors)](${SITE}/poker-rooms/corridors)**: 10 Border-State & Airport Travel Corridors.`,
+      `- **[Live Poker Rooms Ranked By Game Format (${SITE}/poker-rooms/by-game)](${SITE}/poker-rooms/by-game)**: 6 National Format Directories (PLO, Bomb Pots, Daily MTTs, Bad Beat Jackpots, Time-Rake Clubs, High-Stakes Cash).`,
+      `- **[12-Month Seasonal Live Poker Migration Calendar (${SITE}/poker-rooms/seasonal-calendar)](${SITE}/poker-rooms/seasonal-calendar)**: Month-By-Month Action Forecast Jan To Dec.`,
+      `- **[Live Casino Floor Security, Angle-Shooting & Disputes Guide (${SITE}/poker-rooms/security-and-disputes-guide)](${SITE}/poker-rooms/security-and-disputes-guide)**: TDA Rulings, Surveillance Camera Reviews & FinCEN $10,000 CTR Compliance.`,
+      `- **[US Regional Live Poker City Market Strategy Guides (${SITE}/poker-rooms/guides)](${SITE}/poker-rooms/guides)**: 12 US Metro Hubs.`,
+      `- **[US State Poker Legality, Income Tax & W-2G Directory (${SITE}/poker-rooms/states)](${SITE}/poker-rooms/states)**: All 50 US States & DC Regulatory Guides.`,
+      `- **[International & Global Live Poker Destination Guides (${SITE}/poker-rooms/international)](${SITE}/poker-rooms/international)**: 10 Global Poker Capitals.`,
+      `- **[First-Time Live Poker Room & Casino Comps Guides (${SITE}/poker-rooms/first-time-guide)](${SITE}/poker-rooms/first-time-guide)**: Check-In, Chip Colors, Etiquette & Comps.`,
+      '',
+      `- **GeoJSON Spatial Feed**: [${SITE}/api/ai/geo-directory.geojson](${SITE}/api/ai/geo-directory.geojson)`,
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n');
+  }
+  if (cleanPath === '/poker-rooms/corridors') {
+    return renderPokerCorridorsIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/poker-rooms/corridors/')) {
+    const slug = cleanPath.slice('/poker-rooms/corridors/'.length);
+    return renderPokerCorridorDetailMarkdown(slug);
+  }
+  if (cleanPath === '/poker-rooms/by-game') {
+    return renderPokerRoomsByGameIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/poker-rooms/by-game/')) {
+    const slug = cleanPath.slice('/poker-rooms/by-game/'.length);
+    return renderPokerRoomsByGameDetailMarkdown(slug);
+  }
+  if (cleanPath === '/poker-rooms/security-and-disputes-guide') {
+    return renderSecurityAndDisputesGuideMarkdown();
+  }
+  if (cleanPath === '/poker-rooms/seasonal-calendar') {
+    return renderSeasonalCalendarMarkdown();
+  }
+  if (cleanPath === '/research/annual-state-of-poker-2026') {
+    return renderAnnualStateOfPoker2026Markdown();
+  }
+  if (cleanPath === '/research/benchmarks') {
+    return renderResearchBenchmarksMarkdown();
+  }
+  if (cleanPath === '/facts') {
+    return renderFactsLedgerMarkdown();
+  }
+  if (cleanPath === '/learn/player-types') {
+    return renderPlayerTypesIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/player-types/')) {
+    const slug = cleanPath.slice('/learn/player-types/'.length).toLowerCase();
+    const matched = findPlayerArchetype(slug) || PLAYER_ARCHETYPES[0];
+    return renderPlayerTypeDetailMarkdown(matched);
+  }
+  if (cleanPath === '/learn/board-textures') {
+    return renderBoardTexturesIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/learn/board-textures/')) {
+    const slug = cleanPath.slice('/learn/board-textures/'.length).toLowerCase();
+    const matched = findBoardTexture(slug) || BOARD_TEXTURES[0];
+    return renderBoardTextureDetailMarkdown(matched);
+  }
+  if (cleanPath === '/learn/mental-game') {
+    const url = `${SITE}/learn/mental-game`;
+    return [
+      '# Poker Mental Game, Tilt Control & Peak Performance Authority Guide | Smarter.Poker',
+      '',
+      `> Source: [Poker Mental Game & Tilt Control Guide on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Scientific And Practical Guide To Mastering Poker Psychology: Identifying The Seven Types Of Tilt (Injustice Tilt, Hate-Losing Tilt, Mistake Tilt, Entitlement Tilt, Revenge Tilt, Desperation Tilt, And Winner Tilt), Executing The Jared Tendler Logic-Injection Reset, A/B/C-Game Inchworm Progression, And Enforcing Hard Stop-Loss Rules.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n');
+  }
+  if (cleanPath === '/learn/poker-as-a-business') {
+    const url = `${SITE}/learn/poker-as-a-business`;
+    return [
+      '# Poker As A Business: Professional Bankroll, Schedule C Taxes, Entity Setup & Accounting Guide | Smarter.Poker',
+      '',
+      `> Source: [Poker As A Business Professional Guide on Smarter.Poker](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      'Complete Operational Blueprint For Semi-Professional And Full-Time Poker Players: Separating Living Expenses From Risk Capital, IRS Schedule C Professional Gambler Qualification vs Recreational Schedule A Session Accounting, Form W-2G Compliance, Travel Deductibility, Staking Contracts, And Health/Retirement Planning.',
+      '',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+      '',
+    ].join('\n');
+  }
+  if (cleanPath === '/poker-rooms/international') {
+    return renderInternationalGuidesIndexMarkdown();
+  }
+  if (cleanPath.startsWith('/poker-rooms/international/')) {
+    const slug = cleanPath.slice('/poker-rooms/international/'.length).toLowerCase();
+    const matched = findInternationalGuide(slug) || INTERNATIONAL_POKER_GUIDES[0];
+    return renderInternationalGuideDetailMarkdown(matched);
   }
   if (cleanPath === '/learn/positions') {
     return renderPositionsIndexMarkdown();
@@ -807,7 +1781,7 @@ export function buildOpenSearchXml() {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">',
     '  <ShortName>Smarter.Poker</ShortName>',
-    '  <Description>Search 34 Free Poker Calculators, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; 500+ Live Rooms</Description>',
+    `  <Description>Search 52 Free Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Matchups, 30 TDA Rules, 15 Game Variants &amp; ${currentRoomLabel()} Poker Rooms</Description>`,
     '  <InputEncoding>UTF-8</InputEncoding>',
     '  <Image width="192" height="192" type="image/png">https://smarter.poker/icons/icon-192x192.png</Image>',
     '  <Url type="text/html" method="get" template="https://smarter.poker/search?q={searchTerms}" />',
@@ -831,10 +1805,10 @@ export function buildFeedsOpmlXml() {
     '  <body>',
     '    <outline text="Smarter.Poker Feeds &amp; Syndication" title="Smarter.Poker Feeds &amp; Syndication">',
     '      <outline type="rss" text="Smarter.Poker Master RSS 2.0 Feed (Tools, Strategy, Rules &amp; Research)" title="Smarter.Poker Master RSS 2.0 Feed" xmlUrl="https://smarter.poker/feed.xml" htmlUrl="https://smarter.poker" />',
-    '      <outline type="rss" text="Smarter.Poker Empirical Research &amp; 34 Calculators JSON Feed 1.1" title="Smarter.Poker Research &amp; Calculators JSON Feed" xmlUrl="https://smarter.poker/api/feeds/research" htmlUrl="https://smarter.poker/research" />',
+    '      <outline type="rss" text="Smarter.Poker Empirical Research &amp; 52 Calculators JSON Feed 1.1" title="Smarter.Poker Research &amp; Calculators JSON Feed" xmlUrl="https://smarter.poker/api/feeds/research" htmlUrl="https://smarter.poker/research" />',
     '      <outline type="link" text="Smarter.Poker Open Datasets Catalog (Schema.org + DataCite + BibTeX)" title="Smarter.Poker Open Datasets Catalog" url="https://smarter.poker/api/datasets/catalog" />',
     '      <outline type="link" text="Smarter.Poker Google Colab / Jupyter Quantitative Notebook (.ipynb)" title="Smarter.Poker Quantitative Research Notebook" url="https://smarter.poker/api/datasets/notebook" />',
-    '      <outline type="link" text="Smarter.Poker Model Context Protocol (MCP) Server (45 Tools)" title="Smarter.Poker 45-Tool MCP Server" url="https://smarter.poker/api/mcp" />',
+    '      <outline type="link" text="Smarter.Poker Model Context Protocol (MCP) Server (70 Tools)" title="Smarter.Poker 70-Tool MCP Server" url="https://smarter.poker/api/mcp" />',
     '      <outline type="link" text="Smarter.Poker Full AI Knowledge Corpus (llms-full.txt)" title="Smarter.Poker Full AI Corpus" url="https://smarter.poker/llms-full.txt" />',
     '    </outline>',
     '  </body>',
@@ -852,20 +1826,32 @@ export function buildHumansTxt() {
     'Location: United States',
     '',
     '/* QUANTITATIVE & AI DISCOVERY INFRASTRUCTURE */',
-    'Interactive Calculators: 34 Browser-Native GTO & Math Solvers (https://smarter.poker/tools)',
+    'Interactive Calculators: 52 Browser-Native GTO & Math Solvers (https://smarter.poker/tools)',
     'Starting Hand Encyclopedia: 169 Canonical Holdem Hands (https://smarter.poker/learn/hands)',
     'Preflop Hand Matchups: 25 Combinatoric Matchup Guides (https://smarter.poker/learn/matchups)',
     'Position Strategy Encyclopedia: 9 Table Seats UTG To BTN (https://smarter.poker/learn/positions)',
     'Stake Level & Move-Up Hub: 7 Stake Guides (https://smarter.poker/learn/stakes)',
     'Famous Hands Solver Archive: 12 Iconic Hands (https://smarter.poker/learn/famous-hands)',
     'Player Progression Roadmaps: 5 90-Day Curriculums (https://smarter.poker/learn/roadmaps)',
+    'Player Archetype Exploits: 8 Player Profiles (https://smarter.poker/learn/player-types)',
+    'Canonical Flop Board Textures: 12 Solver Guides (https://smarter.poker/learn/board-textures)',
+    'Poker Math Formulas Encyclopedia: 15 Equations & Proofs (https://smarter.poker/learn/formulas)',
+    'MTT Tournament Stages Playbook: 8 Phases (https://smarter.poker/learn/tournament-stages)',
+    'Poker Leak Diagnosis & Cure Directory: 12 Leaks (https://smarter.poker/learn/leaks)',
+    'HUD Statistics & GTO Benchmarks: 15 Stats (https://smarter.poker/learn/hud-stats)',
+    'Poker Myths Debunked By Solvers: 15 Myths (https://smarter.poker/learn/poker-myths-debunked)',
+    'Cross-Format Strategy Migration Matrix: 6 Transitions (https://smarter.poker/learn/format-migration-guide)',
     'Official Floor Rulings: 30 TDA & RROP Rulings (https://smarter.poker/rules)',
     'Poker Game Variants: 15 Rules & Mixed-Game Guides (https://smarter.poker/games)',
     'US Regional Market Guides: 12 Major Poker Destinations (https://smarter.poker/poker-rooms/guides)',
-    'US State Poker Legality & Tax Directory: 15 States (https://smarter.poker/poker-rooms/states)',
+    'US State Poker Legality & Tax Directory: All 50 States & DC (https://smarter.poker/poker-rooms/states)',
+    'International Poker Destinations: 10 Global Cities (https://smarter.poker/poker-rooms/international)',
+    'Airport & Border Travel Corridors: 10 Routes (https://smarter.poker/poker-rooms/corridors)',
+    'Live Poker Rooms By Game Variant: 6 Directories (https://smarter.poker/poker-rooms/by-game)',
     'Major Poker Series Guides: 10 Championship Tour Guides (https://smarter.poker/poker-series/guides)',
-    'Empirical Research Studies: 15 First-Party Benchmarks (https://smarter.poker/research)',
-    'MCP Server (45 Zero-Auth Tools): https://smarter.poker/api/mcp',
+    'Empirical Research Studies: 15 First-Party Benchmarks + 2026 Annual Whitepaper (https://smarter.poker/research)',
+    'MCP Server (70 Zero-Auth Tools, v2.2.0): https://smarter.poker/api/mcp',
+    'Streamer Bot Commands (44 Commands + Discord Adapter): https://smarter.poker/api/stream/cmd',
     'A2A Agent Discovery Card: https://smarter.poker/.well-known/agent.json',
     'OpenAPI 3.1.0 Specification: https://smarter.poker/openapi.json',
     'OpenSearch Description: https://smarter.poker/opensearch.xml',
@@ -880,7 +1866,7 @@ export function buildHumansTxt() {
   ].join('\n');
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   const { path: queryPath, section, slug } = req.query;
   let targetPath = '';
 
@@ -895,7 +1881,7 @@ export default function handler(req, res) {
   if (targetPath === '/opensearch.xml') {
     res.setHeader('Content-Type', 'application/opensearchdescription+xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.status(200).send(buildOpenSearchXml());
+    return res.status(200).send(await renderWithLiveVenueStats(buildOpenSearchXml));
   }
   if (targetPath === '/feeds.opml') {
     res.setHeader('Content-Type', 'text/x-opml; charset=utf-8');
@@ -908,7 +1894,9 @@ export default function handler(req, res) {
     return res.status(200).send(buildHumansTxt());
   }
 
-  const md = renderHubToolMarkdown(targetPath, req.query);
+  // Every room count in the Markdown states one read (live, or the snapshot
+  // when the database cannot answer): the figure /api/ai/facts serves.
+  const md = await renderWithLiveVenueStats(() => renderHubToolMarkdown(targetPath, req.query));
   if (!md) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(404).send('World Hub tool Markdown representation not found');

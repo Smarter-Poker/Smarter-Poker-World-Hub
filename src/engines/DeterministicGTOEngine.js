@@ -38,7 +38,32 @@ import { heroActsFirstPostflop as actsFirstPostflop, heroIsInPosition } from './
 import { generateCuratedPokerConceptBatch } from '../lib/training/curatedPokerConcepts';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust';
 import { selectUniqueTrainingContinuationCandidate } from '../lib/training/continuationSizingContract.mjs';
+import {
+    MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH,
+    filterSolverRowsBySpotTypes,
+    solverPoolFillsABatch,
+    solverQuestionBudget,
+} from '../lib/training/solverSpotTypes.mjs';
 import { SolverPolicyService } from '../services/SolverPolicyService';
+import {
+    TOURNAMENT_ANTE_CHART_GAME_TYPE,
+    TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE,
+} from '../services/SolverPolicyService';
+import { getPlayerCount } from '../data/PLAYER_COUNT_MAP';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PUSH/FOLD CHART ROW CACHE
+// ═══════════════════════════════════════════════════════════════════════════
+// Chart rows change only when a chart is re-installed, and one batch used to
+// read the same rows twice per question (a 50-question batch: 100 reads).
+// One entry per (chart game type, min depth, max depth). Module scope, so a
+// warm serverless instance reuses it across requests; bounded and short-lived
+// so a re-installed chart is picked up within minutes. An empty or failed
+// read is never stored: "no rows" must be asked again, not remembered.
+const CHART_ROW_CACHE = new Map();
+const CHART_ROW_CACHE_TTL_MS = 5 * 60 * 1000;
+const CHART_ROW_CACHE_MAX_ENTRIES = 32;
+
 
 // ═══ SCENARIO/PSYCHOLOGY ENGINE (psy-001..psy-020, cash-020) ═══
 import { getPsychologyQuestions } from '../data/psychologyQuestionBank';
@@ -983,7 +1008,9 @@ export class DeterministicGTOEngine {
                     { solver: 'allin', id: 'allin', label: 'Raise All-In' },
                 ],
                 contextText: `${pos} RFI (${stackDepth}BB)`,
-                questionText: (hand) => `Action folds to you in ${pos} at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`,
+                questionText: (hand) => pos === 'UTG'
+                    ? `You are first to act Under The Gun at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`
+                    : `Action folds to you in ${pos} at ${stackDepth} BB effective. You hold ${hand}. What is your best action?`,
             });
         }
 
@@ -1008,7 +1035,9 @@ export class DeterministicGTOEngine {
                     { solver: 'allin', id: 'allin', label: '3-Bet All-In' },
                 ],
                 contextText: `${pos} 3-Bet vs ${villain}`,
-                questionText: (hand) => `Action folds to ${villain}, who raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`,
+                questionText: (hand) => String(villain).toUpperCase() === 'UTG'
+                    ? `UTG is first to act and raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`
+                    : `Action folds to ${villain}, who raises to 2.5 BB. You are in ${pos} with ${hand} at ${stackDepth} BB effective. What is your best action?`,
             });
         }
 
@@ -1221,16 +1250,16 @@ export class DeterministicGTOEngine {
      * Generate a batch of N questions from solver data
      * IMP-6 FIX: Strengthened dedup — rejects same heroHand+scenarioHash combos
      */
-    async generateBatch({ gameId, level, count = 25, gameConfig, targetPositions, targetStreet, difficulty = 'standard', scenarioLevels, spotTypes, stackDepths, seenIds = [], admissibleForCaller = null }) {
+    async generateBatch({ gameId, level, count = 25, gameConfig, targetPositions, targetStreet, difficulty = 'standard', scenarioLevels, spotTypes, stackDepths, seenIds = [], admissibleForCaller = null, preferFold = undefined }) {
         if (!gameConfig) return [];
 
         // The authored concept bank is the honest fallback for a solver family
         // with no admitted solver rows. It labels itself CURATED with an
         // explicit no-solver-claim disclosure and never impersonates a solve.
-        const curatedFallback = () => generateCuratedPokerConceptBatch({
+        const curatedFallback = (conceptCount = count) => generateCuratedPokerConceptBatch({
             gameId,
             level,
-            count,
+            count: conceptCount,
             gameConfig,
             spotTypes,
             // A game config is one exact solver contract. Scenario-map stack
@@ -1244,7 +1273,7 @@ export class DeterministicGTOEngine {
             seenIds,
         });
 
-        if (['plo4', 'plo5', 'plo6'].includes(String(gameConfig?.variant || '').toLowerCase())) {
+        if (['plo4', 'plo5', 'plo6', 'plo8'].includes(String(gameConfig?.variant || '').toLowerCase())) {
             return curatedFallback();
         }
 
@@ -1301,9 +1330,33 @@ export class DeterministicGTOEngine {
         // ═══ ICMIZER: Push/fold chart questions — the solver pool has no ICM spots ═══
         if (gameConfig.sourceOfTruth === 'ICMIZER') {
             const chartQuestions = [];
-            const seenAccumulated = [];
+            const seenAccumulated = Array.isArray(seenIds) ? [...seenIds] : [];
+            const isTournamentChartGame = /^(mtt|sng|spins?)-/i.test(String(gameConfig.id || gameId || ''))
+                || ['final-table-sim', 'tournament-prep'].includes(String(gameConfig.id || gameId || '').toLowerCase());
+            // One read of the chart rows for the whole batch (two reads at
+            // most: the blind-versus-blind charts and this table size's
+            // first-in charts), then every question is drawn from that pool.
+            let chartPool;
+            try {
+                chartPool = await this.loadChartPool(gameConfig, { isTournament: isTournamentChartGame });
+            } catch (err) {
+                console.warn('[DeterministicEngine] Chart query error:', err.message);
+                return chartQuestions;
+            }
+            if (chartPool.charts.length === 0) return chartQuestions;
+            const drawState = this.createChartDrawState();
             for (let i = 0; i < count; i++) {
-                const q = await this.generateFromCharts(gameConfig, level, seenAccumulated);
+                const drawPreferFold = typeof preferFold === 'boolean'
+                    ? preferFold
+                    : (i % 2 === 1);
+                let q = null;
+                try {
+                    q = this.drawChartQuestion(chartPool, level, seenAccumulated, {
+                        preferFold: drawPreferFold,
+                    }, drawState);
+                } catch (err) {
+                    console.warn('[DeterministicEngine] Chart question error:', err.message);
+                }
                 if (!q) break;
                 chartQuestions.push(q);
                 seenAccumulated.push(q.id);
@@ -1367,9 +1420,34 @@ export class DeterministicGTOEngine {
         const shouldStretch = (qIdx) => qIdx > 0 && qIdx % 5 === 0;
 
         // IMP-6: Iterate through MORE combinations to reach target count
-        const maxAttempts = Math.min(count * 4, sortedScenarios.length * 3);
-        for (let i = 0; i < maxAttempts && questions.length < count; i++) {
+        // One solved spot gives a batch at most a few hands. Each hand is its
+        // own solver decision, but twenty questions on one board is a drill of
+        // that board, not of the game.
+        // A pool too small to fill a round on its own also gets a bounded
+        // share of the batch (solverQuestionBudget), so two solved spots can
+        // never become most of what a player is asked.
+        const handsPerSpot = new Map();
+        const solverBudget = solverQuestionBudget(count, sortedScenarios.length);
+        // The hand a spot deals is a pure function of the question index, so
+        // a small pool walked from index 0 deals the same three hands every
+        // round. A small pool starts from a random index instead, gets more
+        // attempts, and passes over hands this player has already been dealt.
+        const smallPool = !solverPoolFillsABatch(sortedScenarios.length);
+        const indexBase = smallPool ? Math.floor(Math.random() * 1000) * sortedScenarios.length : 0;
+        const seenSolverHands = new Set(
+            (smallPool && Array.isArray(seenIds) ? seenIds : [])
+                .map((id) => String(id || ''))
+                .filter((id) => id.startsWith('pio_'))
+                .map((id) => id.replace(/_\d+$/, '')),
+        );
+        const maxAttempts = Math.min(
+            count * 4,
+            sortedScenarios.length * MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH * (smallPool ? 4 : 1),
+        );
+        for (let i = 0; i < maxAttempts && questions.length < solverBudget; i++) {
             const scenario = sortedScenarios[i % sortedScenarios.length];
+            const spotKey = String(scenario.scenario_hash || scenario.id || '');
+            if ((handsPerSpot.get(spotKey) || 0) >= MAX_HANDS_PER_SOLVED_SPOT_PER_BATCH) continue;
 
             // ═══ PHASE 19 + 75: Difficulty gate ═══
             const maxFreq = getMaxFrequency(selectTrustedSolverMatrix(scenario));
@@ -1387,19 +1465,48 @@ export class DeterministicGTOEngine {
             }
 
             // Pick a different hand for each question from same scenario
-            const question = this.buildQuestionFromScenario(scenario, gameConfig, level, i);
+            const question = this.buildQuestionFromScenario(scenario, gameConfig, level, indexBase + i);
             if (!question) continue;
 
             // IMP-6: Reject if same heroHand+scenario already used
             const dedupeKey = `${question.heroHand}_${scenario.scenario_hash}`;
             if (usedQuestionIds.has(question.id) || usedHandScenarios.has(dedupeKey)) continue;
+            if (seenSolverHands.has(String(question.id || '').replace(/_\d+$/, ''))) continue;
 
             questions.push(question);
             usedQuestionIds.add(question.id);
             usedHandScenarios.add(dedupeKey);
+            handsPerSpot.set(spotKey, (handsPerSpot.get(spotKey) || 0) + 1);
         }
 
-        return questions.length > 0 ? questions : curatedFallback();
+        // A progress-bearing caller passes its own admissibility predicate.
+        // Solver questions it would refuse are dropped here, so the batch is
+        // topped up below instead of coming back short.
+        const servedSolverQuestions = typeof admissibleForCaller === 'function'
+            ? questions.filter((q) => admissibleForCaller(q) === true)
+            : questions;
+        if (servedSolverQuestions.length === 0) return curatedFallback();
+        if (servedSolverQuestions.length >= count) return servedSolverQuestions;
+
+        // A small verified pool (two solved spots give six hands) cannot fill
+        // a batch. The rest of the batch is authored concept questions, each
+        // labelled CURATED with its no-solver-claim disclosure. The two kinds
+        // never blend: a solver question is built and graded from its solver
+        // row alone, and a concept question never borrows a solver answer.
+        let conceptQuestions = [];
+        try {
+            conceptQuestions = curatedFallback(count - servedSolverQuestions.length) || [];
+        } catch (err) {
+            console.warn('[DeterministicEngine] Concept top-up failed:', err?.message || err);
+        }
+        // Shuffled, so a caller that takes the first usable candidate (the
+        // single-question route) does not always take the solver hand.
+        const mixed = [...servedSolverQuestions, ...conceptQuestions];
+        for (let i = mixed.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+        }
+        return mixed;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1557,40 +1664,15 @@ export class DeterministicGTOEngine {
             }
 
             // ═══ SOLVER SCENARIO MAP: Filter by spotTypes if provided ═══
-            // SpotTypes map to scenario_hash patterns (e.g., 'rfi' matches scenarios with RFI action)
+            // A row's spot type is read from its recorded solver node (and,
+            // for legacy rows, a hash token): src/lib/training/solverSpotTypes.mjs.
             if (spotTypes && spotTypes.length > 0) {
-                // Underscore-delimited hashes: \b never matches inside snake_case,
-                // so anchor tokens with (^|_) ... (_|$) instead.
-                const spotTypePatterns = {
-                    'rfi': /(^|_)(rfi|open|raise_first)(_|$)/i,
-                    'vs3bet': /(^|_)(vs_?3bet|facing_?3bet|3bet_def|3b)(_|$)/i,
-                    'bb_defense': /(^|_)(bb_def|bb_vs|big_blind)(_|$)/i,
-                    'cold_call': /(^|_)(cold_call|flat|overcall)(_|$)/i,
-                    '4bet': /(^|_)(4bet|four_bet|4b)(_|$)/i,
-                    'squeeze': /(^|_)(squeeze|sqz)(_|$)/i,
-                    'cbet': /(^|_)(cbet|c_?bet|flop_bet)(_|$)/i,
-                    'turn_barrel': /(^|_)(barrel|turn_bet|double_barrel)(_|$)/i,
-                    'river_bluff': /(^|_)(river|bluff|triple_barrel)(_|$)/i,
-                    'check_raise': /(^|_)(check_?raise|xr)(_|$)/i,
-                    'turn_probe': /(^|_)(probe|turn_lead)(_|$)/i,
-                    'river_value': /(^|_)(river_value|thin_value|value_bet)(_|$)/i,
-                };
-                const patterns = spotTypes
-                    .map(st => spotTypePatterns[st])
-                    .filter(Boolean);
-
-                if (patterns.length > 0) {
-                    const filtered = allData.filter(row => {
-                        const hash = (row.scenario_hash || '').toLowerCase();
-                        return patterns.some(p => p.test(hash));
-                    });
-                    if (filtered.length === 0) {
-                        console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} matched 0 scenarios; failing closed`);
-                        return null;
-                    }
-                    allData = filtered;
-                    console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} → ${filtered.length} scenarios`);
+                const filtered = filterSolverRowsBySpotTypes(allData, spotTypes);
+                if (filtered === null) {
+                    console.debug(`[DeterministicEngine] SpotType filter: ${spotTypes.join(',')} matched 0 scenarios; failing closed`);
+                    return null;
                 }
+                allData = filtered;
             }
 
             // Fisher-Yates shuffle for true randomization of training spots
@@ -1979,44 +2061,192 @@ export class DeterministicGTOEngine {
     // CHART ENGINE (Push/Fold)
     // ═══════════════════════════════════════════════════════════════════════
 
-    async generateFromCharts(gameConfig, level, seenIds) {
-        try {
-            const charts = await this.solverPolicyService.readChartRows({
-                minStackDepth: Math.max(1, (gameConfig.pioStackDepth || 15) - 5),
-                maxStackDepth: (gameConfig.pioStackDepth || 15) + 5,
-                limit: 20,
-            });
+    /** Drop every cached chart read (tests, and after a chart re-install). */
+    static clearChartRowCache() {
+        CHART_ROW_CACHE.clear();
+    }
 
-            if (!charts || charts.length === 0) return null;
+    /**
+     * The chart rows one game can be asked from, read once and cached.
+     *
+     * The chart must be solved for the pot on screen. This read used to take
+     * the first 20 rows of ANY chart within 5 BB: 6-max, no-ante charts served
+     * under a tournament table that displays a big-blind ante. A tournament
+     * game reads the charts solved with the ante in the pot: the
+     * blind-versus-blind node, which is exact, plus the first-in jams solved
+     * with overcalls for this table size where that solve is installed.
+     */
+    async loadChartPool(gameConfig, chartOptions = {}) {
+        const isTournamentGame = typeof chartOptions?.isTournament === 'boolean'
+            ? chartOptions.isTournament
+            : /^(mtt|sng|spins?)-/i.test(String(gameConfig?.id || ''));
+        const tableSize = [2, 3, 6, 9].includes(Number(getPlayerCount(gameConfig?.id)))
+            ? Number(getPlayerCount(gameConfig?.id))
+            : 6;
+        const centre = Number(gameConfig?.pioStackDepth) || 15;
+        const minStackDepth = Number.isFinite(Number(gameConfig?.chartMinStack))
+            ? Number(gameConfig.chartMinStack)
+            : Math.max(2, centre - 5);
+        const maxStackDepth = Number.isFinite(Number(gameConfig?.chartMaxStack))
+            ? Number(gameConfig.chartMaxStack)
+            : centre + 5;
+        const chartGameTypes = [isTournamentGame ? TOURNAMENT_ANTE_CHART_GAME_TYPE : 'Cash'];
+        const firstInGameType = isTournamentGame
+            ? TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE[tableSize]
+            : null;
+        if (firstInGameType) chartGameTypes.push(firstInGameType);
 
-            // Honor seenIds: retry up to 8 times when the built question collides
-            const safeSeen = Array.isArray(seenIds) ? seenIds : [];
-            let lastQuestion = null;
-            for (let attempt = 0; attempt < 8; attempt++) {
-                const chart = charts[Math.floor(Math.random() * charts.length)];
-                const q = this.buildChartQuestion(chart, level);
-                if (!q) continue;
-                lastQuestion = q;
-                q.solverPolicy = this.solverPolicyService.consumerEnvelope(
-                    this.solverPolicyService.answerFromChart(chart, {
-                        holding: q.heroCards || [],
-                    }),
-                    'get-question',
-                );
-                const chartSource = q.solverPolicy?.sourceArtifact || {};
-                q.scenario = {
-                    ...(q.scenario || {}),
-                    // Bind the question to the identity minted by the policy
-                    // service. Its chart-id fallback and scenario hash are the
-                    // canonical contract; duplicating that formula here would
-                    // permit the UI/cache identity to drift from the grader.
-                    chartArtifactId: chartSource.artifactId || null,
-                    chartScenarioHash: chartSource.scenarioHash || null,
-                    chartSourceNode: q.solverPolicy?.node?.sourceNode || null,
-                };
-                if (!safeSeen.includes(q.id)) return q;
+        const charts = [];
+        for (const gameType of chartGameTypes) {
+            const cacheKey = `${gameType}|${minStackDepth}|${maxStackDepth}`;
+            const cached = CHART_ROW_CACHE.get(cacheKey);
+            if (cached && cached.expiresAt > Date.now()) {
+                charts.push(...cached.rows);
+                continue;
             }
-            return lastQuestion;
+            CHART_ROW_CACHE.delete(cacheKey);
+            // A failed read throws out of here and stores nothing.
+            const rows = await this.solverPolicyService.readChartRows({
+                gameType,
+                minStackDepth,
+                maxStackDepth,
+                limit: 500,
+            });
+            if (!Array.isArray(rows) || rows.length === 0) continue;
+            if (CHART_ROW_CACHE.size >= CHART_ROW_CACHE_MAX_ENTRIES) {
+                const oldestKey = CHART_ROW_CACHE.keys().next().value;
+                if (oldestKey !== undefined) CHART_ROW_CACHE.delete(oldestKey);
+            }
+            CHART_ROW_CACHE.set(cacheKey, {
+                rows: Object.freeze([...rows]),
+                expiresAt: Date.now() + CHART_ROW_CACHE_TTL_MS,
+            });
+            charts.push(...rows);
+        }
+        return { charts, isTournamentGame, tableSize };
+    }
+
+    /** Per-batch memory of what has been asked, so a batch never repeats itself. */
+    createChartDrawState() {
+        return { usedHandsByChart: new Map(), drawsBySpot: new Map() };
+    }
+
+    /**
+     * Draw one question from a loaded chart pool.
+     *
+     * Every chart row is equally likely, as before. Within one batch (one
+     * `state`) the same hand of the same chart is never asked twice, and a
+     * seat-and-depth that has already been asked waits until every other one
+     * has had its turn. `preferFold` is honoured when any chart still has a
+     * hand of that kind; a question the player has already seen is used only
+     * when nothing fresh is left.
+     */
+    drawChartQuestion(chartPool, level, seenIds, chartOptions = {}, state = null) {
+        const charts = chartPool?.charts || [];
+        if (charts.length === 0) return null;
+        const drawState = state || this.createChartDrawState();
+        const seen = new Set(Array.isArray(seenIds) ? seenIds : []);
+        const chartIdOf = (chart) => String(chart.id || chart.chart_id);
+        const spotOf = (chart) => [
+            chart.game_type, chart.villain_action, chart.hero_position, chart.stack_depth,
+        ].join('|');
+        const drawsOf = (chart) => drawState.drawsBySpot.get(spotOf(chart)) || 0;
+
+        // Uniform shuffle, then least-asked spots first (stable sort keeps the
+        // shuffle inside each group).
+        const order = [...charts];
+        for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+        }
+        order.sort((left, right) => drawsOf(left) - drawsOf(right));
+
+        // Call-or-fold charts against a jam from an earlier seat
+        // ('<seat>_push', hero in a blind) outnumber the first-in charts of
+        // the same table, so a uniform draw would turn a push/fold drill
+        // into mostly call decisions. When such rows exist, one draw in
+        // three looks at them first and the rest look first at the charts
+        // that were always here; the other group is only the fallback. With
+        // none installed, the draw is unchanged.
+        const isFacingEarlierJam = (row) => /^(?!sb_)[a-z0-9]+_push$/.test(String(row?.villain_action || ''));
+        const FACING_EARLIER_JAM_SHARE = 1 / 3;
+        const withFacingJamShare = (rows) => {
+            if (!rows.some(isFacingEarlierJam) || rows.every(isFacingEarlierJam)) return rows;
+            const jamFirst = Math.random() < FACING_EARLIER_JAM_SHARE;
+            return [
+                ...rows.filter((row) => isFacingEarlierJam(row) === jamFirst),
+                ...rows.filter((row) => isFacingEarlierJam(row) !== jamFirst),
+            ];
+        };
+        const drawOrder = withFacingJamShare(order);
+
+        const wantsSide = typeof chartOptions.preferFold === 'boolean';
+        let fallback = null;
+        let fallbackRank = -1;
+        let chosen = null;
+        for (const chart of drawOrder) {
+            const chartId = chartIdOf(chart);
+            const used = drawState.usedHandsByChart.get(chartId);
+            const prefix = `chart_${chartId}_`;
+            const seenHands = [];
+            for (const id of seen) {
+                if (typeof id === 'string' && id.startsWith(prefix)) seenHands.push(id.slice(prefix.length));
+            }
+            const q = this.buildChartQuestion(chart, level, {
+                ...chartOptions,
+                isTournament: chartPool.isTournamentGame,
+                tableSize: chartPool.tableSize,
+                pureOnly: true,
+                excludeHands: used ? [...used] : [],
+                avoidHands: seenHands,
+            });
+            if (!q) continue;
+            const sideOk = !wantsSide || (q.correctAnswer === 'fold') === chartOptions.preferFold;
+            const fresh = !seen.has(q.id);
+            if (sideOk && fresh) {
+                chosen = { q, chart };
+                break;
+            }
+            const rank = (sideOk ? 2 : 0) + (fresh ? 1 : 0);
+            if (rank > fallbackRank) {
+                fallback = { q, chart };
+                fallbackRank = rank;
+            }
+        }
+        chosen = chosen || fallback;
+        if (!chosen) return null;
+
+        const { q, chart } = chosen;
+        const chartId = chartIdOf(chart);
+        if (!drawState.usedHandsByChart.has(chartId)) drawState.usedHandsByChart.set(chartId, new Set());
+        drawState.usedHandsByChart.get(chartId).add(q.heroHand);
+        drawState.drawsBySpot.set(spotOf(chart), drawsOf(chart) + 1);
+
+        q.solverPolicy = this.solverPolicyService.consumerEnvelope(
+            this.solverPolicyService.answerFromChart(chart, {
+                holding: q.heroCards || [],
+            }),
+            'get-question',
+        );
+        const chartSource = q.solverPolicy?.sourceArtifact || {};
+        q.scenario = {
+            ...(q.scenario || {}),
+            // Bind the question to the identity minted by the policy
+            // service. Its chart-id fallback and scenario hash are the
+            // canonical contract; duplicating that formula here would
+            // permit the UI/cache identity to drift from the grader.
+            chartArtifactId: chartSource.artifactId || null,
+            chartScenarioHash: chartSource.scenarioHash || null,
+            chartSourceNode: q.solverPolicy?.node?.sourceNode || null,
+        };
+        return q;
+    }
+
+    async generateFromCharts(gameConfig, level, seenIds, chartOptions = {}) {
+        try {
+            const chartPool = await this.loadChartPool(gameConfig, chartOptions);
+            if (chartPool.charts.length === 0) return null;
+            return this.drawChartQuestion(chartPool, level, seenIds, chartOptions);
         } catch (err) {
             console.warn('[DeterministicEngine] Chart query error:', err.message);
             return null;
@@ -2024,27 +2254,132 @@ export class DeterministicGTOEngine {
     }
 
     buildChartQuestion(chart, level) {
+        const chartOptions = arguments.length > 2 && arguments[2] && typeof arguments[2] === 'object'
+            ? arguments[2]
+            : {};
         const handMatrix = chart.hand_matrix || {};
-        const hands = Object.keys(handMatrix || {});
-        if (hands.length === 0) return null;
-
-        const heroHand = hands[Math.floor(Math.random() * hands.length)];
-        const handData = handMatrix[heroHand];
+        const explicitHands = Object.keys(handMatrix || {});
+        if (explicitHands.length === 0) return null;
 
         // memory_charts_gold holds TWO node types, distinguishable by matrix
         // keys: open-shove charts store { push|shove, fold } and BB-defence
-        // charts (villain_action 'sb_push') store { call, fold }. The old code
-        // only read push/shove, so every hand in a call-node chart fell through
-        // to `|| 0` and graded as a 100% fold — including AA. It then rendered
-        // the node as "Push or Fold?", which is not even the decision the
-        // chart answers. 2026-03 cache rows generated that way were purged by
-        // migration 20260806*; do not reintroduce the bug.
-        const isCallNode = (handData && handData.call !== undefined)
-            || chart.villain_action === 'sb_push';
-        const yesFreqRaw = isCallNode
-            ? handData?.call
-            : (handData?.push ?? handData?.shove);
-        const yesFreq = Number(yesFreqRaw);
+        // charts (villain_action 'sb_push') store { call, fold }.
+        const isCallNode = chart.villain_action === 'sb_push'
+            || explicitHands.some((h) => handMatrix[h] && handMatrix[h].call !== undefined);
+
+        // A third node: a jam from a seat before the blinds, hero in a blind
+        // ('utg_push', 'utgp1_push', ... 'btn_push'; see chartJamOpenerSeat in
+        // SolverPolicyService). The chart is the hero's call with nobody
+        // having called yet, solved for one table size, so a row whose table
+        // or seats this code cannot name is refused rather than described as
+        // some other spot.
+        const earlierJam = /^(utg|utgp1|mp|mpp1|hj|co|btn)_push$/.exec(String(chart.villain_action || ''));
+        const jamOpener = earlierJam ? earlierJam[1].toUpperCase().replace(/P1$/, '+1') : null;
+        const jamTableSize = Number((/_(\d)max_/.exec(String(chart.game_type || '')) || [])[1]) || null;
+        const jamHero = String(chart.hero_position || '').toUpperCase();
+        if (/_push$/.test(String(chart.villain_action || '')) && chart.villain_action !== 'sb_push' && !jamOpener) {
+            return null;
+        }
+        if (jamOpener && (!jamTableSize || !['SB', 'BB'].includes(jamHero))) return null;
+
+        const readYesFreq = (entry) => {
+            if (!entry || typeof entry !== 'object') return NaN;
+            const raw = isCallNode ? entry.call : (entry.push ?? entry.shove);
+            return Number(raw);
+        };
+
+        // Detect sparse positive-only charts (memory_charts_gold omits pure-fold
+        // hands by design; see SolverPolicyService.chartActions). If the matrix
+        // contains only valid affirmative hands (< 169 total), include the
+        // omitted fold hands from the canonical 169-hand universe so Push/Fold
+        // drills deliver a balanced Push vs Fold mix instead of 100% all-in.
+        let hasUnreadableEntry = false;
+        let hasExplicitFoldEntry = false;
+        for (const h of explicitHands) {
+            const entry = handMatrix[h];
+            const v = readYesFreq(entry);
+            if (!Number.isFinite(v)) {
+                hasUnreadableEntry = true;
+                break;
+            }
+            const foldVal = Number(entry?.fold);
+            if (v < 0.5 || (Number.isFinite(foldVal) && foldVal > 0)) {
+                hasExplicitFoldEntry = true;
+            }
+        }
+
+        let heroHand;
+        let yesFreq;
+
+        // `excludeHands` are hands this batch has already asked from this
+        // chart: never asked again. `avoidHands` are hands the player has
+        // seen before: skipped while the chart has anything else to ask.
+        const excludedHands = new Set(Array.isArray(chartOptions.excludeHands) ? chartOptions.excludeHands : []);
+        const avoidedHands = new Set(Array.isArray(chartOptions.avoidHands) ? chartOptions.avoidHands : []);
+        const isPureFrequency = (f) => f >= 0.9 || f <= 0.1;
+        const withoutAvoided = (hands) => {
+            const kept = hands.filter((h) => !avoidedHands.has(h));
+            return kept.length > 0 ? kept : hands;
+        };
+
+        if (!hasUnreadableEntry && !hasExplicitFoldEntry && explicitHands.length < 169) {
+            const ranks = 'AKQJT98765432';
+            const omittedFoldHands = [];
+            for (let i = 0; i < ranks.length; i++) {
+                for (let j = 0; j < ranks.length; j++) {
+                    const name = i === j
+                        ? `${ranks[i]}${ranks[j]}`
+                        : i < j
+                            ? `${ranks[i]}${ranks[j]}s`
+                            : `${ranks[j]}${ranks[i]}o`;
+                    if (!Object.prototype.hasOwnProperty.call(handMatrix, name) && !excludedHands.has(name)) {
+                        omittedFoldHands.push(name);
+                    }
+                }
+            }
+            const affirmativeHands = explicitHands.filter((h) => (
+                !excludedHands.has(h)
+                && (chartOptions.pureOnly !== true || isPureFrequency(readYesFreq(handMatrix[h])))
+            ));
+            if (omittedFoldHands.length === 0 && affirmativeHands.length === 0) return null;
+            const wantFold = affirmativeHands.length === 0
+                || (typeof chartOptions.preferFold === 'boolean'
+                    ? (chartOptions.preferFold && omittedFoldHands.length > 0)
+                    : (omittedFoldHands.length > 0 && Math.random() < 0.5));
+
+            if (wantFold) {
+                const foldPool = withoutAvoided(omittedFoldHands);
+                heroHand = foldPool[Math.floor(Math.random() * foldPool.length)];
+                yesFreq = 0;
+            } else {
+                const yesPool = withoutAvoided(affirmativeHands);
+                heroHand = yesPool[Math.floor(Math.random() * yesPool.length)];
+                yesFreq = readYesFreq(handMatrix[heroHand]);
+            }
+        } else {
+            // A hand the equilibrium mixes is one where both plays earn the
+            // same, so marking either of them wrong teaches nothing true. A
+            // drill (pureOnly) asks only hands the chart plays one way at
+            // least 90% of the time.
+            // A chart with no hand left to ask (every pure hand already asked
+            // in this batch, or no pure hand at all) yields no question; it
+            // never falls back to a mixed hand.
+            let candidatePool = explicitHands.filter((h) => !excludedHands.has(h));
+            if (!hasUnreadableEntry && chartOptions.pureOnly === true) {
+                candidatePool = candidatePool.filter((h) => isPureFrequency(readYesFreq(handMatrix[h])));
+            }
+            if (candidatePool.length === 0) return null;
+            if (!hasUnreadableEntry && typeof chartOptions.preferFold === 'boolean') {
+                const filtered = candidatePool.filter((h) => (
+                    chartOptions.preferFold ? readYesFreq(handMatrix[h]) < 0.5 : readYesFreq(handMatrix[h]) >= 0.5
+                ));
+                if (filtered.length > 0) candidatePool = filtered;
+            }
+            candidatePool = withoutAvoided(candidatePool);
+            heroHand = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+            yesFreq = readYesFreq(handMatrix[heroHand]);
+        }
+
         // A hand whose frequency this code cannot READ is not a fold — it is
         // an unusable row. Refusing beats fabricating an answer.
         if (!Number.isFinite(yesFreq)) return null;
@@ -2062,12 +2397,44 @@ export class DeterministicGTOEngine {
         // internally consistent before the server strips private answers.
         const correctAction = yesFreq >= 0.5 ? yesId : 'fold';
 
+        const heroPosition = chart.hero_position || chart.position || 'BTN';
+        const isUtgFirstToAct = !isCallNode && String(heroPosition).toUpperCase() === 'UTG';
+        // generateFromCharts reads the chart solved with the ante for a
+        // tournament game, so the pot shown is the pot that was solved.
+        const isTournamentChart = typeof chartOptions.isTournament === 'boolean'
+            ? chartOptions.isTournament
+            : !/cash/i.test(String(chart.game_type || ''));
+        const tournamentAnte = isTournamentChart ? 1 : 0;
+
         const VILLAIN_ACTION_TEXT = {
-            fold_to_hero: 'Action folds to you',
+            fold_to_hero: isUtgFirstToAct ? 'You are first to act' : 'Action folds to you',
             sb_push: 'Action folds to the Small Blind, who raises all-in',
         };
-        const villainActionText = VILLAIN_ACTION_TEXT[chart.villain_action]
-            || chart.villain_action || 'Action folds to you';
+        let villainActionText = VILLAIN_ACTION_TEXT[chart.villain_action]
+            || chart.villain_action
+            || (isUtgFirstToAct ? 'You are first to act' : 'Action folds to you');
+        if (jamOpener) {
+            const SEAT_NAMES = {
+                UTG: 'Under The Gun', 'UTG+1': 'UTG+1', MP: 'Middle Position', 'MP+1': 'MP+1',
+                HJ: 'the Hijack', CO: 'the Cutoff', BTN: 'the Button',
+            };
+            const openerName = SEAT_NAMES[jamOpener];
+            const openerIsFirstSeat = jamOpener === (jamTableSize === 3 ? 'BTN' : 'UTG');
+            const opening = openerIsFirstSeat
+                ? `${openerName.replace(/^the /, 'The ')} is first to act and moves all-in`
+                : `Action folds to ${openerName}, who moves all-in`;
+            const between = jamHero === 'SB'
+                ? (jamOpener === 'BTN' ? '' : ' Everyone between folds.')
+                : (jamOpener === 'BTN' ? ' The Small Blind folds.' : ' Everyone else folds, including the Small Blind.');
+            const heroLine = jamHero === 'SB'
+                ? 'You are in the Small Blind, with the Big Blind still to act behind you'
+                : 'You are in the Big Blind and your decision closes the action';
+            // The delivery contract rebuilds a call question from this line,
+            // so it carries the whole spot: table, ante, stacks, who jammed
+            // from where, who folded, and the hero's seat.
+            villainActionText = `${jamTableSize}-handed table, 1 BB big-blind ante, every stack started the hand at ${chart.stack_depth} BB. `
+                + `${opening}.${between} ${heroLine}`;
+        }
 
         const gtoFrequencies = {
             [yesId]: Math.round(yesFreq * 100),
@@ -2085,20 +2452,28 @@ export class DeterministicGTOEngine {
                 board: '',
                 boardCards: [],
                 stackDepth: chart.stack_depth,
-                heroPosition: chart.hero_position || chart.position || 'BTN',
+                tableSize: Number(chartOptions.tableSize) || 6,
+                chartGameType: chart.game_type,
+                heroPosition,
                 heroStack: chart.stack_depth || 15,
-                villainPosition: isCallNode ? 'SB' : 'BB',
+                villainPosition: jamOpener || (isCallNode ? 'SB' : 'BB'),
                 villainStack: chart.stack_depth || 15,
-                pot: 1.5,
+                pot: isTournamentChart ? 2.5 : 1.5,
+                ante: tournamentAnte,
+                anteIncluded: isTournamentChart,
                 action: villainActionText,
                 heroHand,
                 isMixedStrategy: yesFreq > 0.1 && yesFreq < 0.9,
             },
             heroCards: parseHandToCards(heroHand),
             boardCards: [],  // Push/fold games are preflop — no board
-            question: isCallNode
+            question: jamOpener
+                ? `${villainActionText}. You hold ${heroHand}. Should you call?`
+                : isCallNode
                 ? `Action folds to the Small Blind, who raises all-in. You are in the Big Blind with ${heroHand} at ${chart.stack_depth} BB effective. Should you call?`
-                : `Action folds to you in ${chart.hero_position || 'BTN'} at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`,
+                : isUtgFirstToAct
+                    ? `You are first to act Under The Gun at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`
+                    : `Action folds to you in ${heroPosition} at ${chart.stack_depth} BB effective. You hold ${heroHand}. Push or Fold?`,
             options: isCallNode
                 ? [
                     { id: yesId, text: 'Yes', frequency: gtoFrequencies[yesId] },
@@ -2114,7 +2489,7 @@ export class DeterministicGTOEngine {
                 : (correctAction === 'fold' ? 'Fold' : yesText),
             frequencies: { [yesId]: yesFreq, fold: 1 - yesFreq },
             gtoFrequencies,
-            evidenceDisclosure: 'Audited local push/fold chart frequencies; no per-action EV is claimed.',
+            evidenceDisclosure: 'Computed push/fold Nash equilibrium (chip EV) for this table size and ante; no per-action EV is claimed.',
             explanation: this.buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode),
             difficulty: level,
             heroHand,
@@ -2364,7 +2739,9 @@ export class DeterministicGTOEngine {
             const potType = context.potType || '';
 
             if (nodeType === 'preflop_open') {
-                return `${prefix}${heroPosition} - Action folds to you. You hold ${heroHand}. What is your best action?`;
+                return String(heroPosition || '').toUpperCase() === 'UTG'
+                    ? `${prefix}${heroPosition} - You are first to act. You hold ${heroHand}. What is your best action?`
+                    : `${prefix}${heroPosition} - Action folds to you. You hold ${heroHand}. What is your best action?`;
             } else if (nodeType === 'preflop_facing_raise') {
                 // Differentiate facing open vs facing 3-bet vs facing 4-bet
                 if (potType === '4-Bet' || potType === '4bet') {
@@ -5007,31 +5384,66 @@ export class DeterministicGTOEngine {
         const pct = (yesFreq * 100).toFixed(0);
         const pos = chart.hero_position || chart.position || 'BTN';
         const stack = chart.stack_depth || 15;
-        const chartLabel = String(chart.game_type || '').toLowerCase().includes('tournament')
-            ? 'Audited tournament chart'
-            : 'Audited cash-game chart';
+        // Say where the answer comes from, in the terms of the model that
+        // produced it. Blind against blind with the ante is a two-player
+        // game and its equilibrium is exact. A first-in seat with several
+        // players behind is a jam-or-fold model that lets at most two of
+        // them call (scripts/nash-pushfold/solver_multiway.py), so it is
+        // described as a model, not as an exact solution.
+        const chartGameType = String(chart.game_type || '');
+        const firstInTable = /^Tournament_(\d+)max_bba$/.exec(chartGameType);
+        // A Big Blind facing the jam is not pushing; its copy says so.
+        const game = isCallNode ? 'jam-or-fold' : 'push/fold';
+        const chartLabel = firstInTable
+            ? `Computed ${game} model for a ${firstInTable[1]}-handed table with the big-blind ante (jam or fold only${firstInTable[1] === '3' ? '' : ', at most two callers'})`
+            : chartGameType === 'Tournament_bba'
+                ? `Computed ${game} equilibrium for blind against blind with the big-blind ante`
+                : chartGameType.toLowerCase().includes('tournament')
+                    ? `Tournament ${game} chart`
+                    : `Cash-game ${game} chart`;
         const isEvenMix = Math.abs(yesFreq - 0.5) <= 1e-9;
 
         // These artifacts contain action frequencies, not per-action EV or a
         // complete tournament payout model. Explain exactly what the chart
         // records without inventing ICM, profitability, or equity rationale.
-        if (isCallNode) {
+        const earlierJam = /^(utg|utgp1|mp|mpp1|hj|co|btn)_push$/.exec(String(chart.villain_action || ''));
+        if (earlierJam) {
+            // Say what was computed and what the model leaves out. These rows
+            // are solver_multiway.py output: chip EV, all-in or fold, a later
+            // player may overcall, three-way all-ins use three-way equity.
+            const opener = earlierJam[1].toUpperCase().replace(/P1$/, '+1');
+            const players = Number((/_(\d)max_/.exec(String(chart.game_type || '')) || [])[1]) || null;
+            const table = players ? `a ${players}-handed table` : 'this table';
+            const model = players === 3
+                ? 'The solve is chip EV with every stack equal; the player behind may overcall and three-way all-ins use three-way equity.'
+                : 'The solve is chip EV with every stack equal; players behind may overcall and three-way all-ins use three-way equity. A possible third caller is ignored, which affects under 1% of these all-ins.';
+            const closing = `${model} No per-action EV or payout model is included.`;
+            const spot = `Computed all-in or fold equilibrium for ${table} with a 1 BB big-blind ante, ${stack} BB stacks, ${pos} facing a first-in all-in from ${opener}`;
             if (isEvenMix) {
-                return `${chartLabel}: ${heroHand} has Call and Fold equally represented at 50% from ${pos} at ${stack}BB facing the shove. Both tied actions are chart-best decisions; the deterministic answer key uses Call. No per-action EV or payout model is included in this artifact.`;
+                return `${spot}: ${heroHand} has Call and Fold equally represented at 50%. Both tied actions are chart-best decisions; the deterministic answer key uses Call. ${closing}`;
             }
             if (correctAction === 'call') {
-                return `${chartLabel}: ${heroHand} is called ${pct}% of the time from ${pos} at ${stack}BB facing the shove, so Call is the chart's primary action. No per-action EV or payout model is included in this artifact.`;
+                return `${spot}: ${heroHand} is called ${pct}% of the time, so Call is the chart's primary action. ${closing}`;
             }
-            return `${chartLabel}: ${heroHand} is called only ${pct}% of the time from ${pos} at ${stack}BB facing the shove, so Fold is the chart's primary action. No per-action EV or payout model is included in this artifact.`;
+            return `${spot}: ${heroHand} is called only ${pct}% of the time, so Fold is the chart's primary action. ${closing}`;
+        }
+        if (isCallNode) {
+            if (isEvenMix) {
+                return `${chartLabel}: ${heroHand} has Call and Fold equally represented at 50% from ${pos} at ${stack}BB facing the shove. Both tied actions are chart-best decisions; the deterministic answer key uses Call. No per-action EV or payout model is included.`;
+            }
+            if (correctAction === 'call') {
+                return `${chartLabel}: ${heroHand} is called ${pct}% of the time from ${pos} at ${stack}BB facing the shove, so Call is the chart's primary action. No per-action EV or payout model is included.`;
+            }
+            return `${chartLabel}: ${heroHand} is called only ${pct}% of the time from ${pos} at ${stack}BB facing the shove, so Fold is the chart's primary action. No per-action EV or payout model is included.`;
         }
 
         if (isEvenMix) {
-            return `${chartLabel}: ${heroHand} has Push All-In and Fold equally represented at 50% from ${pos} at ${stack}BB. Both tied actions are chart-best decisions; the deterministic answer key uses Push All-In. No per-action EV or payout model is included in this artifact.`;
+            return `${chartLabel}: ${heroHand} has Push All-In and Fold equally represented at 50% from ${pos} at ${stack}BB. Both tied actions are chart-best decisions; the deterministic answer key uses Push All-In. No per-action EV or payout model is included.`;
         }
         if (correctAction === 'all_in') {
-            return `${chartLabel}: ${heroHand} is pushed all-in ${pct}% of the time from ${pos} at ${stack}BB, so Push All-In is the chart's primary action. No per-action EV or payout model is included in this artifact.`;
+            return `${chartLabel}: ${heroHand} is pushed all-in ${pct}% of the time from ${pos} at ${stack}BB, so Push All-In is the chart's primary action. No per-action EV or payout model is included.`;
         }
-        return `${chartLabel}: ${heroHand} is pushed all-in only ${pct}% of the time from ${pos} at ${stack}BB, so Fold is the chart's primary action. No per-action EV or payout model is included in this artifact.`;
+        return `${chartLabel}: ${heroHand} is pushed all-in only ${pct}% of the time from ${pos} at ${stack}BB, so Fold is the chart's primary action. No per-action EV or payout model is included.`;
     }
 
     /**

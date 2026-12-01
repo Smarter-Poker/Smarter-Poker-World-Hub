@@ -39,7 +39,7 @@ const StrategyCard = memo(({ numPlayers, strategy, isBaseline = false }) => {
     if (!strategy) return null;
     const betPct = (strategy.betFrequency * 100).toFixed(0);
     const checkPct = (strategy.checkFrequency * 100).toFixed(0);
-    const betColor = strategy.betFrequency >= 0.5 ? '#22c55e' : strategy.betFrequency >= 0.25 ? '#f59e0b' : '#ef4444';
+    const betColor = strategy.betFrequency >= 0.5 ? '#22c55e' : strategy.betFrequency >= 0.25 ? '#38bdf8' : '#ef4444';
 
     return (
         <div style={{
@@ -140,7 +140,7 @@ export default function MultiwayTrainer() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -274,7 +274,7 @@ export default function MultiwayTrainer() {
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 60 }}>
                         {[2, 3, 4, 5, 6].map(n => {
                             const freq = strategies[n]?.betFrequency || 0;
-                            const color = n === 2 ? '#3b82f6' : freq >= 0.5 ? '#22c55e' : freq >= 0.25 ? '#f59e0b' : '#ef4444';
+                            const color = n === 2 ? '#3b82f6' : freq >= 0.5 ? '#22c55e' : freq >= 0.25 ? '#86daff' : '#ef4444';
                             return (
                                 <div key={n} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                     <motion.div

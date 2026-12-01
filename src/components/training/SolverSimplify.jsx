@@ -16,12 +16,12 @@ const SIMPLIFY_RULES = [
     simplified: 'Pick 2 sizes: 33% (range bet) and 75% (polar bet). Use one or the other per board.',
     evLoss: '<1 BB/100 - minimal EV loss. Simplicity > perfection in real-time.',
     howTo: 'Dry boards → 33% range bet. Wet boards → 75% with polar range. River → pot-sized when polarized.' },
-  { rule: 'Categorize Boards into 3 Types', icon: '', color: '#f59e0b',
+  { rule: 'Categorize Boards into 3 Types', icon: '', color: '#86daff',
     solver: 'Solver has unique strategy for each of 1,755 possible flops.',
     simplified: 'Group boards: (1) Dry/High = range bet. (2) Wet/Connected = check more. (3) Low = check most.',
     evLoss: '<2 BB/100 - significant simplification with minimal cost.',
     howTo: 'Before each flop, ask: Is this board dry, wet, or low? Then apply the matching template.' },
-  { rule: 'IP vs OOP Templates', icon: '', color: '#8b5cf6',
+  { rule: 'IP vs OOP Templates', icon: '', color: '#86daff',
     solver: 'Solver has different strategies for every position combination.',
     simplified: 'IP: bet more often, use smaller sizes. OOP: bet less, use bigger sizes when you do bet.',
     evLoss: '<1.5 BB/100 - position-based templates cover 90% of spots.',
@@ -39,7 +39,7 @@ export default function SolverSimplify() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #3b82f6, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Solver Simplifier
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Turn Solver Complexity Into Real-World Strategy.</p>
@@ -56,7 +56,7 @@ export default function SolverSimplify() {
       </div>
 
       <motion.div key={ruleIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: rule.color, marginBottom: 8 }}>{rule.rule}</div>
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ background: 'rgba(239,68,68,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #ef4444' }}>
@@ -71,8 +71,8 @@ export default function SolverSimplify() {
             <div style={{ fontSize: 12, fontWeight: 700, color: rule.color }}>EV Cost</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.evLoss}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>How To Implement</div>
+          <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>How To Implement</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{rule.howTo}</div>
           </div>
         </div>

@@ -13,18 +13,18 @@ const EP_RANGES = {
     hands: [
       { tier: 'Always Open', hands: 'AA, KK, QQ, JJ, TT, AKs, AKo, AQs, AQo, AJs', color: '#10b981' },
       { tier: 'Standard Open', hands: '99, 88, ATs, AJo, KQs, KJs, QJs, JTs', color: '#3b82f6' },
-      { tier: 'Conditional Open', hands: '77, 66, A9s, A5s-A4s, KTs, QTs, T9s, 98s', color: '#f59e0b' },
+      { tier: 'Conditional Open', hands: '77, 66, A9s, A5s-A4s, KTs, QTs, T9s, 98s', color: '#86daff' },
       { tier: 'Never Open', hands: 'Offsuit broadways (KTo, QJo, etc), small suited connectors, random offsuit', color: '#ef4444' },
     ],
   },
   '9max': {
     label: '9-Max UTG',
     open: '~12% of hands',
-    color: '#8b5cf6',
+    color: '#86daff',
     hands: [
       { tier: 'Always Open', hands: 'AA, KK, QQ, JJ, TT, AKs, AKo, AQs', color: '#10b981' },
       { tier: 'Standard Open', hands: '99, AQo, AJs, ATs, KQs', color: '#3b82f6' },
-      { tier: 'Conditional Open', hands: '88, 77, AJo, KJs, QJs, JTs', color: '#f59e0b' },
+      { tier: 'Conditional Open', hands: '88, 77, AJo, KJs, QJs, JTs', color: '#86daff' },
       { tier: 'Never Open', hands: 'Most offsuit hands, suited gappers, small pairs at tough tables', color: '#ef4444' },
     ],
   },
@@ -42,11 +42,11 @@ function EarlyPositionGuide() {
   const [format, setFormat] = useState('6max');
   const [showMistakes, setShowMistakes] = useState(false);
   const range = EP_RANGES[format];
-  const sevColors = { 'Critical': '#ef4444', 'Major': '#f59e0b', 'Minor': '#3b82f6' };
+  const sevColors = { 'Critical': '#ef4444', 'Major': '#38bdf8', 'Minor': '#3b82f6' };
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#3b82f6' }}>Early Position Guide</h3>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>

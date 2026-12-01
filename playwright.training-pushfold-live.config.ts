@@ -1,0 +1,48 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * training-pushfold-live: signed-in check of the published push/fold training
+ * games at a 375px phone viewport (e2e/training-pushfold-live.spec.ts). Run
+ * only by the `training-pushfold-live` suite of
+ * .github/workflows/e2e-tests.yml, always against https://smarter.poker.
+ *
+ * One worker, in order: the lobby, then one question of mtt-001, then one of
+ * spins-004, all as the same account. No retries: a flake here is evidence
+ * about production, and a retry would also answer a second question. The
+ * sign-in is the shared e2e/00-auth.setup.ts (TEST_USER_EMAIL, the platform
+ * service account; it refuses to guess an account). No trace or video: they
+ * would carry the session.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  forbidOnly: true,
+  retries: 0,
+  workers: 1,
+  timeout: 240_000,
+  expect: { timeout: 20_000 },
+  outputDir: 'test-results/training-pushfold-live/artifacts',
+  reporter: [['list'], ['json', { outputFile: 'test-results/training-pushfold-live/report.json' }]],
+  use: {
+    baseURL: 'https://smarter.poker',
+    trace: 'off',
+    video: 'off',
+    screenshot: 'only-on-failure',
+    serviceWorkers: 'block',
+    timezoneId: 'America/Chicago',
+    locale: 'en-US',
+  },
+  projects: [
+    { name: 'setup', testMatch: /00-auth\.setup\.ts$/ },
+    {
+      name: 'training-pushfold-live-mobile-375',
+      testMatch: /training-pushfold-live\.spec\.ts$/,
+      use: {
+        ...devices['Pixel 5'],
+        viewport: { width: 375, height: 812 },
+        storageState: 'playwright/.auth/user.json',
+      },
+      dependencies: ['setup'],
+    },
+  ],
+});

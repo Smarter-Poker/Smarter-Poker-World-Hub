@@ -49,7 +49,7 @@ export default function PotOddsTrainer() {
         ))}
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>{s.desc}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 16 }}>
           <div style={{ background: 'rgba(59,130,246,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
@@ -60,9 +60,9 @@ export default function PotOddsTrainer() {
             <div style={{ fontSize: 12, color: '#64748b' }}>Bet To Call</div>
             <div style={{ fontSize: 20, fontWeight: 800, color: '#ef4444' }}>{s.bet}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+          <div style={{ background: 'rgba(56, 189, 248,0.1)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#64748b' }}>Outs ({s.cards === 2 ? '2 cards' : '1 card'})</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#f59e0b' }}>{s.outs}</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: '#86daff' }}>{s.outs}</div>
           </div>
         </div>
 

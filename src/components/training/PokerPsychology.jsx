@@ -21,12 +21,12 @@ const PSYCH_TOPICS = [
     signs: '"I should have folded" after a cooler. Changing strategy after a losing session. Celebrating bad plays that happened to win.',
     tools: 'Review decisions, not results. Ask "Would I make the same play again?" If yes, the result doesn\'t matter.',
     science: 'Outcome bias is a well-documented cognitive bias. The brain naturally attributes success to skill and failure to bad luck.' },
-  { title: 'Focus & Flow State', icon: '⌁', color: '#f59e0b',
+  { title: 'Focus & Flow State', icon: '⌁', color: '#86daff',
     detail: 'Peak poker performance comes in "flow state" - full immersion where decisions feel effortless. Getting there requires preparation.',
     signs: 'You\'re in flow when: time disappears, decisions feel automatic, you\'re reading opponents easily, there\'s no emotional noise.',
     tools: 'Warm up with hand reviews. Eliminate distractions (phone, TV, social media). Play at consistent times. Good sleep and nutrition.',
     science: 'Flow state increases dopamine and norepinephrine, enhancing pattern recognition and decision speed by up to 500%.' },
-  { title: 'Dealing with Downswings', icon: '▼', color: '#8b5cf6',
+  { title: 'Dealing with Downswings', icon: '▼', color: '#86daff',
     detail: 'Every poker player will experience prolonged losing periods. How you handle them determines whether you survive long-term.',
     signs: 'You\'re in a downswing when: your win rate drops significantly over 30k+ hands, but your play quality hasn\'t declined.',
     tools: 'Review hands with a coach. Drop down 1 stake temporarily. Reduce volume. Focus on study. Remember: variance is temporary.',
@@ -39,7 +39,7 @@ export default function PokerPsychology() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Poker Psychology
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Your Mind To Master The Game.</p>
@@ -56,7 +56,7 @@ export default function PokerPsychology() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ display: 'grid', gap: 8 }}>

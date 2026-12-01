@@ -80,39 +80,200 @@ export function totalCommitted(seats, actionHistory, isPreflop) {
     );
 }
 
+/** Standard tournament Big Blind Ante in big blinds (100% of tournament hands). */
+export const TOURNAMENT_BB_ANTE = 1;
+
+/**
+ * Determine whether a Training spot is a tournament (MTT / SNG / Spins / ICM / PKO)
+ * where a 1 BB Big Blind Ante is ALWAYS posted into the starting pot.
+ */
+export function isTournamentPotContext({
+    gameType = '',
+    format = '',
+    gameId = '',
+    scenario = null,
+    gameTitle = '',
+} = {}) {
+    const gt = String(gameType || '').trim().toLowerCase();
+    const fmt = String(format || '').trim().toLowerCase();
+    const gid = String(gameId || '').trim().toLowerCase();
+    const scenFmt = String(scenario?.format || scenario?.gameType || scenario?.game_type || '').trim().toLowerCase();
+    const title = String(gameTitle || '').trim();
+
+    if (['mtt', 'tournament', 'sng', 'spins', 'spin'].includes(gt)) return true;
+    if (['mtt', 'tournament', 'sng', 'spins', 'spin'].includes(fmt)) return true;
+    if (['mtt', 'tournament', 'sng', 'spins', 'spin'].includes(scenFmt)) return true;
+    if (/^(mtt|sng|spins?)-/.test(gid)) return true;
+    if (gid === 'final-table-sim' || gid === 'tournament-prep') return true;
+    if (scenario?.isICM || scenario?.isPKO || scenario?.isTournament) return true;
+    if (/\b(mtt|tournament|icm|bubble|satellite|final\s*table|pko|bounty|sit\s*&\s*go|sng|spin\s*&\s*go|push\/fold|push-fold|chip\s*&\s*chair)\b/i.test(title)) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Resolve the Big Blind Ante in big blinds for a Training hand.
+ * Tournaments ALWAYS carry a 1 BB ante (or larger if explicitly configured).
+ */
+export function resolveTournamentAnte({ isTournament = false, bbAnte = null, scenario = null } = {}) {
+    const explicit = bbAnte != null ? Number(bbAnte) : Number(scenario?.ante ?? scenario?.bbAnte);
+    const validExplicit = Number.isFinite(explicit) && explicit >= 0 ? explicit : null;
+    if (isTournament) {
+        return validExplicit && validExplicit > 0 ? Math.round(validExplicit * 10) / 10 : TOURNAMENT_BB_ANTE;
+    }
+    return validExplicit && validExplicit > 0 ? Math.round(validExplicit * 10) / 10 : 0;
+}
+
 /**
  * The number the POT pill shows.
  *
- * An explicit scenario pot always wins -- postflop that is the number
+ * An explicit scenario pot always wins postflop -- postflop that is the number
  * PostflopScenarioGenerator.potGeometry() produced, and it already contains
- * every earlier street. Preflop scenarios carry no pot at all (the MTT/ICM
- * question banks have no `pot` field), and the old fallback answered that with
- * a flat 1.5bb: the blinds, and nothing else. So a spot whose own question text
- * read "the player to your right bets 2.5 big blinds" -- with that villain's
- * 2.5bb chip stack drawn on the felt right next to it -- showed a pot of 1.5bb.
- * Sum what is actually in front of the seats instead; fall back to the blinds
- * only when nobody has acted.
- *
- * roadmap #16 addendum: PREFLOP takes the MAX of the explicit pot and the
- * committed sum rather than letting explicit win outright. Postflop, explicit
- * must win -- the committed sum only covers the CURRENT street, so trusting it
- * would silently drop every earlier street's money. Preflop there is no earlier
- * street, so the committed sum is complete by construction and can only be an
- * improvement on a stale or defaulted `pot` field. batch-preload.js now stamps
- * a boardless spot with `street: 'preflop'` and `pot: 1.5`; a spot where UTG
- * has already opened to 2.5 must not keep showing 1.5, or every "EV loss as a
- * percentage of pot" readout divides by the wrong number.
+ * every earlier street (when `anteIncluded` is true, or we add the 1 BB
+ * tournament ante once if a legacy tournament scenario omitted it).
+ * Preflop scenarios carry no pot at all (or a stale 1.5bb default), so we sum
+ * every seat's live commitment plus any tournament 1 BB ante (`0.5 + 1.0 + 1.0
+ * = 2.5 BB` unopened in tournaments; `1.5 BB` in cash).
  */
-export function computeDisplayPot({ scenarioPot, streetLabel, seats, actionHistory }) {
+export function computeDisplayPot({
+    scenarioPot,
+    streetLabel,
+    seats,
+    actionHistory,
+    isTournament = false,
+    bbAnte = null,
+    anteIncluded = false,
+}) {
     const explicit = Number(scenarioPot) || 0;
     const isPreflop = streetLabel === 'PREFLOP';
-    if (explicit > 0 && !isPreflop) return explicit;
+    const ante = resolveTournamentAnte({ isTournament, bbAnte });
+    const round1 = (v) => Math.round(v * 10) / 10;
+    const round2 = (v) => Math.round(v * 100) / 100;
+
+    if (explicit > 0 && !isPreflop) {
+        return ante > 0 && !anteIncluded ? round2(explicit + ante) : explicit;
+    }
     const committed = totalCommitted(seats, actionHistory, isPreflop);
+    const committedWithAnte = committed > 0 ? round1(committed + ante) : 0;
     if (isPreflop && explicit > 0) {
-        return Math.max(explicit, Math.round(committed * 10) / 10);
+        const adjustedExplicit = ante > 0 && !anteIncluded ? round1(explicit + ante) : round1(explicit);
+        return Math.max(adjustedExplicit, committedWithAnte);
     }
     // One decimal: blinds are halves, bet sizings are quarters at worst, and a
     // float sum of 0.5 + 1 + 2.5 must not render as 3.9999999999999996.
-    if (committed > 0) return Math.round(committed * 10) / 10;
-    return isPreflop ? 1.5 : 0;
+    if (committedWithAnte > 0) return committedWithAnte;
+    return isPreflop ? round1(1.5 + ante) : 0;
+}
+
+/**
+ * Deterministic varied stack sizes per seat ("avatar to avatar") for realistic
+ * table presentation while strictly preserving Hero's exact stack and the
+ * scenario's effective stack / SPR math:
+ *
+ *  - Hero always receives exact `heroStack`.
+ *  - An explicit distinct `villainStack` (when `villainStack !== heroStack`)
+ *    is honored verbatim for the primary villain.
+ *  - Active/covering opponents behind Hero (and primary villain when the
+ *    scenario only supplied a single effective depth) receive realistic larger
+ *    stacks strictly > `heroStack`, so `Math.min(heroStack, activeVillain)`
+ *    remains identical to the scenario's effective stack.
+ *  - Already-folded seats receive varied realistic table stacks across the
+ *    ring, and no two seats at the same table share the same stack size.
+ */
+export function computeTableSeatStacks({
+    seats = [],
+    heroSeatIndex = 0,
+    villainSeatIndex = -1,
+    heroStack = 100,
+    villainStack = null,
+    explicitVillainStack = false,
+    foldedSeatIndices = null,
+    seed = 1,
+    isTournament = false,
+} = {}) {
+    const baseHero = Math.max(1, Math.round(Number(heroStack) || 100));
+    const rawVillain = Number(villainStack);
+    const hasDistinctVillain = Boolean(
+        explicitVillainStack
+        && Number.isFinite(rawVillain)
+        && rawVillain > 0
+        && Math.round(rawVillain) !== baseHero,
+    );
+    const foldedSet = foldedSeatIndices instanceof Set
+        ? foldedSeatIndices
+        : new Set(Array.isArray(foldedSeatIndices) ? foldedSeatIndices : []);
+
+    // Deterministic FNV-1a-style 32-bit hash for stable per-hand, per-seat variance
+    const hashSeed = (str) => {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619) >>> 0;
+        }
+        return h;
+    };
+
+    const seedKey = String(seed ?? '1');
+    const used = new Set([baseHero]);
+    const out = new Array(seats.length).fill(baseHero);
+
+    if (villainSeatIndex >= 0 && villainSeatIndex < seats.length && hasDistinctVillain) {
+        const vs = Math.max(1, Math.round(rawVillain));
+        out[villainSeatIndex] = vs;
+        used.add(vs);
+    }
+
+    // Spread profiles tuned for authentic poker table realism:
+    //  - Short-stack MTT (<= 20 BB): mix of mid/big stacks (e.g. 9..48 BB)
+    //    so a 6 BB hero sits at a real tournament table, never 9x 6 BB clones.
+    //  - Mid-stack MTT (21..60 BB): realistic 0.55x..2.35x distribution.
+    //  - Deep / Cash (> 60 BB): realistic 0.65x..2.15x distribution.
+    const coverMultipliers = baseHero <= 12
+        ? [1.8, 2.4, 3.1, 3.8, 4.7, 5.6, 6.5, 2.1, 4.2]
+        : baseHero <= 25
+            ? [1.35, 1.65, 2.05, 2.45, 2.9, 1.5, 2.25, 3.2, 1.85]
+            : [1.14, 1.28, 1.46, 1.68, 1.92, 1.22, 1.58, 2.12, 1.38];
+
+    const foldedMultipliers = baseHero <= 12
+        ? [1.5, 2.3, 3.4, 4.9, 6.2, 2.8, 4.1, 1.9, 5.5]
+        : baseHero <= 25
+            ? [0.68, 0.84, 1.4, 1.85, 2.55, 1.18, 2.15, 0.74, 3.05]
+            : isTournament
+                ? [0.58, 0.78, 1.22, 1.54, 1.96, 0.88, 1.36, 2.24, 0.66]
+                : [0.72, 0.86, 1.18, 1.42, 1.78, 0.92, 1.31, 2.04, 0.79];
+
+    for (let index = 0; index < seats.length; index++) {
+        if (index === heroSeatIndex) {
+            out[index] = baseHero;
+            continue;
+        }
+        if (index === villainSeatIndex && hasDistinctVillain) {
+            continue;
+        }
+
+        const seatName = String(seats[index]?.name || `S${index}`);
+        const h = hashSeed(`${seedKey}:${index}:${seatName}`);
+        const isFolded = foldedSet.has(index) && index !== villainSeatIndex;
+        const pool = isFolded ? foldedMultipliers : coverMultipliers;
+        const mult = pool[(h + index) % pool.length];
+        const jitterRange = baseHero <= 15 ? 5 : baseHero <= 40 ? 9 : 14;
+        const jitter = ((h >>> 8) % jitterRange) - Math.floor(jitterRange / 3);
+
+        const minAllowed = isFolded
+            ? Math.max(4, Math.round(baseHero * 0.5))
+            : baseHero + Math.max(2, Math.round(baseHero * 0.12));
+
+        let candidate = Math.max(minAllowed, Math.round(baseHero * mult) + jitter);
+        // Guarantee strict avatar-to-avatar uniqueness across the table
+        let guard = 0;
+        while (used.has(candidate) && guard < 40) {
+            candidate += ((h + guard) % 3) + 2;
+            guard += 1;
+        }
+        used.add(candidate);
+        out[index] = candidate;
+    }
+
+    return out;
 }

@@ -24,13 +24,13 @@ const RVR_MATCHUPS = [
     equity: 'CO: ~42% | SB: ~58%',
     insight: 'SB is 3-betting tight and has significant equity advantage. CO must tighten their continuing range.',
     key: 'Against SB 3-bets, respect the range. They\'re usually strong from that position.' },
-  { matchup: 'Loose Open vs Tight 3-Bet', color: '#f59e0b', icon: '◆',
+  { matchup: 'Loose Open vs Tight 3-Bet', color: '#86daff', icon: '◆',
     range1: 'Loose Open: Any pair, any suited, any broadway (~50%)',
     range2: 'Tight 3-Bet: JJ+, AQs+, AKo (~4%)',
     equity: 'Loose: ~35% | Tight: ~65%',
     insight: 'When a tight player 3-bets your wide open, you\'re in trouble. Fold most of your range.',
     key: 'Equity disparity grows as ranges widen vs tighten. Respect tight 3-bettors.' },
-  { matchup: 'Postflop: PFR vs Caller on A♠7♦2♣', color: '#8b5cf6', icon: '●',
+  { matchup: 'Postflop: PFR vs Caller on A♠7♦2♣', color: '#86daff', icon: '●',
     range1: 'PFR: AA, KK, QQ, AK, AQ, AJ, KQs (~top 15%)',
     range2: 'Caller: 77-JJ, A7s-ATs, KQs, QJs (~mid range)',
     equity: 'PFR: ~62% | Caller: ~38%',
@@ -44,7 +44,7 @@ export default function RangeVsRange() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Range Vs Range
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Think In Ranges, Not Hands.</p>
@@ -61,13 +61,13 @@ export default function RangeVsRange() {
       </div>
 
       <motion.div key={matchIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: match.color, marginBottom: 8 }}>{match.matchup}</div>
         <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-          <div style={{ background: 'rgba(59,130,246,0.05)', borderRadius: 6, padding: 8, fontFamily: 'monospace', fontSize: 12 }}>
+          <div style={{ background: 'rgba(59,130,246,0.05)', borderRadius: 6, padding: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontSize: 12 }}>
             <span style={{ color: '#3b82f6' }}>{match.range1}</span>
           </div>
-          <div style={{ background: 'rgba(239,68,68,0.05)', borderRadius: 6, padding: 8, fontFamily: 'monospace', fontSize: 12 }}>
+          <div style={{ background: 'rgba(239,68,68,0.05)', borderRadius: 6, padding: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontSize: 12 }}>
             <span style={{ color: '#ef4444' }}>{match.range2}</span>
           </div>
         </div>
@@ -76,8 +76,8 @@ export default function RangeVsRange() {
           <div style={{ fontSize: 15, fontWeight: 800, color: match.color }}>{match.equity}</div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{match.insight}</p>
-        <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Key Takeaway</div>
+        <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Takeaway</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{match.key}</div>
         </div>
       </motion.div>

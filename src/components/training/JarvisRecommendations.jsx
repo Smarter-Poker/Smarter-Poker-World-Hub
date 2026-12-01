@@ -87,10 +87,10 @@ export default function JarvisRecommendations({ userId, onGameClick }) {
                                 <span style={{
                                     ...styles.difficultyBadge,
                                     background: game.difficulty === 'beginner' ? 'rgba(49, 162, 76, 0.2)' :
-                                        game.difficulty === 'intermediate' ? 'rgba(255, 184, 0, 0.2)' :
+                                        game.difficulty === 'intermediate' ? 'rgba(134, 218, 255, 0.2)' :
                                             'rgba(255, 68, 68, 0.2)',
                                     color: game.difficulty === 'beginner' ? '#31A24C' :
-                                        game.difficulty === 'intermediate' ? '#FFB800' :
+                                        game.difficulty === 'intermediate' ? '#86daff' :
                                             '#FF4444'
                                 }}>
                                     {game.difficulty}
@@ -112,7 +112,7 @@ const styles = {
     container: {
         margin: '16px',
         background: 'linear-gradient(180deg, rgba(0, 224, 255, 0.05), transparent)',
-        borderRadius: '16px',
+        borderRadius: 0,
         padding: '16px',
         border: '1px solid rgba(0, 224, 255, 0.2)'
     },
@@ -156,7 +156,7 @@ const styles = {
         gap: '12px',
         background: '#1a1a1a',
         padding: '14px',
-        borderRadius: '12px',
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.1)',
         cursor: 'pointer',
         transition: 'background 0.2s'

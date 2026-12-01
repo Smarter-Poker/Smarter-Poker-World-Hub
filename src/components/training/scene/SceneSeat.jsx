@@ -19,9 +19,9 @@ const ACTION_COLORS = {
     fold: { bg: '#6b7280', text: '#fff', label: 'Fold' },
     check: { bg: '#3b82f6', text: '#fff', label: 'Check' },
     call: { bg: '#22c55e', text: '#fff', label: 'Call' },
-    bet: { bg: '#eab308', text: '#000', label: 'Bet' },
-    raise: { bg: '#eab308', text: '#000', label: 'Raise' },
-    allin: { bg: '#a855f7', text: '#fff', label: 'All-In' },
+    bet: { bg: '#38bdf8', text: '#000', label: 'Bet' },
+    raise: { bg: '#86daff', text: '#000', label: 'Raise' },
+    allin: { bg: '#1d8fe0', text: '#fff', label: 'All-In' },
     post: { bg: '#22c55e', text: '#fff', label: 'Post' },
 };
 
@@ -110,8 +110,8 @@ export default function SceneSeat({
                     ...styles.avatar,
                     width: isHero ? 44 : 38,
                     height: isHero ? 44 : 38,
-                    borderColor: isActive ? '#f59e0b' : isHero ? '#3b82f6' : '#555',
-                    boxShadow: isActive ? '0 0 12px rgba(245,158,11,0.5)' : 'none',
+                    borderColor: isActive ? '#86daff' : isHero ? '#3b82f6' : '#555',
+                    boxShadow: isActive ? '0 0 12px rgba(134, 218, 255, 0.5)' : 'none',
                 }}
             >
                 <span style={styles.avatarLetter}>
@@ -182,7 +182,7 @@ const styles = {
     },
 
     stackLabel: {
-        color: '#f59e0b',
+        color: '#86daff',
         fontSize: 12,
         fontWeight: 'bold',
     },

@@ -16,6 +16,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import styles from './PrizeWheel.module.css';
 
 const SPIN_DURATION_MS = 4000;
@@ -29,8 +30,8 @@ const PRIZES = [
     { id: 'diamond_5', label: '5', color: '#45adff', weight: 30, reward: { type: 'diamonds', amount: 5 } },
     { id: 'diamond_10', label: '10', color: '#45adff', weight: 25, reward: { type: 'diamonds', amount: 10 } },
     { id: 'diamond_25', label: '25', color: '#45adff', weight: 15, reward: { type: 'diamonds', amount: 25 } },
-    { id: 'diamond_50', label: '50', color: '#ffd700', weight: 10, reward: { type: 'diamonds', amount: 50 } },
-    { id: 'diamond_100', label: '100', color: '#ffd700', weight: 5, reward: { type: 'diamonds', amount: 100 } },
+    { id: 'diamond_50', label: '50', color: '#86daff', weight: 10, reward: { type: 'diamonds', amount: 50 } },
+    { id: 'diamond_100', label: '100', color: '#86daff', weight: 5, reward: { type: 'diamonds', amount: 100 } },
     { id: 'streak_shield', label: 'Shield', color: '#e4e7ec', weight: 8, reward: { type: 'streak_shield', amount: 1 } },
     { id: 'free_entry', label: 'Free Play', color: '#c8ffd2', weight: 5, reward: { type: 'arcade_ticket', amount: 1 } },
     { id: 'mystery', label: 'Mystery', color: '#f02849', weight: 2, reward: { type: 'diamonds', amount: 15 } },
@@ -40,7 +41,7 @@ const PRIZES = [
 // truth; this only picks the painted-console ink class that prints it).
 const INK_BY_PRIZE_COLOR = Object.freeze({
     '#45adff': 'blue',
-    '#ffd700': 'gold',
+    '#86daff': 'cyan',
     '#e4e7ec': 'silver',
     '#c8ffd2': 'green',
     '#f02849': 'red',
@@ -52,17 +53,13 @@ function prefersReducedMotion() {
     catch { return false; }
 }
 
-function vibrate(pattern) {
-    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
-    try { navigator.vibrate(pattern); } catch { /* unsupported */ }
-}
-
 export default function PrizeWheel({
     onComplete,
     onClose,
     streakMultiplier = 1,
     prizeId = null, // server-resolved outcome - preferred
-    prizeAmount = null // server-resolved amount (multiplier already applied)
+    prizeAmount = null, // server-resolved amount (multiplier already applied)
+    mode = 'daily',
 }) {
     const [isSpinning, setIsSpinning] = useState(false);
     const [result, setResult] = useState(null);
@@ -119,11 +116,11 @@ export default function PrizeWheel({
         setRotation(finalRotation);
 
         // Haptic ticks that decay like the cubic-bezier easing (skipped when
-        // the user asked for reduced motion).
+        // reduced motion, muted, or haptics disabled).
         if (!reduceMotion) {
             const offsets = [0, 400, 850, 1350, 1900, 2450, 2950, 3400, 3750, 3950];
             for (const offset of offsets) {
-                const id = setTimeout(() => { if (isMountedRef.current) vibrate(8); }, offset);
+                const id = setTimeout(() => { if (isMountedRef.current) triggerTriviaHaptic('tap'); }, offset);
                 tickTimeoutsRef.current.push(id);
             }
         }
@@ -148,7 +145,7 @@ export default function PrizeWheel({
             }
 
             setResult({ prize, reward: finalReward });
-            vibrate([12, 40, 25]);
+            triggerTriviaHaptic('wheel');
             // Celebrate the moment the wheel lands, not two taps later.
             try { busEmit.celebration('confetti'); } catch (e) { console.warn('[PrizeWheel] celebration emit failed:', e?.message || e); }
         };
@@ -225,7 +222,7 @@ export default function PrizeWheel({
         : {
             label: claimError ? 'Retry Claim' : 'Claim Reward',
             onClick: handleClaim,
-            ink: claimError ? 'red' : 'gold',
+            ink: claimError ? 'red' : 'cyan',
         };
     const secondaryAction = onClose && !result
         ? {
@@ -237,6 +234,7 @@ export default function PrizeWheel({
         : undefined;
 
     const resultInk = result ? (INK_BY_PRIZE_COLOR[result.prize.color] || 'silver') : 'silver';
+    const isDailyMode = !mode || mode === 'daily';
 
     return (
         <div className={`prize-wheel-overlay ${styles.overlay}`}>
@@ -244,7 +242,7 @@ export default function PrizeWheel({
                 open
                 onClose={canClose ? onClose : undefined}
                 closeOnBackdrop={canClose}
-                eyebrow="Daily Reward"
+                eyebrow={isDailyMode ? 'Daily Reward' : 'Bonus Reward'}
                 title="Prize Wheel"
                 subtitle={isSpinning ? 'Resolving Your Reward' : result ? 'Reward Ready To Claim' : 'One Spin Per Perfect Game'}
                 pill={streakMultiplier > 1 ? `${streakMultiplier}X Bonus` : 'Perfect Run'}
@@ -252,10 +250,12 @@ export default function PrizeWheel({
                 secondaryAction={secondaryAction}
             >
                 <div className={styles.container}>
-                    <p className={`tc-label ${styles.kicker}`}>Daily Spin</p>
+                    <p className={`tc-label ${styles.kicker}`}>
+                        {isDailyMode ? <>Daily Spin</> : <>Bonus Spin</>}
+                    </p>
 
                     {streakMultiplier > 1 && (
-                        <p className={`tc-ink--gold ${styles.notice}`}>
+                        <p className={`tc-ink--cyan ${styles.notice}`}>
                             {streakMultiplier}X Streak Bonus Active!
                         </p>
                     )}

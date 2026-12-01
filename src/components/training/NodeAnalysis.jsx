@@ -21,12 +21,12 @@ const NODE_TYPES = [
     factors: 'Range polarity, nut advantage, SPR, board texture, villain\'s likely defense strategy.',
     betWhen: 'Small: range advantage, dry board. Medium: standard value/bluffs. Large: polar range, wet board.',
     checkWhen: 'Overbet (100%+): massive nut advantage, river with strong blockers.' },
-  { node: 'Facing a Raise', icon: '⌁', color: '#f59e0b',
+  { node: 'Facing a Raise', icon: '⌁', color: '#86daff',
     what: 'You bet and villain raised. Fold, call, or re-raise (3-bet)?',
     factors: 'Villain\'s raising range (VALUE-heavy at most stakes), pot odds, your hand strength, stack depth.',
     betWhen: '3-bet with: nut hands only (sets+, top 2 pair). Call with: strong draws, top pair sometimes.',
     checkWhen: 'Fold: one pair on wet boards, weak draws, air. At low stakes, respect raises.' },
-  { node: 'River Decision After Check-Check', icon: '·', color: '#8b5cf6',
+  { node: 'River Decision After Check-Check', icon: '·', color: '#86daff',
     what: 'Both players checked turn. River arrives. Bet or check?',
     factors: 'Both ranges are capped (weak). River card impact. Who has more bluffs?',
     betWhen: 'Bet if: you improved on river, you have fold equity, villain\'s range is capped.',
@@ -39,7 +39,7 @@ export default function NodeAnalysis() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Node Analysis
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Master Every Decision Point In The Game Tree.</p>
@@ -56,7 +56,7 @@ export default function NodeAnalysis() {
       </div>
 
       <motion.div key={nodeIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{node.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: node.color }}>{node.node}</span>

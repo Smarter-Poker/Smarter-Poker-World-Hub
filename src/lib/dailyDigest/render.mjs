@@ -349,13 +349,63 @@ export function shortTitle(title, max = 260) {
     return `${(at > 40 ? cut.slice(0, at) : cut.slice(0, cut.lastIndexOf(' '))).trim()} and more`;
 }
 
+/** Clip prose cleanly on a separator or word boundary, never leaving an unclosed quote or parenthesis. */
+export function cleanClip(text, max = 160) {
+    const t = String(text ?? '').trim();
+    if (t.length <= max) return t;
+    const budget = Math.max(20, max - 3);
+    const slice = t.slice(0, budget);
+    const sep = Math.max(slice.lastIndexOf('; '), slice.lastIndexOf(', '));
+    const space = slice.lastIndexOf(' ');
+    const cutAt = sep > Math.floor(budget * 0.5) ? sep : (space > Math.floor(budget * 0.4) ? space : budget);
+    let head = slice.slice(0, cutAt).replace(/[,;:\-\s]+$/, '');
+    const openQuotes = (head.match(/"/g) || []).length % 2 === 1;
+    const openParens = (head.match(/\(/g) || []).length - (head.match(/\)/g) || []).length;
+    return `${head}...${openQuotes ? '"' : ''}${openParens > 0 ? ')'.repeat(openParens) : ''}`;
+}
+
+/** Format verified fix references cleanly on entry boundaries; never chop mid-quote. */
+export function formatFixList(fixes, max = 260) {
+    const unique = [];
+    const seen = new Set();
+    for (const raw of Array.isArray(fixes) ? fixes : []) {
+        const s = String(raw ?? '').trim();
+        if (!s || seen.has(s)) continue;
+        seen.add(s);
+        unique.push(s);
+    }
+    if (!unique.length) return '';
+    const full = unique.join('; ');
+    if (full.length <= max) return full;
+    const kept = [];
+    for (let i = 0; i < unique.length; i++) {
+        const rem = unique.length - i - 1;
+        const suffix = rem > 0 ? `; and ${rem} more` : '';
+        const candidate = [...kept, unique[i]].join('; ');
+        if (candidate.length + suffix.length <= max) {
+            kept.push(unique[i]);
+        } else {
+            break;
+        }
+    }
+    if (kept.length) {
+        const rem = unique.length - kept.length;
+        return rem > 0 ? `${kept.join('; ')}; and ${rem} more` : kept.join('; ');
+    }
+    const suffix = unique.length > 1 ? `; and ${unique.length - 1} more` : '';
+    return `${cleanClip(unique[0], Math.max(40, max - suffix.length))}${suffix}`;
+}
+
 const STATUS_LABEL = { fixed: 'Resolved Or Reviewed', in_progress: 'Under Investigation', not_picked_up: 'Not Yet Picked Up', tracked: 'Recorded Alert; Assignment Unconfirmed' };
 
 /** One line per alert type: verified-fixed count and the fix that closed it. */
 export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
-    return it.fixes.map((f) => `${f.alertname}: ${fmtInt(f.verified)} of ${fmtInt(f.total)} verified fixed${
-        f.fixes.length ? ` (Fix: ${f.fixes.join('; ').slice(0, 140)})` : f.verified < f.total ? ' (no verified fix yet)' : ''}`);
+    return it.fixes.map((f) => {
+        const formatted = formatFixList(f.fixes);
+        return `${f.alertname}: ${fmtInt(f.verified)} of ${fmtInt(f.total)} verified fixed${
+            formatted ? ` (Fix: ${formatted})` : f.verified < f.total ? ' (no verified fix yet)' : ''}`;
+    });
 }
 
 export function attentionHtml(digest) {
@@ -373,7 +423,7 @@ export function attentionHtml(digest) {
             const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
             return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
                 + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
-                + `<div style="margin:3px 0 0 16px;font-size:11px;color:${sColor};">${esc(status)}${it.resolution ? ` - ${esc(String(it.resolution).slice(0, 160))}` : ''}</div>`
+                + `<div style="margin:3px 0 0 16px;font-size:11px;color:${sColor};">${esc(status)}${it.resolution ? ` - ${esc(cleanClip(it.resolution, 200))}` : ''}</div>`
                 + alertFixLines(it).map((line) => `<div style="margin:2px 0 0 16px;font-size:11px;color:${C.muted};">${esc(line)}</div>`).join('')
                 + `</td></tr>`;
         })
@@ -387,21 +437,218 @@ function listCard(title, rows) {
 }
 
 /**
+ * Period boundaries in the card titles (Dan 2026-11-11): the day is the
+ * Chicago calendar day, the week is the rolling seven Chicago days ending on
+ * it, and the month is the month to date. Every figure in those cards uses
+ * exactly these windows (fn_sp_daily_digest, loadWeeklySummary and
+ * fn_sp_digest_house_figures all read report day - 6 and the month start).
+ */
+function isoShort(iso, withWeekday = false) {
+    const d = new Date(`${iso}T12:00:00Z`);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(withWeekday ? { weekday: 'short' } : {}) });
+}
+function shiftIso(iso, days) {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+}
+export function updatePeriodTitles(digest) {
+    const day = typeof digest?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(digest.day) ? digest.day : null;
+    if (!day || !isoShort(day)) return { day: 'Daily Update', week: 'Weekly Update', month: 'Monthly Update' };
+    const weekFrom = shiftIso(day, -6);
+    const monthFrom = `${day.slice(0, 8)}01`;
+    return {
+        day: `Daily Update: ${isoShort(day, true)} (Chicago Day)`,
+        week: `Weekly Update: ${isoShort(weekFrom)} To ${isoShort(day)} (Rolling 7 Days)`,
+        month: `Monthly Update: ${isoShort(monthFrom)} To ${isoShort(day)} (Month To Date)`,
+    };
+}
+
+/**
  * Daily Update, Weekly Update, and Monthly Update (Dan 2026-11-09):
  * Directly below Needs Your Attention, render Daily Update, Weekly Update,
  * and Monthly Update in that exact order.
  */
-export function dailyUpdateRows(digest) {
+/**
+ * BBJ rake (Dan 2026-11-11): the cash pots' bad beat jackpot drop, collected
+ * on top of the rake. Day, trailing seven Central days and Central month to
+ * date come from fn_sp_digest_house_figures; an unavailable period says so
+ * instead of showing 0.
+ */
+export function bbjRakeRow(digest, period) {
+    const b = digest?.house_figures?.bbj_rake;
+    const v = b ? b[period] : undefined;
+    if (v === undefined || v === null) {
+        const day = get(digest?.metrics || {}, 'money.bbj_contributions');
+        if (period === 'day' && day !== undefined && day !== null) return ['BBJ Rake', fmtNum(day), BBJ_SUB];
+        return ['BBJ Rake', 'Unavailable', 'Bad beat jackpot drop could not be read'];
+    }
+    const days = period === 'week' ? b.week_days : period === 'month' ? b.month_days : null;
+    const expected = period === 'week' ? 7 : period === 'month' ? Number(digest?.mtd?.day_of_month) || null : null;
+    const gap = days !== null && expected !== null && Number(days) < expected ? `; ${fmtInt(days)} of ${fmtInt(expected)} days recorded` : '';
+    return ['BBJ Rake', fmtNum(v), `${BBJ_SUB}${gap}`];
+}
+const BBJ_SUB = 'Bad beat jackpot drop from cash pots, collected on top of the rake';
+
+/**
+ * The horse fleet's cash result (Dan 2026-11-11, "the math isn't mathing").
+ * The old row summed big blinds across every stake and tournament for the UTC
+ * day and called it house exposure. The horses mostly play each other, so
+ * nearly all of that loss is the rake and BBJ they pay to the house. The row
+ * is now chips for the Central day, cash only, split into what the horses
+ * paid the house and what they won or lost against the other players.
+ */
+export function horseCashRow(h, bbSub) {
+    if (!h || h.net === undefined || h.net === null) return null;
+    const vs = Number(h.vs_others) || 0;
+    const against = Math.abs(vs) < 0.005 ? 'broke even against the other players'
+        : `${vs > 0 ? 'won' : 'lost'} ${fmtNum(Math.abs(vs))} against the other players`;
+    const bb = h.net_bb_utc === undefined || h.net_bb_utc === null ? '' : `; ${bbSub} ${fmtNum(h.net_bb_utc)} BB`;
+    return ['Horse Cash Result (Chips)', fmtSigned(h.net),
+        `Paid the house ${fmtNum(h.rake)} rake and ${fmtNum(h.bbj)} BBJ, ${against}${bb}`];
+}
+
+const HORSE_BB_FALLBACK_SUB = 'Big blinds summed across all stakes and tournaments, UTC days; includes the rake and BBJ the horses pay the house, so it is not a chip loss';
+
+/** Recorded results and accounting checks share the email and online layout. */
+export function dailyResultsRows(digest) {
+    const r = digest?.daily_results;
+    if (!r || r.error || !r.results || !r.reconciliation) return [
+        ['Horse Tournament Result (Chips)', 'Unavailable', 'Daily results could not be verified'],
+        ['Human Cash / Tournament Result (Chips)', 'Unavailable', 'Kingfish inclusion and chip reconciliation could not be verified'],
+        ['Daily Chip Reconciliation', 'UNVERIFIED', 'Report Unavailable'],
+    ];
+    const rows = [];
+    for (const [cohort, label] of [['horses', 'Horse'], ['humans', 'Human'], ['unknown', 'Unknown Account']]) {
+        for (const [kind, game] of [['cash', 'Cash'], ['tournament', 'Tournament']]) {
+            const x = r.results[kind]?.[cohort];
+            if (cohort === 'unknown' && !Number(x?.players)) continue;
+            rows.push([`${label} ${game} Result (Chips)`, x?.net == null ? 'Unavailable' : fmtSigned(x.net),
+                x?.wins == null || x?.losses == null ? 'Win/loss breakdown unavailable'
+                    : `Wins ${fmtNum(x.wins)}; losses ${fmtNum(x.losses)}; ${fmtInt(x.players)} players${cohort === 'humans' ? '; includes Kingfish' : ''}${kind === 'tournament' ? '; posted entry costs and payouts, not tournament play stacks' : ''}`]);
+        }
+    }
+    const k = r.kingfish;
+    rows.push(['Kingfish Result (Included In Human Totals)', k?.included === true && k.cash_net != null && k.tournament_net != null
+        ? fmtSigned(Number(k.cash_net) + Number(k.tournament_net)) : 'Unavailable',
+    k?.included === true ? `Cash ${fmtSigned(k.cash_net)}; tournament ${fmtSigned(k.tournament_net)}; counted once` : 'Inclusion unverified']);
+    const c = r.reconciliation;
+    rows.push(['Cash Reconciliation', c.cash_residual == null ? 'UNVERIFIED' : fmtSigned(c.cash_residual),
+        `Cash results + rake ${fmtNum(c.cash_rake)} + BBJ ${fmtNum(c.bbj)}; expected 0; ${fmtInt(c.incomplete_cash_hands)} incomplete hands`],
+    ['Rake + BBJ + Wins - Losses', c.raw_residual == null ? 'Unavailable' : fmtSigned(c.raw_residual),
+        'Raw cash and tournament balance, tournaments counted on the Chicago day they started, before prize liabilities and funding movements'],
+    ['Tournament Prize Liability Change', c.prize_liability_change == null ? 'Unavailable' : fmtSigned(c.prize_liability_change),
+        'Increase in chips held for prizes across midnight; a decrease is negative'],
+    ['Other Tournament Funding Movements', c.other_prize_movements == null ? 'Unavailable' : fmtSigned(c.other_prize_movements),
+        'Chips moved out of (+) or into (-) tournament prize pools by something other than a player: spin reserves, satellite seat tickets, promo funding and overlays']);
+    const t = r.tournament_settlements;
+    rows.push(['Tournament Settlement Verification', t ? `${fmtInt(t.unbalanced)} discrepancies / ${fmtInt(t.checked)} checked` : 'UNVERIFIED',
+        t ? `Absolute drift ${fmtNum(t.absolute_drift)}; independent event check for completed/cancelled paid non-spin tournaments` : 'Independent settlement check unavailable']);
+    const supply = r.chip_supply;
+    rows.push(['Chip Supply Verification', supply?.status === 'balanced' ? 'BALANCED: 0' : supply?.status === 'discrepancy' ? 'DISCREPANCY' : 'UNVERIFIED',
+        supply ? `${fmtInt(supply.hours)} / ${fmtInt(supply.expected_hours)} hourly inventory checks; absolute unexplained ${fmtNum(supply.absolute_unexplained)}; net unexplained ${fmtSigned(supply.net_unexplained)}. Includes wallets, cash stacks, BBJ, reserves and liabilities; intervals ending this Chicago day.` : 'Supply inventory checks unavailable']);
+    rows.push(['Daily Chip Reconciliation', supply?.status === 'balanced' && c.status === 'balanced' && c.accounted_residual === 0 && t && t.unbalanced === 0
+        ? 'BALANCED: 0' : c.status === 'unverified' ? 'UNVERIFIED' : `DISCREPANCY: ${c.accounted_residual == null ? 'Unavailable' : fmtSigned(c.accounted_residual)}`,
+        'Raw balance + prize liability change + other tournament funding; expected 0. Verifies recorded game flows, checked settlements and hourly supply inventory. Supply intervals do not use exact midnight cuts.'],
+    ['Result Basis', 'Chicago Day / Chips', 'Wins and losses are positive and negative player net results by game type. Diamond Arena excluded. Rake and BBJ are already included in player net; they are added back once for reconciliation.']);
+    return rows;
+}
+
+/**
+ * Promo chips in the Daily Update (Dan 2026-11-14): "TOTALS ON PROMO CHIPS,
+ * HOW MANY WERE SENT AND WHO RECEIVED THEM ... BROKEN DOWN BY AGENT TO PLAYER
+ * ... AS WELL AS IF THERE WERE ANY PROMO CHIPS SENT TO USERS BY ANY AND ALL
+ * AUTOMATED SYSTEMS." One total row, one row per agent naming every player
+ * they sent to and how much, and one row per automated system with its
+ * recipients. A day with no agent or no automated sends says so. The email
+ * names the first PROMO_EMAIL_NAMES recipients of a system (the Monday weekly
+ * distribution reaches about a thousand players); the online view names all.
+ */
+export const PROMO_EMAIL_NAMES = 30;
+
+function plural(n, word) {
+    return `${fmtInt(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
+}
+
+function promoName(r) {
+    const tags = [r.horse ? 'horse' : null, Number(r.sends) > 1 ? `${fmtInt(r.sends)} sends` : null].filter(Boolean);
+    return `${r.player} ${fmtNum(r.amount)}${tags.length ? ` (${tags.join(', ')})` : ''}`;
+}
+
+export function promoChipsRows(digest, opts = {}) {
+    const p = digest?.promo_chips;
+    if (p === undefined || p === null) return [];
+    if (p.error) return [['Promo Chips Sent', 'Unavailable', `Promo chip report could not be read: ${String(p.error).slice(0, 160)}`]];
+    const agents = Array.isArray(p.agents) ? p.agents : [];
+    const systems = Array.isArray(p.systems) ? p.systems : [];
+    const rows = [['Promo Chips Sent', fmtNum(p.total ?? 0),
+        `${plural(p.sends ?? 0, 'send')} to ${plural(p.recipients ?? 0, 'player')}; agents ${fmtNum(p.agent_total ?? 0)}, automated systems ${fmtNum(p.automated_total ?? 0)}`]];
+    if (!agents.length) rows.push(['Agent Promo Sends', 'None', 'No agent sent promo chips this day']);
+    for (const a of agents) {
+        const list = Array.isArray(a.recipients) ? a.recipients : [];
+        rows.push([`Agent Promo: ${a.agent}`, fmtNum(a.total),
+            `To ${list.map(promoName).join('; ')}`]);
+    }
+    if (!systems.length) rows.push(['Automated Promo Sends', 'None', 'No automated system sent promo chips this day']);
+    for (const s of systems) {
+        const list = Array.isArray(s.recipients) ? s.recipients : [];
+        const shown = opts.email ? list.slice(0, PROMO_EMAIL_NAMES) : list;
+        const more = list.length - shown.length;
+        const horses = Number(s.horses) ? ` (${plural(s.horses, 'horse')})` : '';
+        rows.push([`Automated Promo: ${s.system}`, fmtNum(s.total),
+            `${plural(s.players, 'player')}${horses}: ${shown.map(promoName).join('; ')}${more > 0 ? `; and ${fmtInt(more)} more in the online digest` : ''}`]);
+    }
+    const check = promoRuleCheckRow(p);
+    if (check) rows.push(check);
+    return rows;
+}
+
+/**
+ * Promo Rule Check (Dan 2026-11-14, "how do we insure users never get promo
+ * chips they aren't supposed to"): the database refuses Welcome Back Chips to
+ * any player who has received chips; this row is the daily proof that nothing
+ * got past it, and that no automated campaign paid the same player in the same
+ * club twice. A violation also raises a Needs Your Attention item.
+ */
+export const PROMO_RULE_LABELS = {
+    welcome_back_after_chips: 'Welcome Back Chips after other chips',
+    duplicate_automated_promo: 'automated promo paid twice',
+};
+
+export function promoRuleCheckRow(p) {
+    if (!p || p.error || p.violation_count === undefined || p.violation_count === null) return null;
+    const list = Array.isArray(p.violations) ? p.violations : [];
+    const n = Number(p.violation_count) || 0;
+    if (!n) return ['Promo Rule Check', 'Passed', 'No Welcome Back Chips to a player who already had chips; no automated promo paid twice'];
+    return ['Promo Rule Check', `${plural(n, 'Violation')}`,
+        list.map((v) => `${v.player} ${fmtNum(v.amount)} (${PROMO_RULE_LABELS[v.rule] || v.rule}${v.club ? `, ${v.club}` : ''})`).join('; ')];
+}
+
+/** One Needs Your Attention line naming every promo rule violation of the day. */
+export function promoViolationTitle(p) {
+    const list = Array.isArray(p?.violations) ? p.violations : [];
+    const n = Number(p?.violation_count) || list.length;
+    const names = list.slice(0, 4).map((v) => `${v.player} (${PROMO_RULE_LABELS[v.rule] || v.rule})`);
+    return `${n} promo payment${n === 1 ? '' : 's'} broke a promo rule: ${names.join('; ')}${list.length > 4 ? '; more in the Daily Update' : ''}`;
+}
+
+export function dailyUpdateRows(digest, opts = {}) {
     const m = digest?.metrics || {};
     const cashRake = Number(get(m, 'money.cash_rake')) || 0;
     const tourneyRake = Number(get(m, 'money.tournament_rake')) || 0;
+    const horse = horseCashRow(digest?.house_figures?.horse_cash?.day, 'engine tally for the UTC day')
+        || ['Horse Net Result (BB, UTC Day)', fmtNum(get(m, 'play.horse_net_bb')), HORSE_BB_FALLBACK_SUB];
+    // Dan 2026-11-13: Real Player Signups is the first line under Needs Your Attention.
     return [
+        ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
         ['Revenue', fmtUsd(get(m, 'sales.revenue_usd')), ''],
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
+        bbjRakeRow(digest, 'day'),
         ['Rakeback Paid', fmtNum(get(m, 'money.rakeback_paid')), ''],
-        ['Real Player Signups', fmtInt(get(m, 'growth.signups')), `${fmtInt(get(m, 'growth.active_humans'))} active real players`],
+        ...promoChipsRows(digest, opts),
         ['Hands Dealt', fmtInt(get(m, 'play.hands')), `Cash ${fmtInt(get(m, 'play.hands_cash'))}, tournament ${fmtInt(get(m, 'play.hands_tournament'))}`],
-        ['Horse Net Result (BB)', fmtNum(get(m, 'play.horse_net_bb')), 'House exposure through the horse fleet'],
+        ...(digest?.daily_results ? dailyResultsRows(digest) : [horse, ...dailyResultsRows(digest)]),
         ['Diamonds Given Out / Taken In', `${fmtInt(get(m, 'diamonds.given_out'))} / ${fmtInt(get(m, 'diamonds.taken_in'))}`, ''],
         ['Chips Minted / Burned', `${fmtNum(get(m, 'money.minted'))} / ${fmtNum(get(m, 'money.burned'))}`, ''],
     ];
@@ -437,6 +684,7 @@ export function weeklyUpdateRows(digest) {
     return [
         ['Revenue', fmtUsd(w.revenue_usd), rangeSub],
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
+        bbjRakeRow(digest, 'week'),
         ['Rakeback Paid', fmtNum(w.rakeback_paid), ''],
         ['Real Player Signups', fmtInt(w.signups), ''],
         ['Hands Dealt', fmtInt(w.hands), ''],
@@ -452,8 +700,10 @@ export function monthlyUpdateRows(digest) {
     return [
         ['Revenue', fmtUsd(mtd.revenue_usd), `Projected month end ${fmtUsd(mtd.projected_revenue_usd)}`],
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Projected month end ${fmtNum(mtd.projected_rake)}`],
+        bbjRakeRow(digest, 'month'),
         ['Real Player Signups', fmtInt(mtd.signups), `${fmtInt(mtd.days)} days recorded this month`],
-        ['Horse Net Result (BB)', fmtNum(mtd.horse_net_bb), 'House exposure through the horse fleet'],
+        horseCashRow(digest?.house_figures?.horse_cash?.month, 'engine tally for the UTC days')
+            || ['Horse Net Result (BB, UTC Days)', fmtNum(mtd.horse_net_bb), HORSE_BB_FALLBACK_SUB],
     ];
 }
 
@@ -516,6 +766,7 @@ export function freeBuyFundingRows(digest) {
  * after the digest day sealed, was missed, or was not owed. One row; the label
  * stays beside its value.
  */
+const READINESS_LABEL = { ready: 'Ready', not_owed: 'Nothing New To Ship', not_ready: 'At Risk', unknown: 'Could Not Tell' };
 const CUTOVER_LABEL = { sealed: 'Happened', missed: 'Missed', not_owed: 'Not Needed', unknown: 'Could Not Tell', not_checked: 'Not Checked Yet' };
 export function engineCutoverRow(digest) {
     const e = digest && digest.engine_cutover;
@@ -523,13 +774,94 @@ export function engineCutoverRow(digest) {
     const verdict = CUTOVER_LABEL[e.cutover] || 'Unknown';
     const parts = [`since ${e.live_since_ct || 'unknown'} Central`, `${e.cutover_day || ''} 4 AM cutover: ${verdict}`];
     if (e.cutover === 'missed') parts.push(`owed ${e.owed_build || 'unknown'}${e.resolved_at ? ', since installed' : ''}${e.reason ? `; ${e.reason}` : ''}`);
+    // The 03:00 readiness verdict for the same cutover (fn_ca_cutover_readiness_watch,
+    // Club Arena migration 20261119234116): whether the 4 AM update was going to ship.
+    const r = e.readiness;
+    if (r && r.verdict) {
+        const first = Array.isArray(r.reasons) && r.reasons.length ? String(r.reasons[0]) : '';
+        parts.push(`${r.checked_at_ct || '03:00'} readiness check: ${READINESS_LABEL[r.verdict] || 'Unknown'}`
+            + (r.verdict === 'not_ready' && first ? ` (${first.length > 160 ? `${first.slice(0, 157)}...` : first})` : ''));
+    }
     return ['Live Engine Build', e.live_build || 'Unknown', parts.join('; '), e.cutover === 'missed' && !e.resolved_at];
+}
+
+/**
+ * Player-Felt Latency (fn_sp_digest_felt_latency via fn_sp_daily_digest's
+ * 'felt_latency' key, Dan 2026-11-19): the wait players feel between hands,
+ * from the last player action of a hand to the next deal, for the Central day,
+ * per kind (exact p50/p95 from the hourly histograms), the worst hour, the
+ * intended waits left out, the slowest table and how many hours were recorded.
+ * A p95 of 20 seconds or more, or a day with missing hours, is shown in red.
+ */
+export const FELT_LATENCY_RED_MS = 20000;
+const FELT_KINDS = [['cash', 'Cash Games'], ['tournament', 'Tournaments'], ['lightning', 'Lightning']];
+function fmtSeconds(ms) {
+    return ms === null || ms === undefined || ms === '' || !Number.isFinite(Number(ms)) ? 'unknown' : `${(Number(ms) / 1000).toFixed(1)} s`;
+}
+export function feltLatencyRows(digest) {
+    const f = digest && digest.felt_latency;
+    if (!f) return [];
+    const rows = [];
+    const kinds = f.kinds || {};
+    for (const [key, label] of FELT_KINDS) {
+        const k = kinds[key];
+        if (!k) continue;
+        const excluded = Object.entries(k.excluded || {}).filter(([, n]) => Number(n) > 0)
+            .map(([why, n]) => `${why.replace(/_/g, ' ')} ${fmtInt(n)}`).join(', ');
+        const sub = [`${fmtInt(k.pairs)} hand-to-hand waits`];
+        if (k.worst_hour_ct) sub.push(`worst hour ${k.worst_hour_ct} Central, p95 ${fmtSeconds(k.worst_hour_p95_ms)}`);
+        sub.push(`left out as intended waits: ${excluded || 'none'}`);
+        rows.push([label, `p50 ${fmtSeconds(k.p50_ms)}, p95 ${fmtSeconds(k.p95_ms)}`, sub.join('; '), Number(k.p95_ms) >= FELT_LATENCY_RED_MS]);
+    }
+    const t = f.slowest_table;
+    if (t) rows.push(['Slowest Table', t.name || 'Unnamed table', `${t.kind || 'unknown'}, p95 ${fmtSeconds(t.p95_ms)} over ${fmtInt(t.pairs)} waits`, Number(t.p95_ms) >= FELT_LATENCY_RED_MS]);
+    const hours = Number(f.hours_recorded);
+    if (!rows.length) rows.push(['Hours Recorded', `${fmtInt(hours || 0)} of 24`, 'No player-felt latency was recorded for this day', true]);
+    else if (hours < 23) rows.push(['Hours Recorded', `${fmtInt(hours)} of 24`, 'Some hours of the day were not recorded; the figures above cover the recorded hours only', true]);
+    return rows;
+}
+function feltLatencyCard(digest) {
+    const rows = feltLatencyRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Player-Felt Latency (Last Action To Next Deal)') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
 function freeBuyFundingCard(digest) {
     const rows = freeBuyFundingRows(digest);
     if (!rows.length) return '';
     return cardOpen('Free Buy And Guarantee Funding') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
+/**
+ * Tour Schedule Sources (2026-11-20): every active, non-manual tour source
+ * whose last successful scrape is over the line (loadTourSourceHealth in
+ * assemble.mjs). Shown only when there is something to say: a stale source
+ * or an unreadable registry.
+ */
+export function tourSourceRows(digest) {
+    const h = digest && digest.tour_sources;
+    if (!h) return [];
+    if (h.error) return [['Report Unavailable', 'Unavailable', `tour_source_registry could not be read: ${String(h.error).slice(0, 160)}`, true]];
+    const stale = Array.isArray(h.stale) ? h.stale : [];
+    if (!stale.length) return [];
+    const rows = [['Stale Sources', `${fmtInt(stale.length)} Of ${fmtInt(h.active)}`,
+        `Active scraped sources with no successful scrape in over ${fmtInt(h.stale_days)} days; ${fmtInt(h.manual)} manual sources not scraped; between-season (pending) sources excluded`, true]];
+    for (const s of stale) {
+        const value = s.reason === 'not_checked'
+            ? (s.days_since_check === null ? 'Never Checked' : `${fmtInt(s.days_since_check)} Days Unchecked`)
+            : (s.days_since_success === null ? 'Never Succeeded' : `${fmtInt(s.days_since_success)} Days`);
+        const sub = s.reason === 'not_checked'
+            ? `Status ${s.scrape_status}; the collector has not checked this source recently`
+            : `Status ${s.scrape_status}; days since last successful scrape`;
+        rows.push([`${s.tour_code} - ${s.tour_name}`, value, sub, true]);
+    }
+    return rows;
+}
+
+function tourSourceCard(digest) {
+    const rows = tourSourceRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Tour Schedule Sources') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
 export function buildSubject(digest) {
@@ -551,9 +883,10 @@ export function buildHtml(digest, opts = {}) {
     body += attentionHtml(digest);
 
     // Daily Update, Weekly Update, then Monthly Update directly below Needs Your Attention
-    body += listCard('Daily Update', dailyUpdateRows(digest));
-    body += listCard('Weekly Update', weeklyUpdateRows(digest));
-    body += listCard('Monthly Update', monthlyUpdateRows(digest));
+    const periods = updatePeriodTitles(digest);
+    body += listCard(periods.day, dailyUpdateRows(digest, opts));
+    body += listCard(periods.week, weeklyUpdateRows(digest));
+    body += listCard(periods.month, monthlyUpdateRows(digest));
 
     body += playerTotalsCard(digest, opts);
     body += playerPeriodCards(digest);
@@ -562,6 +895,7 @@ export function buildHtml(digest, opts = {}) {
             `<tr><td colspan="2" class="digest-row"><b>${esc(label)}: ${esc(value)}</b>${sub ? `<div style="color:${C.muted};font-size:11px;">${esc(sub)}</div>` : ''}</td></tr>`).join('') + cardClose : listCard(title, rows);
     }
     body += freeBuyFundingCard(digest);
+    body += tourSourceCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
 
@@ -581,6 +915,7 @@ export function buildHtml(digest, opts = {}) {
         if (def.title === 'Platform Health') {
             const cut = engineCutoverRow(digest);
             if (cut) body += cardOpen('Engine Build And 4 AM Cutover') + rowHtml(cut[0], esc(cut[1]), cut[2], cut[3], false) + cardClose;
+            body += feltLatencyCard(digest);
             body += topListCard('Top Alerts', get(m, 'health.alerts_top'), (x) => [`${x.alertname} (${x.severity})`, fmtInt(x.n)])
                 + topListCard('Top Client Errors', get(m, 'health.client_errors_top'), (x) => [x.k, fmtInt(x.n)]);
         }
@@ -685,8 +1020,8 @@ export function signupsRows(digest) {
 }
 
 /**
- * Welcome-Back Chips (Dan 2026-11-04): sign-ups with no hand after 24 hours are
- * paid 25 free chips from the Midway Union promo wallet and told by push,
+ * Welcome-Back Chips (Dan 2026-11-04): sign-ups with no hand after 24 hours who
+ * have never received a chip (Dan 2026-11-14) are paid 25 free chips from the Midway Union promo wallet and told by push,
  * email and text. One row per award that day; players who could not be paid
  * because they are in no club yet are listed beneath.
  */
@@ -968,14 +1303,15 @@ export function buildText(digest, opts = {}) {
     const items = digest.attention || [];
     lines.push(items.length ? `NEEDS YOUR ATTENTION (${items.length})` : 'Nothing needs your attention.');
     for (const it of items) {
-        lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${String(it.resolution).slice(0, 160)}` : ''}`);
+        lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
         for (const line of alertFixLines(it)) lines.push(`    ${line}`);
     }
-    lines.push('', 'DAILY UPDATE');
-    for (const [label, value, sub] of dailyUpdateRows(digest)) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
-    lines.push('', 'WEEKLY UPDATE');
+    const periods = updatePeriodTitles(digest);
+    lines.push('', periods.day.toUpperCase());
+    for (const [label, value, sub] of dailyUpdateRows(digest, { email: true })) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    lines.push('', periods.week.toUpperCase());
     for (const [label, value, sub] of weeklyUpdateRows(digest)) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
-    lines.push('', 'MONTHLY UPDATE');
+    lines.push('', periods.month.toUpperCase());
     for (const [label, value, sub] of monthlyUpdateRows(digest)) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     lines.push(...playerTotalsText(digest));
     for (const [title, rows] of spinsSpendRows(digest)) {
@@ -994,6 +1330,11 @@ export function buildText(digest, opts = {}) {
         lines.push('', 'FREE BUY AND GUARANTEE FUNDING');
         for (const [label, value, sub] of funding) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
+    const tourRows = tourSourceRows(digest);
+    if (tourRows.length) {
+        lines.push('', 'TOUR SCHEDULE SOURCES');
+        for (const [label, value, sub] of tourRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
     const roster = horseRosterRows(digest);
     if (roster.length) {
         lines.push('');
@@ -1008,6 +1349,11 @@ export function buildText(digest, opts = {}) {
         if (def.title === 'Platform Health') {
             const cut = engineCutoverRow(digest);
             if (cut) lines.push(`${cut[0]}: ${cut[1]}  (${cut[2]})`);
+            const felt = feltLatencyRows(digest);
+            if (felt.length) {
+                lines.push('', 'PLAYER-FELT LATENCY (LAST ACTION TO NEXT DEAL)');
+                for (const [label, value, sub] of felt) lines.push(`${label}: ${value}  (${sub})`);
+            }
         }
         if (def.title === 'Growth') {
             for (const block of [signupsRows(digest), welcomeBackRows(digest), agentScoreboardRows(digest)]) {

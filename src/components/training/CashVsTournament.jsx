@@ -18,11 +18,11 @@ const COMPARISONS = [
     cash: 'Fixed at 100bb (or whatever you buy in for). Stack depth is consistent every hand.',
     mtt: 'Constantly changing. You might be 200bb deep one hand and 15bb the next. You must adjust continuously.',
     impact: 'Cash rewards deep-stack mastery. MTTs reward adaptability across all stack depths.' },
-  { topic: 'Player Pool', icon: '●', color: '#f59e0b',
+  { topic: 'Player Pool', icon: '●', color: '#86daff',
     cash: 'Same opponents over many sessions. Players adapt to each other. Meta-game and reads matter.',
     mtt: 'Constantly changing table draws. You play against thousands of unique players. Less meta-game.',
     impact: 'Cash rewards exploitation of known opponents. MTTs reward solid, balanced default strategies.' },
-  { topic: 'Income & Lifestyle', icon: '■', color: '#8b5cf6',
+  { topic: 'Income & Lifestyle', icon: '■', color: '#86daff',
     cash: 'Steady income stream. Easier to budget and plan. You know your hourly rate after ~50k hands.',
     mtt: 'Feast or famine. You might earn $0 for weeks, then score $50k in one night. Hard to budget.',
     impact: 'Cash is better for financial stability. MTTs are better for "swinging for the fences" and big life-changing scores.' },
@@ -34,7 +34,7 @@ export default function CashVsTournament() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         » Cash Games Vs Tournaments
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Understand The Key Differences Between Formats.</p>
@@ -51,7 +51,7 @@ export default function CashVsTournament() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: c.color, marginBottom: 12 }}>{c.icon} {c.topic}</div>
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ background: 'rgba(34,197,94,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #22c55e' }}>

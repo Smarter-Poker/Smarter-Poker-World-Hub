@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
- *  CLUB ARENA THEME BRIDGE — one table look, every surface (Dan 2026-08-30)
+ *  CLUB ARENA THEME BRIDGE - one table look, every surface (Dan 2026-08-30)
  * ═══════════════════════════════════════════════════════════════════════════════
  *
  * Dan, verbatim: "WHAT EVER TABLE YOU HAVE SELECTED ... TABLE, BACKGROUND,
@@ -192,7 +192,71 @@ const FELT_GRADIENTS = {
   amethyst_cavern: 'linear-gradient(135deg, #180c24 40%, #7d3fae 75%, #d9bcee)',
   carbon_ion: 'linear-gradient(135deg, #232326 55%, #1fb392)',
   jade_city: 'linear-gradient(135deg, #14261c 40%, #2fae6f 75%, #9fe8c0)',
+  final_table: 'linear-gradient(135deg, #1b2442 40%, #2d4c8a 75%, #0c1428)',
 };
+
+/** Clean catalog of Club Arena table skins for customizer pickers. */
+export const CLUB_ARENA_SKINS = [
+  { id: 'classic_green', label: 'Classic Green', swatch: '#0f9d63' },
+  { id: 'ocean_blue', label: 'Ocean Blue', swatch: '#1a4a7a' },
+  { id: 'crimson', label: 'Crimson', swatch: '#7a1a3a' },
+  { id: 'electric_purple', label: 'Electric Purple', swatch: '#4a1a7a' },
+  { id: 'golden_sand', label: 'Golden Sand', swatch: '#7a6a1a' },
+  { id: 'neon_city', label: 'Neon City', swatch: '#2ad4d4' },
+  { id: 'ice_cavern', label: 'Ice Cavern', swatch: '#3f6fae' },
+  { id: 'carbon_red', label: 'Carbon Red', swatch: '#b3221f' },
+  { id: 'arctic_white', label: 'Arctic White', swatch: '#3f8fd4' },
+  { id: 'mahogany_red', label: 'Mahogany Red', swatch: '#8b2620' },
+  { id: 'amethyst_cavern', label: 'Amethyst Cavern', swatch: '#7d3fae' },
+  { id: 'carbon_ion', label: 'Carbon Ion', swatch: '#1fb392' },
+  { id: 'jade_city', label: 'Jade City', swatch: '#2fae6f' },
+  { id: 'final_table', label: 'Final Table', swatch: '#2d4c8a' },
+];
+
+/** Clean catalog of key Club Arena room backdrops. */
+export const CLUB_ARENA_BACKGROUNDS = [
+  { id: 'midnight', label: 'Midnight', swatch: '#0b1424' },
+  { id: 'royal_indigo', label: 'Royal Indigo', swatch: '#1e2756' },
+  { id: 'emerald_room', label: 'Emerald Room', swatch: '#0e3b2c' },
+  { id: 'crimson_lounge', label: 'Crimson Lounge', swatch: '#4a1524' },
+  { id: 'ocean_abyss', label: 'Ocean Abyss', swatch: '#0c2d48' },
+  { id: 'golden_dusk', label: 'Golden Dusk', swatch: '#4d3a1a' },
+  { id: 'galaxy', label: 'Galaxy', swatch: '#24194a' },
+  { id: 'carbon_grid', label: 'Carbon Grid', swatch: '#1f2937' },
+  { id: 'ice_frost', label: 'Ice Frost', swatch: '#1e3a5f' },
+  { id: 'jade_neon', label: 'Jade Neon', swatch: '#0f4c43' },
+  { id: 'final_table_broadcast', label: 'Final Table Broadcast', swatch: '#1a2744' },
+];
+
+/** Clean catalog of all 12 Club Arena card backs. */
+export const CLUB_ARENA_CARD_BACKS = [
+  { id: 'classic_blue', label: 'Classic Blue', swatch: '#1565c0' },
+  { id: 'classic_red', label: 'Classic Red', swatch: '#b91c1c' },
+  { id: 'royal', label: 'Royal', swatch: '#1d4ed8' },
+  { id: 'neon', label: 'Neon', swatch: '#0891b2' },
+  { id: 'galaxy', label: 'Galaxy', swatch: '#4c1d95' },
+  { id: 'diamond', label: 'Diamond', swatch: '#0ea5e9' },
+  { id: 'dragon', label: 'Dragon', swatch: '#991b1b' },
+  { id: 'gold', label: 'Gold', swatch: '#92400e' },
+  { id: 'carbon', label: 'Carbon', swatch: '#1f2937' },
+  { id: 'holographic', label: 'Holographic', swatch: '#0284c7' },
+  { id: 'club-branded', label: 'Club Branded', swatch: '#0f766e' },
+  { id: 'diamond-foil', label: 'Diamond Foil', swatch: '#38bdf8' },
+];
+
+/** Clean catalog of all 10 Club Arena dealer button designs. */
+export const CLUB_ARENA_DEALER_BUTTONS = [
+  { id: 'classic-white', label: 'Classic White', ...DEALER_BUTTON_STYLES['classic-white'] },
+  { id: 'red-d-gear', label: 'Red Gear', ...DEALER_BUTTON_STYLES['red-d-gear'] },
+  { id: 'gray-d-gear', label: 'Steel Gear', ...DEALER_BUTTON_STYLES['gray-d-gear'] },
+  { id: 'blue-crystal', label: 'Blue Crystal', ...DEALER_BUTTON_STYLES['blue-crystal'] },
+  { id: 'gold-star', label: 'Gold Star', ...DEALER_BUTTON_STYLES['gold-star'] },
+  { id: 'sports-themed', label: 'Emerald Sport', ...DEALER_BUTTON_STYLES['sports-themed'] },
+  { id: 'jade-seal', label: 'Jade Seal', ...DEALER_BUTTON_STYLES['jade-seal'] },
+  { id: 'amethyst-chip', label: 'Amethyst Chip', ...DEALER_BUTTON_STYLES['amethyst-chip'] },
+  { id: 'carbon-ion', label: 'Carbon Ion', ...DEALER_BUTTON_STYLES['carbon-ion'] },
+  { id: 'ocean-pearl', label: 'Ocean Pearl', ...DEALER_BUTTON_STYLES['ocean-pearl'] },
+];
 
 /* Arena's ambience/backdrop, verbatim, so the page composition matches. */
 const AMBIENCE = [
@@ -258,6 +322,18 @@ export function resolveArenaCardBackUrl(cardsId) {
   return `${CARD_BACK_BASE}/${id}.webp`;
 }
 
+/**
+ * Resolve a playing card artwork URL for either Club Arena's 4-color WebP deck
+ * or the classic 2-color bundled PNG deck (spades/clubs black, hearts/diamonds red).
+ */
+export function resolveArenaCardUrl(suitName, rankName, deckStyle = '4color') {
+  if (!suitName || !rankName) return null;
+  if (deckStyle === '2color') {
+    return `/cards/${suitName}_${rankName}.png`;
+  }
+  return `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`;
+}
+
 /** The signed-in user's id, from the shared same-origin Supabase session. */
 function readAuthUserId() {
   try {
@@ -270,27 +346,84 @@ function readAuthUserId() {
   }
 }
 
+/** Canonical theme bucket matching Club Arena's useUserThemeSettings.ts. */
+function canonicalThemeBucket(gameType) {
+  const raw = String(gameType || '').trim().toLowerCase();
+  if (!raw || raw === 'all') return 'ALL';
+  if (raw === 'mtt' || raw === 'tournament') return 'MTT';
+  if (raw === 'sng' || raw === 'spin' || raw === 'spins') return 'SNG';
+  if (raw.includes('plo') || raw.includes('omaha')) return 'PLO';
+  if (raw.includes('short') || raw.includes('6+')) return '6+';
+  if (raw.includes('pineapple')) return 'PINEAPPLE';
+  if (raw === 'cash' || raw === '6max' || raw === 'heads-up' || raw === 'hu' || raw.includes('nlh') || raw === 'no_limit_holdem') return 'NLH';
+  return 'ALL';
+}
+
+function parseThemeTs(ts) {
+  const ms = Date.parse(String(ts || ''));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function pickArenaThemeRowFromList(rows, gameType = 'ALL') {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const bucket = canonicalThemeBucket(gameType);
+  const clean = rows.filter(Boolean);
+  if (clean.length === 0) return null;
+  const allRow = clean.find((r) => String(r.game_type || '').toUpperCase() === 'ALL') || null;
+  const bucketRow = bucket !== 'ALL'
+    ? (clean.find((r) => String(r.game_type || '').toUpperCase() === bucket)
+      || clean.find((r) => String(r.game_type || '').toUpperCase() !== 'ALL' && canonicalThemeBucket(r.game_type) === bucket)
+      || null)
+    : null;
+  if (bucketRow && allRow && bucketRow !== allRow) {
+    return parseThemeTs(allRow.updated_at) > parseThemeTs(bucketRow.updated_at) ? allRow : bucketRow;
+  }
+  if (bucketRow) return bucketRow;
+  if (allRow) return allRow;
+  return [...clean].sort((a, b) => parseThemeTs(b.updated_at) - parseThemeTs(a.updated_at))[0] || null;
+}
+
 /**
  * The player's saved Arena theme row. Bucket precedence mirrors Arena's
- * pickThemeRow for surfaces outside a specific game: the ALL row wins, else
- * the most recently updated row of any bucket, else null (paint defaults).
+ * pickThemeRow: exact bucket > alias bucket > ALL (with strictly newer ALL winning).
  */
-export function readArenaThemeRow() {
+export function readArenaThemeRow(gameType = 'ALL') {
   try {
     const userId = readAuthUserId();
     if (!userId) return null;
     const raw = localStorage.getItem(`ca_user_theme_rows:${userId}`);
     if (!raw) return null;
     const rows = JSON.parse(raw);
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const all = rows.find((r) => r && r.game_type === 'ALL');
-    if (all) return all;
-    return [...rows]
-      .filter(Boolean)
-      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0] || null;
+    return pickArenaThemeRowFromList(rows, gameType);
   } catch {
     return null;
   }
+}
+
+/**
+ * Read the player's cached Club Arena POKER AVATAR (profiles.arena_avatar_url).
+ * Deliberately NEVER reads data.avatar (the user's social media profile picture).
+ */
+export function readCachedArenaAvatar() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const direct = localStorage.getItem(`ca_arena_avatar_url:${userId}`);
+    if (direct && direct.trim()) return direct.trim();
+    const raw = localStorage.getItem('sp-cached-header-user');
+    if (raw) {
+      const data = JSON.parse(raw);
+      const fresh = !data?._ts || (Date.now() - data._ts) <= 24 * 60 * 60 * 1000;
+      const sameUser = !data?.userId || String(data.userId) === String(userId);
+      if (fresh && sameUser && data?.arenaAvatarUrl && typeof data.arenaAvatarUrl === 'string' && data.arenaAvatarUrl.trim()) {
+        return data.arenaAvatarUrl.trim();
+      }
+    }
+  } catch {
+    /* silent fallback */
+  }
+  return null;
 }
 
 /**
@@ -298,14 +431,15 @@ export function readArenaThemeRow() {
  * resolved fields. `fromCache` is false when the player has no saved theme
  * yet (the defaults are Arena's defaults, so the surfaces still match Arena).
  */
-export function getClubArenaTheme() {
-  const row = readArenaThemeRow();
+export function getClubArenaTheme(gameType = 'ALL') {
+  const row = readArenaThemeRow(gameType);
   return {
     fromCache: !!row,
     tableId: row?.table_id || null,
     themeId: row?.theme_id || null,
     backgroundId: row?.background_id || null,
     cardsId: row?.cards_id || null,
+    faceDeckId: row?.face_deck_id || null,
     feltUrl: resolveArenaSkinUrl(row?.table_id, row?.theme_id),
     feltLayers: resolveArenaFeltLayers(row?.table_id, row?.theme_id),
     feltGradient: resolveArenaFeltGradient(row?.table_id, row?.theme_id),
@@ -317,13 +451,87 @@ export function getClubArenaTheme() {
 }
 
 /**
+ * Hydrate the signed-in player's saved Poker Arena default table directly from
+ * Supabase `user_theme_settings` so training tables match Club Arena even on a
+ * fresh browser that hasn't visited /hub/club-arena yet.
+ */
+export async function fetchClubArenaThemeFromSupabase(gameType = 'ALL') {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const mod = await import('./supabase');
+    const client = mod?.supabase || mod?.default;
+    if (!client?.from) return null;
+    const { data, error } = await client
+      .from('user_theme_settings')
+      .select('game_type, theme_id, table_id, button_id, background_id, cards_id, face_deck_id, updated_at')
+      .eq('user_id', userId);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    try {
+      localStorage.setItem(`ca_user_theme_rows:${userId}`, JSON.stringify(data));
+    } catch { /* ignore storage quota */ }
+    const picked = pickArenaThemeRowFromList(data, gameType);
+    if (!picked) return null;
+    return {
+      fromCache: true,
+      tableId: picked.table_id || null,
+      themeId: picked.theme_id || null,
+      backgroundId: picked.background_id || null,
+      cardsId: picked.cards_id || null,
+      faceDeckId: picked.face_deck_id || null,
+      feltUrl: resolveArenaSkinUrl(picked.table_id, picked.theme_id),
+      feltLayers: resolveArenaFeltLayers(picked.table_id, picked.theme_id),
+      feltGradient: resolveArenaFeltGradient(picked.table_id, picked.theme_id),
+      backgroundLayers: resolveArenaBackgroundLayers(picked.background_id),
+      cardBackUrl: resolveArenaCardBackUrl(picked.cards_id),
+      buttonId: picked.button_id || null,
+      dealerButton: resolveArenaDealerButton(picked.button_id, picked.theme_id),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hydrate the signed-in player's Club Arena poker avatar (`profiles.arena_avatar_url`)
+ * from Supabase. NEVER reads `profiles.avatar_url` (social profile photo).
+ */
+export async function fetchClubArenaAvatarFromSupabase() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const userId = readAuthUserId();
+    if (!userId) return null;
+    const mod = await import('./supabase');
+    const client = mod?.supabase || mod?.default;
+    if (!client?.from) return null;
+    const { data, error } = await client
+      .from('profiles')
+      .select('arena_avatar_url')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data?.arena_avatar_url) return null;
+    const url = String(data.arena_avatar_url).trim();
+    if (!url) return null;
+    try {
+      localStorage.setItem(`ca_arena_avatar_url:${userId}`, url);
+    } catch { /* ignore storage quota */ }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Subscribe to theme changes made in another tab (Arena's Table Studio writes
  * the cache key on every save). Returns an unsubscribe function.
  */
-export function onClubArenaThemeChange(callback) {
+export function onClubArenaThemeChange(callback, gameType = 'ALL') {
   if (typeof window === 'undefined') return () => {};
   const handler = (e) => {
-    if (e.key && e.key.startsWith('ca_user_theme_rows:')) callback(getClubArenaTheme());
+    if (e.key && (e.key.startsWith('ca_user_theme_rows:') || e.key.startsWith('ca_arena_avatar_url:'))) {
+      callback(getClubArenaTheme(gameType));
+    }
   };
   window.addEventListener('storage', handler);
   return () => window.removeEventListener('storage', handler);

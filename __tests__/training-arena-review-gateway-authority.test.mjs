@@ -109,6 +109,7 @@ test('GodModeArena cannot import or render retired demo-backed or inferred revie
 
   assert.deepEqual([...localComponentImports].sort(), [
     './EVGraph',
+    './GameAnswerSourceNote',
     './GameUIRouter',
     './LeaderboardPanel',
     './PerformanceTrends',

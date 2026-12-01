@@ -154,7 +154,7 @@ function ScoreBar({ label, score, color, detail }) {
         <div style={{ marginBottom: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>{label}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color, fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace" }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>
                     {score}%
                 </span>
             </div>
@@ -221,7 +221,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
     }
 
     const compositeColor = analysis.compositeScore >= 70 ? '#22c55e'
-        : analysis.compositeScore >= 40 ? '#eab308' : '#ef4444';
+        : analysis.compositeScore >= 40 ? '#38bdf8' : '#ef4444';
 
     return (
         <motion.div
@@ -230,14 +230,14 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
             style={{
                 background: 'linear-gradient(145deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))',
                 border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 12, padding: 16,
+                borderRadius: 0, padding: 16,
             }}
         >
             {/* Header */}
             <div style={{
                 fontSize: 12, fontWeight: 700, color: '#64748b',
                 textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12,
-                fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 display: 'flex', alignItems: 'center', gap: 8,
             }}>
                 <span>Blocker Analysis</span>
@@ -255,7 +255,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
             }}>
                 <div style={{
                     fontSize: 32, fontWeight: 900, color: compositeColor,
-                    fontFamily: "var(--font-rajdhani), 'Rajdhani', monospace",
+                    fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                 }}>
                     {analysis.compositeScore}
                 </div>
@@ -283,7 +283,7 @@ export default function BlockerScorePanel({ board, gridData, actions, heldCards 
             <ScoreBar
                 label="Blocks Marginal Hands"
                 score={analysis.marginalBlocker}
-                color="#eab308"
+                color="#86daff"
                 detail={`${analysis.marginalCombos} marginal combos in range`}
             />
 

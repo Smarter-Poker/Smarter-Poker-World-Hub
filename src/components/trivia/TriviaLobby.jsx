@@ -1,75 +1,35 @@
 /**
- * TRIVIA LOBBY - Mode discovery and entry routing.
- * Painted card chassis come from the shared Trivia console primitives.
+ * Approved mobile-first Trivia gallery. Presentation stays separate from the
+ * canonical mode registry, entry pricing, availability and recovery contracts.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { acquireScrollLock } from '../../lib/scrollLock';
-import TriviaFrameCard from './console/TriviaFrameCard';
-import TriviaConsole from './console/TriviaConsole';
-import ResponsiveModeArt from './console/ResponsiveModeArt';
+import { authedFetch } from '../../lib/authUtils';
 import CompetitiveLobbyBriefing from './competitive/CompetitiveLobbyBriefing';
-import { TRIVIA_INTRO_ART_LOBBY } from '../../config/triviaIntroArt.mjs';
-import { TRIVIA_THUMBNAIL_PREVIEWS } from '../../config/triviaThumbnailPreviews.mjs';
-// The lobby no longer bills, so supabase / EventBus / getAuthUser are gone with
-// deductDiamonds. Entry price now comes from the engine config only.
+import TriviaBodyIcon from './TriviaBodyIcon';
+import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import styles from './TriviaLobby.module.css';
 import { getModeConfig } from '../../lib/trivia/triviaEngine';
+import { readSoloRunRecovery } from '../../lib/trivia/soloRunRecovery.mjs';
 import {
   TRIVIA_FEATURED_MODE,
-  TRIVIA_MIDDLE_MODES as MODE_CARDS,
-  TRIVIA_MODE_FILTER_COUNTS as MODE_FILTER_COUNTS,
-  TRIVIA_MODE_FILTERS as MODE_FILTERS,
+  TRIVIA_MODE_BY_ID,
   TRIVIA_QUICK_STAKES_MODE,
   getTriviaModeRoute as getModeRoute,
   resolveTriviaModeAvailability,
 } from '../../config/triviaModeRegistry.mjs';
+import {
+  TRIVIA_LOBBY_CARDS,
+  filterTriviaLobbyCards,
+} from '../../config/triviaLobbyPresentation.mjs';
 
-/**
- * Title Case for strings that reach the screen from data (the copy gates only
- * read literals). Raises the first letter of every word and never lowers the
- * rest, so acronyms and names survive ('8 PM', 'MTT', '1v1', 'GTO'), and
- * writes clock times as '2 AM'. The shared toTitleCase lowers everything
- * after the first letter ('PM' -> 'Pm', '2am' -> '2Am'), so it is not used
- * for these strings.
- */
 function printTitle(text) {
   return String(text ?? '')
     .replace(/(\d)\s?(am|pm)\b/gi, (match, digit, meridiem) => `${digit} ${meridiem.toUpperCase()}`)
     .replace(/(^|[\s_\-/(])(\p{Ll})/gu, (match, lead, letter) => lead + letter.toUpperCase());
 }
-
-const ACKNOWLEDGED_KEY = 'trivia_charge_acknowledged';
-const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
-
-// Mixed Mode is the lobby's multi-category progression card; all other cards
-// use their registry category directly. This keeps every frame family owned by
-// the shared raster primitive rather than rebuilding frame geometry here.
-function getModeFrameFamily(mode) {
-  return mode.id === 'mixed' ? 'progress' : mode.category;
-}
-
-/**
- * ENTRY PRICING — display only.
- * ═══════════════════════════════════════════════════════════════════════════
- * The lobby no longer charges anything. It used to deduct a flat 10 diamonds
- * and then write sessionStorage('trivia_paid') for the destination page to
- * trust, which was broken two ways:
- *   1. The "receipt" was a client-side string. Anyone could set it in devtools
- *      and play every paid mode free.
- *   2. The lobby charged 10 for history/rules/pro even though those modes have
- *      diamondCost: 0, so the SAME game was free by direct URL and 10 diamonds
- *      from the lobby.
- * Every destination page already performs its own server-verified charge (a
- * DiamondEngine/RPC deduction with an idempotency key). That charge is now the
- * only entitlement, so lobby entry and direct-URL entry cost exactly the same.
- *
- * The price shown comes straight from TRIVIA_MODES.diamondCost — the local
- * PAGE_ENTRY_COSTS override table that used to live here is gone, because the
- * engine config now carries the real number for every paid mode (mtt/cash/
- * icm/gto/mixed/endless/survival/time-attack). One table, so the lobby price
- * and the direct-URL price cannot drift apart again.
- */
 
 /** What the user will actually be charged when they enter this mode. */
 function getEntryCost(modeId) {
@@ -80,14 +40,166 @@ function getEntryCost(modeId) {
 /** Modes whose entry price is a stake / tournament fee rather than fixed. */
 const VARIABLE_COST_MODES = new Set(['pvp', 'tournaments']);
 
-/**
- * onDiamondsChange is still accepted (index.js passes it) but is intentionally
- * unused: this component no longer moves diamonds, so it has no delta to
- * report. The destination pages emit their own balance updates.
- */
+/** Strictly FREE (cost === 0) modes eligible for safe 1-tap ?autostart=1 from the Lobby. */
+const FREE_AUTOSTART_MODES = Object.freeze(new Set(['daily', 'history', 'rules', 'pro']));
+
+/** Solo modes scanned for active, non-expired recoverable runs. */
+const SOLO_RECOVERY_MODES = Object.freeze([
+  'daily',
+  'arcade',
+  'mtt',
+  'cash',
+  'icm',
+  'gto',
+  'mixed',
+  'endless',
+  'survival',
+  'time-attack',
+  'history',
+  'rules',
+  'pro',
+]);
+
+function findActiveSoloRecovery(accountKey, now = Date.now()) {
+  if (typeof window === 'undefined' || !accountKey) return null;
+  let best = null;
+  for (const modeId of SOLO_RECOVERY_MODES) {
+    const record = readSoloRunRecovery(window.localStorage, modeId, accountKey, now);
+    if (!record) continue;
+    // Strictly respect exact expiresAt so expired sessions are never offered.
+    if (record.expiresAt && Date.parse(record.expiresAt) <= now) continue;
+    if (!best || record.createdAt > best.createdAt) {
+      best = record;
+    }
+  }
+  return best;
+}
+
+function formatRecoveryProgress(record) {
+  if (!record) return '';
+  if (Number.isInteger(record.answeredCount) && Number.isInteger(record.totalQuestions) && record.totalQuestions > 0) {
+    const nextQ = Math.min(record.answeredCount + 1, record.totalQuestions);
+    return `Question ${nextQ} Of ${record.totalQuestions}`;
+  }
+  if (record.mode === 'survival' && Number.isInteger(record.survivalLevel)) {
+    return `Level ${record.survivalLevel} In Progress`;
+  }
+  if (record.phase === 'settling') return 'Settlement Pending';
+  return 'Active Session Ready To Resume';
+}
+
+const PVP_RATINGS_CACHE_TTL_MS = 15_000;
+const pvpRatingsFetchCache = new Map();
+
+function readDeduplicatedPvpRatings(accountKey) {
+  const cacheKey = String(accountKey || '');
+  const now = Date.now();
+  const cached = pvpRatingsFetchCache.get(cacheKey);
+  if (cached && cached.promise) return cached.promise;
+  if (cached && cached.receivedAt && (now - cached.receivedAt) < PVP_RATINGS_CACHE_TTL_MS) {
+    return Promise.resolve(cached.badge);
+  }
+  const promise = authedFetch('/api/trivia/pvp/ratings?limit=1', {
+    method: 'GET',
+    cache: 'no-store',
+  })
+    .then(async (response) => {
+      if (!response.ok) return null;
+      const payload = await response.json().catch(() => null);
+      if (payload?.success !== true) return null;
+      const viewer = payload?.viewer;
+      const badge = viewer && Number.isFinite(Number(viewer.elo))
+        ? {
+            elo: Math.round(Number(viewer.elo)),
+            tier: typeof viewer.tier === 'string' && viewer.tier ? viewer.tier : 'Bronze',
+            unrated: viewer.unrated === true,
+          }
+        : null;
+      pvpRatingsFetchCache.set(cacheKey, { badge, receivedAt: Date.now(), promise: null });
+      return badge;
+    })
+    .catch(() => {
+      pvpRatingsFetchCache.delete(cacheKey);
+      return null;
+    });
+  pvpRatingsFetchCache.set(cacheKey, { badge: null, receivedAt: 0, promise });
+  return promise;
+}
+
+function TriviaModeArt({ mode, priority }) {
+  const [shouldLoad, setShouldLoad] = useState(Boolean(priority));
+  const [fallback, setFallback] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (shouldLoad) return undefined;
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      return undefined;
+    }
+    const node = containerRef.current;
+    if (!node) {
+      setShouldLoad(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
+  return (
+    <div ref={containerRef} className={styles.art} aria-hidden="true">
+      {!failed ? (
+        shouldLoad ? (
+          <img
+            src={fallback ? mode.fallbackImage : mode.image}
+            srcSet={fallback ? undefined : `${mode.imageSmall} 576w, ${mode.image} ${mode.imageWidth}w`}
+            sizes="(max-width: 599px) calc((100vw - 42px) / 2), (max-width: 940px) calc((100vw - 62px) / 2), 439px"
+            alt=""
+            width={mode.imageWidth}
+            height={mode.imageHeight}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
+            decoding="async"
+            onError={() => {
+              if (!fallback && mode.fallbackImage) setFallback(true);
+              else setFailed(true);
+            }}
+          />
+        ) : (
+          <noscript>
+            <img
+              src={mode.image}
+              srcSet={`${mode.imageSmall} 576w, ${mode.image} ${mode.imageWidth}w`}
+              sizes="(max-width: 599px) calc((100vw - 42px) / 2), (max-width: 940px) calc((100vw - 62px) / 2), 439px"
+              alt=""
+              width={mode.imageWidth}
+              height={mode.imageHeight}
+              loading="lazy"
+              decoding="async"
+            />
+          </noscript>
+        )
+      ) : (
+        <TriviaBodyIcon name="duel" className={styles.artFallback} />
+      )}
+    </div>
+  );
+}
+
 export default function TriviaLobby({
   userDiamonds = 0,
   isVip = false,
+  arcadeTicketCount = 0,
   dailyCompleted = false,
   currentStreak = 0,
   onDiamondsChange,
@@ -97,21 +209,21 @@ export default function TriviaLobby({
   playerDataLoading = false,
   playerDataStatus = { profile: 'loading', daily: 'loading', streak: 'loading' },
   onRetryPlayerData,
+  helpSummary = null,
 }) {
   const router = useRouter();
   const [activeFilter, setActiveFilter] = useState('all');
-  const filterRailRef = useRef(null);
-  const filterButtonRefs = useRef([]);
-  const quickStakesRef = useRef(null);
-  const modalRef = useRef(null);
-  const previousFocusRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const searchInputRef = useRef(null);
   const routingRef = useRef(false);
   const prefetchedRoutesRef = useRef(new Set());
+  const [isRouting, setIsRouting] = useState(false);
+  const [routeError, setRouteError] = useState('');
+  const [pvpEloBadge, setPvpEloBadge] = useState(null);
+  const [activeSoloRecovery, setActiveSoloRecovery] = useState(null);
 
   useEffect(() => {
-    // Clear any legacy 'already paid' flags left in this session by an
-    // older build. Nothing writes them any more, and a stale one would
-    // hand out one free paid entry on the destination page.
     try {
       sessionStorage.removeItem('trivia_paid');
       sessionStorage.removeItem('trivia_mode');
@@ -120,36 +232,59 @@ export default function TriviaLobby({
     }
   }, []);
 
-  // Cost-disclosure state. NOTE: no diamonds move in this component any
-  // more — the popup only tells the player what the destination page will
-  // charge, and Accept routes them there.
-  const [showChargePopup, setShowChargePopup] = useState(false);
-  const [pendingMode, setPendingMode] = useState(null);
-  const [isRouting, setIsRouting] = useState(false);
-  const [routeError, setRouteError] = useState('');
-  const [quickStakesArtReady, setQuickStakesArtReady] = useState(false);
+  // Scan local solo run recovery pointers for the current account and expire them on time.
+  const refreshSoloRecovery = useCallback(() => {
+    if (authState !== 'authenticated' || !accountKey) {
+      setActiveSoloRecovery(null);
+      return;
+    }
+    setActiveSoloRecovery(findActiveSoloRecovery(accountKey, Date.now()));
+  }, [accountKey, authState]);
 
   useEffect(() => {
-    const section = quickStakesRef.current;
-    if (!section || quickStakesArtReady) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
-      setQuickStakesArtReady(true);
+    refreshSoloRecovery();
+    if (typeof window === 'undefined') return undefined;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshSoloRecovery();
+    };
+    window.addEventListener('storage', refreshSoloRecovery);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('storage', refreshSoloRecovery);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshSoloRecovery]);
+
+  useEffect(() => {
+    if (!activeSoloRecovery?.expiresAt) return undefined;
+    const msUntilExpiry = Date.parse(activeSoloRecovery.expiresAt) - Date.now();
+    if (msUntilExpiry <= 0) {
+      setActiveSoloRecovery(null);
       return undefined;
     }
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      setQuickStakesArtReady(true);
-      observer.disconnect();
-    }, { rootMargin: '128px 0px' });
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, [quickStakesArtReady]);
+    const timer = window.setTimeout(() => {
+      refreshSoloRecovery();
+    }, Math.min(msUntilExpiry + 50, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [activeSoloRecovery?.expiresAt, refreshSoloRecovery]);
 
-  const pendingCost = pendingMode ? getEntryCost(pendingMode) : 0;
-  const filteredModes =
-    activeFilter === 'all'
-      ? MODE_CARDS
-      : MODE_CARDS.filter((mode) => mode.category === activeFilter);
+  useEffect(() => {
+    setPvpEloBadge(null);
+    if (authState !== 'authenticated' || !accountKey) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    void readDeduplicatedPvpRatings(accountKey).then((badge) => {
+      if (active && !controller.signal.aborted && badge) {
+        setPvpEloBadge(badge);
+      }
+    });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [accountKey, authState]);
+
+  const filteredModes = filterTriviaLobbyCards(searchQuery, activeFilter);
   const availabilityFor = (modeId) => resolveTriviaModeAvailability(modeId, modeAvailability);
   const liveModeCount = filteredModes.filter((mode) => availabilityFor(mode.id).enabled).length;
   const maintenanceModeCount = filteredModes.length - liveModeCount;
@@ -163,1131 +298,521 @@ export default function TriviaLobby({
   const profileDataReady = playerDataStatus.profile === 'ready' || playerDataStatus.profile === 'signed-out';
   const dailyDataUnavailable = playerDataStatus.daily === 'error';
 
-  const revealFilter = (filterIndex, { focus = false } = {}) => {
-    // Wait for React to apply the active state before measuring. Scrolling
-    // the rail directly keeps the page's vertical position untouched.
-    requestAnimationFrame(() => {
-      const rail = filterRailRef.current;
-      const button = filterButtonRefs.current[filterIndex];
-      if (!rail || !button) return;
-
-      if (focus) button.focus();
-
-      const maxLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
-      if (maxLeft === 0) return;
-
-      const targetLeft = button.offsetLeft - (rail.clientWidth - button.offsetWidth) / 2;
-      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      rail.scrollTo({
-        left: Math.min(maxLeft, Math.max(0, targetLeft)),
-        behavior: reduceMotion ? 'auto' : 'smooth',
-      });
-    });
-  };
-
-  const selectFilter = (filterId, filterIndex, options) => {
-    setActiveFilter(filterId);
-    revealFilter(filterIndex, options);
-  };
-
+  // Honor both ?tab= and ?filter= deep-link query params.
   useEffect(() => {
     if (!router.isReady) return;
-    const requested = typeof router.query.filter === 'string' ? router.query.filter : '';
-    const filterIndex = MODE_FILTERS.findIndex((filter) => filter.id === requested);
-    if (filterIndex >= 0) selectFilter(requested, filterIndex);
-    // The query string is the external navigation contract. selectFilter is
-    // deliberately omitted because it is recreated during render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router.isReady, router.query.filter]);
+    const rawRequested = typeof router.query.tab === 'string'
+      ? router.query.tab
+      : (typeof router.query.filter === 'string' ? router.query.filter : '');
+    setActiveFilter(rawRequested.trim().toLowerCase() || 'all');
+  }, [router.isReady, router.query.tab, router.query.filter]);
 
-  useEffect(() => {
-    if (!showChargePopup) return undefined;
-    previousFocusRef.current = document.activeElement;
-    const releaseScrollLock = acquireScrollLock('trivia-entry-disclosure');
-    const focusTimer = window.setTimeout(
-      () => modalRef.current?.querySelector('[data-entry-action="close"]')?.focus(),
-      0
-    );
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setShowChargePopup(false);
-        setPendingMode(null);
-        return;
-      }
-      if (event.key !== 'Tab' || !modalRef.current) return;
-      const focusable = Array.from(
-        modalRef.current.querySelectorAll(
-          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-        )
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener('keydown', handleKeyDown);
-      releaseScrollLock();
-      if (!routingRef.current && previousFocusRef.current instanceof HTMLElement) {
-        previousFocusRef.current.focus();
-      }
-    };
-  }, [showChargePopup]);
-
-  const handleFilterKeyDown = (event, currentIndex) => {
-    let nextIndex;
-
-    switch (event.key) {
-      case 'ArrowRight':
-        nextIndex = (currentIndex + 1) % MODE_FILTERS.length;
-        break;
-      case 'ArrowLeft':
-        nextIndex = (currentIndex - 1 + MODE_FILTERS.length) % MODE_FILTERS.length;
-        break;
-      case 'Home':
-        nextIndex = 0;
-        break;
-      case 'End':
-        nextIndex = MODE_FILTERS.length - 1;
-        break;
-      default:
-        return;
-    }
-
-    event.preventDefault();
-    selectFilter(MODE_FILTERS[nextIndex].id, nextIndex, { focus: true });
-  };
+  const prefetchRoute = useCallback((route) => {
+    if (!route || prefetchedRoutesRef.current.has(route)) return;
+    prefetchedRoutesRef.current.add(route);
+    router.prefetch(route).catch(() => prefetchedRoutesRef.current.delete(route));
+  }, [router]);
 
   const prefetchMode = (modeId) => {
     if (!availabilityFor(modeId).enabled) return;
-    const route = getModeRoute(modeId);
-    if (prefetchedRoutesRef.current.has(route)) return;
-    prefetchedRoutesRef.current.add(route);
-    router.prefetch(route).catch(() => prefetchedRoutesRef.current.delete(route));
+    prefetchRoute(getModeRoute(modeId));
   };
 
-  // Route to the correct page for a mode, and recover if Next cancels or
-  // rejects the transition. The old fire-and-forget push stranded the full
-  // screen spinner forever after a route error.
-  const routeToMode = async (modeId) => {
+  // Polite post-load idle prefetch for the 5 Trivia subpages (delayed well past cold perf budgets).
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const subpages = [
+      '/hub/trivia/study',
+      '/hub/trivia/leaderboard',
+      '/hub/trivia/stats',
+      '/hub/trivia/achievements',
+      '/hub/trivia/settings',
+    ];
+    let idleId = null;
+    const timer = window.setTimeout(() => {
+      const run = () => subpages.forEach((route) => prefetchRoute(route));
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(run, { timeout: 2500 });
+      } else {
+        run();
+      }
+    }, 3500);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, [prefetchRoute]);
+
+  const routeToMode = async (modeId, { autostart = false } = {}) => {
     if (routingRef.current) return;
     routingRef.current = true;
     setRouteError('');
     setIsRouting(true);
     try {
-      const didNavigate = await router.push(getModeRoute(modeId));
+      // ZERO SILENT SPENDING: ?autostart=1 is strictly restricted to FREE (cost === 0) modes
+      // with no active solo recovery session blocking it.
+      const allowAutostart = Boolean(
+        autostart
+        && FREE_AUTOSTART_MODES.has(modeId)
+        && getEntryCost(modeId) === 0
+        && activeSoloRecovery?.mode !== modeId
+      );
+      const didNavigate = allowAutostart
+        ? await router.push(`${getModeRoute(modeId)}?autostart=1`)
+        : await router.push(getModeRoute(modeId));
       if (didNavigate === false) throw new Error('Navigation was cancelled');
     } catch (error) {
       console.warn('[TriviaLobby] Could not open mode:', error?.message || error);
       routingRef.current = false;
       setIsRouting(false);
-      setRouteError('That game could not be opened. Please try again.');
+      setRouteError('That Game Could Not Be Opened. Please Try Again.');
     }
   };
 
-  const handleChargeAccept = () => {
-    const modeId = pendingMode;
-    if (!modeId) return;
-    // Remember the disclosure so it is shown once, not once per mode.
-    try {
-      localStorage.setItem(ACKNOWLEDGED_KEY, 'true');
-    } catch (e) {
-      console.warn('[App] Handled exception:', e?.message || e);
-    }
-    setShowChargePopup(false);
-    setPendingMode(null);
-    void routeToMode(modeId);
-  };
-
-  // Synchronous re-entry guard: two fast taps on a card used to run two
-  // start flows (and, when this component still billed, two charges).
+  // Synchronous re-entry guard. Navigates directly to mode pregame (zero lobby double-modal).
   const _startModeInFlightRef = useRef(false);
   const startMode = (modeId) => {
     if (_startModeInFlightRef.current) return;
     _startModeInFlightRef.current = true;
     try {
-      _startModeInner(modeId);
+      if (playerDataLoading) {
+        setRouteError('Player Access Is Still Loading.');
+        return;
+      }
+      const availability = availabilityFor(modeId);
+      if (!availability.enabled) {
+        setRouteError(availability.message);
+        return;
+      }
+      if (modeId === 'daily' && dailyCompleted) return;
+      const shouldAutostart = FREE_AUTOSTART_MODES.has(modeId)
+        && getEntryCost(modeId) === 0
+        && activeSoloRecovery?.mode !== modeId;
+      void routeToMode(modeId, { autostart: shouldAutostart });
     } finally {
-      // Released on the next tick — the guard only exists to swallow the
-      // duplicate click in the same burst.
       setTimeout(() => {
         _startModeInFlightRef.current = false;
       }, 400);
     }
   };
 
-  const _startModeInner = (modeId) => {
-    if (playerDataLoading) {
-      setRouteError('Player access is still loading.');
-      return;
-    }
-    const availability = availabilityFor(modeId);
-    if (!availability.enabled) {
-      setRouteError(availability.message);
-      return;
-    }
-
-    // Block daily if already completed
-    if (modeId === 'daily' && dailyCompleted) return;
-
+  const formatEntryCost = (modeId, unavailable) => {
+    if (playerDataLoading) return 'Checking Access';
+    if (unavailable) return 'Unavailable';
     const cost = getEntryCost(modeId);
-
-    // VIPs and free modes go straight through.
-    if (isVip || cost === 0 || VARIABLE_COST_MODES.has(modeId)) {
-      void routeToMode(modeId);
-      return;
-    }
-
-    let acknowledged = false;
-    try {
-      acknowledged = localStorage.getItem(ACKNOWLEDGED_KEY) === 'true';
-    } catch (e) {
-      console.warn('[App] Handled exception:', e?.message || e);
-    }
-
-    if (!acknowledged) {
-      setPendingMode(modeId);
-      setShowChargePopup(true);
-      return;
-    }
-
-    void routeToMode(modeId);
+    const variableCost = VARIABLE_COST_MODES.has(modeId);
+    // Check Free (cost === 0) FIRST so VIP users never see false "VIP Free" on free modes.
+    if (!variableCost && cost === 0) return 'Free';
+    if (!profileDataReady) return 'Verified At Entry';
+    if (variableCost) return 'Variable';
+    if (arcadeTicketCount > 0 && modeId === 'arcade') return '1 Free Entry Ticket';
+    if (isVip) return 'VIP Free';
+    return `${cost} ${cost === 1 ? 'Diamond' : 'Diamonds'}`;
   };
 
-  const pendingModeDefinition = pendingMode
-    ? MODE_CARDS.find((mode) => mode.id === pendingMode) || null
-    : null;
-  const pendingShortfall = profileDataReady && pendingCost > 0 && Number(userDiamonds) < pendingCost;
-  const closeChargePopup = () => {
-    setShowChargePopup(false);
-    setPendingMode(null);
+  const quickStakesCostText = formatEntryCost(TRIVIA_QUICK_STAKES_MODE.id, !quickStakesAvailability.enabled);
+  const recoveryModeDef = activeSoloRecovery ? TRIVIA_MODE_BY_ID[activeSoloRecovery.mode] : null;
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setActiveFilter('all');
+    searchInputRef.current?.focus();
   };
+  const hasSearch = searchQuery.trim().length > 0 || activeFilter !== 'all';
 
   return (
-    <div className="trivia-lobby">
-      {/* Approved Daily Trivia artwork remains the full visual authority:
-          native ratio, no crop, nothing printed or framed over it. */}
-      <div className="daily-trivia-banner" data-completed={dailyCompleted ? 'true' : 'false'}>
-        <img
-          src={TRIVIA_FEATURED_MODE.image}
-          alt={TRIVIA_FEATURED_MODE.imageAlt}
-          className="daily-trivia-banner__image"
-          width={TRIVIA_FEATURED_MODE.imageWidth}
-          height={TRIVIA_FEATURED_MODE.imageHeight}
-          fetchpriority="high"
-          decoding="async"
-        />
-        {/* One full-card target keeps pointer and keyboard behavior identical. */}
+    <div className={`trivia-lobby smarterdesign ${styles.lobby}`}>
+      <header className={`lobby-masthead ${styles.hero}`}>
+        <div className={styles.heroCopy}>
+          <h1 className={`lobby-masthead__title ${styles.title}`}>Poker Trivia</h1>
+          <p className={styles.heroCount}>{TRIVIA_LOBBY_CARDS.length} Games</p>
+        </div>
         <button
           type="button"
-          className="daily-trivia-banner__button"
-          onClick={() => {
-            if (!dailyCompleted && dailyAvailability.enabled) startMode(TRIVIA_FEATURED_MODE.id);
-          }}
-          disabled={playerDataLoading || dailyDataUnavailable || dailyCompleted || !dailyAvailability.enabled}
-          aria-label={
-            playerDataLoading
-              ? 'Checking Daily Trivia Status'
-              : dailyDataUnavailable
-                ? 'Daily Trivia Status Unavailable'
+          className={styles.helpButton}
+          aria-label="Poker Trivia Help"
+          aria-haspopup="dialog"
+          aria-expanded={helpOpen}
+          onClick={() => setHelpOpen(true)}
+        >
+          <TriviaBodyIcon name="help" className={styles.helpIcon} />
+        </button>
+      </header>
+
+      <button
+        type="button"
+        className={`lobby-daily-cta ${styles.button} ${styles.primaryButton} ${styles.dailyButton}`}
+        onClick={() => {
+          if (!dailyCompleted && dailyAvailability.enabled) startMode(TRIVIA_FEATURED_MODE.id);
+        }}
+        onPointerDown={() => dailyAvailability.enabled && !dailyCompleted && prefetchMode(TRIVIA_FEATURED_MODE.id)}
+        onFocus={() => dailyAvailability.enabled && !dailyCompleted && prefetchMode(TRIVIA_FEATURED_MODE.id)}
+        disabled={playerDataLoading || dailyDataUnavailable || dailyCompleted || !dailyAvailability.enabled || isRouting}
+        aria-label={
+          playerDataLoading
+            ? 'Checking Daily Trivia Status'
+            : dailyDataUnavailable
+              ? 'Daily Trivia Status Unavailable'
               : dailyCompleted
-              ? 'Daily Trivia Completed'
-              : dailyAvailability.enabled
-                ? 'Start Daily Trivia - Free, Once Per Day'
-                : dailyAvailability.message
-          }
-        />
-      </div>
-      {playerDataLoading ? (
-        <p className="daily-trivia-status tc-ink--blue" role="status">Checking Player Status</p>
-      ) : dailyDataUnavailable ? (
-        <p className="daily-trivia-status tc-ink--red" role="alert">Daily Status Unavailable / Entry Locked</p>
-      ) : dailyCompleted ? (
-        <p className="daily-trivia-status tc-ink--green">
-          Completed Today
-          {currentStreak > 0 ? ` / ${currentStreak} Day Streak` : ''}
-        </p>
-      ) : !dailyAvailability.enabled ? (
-        <p className="daily-trivia-status tc-ink--gold">{dailyAvailability.message}</p>
-      ) : currentStreak > 0 ? (
-        <p className="daily-trivia-status tc-ink--gold" title={`${currentStreak} Day Streak`}>
-          Day {currentStreak} Streak / Keep It Alive
-        </p>
+                ? 'Daily Trivia Completed'
+                : dailyAvailability.enabled
+                  ? 'Play Daily Trivia - Free, 10 Questions Fresh Every Day'
+                  : dailyAvailability.message
+        }
+      >
+        <TriviaBodyIcon name="play" className={styles.dailyPlayIcon} />
+        <span>
+          {playerDataLoading
+            ? 'Checking Daily...'
+            : dailyDataUnavailable
+              ? 'Daily Status Unavailable'
+              : dailyCompleted
+                ? 'Daily Trivia Completed'
+                : !dailyAvailability.enabled
+                  ? 'Daily Maintenance'
+                  : 'Play Daily Trivia'}
+        </span>
+      </button>
+
+      <dl className={`lobby-metrics ${styles.metrics}`} aria-label="Player Trivia Summary">
+        <div className={styles.metric}>
+          <dt className={styles.srOnly}>Diamonds</dt>
+          <dd className={styles.metricValue}>
+            <TriviaBodyIcon name="diamonds" className={styles.metricIcon} />
+            <div className={styles.metricCopy}>
+              <strong>
+                {playerDataLoading
+                  ? 'Checking'
+                  : authState === 'signed-out'
+                    ? 'Sign In'
+                    : profileDataReady
+                      ? Number(userDiamonds || 0).toLocaleString('en-US')
+                      : 'Server Verified'}
+              </strong>
+              <span aria-hidden="true">Diamonds</span>
+            </div>
+          </dd>
+        </div>
+        <div className={styles.metric} title={currentStreak > 0 && !dailyCompleted ? 'Play Daily Trivia To Keep Your Streak Alive' : undefined}>
+          <dt className={styles.srOnly}>Day Streak</dt>
+          <dd className={styles.metricValue}>
+            <TriviaBodyIcon name="streak" className={styles.metricIcon} />
+            <div className={styles.metricCopy}>
+              <strong>
+                {playerDataLoading
+                  ? 'Checking'
+                  : playerDataStatus.streak === 'error'
+                    ? 'Unavailable'
+                    : Number(currentStreak || 0).toLocaleString('en-US')}
+              </strong>
+              <span aria-hidden="true">Day Streak</span>
+              {!playerDataLoading && currentStreak > 0 && !dailyCompleted ? (
+                <span className={styles.streakCue} aria-hidden="true" />
+              ) : null}
+            </div>
+          </dd>
+        </div>
+      </dl>
+
+      {activeSoloRecovery && recoveryModeDef ? (
+        <section
+          className={`lobby-continue-card ${styles.notice} ${styles.continueCard}`}
+          aria-labelledby="lobby-continue-title"
+          data-solo-recovery-mode={activeSoloRecovery.mode}
+        >
+          <div>
+            <span className={styles.eyebrow}>Active Solo Session</span>
+            <h2 id="lobby-continue-title" className={styles.continueTitle}>{recoveryModeDef.name}</h2>
+            <p>{formatRecoveryProgress(activeSoloRecovery)}</p>
+          </div>
+          <button
+            type="button"
+            className={`lobby-continue-card__action ${styles.button} ${styles.primaryButton}`}
+            disabled={isRouting}
+            onClick={() => void routeToMode(activeSoloRecovery.mode)}
+          >
+            <TriviaBodyIcon name="play" className={styles.playIcon} />
+            Continue Game
+          </button>
+        </section>
       ) : null}
 
       {playerDataPartial ? (
-        <div className="player-data-notice" role="status" aria-live="polite">
+        <div className={`player-data-notice ${styles.notice}`} role="status" aria-live="polite">
           <p>
             {allPlayerReadsFailed
               ? 'Player Details Are Unavailable. Game Charges Stay Server Verified.'
               : 'Some Player Details Are Unavailable. Successful Reads Were Kept And Game Charges Stay Server Verified.'}
           </p>
           {typeof onRetryPlayerData === 'function' ? (
-            <button type="button" className="tc-word player-data-notice__retry" onClick={onRetryPlayerData}>
+            <button type="button" className={styles.button} onClick={onRetryPlayerData}>
               Refresh Player Status
             </button>
           ) : null}
         </div>
       ) : null}
 
-      {/* Keyed by account identity only. Every identity change (signed out to
-          an account, one account to another, an account to signed out) still
-          remounts, so no frame shows the previous account's state. The
-          session check finishing without an account (loading to signed-out)
-          is not an identity change: remounting there threw away the server-
-          rendered tournament art and re-downloaded it, which made it the
-          lobby's Largest Contentful Paint at 3.1-3.6s (2026-10-16). The
-          briefing's own effect still resets its resources on every
-          authState change. */}
-      <CompetitiveLobbyBriefing
-        key={`competitive-lobby:${accountKey || 'no-account'}`}
-        authState={authState}
-        accountKey={accountKey}
-        modeAvailability={modeAvailability}
-      />
+      <div className={styles.discoveryRow}>
+        <Link
+          href="/hub/trivia/study"
+          className={`${styles.button} ${styles.studyButton}`}
+          onPointerDown={() => prefetchRoute('/hub/trivia/study')}
+          onFocus={() => prefetchRoute('/hub/trivia/study')}
+        >
+          <TriviaBodyIcon name="study" className={styles.discoveryIcon} />
+          <span>Study My Misses</span>
+        </Link>
+        <label className={styles.searchField}>
+          <TriviaBodyIcon name="search" className={styles.discoveryIcon} />
+          <span className={styles.srOnly}>Search Trivia Games</span>
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={`Search ${TRIVIA_LOBBY_CARDS.length} Games`}
+            aria-controls="trivia-game-grid"
+            autoComplete="off"
+          />
+        </label>
+      </div>
 
-      {/* Mode Cards Section */}
-      <section className="modes-section" aria-labelledby="trivia-modes-title">
-        {/* The lobby's own destination art (intro-v1): the Game Select room,
-            a text-free picture that dissolves into the black canvas. The
-            Daily header above and the Quick Stakes footer keep their art. */}
-        <ResponsiveModeArt
-          art={TRIVIA_INTRO_ART_LOBBY}
-          className="modes-intro-art"
-          sizes="(min-width: 1000px) 968px, 100vw"
-        />
-        <div className="modes-toolbar">
-          <div className="modes-toolbar__heading">
-            <span className="modes-toolbar__eyebrow tc-label">Game Select</span>
-            <h2 id="trivia-modes-title" className="modes-toolbar__title">Choose Your Game</h2>
+      <nav className={`lobby-utility-bar ${styles.utilityBar}`} aria-label="Trivia Quick Access">
+        <Link
+          href="/hub/trivia/leaderboard"
+          className={styles.utilityLink}
+          onPointerDown={() => prefetchRoute('/hub/trivia/leaderboard')}
+          onFocus={() => prefetchRoute('/hub/trivia/leaderboard')}
+        >
+          <TriviaBodyIcon name="leaderboards" className={styles.utilityIcon} />
+          <span>Leaderboards</span>
+        </Link>
+        <Link
+          href="/hub/trivia/stats"
+          className={styles.utilityLink}
+          onPointerDown={() => prefetchRoute('/hub/trivia/stats')}
+          onFocus={() => prefetchRoute('/hub/trivia/stats')}
+        >
+          <TriviaBodyIcon name="stats" className={styles.utilityIcon} />
+          <span>Stats</span>
+        </Link>
+        <Link
+          href="/hub/trivia/achievements"
+          className={styles.utilityLink}
+          onPointerDown={() => prefetchRoute('/hub/trivia/achievements')}
+          onFocus={() => prefetchRoute('/hub/trivia/achievements')}
+        >
+          <TriviaBodyIcon name="achievements" className={styles.utilityIcon} />
+          <span>Achievements</span>
+        </Link>
+        <Link
+          href="/hub/trivia/settings"
+          className={styles.utilityLink}
+          onPointerDown={() => prefetchRoute('/hub/trivia/settings')}
+          onFocus={() => prefetchRoute('/hub/trivia/settings')}
+        >
+          <TriviaBodyIcon name="settings" className={styles.utilityIcon} />
+          <span>Settings</span>
+        </Link>
+      </nav>
+
+      <section className={`modes-section ${styles.modesSection}`} aria-labelledby="trivia-modes-title">
+        <div className={styles.sectionBar}>
+          <div className={styles.sectionHeading}>
+            <TriviaBodyIcon name="duel" className={styles.sectionIcon} />
+            <h2 id="trivia-modes-title">Choose Your Game</h2>
           </div>
-          <span
-            className="modes-toolbar__count"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <span className="tc-ink--green">{liveModeCount} Live</span>
-            {maintenanceModeCount > 0 ? (
-              <span className="tc-ink--gold">{maintenanceModeCount} Maintenance</span>
-            ) : null}
+          <span className={styles.gameCount} role="status" aria-live="polite" aria-atomic="true">
+            {filteredModes.length} {filteredModes.length === 1 ? 'Game' : 'Games'}
+            <span className={styles.srOnly}>. {liveModeCount} Live. {maintenanceModeCount} In Maintenance.</span>
           </span>
         </div>
+        {hasSearch ? (
+          <div className={styles.searchSummary}>
+            <p>{searchQuery.trim() ? `Results For “${searchQuery.trim()}”` : `${printTitle(activeFilter)} Games`}</p>
+            <button type="button" className={styles.button} onClick={clearSearch}>Show All Games</button>
+          </div>
+        ) : null}
 
-        <div
-          ref={filterRailRef}
-          className="mode-filters"
-          role="toolbar"
-          aria-label="Filter Trivia Modes"
-        >
-          {MODE_FILTERS.map((filter, filterIndex) => (
-            <button
-              key={filter.id}
-              ref={(node) => {
-                filterButtonRefs.current[filterIndex] = node;
-              }}
-              type="button"
-              className={`tc-word mode-filter${activeFilter === filter.id ? ' mode-filter--active' : ''}`}
-              onClick={() => selectFilter(filter.id, filterIndex)}
-              onKeyDown={(event) => handleFilterKeyDown(event, filterIndex)}
-              tabIndex={activeFilter === filter.id ? 0 : -1}
-              aria-pressed={activeFilter === filter.id}
-              aria-controls="trivia-mode-grid"
-              aria-label={`${printTitle(filter.label)}, ${MODE_FILTER_COUNTS[filter.id]} Modes`}
-            >
-              <span>{printTitle(filter.label)}</span>
-              <span className="mode-filter__count" aria-hidden>
-                {MODE_FILTER_COUNTS[filter.id]}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="modes-grid" id="trivia-mode-grid">
-          {filteredModes.map((mode) => {
+        <div id="trivia-game-grid" className={`modes-grid ${styles.gameGrid}`}>
+          {filteredModes.map((mode, index) => {
             const availability = availabilityFor(mode.id);
             const unavailable = !availability.enabled;
-            const cost = getEntryCost(mode.id);
-            const variableCost = VARIABLE_COST_MODES.has(mode.id);
-            const modeName = mode.name;
+            const modeName = printTitle(mode.displayName);
             const modeDescription = printTitle(mode.description);
-            const costText = playerDataLoading
-              ? 'Checking Access'
-              : unavailable
-              ? 'Unavailable'
-              : !profileDataReady
-                ? 'Verified At Entry'
-              : isVip
-                ? 'VIP Free'
-                : variableCost
-                  ? 'Variable'
-                  : cost > 0
-                    ? `${cost} Diamonds`
-                    : 'Free';
-            const rewardText =
-              typeof mode.diamondReward === 'number'
-                ? `+${mode.diamondReward}${mode.perfectBonus ? ` / +${mode.perfectBonus} Perfect` : ''}`
-                : mode.diamondReward
-                  ? printTitle(String(mode.diamondReward))
-                  : '-';
-
+            const costText = formatEntryCost(mode.id, unavailable);
+            const rewardText = typeof mode.diamondReward === 'number'
+              ? `+${mode.diamondReward}${mode.perfectBonus ? ` / +${mode.perfectBonus} Perfect` : ''}`
+              : printTitle(mode.diamondReward);
+            const canOpenCard = !isRouting && !playerDataLoading && !unavailable;
+            const isRecoverableCard = Boolean(activeSoloRecovery?.mode === mode.id);
+            let cardBadgeText = '';
+            let cardBadgeHighlight = false;
+            if (!unavailable) {
+              if (isRecoverableCard) {
+                cardBadgeText = 'Resume';
+                cardBadgeHighlight = true;
+              } else if (mode.id === 'tournaments') {
+                cardBadgeText = '8 PM CT';
+                cardBadgeHighlight = true;
+              } else if (mode.id === 'pvp' && pvpEloBadge) {
+                cardBadgeText = `${printTitle(pvpEloBadge.tier)} ${pvpEloBadge.elo.toLocaleString('en-US')}`;
+              } else if (costText === 'Free' || costText === 'VIP Free' || costText === '1 Free Entry Ticket') {
+                cardBadgeText = costText === '1 Free Entry Ticket' ? 'Free Ticket' : costText;
+                cardBadgeHighlight = true;
+              } else if (costText !== 'Checking Access' && costText !== 'Verified At Entry' && costText !== 'Variable') {
+                cardBadgeText = costText;
+              }
+            }
             return (
-              <TriviaFrameCard
+              <article
                 key={mode.id}
-                className={`mode-image-card${unavailable ? ' mode-image-card--maintenance' : ''}`}
-                family={getModeFrameFamily(mode)}
-                image={mode.image}
-                imagePreview={TRIVIA_THUMBNAIL_PREVIEWS[mode.id]}
-                imageAlt=""
-                frameLabel={mode.name}
+                className={`mode-card ${styles.gameCard}${canOpenCard ? ` ${styles.gameCardInteractive}` : ''}`}
+                data-mode-id={mode.id}
                 data-mode-availability={availability.state}
-                onClick={() => startMode(mode.id)}
-                onPointerDown={() => availability.enabled && prefetchMode(mode.id)}
-                onFocus={() => availability.enabled && prefetchMode(mode.id)}
-                disabled={isRouting || unavailable}
-                aria-disabled={playerDataLoading || unavailable}
-                title={unavailable ? availability.message : undefined}
-                aria-label={
-                  unavailable
-                    ? `${modeName}. ${availability.message}`
-                    : `${modeName}. ${modeDescription}. Entry ${costText}. Reward ${rewardText}${typeof mode.diamondReward === 'number' ? ' Diamonds' : ''}.`
-                }
+                aria-labelledby={`trivia-card-${mode.id}`}
+                onClick={() => {
+                  if (canOpenCard) startMode(mode.id);
+                }}
+                onPointerDown={() => {
+                  if (availability.enabled) prefetchMode(mode.id);
+                }}
               >
-                <span className="mode-image-card__body">
-                  <span className="mode-image-card__kicker">
-                    <span>{mode.code}</span>
-                    <span aria-hidden> / </span>
-                    <span>{printTitle(mode.category)}</span>
-                    <span aria-hidden> / </span>
-                    <span className={unavailable ? 'tc-ink--gold' : 'tc-ink--green'}>
-                      {printTitle(availability.label)}
-                    </span>
+                <TriviaModeArt mode={mode} priority={index < 2} />
+                {unavailable ? (
+                  <span className={styles.maintenanceBadge}>Maintenance</span>
+                ) : cardBadgeText ? (
+                  <span className={`${styles.cardBadge}${cardBadgeHighlight ? ` ${styles.cardBadgeCobalt}` : ''}`} aria-hidden="true">
+                    {cardBadgeText}
                   </span>
-                  <span className="mode-image-card__description">
-                    {unavailable ? availability.message : modeDescription}
-                  </span>
-
-                  <span className="mode-image-card__telemetry" aria-hidden>
-                    <span className="mode-image-card__row">
-                      <span className="mode-image-card__label">Entry</span>
-                      <span className="mode-image-card__value">{costText}</span>
-                    </span>
-                    <span className="mode-image-card__row">
-                      <span className="mode-image-card__label">Reward</span>
-                      <span className="mode-image-card__value">{rewardText}</span>
-                    </span>
-                  </span>
-
-                  <span
-                    className={`mode-image-card__launch ${unavailable ? 'tc-ink--gold' : 'tc-ink--white'}`}
-                    aria-hidden
+                ) : null}
+                <div className={styles.cardContent}>
+                  <h3 id={`trivia-card-${mode.id}`} className={styles.cardTitle}>{modeName}</h3>
+                  <p className={styles.cardCaption}>{mode.caption}</p>
+                  <button
+                    type="button"
+                    className={`mode-card__action ${styles.button} ${styles.cardButton}${unavailable ? '' : ` ${styles.primaryButton}`}`}
+                    data-mode-availability={availability.state}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      startMode(mode.id);
+                    }}
+                    onPointerDown={() => availability.enabled && prefetchMode(mode.id)}
+                    onFocus={() => availability.enabled && prefetchMode(mode.id)}
+                    disabled={isRouting || playerDataLoading || unavailable}
+                    aria-disabled={playerDataLoading || unavailable}
+                    title={unavailable ? availability.message : `Entry: ${costText}`}
+                    aria-label={
+                      unavailable
+                        ? `${modeName}. ${availability.message}`
+                        : `Play ${modeName}. ${modeDescription}. Entry ${costText}. Reward ${rewardText}${typeof mode.diamondReward === 'number' ? ' Diamonds' : ''}.`
+                    }
                   >
-                    {unavailable ? 'Maintenance' : 'Launch Mode'}
-                  </span>
-                </span>
-              </TriviaFrameCard>
+                    {!unavailable ? <TriviaBodyIcon name="play" className={styles.playIcon} /> : null}
+                    <span>{unavailable ? 'Maintenance' : 'Play'}</span>
+                  </button>
+                </div>
+              </article>
             );
           })}
         </div>
+        {filteredModes.length === 0 ? (
+          <div className={styles.emptyState}>
+            <h3>No Games Found</h3>
+            <p>Try A Game Name, Poker Topic, Or Category.</p>
+          </div>
+        ) : null}
       </section>
 
-      {/* Quick Stakes Section - approved landscape art at native ratio,
-          nothing printed over it; the entry line prints beneath. */}
-      <div ref={quickStakesRef} className="quick-stakes-section">
-        <button
-          type="button"
-          className="quick-stakes-banner"
-          onClick={() => startMode(TRIVIA_QUICK_STAKES_MODE.id)}
-          onPointerDown={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
-          onFocus={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
-          disabled={isRouting || playerDataLoading || !quickStakesAvailability.enabled}
-          aria-label={
-            playerDataLoading
-              ? 'Checking Quick Stakes Access'
-              : quickStakesAvailability.enabled
-              ? `${TRIVIA_QUICK_STAKES_MODE.name} - ${TRIVIA_QUICK_STAKES_MODE.description}. ${!profileDataReady ? 'Entry Verified On Game Page' : isVip ? 'Free For VIP' : `Entry ${getEntryCost(TRIVIA_QUICK_STAKES_MODE.id)} Diamonds`}.`
-              : quickStakesAvailability.message
-          }
-        >
-          <img
-            src={quickStakesArtReady ? TRIVIA_QUICK_STAKES_MODE.image : TRANSPARENT_PIXEL}
-            alt=""
-            aria-hidden
-            className="quick-stakes-banner__img"
-            width={TRIVIA_QUICK_STAKES_MODE.imageWidth}
-            height={TRIVIA_QUICK_STAKES_MODE.imageHeight}
-            loading="lazy"
-            decoding="async"
+      <TriviaConsoleDialog
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        eyebrow="Poker Trivia"
+        title="How To Play"
+        subtitle="Choose Your Challenge And Build Your Poker Knowledge"
+        primaryAction={{ label: 'Close Help', onClick: () => setHelpOpen(false) }}
+      >
+        <div className={styles.helpContent}>
+          <section>
+            <h2>Daily Trivia</h2>
+            <p>Play 10 Free Questions Each Day. Review Missed Answers In Study My Misses And Track Your Progress In Stats.</p>
+            <dl className={styles.helpFacts}>
+              <div>
+                <dt>Daily Status</dt>
+                <dd>{playerDataLoading ? 'Checking' : dailyDataUnavailable ? 'Unavailable' : dailyCompleted ? 'Completed' : dailyAvailability.enabled ? 'Ready (10 Questions)' : 'Maintenance'}</dd>
+              </div>
+              <div>
+                <dt>Player Access</dt>
+                <dd>{playerDataLoading ? 'Checking' : !profileDataReady ? 'Verified At Entry' : isVip ? 'VIP Member' : arcadeTicketCount > 0 ? `${arcadeTicketCount} Free ${arcadeTicketCount === 1 ? 'Ticket' : 'Tickets'}` : 'Standard'}</dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <h2>Game Entry And Rewards</h2>
+            <p>Entry Details Are Verified Before A Paid Game Starts. Maintenance Games Will Return When Available.</p>
+            <dl className={styles.helpFacts}>
+              {TRIVIA_LOBBY_CARDS.map((mode) => (
+                <div key={mode.id}>
+                  <dt>{mode.displayName}</dt>
+                  <dd>{formatEntryCost(mode.id, !availabilityFor(mode.id).enabled)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          {pvpEloBadge ? (
+            availabilityFor('pvp').enabled ? (
+              <Link href="/hub/trivia/pvp" className={`lobby-elo-pill ${styles.eloPill}`}>
+                PvP Elo {pvpEloBadge.elo.toLocaleString('en-US')} / {printTitle(pvpEloBadge.tier)}
+              </Link>
+            ) : (
+              <p className={`lobby-elo-pill ${styles.eloPill}`}>
+                PvP Elo {pvpEloBadge.elo.toLocaleString('en-US')} / {printTitle(pvpEloBadge.tier)}
+              </p>
+            )
+          ) : null}
+          <section className={`quick-stakes-card ${styles.quickStakes}`} aria-labelledby="quick-stakes-title">
+            <h2 id="quick-stakes-title">{TRIVIA_QUICK_STAKES_MODE.name}</h2>
+            <p>{TRIVIA_QUICK_STAKES_MODE.description}. 20 Questions In 3 Minutes, Cash Out After 6 Correct.</p>
+            <p>Entry: <strong>{quickStakesCostText}</strong></p>
+            <button
+              type="button"
+              className={`quick-stakes-card__action ${styles.button} ${styles.primaryButton}`}
+              onClick={() => startMode(TRIVIA_QUICK_STAKES_MODE.id)}
+              onPointerDown={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
+              onFocus={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
+              disabled={isRouting || playerDataLoading || !quickStakesAvailability.enabled}
+              aria-label={
+                playerDataLoading
+                  ? 'Checking Quick Stakes Access'
+                  : quickStakesAvailability.enabled
+                    ? `Play ${TRIVIA_QUICK_STAKES_MODE.name}. Entry ${quickStakesCostText}.`
+                    : quickStakesAvailability.message
+              }
+            >
+              <TriviaBodyIcon name="play" className={styles.playIcon} />
+              {quickStakesAvailability.enabled ? 'Play Quick Stakes' : 'Maintenance'}
+            </button>
+          </section>
+          <CompetitiveLobbyBriefing
+            key={`competitive-lobby:${accountKey || 'no-account'}`}
+            authState={authState}
+            accountKey={accountKey}
+            modeAvailability={modeAvailability}
           />
-        </button>
-        {/* The approved art already prints the standard entry; a line is
-            printed beneath it only when that entry does not apply. */}
-        {!quickStakesAvailability.enabled ? (
-          <p className="quick-stakes-entry tc-ink--gold" aria-hidden>
-            {quickStakesAvailability.message}
-          </p>
-        ) : isVip ? (
-          <p className="quick-stakes-entry tc-ink--gold" aria-hidden>
-            VIP Entry Free
-          </p>
-        ) : null}
-      </div>
+          {helpSummary ? (
+            <div className={styles.helpSummary}>{helpSummary}</div>
+          ) : null}
+        </div>
+      </TriviaConsoleDialog>
 
       {routeError && (
-        <p className="route-error tc-ink--red" role="alert">
-          {printTitle(routeError)}
-        </p>
+        <p className={styles.routeError} role="alert">{printTitle(routeError)}</p>
       )}
-
-      <style dangerouslySetInnerHTML={{ __html: `
-                .trivia-lobby,
-                .trivia-lobby * {
-                    box-sizing: border-box;
-                }
-
-                .trivia-lobby {
-                    width: 100%;
-                    max-width: 1000px;
-                    margin: 0 auto;
-                    padding: 0 16px 24px;
-                    overflow: visible;
-                    color: var(--tc-ink-silver);
-                    background: var(--tc-black);
-                    font-family: 'Roboto Condensed', Inter, system-ui, sans-serif;
-                    font-variant-numeric: tabular-nums lining-nums;
-                }
-
-                .daily-trivia-banner {
-                    position: relative;
-                    width: 100%;
-                    margin: 0;
-                }
-
-                .daily-trivia-banner__image {
-                    display: block;
-                    width: 100%;
-                    height: auto;
-                }
-
-                .daily-trivia-banner__button {
-                    appearance: none;
-                    position: absolute;
-                    z-index: 2;
-                    inset: 0;
-                    width: 100%;
-                    min-height: 44px;
-                    margin: 0;
-                    padding: 0;
-                    border: 0;
-                    background: transparent;
-                    cursor: pointer;
-                    touch-action: manipulation;
-                    -webkit-tap-highlight-color: transparent;
-                }
-
-                .daily-trivia-banner__button:disabled {
-                    cursor: default;
-                }
-
-                .daily-trivia-banner__button:focus-visible,
-                .quick-stakes-banner:focus-visible {
-                    outline: 3px solid var(--tc-ink-blue);
-                    outline-offset: -3px;
-                }
-
-                .daily-trivia-status,
-                .quick-stakes-entry {
-                    margin: 10px 0 0;
-                    font-size: 14px;
-                    font-weight: 800;
-                    letter-spacing: 0.1em;
-                    line-height: 1.35;
-                    text-align: center;
-                    text-transform: uppercase;
-                }
-
-                .player-data-notice {
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 12px;
-                    margin-top: 10px;
-                    padding: 8px 2px;
-                    border-top: var(--tc-rule);
-                    border-bottom: var(--tc-rule);
-                    color: var(--tc-ink-gold);
-                    box-shadow: var(--tc-rule-lit);
-                }
-
-                .player-data-notice p {
-                    margin: 0;
-                    font-size: 13px;
-                    font-weight: 700;
-                    line-height: 1.4;
-                }
-
-                .player-data-notice__retry {
-                    flex: 0 0 auto;
-                    min-height: 44px;
-                    color: var(--tc-ink-blue);
-                    touch-action: manipulation;
-                }
-
-                .player-data-notice__retry:focus-visible {
-                    outline: 3px solid var(--tc-ink-blue);
-                    outline-offset: 2px;
-                }
-
-
-                .modes-section {
-                    position: relative;
-                    margin: 18px 0 0;
-                }
-
-                .modes-intro-art {
-                    margin: 0 0 6px;
-                }
-
-                .modes-toolbar {
-                    display: flex;
-                    align-items: end;
-                    justify-content: space-between;
-                    gap: 16px;
-                    padding: 10px 0 8px;
-                    border-bottom: var(--tc-rule);
-                    box-shadow: var(--tc-rule-lit);
-                }
-
-                .modes-toolbar__heading {
-                    min-width: 0;
-                }
-
-                .modes-toolbar__eyebrow {
-                    display: block;
-                    font-size: 13px;
-                }
-
-                .modes-toolbar__title {
-                    margin: 6px 0 0;
-                    color: var(--tc-ink-silver);
-                    font-size: clamp(26px, 3.6vw, 36px);
-                    font-weight: 800;
-                    line-height: 1;
-                    letter-spacing: 0.04em;
-                    text-transform: uppercase;
-                    text-shadow: 0 -1px 0 rgb(255 255 255 / 55%), 0 1px 0 var(--tc-bevel), 0 2px 0 var(--tc-chassis-black), 0 3px 4px rgb(0 0 0 / 90%);
-                }
-
-                .modes-toolbar__count {
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: flex-end;
-                    gap: 2px 14px;
-                    flex: 0 0 auto;
-                    padding-bottom: 2px;
-                    font-size: 13px;
-                    font-weight: 800;
-                    letter-spacing: 0.1em;
-                    text-transform: uppercase;
-                    white-space: nowrap;
-                }
-
-                .mode-filters {
-                    position: relative;
-                    display: flex;
-                    align-items: stretch;
-                    justify-content: center;
-                    gap: 0;
-                    padding: 4px 0;
-                    overflow-x: auto;
-                    overscroll-behavior-x: contain;
-                    scroll-padding-inline: 4px;
-                    scroll-snap-type: x proximity;
-                    -webkit-overflow-scrolling: touch;
-                    scrollbar-width: none;
-                    background: var(--tc-black);
-                }
-
-                .mode-filters::-webkit-scrollbar {
-                    display: none;
-                }
-
-                .mode-filter.tc-word {
-                    flex: 0 0 auto;
-                    min-width: max-content;
-                    min-height: 44px;
-                    padding: 0 14px;
-                    color: var(--tc-ink-muted);
-                    font-size: 13px;
-                    text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
-                    scroll-snap-align: start;
-                    touch-action: manipulation;
-                }
-
-                .mode-filter.tc-word[aria-pressed='true'] {
-                    color: var(--tc-ink-blue);
-                    text-underline-offset: 7px;
-                    text-shadow: 0 0 6px rgb(69 173 255 / 70%), 0 1px 2px rgb(0 0 0 / 85%);
-                }
-
-                .mode-filter__count {
-                    margin-left: 7px;
-                    color: currentColor;
-                }
-
-                .modes-grid {
-                    display: grid;
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    align-items: start;
-                    gap: 22px 14px;
-                    padding: 14px 0 0;
-                }
-
-                .mode-image-card {
-                    flex-direction: column;
-                    min-width: 0;
-                }
-
-                .mode-image-card__body {
-                    display: flex;
-                    flex-direction: column;
-                    min-width: 0;
-                }
-
-                .mode-image-card__kicker {
-                    display: block;
-                    color: var(--tc-ink-blue);
-                    font-size: 12px;
-                    font-weight: 800;
-                    line-height: 1.3;
-                    letter-spacing: 0.12em;
-                    text-align: center;
-                    text-transform: uppercase;
-                }
-
-                .mode-image-card__description {
-                    display: block;
-                    min-height: 42px;
-                    margin-top: 8px;
-                    color: var(--tc-ink-silver);
-                    font-family: Inter, system-ui, sans-serif;
-                    font-size: 14px;
-                    line-height: 1.45;
-                    text-align: center;
-                }
-
-                .mode-image-card__telemetry {
-                    display: grid;
-                    margin-top: 10px;
-                }
-
-                .mode-image-card__row {
-                    display: flex;
-                    align-items: baseline;
-                    justify-content: space-between;
-                    gap: 12px;
-                    min-width: 0;
-                    padding: 7px 0;
-                    border-top: var(--tc-rule);
-                    box-shadow: var(--tc-rule-lit);
-                }
-
-                .mode-image-card__label {
-                    flex: 0 0 auto;
-                    color: var(--tc-ink-blue);
-                    font-size: 12px;
-                    font-weight: 700;
-                    letter-spacing: 0.14em;
-                    text-transform: uppercase;
-                }
-
-                .mode-image-card__value {
-                    min-width: 0;
-                    color: var(--tc-ink-silver);
-                    font-size: 14px;
-                    font-weight: 800;
-                    letter-spacing: 0.04em;
-                    text-align: right;
-                    overflow-wrap: anywhere;
-                }
-
-                .mode-image-card__launch {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    min-height: 44px;
-                    border-top: var(--tc-rule);
-                    box-shadow: var(--tc-rule-lit);
-                    font-size: 14px;
-                    font-weight: 800;
-                    letter-spacing: 0.14em;
-                    text-transform: uppercase;
-                }
-
-                .mode-image-card--maintenance .mode-image-card__description {
-                    color: var(--tc-ink-muted);
-                }
-
-                .quick-stakes-section {
-                    margin-top: 22px;
-                }
-
-                .quick-stakes-banner {
-                    appearance: none;
-                    position: relative;
-                    display: block;
-                    width: 100%;
-                    min-height: 44px;
-                    aspect-ratio: 1600 / 763;
-                    margin: 0;
-                    padding: 0;
-                    overflow: hidden;
-                    border: 0;
-                    background: transparent;
-                    cursor: pointer;
-                    touch-action: manipulation;
-                    -webkit-tap-highlight-color: transparent;
-                }
-
-                .quick-stakes-banner:disabled {
-                    cursor: not-allowed;
-                }
-
-                .quick-stakes-banner__img {
-                    display: block;
-                    width: 100%;
-                    height: 100%;
-                    object-fit: contain;
-                    pointer-events: none;
-                }
-
-                .gate-overlay {
-                    position: fixed;
-                    z-index: 12000;
-                    inset: 0;
-                    display: grid;
-                    place-items: center;
-                    padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
-                    overflow-y: auto;
-                    background: rgb(0 0 0 / 94%);
-                }
-
-                /* The console's glass is transparent art; black behind it keeps
-                   the page from showing through the well (one tone inside and
-                   outside the frame). */
-                .diamond-modal {
-                    width: min(100%, 620px);
-                    margin: 0 auto;
-                    outline: none;
-                    background: var(--tc-black);
-                }
-
-                .dm-rows {
-                    width: 100%;
-                }
-
-                .dm-shortfall {
-                    margin: 0;
-                    font-size: clamp(14px, 3.4cqw, 18px);
-                    font-weight: 800;
-                    letter-spacing: 0.06em;
-                    text-align: center;
-                    text-transform: uppercase;
-                }
-
-                .dm-actions {
-                    display: flex;
-                    justify-content: center;
-                }
-
-                .dm-hitbox {
-                    min-width: 44px;
-                    min-height: 44px;
-                    touch-action: manipulation;
-                    -webkit-tap-highlight-color: transparent;
-                }
-
-                .dm-hitbox:focus-visible {
-                    outline: 3px solid var(--tc-ink-blue);
-                    outline-offset: 2px;
-                }
-
-                .dm-opening,
-                .route-opening {
-                    margin: 0;
-                    text-align: center;
-                    animation: routePulse 800ms ease-in-out infinite alternate;
-                }
-
-                .deducting-overlay {
-                    position: fixed;
-                    z-index: 9998;
-                    inset: 0;
-                    display: grid;
-                    place-items: center;
-                    background: rgb(0 0 0 / 72%);
-                }
-
-                .route-opening {
-                    font-size: 16px;
-                }
-
-                @keyframes routePulse {
-                    from { opacity: 0.45; }
-                    to { opacity: 1; }
-                }
-
-                .route-error {
-                    margin: 14px 0 0;
-                    font-size: 15px;
-                    font-weight: 700;
-                    line-height: 1.4;
-                    text-align: center;
-                }
-
-                @media (max-width: 899px) and (min-width: 701px) {
-                    .modes-grid {
-                        grid-template-columns: repeat(2, minmax(0, 1fr));
-                    }
-                }
-
-                @media (max-width: 700px) {
-                    .trivia-lobby {
-                        padding: 0 8px 18px;
-                    }
-
-                    .modes-section {
-                        margin-top: 14px;
-                    }
-
-                    .player-data-notice {
-                        align-items: flex-start;
-                        flex-direction: column;
-                    }
-
-                    .modes-toolbar {
-                        align-items: end;
-                        padding: 8px 2px 8px;
-                    }
-
-                    .modes-toolbar__title {
-                        font-size: 24px;
-                    }
-
-                    .modes-toolbar__count {
-                        flex-direction: column;
-                        align-items: flex-end;
-                        text-align: right;
-                    }
-
-                    .mode-filters {
-                        position: sticky;
-                        z-index: 8;
-                        top: calc(59px + env(safe-area-inset-top, 0px));
-                        justify-content: flex-start;
-                        margin-inline: -8px;
-                        padding-inline: 8px;
-                        background: var(--tc-black);
-                    }
-
-                    .mode-filter.tc-word {
-                        padding-inline: 12px;
-                    }
-
-                    .modes-grid {
-                        grid-template-columns: 1fr;
-                        gap: 22px;
-                        padding-top: 12px;
-                    }
-
-                    .mode-image-card {
-                        display: flex;
-                        flex-direction: column;
-                    }
-
-                    .mode-image-card__description {
-                        min-height: 0;
-                    }
-
-                    .quick-stakes-section {
-                        margin-top: 18px;
-                    }
-                }
-
-                /* In forced colours the two approved banners keep their art;
-                   their full-card buttons get a system-colour edge. */
-                @media (forced-colors: active) {
-                    .daily-trivia-banner__button,
-                    .quick-stakes-banner {
-                        outline: 1px solid ButtonText;
-                        outline-offset: -1px;
-                    }
-                }
-
-                /* At 400% zoom and on short landscape phones a rail pinned
-                   under the fixed header would cover the cards it filters. */
-                @media (max-height: 479px) {
-                    .mode-filters {
-                        position: static;
-                    }
-                }
-
-                @media (max-width: 390px) {
-                    .trivia-lobby {
-                        padding-inline: 6px;
-                    }
-
-                    .modes-toolbar__count {
-                        font-size: 12px;
-                    }
-                }
-
-                @media (prefers-contrast: more) {
-                    .modes-toolbar__count,
-                    .mode-image-card__kicker,
-                    .mode-image-card__description,
-                    .mode-image-card__label,
-                    .mode-image-card__value,
-                    .mode-filter.tc-word {
-                        color: var(--tc-ink-white);
-                    }
-                }
-
-                @media (forced-colors: active) {
-                    .mode-filter.tc-word[aria-pressed='true'],
-                    .dm-hitbox:focus-visible,
-                    .player-data-notice__retry:focus-visible {
-                        outline: 2px solid Highlight;
-                    }
-
-                    .mode-image-card__row,
-                    .mode-image-card__launch {
-                        border-top-color: CanvasText;
-                    }
-                }
-
-                @media (prefers-reduced-motion: reduce) {
-                    .dm-opening,
-                    .route-opening {
-                        animation: none;
-                    }
-
-                    .mode-filters {
-                        scroll-behavior: auto;
-                    }
-                }
-            ` }} />
-
-      {/* Diamond entry disclosure (first time only). It moves no diamonds:
-          it states the price the destination page will verify and charge,
-          on the painted console master, and Accept routes there. */}
-      {showChargePopup && (
-        <div className="gate-overlay" onClick={closeChargePopup}>
-          <div
-            ref={modalRef}
-            className="diamond-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="trivia-entry-title"
-            aria-describedby="trivia-entry-description"
-            tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <TriviaConsole
-              eyebrow={pendingModeDefinition ? pendingModeDefinition.name : 'Trivia Entry'}
-              title="Diamond Entry"
-              titleId="trivia-entry-title"
-              pill="Entry Fee"
-              pillInk="gold"
-              secondaryAction={{
-                label: 'Close',
-                className: 'dm-hitbox dm-close',
-                'data-entry-action': 'close',
-                'aria-label': 'Close',
-                onClick: () => {
-                  navigator.vibrate?.(50);
-                  closeChargePopup();
-                },
-              }}
-              primaryAction={{
-                // Short enough to fit the painted plate face at phone width;
-                // the accessible name carries the full statement.
-                label: 'Accept',
-                className: 'dm-hitbox dm-accept',
-                disabled: isRouting,
-                'aria-label': `Accept The ${pendingCost} Diamond Entry And Play`,
-                onClick: () => {
-                  navigator.vibrate?.(50);
-                  handleChargeAccept();
-                },
-              }}
-            >
-              <p id="trivia-entry-description" className="trivia-console-copy">
-                This Game Costs {pendingCost} Diamonds. The Game Page Verifies And Charges The
-                Entry When It Starts, So Nothing Is Taken Here.
-              </p>
-              <ul className="tc-rows dm-rows">
-                <li className="tc-row">
-                  <span className="tc-row__label">Entry</span>
-                  <span className="tc-row__value tc-ink--gold">{pendingCost} Diamonds</span>
-                </li>
-                <li className="tc-row">
-                  <span className="tc-row__label">Your Balance</span>
-                  <span className={`tc-row__value ${pendingShortfall ? 'tc-ink--red' : 'tc-ink--silver'}`}>
-                    {profileDataReady
-                      ? `${Number(userDiamonds || 0).toLocaleString('en-US')} Diamonds`
-                      : 'Verified On Game Page'}
-                  </span>
-                </li>
-              </ul>
-              {pendingShortfall && (
-                <p className="dm-shortfall tc-ink--red">
-                  Not Enough Diamonds For This Entry
-                </p>
-              )}
-              <div className="dm-actions">
-                <button
-                  type="button"
-                  className="tc-word dm-hitbox dm-vip"
-                  onClick={() => {
-                    navigator.vibrate?.(50);
-                    void router.push('/hub/vip-membership');
-                  }}
-                  aria-label="Upgrade To VIP"
-                >
-                  Upgrade To VIP
-                </button>
-              </div>
-              {isRouting && (
-                <p className="dm-opening tc-label" role="status" aria-live="polite">
-                  Opening Game
-                </p>
-              )}
-            </TriviaConsole>
-          </div>
-        </div>
-      )}
-
-      {/* Routing status while the destination page loads. */}
-      {isRouting && !showChargePopup && (
-        <div
-          className="deducting-overlay"
-          role="status"
-          aria-live="polite"
-          aria-label="Opening Game"
-        >
-          <span className="route-opening tc-label">Opening Game</span>
+      {isRouting && (
+        <div className={styles.routingOverlay} role="status" aria-live="polite" aria-label="Opening Game">
+          <span>Opening Game</span>
         </div>
       )}
     </div>

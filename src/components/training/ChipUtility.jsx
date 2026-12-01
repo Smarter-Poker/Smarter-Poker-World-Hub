@@ -21,12 +21,12 @@ const UTILITY_CONCEPTS = [
     example: 'With 100 BB, losing a 20 BB pot doesn\'t end your tournament. Short stacks can\'t take that risk.',
     implication: 'As big stack: abuse your position. Raise wide, put pressure. You can afford mistakes.',
     math: 'Big stack\'s first 20 BB are worth less than a short stack\'s 20 BB. Use this asymmetry.' },
-  { concept: 'Pay Jump Impact', icon: '●', color: '#f59e0b',
+  { concept: 'Pay Jump Impact', icon: '●', color: '#86daff',
     detail: 'As players bust near pay jumps, the value of surviving increases dramatically.',
     example: '4th pays $3K, 3rd pays $5K. Surviving from 4th to 3rd is worth $2K. Don\'t gamble that away.',
     implication: 'Near pay jumps, tighten drastically unless you\'re the big stack. Let others bust.',
     math: 'The ICM tax on marginal calls increases as you get closer to a pay jump. Fold equity skyrockets.' },
-  { concept: 'Cash Game vs Tournament Chips', icon: '↻', color: '#8b5cf6',
+  { concept: 'Cash Game vs Tournament Chips', icon: '↻', color: '#86daff',
     detail: 'In cash games, every chip has equal value (you can leave anytime). In tournaments, chips have diminishing marginal utility.',
     example: '$100 in cash = $100 always. 10K tournament chips might be worth $50 in equity at one point and $200 later.',
     implication: 'Don\'t play tournaments like cash games. The math is different. ICM > chip EV.',
@@ -39,7 +39,7 @@ export default function ChipUtility() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Chip Utility Theory
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Why Tournament Chips Have Non-Linear Value.</p>
@@ -56,7 +56,7 @@ export default function ChipUtility() {
       </div>
 
       <motion.div key={conceptIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{concept.icon}</span>
           <span style={{ fontSize: 15, fontWeight: 800, color: concept.color }}>{concept.concept}</span>

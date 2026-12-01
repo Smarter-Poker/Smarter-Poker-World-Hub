@@ -1,0 +1,182 @@
+[
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_club_notice_role(uuid,uuid)",
+    "source_sha256": "9e3c69264369c151b4c909004963052d132b7867ac479cc8418b88d93396825a",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_publish_club_notice_access(uuid,uuid)",
+    "source_sha256": "5497244c4207f9129e46d7d2aac501dc9802b4c9243ac1d99b6b555c0a98335c",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_notice_cashout_card(uuid,uuid)",
+    "source_sha256": "2ad8662d8fc770251b1c87f01e223b048ca733f244c63be21d649ffe7546a045",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_notice_entry(uuid,uuid)",
+    "source_sha256": "aba24d4ea28055723971640874e36d4d400ac7b628b21fcbc2338d31943305e7",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_cashout_escalate_v2(uuid,uuid,uuid,uuid)",
+    "source_sha256": "9fcf5064904bc1ab1ba8229e9f615575dd8da6fd773ea68c4bef7aa482e0f388",
+    "execute": {
+      "anon": false,
+      "authenticated": true,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203000_notice_board_staff_and_cashout_links.sql",
+    "signature": "public.fn_cashout_queue_v2(uuid,text)",
+    "source_sha256": "c1d552f30c838814d9fe91140c84a58a9672667313dbd10b6025eac1eb2473a9",
+    "execute": {
+      "anon": false,
+      "authenticated": true,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+    "signature": "public.fn_cashier_cashout_transition(text,uuid,uuid,numeric,uuid,uuid,text)",
+    "source_sha256": "c91c8322868d2f4907b10e5543173d524bb09a6f97a40893db8210bfdeee35b9",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+    "signature": "public.fn_cashier_event_payload(accounting_cashier_events)",
+    "source_sha256": "c55638d66724c0bb99ec105db665da66164c147a65a2fe256bd621379c07515e",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+    "signature": "public.fn_cashier_invoice_contract(uuid)",
+    "source_sha256": "c6e18b8186a2dea4f9afe4e42efe13185778a2f948409a70f25848b1eb955991",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+    "signature": "public.fn_cashier_operation_receipt(uuid,boolean)",
+    "source_sha256": "34a6094e2f8504b3ef3122077f9a81a994b9528576c9985fef23c1dd229a21e9",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261117203100_escalated_cashouts_settle_to_club_bank.sql",
+    "signature": "public.fn_cashier_document_body(uuid,text)",
+    "source_sha256": "6edda97eed0b2b6bb20b63be4eb82c4cc2e030fa5d2225985d39fb2291956cf3",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261124150500_payout_overdue_owner_notify_and_telegram_notice_board.sql",
+    "signature": "public.fn_cashier_cashout_transition(text,uuid,uuid,numeric,uuid,uuid,text)",
+    "source_sha256": "691250a19cd93e9b44b281d266206a7b46ab0b1aca5edc4f17ae96d39de74019",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261124150500_payout_overdue_owner_notify_and_telegram_notice_board.sql",
+    "signature": "public.fn_sync_club_staff_notice_group(uuid)",
+    "source_sha256": "6318f0e1898dd3dd2ae1572a8887746d8484bee0f7b5205a02c248e51c88811d",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261124150500_payout_overdue_owner_notify_and_telegram_notice_board.sql",
+    "signature": "public.fn_notice_entry(uuid,uuid)",
+    "source_sha256": "9359500fe64a30b4ae6a8a0a1221be7308cf45017d36c10fa77f21ac6bf867b2",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261124180000_notice_board_phase2_reads_acks_media_mentions_and_overdue_config.sql",
+    "signature": "public.fn_notice_entry(uuid,uuid)",
+    "source_sha256": "c943cb402910d7ea0b298f435476913e116ec65371642c40ea6bc0625746d67b",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261124190000_notice_board_hardening_auto_escalate_realtime_and_parity.sql",
+    "signature": "public.fn_notice_cashout_card(uuid,uuid)",
+    "source_sha256": "bb611751f354416a1d637c9caf3b29ab858745437a6971f542b326739a07effa",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261125020000_notice_board_phase4_full_upgrade_and_hardening.sql",
+    "signature": "public.fn_notice_cashout_card(uuid,uuid)",
+    "source_sha256": "a44563edd33f4319d6cb88f8a88894e6dad47727d031460f450f2f581aea325c",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  },
+  {
+    "file": "supabase/migrations/20261125020000_notice_board_phase4_full_upgrade_and_hardening.sql",
+    "signature": "public.fn_notice_entry(uuid,uuid)",
+    "source_sha256": "1f8100d6cad76b2159a8d0fe0abc37275745805e52a575f7985f70fde5f71797",
+    "execute": {
+      "anon": false,
+      "authenticated": false,
+      "service_role": false
+    }
+  }
+]

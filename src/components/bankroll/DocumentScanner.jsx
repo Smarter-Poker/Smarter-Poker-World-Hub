@@ -1036,9 +1036,10 @@ export default function DocumentScanner({
      *
      * A z-index only competes inside its own stacking context. This scanner is
      * mounted from ReceiptScanner, which sits inside `.bankroll-modal-overlay`
-     * at z-index 9000, and that container IS a stacking context: every z-index
-     * underneath it, however large, is still resolved as "somewhere within
-     * 9000". So the global header at 10050 painted over the scanner and its
+     * (once at z-index 9000, now Z_INDEX.ABOVE_GLOBAL_HEADER),
+     * and that container IS a stacking context: every z-index underneath it,
+     * however large, is still resolved as "somewhere within" the container's
+     * level. So the global header at 10050 painted over the scanner and its
      * close button could not be clicked at all. Raising the number does not
      * fix that, and did not - measured twice on production. Escaping the
      * context does.
@@ -1417,7 +1418,7 @@ const S = {
         gap: 8,
         padding: '7px 14px',
         borderRadius: 20,
-        background: 'rgba(24,25,26,0.82)',
+        background: 'rgba(8, 19, 32,0.82)',
         border: `1px solid ${METAL.highlight}`,
         maxWidth: 'calc(100% - 32px)',
     },
@@ -1510,7 +1511,7 @@ const S = {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(24,25,26,0.55)',
+        background: 'rgba(8, 19, 32,0.55)',
         borderRadius: 12,
     },
     linkBtn: {
@@ -1594,8 +1595,8 @@ const S = {
         margin: 0,
         maxWidth: 640,
         padding: '10px 14px',
-        background: 'rgba(247,185,40,0.10)',
-        border: '1px solid rgba(247,185,40,0.35)',
+        background: 'rgba(118, 209, 236,0.10)',
+        border: '1px solid rgba(118, 209, 236,0.35)',
         borderRadius: 8,
         color: METAL.textPrimary,
         fontFamily: 'Inter, -apple-system, sans-serif',
@@ -1701,9 +1702,9 @@ const S = {
         padding: '14px 16px',
         minHeight: 50,
         background: GRADIENTS.cyanAction,
-        border: 'none',
+        border: `1px solid ${METAL.highlight}`,
         borderRadius: 10,
-        color: '#fff',
+        color: '#edf6ff',
         fontFamily: 'Inter, -apple-system, sans-serif',
         fontSize: 15,
         fontWeight: 700,

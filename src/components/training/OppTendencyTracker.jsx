@@ -14,7 +14,7 @@ const DEFAULT_TENDENCIES = [
   { pos: 'BB', vpip: 38, pfr: 10, af: 1.2, type: 'LAP', notes: 'Defends wide but plays passively post.' },
 ];
 
-const TYPE_COLORS = { TAG: '#3b82f6', LAG: '#ef4444', LAP: '#f59e0b', NIT: '#22c55e', Fish: '#ec4899' };
+const TYPE_COLORS = { TAG: '#3b82f6', LAG: '#ef4444', LAP: '#38bdf8', NIT: '#22c55e', Fish: '#60a5fa' };
 const TYPE_EXPLOITS = {
   TAG: ['3-bet light from position', 'Steal their blinds', 'Respect their raises post-flop'],
   LAG: ['Call down lighter', 'Let them bluff into you', 'Trap with strong hands', 'Don\'t 4-bet light'],
@@ -30,7 +30,7 @@ export default function OppTendencyTracker() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
          Opponent Tendency Tracker
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Profile Your Opponents And Find Their Leaks.</p>
@@ -49,7 +49,7 @@ export default function OppTendencyTracker() {
 
       {/* Player profile */}
       <motion.div key={selected} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
             <span style={{ fontSize: 18, fontWeight: 800, color: TYPE_COLORS[player.type] }}>{player.pos}</span>
@@ -65,7 +65,7 @@ export default function OppTendencyTracker() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
           {[
             { label: 'VPIP', val: `${player.vpip}%`, color: player.vpip > 30 ? '#ef4444' : '#22c55e' },
-            { label: 'PFR', val: `${player.pfr}%`, color: player.pfr > 20 ? '#f59e0b' : '#3b82f6' },
+            { label: 'PFR', val: `${player.pfr}%`, color: player.pfr > 20 ? '#86daff' : '#3b82f6' },
             { label: 'AF', val: player.af.toFixed(1), color: player.af > 2.5 ? '#ef4444' : '#3b82f6' },
           ].map((s, i) => (
             <div key={i} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: 8, textAlign: 'center' }}>

@@ -14,11 +14,11 @@ const ROUTINE_STEPS = [
     detail: 'Quiz yourself on opening ranges for each position. Use flashcards or a range trainer.',
     actions: ['Test UTG opening range', 'Test CO opening range', 'Test BTN opening range', 'Review 3-bet ranges vs each position'],
     benefit: 'Preflop decisions become automatic, freeing mental energy for tough postflop spots.' },
-  { step: 'Solver Spot Review', time: '5 min', icon: '◇', color: '#f59e0b',
+  { step: 'Solver Spot Review', time: '5 min', icon: '◇', color: '#86daff',
     detail: 'Study one specific solver spot. Pick a common scenario you struggled with recently.',
     actions: ['Choose one spot (e.g., "c-bet OOP in 3-bet pots")', 'Run it through GTO Wizard', 'Note the solver\'s frequency and sizing', 'Practice applying it mentally'],
     benefit: 'Keeps your GTO knowledge fresh and builds up your solver database of known spots.' },
-  { step: 'Mental Game Check-In', time: '3 min', icon: '◇', color: '#8b5cf6',
+  { step: 'Mental Game Check-In', time: '3 min', icon: '◇', color: '#86daff',
     detail: 'Assess your mental state. Are you tired? Stressed? Tilted from something off the table?',
     actions: ['Rate your energy level 1-10', 'Rate your focus level 1-10', 'Rate your emotional state 1-10', 'If any score < 6, consider shorter session or skipping'],
     benefit: 'Prevents you from playing when you\'re not at your best. Saves buy-ins from tilt sessions.' },
@@ -34,7 +34,7 @@ export default function WarmUpRoutine() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #f59e0b)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #22c55e, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Pre-Session Warm-Up
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>20-Minute Routine For Peak Poker Performance.</p>
@@ -51,10 +51,10 @@ export default function WarmUpRoutine() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: s.color }}>{s.icon} {s.step}</span>
-          <span style={{ padding: '3px 8px', borderRadius: 12, background: `${s.color}20`, fontSize: 12, fontWeight: 700, color: s.color }}>{s.time}</span>
+          <span style={{ padding: '3px 8px', borderRadius: 0, background: `${s.color}20`, fontSize: 12, fontWeight: 700, color: s.color }}>{s.time}</span>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{s.detail}</p>
         <div style={{ background: `${s.color}06`, borderRadius: 8, padding: 10, marginBottom: 8 }}>

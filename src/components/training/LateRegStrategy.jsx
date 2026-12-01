@@ -12,13 +12,13 @@ const LATE_REG_FACTORS = [
   { factor: 'Structure Quality', icon: '', color: '#22c55e',
     pro: 'Deep structures (200BB+): Late reg is fine. You still have plenty of play.',
     con: 'Turbo/hyper structures: Every blind level matters. Late reg means starting short.' },
-  { factor: 'Starting Stack vs Avg', icon: '', color: '#f59e0b',
+  { factor: 'Starting Stack vs Avg', icon: '', color: '#86daff',
     pro: 'If starting stack > 40BB, you can still play poker and have room to maneuver.',
     con: 'If starting stack < 20BB, you\'re in push/fold. Only late reg if the prize pool justifies it.' },
   { factor: 'Overlay Opportunities', icon: '', color: '#ef4444',
     pro: 'Late reg when there\'s a guaranteed prize pool not yet met - you\'re getting extra value.',
     con: 'If the tournament is already above guarantee, there\'s less mathematical incentive.' },
-  { factor: 'Your Edge', icon: '', color: '#8b5cf6',
+  { factor: 'Your Edge', icon: '', color: '#86daff',
     pro: 'If you\'re significantly better than the field, playing more hands = more edge realized.',
     con: 'If the field is tough, late reg with a short stack removes your postflop edge.' },
 ];
@@ -29,7 +29,7 @@ export default function LateRegStrategy() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #f59e0b, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #38bdf8, #22c55e)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ⏰ Late Registration Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>When To Late-Reg Tournaments And How To Play When You Do.</p>
@@ -46,7 +46,7 @@ export default function LateRegStrategy() {
       </div>
 
       <motion.div key={factorIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <span style={{ fontSize: 24 }}>{factor.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: factor.color }}>{factor.factor}</span>

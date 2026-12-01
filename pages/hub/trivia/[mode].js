@@ -4,13 +4,13 @@
  */
 
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../../src/lib/supabase';
 import { authedFetch, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import DiamondEngine from '../../../src/services/DiamondEngine';
-import GameCostPopup from '../../../src/components/gates/GameCostPopup';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -22,6 +22,7 @@ import TriviaResult from '../../../src/components/trivia/TriviaResult';
 import LeaderboardDisplay from '../../../src/components/trivia/LeaderboardDisplay';
 import { TRIVIA_MODES, calculateDiamonds, CATEGORY_MAPPINGS, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { latestVerifiedUsernames } from '../../../src/lib/trivia/publicLeaderboardNames.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import { getDailyDiamondsEarned, clampToCap } from '../../../src/lib/trivia/diamondCap';
@@ -29,6 +30,7 @@ import { checkNewUnlocks, computeTriviaStats } from '../../../src/config/triviaA
 
 import TriviaSkeleton from '../../../src/components/trivia/TriviaSkeleton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
+import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_ARCADE, TRIVIA_INTRO_ART_DAILY, TRIVIA_INTRO_ART_HISTORY, TRIVIA_INTRO_ART_PRO, TRIVIA_INTRO_ART_RULES } from '../../../src/config/triviaIntroArt.mjs';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
@@ -57,6 +59,7 @@ import { getStreakTier, calculateRewardWithMultiplier } from '../../../src/confi
 // Phase 2 Enhancement Imports
 import { shuffleOptions } from '../../../src/lib/trivia/shuffleOptions';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
+import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
 // Category source of truth is triviaEngine's CATEGORY_MAPPINGS - do not
 // re-declare category arrays here (three parallel maps had silently drifted).
@@ -104,6 +107,8 @@ const SERVER_GRADED_PAGE_MODES = new Set([
     'mtt', 'cash', 'icm', 'gto'
 ]);
 const PHASE9_KNOWLEDGE_MODES = new Set(['arcade', 'history', 'rules', 'pro']);
+// ZERO SILENT SPENDING: ?autostart=1 is strictly restricted to FREE (diamondCost === 0) modes.
+const FREE_AUTOSTART_MODES = Object.freeze(new Set(['daily', 'history', 'rules', 'pro']));
 
 export default function TriviaModePage() {
     useTrainingBus('trivia-mode');
@@ -166,7 +171,10 @@ export default function TriviaModePage() {
     // sessions hydrate through getAuthUser() before AvatarContext does; binding
     // recovery only to avatarUser would make those authenticated starts
     // non-durable.
-    const serverRun = useServerGradedRun(mode, { accountId: resolvedAccountId });
+    const serverRun = useServerGradedRun(mode, {
+        accountId: resolvedAccountId,
+        accessTokenProvider: getAccessToken,
+    });
 
     useEffect(() => {
         if (gameState === 'results' && result?.receipt?.sessionId) {
@@ -343,6 +351,7 @@ export default function TriviaModePage() {
                         setUserDiamonds(profile.diamonds || 0);
                     }
 
+                    let arcadeFreeEntryCount = 0;
                     if (mode === 'arcade') {
                         setArcadeInventory(prev => ({ ...prev, status: 'loading' }));
                         const { data: itemRows, error: itemError } = await supabase
@@ -356,9 +365,10 @@ export default function TriviaModePage() {
                             setArcadeInventory({ streakShield: 0, freeEntry: 0, status: 'error' });
                         } else {
                             const itemMap = new Map((itemRows || []).map(item => [item.item_type, Number(item.quantity) || 0]));
+                            arcadeFreeEntryCount = itemMap.get('arcade_ticket') || 0;
                             setArcadeInventory({
                                 streakShield: itemMap.get('streak_shield') || 0,
-                                freeEntry: itemMap.get('arcade_ticket') || 0,
+                                freeEntry: arcadeFreeEntryCount,
                                 status: 'ready',
                             });
                         }
@@ -403,21 +413,10 @@ export default function TriviaModePage() {
                         }
                     } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
 
-                    // Check arcade diamonds. VIPs play free (see startGame), so
-                    // they skip the gate. The old `sessionStorage.trivia_paid`
-                    // escape hatch is gone - nothing writes that flag any more.
-                    if (mode === 'arcade' && !vipStatus) {
-                        const arcadeCost = modeConfig?.diamondCost || 0;
-                        if (arcadeCost > 0) {
-                            const diamonds = profile?.diamonds ?? (await getUserDiamonds(currentUserId));
-                            if (!isCurrent()) return;
-                            if (diamonds < arcadeCost) {
-                                setError(`Not Enough Diamonds. You Need ${arcadeCost} Diamonds To Play ${toTitleCase(modeConfig?.name || 'This Mode')}.`);
-                                setGameState('error');
-                                return;
-                            }
-                        }
-                    }
+                    // Do NOT fail-closed on initial load for arcade: VIPs,
+                    // arcade_ticket holders (even if inventory read errored),
+                    // and active recoverable paid sessions are all arbitrated
+                    // authoritatively by /api/trivia/session-start.
 
                 } else {
                     // Never leave a previous account's recovery scope, wallet,
@@ -729,8 +728,10 @@ export default function TriviaModePage() {
         setDailyLeaderboardState('loading');
         setDailyLeaderboardError(null);
         try {
-            // trivia_streaks.user_id references auth.users, not profiles, so
-            // usernames are fetched in a second explicit read.
+            // trivia_streaks.user_id references auth.users, not profiles. Names
+            // come from the verified score rows (trivia_scores.username), the
+            // public surface a signed-out visitor may read; anon has no SELECT
+            // on public.profiles (see publicLeaderboardNames.mjs).
             const { data: streakData, error: streakError } = await supabase
                 .from('trivia_streaks')
                 .select('user_id, current_streak, best_streak')
@@ -748,19 +749,15 @@ export default function TriviaModePage() {
             }
 
             const userIds = rows.map(s => s.user_id);
-            const [profilesResponse, scoresResponse] = await Promise.all([
-                supabase.from('profiles').select('id, username').in('id', userIds),
-                supabase
-                    .from('trivia_scores')
-                    .select('user_id, correct_count, total_questions')
-                    .eq('mode', 'daily')
-                    .in('user_id', userIds),
-            ]);
-            if (profilesResponse.error) throw profilesResponse.error;
+            const scoresResponse = await supabase
+                .from('trivia_scores')
+                .select('user_id, username, correct_count, total_questions, play_date, created_at')
+                .eq('mode', 'daily')
+                .eq('server_verified', true)
+                .in('user_id', userIds);
             if (scoresResponse.error) throw scoresResponse.error;
 
-            const usernameMap = {};
-            (profilesResponse.data || []).forEach(p => { usernameMap[p.id] = p.username; });
+            const usernameMap = latestVerifiedUsernames(scoresResponse.data);
             const accuracyMap = {};
             const gamesMap = {};
             (scoresResponse.data || []).forEach(score => {
@@ -958,7 +955,7 @@ export default function TriviaModePage() {
                 }
                 setError(e?.status === 401
                     ? 'Please Sign In To Start This Server-Verified Run.'
-                    : 'Could Not Start The Game. Please Try Again.');
+                    : startErrorMessage(e, 'Could Not Start The Game. Please Try Again.'));
                 setGameState('error');
                 return;
             }
@@ -973,6 +970,38 @@ export default function TriviaModePage() {
             }
         }
     };
+
+    // Fast 1-tap launch for strictly FREE (cost === 0) modes via ?autostart=1.
+    // Ref-latched per mode+user so it never double-fires, and explicitly ignores
+    // any paid or ticket mode, signed-out visitor, recoverable session, or already-played Daily.
+    const autostartConsumedRef = useRef('');
+    useEffect(() => {
+        if (!router.isReady || !mode || !modeConfig) return;
+        const rawAutostart = Array.isArray(router.query.autostart)
+            ? router.query.autostart[0]
+            : router.query.autostart;
+        if (rawAutostart !== '1') return;
+        if (!FREE_AUTOSTART_MODES.has(mode) || (modeConfig.diamondCost || 0) !== 0) return;
+        if (gameState !== 'ready' || !userId || isStarting || isStartingRef.current) return;
+        if (serverRun.hasRecoverableSession) return;
+        if (mode === 'daily' && (!isOnline || dailyStatus !== 'ready' || dailyDiamondsClaimed)) return;
+        const latchKey = `${mode}:${userId}`;
+        if (autostartConsumedRef.current === latchKey) return;
+        autostartConsumedRef.current = latchKey;
+        void startGame();
+    }, [
+        router.isReady,
+        router.query.autostart,
+        mode,
+        modeConfig,
+        gameState,
+        userId,
+        isStarting,
+        serverRun.hasRecoverableSession,
+        isOnline,
+        dailyStatus,
+        dailyDiamondsClaimed,
+    ]);
 
     async function handleComplete(gameResult, questionSet = questions, recoveredSettlement = null) {
         const operationScope = accountOperationScopeRef.current.capture();
@@ -1360,16 +1389,17 @@ export default function TriviaModePage() {
 
     const resumeDailyRun = async () => {
         if ((mode !== 'daily' && !PHASE9_KNOWLEDGE_MODES.has(mode)) || isStartingRef.current) return;
+        const activeAccountId = userId || resolvedAccountId || null;
+        if (!activeAccountId) {
+            router.push(`/auth/login?redirect=/hub/trivia/${mode}`);
+            return;
+        }
         const operationScope = accountOperationScopeRef.current.capture();
-        if (operationScope.identity !== (userId || null)) return;
+        if (operationScope.identity !== activeAccountId) return;
         const startOperation = { operationScope };
         if (resumeRetryRef.current) {
             soloJourneyTrackerRef.current.track(mode, 'retry', { surface: 'daily', retry_kind: 'resume' });
             resumeRetryRef.current = false;
-        }
-        if (!userId) {
-            router.push(`/auth/login?redirect=/hub/trivia/${mode}`);
-            return;
         }
         if (!isOnline) {
             setError('Reconnect Before Resuming Your Daily Run.');
@@ -1506,10 +1536,9 @@ export default function TriviaModePage() {
     const handlePlayAgain = async () => {
         const operationScope = accountOperationScopeRef.current.capture();
         if (operationScope.identity !== (userId || null)) return;
-        if (mode === 'arcade' && !isVIP && userDiamonds < (modeConfig?.diamondCost || 10)) {
-            router.push('/hub/trivia');
-            return;
-        }
+        // Never boot arcade_ticket holders (or active paid runs) back to
+        // /hub/trivia based on client balance; /api/trivia/session-start is
+        // the single authoritative billing/ticket gate.
         setResult(null);
         scoreIdRef.current = null;
         setWheelPrize(null);
@@ -1595,15 +1624,63 @@ export default function TriviaModePage() {
     const modeTag = toTitleCase(descriptionParts.length > 1 ? descriptionParts.slice(1).join(', ') : (descriptionParts[0] || ''));
     const modeTagFitsHead = modeTag.length > 0 && modeTag.length <= 28;
     const isPaidMode = (modeConfig.diamondCost || 0) > 0;
+    const hasArcadeFreeEntry = mode === 'arcade' && (arcadeInventory?.freeEntry || 0) >= 1;
+    const entryCostLabel = !isPaidMode
+        ? 'Free'
+        : hasArcadeFreeEntry
+            ? '1 Free Entry Ticket'
+            : isVIP
+                ? 'VIP Free'
+                : `${modeConfig.diamondCost} Diamonds`;
     const isPhase9KnowledgeMode = PHASE9_KNOWLEDGE_MODES.has(mode);
     const dailyCap = DAILY_DIAMOND_CAPS?.[mode];
     const needsDiamonds = typeof error === 'string' && /Diamonds/.test(error);
-    const backToTrivia = { label: 'Back To Trivia', onClick: () => router.push('/hub/trivia') };
+    const backToTrivia = { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') };
     const showPlayAgain = gameState === 'results' && result && (mode === 'arcade' || mode !== 'daily');
+
+    let resultDailyRank = null;
+    let resultBeatPercentile = null;
+    if (gameState === 'results' && result) {
+        if (mode === 'daily' && Array.isArray(dailyLeaderboard) && dailyLeaderboard.length > 0) {
+            const selfIdx = userId ? dailyLeaderboard.findIndex((entry) => entry?.userId === userId) : -1;
+            if (selfIdx >= 0) {
+                resultDailyRank = selfIdx + 1;
+                if (dailyLeaderboard.length >= 2) {
+                    resultBeatPercentile = Math.min(
+                        99,
+                        Math.max(0, Math.round(((dailyLeaderboard.length - 1 - selfIdx) / (dailyLeaderboard.length - 1)) * 100)),
+                    );
+                }
+            } else if (dailyLeaderboard.length >= 2 && Number(result.totalQuestions) > 0) {
+                const roundAcc = Math.round(((Number(result.correctCount) || 0) / Number(result.totalQuestions)) * 100);
+                const beaten = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) < roundAcc).length;
+                const above = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) > roundAcc).length;
+                resultDailyRank = above + 1;
+                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / dailyLeaderboard.length) * 100)));
+            }
+        } else if (mode === 'arcade' && Array.isArray(leaderboard) && leaderboard.length > 0) {
+            const selfIdx = userId ? leaderboard.findIndex((entry) => entry?.user_id === userId) : -1;
+            if (selfIdx >= 0) {
+                resultDailyRank = selfIdx + 1;
+                if (leaderboard.length >= 2) {
+                    resultBeatPercentile = Math.min(
+                        99,
+                        Math.max(0, Math.round(((leaderboard.length - 1 - selfIdx) / (leaderboard.length - 1)) * 100)),
+                    );
+                }
+            } else if (leaderboard.length >= 2) {
+                const runScore = Number(result.score ?? result.correctCount) || 0;
+                const beaten = leaderboard.filter((entry) => (Number(entry?.score) || 0) < runScore).length;
+                const above = leaderboard.filter((entry) => (Number(entry?.score) || 0) > runScore).length;
+                resultDailyRank = above + 1;
+                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / leaderboard.length) * 100)));
+            }
+        }
+    }
     const startLabel = isStarting
         ? 'Starting'
         : mode === 'arcade'
-            ? `Play ${modeConfig.diamondCost} Diamonds`
+            ? `Start (${entryCostLabel})`
             : mode === 'daily'
                 ? 'Start Daily'
                 : 'Start Quiz';
@@ -1630,7 +1707,7 @@ export default function TriviaModePage() {
     } else if (gameState === 'results' && result) {
         consoleSecondary = showPlayAgain ? backToTrivia : undefined;
         consolePrimary = showPlayAgain
-            ? { label: mode === 'arcade' ? `Play Again ${modeConfig.diamondCost || 10} Diamonds` : 'Play Again', onClick: handlePlayAgain }
+            ? { label: mode === 'arcade' ? `Play Again (${entryCostLabel})` : 'Play Again', onClick: handlePlayAgain }
             : backToTrivia;
     } else if (gameState === 'saving_error') {
         consolePrimary = { label: 'Retry Save', onClick: handleRetrySave };
@@ -1639,7 +1716,7 @@ export default function TriviaModePage() {
         consolePrimary = serverRun.hasRecoverableSession && isPhase9KnowledgeMode
             ? { label: 'Retry Resume', onClick: resumeDailyRun, disabled: isStarting || !isOnline }
             : needsDiamonds
-            ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store'), tone: 'gold' }
+            ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store'), tone: 'blue' }
             : mode === 'daily'
                 ? { label: 'Try Again', onClick: retryDailyLoad }
                 : { label: 'Try Again', onClick: () => window.location.reload() };
@@ -1654,11 +1731,8 @@ export default function TriviaModePage() {
                 noindex={true}
             />
 
-            <div className={`trivia-mode-page ${mode === 'daily' ? 'trivia-daily-casino' : ''}`} data-mode={mode}>
+            <div className={`smarterdesign trivia-mode-page ${mode === 'daily' ? 'trivia-daily-casino' : ''}`} data-mode={mode}>
                 <UniversalHeader pageDepth={2} />
-                {modeConfig && modeConfig.diamondCost > 0 && (
-                    <GameCostPopup userId={userId} featureKey={`trivia_${mode}`} isVip={isVIP} cost={modeConfig.diamondCost} />
-                )}
 
                 <TriviaConsoleDialog
                     open={showOutOfDiamonds}
@@ -1673,6 +1747,12 @@ export default function TriviaModePage() {
                     <p className="trivia-console-copy">
                         You Need {modeConfig?.diamondCost || 10} Diamonds To Play This Mode. Visit The Diamond Store To Get More.
                     </p>
+                    <VipUpgradePrompt
+                        accountId={userId}
+                        enabled={showOutOfDiamonds}
+                        title="Play Unlimited With VIP"
+                        copy="VIP Members Play Every Trivia Mode Free."
+                    />
                 </TriviaConsoleDialog>
 
                 <main className="content">
@@ -1682,6 +1762,19 @@ export default function TriviaModePage() {
                         subtitle={modeTagFitsHead ? modeTag : undefined}
                         pill={gameState === 'ready' && (mode === 'daily' || isPhase9KnowledgeMode) && serverRun.hasRecoverableSession ? 'Resume' : gameState === 'ready' ? 'Ready' : gameState === 'playing' ? 'Live' : gameState === 'results' ? 'Results' : gameState === 'saving' ? 'Saving' : gameState === 'saving_error' || gameState === 'error' ? 'Attention' : 'Loading'}
                         pillInk={gameState === 'saving_error' || gameState === 'error' ? 'red' : gameState === 'playing' ? 'green' : 'blue'}
+                        onPillClick={gameState === 'ready' && (mode === 'daily' || isPhase9KnowledgeMode) && serverRun.hasRecoverableSession && !isStarting && isOnline ? resumeDailyRun : undefined}
+                        onClose={gameState === 'playing' ? () => router.push('/hub/trivia') : undefined}
+                        headerAction={(
+                            <TriviaHelpButton
+                                ariaLabel={`${modeName} Help`}
+                                eyebrow="Smarter Poker Trivia"
+                                title={`About ${modeName}`}
+                                subtitle={modeTag || 'Server-Scored Poker Trivia'}
+                            >
+                                <p>{modeConfig?.description || 'Answer Server-Scored Poker Questions, Track Your Accuracy And Collect Verified Diamond Rewards.'}</p>
+                                <p>Entry Cost, VIP Eligibility And Reward Limits Are Confirmed Before Your Run Starts. Completed Runs Settle With Verifiable Server Receipts.</p>
+                            </TriviaHelpButton>
+                        )}
                         titleAs="h1"
                         secondaryAction={consoleSecondary}
                         primaryAction={consolePrimary}
@@ -1711,7 +1804,7 @@ export default function TriviaModePage() {
                     {gameState === 'error' && (
                         <div className="error-state trivia-console-state" role="alert">
                             {needsDiamonds
-                                ? <h2 className="tc-ink--gold">Diamonds Needed</h2>
+                                ? <h2 className="tc-ink--cyan">Diamonds Needed</h2>
                                 : <h2 className="tc-ink--red">Something Went Wrong</h2>}
                             <p>{error}</p>
                         </div>
@@ -1741,6 +1834,7 @@ export default function TriviaModePage() {
                                     currentUserId={userId}
                                     onRetryStatus={() => loadDailyAccountState(userId)}
                                     onRetryLeaderboard={loadDailyLeaderboard}
+                                    onBalanceChange={setUserDiamonds}
                                 />
                             ) : (
                                 <div className={isPhase9KnowledgeMode ? 'phase9-intro-layout' : undefined}>
@@ -1756,7 +1850,7 @@ export default function TriviaModePage() {
                                         </p>
                                     )}
                                     {isPhase9KnowledgeMode && userId && serverRun.hasRecoverableSession && (
-                                        <p className="trivia-console-copy tc-ink--gold" role="status">
+                                        <p className="trivia-console-copy tc-ink--cyan" role="status">
                                             An Account-Scoped Run Is Waiting. Resume It Without Paying Or Dealing Again.
                                         </p>
                                     )}
@@ -1780,8 +1874,8 @@ export default function TriviaModePage() {
                                         </li>
                                         <li className="tc-row">
                                             <span className="tc-row__label">Entry Cost</span>
-                                            <span className={`tc-row__value ${isPaidMode ? 'tc-ink--gold' : 'tc-ink--green'}`}>
-                                                {isPaidMode ? (isVIP ? 'Free For VIP' : `${modeConfig.diamondCost} Diamonds`) : 'Free'}
+                                            <span className={`tc-row__value ${isPaidMode && !hasArcadeFreeEntry && !isVIP ? 'tc-ink--cyan' : 'tc-ink--green'}`}>
+                                                {entryCostLabel}
                                             </span>
                                         </li>
                                         {Number.isFinite(dailyCap) && (
@@ -1793,7 +1887,7 @@ export default function TriviaModePage() {
                                         {userId && (
                                             <li className="tc-row">
                                                 <span className="tc-row__label">Your Diamonds</span>
-                                                <span className="tc-row__value tc-ink--gold">{formatTriviaDisplayNumber(userDiamonds)}</span>
+                                                <span className="tc-row__value tc-ink--cyan">{formatTriviaDisplayNumber(userDiamonds)}</span>
                                             </li>
                                         )}
                                         {personalBest != null && (
@@ -1823,9 +1917,13 @@ export default function TriviaModePage() {
                                     {isPhase9KnowledgeMode && <KnowledgeModeBrief mode={mode} />}
 
                                     <p className="trivia-console-copy mode-disclosure">
-                                        {isPaidMode
-                                            ? `Entry Is ${modeConfig.diamondCost} Diamonds, Charged Only When The Game Starts. VIP Members Play Free.`
-                                            : 'Free To Play. Answers Are Graded By The Server As You Go.'}
+                                        {hasArcadeFreeEntry
+                                            ? 'Your Free Entry Ticket Will Be Used When The Game Starts.'
+                                            : isPaidMode && isVIP
+                                                ? 'VIP Members Play Free. No Diamonds Are Charged When The Game Starts.'
+                                                : isPaidMode
+                                                    ? `Entry Is ${modeConfig.diamondCost} Diamonds, Charged Only When The Game Starts. VIP Members And Free Entry Ticket Holders Play Free.`
+                                                    : 'Free To Play. Answers Are Graded By The Server As You Go.'}
                                     </p>
                                     {isStarting && (
                                         <p className="trivia-console-copy tc-ink--blue" role="status">Dealing In</p>
@@ -1874,6 +1972,7 @@ export default function TriviaModePage() {
                             enableReport={Boolean(userId)}
                             reportToken={userId ? getAccessToken() : null}
                             reportSessionId={serverGraded ? serverRun.sessionId : null}
+                            reportAccountId={userId}
                             onQuestionReported={(report) => soloJourneyTrackerRef.current.track(mode, 'report', {
                                 surface: 'daily',
                                 report_outcome: report?.deduped === true ? 'deduped' : 'recorded',
@@ -1883,6 +1982,7 @@ export default function TriviaModePage() {
                                 retry_kind: retryKind,
                             })}
                             onInvalidQuestionRefresh={mode === 'daily' ? resumeDailyRun : null}
+                            onLeaveAndSave={() => router.push('/hub/trivia')}
                             // onDiamondsChange is deliberately NOT passed. It
                             // existed to settle hint purchases and stake
                             // deltas by crediting/debiting from the browser,
@@ -1899,23 +1999,8 @@ export default function TriviaModePage() {
 
                     {gameState === 'results' && result && (
                         <div className="results-section">
-                            {result.beatPersonalBest && (
-                                <p className="trivia-console-copy tc-ink--gold new-best-callout">New Personal Best!</p>
-                            )}
-                            {result.capReached && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    Daily Earning Cap Reached For This Mode. {formatTriviaDisplayNumber(result.diamondsEarned)} Of {formatTriviaDisplayNumber(result.rawDiamonds)} Diamonds Awarded. Come Back Tomorrow For Full Rewards!
-                                </p>
-                            )}
-                            {result.skippedCount > 0 && (
-                                <p className="trivia-console-copy tc-ink--muted cap-callout">
-                                    {result.skippedCount === 1
-                                        ? '1 Question Was Skipped And Scored Neutral. It Is Not Counted In Your Accuracy.'
-                                        : `${result.skippedCount} Questions Were Skipped And Scored Neutral. They Are Not Counted In Your Accuracy.`}
-                                </p>
-                            )}
                             {result.projectionWarning && (
-                                <p className="trivia-console-copy tc-ink--gold cap-callout" role="status">
+                                <p className="trivia-console-copy tc-ink--cyan cap-callout" role="status">
                                     {result.projectionWarning}
                                 </p>
                             )}
@@ -1924,9 +2009,17 @@ export default function TriviaModePage() {
                             )}
                             <TriviaResult
                                 {...result}
+                                modeTitle={modeName}
+                                sessionId={result.sessionId}
+                                resultHash={result.receipt?.resultHash}
+                                voidedCount={result.voidedCount}
+                                verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
+                                receiptMissing={!result.receipt && (mode === 'daily' || isPhase9KnowledgeMode)}
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}
+                                dailyRank={resultDailyRank}
+                                beatPercentile={resultBeatPercentile}
                                 onSpinWheel={openPrizeWheel}
                                 showSpinButton={isPerfectScore && !showPrizeWheel && !wheelSpun}
                                 // Back To Trivia and Play Again print on the
@@ -1938,25 +2031,6 @@ export default function TriviaModePage() {
                                 // `false &&` guard, which is one keystroke from
                                 // re-offering a bet that cannot pay.
                             />
-
-                            {mode === 'daily' ? <DailySettlementReceipt result={result} /> : null}
-                            {isPhase9KnowledgeMode ? (
-                                <Phase9SettlementReceipt
-                                    settlement={{
-                                        ...result.receipt,
-                                        receipt: result.receipt,
-                                        sessionId: result.sessionId,
-                                        diamondsAwarded: result.diamondsEarned,
-                                        correct: result.correctCount,
-                                        total: result.totalQuestions,
-                                        voided: result.voidedCount,
-                                        replayed: result.settlementReplayed,
-                                    }}
-                                    modeLabel={modeName}
-                                    correctCount={result.correctCount}
-                                    totalQuestions={result.totalQuestions}
-                                />
-                            ) : null}
 
                             {mode === 'arcade' && (
                                 <div className="leaderboard-section">
@@ -2008,6 +2082,7 @@ export default function TriviaModePage() {
                     {/* Prize Wheel - only shows on 100% perfect score */}
                     {showPrizeWheel && (
                         <PrizeWheel
+                            mode={mode}
                             streakMultiplier={getStreakTier(userStreak).multiplier}
                             prizeId={wheelPrize?.prizeId || null}
                             prizeAmount={wheelPrize?.prizeAmount ?? null}

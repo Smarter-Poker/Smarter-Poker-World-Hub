@@ -51,7 +51,7 @@ function getHeatColor(value, maxVal) {
   const ratio = Math.min(value / (maxVal || 1), 1);
   if (ratio < 0.25) return `rgba(59, 130, 246, ${0.15 + ratio * 1.4})`;
   if (ratio < 0.5) return `rgba(16, 185, 129, ${0.2 + ratio * 1.2})`;
-  if (ratio < 0.75) return `rgba(245, 158, 11, ${0.3 + ratio * 0.8})`;
+  if (ratio < 0.75) return `rgba(56, 189, 248, ${0.3 + ratio * 0.8})`;
   return `rgba(239, 68, 68, ${0.4 + ratio * 0.6})`;
 }
 
@@ -72,7 +72,7 @@ function HeatCell({ value, maxVal, selected, onClick }) {
         fontWeight: value > 0 ? 600 : 400,
         color: value > 0 ? '#fff' : 'rgba(255,255,255,0.3)',
         cursor: 'pointer',
-        border: selected ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
+        border: selected ? '2px solid #38bdf8' : '1px solid rgba(255,255,255,0.06)',
         borderRadius: 4,
         transition: 'all 0.15s ease',
         minWidth: 48,
@@ -115,15 +115,15 @@ function PositionFrequencyHeatmap() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 18, color: '#f59e0b' }}>Position Frequency Heatmap</h3>
+          <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Position Frequency Heatmap</h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={showDelta}
               onChange={e => setShowDelta(e.target.checked)}
-              style={{ accentColor: '#f59e0b' }}
+              style={{ accentColor: '#38bdf8' }}
             />
             Compare Mode
           </label>
@@ -141,7 +141,7 @@ function PositionFrequencyHeatmap() {
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: scenario === s ? '#f59e0b' : 'rgba(255,255,255,0.06)',
+                background: scenario === s ? '#38bdf8' : 'rgba(255,255,255,0.06)',
                 color: scenario === s ? '#000' : 'rgba(255,255,255,0.7)',
                 border: 'none',
               }}
@@ -164,7 +164,7 @@ function PositionFrequencyHeatmap() {
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: 'pointer',
-                  background: compareScenario === s ? '#8b5cf6' : 'rgba(255,255,255,0.06)',
+                  background: compareScenario === s ? '#60a5fa' : 'rgba(255,255,255,0.06)',
                   color: compareScenario === s ? '#fff' : 'rgba(255,255,255,0.7)',
                   border: 'none',
                 }}
@@ -216,7 +216,7 @@ function PositionFrequencyHeatmap() {
                                      delta < 0 ? `rgba(239,68,68,${Math.min(Math.abs(delta) / 20, 0.6)})` :
                                      'rgba(255,255,255,0.03)',
                           color: delta !== 0 ? '#fff' : 'rgba(255,255,255,0.3)',
-                          border: isSelected ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
+                          border: isSelected ? '2px solid #38bdf8' : '1px solid rgba(255,255,255,0.06)',
                           borderRadius: 4,
                         }}
                       >
@@ -245,7 +245,7 @@ function PositionFrequencyHeatmap() {
           {[
             { label: 'Low (0-12%)', color: 'rgba(59,130,246,0.5)' },
             { label: 'Medium (13-25%)', color: 'rgba(16,185,129,0.5)' },
-            { label: 'High (26-40%)', color: 'rgba(245,158,11,0.6)' },
+            { label: 'High (26-40%)', color: 'rgba(56, 189, 248,0.6)' },
             { label: 'Very High (40%+)', color: 'rgba(239,68,68,0.7)' },
           ].map(l => (
             <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
@@ -257,13 +257,13 @@ function PositionFrequencyHeatmap() {
 
         {/* Selected Cell Detail */}
         {positionSummary && (
-          <div style={{ marginTop: 16, padding: 14, background: 'rgba(245,158,11,0.08)', borderRadius: 8, border: '1px solid rgba(245,158,11,0.2)' }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#f59e0b', marginBottom: 6 }}>{positionSummary.pos} Summary</div>
+          <div style={{ marginTop: 16, padding: 14, background: 'rgba(56, 189, 248,0.08)', borderRadius: 8, border: '1px solid rgba(56, 189, 248,0.2)' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', marginBottom: 6 }}>{positionSummary.pos} Summary</div>
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
               Primary Action: <span style={{ color: '#10b981', fontWeight: 600 }}>{positionSummary.topAction}</span> At {positionSummary.topFreq}% Frequency.
               {' '}Combined Action Frequency Across All Lines: {positionSummary.total}%.
               {selectedCell?.action && (
-                <span> Currently Viewing: <span style={{ color: '#f59e0b', fontWeight: 600 }}>{selectedCell.action}</span> = {data[selectedCell.pos]?.[selectedCell.action] || 0}%
+                <span> Currently Viewing: <span style={{ color: '#86daff', fontWeight: 600 }}>{selectedCell.action}</span> = {data[selectedCell.pos]?.[selectedCell.action] || 0}%
                   {showDelta && ` (delta: ${(data[selectedCell.pos]?.[selectedCell.action] || 0) - (compareData[selectedCell.pos]?.[selectedCell.action] || 0)})`}
                 </span>
               )}

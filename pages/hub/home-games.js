@@ -46,6 +46,7 @@ import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
@@ -64,6 +65,7 @@ import { homeGameUrl } from '../../src/lib/home-games/urls';
 import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 
 const PAGE_SIZE = 12;
 
@@ -703,7 +705,7 @@ export default function HomeGamesPage() {
         <>
             <SEOHead
                 title="Poker Home Games Near You: Find Or Host One"
-                description="Find Private Poker Home Games Near You On Smarter.Poker, Join The Local Community, Or Host Your Own Game With Invites, Seating And Results Handled For You. Free To Play, No Real-Money Gambling."
+                description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
                 canonical="/hub/home-games"
                 jsonLd={HOME_GAMES_SCHEMA}
             />
@@ -726,8 +728,11 @@ export default function HomeGamesPage() {
                 />
 
                 <main className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
+                    <div className="smarterdesign pnm-sd-top">
+                        <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
+                    </div>
                     <header className="pnm-map-directory-header">
-                        <div><h1 id="home-games-directory-title">Home Games</h1>
+                        <div>
                         <p>{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
@@ -978,6 +983,14 @@ export default function HomeGamesPage() {
                 />
             </div>
 
+            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+                <SmarterAccountUnlockGate
+                    variant="live-venue-intel"
+                    context="hub-home-games"
+                    title="Request Seats, Save Local Home Games & Host Your Own Poker Night Free"
+                    redirectPath="/hub/home-games"
+                />
+            </div>
             <FaqSection faqs={HOME_GAMES_FAQS} />
             <HubPageSummary page="home-games" />
         </>
