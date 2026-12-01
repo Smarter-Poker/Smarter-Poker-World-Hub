@@ -324,3 +324,26 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+/* Play Tonight's Nightly call to action under the Daily result. */
+.nightlyInvite {
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+    margin: 16px auto 0;
+    padding: 14px 16px;
+    max-width: 640px;
+    text-align: center;
+    border-top: var(--tc-rule, 1px solid rgba(255, 255, 255, 0.12));
+}
+
+.nightlyInvite p {
+    margin: 0;
+}
+
+.nightlyInvite a {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    text-decoration: none;
+}

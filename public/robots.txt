@@ -44,6 +44,7 @@ Content-Signal: search=yes, ai-input=yes, ai-train=yes
 
 User-agent: *
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -73,6 +74,7 @@ Disallow: /*?*page=
 
 User-agent: Googlebot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -100,6 +102,7 @@ Disallow: /*?*page=
 
 User-agent: bingbot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -127,6 +130,7 @@ Disallow: /*?*page=
 
 User-agent: OAI-SearchBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -154,6 +158,7 @@ Disallow: /*?*page=
 
 User-agent: Claude-SearchBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -181,6 +186,7 @@ Disallow: /*?*page=
 
 User-agent: PerplexityBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -208,6 +214,7 @@ Disallow: /*?*page=
 
 User-agent: meta-webindexer
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -235,6 +242,7 @@ Disallow: /*?*page=
 
 User-agent: Applebot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -262,6 +270,7 @@ Disallow: /*?*page=
 
 User-agent: DuckAssistBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -291,6 +300,7 @@ Disallow: /*?*page=
 
 User-agent: ChatGPT-User
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -318,6 +328,7 @@ Disallow: /*?*page=
 
 User-agent: Claude-User
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -345,6 +356,7 @@ Disallow: /*?*page=
 
 User-agent: Perplexity-User
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -372,6 +384,7 @@ Disallow: /*?*page=
 
 User-agent: meta-externalfetcher
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -401,6 +414,7 @@ Disallow: /*?*page=
 
 User-agent: GPTBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -428,6 +442,7 @@ Disallow: /*?*page=
 
 User-agent: ClaudeBot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -455,6 +470,7 @@ Disallow: /*?*page=
 
 User-agent: Google-Extended
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -482,6 +498,7 @@ Disallow: /*?*page=
 
 User-agent: meta-externalagent
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -509,6 +526,7 @@ Disallow: /*?*page=
 
 User-agent: Amazonbot
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/
@@ -536,6 +554,7 @@ Disallow: /*?*page=
 
 User-agent: Applebot-Extended
 Allow: /
+Allow: /api/og/
 Disallow: /api/
 Disallow: /commander/
 Disallow: /admin/

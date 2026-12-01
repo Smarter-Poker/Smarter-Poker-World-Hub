@@ -17,6 +17,7 @@ import SmarterCalculatorSaveBar from '../../../src/components/seo/SmarterCalcula
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterHandPasteTeaser from '../../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveMatchupLinkMesh } from '../../../src/lib/seo/internalLinkMesh.mjs';
+import { computeMatchupMathInsights } from '../../../src/lib/seo/matchupMathInsights.mjs';
 import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import FaqSection from '../../../src/components/seo/FaqSection';
@@ -69,6 +70,7 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
   const [shareCopied, setShareCopied] = useState(false);
   const canonicalPath = toolMatchupPath(matchup.slug);
   const resolvedLinkMesh = linkMesh || resolveMatchupLinkMesh(matchup, TOOL_HAND_MATCHUPS);
+  const mathInsights = computeMatchupMathInsights(matchup);
   const matchupOgImage = `/api/og/tool-card?tool=matchup&handA=${encodeURIComponent(matchup.handA)}&handB=${encodeURIComponent(matchup.handB)}&eqA=${matchup.equityA.toFixed(1)}&eqB=${matchup.equityB.toFixed(1)}&game=${encodeURIComponent(matchup.gameLabel || matchup.game || 'NLHE')}`;
   const faqs = matchup.faqs;
 
@@ -211,6 +213,8 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
               </div>
               <Link
                 href={matchup.calculatorUrl}
+                rel="nofollow"
+                prefetch={false}
                 style={{
                   display: 'inline-block',
                   padding: '10px 18px',
@@ -531,6 +535,108 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
               ))}
             </div>
           </section>
+
+          {mathInsights && (
+            <section
+              aria-label="Quantitative Pot Odds And Stack Depth Breakdown"
+              data-testid="matchup-quantitative-math"
+              className={`${styles.kit} ${styles.frame}`}
+              style={{ marginTop: 24, padding: 20 }}
+            >
+              <span className={styles.eyebrowTag}>{mathInsights.edgeClassification}</span>
+              <h2 style={{ margin: '6px 0 12px', fontSize: 20, fontWeight: 800, color: '#f2f7ff' }}>
+                {matchup.handA} Vs {matchup.handB} Pot Odds, 100BB EV &amp; Stack-Depth Playbook
+              </h2>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                  gap: 10,
+                  marginBottom: 16,
+                }}
+              >
+                <div style={{ padding: 12, background: '#060c18', border: '1px solid #1e3a5f', borderRadius: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                    {matchup.handA} Break-Even Call Odds
+                  </div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#f2f7ff', marginTop: 4 }}>
+                    {mathInsights.breakEvenRatioA}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 2 }}>
+                    Holds {mathInsights.favoriteHoldRate} All-In Showdowns
+                  </div>
+                </div>
+                <div style={{ padding: 12, background: '#060c18', border: '1px solid #1e3a5f', borderRadius: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                    {matchup.handB} Break-Even Call Odds
+                  </div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#f2f7ff', marginTop: 4 }}>
+                    {mathInsights.breakEvenRatioB}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 2 }}>
+                    Cracks {matchup.handA} {mathInsights.underdogCrackRate} Runouts
+                  </div>
+                </div>
+                <div style={{ padding: 12, background: '#060c18', border: '1px solid #1e3a5f', borderRadius: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                    100BB All-In Pot EV Split
+                  </div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+                    {mathInsights.evShareA100BB.toFixed(1)} BB Vs {mathInsights.evShareB100BB.toFixed(1)} BB
+                  </div>
+                  <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 2 }}>
+                    Net Advantage: +{mathInsights.netEv100BB.toFixed(2)} BB Per 100BB Pot
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                {mathInsights.stackDepthPlaybook.map((row) => (
+                  <div
+                    key={row.depth}
+                    style={{
+                      padding: 14,
+                      background: '#060c18',
+                      border: '1px solid #1e3a5f',
+                      borderLeft: '3px solid #38bdf8',
+                      borderRadius: 0,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 800, color: '#86daff', marginBottom: 6 }}>
+                      {row.depth}
+                    </div>
+                    <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55, color: '#f2f7ff' }}>
+                      <strong>{matchup.handA} Line:</strong> {row.favoritePlan}
+                    </p>
+                    <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#bdd0e2' }}>
+                      <strong>{matchup.handB} Line:</strong> {row.underdogPlan}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div
+                style={{
+                  marginTop: 14,
+                  paddingTop: 12,
+                  borderTop: '1px solid #1e3a5f',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 14,
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ color: '#bdd0e2' }}>Audited By:</span>
+                <Link href={mathInsights.editorialDesk.href} style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>
+                  {mathInsights.editorialDesk.name}
+                </Link>
+                {mathInsights.recommendedComparisons.map((cmp) => (
+                  <Link key={cmp.href} href={cmp.href} style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+                    {cmp.label}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           <div style={{ marginTop: 24 }}>
             <SmarterAccountUnlockGate

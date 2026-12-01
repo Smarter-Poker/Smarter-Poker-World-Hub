@@ -1168,6 +1168,9 @@ import './trivia-two-option-questions.test.mjs';
 // legacy write paths, nightly@2 rules and live treasury parity, never-repeat
 // roster mirror, servable pool depth, dead workers generator, retired tick row.
 import './trivia-server-hardening-20261130.test.mjs';
+// 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
+// invites, first Nightly free, Daily to Nightly links.
+import './trivia-nightly-acquisition.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
@@ -1190,6 +1193,7 @@ import './pnm-dates-client-surfaces.test.mjs';
 import './pnm-discovery-search-alerts-planner.test.mjs';
 import './pnm-venue-page-reports-live-notes.test.mjs';
 import './gsc-video-and-page-indexing-fortress-20261201.law.test.mjs';
+import './gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';

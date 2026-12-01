@@ -94,6 +94,7 @@ export default function AuthorDetailPage({ author, allAuthors = [] }) {
         title={author.title}
         description={author.summary}
         canonical={canonicalPath}
+        ogImage={`/api/og/tool-card?tool=about&title=${encodeURIComponent(author.name.slice(0, 72))}&subtitle=${encodeURIComponent(author.specialty.slice(0, 110))}&statLabel=AUDIT+DESK&statValue=E-E-A-T`}
         jsonLd={jsonLd}
       />
 
