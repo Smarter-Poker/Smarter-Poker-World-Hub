@@ -29,7 +29,7 @@ The streak counter was generic: it counted failing samples, not the condition th
 
 ## Regression Protection
 
-`__tests__/openclaw-pnm-directory-drift-pages-only-when-it-persists.test.mjs` runs in Pre-Deploy Safety Checks (`__tests__/openclaw*.test.mjs`). It loads the real dispatcher and replays:
+`__tests__/openclaw-pnm-directory-drift-pages-only-when-it-persists.test.mjs` runs in Pre-Deploy Safety Checks (`__tests__/openclaw*.test.mjs`, and registered in `__tests__/_test-guards-exist.test.mjs`). It loads the real dispatcher and replays:
 
 - The 2026-12-01 timeline: no page. This test fails against the previous dispatcher, which reaches `consec_fail: 2, alert_sent: true`.
 - The 2026-11-30 timeline: pages on the second sample with the original message, and recovers after the refresh.

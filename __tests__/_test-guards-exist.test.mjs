@@ -489,6 +489,9 @@ import './phase7-content-dispatch.test.mjs';
 import './fleet-weekly-digest-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
+// 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
+// venue ids stay drifted across samples, not on two separate listing releases.
+import './openclaw-pnm-directory-drift-pages-only-when-it-persists.test.mjs';
 import './video-source-registry-phase3.test.mjs';
 import './video-enrichment-editorial-phase4.test.mjs';
 import './video-reel-candidate-phase5.test.mjs';
