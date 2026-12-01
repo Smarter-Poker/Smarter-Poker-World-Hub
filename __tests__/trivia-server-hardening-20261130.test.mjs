@@ -280,6 +280,7 @@ test('4. tournament.nightly@2 is current and hashes to the rules_sha256 the data
 /** Replays every treasury config write in the migrations, in order. */
 function ledgerConfigFromMigrations() {
     const cfg = {};
+    assert.ok(migrationFiles.length > 500, `expected the migration history, found ${migrationFiles.length} files`);
     for (const file of migrationFiles) {
         const sql = migration(file);
         const seed = sql.match(/INSERT INTO public\.trivia_ledger_config \(key, value, reason\) VALUES([\s\S]*?)ON CONFLICT/);
