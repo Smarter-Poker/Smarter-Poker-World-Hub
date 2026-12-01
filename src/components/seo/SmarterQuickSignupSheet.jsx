@@ -616,6 +616,8 @@ export default function SmarterQuickSignupSheet() {
 
           <Link
             href={signupHref}
+            rel="nofollow"
+            prefetch={false}
             onClick={() => {
               try {
                 recordUnlockIntent({
@@ -670,7 +672,7 @@ export default function SmarterQuickSignupSheet() {
 
         <p className={styles.sheetSignInRow}>
           Already Have An Account?{' '}
-          <Link href={loginHref} onClick={close}>
+          <Link href={loginHref} rel="nofollow" prefetch={false} onClick={close}>
             Sign In
           </Link>
         </p>

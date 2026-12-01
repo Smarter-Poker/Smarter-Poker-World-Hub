@@ -50122,7 +50122,7 @@
         {
           "element": "link",
           "name": "Sign In To Existing Account",
-          "line": 302,
+          "line": 303,
           "handler": null,
           "destination": "loginHref",
           "type": null,
@@ -50213,7 +50213,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 136,
+          "line": 137,
           "handler": null,
           "destination": "resolvedSecondaryHref",
           "type": null,
@@ -50367,7 +50367,7 @@
         {
           "element": "link",
           "name": "Sign In",
-          "line": 673,
+          "line": 675,
           "handler": "close",
           "destination": "loginHref",
           "type": null,
@@ -98072,11 +98072,11 @@
       "effectRef": "src/components/seo/SmarterAccountUnlockGate.jsx"
     },
     {
-      "id": "src/components/seo/SmarterAccountUnlockGate.jsx:302:3",
+      "id": "src/components/seo/SmarterAccountUnlockGate.jsx:303:3",
       "file": "src/components/seo/SmarterAccountUnlockGate.jsx",
       "element": "link",
       "name": "Sign In To Existing Account",
-      "line": 302,
+      "line": 303,
       "handler": null,
       "destination": "loginHref",
       "type": null,
@@ -98098,11 +98098,11 @@
       "effectRef": "src/components/seo/SmarterConversionCta.jsx"
     },
     {
-      "id": "src/components/seo/SmarterConversionCta.jsx:136:2",
+      "id": "src/components/seo/SmarterConversionCta.jsx:137:2",
       "file": "src/components/seo/SmarterConversionCta.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 136,
+      "line": 137,
       "handler": null,
       "destination": "resolvedSecondaryHref",
       "type": null,
@@ -98189,11 +98189,11 @@
       "effectRef": "src/components/seo/SmarterQuickSignupSheet.jsx"
     },
     {
-      "id": "src/components/seo/SmarterQuickSignupSheet.jsx:673:7",
+      "id": "src/components/seo/SmarterQuickSignupSheet.jsx:675:7",
       "file": "src/components/seo/SmarterQuickSignupSheet.jsx",
       "element": "link",
       "name": "Sign In",
-      "line": 673,
+      "line": 675,
       "handler": "close",
       "destination": "loginHref",
       "type": null,

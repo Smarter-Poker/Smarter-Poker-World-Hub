@@ -217,33 +217,17 @@ export function reelsItemListSchema(items, origin = 'https://smarter.poker') {
 }
 
 /**
- * ItemList of VideoObject for streams that are live now (with a BroadcastEvent
- * marking them live) and for posted recordings. Upcoming streams are listed
- * in the HTML only: there is no video yet, so there is no complete node.
+ * Browsing feeds link to stream watch pages without claiming each stream is
+ * primary VideoObject content on /hub/lives (prevents GSC "Video isn't on a
+ * watch page"). Upcoming streams have no watch page, so they remain HTML-only.
  */
 export function livesItemListSchema(listing, origin = 'https://smarter.poker') {
   const nodes = [];
-  for (const s of listing?.live || []) {
-    if (!s.thumbnailUrl || !s.startedAt) continue;
+  for (const s of [...(listing?.live || []), ...(listing?.recorded || [])]) {
+    if (!s || !s.title || !s.href) continue;
     nodes.push({
-      '@type': 'VideoObject',
+      '@type': 'WebPage',
       name: s.title,
-      description: s.title,
-      thumbnailUrl: s.thumbnailUrl,
-      uploadDate: s.startedAt,
-      url: `${origin}${s.href}`,
-      publication: { '@type': 'BroadcastEvent', isLiveBroadcast: true, startDate: s.startedAt },
-    });
-  }
-  for (const s of listing?.recorded || []) {
-    const uploadDate = s.createdAt || s.startedAt;
-    if (!s.thumbnailUrl || !uploadDate) continue;
-    nodes.push({
-      '@type': 'VideoObject',
-      name: s.title,
-      description: s.title,
-      thumbnailUrl: s.thumbnailUrl,
-      uploadDate,
       url: `${origin}${s.href}`,
     });
   }

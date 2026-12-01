@@ -240,10 +240,10 @@ export default function GuestConversionBar() {
         </div>
 
         <div className="sd-guest-bar__actions">
-          <a href={signupHref} onClick={handleSignupClick} className="sd-guest-bar__signup">
+          <a href={signupHref} rel="nofollow" onClick={handleSignupClick} className="sd-guest-bar__signup">
             {aiWelcome ? 'Run Solvers Free' : 'Sign Up Free + 30-Day VIP'}
           </a>
-          <Link href={loginHref} className="sd-guest-bar__login">
+          <Link href={loginHref} rel="nofollow" prefetch={false} className="sd-guest-bar__login">
             Sign In
           </Link>
           <button

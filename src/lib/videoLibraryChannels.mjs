@@ -24,9 +24,21 @@ export function publicVideoChannel(row, aliases = [], compatibility = []) {
         aliases, sourceKeys: [...new Set([row.id, ...aliases])], legacyIds: aliases.filter(key => !CHANNEL_ID_RE.test(key) && !key.startsWith('UC')),
         path: channelPath(row.id), topic: row.ingest_topic || 'poker', active: row.is_active === true, lifecycleStatus: row.lifecycle_status || null };
 }
+export function matchesVideoChannelKey(channel, key) {
+    const raw = String(key || '').trim();
+    if (!raw || !channel) return false;
+    if (String(channel.id || '').toLowerCase() === raw.toLowerCase()) return true;
+    const upper = raw.toUpperCase();
+    const baseUpper = upper.endsWith('_SHORTS') ? upper.slice(0, -'_SHORTS'.length) : null;
+    const aliases = Array.isArray(channel.aliases) ? channel.aliases : [];
+    return aliases.some(alias => {
+        const norm = String(alias || '').toUpperCase();
+        return norm === upper || Boolean(baseUpper && norm === baseUpper);
+    });
+}
 export function canonicalVideoChannelId(video, channels = []) {
     const source = String(video?.source || '');
-    return channels.find(channel => channel.id === source || (channel.aliases || []).some(alias => alias.toUpperCase() === source.toUpperCase()))?.id || null;
+    return channels.find(channel => matchesVideoChannelKey(channel, source))?.id || null;
 }
 
 export function buildChannelJsonLd(channel, videos = []) {
