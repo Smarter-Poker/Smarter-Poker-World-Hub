@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ExitTimeOut</key>
+	<integer>30</integer>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>com.smarter-poker.pokeratlas-daemon</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/python3.13</string>
+		<string>/Users/smarter.poker/.local/share/smarter-poker-runtimes/pokeratlas/runner.py</string>
+		<string>run</string>
+		<string>--root</string>
+		<string>/Users/smarter.poker/.local/share/smarter-poker-runtimes/pokeratlas</string>
+	</array>
+	<key>StandardErrorPath</key>
+	<string>/Users/smarter.poker/.local/share/smarter-poker-scraper-runtime-20260906/data/pokeratlas-logs/launchd-stderr.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/smarter.poker/.local/share/smarter-poker-scraper-runtime-20260906/data/pokeratlas-logs/launchd-stdout.log</string>
+	<key>ThrottleInterval</key>
+	<integer>300</integer>
+	<key>WorkingDirectory</key>
+	<string>/Users/smarter.poker/.local/share/smarter-poker-runtimes/pokeratlas</string>
+</dict>
+</plist>

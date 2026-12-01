@@ -22,6 +22,62 @@ DAEMON = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DAEMON)
 
 
+class OneStartTimeSpellingTests(unittest.TestCase):
+    """2026-12-01: "4PM", "4:00PM" and "6:00 PM" were separate upsert keys, so
+    one event read from a venue PDF and from PokerAtlas showed up twice."""
+
+    def test_every_meridiem_spelling_becomes_one(self):
+        for raw, want in [("4PM", "4:00PM"), ("4:00PM", "4:00PM"), ("6:00 PM", "6:00PM"),
+                          ("04pm", "4:00PM"), ("11:30 a.m.", "11:30AM"), (" 12 AM ", "12:00AM")]:
+            self.assertEqual(DAEMON.canonical_start_time(raw), want, raw)
+
+    def test_times_without_a_meridiem_are_not_guessed(self):
+        for raw in ("18:00", "6:00", "TBD", "", None):
+            self.assertEqual(DAEMON.canonical_start_time(raw), raw)
+
+    def test_the_database_applies_the_same_rule_to_every_write(self):
+        migrations = sorted((Path(__file__).resolve().parents[1] / "supabase" / "migrations")
+                            .glob("*_pnm_one_tournament_start_time_spelling.sql"))
+        self.assertEqual(len(migrations), 1)
+        sql = migrations[0].read_text()
+        self.assertIn("before insert or update of start_time on public.venue_daily_tournaments", sql)
+        self.assertIn(DAEMON._CANONICAL_TIME_RE.pattern, sql)
+
+    def test_a_batch_collapses_two_sources_spelling_one_event(self):
+        rows = [dict(venue_id=1, venue_name="Room", day_of_week="Sunday", event_date="2026-12-06",
+                     start_time=DAEMON.canonical_start_time(t), buy_in=175, game_type="NLH",
+                     tournament_name="Event") for t in ("4PM", "4:00 PM")]
+        self.assertEqual(len(DAEMON.collapse_occurrence_duplicates(rows)), 1)
+
+
+class AccuracySpotCheckTests(unittest.TestCase):
+    """scripts/pnm-accuracy-spot-check.py compares source and served events."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location(
+            "pnm_accuracy_spot_check", Path(__file__).with_name("pnm-accuracy-spot-check.py"))
+        cls.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.check)
+
+    def test_a_daily_event_is_seven_weekly_events_and_spellings_agree(self):
+        canon = DAEMON.canonical_start_time
+        source = self.check.source_events(
+            [{"day_of_week": "Daily", "start_time": "7PM", "buy_in": 60}], canon)
+        self.assertEqual(len(source), 7)
+        served = self.check.served_events(
+            [{"event_date": "2026-12-07", "start_time": "7:00 PM", "buy_in": 60},  # a Monday
+             {"event_date": "1970-01-01", "start_time": "7:00PM", "buy_in": 60}], canon)
+        self.assertEqual(served, {("Monday", "7:00PM", 60)})
+        result = self.check.compare(source, served)
+        self.assertEqual(result["matched"], 1)
+        self.assertEqual(len(result["missing_from_directory"]), 6)
+        self.assertEqual(result["not_on_source"], [])
+
+    def test_nothing_on_either_side_agrees(self):
+        self.assertEqual(self.check.compare(set(), set())["agreement"], 1.0)
+
+
 class GenericTournamentFallbackTests(unittest.TestCase):
     def test_credentials_only_use_runtime_environment(self):
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
