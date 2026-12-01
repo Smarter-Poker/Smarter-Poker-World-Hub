@@ -29,6 +29,8 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fuzzyMatchScore } from '../src/components/poker-near-me/pnm-utils.js';
+import * as discoverySearch from '../src/lib/poker-near-me/discoverySearch.mjs';
+import { buildLiveCashGameIndex, findLiveCashGameEntry } from '../src/lib/poker-near-me/liveCashGameData.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => process.env.PNM_SEARCH_SOURCE_REV && rel === 'src/components/poker-near-me/GlobalSearchOverlay.jsx'
@@ -95,7 +97,7 @@ test('actual overlay opening effect restores the validated saved document even w
 
 function searchHelpers() {
   const src = read(SEARCH);
-  const scope = vm.createContext({ Date, URLSearchParams, fuzzyMatchScore });
+  const scope = vm.createContext({ Date, URLSearchParams, fuzzyMatchScore, parseBuyInBounds: discoverySearch.parseBuyInBounds });
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))
     + ';this.helpers={parseNaturalLanguageQuery,overlapsWindow,timeWindowRange,venueMatchesStakes,collectSearchVenuePages,tourMatchesDiscoveryFilters,venueNameMatchScore};', scope);
   return scope.helpers;
@@ -171,11 +173,17 @@ test('the actual submit callback refuses an older cached failure after a newer r
   Object.assign(scope, {
     localQuery: '', userLocation: null, inputRef: { current: null },
     submitSeqRef: { current: 0 }, savedSearchRef: { current: null }, debounceRef: { current: null }, abortControllerRef: { current: null },
-    cachedFetch: url => new Promise((resolve, reject) => pending.push({ url, resolve, reject })),
+    // The live-tables catalog and the daily schedule are answered at once
+    // (an empty feed), so every venue read below keeps its position in `pending`.
+    cachedFetch: url => (/\/api\/poker\/(live-tables|daily-tournaments)/.test(url)
+      ? Promise.resolve(url.includes('live-tables') ? { venues: [] } : { byTimeSlot: {} })
+      : new Promise((resolve, reject) => pending.push({ url, resolve, reject }))),
     matchTours: () => [], matchSeries: () => [], useCallback: fn => fn,
     setRecentSearches: () => {},
+    ...discoverySearch, buildLiveCashGameIndex, findLiveCashGameEntry,
+    viewerTodayIso: () => '2026-12-01', recordSearchGap: () => true, locationLabel: '',
   });
-  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults']) {
+  for (const name of ['Phase', 'IsLoading', 'SearchError', 'MissingFilterCoverage', 'VisibleResultCount', 'NameMatchFallback', 'CitySuggestions', 'DetailItem', 'NlIntent', 'SelectedIndex', 'VenueResults', 'TourResults', 'SeriesResults', 'DailyResults', 'LastNoResultKind']) {
     scope[`set${name}`] = value => { state[name] = value; };
   }
   vm.runInContext(src.slice(src.indexOf('const US_STATES ='), src.indexOf('// ─── Painted system'))

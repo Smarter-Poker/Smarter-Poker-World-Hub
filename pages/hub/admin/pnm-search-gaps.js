@@ -1,0 +1,137 @@
+/**
+ * /hub/admin/pnm-search-gaps: Poker Near Me searches that found nothing.
+ *
+ * Staff view of discovery item 3: the most repeated zero-result searches
+ * (query, filters, coarse city/state), so venue and schedule coverage work
+ * follows what players actually look for. Client-rendered shell like
+ * /hub/admin/daily-content: it calls /api/admin/pnm-search-gaps with the
+ * session's Bearer token and that route does the admin check.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
+import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+
+const C = {
+  bg: '#000000',
+  panelSoft: 'rgba(255, 255, 255, 0.05)',
+  border: 'rgba(255, 255, 255, 0.1)',
+  text: '#E4E6EB',
+  dim: 'rgba(255, 255, 255, 0.6)',
+  cyan: '#00D4FF',
+  red: '#ef4444',
+};
+const WINDOWS = [7, 30, 90];
+const SURFACE_LABELS = { 'global-search': 'Search', 'daily-schedule': 'Daily Schedule', 'trip-planner': 'Trip Planner' };
+
+function readLocalAccessToken() {
+  try {
+    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+const fmtTime = (iso) => {
+  try {
+    return new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch (_e) {
+    return '-';
+  }
+};
+
+function filterText(filters) {
+  const entries = Object.entries(filters || {});
+  return entries.length ? entries.map(([k, v]) => `${k}: ${v}`).join(' / ') : '-';
+}
+
+export default function PnmSearchGapsAdmin() {
+  const [days, setDays] = useState(30);
+  const [state, setState] = useState({ loading: true, error: '', gaps: [], status: 0 });
+
+  const load = useCallback(async (windowDays) => {
+    const token = readLocalAccessToken();
+    if (!token) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
+    setState((prev) => ({ ...prev, loading: true, error: '' }));
+    try {
+      const res = await fetch(`/api/admin/pnm-search-gaps?days=${windowDays}&limit=200`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { setState({ loading: false, error: json.error || `HTTP ${res.status}`, gaps: [], status: res.status }); return; }
+      setState({ loading: false, error: '', gaps: json.gaps || [], status: 200 });
+    } catch (error) {
+      setState({ loading: false, error: error?.message || 'Network Error', gaps: [], status: 0 });
+    }
+  }, []);
+
+  useEffect(() => { load(days); }, [days, load]);
+
+  let body;
+  if (state.status === 401) {
+    body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>This Report Requires An Admin Session. Sign In And Reload.</p>;
+  } else if (state.status === 403) {
+    body = <p className={consoleStyles.state} role="alert" style={{ color: C.red }}>Forbidden - Admin Only.</p>;
+  } else if (state.loading) {
+    body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>Loading Searches...</p>;
+  } else if (state.error) {
+    body = <p className={consoleStyles.state} role="alert" style={{ color: C.red }}>Failed To Load: {state.error}</p>;
+  } else if (!state.gaps.length) {
+    body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>No Zero-Result Searches In This Window.</p>;
+  } else {
+    body = (
+      <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Zero-Result Searches" style={{ overflowX: 'auto', marginTop: 16 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr style={{ textAlign: 'left', color: C.dim }}>
+              <th style={{ padding: 8 }}>Searches</th>
+              <th style={{ padding: 8 }}>Query</th>
+              <th style={{ padding: 8 }}>Filters</th>
+              <th style={{ padding: 8 }}>Place</th>
+              <th style={{ padding: 8 }}>Where</th>
+              <th style={{ padding: 8 }}>Last Seen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.gaps.map((gap, index) => (
+              <tr key={`${gap.surface}-${gap.query_norm}-${index}`} style={{ borderTop: `1px solid ${C.border}` }}>
+                <td style={{ padding: 8, fontWeight: 700 }}>{gap.search_count}</td>
+                <td style={{ padding: 8 }}>{gap.query_norm || '-'}</td>
+                <td style={{ padding: 8 }}>{filterText(gap.filters)}</td>
+                <td style={{ padding: 8 }}>{[gap.city, gap.state].filter(Boolean).join(', ') || '-'}</td>
+                <td style={{ padding: 8 }}>{SURFACE_LABELS[gap.surface] || gap.surface}</td>
+                <td style={{ padding: 8 }}>{fmtTime(gap.last_seen_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Head>
+        <title>Poker Near Me Search Gaps | Admin | Smarter.Poker</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Head>
+      <main className={consoleStyles.surface} style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'Inter, -apple-system, sans-serif', padding: '0 12px' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
+          <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Poker Near Me Search Gaps</h1>
+          <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Searches That Found Nothing, Most Repeated First. City And State Only, Never A Player.</p>
+          <div role="group" aria-label="Report Window" style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+            {WINDOWS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={days === value}
+                onClick={() => setDays(value)}
+                style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${days === value ? C.cyan : C.border}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}
+              >
+                Last {value} Days
+              </button>
+            ))}
+          </div>
+          {body}
+        </div>
+      </main>
+    </>
+  );
+}
