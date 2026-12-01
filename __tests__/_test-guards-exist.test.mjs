@@ -1149,6 +1149,7 @@ import './trivia-two-option-questions.test.mjs';
 import './trivia-server-hardening-20261130.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
+import './training-folded-cards-guard.test.mjs';
 import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
