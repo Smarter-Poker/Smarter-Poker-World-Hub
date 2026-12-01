@@ -1,4 +1,5 @@
 import { US_STATES_BY_CODE, cityTitleToSlug } from '../home-games/locationUtils.js';
+import { gameIntentInventory, roomsForGame, intentGameBySlug } from './intentPages.mjs';
 
 const EXCLUDED_VENUE_TYPES = new Set(['series', 'tour', 'home_game']);
 
@@ -108,6 +109,21 @@ export function buildPokerVenueSitemapUrls(venues = []) {
       const entry = cities.get(cityKey);
       entry.lastmod = newerOf(entry.lastmod, lastmod);
     }
+  }
+
+  // "<Game> Games In <State>" pages (intentPages.mjs): only the pairs with
+  // enough rooms for the page to answer 200, by the rule the page applies.
+  for (const entry of gameIntentInventory(venues)) {
+    let lastmod = null;
+    for (const room of roomsForGame(venues, entry.state, intentGameBySlug(entry.game))) {
+      lastmod = newerOf(lastmod, venueLastmod(room));
+    }
+    urls.push({
+      path: entry.path,
+      priority: '0.6',
+      changefreq: 'weekly',
+      ...(lastmod ? { lastmod } : {}),
+    });
   }
 
   return urls;

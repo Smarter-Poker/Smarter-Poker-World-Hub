@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 
 import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import * as listedRooms from '../src/lib/poker-near-me/listedRooms.mjs';
+import * as publicVenuePrivacy from '../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
@@ -168,6 +169,7 @@ function dailyDeps(db) {
     '../../../src/lib/security/imageHosts.js': { safeImageUrl: () => null },
     '../../../src/lib/poker-near-me/dailyTournamentData.mjs': dailyTournamentData,
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
+    '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs': publicVenuePrivacy,
     '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
   };

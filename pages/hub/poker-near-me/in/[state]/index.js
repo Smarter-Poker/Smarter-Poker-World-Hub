@@ -5,6 +5,7 @@ import SmarterLocalGeoActionBar from '../../../../../src/components/seo/SmarterL
 import { aggregateVenueCities, fetchPokerVenueLocation, resolveStateSlug, venueLocationCanonical } from '../../../../../src/lib/poker-near-me/locationPages';
 
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
+import { intentRelatedLinks, requestOrigin } from '../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../../../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../../../../src/lib/server/venueStats.mjs';
 // AEO phase 3 (2026-09-18): one template with nothing measuring it. The
@@ -49,7 +50,13 @@ export async function getServerSideProps({ params, req, res, query }) {
       return { props: {} };
     }
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
-    return { props: { ...result, state, cities, venueStats: await getVenueStatsProps() } };
+    const searchLinks = await intentRelatedLinks({
+      origin: requestOrigin(req),
+      state,
+      venues: result.venues,
+      excludePath: `/hub/poker-near-me/in/${state.slug}`,
+    }).catch(() => []);
+    return { props: { ...result, state, cities, searchLinks, venueStats: await getVenueStatsProps() } };
   } catch (_) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '60');

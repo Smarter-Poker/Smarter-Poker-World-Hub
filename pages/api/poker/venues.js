@@ -18,7 +18,7 @@ import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayNam
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
-import allVenuesData from '../../../data/all-venues.json';
+import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 // Home-group coordinate privacy. See src/lib/home-games/geoPrivacy.js —

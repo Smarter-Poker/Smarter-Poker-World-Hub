@@ -65,9 +65,9 @@
  * the directory never had (Caesars Palace, Golden Nugget Las Vegas, JACK
  * Cleveland and others) and verified seven suppressed address-less rows
  * (MGM Grand, Mohegan Sun, Beau Rivage and others), retiring their duplicates.
- * It is now 536: 20261201130400 listed 17 more PokerAtlas rooms (Dakota Magic,
- * Prairie Band, Royal River, Sky Dancer and others) once the collectors
- * followed the directory and named the rooms it still lacked.
+ * It was 536 after 20261201130400 listed 17 more PokerAtlas rooms; it is now
+ * 534: 20261201153750 retired Harveys Lake Tahoe (2177, now Caesars Tahoe 2057)
+ * and Sarasota Kennel Club (2256, the One-Eyed Jacks room 1950) as duplicates.
  * CI fails on any figure above live; one below live is only a warning.
  *
  * The first version of this module (2026-11-28, PRs #3210/#3224) counted

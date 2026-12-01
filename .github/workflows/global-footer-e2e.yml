@@ -33,6 +33,13 @@ on:
         description: Exact Published Video Library Revision
         type: string
         required: false
+  # MERGE QUEUE (2026-12-01): main is guarded by a merge queue, so every
+  # required check here must also run on the queue's combined commit
+  # (gh-readonly-queue/main/...). A required check that never reports on
+  # merge_group stalls the queue. Guarded by
+  # __tests__/required-checks-run-in-the-merge-queue.law.test.mjs.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: global-footer-e2e-${{ github.ref }}
@@ -55,7 +62,7 @@ jobs:
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
     name: Required browser gates
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
@@ -86,9 +93,41 @@ jobs:
           restore-keys: |
             pw-wh-${{ runner.os }}-
 
+      # The browser system packages (about 130 MB of .debs) were downloaded
+      # from the Ubuntu mirror on every run. On 2026-12-01 the mirror served
+      # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
+      # its timeout on every pull request. apt now keeps the .debs in a cached
+      # directory, so a run downloads only what changed.
+      - name: Restore browser system packages
+        id: pw-apt
+        if: ${{ runner.environment != 'self-hosted' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-
+
       - name: Install Chromium and WebKit
         run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium webkit; else npx playwright install --with-deps chromium webkit; fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium webkit
+          else
+            mkdir -p "$HOME/apt-archives/partial"
+            sudo rm -f /etc/apt/apt.conf.d/docker-clean
+            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
+            npx playwright install --with-deps chromium webkit
+            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+          fi
+
+      # Saved right after the install, not at job end, so a later step's
+      # failure or timeout cannot leave the cache empty for the next run.
+      - name: Save browser system packages
+        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       # `npm run build` runs the V31 scalar export contracts first, so the
       # pinned numerical runtime is needed here too.
@@ -211,7 +250,10 @@ jobs:
           retention-days: 14
 
   footer:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live }}
+    # Not a required check, so it does not run in the merge queue: a second
+    # ~30-minute browser run per queue entry would only hold runners that the
+    # required checks of the next entries need.
+    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && !inputs.reliability_incident_non_owner_live) }}
     name: Chromium and WebKit footer contract
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A clean production build currently takes about six minutes. The serialized
@@ -278,9 +320,41 @@ jobs:
           restore-keys: |
             pw-wh-${{ runner.os }}-
 
+      # The browser system packages (about 130 MB of .debs) were downloaded
+      # from the Ubuntu mirror on every run. On 2026-12-01 the mirror served
+      # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
+      # its timeout on every pull request. apt now keeps the .debs in a cached
+      # directory, so a run downloads only what changed.
+      - name: Restore browser system packages
+        id: pw-apt
+        if: ${{ runner.environment != 'self-hosted' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-
+
       - name: Install Chromium and WebKit
         run: |
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then npx playwright install chromium webkit; else npx playwright install --with-deps chromium webkit; fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium webkit
+          else
+            mkdir -p "$HOME/apt-archives/partial"
+            sudo rm -f /etc/apt/apt.conf.d/docker-clean
+            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
+            npx playwright install --with-deps chromium webkit
+            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+          fi
+
+      # Saved right after the install, not at job end, so a later step's
+      # failure or timeout cannot leave the cache empty for the next run.
+      - name: Save browser system packages
+        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Verify Phase 3 static World menu contracts
         run: node --test __tests__/e2e-port.test.mjs __tests__/world-menu-mobile-phase3.test.mjs

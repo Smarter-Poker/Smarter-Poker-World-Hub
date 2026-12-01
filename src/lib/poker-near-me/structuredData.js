@@ -1,11 +1,7 @@
 const SITE_ORIGIN = 'https://smarter.poker';
 import { resolveTournamentWikidataLinks } from '../seo/wikidataRegistry.mjs';
 import { hostedVenueImageUrl } from './hostedVenueImage.mjs';
-import {
-  DEFAULT_EVENT_IMAGE,
-  deriveEventEndDate,
-  deriveOfferValidFrom,
-} from '../seo/eventSchemaHelpers.mjs';
+import { isPublishableStreetAddress, tournamentEventNode, tournamentStartDate } from './eventSchema.mjs';
 
 function absoluteUrl(value) {
   const url = String(value || '');
@@ -24,29 +20,9 @@ function compact(value) {
   );
 }
 
-/**
- * A street address we are not willing to publish as fact.
- *
- * AEO phase 2, 2026-09-17. Venue 1828 (Lodge Poker Club, Austin) carried
- * "123 Test St" and shipped it to Google inside PostalAddress on the Austin
- * and Texas directory pages: a placeholder left in a real business's record,
- * republished by us as its location. Structured data is a claim of fact, and
- * a wrong one about a real venue is worse than none at all, so an address
- * that looks like a placeholder is dropped and the locality, region and
- * country still stand. The row itself is the venue pipeline's to correct;
- * this is the guard that stops the next one reaching an engine.
- */
-export function isPublishableStreetAddress(value) {
-  const address = String(value || '').trim();
-  if (address.length < 5) return false;
-  if (/\btest\b|\bsample\b|\bexample\b|\bdummy\b|\bplaceholder\b/i.test(address)) return false;
-  if (/^(unknown|n\/?a|tbd|none|null|undefined)$/i.test(address)) return false;
-  // "123 Main St", "123 Test St": the canonical made-up street number.
-  if (/^123\s+(test|main|fake|any)\b/i.test(address)) return false;
-  // An address with no digit at all is a neighbourhood, not a street address.
-  if (!/\d/.test(address)) return false;
-  return true;
-}
+// isPublishableStreetAddress moved to eventSchema.mjs with the other room
+// facts; re-exported here because pages and tests import it from this file.
+export { isPublishableStreetAddress };
 
 export function serializePokerJsonLd(value) {
   return JSON.stringify(compact(value)).replace(/</g, '\\u003c');
@@ -209,23 +185,12 @@ export function buildSeriesDirectorySchema(series = [], totalCount = 0) {
   });
 }
 
-function formatIsoTournamentStartDate(tournament) {
-  const dateStr = tournament.event_date ? String(tournament.event_date).slice(0, 10) : null;
-  if (!dateStr || dateStr === '1970-01-01' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return undefined;
-  }
-  const timeRaw = tournament.start_time ? String(tournament.start_time).trim() : '';
-  const match = /^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*([AP]M)?$/i.exec(timeRaw);
-  if (match) {
-    let hour = parseInt(match[1], 10);
-    const minute = match[2];
-    const period = (match[3] || '').toUpperCase();
-    if (period === 'PM' && hour !== 12) hour += 12;
-    if (period === 'AM' && hour === 12) hour = 0;
-    const hh = String(hour).padStart(2, '0');
-    return `${dateStr}T${hh}:${minute}:00`;
-  }
-  return `${dateStr}T12:00:00`;
+function rowStartDate(tournament) {
+  return tournamentStartDate({
+    date: tournament?.event_date,
+    time: tournament?.start_time,
+    timeZone: tournament?.venue_timezone,
+  });
 }
 
 export function buildDailyTournamentSchema(tournaments = [], generatedAt, options = {}) {
@@ -238,7 +203,7 @@ export function buildDailyTournamentSchema(tournaments = [], generatedAt, option
   // values (the generation day, "Live Poker Room") the page never shows
   // (structured data audit, 2026-11-09).
   const supported = tournaments.filter(
-    (tournament) => Boolean(formatIsoTournamentStartDate(tournament)) && Boolean(tournament.venue_name)
+    (tournament) => Boolean(rowStartDate(tournament)) && Boolean(tournament.venue_name)
   );
   const items = supported.slice(0, 50).map((tournament, index) => {
     const isHomeGame = tournament.is_home_game || String(tournament.venue_id || '').startsWith('home_game_');
@@ -253,65 +218,27 @@ export function buildDailyTournamentSchema(tournaments = [], generatedAt, option
         ? `${SITE_ORIGIN}/hub/venues/${encodeURIComponent(String(tournament.venue_id))}`
         : canonical;
 
-    const startDate = formatIsoTournamentStartDate(tournament);
-    const endDate = deriveEventEndDate(startDate);
+    // One event builder for every page (eventSchema.mjs): the venue's own
+    // UTC offset, no invented noon start, the room's street address, the room
+    // as organizer, and an Offer only for a real buy-in.
     const sameAsLinks = resolveTournamentWikidataLinks(tournament);
-    const eventName = tournament.tournament_name || 'Daily Poker Tournament';
-    const hostName = String(tournament.venue_name || 'Smarter.Poker').trim();
-    const cityState = [tournament.city, tournament.state].filter(Boolean).join(', ');
-    const buyInNumber = tournament.buy_in != null ? (Number(tournament.buy_in) || 0) : null;
-    const buyInPhrase = buyInNumber != null && buyInNumber > 0 ? ` ($${buyInNumber.toLocaleString('en-US')} Buy-In)` : '';
-    const eventDescription = `${eventName}${buyInPhrase} At ${hostName}${cityState ? ` In ${cityState}` : ''}. Live Tournament Start Time, Buy-In, And Venue Details On Smarter.Poker.`;
-    const eventImage = tournament.logo_url && /^https?:\/\//i.test(String(tournament.logo_url))
+    const eventImage = tournament.logo_url && /^https:\/\//i.test(String(tournament.logo_url))
       ? String(tournament.logo_url)
-      : DEFAULT_EVENT_IMAGE;
-
+      : null;
+    const node = tournamentEventNode(tournament, {
+      pageUrl: canonical,
+      venueUrl,
+      image: eventImage,
+      locationFallbackType: 'SportsActivityLocation',
+      description: ({ name, roomName, cityState, buyInClause }) => `${name}${buyInClause} At ${roomName}${cityState ? ` In ${cityState}` : ''}. Live Tournament Start Time, Buy-In, And Venue Details On Smarter.Poker.`,
+    });
+    if (!node) return null;
     return {
       '@type': 'ListItem',
       position: index + 1,
-      item: {
-        '@type': 'SportsEvent',
-        name: eventName,
-        description: eventDescription,
-        image: eventImage,
-        url: venueUrl,
-        ...(sameAsLinks.length > 0 ? { sameAs: sameAsLinks } : {}),
-        startDate,
-        endDate,
-        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        eventStatus: 'https://schema.org/EventScheduled',
-        sport: 'Poker',
-        organizer: {
-          '@type': 'Organization',
-          name: hostName,
-          url: venueUrl,
-        },
-        performer: {
-          '@type': 'Organization',
-          name: hostName,
-          url: venueUrl,
-        },
-        location: {
-          '@type': 'SportsActivityLocation',
-          name: tournament.venue_name,
-          address: tournament.city || tournament.state ? {
-            '@type': 'PostalAddress',
-            addressLocality: tournament.city || undefined,
-            addressRegion: tournament.state || undefined,
-            addressCountry: 'US',
-          } : undefined,
-        },
-        offers: tournament.buy_in != null ? {
-          '@type': 'Offer',
-          price: Number(tournament.buy_in) || 0,
-          priceCurrency: 'USD',
-          availability: 'https://schema.org/InStock',
-          validFrom: deriveOfferValidFrom(startDate),
-          url: venueUrl,
-        } : undefined,
-      },
+      item: sameAsLinks.length > 0 ? { ...node, sameAs: sameAsLinks } : node,
     };
-  });
+  }).filter(Boolean).map((entry, index) => ({ ...entry, position: index + 1 }));
 
   return compact({
     '@context': 'https://schema.org',

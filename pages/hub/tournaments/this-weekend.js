@@ -33,11 +33,7 @@ import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
-import {
-  DEFAULT_EVENT_IMAGE,
-  deriveEventEndDate,
-  deriveOfferValidFrom,
-} from '../../../src/lib/seo/eventSchemaHelpers.mjs';
+import { tournamentEventNode } from '../../../src/lib/poker-near-me/eventSchema.mjs';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
 import { currentRoomLabel } from '../../../src/lib/venueClaims.mjs';
@@ -193,62 +189,20 @@ export function buildWeekendEventSchemaNodes(
     const venueName = String(t.venue_name || '').trim();
     if (!venueName || PLACEHOLDER_VENUE_RE.test(venueName)) continue;
 
-    const eventName = String(t.tournament_name || '').trim() || `${venueName} Poker Tournament`;
-    const eventUrl = resolveAbsoluteEventUrl(t, canonical);
-    const city = String(t.city || '').trim();
-    const state = String(t.state || '').trim();
-    const numericBuyIn = Number(t.buy_in);
-    const offerPrice = Number.isFinite(numericBuyIn) && numericBuyIn >= 0 ? numericBuyIn : 0;
-
-    const cityState = [city, state].filter(Boolean).join(', ');
-    const buyInClause = offerPrice > 0 ? ` ($${offerPrice.toLocaleString('en-US')} Buy-In)` : '';
-    const endDate = deriveEventEndDate(startDate);
-    const description = `${eventName}${buyInClause} At ${venueName}${cityState ? ` In ${cityState}` : ''}. View Live Start Time, Structure, And Buy-In Info On Smarter.Poker.`;
-
-    nodes.push({
-      '@type': 'Event',
-      '@id': `${canonical}#event-${nodes.length + 1}`,
-      name: eventName,
-      description,
-      image: DEFAULT_EVENT_IMAGE,
-      startDate,
-      ...(endDate ? { endDate } : {}),
-      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-      eventStatus: 'https://schema.org/EventScheduled',
-      url: eventUrl,
-      organizer: {
-        '@type': 'Organization',
-        name: venueName,
-        url: eventUrl,
+    // The shared event builder (src/lib/poker-near-me/eventSchema.mjs): the
+    // venue's UTC offset, the room's address, and an Offer only for a real
+    // buy-in. This published price 0 for every tournament with no stored
+    // buy-in, which reads as a freeroll.
+    const node = tournamentEventNode(
+      { ...t, tournament_name: String(t.tournament_name || '').trim() || `${venueName} Poker Tournament` },
+      {
+        type: 'Event',
+        id: `${canonical}#event-${nodes.length + 1}`,
+        venueUrl: resolveAbsoluteEventUrl(t, canonical),
+        pageUrl: canonical,
       },
-      performer: {
-        '@type': 'Organization',
-        name: venueName,
-        url: eventUrl,
-      },
-      location: {
-        '@type': 'Place',
-        name: venueName,
-        ...(city || state
-          ? {
-              address: {
-                '@type': 'PostalAddress',
-                ...(city ? { addressLocality: city } : {}),
-                ...(state ? { addressRegion: state } : {}),
-                addressCountry: 'US',
-              },
-            }
-          : {}),
-      },
-      offers: {
-        '@type': 'Offer',
-        price: offerPrice,
-        priceCurrency: 'USD',
-        availability: 'https://schema.org/InStock',
-        validFrom: deriveOfferValidFrom(startDate),
-        url: eventUrl,
-      },
-    });
+    );
+    if (node) nodes.push(node);
   }
 
   return nodes;
@@ -393,6 +347,10 @@ export function pickSsrWeekendTournament(row, dayName, dayDate) {
     format: row.format ?? null,
     city: row.city ?? null,
     state: row.state ?? null,
+    venue_timezone: row.venue_timezone ?? null,
+    venue_address: row.venue_address ?? null,
+    venue_zip: row.venue_zip ?? null,
+    venueType: row.venueType ?? null,
     logo_url: row.logo_url ?? null,
     source_url: row.source_url ?? null,
     pokerAtlasUrl: row.pokerAtlasUrl ?? null,

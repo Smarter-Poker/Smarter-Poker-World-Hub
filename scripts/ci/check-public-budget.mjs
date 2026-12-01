@@ -91,9 +91,15 @@ import process from 'node:process';
  * were removed. Count only the net 1,139,514 bytes and 57 first-party files.
  * The existing main-branch excess is excluded from this allowance.
  *
+ * DECEMBER 1, 2026: the owner approved replacing all fourteen World Hub
+ * cards with distinct illustrated settings. The app serves optimized WebP
+ * files; unused PNG sources stay unchanged. Allow only this change's
+ * measured net 1,645,742 bytes; file count is unchanged. The inherited
+ * main-branch excess is not absorbed into this card-art allowance.
+ *
  * THE NUMBER GOES DOWN. If you lower it, say in the commit what you removed.
  */
-const BUDGET_BYTES = 276_889_514;
+const BUDGET_BYTES = 278_535_256;
 
 /** Also a ratchet: a thousand new files is a problem a size cap can miss. */
 const BUDGET_FILES = 2_094;

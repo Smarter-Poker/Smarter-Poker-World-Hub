@@ -22,7 +22,7 @@
 import { createHmac } from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import allVenuesData from '../../../public/data/all-venues.json';
+import allVenuesData from '../../../public/data/poker-venue-directory-snapshot.json';
 // Pure, so the "did this run produce anything" rule is testable by running it.
 import { isTotalDispatchFailure } from '../../../src/lib/scraperRunOutcome.js';
 
@@ -120,8 +120,16 @@ export default async function handler(req, res) {
         const taskLimit = !isNaN(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
         const tierFilter = req.query.tier ? String(req.query.tier) : null;
 
-        // ── Load all venues from JSON (the 483-venue master list) ──
-        const allVenues = allVenuesData?.venues || [];
+        // ── Load all venues from JSON (the listed directory) ──
+        // The listed directory (snapshot of the live directory, refreshed at
+        // every build). Its PokerAtlas identity is the slug; the URL is built
+        // from it, never copied from a stale export.
+        const allVenues = (allVenuesData?.venues || []).map(v => ({
+            ...v,
+            poker_atlas_url: v.pokeratlas_slug
+                ? `https://www.pokeratlas.com/poker-room/${v.pokeratlas_slug}/tournaments`
+                : null,
+        }));
 
         if (allVenues.length === 0) {
             return res.status(200).json({ success: true, message: 'No venues found', count: 0 });
