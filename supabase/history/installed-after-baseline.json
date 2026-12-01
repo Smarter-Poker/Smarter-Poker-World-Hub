@@ -805,6 +805,12 @@
       "installedVersion": "20261201160557",
       "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
       "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
+    },
+    {
+      "path": "supabase/migrations/20261201210610_training_nash_charts_resteal_wars.sql",
+      "sha256": "9f6e54cbaf4e47c1fa007f6b2ffa4c39c8dbd0c2266c8e694c1814bc535d9f39",
+      "installedVersion": "20261201210610",
+      "installedName": "training_nash_charts_resteal_wars"
     }
   ]
 }

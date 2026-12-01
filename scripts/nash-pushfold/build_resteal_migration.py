@@ -40,25 +40,30 @@ def rows():
     data = json.load(open(os.path.join(HERE, 'resteal_charts.json')))
     assert data['model'] == MODEL and data['ante_bb'] == 1.0 and data['raise_to_bb'] == 2.0
     assert data['table_size'] == 6 and data['allow_raise'] is True
-    out, found = [], set()
+    out, found, withheld = [], set(), []
     for chart in data['charts']:
         if chart['node'] != 'vs_raise':
             continue
         opener, depth, hero = chart['opener'], chart['stack_depth'], chart['hero_position']
         assert chart['actions'] == ['fold', 'jam'], chart['actions']
         assert SEATS.index(hero) > SEATS.index(opener)
-        assert chart['gain_bb_in_sample'] <= MAX_NODE_GAIN_BB, (opener, depth, hero, chart['gain_bb_in_sample'])
+        found.add((depth, opener, hero))
+        if chart['gain_bb_in_sample'] > MAX_NODE_GAIN_BB:
+            # Not converged to the standard: the spot is withheld, never asked.
+            withheld.append((depth, opener, hero, chart['gain_bb_in_sample']))
+            continue
         play, folds, mixed = [], [], {}
         for hand in CLASSES:
-            h = chart['hands'][hand]
-            if h['published'] == 'jam':
+            jam, published, margin, se = chart['hands'][hand]
+            if published == 'J':
+                assert jam >= 0.995 and margin > 3 * se, (opener, depth, hero, hand)
                 play.append(hand)
-            elif h['published'] == 'fold':
+            elif published == 'F':
+                assert jam <= 0.005 and -margin > 3 * se, (opener, depth, hero, hand)
                 folds.append(hand)
             else:
-                assert h['published'] is None
-                mixed[hand] = h['strategy']['jam']
-        found.add((depth, opener, hero))
+                assert published is None
+                mixed[hand] = jam
         out.append(dict(
             depth=depth, hero=hero, opener=opener, action=node(opener), cell='push',
             play=play, folds=folds, mixed=mixed, gain=chart['gain_bb_in_sample'],
@@ -69,6 +74,7 @@ def rows():
     want = {(d, o, h) for d in DEPTHS for o in OPENERS for h in SEATS if SEATS.index(h) > SEATS.index(o)}
     assert found == want, sorted(want ^ found)
     out.sort(key=lambda r: (OPENERS.index(r['opener']), r['depth'], SEATS.index(r['hero'])))
+    data['withheld'] = sorted(withheld)
     return out, data
 
 
@@ -100,6 +106,9 @@ HEADER = """-- Resteal Wars (mtt-009) re-jam charts, six-handed, 1 BB big-blind 
 -- plays its pure best response (largest margin change {swing:.3f} BB).
 -- Everything else is stored 0.11 to 0.89 and never asked ({mixed} hand
 -- entries across all rows).
+--
+-- Withheld (in-sample gain above 0.0005 BB, so no row; never asked):
+{withheld}
 --
 -- Install order: either. The live code reads these villain_action values
 -- only for mtt-009 (chartNodes facing_raise). Encoding as in
@@ -143,7 +152,8 @@ def render(data, source):
         n=len(data), n_train=source['n_train'], n_eval=source['n_eval'],
         gain=max(r['gain'] for r in data), held=max(r['held_out'] for r in data),
         se=max(r['se'] for r in data), swing=max(r['swing'] for r in data),
-        mixed=sum(len(r['mixed']) for r in data))
+        mixed=sum(len(r['mixed']) for r in data),
+        withheld='\n'.join(f'--   {o} raises, {h} responds, {d} BB: {g:.6f} BB' for d, o, h, g in source['withheld']))
     return header, body
 
 
