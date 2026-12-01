@@ -982,6 +982,9 @@ import './fleet-content-cleanup-migration.test.mjs';
 import './promo-campaigns.test.mjs';
 import './weekly-wire-newsletter.test.mjs';
 import './weekly-wire-v3-suite.test.mjs';
+// 2026-12-01: a test whose fixture is dated pins the clock it is judged at, so
+// the calendar reaching the fixture cannot flip its verdict.
+import './a-dated-fixture-pins-its-clock.law.test.mjs';
 import './aeo-discovery-hardening.law.test.mjs';
 import './geo-generative-engine-optimization.law.test.mjs';
 import './gsc-audit-remediation-20261126.law.test.mjs';
