@@ -3,6 +3,7 @@
  * Daily tournament listing with day selector, game type chips, and filters.
  */
 import React from 'react';
+import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -208,6 +209,7 @@ export default function DailyTournamentsTabPanel({
                 <div className="empty-state">
                     <p>No Daily Tournaments Match Your Filters For {filters.selectedDay}</p>
                     <button onClick={() => setFilters(f => ({ ...f, hubDailyGameType: 'all', hubDailyMinBuyin: '', hubDailyMaxBuyin: '', hubDailyMinGtd: '' }))}>Clear Daily Filters</button>
+                    <DiscoveryNextSteps kind="tournament" context="empty" title="No Tournament That Fits? Play One Online Now" />
                 </div>
             ) : (
                 <>

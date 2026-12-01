@@ -18,7 +18,7 @@
     "dialogs": 28,
     "persistenceFiles": 103,
     "realtimeFiles": 7,
-    "tests": 243,
+    "tests": 244,
     "markerCandidates": 418,
     "possibleUnwiredFunctions": 559,
     "routeStateCells": 752,
@@ -7925,6 +7925,7 @@
             "src/lib/training/pioV31GameIds.mjs"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -7964,6 +7965,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8006,6 +8008,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8033,6 +8036,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8068,6 +8072,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8108,6 +8113,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8126,6 +8132,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8150,6 +8157,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
             "__tests__/training-arena-lobby-ui.test.mjs",
             "__tests__/training-card-visual-contract.test.mjs",
             "__tests__/training-casino-realism-catalog.test.mjs",
@@ -8162,6 +8170,7 @@
         }
       },
       "existingTests": [
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
@@ -55785,7 +55794,7 @@
         },
         {
           "name": "computeDisplayPot",
-          "line": 139,
+          "line": 145,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -55793,7 +55802,7 @@
         },
         {
           "name": "computeTableSeatStacks",
-          "line": 184,
+          "line": 190,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -55801,7 +55810,7 @@
         },
         {
           "name": "round1",
-          "line": 151,
+          "line": 157,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -55809,7 +55818,7 @@
         },
         {
           "name": "round2",
-          "line": 152,
+          "line": 158,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -55817,7 +55826,7 @@
         },
         {
           "name": "hashSeed",
-          "line": 215,
+          "line": 221,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -81402,7 +81411,7 @@
       "functions": [
         {
           "name": "isPioV31CatalogGame",
-          "line": 13,
+          "line": 15,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -81410,7 +81419,7 @@
         },
         {
           "name": "pioV31DrillGameForStreet",
-          "line": 22,
+          "line": 24,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -81418,7 +81427,7 @@
         },
         {
           "name": "streetOfHand",
-          "line": 27,
+          "line": 29,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -81426,7 +81435,7 @@
         },
         {
           "name": "trainThisHandHref",
-          "line": 36,
+          "line": 38,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -93495,6 +93504,7 @@
     "__tests__/phase2-seo-smarterdesign-fortress-20261127.law.test.mjs",
     "__tests__/phase23-calculator-schema.test.mjs",
     "__tests__/phases-35-50-aeo.test.mjs",
+    "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
     "__tests__/poker-near-me-phase-6.test.mjs",
     "__tests__/preflop-accessibility-phase7.test.mjs",
     "__tests__/preflop-charts-smarterdesign.law.test.mjs",
@@ -107859,6 +107869,7 @@
         }
       ],
       "tests": [
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs",
         "__tests__/training-card-visual-contract.test.mjs",
         "__tests__/training-casino-realism-catalog.test.mjs",
@@ -123809,7 +123820,8 @@
       "realtime": [],
       "tests": [
         "__tests__/training-chart-table-view.test.mjs",
-        "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs"
+        "__tests__/training-ev-ante-stacks-utg-balance.law.test.mjs",
+        "__tests__/training-pio-v31-serving.test.mjs"
       ]
     },
     {
@@ -130604,6 +130616,7 @@
         "__tests__/gsc-series2-phase2.test.mjs",
         "__tests__/no-slide-to-see.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
+        "__tests__/pnm-discovery-search-alerts-planner.test.mjs",
         "__tests__/the-home-page-title-and-share-image-are-honest.law.test.mjs"
       ]
     },
@@ -137710,7 +137723,7 @@
       {
         "file": "src/components/training/games/potMath.js",
         "name": "computeTableSeatStacks",
-        "line": 184,
+        "line": 190,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -142323,7 +142336,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 13,
+        "line": 15,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -142339,7 +142352,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 36,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -151091,7 +151104,7 @@
       {
         "file": "src/components/training/games/potMath.js",
         "name": "computeTableSeatStacks",
-        "line": 184,
+        "line": 190,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155704,7 +155717,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 13,
+        "line": 15,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155720,7 +155733,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 36,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,

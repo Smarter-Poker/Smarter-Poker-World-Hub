@@ -17,6 +17,7 @@ import { MORE_TOOL_SECTIONS, moreSectionForSlug, orderedMoreSections, sectionId 
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const RoadTripPlanner = dynamic(() => import('./RoadTripPlanner'), { ssr: false });
+const CityTripPlanner = dynamic(() => import('./CityTripPlanner'), { ssr: false });
 const SocialLayer = dynamic(() => import('./SocialLayer'), { ssr: false });
 const TournamentAlerts = dynamic(() => import('./TournamentAlerts'), { ssr: false });
 const NearMeNowFeed = dynamic(() => import('./NearMeNowFeed'), { ssr: false });
@@ -57,6 +58,7 @@ export default function MoreTabPanel({
     openVenueModal,
     authToken: authTokenProp,
     requireOnline,
+    favorites = {},
 }) {
     const effectiveVenues = allVenuesForMap.length > 0 ? allVenuesForMap : venues;
     const leadingToolKey = moreSectionForSlug(entrySlug);
@@ -164,6 +166,7 @@ export default function MoreTabPanel({
                     <h3 className="pnm-subsection__title">Road Trip Planner</h3>
                 </PokerNearMePanelShell>
                 <LazyPanel eager={leadingToolKey === 'roadtrip'} minHeight={320}>
+                    <CityTripPlanner venues={effectiveVenues} favorites={favorites} defaultPlace={gpsLocationLabel || ''} />
                     <div onClickCapture={gate}>
                         <RoadTripPlanner venues={effectiveVenues} userLocation={userLocation} dailyTournaments={dailyTournaments} series={series} locationCity={gpsLocationLabel ? gpsLocationLabel.split(',')[0]?.trim() : ''} locationState={gpsLocationLabel ? gpsLocationLabel.split(',')[1]?.trim() : ''} />
                     </div>

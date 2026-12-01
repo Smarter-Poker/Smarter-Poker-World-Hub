@@ -117,6 +117,12 @@ export function isTournamentPotContext({
  * Tournaments ALWAYS carry a 1 BB ante (or larger if explicitly configured).
  */
 export function resolveTournamentAnte({ isTournament = false, bbAnte = null, scenario = null } = {}) {
+    // A solver question that states its own table states its ante too: a
+    // tournament chip-EV solve with no ante is drawn with none.
+    if (scenario?.solverTableExplicit === true && scenario?.ante !== undefined && scenario?.ante !== null) {
+        const stated = Number(scenario.ante);
+        if (Number.isFinite(stated) && stated >= 0) return Math.round(stated * 10) / 10;
+    }
     const explicit = bbAnte != null ? Number(bbAnte) : Number(scenario?.ante ?? scenario?.bbAnte);
     const validExplicit = Number.isFinite(explicit) && explicit >= 0 ? explicit : null;
     if (isTournament) {
