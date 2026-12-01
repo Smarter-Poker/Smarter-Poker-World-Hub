@@ -621,5 +621,74 @@ class RuntimeProof(unittest.TestCase):
             neighbor.wait()
 
 
+class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
+    """2026-11-14: a PokerAtlas collector outlived its runner, held the writer
+    lock for 17 days, and every later release exited at once behind it."""
+
+    def test_the_watch_stops_only_an_orphan(self):
+        import supervised_runtime as sr
+        self.assertIsNone(sr.watch_supervisor(environ={}), 'run by hand: nothing is watched')
+        self.assertIsNone(sr.watch_supervisor(environ={sr.SUPERVISOR_ENV: '1'}), 'launchd itself is never the runner')
+        stopped, exited = [], []
+        parents = iter([4242, 4242, 1])
+        t = sr.watch_supervisor(interval=0.01, grace=0.01, getppid=lambda: next(parents, 1),
+                                stop=lambda: stopped.append(True), force_exit=exited.append,
+                                environ={sr.SUPERVISOR_ENV: '4242'})
+        t.join(2)
+        self.assertEqual(stopped, [True])
+        self.assertEqual(exited, [sr.EXIT_ORPHANED])
+
+    def test_a_collector_whose_runner_is_killed_stops_itself(self):
+        import subprocess, signal, textwrap, time as _time
+        scripts = Path(__file__).resolve().parent
+        child_code = textwrap.dedent(f"""
+            import signal, sys, time
+            sys.path.insert(0, {str(scripts)!r})
+            from supervised_runtime import watch_supervisor
+            signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+            watch_supervisor(interval=0.1, grace=5)
+            while True: time.sleep(0.1)
+        """)
+        runner_code = textwrap.dedent(f"""
+            import os, subprocess, sys, time
+            env = dict(os.environ, SMARTER_RUNTIME_SUPERVISOR_PID=str(os.getpid()))
+            child = subprocess.Popen([sys.executable, '-c', {child_code!r}], env=env, start_new_session=True)
+            print(child.pid, flush=True)
+            time.sleep(60)
+        """)
+        runner = subprocess.Popen([sys.executable, '-c', runner_code], stdout=subprocess.PIPE, text=True)
+        child_pid = int(runner.stdout.readline())
+        try:
+            _time.sleep(0.5)
+            os.kill(child_pid, 0)  # the collector is running under its runner
+            runner.kill()          # the runner dies without forwarding a signal
+            runner.wait(5)
+            deadline = _time.monotonic() + 10
+            alive = True
+            while alive and _time.monotonic() < deadline:
+                try:
+                    os.kill(child_pid, 0)
+                    _time.sleep(0.1)
+                except ProcessLookupError:
+                    alive = False
+            self.assertFalse(alive, 'the orphaned collector stopped itself')
+        finally:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    def test_every_collector_is_supervised_and_ships_the_watch(self):
+        scripts = Path(__file__).resolve().parent
+        for component, (files, _inputs) in runtime.COMPONENTS.items():
+            with self.subTest(component=component):
+                self.assertIn('scripts/supervised_runtime.py', files)
+                entry = (scripts.parent / files[0]).read_text()
+                tail = entry[entry.rindex('if __name__'):]
+                self.assertIn('watch_supervisor()', tail)
+        source = (scripts / 'local_scraper_runtime.py').read_text()
+        self.assertIn("'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())", source)
+
+
 if __name__ == '__main__':
     unittest.main()

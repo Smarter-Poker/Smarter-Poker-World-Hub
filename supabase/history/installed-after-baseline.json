@@ -757,6 +757,12 @@
       "sha256": "4724b376fe0c85e0a870e2b18788473a0cca1973e416b1301d34eb9d564e0b5b",
       "installedVersion": "20261201121327",
       "installedName": "pnm_a_venue_website_is_never_a_directory_page"
+    },
+    {
+      "path": "supabase/migrations/20261201130400_pnm_directory_lists_the_remaining_pokeratlas_rooms.sql",
+      "sha256": "bfd7fbfa2e4c617383c9f4693058ad441abea2a731d02ca7c36ccc8f2a2249a3",
+      "installedVersion": "20261201130400",
+      "installedName": "pnm_directory_lists_the_remaining_pokeratlas_rooms"
     }
   ]
 }

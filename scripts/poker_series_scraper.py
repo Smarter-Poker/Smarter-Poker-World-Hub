@@ -4164,6 +4164,8 @@ def run_daemon():
 
 
 if __name__ == "__main__":
+    from supervised_runtime import watch_supervisor
+    watch_supervisor()
     if "--daemon" in sys.argv:
         run_daemon()
     else:

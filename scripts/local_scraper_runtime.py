@@ -26,6 +26,7 @@ FILES = (
     'scripts/pokeratlas-live-daemon.py',
     'scripts/scraper_data_truth.py',
     'scripts/browser_heal.py',
+    'scripts/supervised_runtime.py',
 )
 # all-venues.json is not an input (2026-12-01): the collectors read listed rooms
 # from the database (public.pnm_listed_room_pokeratlas_slugs and poker_venues).
@@ -33,12 +34,13 @@ INPUTS = ('pokeratlas-slug-map.json',)
 COMPONENTS = {
     'pokeratlas': (FILES, INPUTS),
     'tours': (('scripts/tour_stealth_scraper.py', 'scripts/scraper_data_truth.py',
-               'scripts/browser_heal.py'), ()),
+               'scripts/browser_heal.py', 'scripts/supervised_runtime.py'), ()),
     'tournaments': (('scripts/tournament-schedule-daemon.py',
-                     'scripts/scraper_data_truth.py', 'scripts/browser_heal.py'),
+                     'scripts/scraper_data_truth.py', 'scripts/browser_heal.py',
+                     'scripts/supervised_runtime.py'),
                     ()),
     'series': (('scripts/poker_series_scraper.py', 'scripts/scraper_data_truth.py',
-                'scripts/browser_heal.py'),
+                'scripts/browser_heal.py', 'scripts/supervised_runtime.py'),
                ('master_poker_series_list.json',)),
 }
 SUPABASE_URL = 'https://kuklfnapbkmacvwxktbh.supabase.co'
@@ -622,7 +624,10 @@ def run_logged(root, log_maintenance=None):
             env = dict(os.environ)
             env.pop('SUPABASE_KEY', None)
             env.update({'NEXT_PUBLIC_SUPABASE_URL': auth['url'],
-                        'SUPABASE_SERVICE_ROLE_KEY': auth['key'], 'PYTHONUNBUFFERED': '1'})
+                        'SUPABASE_SERVICE_ROLE_KEY': auth['key'], 'PYTHONUNBUFFERED': '1',
+                        # The collector stops itself if this runner dies without
+                        # forwarding a signal (scripts/supervised_runtime.py).
+                        'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())})
             try:
                 flush_outbox(root)
             except RuntimeFault as error:
