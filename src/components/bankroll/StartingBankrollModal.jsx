@@ -14,6 +14,7 @@ import { motion } from 'framer-motion';
 import { setStartingBankroll } from '../../lib/bankroll/bankrollSelectors';
 import toast from '../../stores/toastStore';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
+import { Z_INDEX } from '../../lib/zIndexAuthority';
 
 export default function StartingBankrollModal({ userId, onComplete, onClose }) {
     const [amount, setAmount] = useState('');
@@ -150,7 +151,7 @@ const styles = {
         // Above the fixed global header (10050), level with the other dialogs that
         // must clear it, below the toasts (100000). Pinned by
         // __tests__/the-log-sheet-sits-above-the-global-header.law.test.mjs.
-        zIndex: 10100,
+        zIndex: Z_INDEX.ABOVE_GLOBAL_HEADER,
         padding: 20,
     },
     modal: {

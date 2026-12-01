@@ -84,7 +84,8 @@ fi
 
 ALL_JS_FILES=$(echo "$CHANGED_FILES" | grep -v 'public/hub/club-arena/assets/' | grep -E '(\.(js|jsx|ts|tsx)$|^(pages|app|src|components|lib|utils)/.*\.(mjs|cjs)$)' | grep -v node_modules | grep -v '.next/')
 JS_FILES=$(echo "$CONTENT_FILES" | grep -v 'public/hub/club-arena/assets/' | grep -E '(\.(js|jsx|ts|tsx)$|^(pages|app|src|components|lib|utils)/.*\.(mjs|cjs)$)' | grep -v node_modules | grep -v '.next/')
-DEPLOY_CONFIG_FILES=$(echo "$CHANGED_FILES" | grep -E '^(vercel|package|package-lock|tsconfig|jsconfig)\.json$|^config/.*\.json$|^next\.config\.(js|mjs|ts)$')
+DEPLOY_CONFIG_FILES=$(echo "$CHANGED_FILES" | grep -E '^\.vercelignore$|^(vercel|package|package-lock|tsconfig|jsconfig)\.json$|^config/.*\.json$|^next\.config\.(js|mjs|ts)$')
+VERCEL_PARITY_FILES=$(echo "$CHANGED_FILES" | grep -E '^\.vercelignore$|^(vercel|package|package-lock)\.json$|^next\.config\.(js|mjs|ts)$|^(__tests__|tests|scripts|pages|app|src|components|lib|utils|services)/')
 
 # Even when no JS/TS files changed, edits to Vercel/package/config JSON can
 # immediately break Vercel deployments with zero build logs. Validate JSON
@@ -105,6 +106,23 @@ if [ -n "$DEPLOY_CONFIG_FILES" ]; then
         fi
     fi
     echo -e "${GREEN}  ✓ Deploy & config JSON passed validation.${NC}"
+    echo ""
+fi
+
+# Validate `.vercelignore` deploy parity whenever `.vercelignore`, build config,
+# tests, scripts, or application source changed so no helper/asset/module
+# required on Vercel is silently dropped (incident 86bcafc1 / #3360 / #3374).
+if [ -n "$VERCEL_PARITY_FILES" ] && [ -f "scripts/ci/check-vercelignore-parity.mjs" ]; then
+    echo "CHECK 0b: .vercelignore deploy-parity validation..."
+    node -e "require.resolve('ignore')" >/dev/null 2>&1 || {
+        echo "PUSH BLOCKED: install locked private dependencies; 'ignore' is unavailable for .vercelignore parity validation."
+        exit 1
+    }
+    if ! node scripts/ci/check-vercelignore-parity.mjs --merge-against refs/remotes/origin/main; then
+        echo -e "${RED}  ✗ FATAL: .vercelignore deploy-parity check failed.${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}  ✓ .vercelignore deploy-parity passed.${NC}"
     echo ""
 fi
 
@@ -140,8 +158,16 @@ for file in $JS_FILES; do
         # Check if the hook is actually called (hookName( or hookName< for TypeScript generics)
         CALL_COUNT=$(grep -cE "${hook}\s*[<(]" "$file" 2>/dev/null | tail -1)
         CALL_COUNT=${CALL_COUNT:-0}
+        # A hook passed on as a value is used too: the SSR-safe alias
+        #   const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+        # calls useLayoutEffect through the alias. Count whole-word references on
+        # lines that are neither the import nor a comment (2026-11-28: six store
+        # pages were flagged "NEVER CALLED" for exactly this, and removing the
+        # import would have broken them).
+        REF_COUNT=$(grep -vE '^[[:space:]]*(import[[:space:]]|//|/?\*)' "$file" 2>/dev/null | grep -cw "${hook}" | tail -1)
+        REF_COUNT=${REF_COUNT:-0}
 
-        if [ "$CALL_COUNT" -eq 0 ]; then
+        if [ "$CALL_COUNT" -eq 0 ] && [ "$REF_COUNT" -eq 0 ]; then
             echo -e "${YELLOW}  ⚠ WARNING: ${file}${NC}"
             echo -e "    Hook '${hook}' is imported but NEVER CALLED."
             echo "    This can cause ReferenceErrors during SSG. Please clean up unused imports."
@@ -303,7 +329,14 @@ for file in $JS_FILES; do
     echo "$file" | grep -qE '^pages/api/' && continue
 
     # Check if file has fetch calls to /api/
-    HAS_FETCH=$(grep -c "fetch('/api/\|fetch(\"/api/\|fetch(\`/api/" "$file" 2>/dev/null)
+    # A fetch whose line, or the line just above it, carries a "public-api:"
+    # note calls a route that needs no token on purpose (the note says why);
+    # it is not counted.
+    HAS_FETCH=$(awk '
+        /fetch\(.\/api\// { if (prev !~ /public-api:/ && $0 !~ /public-api:/) n++ }
+        { prev = $0 }
+        END { print n + 0 }' "$file" 2>/dev/null)
+    HAS_FETCH=${HAS_FETCH:-0}
     if [ "$HAS_FETCH" -gt 0 ]; then
         # Check if file imports getAccessToken or authedFetch
         HAS_AUTH=$(grep -c "getAccessToken\|authedFetch\|Authorization.*Bearer" "$file" 2>/dev/null)
@@ -495,7 +528,14 @@ if [ -n "$TS_FILES" ]; then
         # whose only sin is not having been pushed yet. Which is every new branch
         # whose first push failed for any other reason, and every push made
         # without -u. Found 2026-09-01 when it blocked exactly that.
-        REMOTE_HEAD=$(git rev-parse --verify --quiet "@{u}" || git rev-parse --verify --quiet "HEAD~1")
+        #
+        # 2026-11-28: the baseline is now PUSH_BASE, the merge-base with
+        # origin/main that every other check here already measures against.
+        # "@{u} or HEAD~1" was wrong after `git merge origin/main`: HEAD~1 is
+        # the branch's own previous commit, which predates main's new commits,
+        # so a type error that landed on MAIN was reported as "NEW ... introduced
+        # by this push" and blocked a branch that never touched that file.
+        REMOTE_HEAD="$PUSH_BASE"
 
         # Run tsc on the CURRENT state (with our changes)
         CURRENT_ERRORS=$("$TSC_BIN" --noEmit --skipLibCheck 2>&1 | grep '^src/' | sort)
@@ -534,8 +574,17 @@ if [ -n "$TS_FILES" ]; then
 
         # Find errors that are NEW (in current but not in baseline). Keep this
         # POSIX-compatible because Husky may invoke hooks through /bin/sh.
+        #
+        # Errors are compared by "file(line,col): error TSnnnn" only, not by the
+        # message text after it. tsc truncates long unions ("... 231 more ...")
+        # and the members it prints first depend on program/check order, so the
+        # SAME error printed differently in the baseline worktree and was
+        # reported as NEW (2026-11-28, src/lib/bankroll/calculations.ts:107).
+        ts_error_key() { sed -E 's/^(.*: error TS[0-9]+).*$/\1/'; }
+        BASELINE_KEYS=$(printf '%s\n' "$BASELINE_ERRORS" | grep 'error TS' | ts_error_key)
         NEW_ERRORS=$(printf '%s\n' "$CURRENT_ERRORS" | grep 'error TS' | while IFS= read -r error_line; do
-            if ! printf '%s\n' "$BASELINE_ERRORS" | grep -Fqx "$error_line"; then
+            error_key=$(printf '%s\n' "$error_line" | ts_error_key)
+            if ! printf '%s\n' "$BASELINE_KEYS" | grep -Fqx "$error_key"; then
                 printf '%s\n' "$error_line"
             fi
         done)

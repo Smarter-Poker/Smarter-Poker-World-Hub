@@ -89,7 +89,8 @@ EVENT_ON_CONFLICT = "event_uid"
 # `series_errors` counts THIRD-PARTY fetch failures; the other three count OUR
 # faults. The exit gate at the foot of this file treats them differently for
 # that reason - see the note there.
-RUN_ERRORS = {"upsert_failed": 0, "rows_lost": 0, "patch_failed": 0, "series_errors": 0}
+RUN_ERRORS = {"upsert_failed": 0, "rows_lost": 0, "patch_failed": 0, "series_errors": 0,
+              "window_violations": 0}
 
 # PRODUCTIVITY IS NOT AN ERROR, AND MUST NOT LIVE IN RUN_ERRORS.
 #
@@ -176,6 +177,19 @@ def daemon_cycle_control(rows_written: object, run_errors: dict,
         "error_streak": error_streak,
         "sleep_seconds": sleep_seconds,
     }
+
+def daemon_next_cycle_at(cycle_started_at: float, finished_at: float,
+                         cycle_control: dict) -> float:
+    """Wall-clock time the next cycle starts.
+
+    The normal cadence counts from the previous cycle's START, so a 6 hour
+    schedule starts every 6 hours however long a cycle takes. A degraded
+    cycle's bounded retry backoff counts from when it finished.
+    """
+    sleep_seconds = float(cycle_control.get("sleep_seconds") or 0)
+    if cycle_control.get("degraded"):
+        return float(finished_at) + sleep_seconds
+    return float(cycle_started_at) + sleep_seconds
 
 # Words that describe almost every series page and therefore cannot prove that
 # a fetched page belongs to the requested series.  Identity is established from
@@ -379,11 +393,203 @@ def venue_page_confirms_series(series_name: str, venue_name: str, page_html: str
     return False
 
 
+_PA_LISTING_MONTHS = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+}
+
+
+def _pa_card_field(card_html: str, class_name: str) -> str:
+    match = re.search(
+        r'<span\b[^>]*class=["\'][^"\']*\b' + re.escape(class_name)
+        + r'\b[^"\']*["\'][^>]*>(.*?)</span>',
+        card_html or "", re.I | re.S,
+    )
+    return _visible_text(match.group(1)) if match else ""
+
+
+def parse_pa_listing_dates(value: str) -> tuple[Optional[str], Optional[str]]:
+    """Parse a PokerAtlas listing range: "Dec 3 - 6, 2026",
+    "Nov 16 - Dec 23, 2026", "Oct 30 - Feb 26, 2027" or "Dec 5, 2026".
+
+    The year is printed once, after the end date. A start month later than the
+    end month belongs to the previous year. Anything else returns (None, None)
+    rather than a guessed date.
+    """
+    text = re.sub(r"\s+", " ", (value or "").replace("\u2013", "-")).strip()
+    match = re.fullmatch(
+        r"([A-Za-z]{3})[a-z]*\.? (\d{1,2})"
+        r"(?: ?- ?(?:([A-Za-z]{3})[a-z]*\.? )?(\d{1,2}))?, (\d{4})",
+        text,
+    )
+    if not match:
+        return None, None
+    start_month = _PA_LISTING_MONTHS.get(match.group(1).lower())
+    end_month = _PA_LISTING_MONTHS.get((match.group(3) or match.group(1)).lower())
+    if not start_month or not end_month:
+        return None, None
+    end_year = int(match.group(5))
+    start_year = end_year - 1 if start_month > end_month else end_year
+    try:
+        start = date_cls(start_year, start_month, int(match.group(2)))
+        end = date_cls(end_year, end_month, int(match.group(4) or match.group(2)))
+    except ValueError:
+        return None, None
+    if end < start:
+        return None, None
+    return start.isoformat(), end.isoformat()
+
+
+def parse_pa_series_page_header(page_html: str) -> dict:
+    """Read a PokerAtlas series page's own dates and room from its header.
+
+    The header prints the range once ("Dec 24 - Jan 10, 2027") directly above
+    the address block (room name, then "City, ST"). Event rows on the same
+    page print only "Dec" and "24", so this range is the only place on the
+    page that carries the year. Returns only the fields it could read.
+    """
+    match = re.search(
+        r'<div\b[^>]*class=["\']date["\'][^>]*>\s*([^<]{4,60}?)\s*</div>\s*'
+        r'<div\b[^>]*class=["\']address["\'][^>]*>(.*?)</div>',
+        page_html or "",
+        re.I | re.S,
+    )
+    if not match:
+        return {}
+    header: dict = {}
+    start, end = parse_pa_listing_dates(_visible_text(match.group(1)))
+    if start and end:
+        header["start_date"], header["end_date"] = start, end
+    address = match.group(2)
+    venue = _pa_card_field(address, "name")
+    if venue:
+        header["venue_name"] = venue[:120]
+    location = re.fullmatch(r"(.+?),\s*([A-Z]{2})", _pa_card_field(address, "location"))
+    if location:
+        header["city"], header["state"] = location.group(1).strip()[:80], location.group(2)
+    description_years = pa_series_description_years(page_html)
+    if description_years:
+        header["description_years"] = description_years
+    return header
+
+
+_PA_DESC_MONTH = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
+    r"Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+)
+_PA_DESC_RANGE_RE = re.compile(
+    r"\b(?P<m1>" + _PA_DESC_MONTH + r")\s+(?P<d1>\d{1,2})(?:st|nd|rd|th)?"
+    r"(?:,?\s*(?P<y1>(?:19|20)\d{2}))?"
+    r"\s*(?:-|\u2013|\u2014|to|through|thru)\s*"
+    r"(?:(?P<m2>" + _PA_DESC_MONTH + r")\s+)?(?P<d2>\d{1,2})(?:st|nd|rd|th)?,?\s*"
+    r"(?P<y2>(?:19|20)\d{2})\b",
+    re.I,
+)
+
+
+def pa_series_description_years(page_html: str) -> list[int]:
+    """Years of every explicit date range in a series page's description.
+
+    Read from the meta/og description and any element whose class names a
+    description. A stale PokerAtlas page can carry a CURRENT-year header over
+    an old edition: deepstack-extravaganza-iv-venetian-las-vegas-2017 shows
+    "Oct 30 - Dec 23, 2026" in its header while its description says
+    "October 30 - November 26, 2017" and its events are the 2017 schedule.
+    """
+    page = page_html or ""
+    texts = []
+    for tag in re.finditer(r"<meta\b[^>]*>", page, re.I):
+        attrs = tag.group(0)
+        if re.search(r'(?:name|property)=["\'](?:og:)?description["\']', attrs, re.I):
+            content = re.search(r'content=(["\'])(.*?)\1', attrs, re.I | re.S)
+            if content:
+                texts.append(html_lib.unescape(content.group(2)))
+    texts += [
+        _visible_text(m.group(2))
+        for m in re.finditer(
+            r'<(div|p|section|span)\b[^>]*class=["\'][^"\']*\bdescription\b[^"\']*["\'][^>]*>'
+            r'(.*?)</\1\s*>',
+            page, re.I | re.S,
+        )
+    ]
+    years: set[int] = set()
+    for text in texts:
+        for m in _PA_DESC_RANGE_RE.finditer(text or ""):
+            end_year = int(m.group("y2"))
+            start_year = int(m.group("y1")) if m.group("y1") else end_year
+            if not m.group("y1"):
+                m1 = _PA_LISTING_MONTHS.get(m.group("m1").lower()[:3])
+                m2 = _PA_LISTING_MONTHS.get((m.group("m2") or m.group("m1")).lower()[:3])
+                if m1 and m2 and m1 > m2:
+                    start_year = end_year - 1
+            years.update({start_year, end_year})
+    return sorted(years)
+
+
+def pa_series_edition_year(series: dict) -> Optional[int]:
+    """The edition year a PokerAtlas slug ends with ("...-venetian-las-vegas-2017")."""
+    for value in (series.get("id"), series.get("series_uid"), series.get("pokeratlas_url"),
+                  series.get("source_url")):
+        slug = str(value or "").rstrip("/").rsplit("/", 1)[-1]
+        if slug.startswith("pa_"):
+            slug = slug[3:]
+        match = re.search(r"-((?:19|20)\d{2})$", slug)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def pa_page_window_for_series(series: dict, header: dict) -> tuple[Optional[str], Optional[str], str]:
+    """Choose the date window used to year-date and check a page's events.
+
+    The stored window is rewritten after every run from the first and last
+    event dates, so one event dated a year late (a December row read as next
+    December) kept the wrong window and the wrong year forever: on 2026-11-29
+    the Venetian's New Year's Extravaganza 2027 was stored as running all of
+    2027. The page's own header is the source the events come from, so it
+    wins whenever it overlaps the stored window or there is no stored window.
+    A header that does not overlap at all means the page is answering for
+    another edition; the stored window is returned with "page_window_disjoint"
+    and scrape_series() refuses the page rather than dating its events into
+    the stored edition.
+    """
+    stored_start = str(series.get("start_date") or "")[:10]
+    stored_end = str(series.get("end_date") or "")[:10]
+    page_start, page_end = header.get("start_date"), header.get("end_date")
+    if not page_start or not page_end:
+        return (stored_start or None), (stored_end or None), "no_page_window"
+    # Edition-year guard. A series created in year Y can run into January of
+    # Y+1, never later: a header starting after that is a current-year header
+    # on another edition's page. So is a header whose year the page's own
+    # description contradicts. Neither header is adopted.
+    page_years = {int(page_start[:4]), int(page_end[:4])}
+    edition_year = pa_series_edition_year(series)
+    description_years = set(header.get("description_years") or ())
+    if ((edition_year and int(page_start[:4]) > edition_year + 1)
+            or (description_years and not description_years & page_years)):
+        return (stored_start or None), (stored_end or None), "page_edition_mismatch"
+    try:
+        stored = (date_cls.fromisoformat(stored_start), date_cls.fromisoformat(stored_end))
+    except ValueError:
+        return page_start, page_end, "page_window"
+    page = (date_cls.fromisoformat(page_start), date_cls.fromisoformat(page_end))
+    if page[0] <= stored[1] and stored[0] <= page[1]:
+        return page_start, page_end, "page_window"
+    return stored_start, stored_end, "page_window_disjoint"
+
+
 def extract_pa_series_listing(page_html: str) -> list[dict]:
     """Return canonical series entries from the live PokerAtlas listing.
 
     The listing is a discovery source only.  Event facts are still accepted
     solely from each individual series page, with their own hash/timestamp.
+
+    Each listing card carries separate spans for the series title, venue,
+    "City, ST", date range and published event count.  The whole anchor text
+    used to be taken as the name ("Tampa, FL Tampa December 2026 Mega Stack
+    Seminole Hard Rock Tampa Dec 3 - 6, 2026"), which then failed identity
+    matching against every other source.  A card with no event count has not
+    published a schedule yet and is marked pending, not scraped and failed.
     """
     entries: list[dict] = []
     seen: set[str] = set()
@@ -402,17 +608,45 @@ def extract_pa_series_listing(page_html: str) -> list[dict]:
         if len(slug_tokens) < 2:
             continue
         seen.add(slug)
-        label = _visible_text(match.group(2))
+        card = match.group(2)
+        structured = bool(re.search(r'class=["\'][^"\']*\bseries-meta\b', card, re.I))
+        label = _pa_card_field(card, "title") if structured else ""
+        if not label:
+            label = _visible_text(card)
         if len(_series_identity_tokens(label)) < 1:
             label = " ".join(part.capitalize() for part in slug.split("-"))
-        entries.append({
+        entry = {
             "id": f"pa_{slug}",
             "name": label,
             "source_url": f"{PA_SERIES_LISTING_URL}/{slug}",
             "schedule_status": "published",
             "scrape_source": "pokeratlas_live_listing",
-        })
+        }
+        if structured:
+            venue = _pa_card_field(card, "venue")
+            location = _pa_card_field(card, "location")
+            loc = re.fullmatch(r"(.+?),\s*([A-Z]{2})", location)
+            start, end = parse_pa_listing_dates(_pa_card_field(card, "date"))
+            count_text = _pa_card_field(card, "count")
+            count = re.match(r"(\d+)\s+Events?\b", count_text, re.I)
+            if venue:
+                entry["venue_name"] = venue
+            if loc:
+                entry["city"], entry["state"] = loc.group(1).strip(), loc.group(2)
+            if start and end:
+                entry["start_date"], entry["end_date"] = start, end
+            entry["listed_event_count"] = int(count.group(1)) if count else 0
+            if not count or int(count.group(1)) == 0:
+                entry["schedule_status"] = "pending"
+        entries.append(entry)
     return entries
+
+
+def pa_series_listing_page_url(page: int) -> str:
+    return PA_SERIES_LISTING_URL if page <= 1 else f"{PA_SERIES_LISTING_URL}?page={page}"
+
+
+PA_SERIES_LISTING_MAX_PAGES = 10
 
 
 def merge_series_catalog(master: list[dict], discovered: list[dict]) -> list[dict]:
@@ -675,6 +909,64 @@ def parse_date_series(text: str, series_year: int = 0) -> Optional[str]:
             except: pass
     return None
 
+# One day either side of a series' published window: PokerAtlas prints
+# "Nov 18 - Dec 2, 2026" over a page whose first row is a Nov 17 satellite.
+# The year pickers and the parent-window guard must use the SAME slack, or a
+# row the picker kept fails the guard and the whole page is thrown away
+# (2026-11-29, Rock 'n' Roll Poker Open, 106 events dropped).
+SERIES_WINDOW_SLACK = timedelta(days=1)
+
+
+def series_event_date(month: str, day: str, series_year: int,
+                      window: tuple = (None, None),
+                      previous: Optional[str] = None) -> Optional[str]:
+    """Date a PokerAtlas event row that prints only "Dec" and "30".
+
+    PokerAtlas prints no year on event rows. Stamping every row with one year
+    turned December-into-January series into January-to-December ones: on
+    2026-11-29 six series (The Gardens Winter Series, Kelowna Cup, the Venetian
+    New Year's Extravaganza and three more) were listed as running all year
+    because their January 2027 events were stored as January 2026.
+
+    With the series' own window (from the PokerAtlas listing card) the year is
+    the one that puts the date inside it, and a date that fits no year in the
+    window is dropped rather than guessed. Without a window, rows are read in
+    the page's chronological order and a date more than 60 days before the
+    previous row rolls into the next year.
+    """
+    base = parse_date_series(f"{month} {day} {series_year}", series_year)
+    if not base:
+        return None
+    event_day = date_cls.fromisoformat(base)
+    start, end = window or (None, None)
+    if start and end:
+        try:
+            window_start = date_cls.fromisoformat(str(start)[:10])
+            window_end = date_cls.fromisoformat(str(end)[:10])
+        except ValueError:
+            window_start = window_end = None
+        if window_start and window_end:
+            for year in sorted({window_start.year, window_end.year}):
+                try:
+                    candidate = event_day.replace(year=year)
+                except ValueError:
+                    continue
+                if window_start - SERIES_WINDOW_SLACK <= candidate <= window_end + SERIES_WINDOW_SLACK:
+                    return candidate.isoformat()
+            return None
+    if previous:
+        try:
+            prior = date_cls.fromisoformat(previous)
+        except ValueError:
+            prior = None
+        while prior and (prior - event_day).days > 60:
+            try:
+                event_day = event_day.replace(year=event_day.year + 1)
+            except ValueError:
+                return None
+    return event_day.isoformat()
+
+
 def extract_series_year(series_uid: str) -> int:
     """Extract year from a series uid like 'pa_2026-spring-classic' -> 2026."""
     m = re.search(r"\b(202[3-9])\b", series_uid)
@@ -712,19 +1004,21 @@ def normalize_time_to_24h(raw: str) -> Optional[str]:
 def game_from(text: str) -> str:
     u = text.upper()
     if "PLO" in u or "OMAHA" in u: return "PLO"
-    if "MIXED" in u or "HORSE" in u or "8-GAME" in u: return "Mixed"
+    if "MIXED" in u or "HORSE" in u or "8-GAME" in u or "8 GAME" in u: return "Mixed"
     if "STUD" in u: return "Stud"
     if "RAZZ" in u: return "Razz"
     return "NLH"
 
 def game_from_pa(text: str) -> str:
     """Map PokerAtlas game_type strings to normalized game types."""
-    u = text.upper()
+    # Hyphens are spelling, not meaning: "No-Limit Hold'em" used to miss the
+    # "NO LIMIT HOLD" test and fall through to Limit Holdem below.
+    u = re.sub(r"[-\u2010-\u2015]", " ", text.upper())
     if "NL HOLDEM" in u or "NO LIMIT HOLD" in u or "NLH" in u: return "NL Holdem"
     if "PLO" in u or "POT LIMIT OMAHA" in u: return "PLO"
-    if "OMAHA" in u and "HI-LO" in u: return "Omaha Hi-Lo"
+    if "OMAHA" in u and re.search(r"HI\s*/?\s*LO", u): return "Omaha Hi-Lo"
     if "OMAHA" in u: return "PLO"
-    if "MIXED" in u or "HORSE" in u or "8-GAME" in u: return "Mixed"
+    if "MIXED" in u or "HORSE" in u or "8 GAME" in u: return "Mixed"
     if "STUD" in u: return "Stud"
     if "RAZZ" in u: return "Razz"
     if "LIMIT HOLD" in u and "NO LIMIT" not in u: return "Limit Holdem"
@@ -952,6 +1246,14 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
         "buy_in_min": min(buyins) if buyins else None,
         "buy_in_max": max(buyins) if buyins else None,
     }
+    # The room and "City, ST" printed on the same page as the events. Every
+    # PokerAtlas-collected series was stored without them, so its Series card
+    # could not say where it was. Only present values are written: a run whose
+    # page lacked the address block must not blank a stored venue.
+    for key in ("venue_name", "city", "state"):
+        value = str(series_result.get(key) or "").strip()
+        if value:
+            record[key] = value
     if not record["series_uid"]:
         return None
     return record
@@ -977,6 +1279,88 @@ def build_series_parent_refresh_patch(series_result: dict, batch_id: str,
         "scrape_status", "start_date", "end_date", "buy_in_min", "buy_in_max",
     }
     return {key: parent[key] for key in manual_safe if key in parent}
+
+
+def series_identity_name(name: object) -> str:
+    """A series name with its edition stripped, for duplicate detection only.
+
+    Lower case, curly quotes and apostrophes removed, parenthetical notes and
+    year-like tokens ("2027", "'26") dropped: "New Year's Extravaganza 2027"
+    and "New Year's Extravaganza" both become "new years extravaganza". A tour
+    prefix is kept, so the MSPT Main Event stop inside a festival stays a
+    different listing from the festival itself.
+    """
+    text = str(name or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    text = re.sub(r"\([^)]*\)", " ", text).replace("'", "")
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
+    return " ".join(t for t in tokens if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", t))
+
+
+def series_duplicate_of(parent: dict, candidates: list[dict]) -> Optional[str]:
+    """The id of a served series this new parent would duplicate, if any.
+
+    Same edition-free name, dates overlapping within three days, and no
+    contradiction in place (state, city) or tour code. On 2026-11-29 the Series
+    tab showed the Venetian's New Year's Extravaganza twice (a 2017 PokerAtlas
+    page beside the current one) and the Rock 'n' Roll Poker Open twice (a
+    hand-entered row beside the collected one).
+    """
+    name = series_identity_name(parent.get("series_name"))
+    if not name:
+        return None
+    try:
+        start = date_cls.fromisoformat(str(parent.get("start_date"))[:10]) - timedelta(days=3)
+        end = date_cls.fromisoformat(str(parent.get("end_date"))[:10]) + timedelta(days=3)
+    except ValueError:
+        return None
+
+    def clash(field: str, other: dict) -> bool:
+        mine = str(parent.get(field) or "").strip().lower()
+        theirs = str(other.get(field) or "").strip().lower()
+        return bool(mine and theirs and mine != theirs)
+
+    for row in candidates or []:
+        if row.get("is_suppressed") is True or row.get("series_uid") == parent.get("series_uid"):
+            continue
+        if series_identity_name(row.get("series_name")) != name:
+            continue
+        try:
+            row_start = date_cls.fromisoformat(str(row.get("start_date"))[:10])
+            row_end = date_cls.fromisoformat(str(row.get("end_date") or row.get("start_date"))[:10])
+        except ValueError:
+            continue
+        if row_end < start or row_start > end:
+            continue
+        if clash("state", row) or clash("city", row) or clash("tour_code", row):
+            continue
+        return str(row.get("series_uid") or row.get("id"))
+    return None
+
+
+def sb_find_duplicate_series(parent: dict) -> Optional[str]:
+    """Read served series overlapping the new parent's dates; None if unreadable."""
+    try:
+        start = date_cls.fromisoformat(str(parent.get("start_date"))[:10]) - timedelta(days=3)
+        end = date_cls.fromisoformat(str(parent.get("end_date"))[:10]) + timedelta(days=3)
+    except ValueError:
+        return None
+    params = (
+        f"?start_date=lte.{end.isoformat()}&end_date=gte.{start.isoformat()}"
+        "&or=(is_suppressed.is.null,is_suppressed.eq.false)"
+        "&select=id,series_uid,series_name,start_date,end_date,city,state,tour_code,is_suppressed"
+        "&limit=500"
+    )
+    try:
+        req = urllib.request.Request(
+            f"{SUPABASE_URL}/rest/v1/poker_series{params}",
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as response:
+            rows = json.loads(response.read() or b"[]")
+    except Exception as exc:
+        log(f"  [PARENT] duplicate check unavailable: {str(exc)[:120]}")
+        return None
+    return series_duplicate_of(parent, rows if isinstance(rows, list) else [])
 
 
 def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
@@ -1009,6 +1393,16 @@ def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
             )
             return existing[0].get("series_uid") == parent["series_uid"]
 
+        duplicate = sb_find_duplicate_series(parent)
+        if duplicate:
+            # Not an error the collector can retry away: somebody has to decide
+            # which listing is the series. It is skipped, logged, and shown
+            # once, instead of serving the same series twice.
+            series_result["duplicate_of"] = duplicate
+            log(f"  [PARENT] {parent['series_uid']} duplicates served series "
+                f"{duplicate}; not creating a second listing")
+            return False
+
         create_req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/poker_series?on_conflict=series_uid",
             data=json.dumps(parent).encode(),
@@ -1034,11 +1428,15 @@ def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
     RUN_ERRORS["upsert_failed"] += 1
     return False
 
-def sb_patch_series(series_uid: str, patch: dict) -> bool:
+def sb_patch_series(series_uid: str, patch: dict, missing_ok: bool = False) -> Optional[bool]:
     """Update poker_series metadata after scraping events. Returns True on success.
 
     A rejected patch used to be completely invisible; it now logs the response
     body and increments the run-level failure counter that drives the exit code.
+
+    ``missing_ok`` is for status-only notes about a series that may exist only
+    in the live listing: when no catalog row exists there is nothing to mark,
+    so the call returns None instead of counting a failed write.
     """
     try:
         encoded_uid = urllib.parse.quote(series_uid, safe='')
@@ -1058,6 +1456,9 @@ def sb_patch_series(series_uid: str, patch: dict) -> bool:
                 and len(returned) == 1
                 and returned[0].get("series_uid") == series_uid
             ):
+                if missing_ok and returned == []:
+                    log(f"  [PATCH] {series_uid[:40]} has no catalog row yet; nothing to mark")
+                    return None
                 log(f"  [PATCH ERR] poker_series {series_uid[:40]} matched no exact row")
                 RUN_ERRORS["patch_failed"] += 1
                 return False
@@ -1082,6 +1483,11 @@ RECONCILABLE_SERIES_EVENT_SOURCES = {
 RECONCILABLE_SERIES_EVENT_QUALITIES = {
     "scraped_verified", "scraped_inferred",
 }
+# What /api/poker/series serves (SERVABLE_EVENT_QUALITIES in
+# pages/api/poker/series.js); a test keeps the two lists identical.
+SERVABLE_SERIES_EVENT_QUALITIES = frozenset({
+    "scraped_verified", "scraped_inferred", "manual_research",
+})
 
 
 def _event_provenance_source_url(notes: object) -> str:
@@ -1096,19 +1502,34 @@ def _event_provenance_source_url(notes: object) -> str:
 def retirable_series_event_ids(existing_rows: list[dict],
                                current_event_uids: set[str],
                                series_uid: str, source_url: str,
-                               today: date_cls | None = None) -> list[str]:
+                               today: date_cls | None = None,
+                               window: Optional[tuple] = None) -> list[str]:
     """Return exact auto-scraped row IDs disproved by a complete source page.
 
     Keep historical rows (older than a 14-day grace window), curated rows,
     other sources, and rows without machine-readable provenance.  An empty
     current set is never authoritative enough to retire anything: it may mean a
     parser regression rather than a truly empty schedule.
+
+    ``window`` is the series' own dates read from the same page (its header).
+    A row outside it, beyond SERIES_WINDOW_SLACK, cannot be this edition's
+    history, so the grace window does not protect it. On 2026-11-29 five
+    December-into-January series kept 73 January 2026 rows that were their
+    January 2027 events dated a year early: past rows, so "history" forever.
     """
     current = {str(uid) for uid in current_event_uids if uid}
     expected_series = str(series_uid or "")
     expected_source = str(source_url or "").strip().rstrip("/")
     if not current or not expected_series or not expected_source:
         return []
+
+    edition_start = edition_end = None
+    if window and window[0] and window[1]:
+        try:
+            edition_start = date_cls.fromisoformat(str(window[0])[:10]) - SERIES_WINDOW_SLACK
+            edition_end = date_cls.fromisoformat(str(window[1])[:10]) + SERIES_WINDOW_SLACK
+        except ValueError:
+            edition_start = edition_end = None
 
     cutoff = (today or datetime.now(timezone.utc).date()) - timedelta(days=14)
     retirable: list[str] = []
@@ -1132,7 +1553,8 @@ def retirable_series_event_ids(existing_rows: list[dict],
             last_date = datetime.strptime(raw_last_date, "%Y-%m-%d").date()
         except (TypeError, ValueError):
             continue
-        if last_date < cutoff:
+        outside_edition = bool(edition_start) and not (edition_start <= last_date <= edition_end)
+        if last_date < cutoff and not outside_edition:
             continue
         if row.get("id"):
             retirable.append(str(row["id"]))
@@ -1203,6 +1625,55 @@ def sb_mark_series_events_stale(event_ids: list[str]) -> bool:
     return True
 
 
+def series_rows_outside_window(rows: list[dict], start: str, end: str) -> list[str]:
+    """Servable event rows of one series dated outside its own window.
+
+    The window gets SERIES_WINDOW_SLACK either side, the same allowance the
+    year pickers and the parent-window guard use. Rows without a date are
+    not judged.
+    """
+    try:
+        low = date_cls.fromisoformat(str(start)[:10]) - SERIES_WINDOW_SLACK
+        high = date_cls.fromisoformat(str(end)[:10]) + SERIES_WINDOW_SLACK
+    except ValueError:
+        return []
+    outside: list[str] = []
+    for row in rows or []:
+        if row.get("data_quality") not in SERVABLE_SERIES_EVENT_QUALITIES:
+            continue
+        raw = str(row.get("start_date") or "")[:10]
+        try:
+            day = date_cls.fromisoformat(raw)
+        except ValueError:
+            continue
+        if not low <= day <= high:
+            outside.append(str(row.get("id") or row.get("event_uid") or raw))
+    return outside
+
+
+def verify_series_served_within_window(series_uid: str, parent_patch: dict) -> int:
+    """After a series is written, prove what the site serves fits its dates.
+
+    2026-11-29: five December-into-January series served 73 January 2026
+    rows that were their January 2027 events dated a year early, and nothing
+    noticed for days because every write succeeded. Each run now reads back
+    the series it wrote; any servable row outside the series' own dates is a
+    window violation, which marks the run degraded instead of passing it.
+    """
+    start, end = parent_patch.get("start_date"), parent_patch.get("end_date")
+    if not start or not end:
+        return 0
+    rows = sb_get_series_events_for_reconciliation(series_uid)
+    if rows is None:
+        return 0
+    outside = series_rows_outside_window(rows, start, end)
+    if outside:
+        RUN_ERRORS["window_violations"] += len(outside)
+        log(f"  [INVARIANT] {series_uid[:60]}: {len(outside)} servable event row(s) "
+            f"outside its dates {start} to {end}")
+    return len(outside)
+
+
 def reconcile_authoritative_series_events(series_result: dict) -> bool:
     """Retire missing events only inside a proven-complete source snapshot."""
     if not series_result.get("reconcile_complete"):
@@ -1233,6 +1704,7 @@ def reconcile_authoritative_series_events(series_result: dict) -> bool:
         return False
     retire_ids = retirable_series_event_ids(
         existing, current_uids, series_uid, source_url,
+        window=series_result.get("reconcile_window"),
     )
     if not retire_ids:
         return True
@@ -1597,7 +2069,8 @@ def make_event_rec(series_uid, series_name, batch_id, event_uid,
 
 
 def series_events_fit_parent_window(series: dict, events: list[dict]) -> tuple[bool, str]:
-    """Require every dated event to fit the catalog parent's inclusive dates."""
+    """Require every dated event to fit the catalog parent's inclusive dates,
+    with the same SERIES_WINDOW_SLACK the year pickers allow."""
     raw_start = str(series.get("start_date") or "")[:10]
     raw_end = str(series.get("end_date") or "")[:10]
     try:
@@ -1617,7 +2090,7 @@ def series_events_fit_parent_window(series: dict, events: list[dict]) -> tuple[b
                 value = date_cls.fromisoformat(raw_value)
             except ValueError:
                 return False, f"event_{field}_invalid"
-            if value < parent_start or value > parent_end:
+            if value < parent_start - SERIES_WINDOW_SLACK or value > parent_end + SERIES_WINDOW_SLACK:
                 return False, f"event_{field}_outside_parent_window"
     return True, "matched"
 
@@ -1972,7 +2445,8 @@ BUY_RE  = re.compile(r"\$(\d{1,3}(?:,\d{3})*)")
 
 def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
                                    batch_id: str, source_url: str,
-                                   html_hash: str, series_state: str = "") -> Optional[list]:
+                                   html_hash: str, series_state: str = "",
+                                   window: tuple = (None, None)) -> Optional[list]:
     """Parse PokerAtlas' canonical series-event containers.
 
     ``None`` means the page did not expose this contract and the generic HTML
@@ -1990,6 +2464,7 @@ def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
     results: list[dict] = []
     seen: set[str] = set()
     series_year = extract_series_year(series_uid) or datetime.now(timezone.utc).year
+    previous_date: Optional[str] = None
 
     def class_text(block: str, class_name: str) -> str:
         match = re.search(
@@ -2015,9 +2490,10 @@ def extract_pokeratlas_html_events(html: str, series_uid: str, series_name: str,
         buyin = int(buyin_match.group(1).replace(",", ""))
         if not 10 <= buyin <= 250000:
             continue
-        start_date = parse_date_series(f"{month} {day} {series_year}", series_year)
+        start_date = series_event_date(month, day, series_year, window, previous_date)
         if not start_date:
             continue
+        previous_date = start_date
         start_time = normalize_time_to_24h(normalize_time(hour)) if hour else None
 
         flight_name = class_text(block, "starting-time-name").strip(" -:|")
@@ -2310,223 +2786,247 @@ def _try_bravo_venue(series_uid, series_name, batch_id, session, series_state=""
 
 
 # ── SOURCE 3 HELPER: CardPlayer event search ─────────────────────────────────
-def _try_cardplayer(series_uid, series_name, batch_id, session, series_state=""):
-    import urllib.parse, re
-    # We will assume fetch_with_retry and extract_html_events exist globally
-    events = []
-    try:
-        cp_search = urllib.parse.quote(series_name.replace("'", "")[:40])
-        cp_url = f"https://www.cardplayer.com/poker-tournaments?search={cp_search}"
-        log(f"      [Src 3: CardPlayer] Searching: {series_name[:35]}")
-        cp_html, cp_status, _, _ = fetch_with_retry(session, cp_url)
-        
-        target_path = None
-        if cp_status == 200 and cp_html:
-            best_score = (-1, -1)
-            for match in re.finditer(r'href="(https://www.cardplayer.com/poker-tournaments/\d+-?([^"]*))"', cp_html, re.I):
-                path = match.group(1)
-                slug_part = match.group(2).lower()
-                if 'monthly' in path or 'daily' in path or slug_part == '': continue
-                if not source_series_identity_matches(series_name, slug_part.replace("-", " ")):
-                    continue
-                expected = _series_identity_tokens(series_name)
-                overlap = len(expected & _series_identity_tokens(slug_part))
-                score = (overlap, -len(_series_identity_tokens(slug_part) - expected))
-                if score > best_score:
-                    best_score = score
-                    target_path = path
+CARDPLAYER_LISTING_URL = "https://www.cardplayer.com/poker-tournaments"
+CARDPLAYER_LISTING_TTL_SECONDS = 60 * 60
+_CARDPLAYER_LISTING_CACHE: dict = {"rows": None, "fetched_at": 0.0}
+_CP_MONTHS = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+}
 
-            if target_path is None:
-                log(f"      [Src 3: CardPlayer] No relevant matching link found")
-                    
-        if target_path:
-            series_url = target_path
-            log(f"      [Src 3: CardPlayer] Found series page: {series_url}")
-            s_html, s_status, _, s_hash = fetch_with_retry(session, series_url)
-            if s_status == 200 and s_html and has_tourn(s_html):
-                identity_markup = " ".join(re.findall(
-                    r'<(?:title|h1)\b[^>]*>(.*?)</(?:title|h1)>',
-                    s_html,
-                    re.I | re.S,
-                ))
-                if not source_series_identity_matches(
-                    series_name, f"{identity_markup} {series_url.rsplit('/', 1)[-1]}"
-                ):
-                    log("        [CardPlayer] Source identity mismatch; rejecting page")
-                    return []
-                events = extract_html_events(s_html, series_uid, series_name, batch_id, series_url, s_hash, series_state)
-                stamp_source(events, 'cardplayer')
-                log(f"        [CardPlayer] {len(events)} events extracted")
+
+def _cp_date(text: str) -> Optional[date_cls]:
+    """Parse CardPlayer's "Nov 29, '26" (or "Nov 29, 2026")."""
+    match = re.search(
+        r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(?:'|&#0?39;|\u2019)?(\d{2}|\d{4})\b",
+        html_lib.unescape(text or ""),
+    )
+    if not match or match.group(1).lower() not in _CP_MONTHS:
+        return None
+    year = int(match.group(3))
+    year = year + 2000 if year < 100 else year
+    try:
+        return date_cls(year, _CP_MONTHS[match.group(1).lower()], int(match.group(2)))
+    except ValueError:
+        return None
+
+
+def _cp_range(text: str) -> tuple[Optional[date_cls], Optional[date_cls]]:
+    parts = re.split(r"\s+[-\u2013]\s+", html_lib.unescape(text or ""), maxsplit=1)
+    if len(parts) != 2:
+        single = _cp_date(text)
+        return single, single
+    start, end = _cp_date(parts[0]), _cp_date(parts[1])
+    if not start or not end or end < start:
+        return None, None
+    return start, end
+
+
+def extract_cardplayer_listing(page_html: str) -> list[dict]:
+    """Rows of CardPlayer's public upcoming-series table.
+
+    Each row is one SERIES (dates, series link, casino and city), not one
+    tournament. The old reader looked for a buy-in on these rows, found none
+    and returned nothing on every run.
+    """
+    rows: list[dict] = []
+    for match in re.finditer(r"<tr\b[^>]*data-seriesid=[\"'](\d+)[\"'][^>]*>(.*?)</tr>",
+                             page_html or "", re.I | re.S):
+        cells = re.findall(r"<td\b[^>]*>(.*?)</td>", match.group(2), re.I | re.S)
+        if len(cells) < 3:
+            continue
+        link = re.search(
+            r'href=["\'](https://www\.cardplayer\.com/poker-tournaments/\d+-[a-z0-9-]+)["\'][^>]*>(.*?)</a>',
+            cells[1], re.I | re.S,
+        )
+        if not link:
+            continue
+        start, end = _cp_range(_visible_text(cells[0]))
+        venue_link = re.search(r"<a\b[^>]*>(.*?)</a>", cells[2], re.I | re.S)
+        city = re.search(r'<span\b[^>]*class=["\'][^"\']*d-block[^"\']*["\'][^>]*>(.*?)</span>',
+                         cells[2], re.I | re.S)
+        rows.append({
+            "series_id": match.group(1),
+            "name": _visible_text(link.group(2)),
+            "url": link.group(1),
+            "venue": _visible_text(venue_link.group(1)) if venue_link else "",
+            "city": _visible_text(city.group(1)) if city else "",
+            "start_date": start.isoformat() if start else None,
+            "end_date": end.isoformat() if end else None,
+        })
+    return rows
+
+
+def cardplayer_listing(session) -> list[dict]:
+    """The current CardPlayer series table, fetched at most once an hour.
+
+    CardPlayer's robots.txt disallows its search (``*?search``); the public
+    listing and the individual series pages are allowed, so those are the only
+    pages this reader requests.
+    """
+    cached = _CARDPLAYER_LISTING_CACHE
+    if cached["rows"] is not None and time.time() - cached["fetched_at"] < CARDPLAYER_LISTING_TTL_SECONDS:
+        return cached["rows"]
+    page_html, status, _, _ = fetch_with_retry(session, CARDPLAYER_LISTING_URL)
+    rows = extract_cardplayer_listing(page_html) if status == 200 and page_html else []
+    log(f"      [Src 3: CardPlayer] listing: {len(rows)} current series (HTTP {status})")
+    cached["rows"], cached["fetched_at"] = rows, time.time()
+    return rows
+
+
+def match_cardplayer_series(series_name: str, rows: list[dict],
+                            start_date: str = "", end_date: str = "",
+                            venue_name: str = "") -> Optional[dict]:
+    """Pick the CardPlayer series that is this series, or None.
+
+    The name must keep the series identity, and when both sides have dates the
+    windows must overlap (CardPlayer lists the same series name every year).
+    """
+    try:
+        start = date_cls.fromisoformat(str(start_date)[:10]) if start_date else None
+        end = date_cls.fromisoformat(str(end_date)[:10]) if end_date else None
+    except ValueError:
+        start = end = None
+    expected = _series_identity_tokens(series_name)
+    venue_tokens = _series_identity_tokens(venue_name)
+    best, best_score = None, None
+    for row in rows:
+        if not source_series_identity_matches(series_name, row["name"]):
+            continue
+        if start and end and row.get("start_date") and row.get("end_date"):
+            row_start = date_cls.fromisoformat(row["start_date"])
+            row_end = date_cls.fromisoformat(row["end_date"])
+            if row_end < start - timedelta(days=3) or row_start > end + timedelta(days=3):
+                continue
+        elif not start:
+            # Without our own dates, only a series that has not ended counts.
+            if row.get("end_date") and row["end_date"] < datetime.now(timezone.utc).date().isoformat():
+                continue
+        observed = _series_identity_tokens(row["name"])
+        venue_overlap = len(venue_tokens & _series_identity_tokens(row.get("venue", "")))
+        score = (len(expected & observed), venue_overlap, -len(observed - expected))
+        if best_score is None or score > best_score:
+            best, best_score = row, score
+    return best
+
+
+def _cp_money(text: str) -> Optional[int]:
+    match = re.search(r"\$\s*([\d,]+(?:\.\d+)?)\s*([KkMm])?\b", text or "")
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", ""))
+    unit = (match.group(2) or "").lower()
+    value *= 1000 if unit == "k" else 1_000_000 if unit == "m" else 1
+    return int(round(value)) if value > 0 else None
+
+
+def extract_cardplayer_series_events(page_html: str, series_uid: str, series_name: str,
+                                     batch_id: str, source_url: str, html_hash: str,
+                                     series_state: str = "", venue_name: str = "",
+                                     city: str = "") -> list[dict]:
+    """Events from a CardPlayer series schedule table.
+
+    The table is Event | Starts | Days | Buy-In with no year on each row; the
+    page title carries the series window ("(Nov 29, '26 - Dec 20, '26)"), which
+    supplies the year. A row whose date cannot be placed inside that window is
+    dropped rather than guessed. CardPlayer lists no start times.
+    """
+    title = re.search(r"<title[^>]*>(.*?)</title>", page_html or "", re.I | re.S)
+    window = re.search(r"\(([^()]*\d[^()]*)\)", html_lib.unescape(title.group(1)) if title else "")
+    start, end = _cp_range(window.group(1)) if window else (None, None)
+    if not start or not end:
+        return []
+    events: dict[str, dict] = {}
+    for table in re.findall(r"<table\b[^>]*>(.*?)</table>", page_html, re.I | re.S):
+        headers = [_visible_text(h).lower() for h in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.I | re.S)]
+        if not headers or headers[0] != "event" or "starts" not in headers or "buy-in" not in headers:
+            continue
+        starts_col, buyin_col = headers.index("starts"), headers.index("buy-in")
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", table, re.I | re.S):
+            cells = re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.I | re.S)
+            if len(cells) <= max(starts_col, buyin_col):
+                continue
+            name = _visible_text(cells[0]).rstrip("*").strip()
+            day = re.fullmatch(r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})", _visible_text(cells[starts_col]))
+            if not name or not day or day.group(1).lower() not in _CP_MONTHS:
+                continue
+            month, mday = _CP_MONTHS[day.group(1).lower()], int(day.group(2))
+            event_date = None
+            for year in sorted({start.year, end.year}):
+                try:
+                    candidate = date_cls(year, month, mday)
+                except ValueError:
+                    continue
+                if start - SERIES_WINDOW_SLACK <= candidate <= end + SERIES_WINDOW_SLACK:
+                    event_date = candidate
+                    break
+            if not event_date:
+                continue
+            buy_in = _cp_money(_visible_text(cells[buyin_col]))
+            gtd = re.search(r"\$\s*[\d,.]+\s*[KkMm]?\s*(?:GTD|Guaranteed)\b", name, re.I)
+            game = game_from_pa(name.replace("-", " "))
+            number = re.search(r"(?:Event\s*#?|#)\s*(\d{1,3})\b", name, re.I)
+            start_iso = event_date.isoformat()
+            uid = stable_event_uid(series_uid, name, start_iso, buy_in, prefix="cp")
+            rec = make_event_rec(
+                series_uid=series_uid, series_name=series_name, batch_id=batch_id,
+                event_uid=uid, event_name=name,
+                event_number=int(number.group(1)) if number else None,
+                buy_in=buy_in, game_type=game if game in KNOWN_GAME_TYPES else None,
+                fmt=fmt_from(name), guarantee=_cp_money(gtd.group(0)) if gtd else None,
+                start_date=start_iso, start_time=None, end_date=None,
+                starting_stack=None, blind_levels=None, fee=None, entries=None,
+                prize_pool=None, day_number=None, flight=None, late_reg_levels=None,
+                re_entry=None, re_entry_limit=None, unlimited_re_entry=None,
+                venue_name=venue_name, city=city, state="",
+                source="cardplayer", source_url=source_url, html_hash=html_hash,
+                tz_state=series_state,
+            )
+            if rec:
+                events[uid] = rec
+    return list(events.values())
+
+
+def _try_cardplayer(series_uid, series_name, batch_id, session, series_state="",
+                    series: Optional[dict] = None):
+    """Find this series in CardPlayer's current table and read its schedule."""
+    series = series or {}
+    events: list[dict] = []
+    try:
+        rows = cardplayer_listing(session)
+        hit = match_cardplayer_series(
+            series_name, rows,
+            start_date=str(series.get("start_date") or ""),
+            end_date=str(series.get("end_date") or ""),
+            venue_name=str(series.get("venue_name") or ""),
+        )
+        if not hit:
+            log("      [Src 3: CardPlayer] No matching current series")
+            return []
+        log(f"      [Src 3: CardPlayer] Found series page: {hit['url']}")
+        s_html, s_status, _, s_hash = fetch_with_retry(session, hit["url"])
+        if s_status != 200 or not s_html:
+            log(f"        [CardPlayer] HTTP {s_status} for series page")
+            return []
+        identity_markup = " ".join(re.findall(
+            r"<(?:title|h1)\b[^>]*>(.*?)</(?:title|h1)>", s_html, re.I | re.S,
+        ))
+        if not source_series_identity_matches(
+            series_name, f"{identity_markup} {hit['url'].rsplit('/', 1)[-1]}"
+        ):
+            log("        [CardPlayer] Source identity mismatch; rejecting page")
+            return []
+        events = extract_cardplayer_series_events(
+            s_html, series_uid, series_name, batch_id, hit["url"], s_hash,
+            series_state,
+            venue_name=str(series.get("venue_name") or hit.get("venue") or ""),
+            city=str(series.get("city") or hit.get("city") or ""),
+        )
+        log(f"        [CardPlayer] {len(events)} events extracted")
     except CODE_DEFECTS:
         raise
     except Exception as ex:
         log(f"        [CardPlayer] Fetch/parse error: {type(ex).__name__}: {str(ex)[:200]}")
-    return events
-
-# ── SOURCE 4 HELPER: HendonMob event-level search ─────────────────────────────
-def _try_hendonmob(series_uid, series_name, batch_id, session, series_state=""):
-    """Search HendonMob for tournament events matching this series."""
-    # Clean series name for search
-    clean_name = re.sub(r"[''`]", "", series_name)
-    clean_name = re.sub(r"\s*(Series|Poker|Casino|Resort|Hotel)\s*", " ", clean_name, flags=re.I).strip()
-    search_q = urllib.parse.quote(clean_name[:50])
-    hm_url = f"https://pokerdb.thehendonmob.com/event.php?a=l&search={search_q}&buyin_cur=USD"
-
-    log(f"      [Src 4: HendonMob] Searching: {clean_name[:40]}")
-    events = []
-
-    try:
-        # Primary: HendonMob event search (via Scrapling Fetcher)
-        hm_html, hm_status, hm_raw, hm_hash = fetch_with_retry(session, hm_url)
-
-        # Fallback: try summerinvegas.com (HendonMob sister site)
-        if not hm_html or hm_status != 200:
-            siv_url = f"https://www.summerinvegas.com/?s={search_q}"
-            log(f"      [Src 5b: SummerInVegas] Trying fallback")
-            hm_html, hm_status, hm_raw, hm_hash = fetch_with_retry(session, siv_url)
-            if hm_status == 200:
-                hm_url = siv_url
-
-        if hm_status == 200 and hm_html:
-            rows = re.findall(r'<tr[^>]*>(.*?)</tr>', hm_html, re.DOTALL | re.I)
-            event_counter = 0
-
-            for row in rows:
-                if '<th' in row.lower():
-                    continue
-                cells = re.findall(r'<td[^>]*>(.*?)</td>', row, re.DOTALL | re.I)
-                if len(cells) < 3:
-                    continue
-
-                # Strip HTML tags from cells
-                clean_cells = [re.sub(r'<[^>]+>', '', c).strip() for c in cells]
-                if not source_series_identity_matches(series_name, " ".join(clean_cells)):
-                    continue
-
-                # Try to extract: date, event name, buy-in
-                date_str = ''
-                event_name = ''
-                buyin = 0
-                # Parsed from the row below — NEVER defaulted to NLH. PLO/HORSE/
-                # Stud/mixed events were all being stored as No-Limit Hold'em.
-                game_type = None
-                event_url = None
-                
-                # Check for event detail link inside the row
-                href_m = re.search(r'href="(festival\.php\?a=e.*|event\.php\?a=e.*|.*?/event/.*?)"', row, re.I)
-                if href_m:
-                    e_part = href_m.group(1).replace('&amp;', '&')
-                    if e_part.startswith('http'):
-                        event_url = e_part
-                    elif hm_url.startswith('https://pokerdb'):
-                        event_url = 'https://pokerdb.thehendonmob.com/' + e_part
-                    else:
-                        event_url = 'https://www.summerinvegas.com/' + e_part.lstrip('/')
-
-                for cell in clean_cells:
-                    # Date detection
-                    dm = re.search(r'(\d{1,2})\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*(\d{4})', cell, re.I)
-                    if dm and not date_str:
-                        months = {'jan':'01','feb':'02','mar':'03','apr':'04','may':'05','jun':'06',
-                                  'jul':'07','aug':'08','sep':'09','oct':'10','nov':'11','dec':'12'}
-                        month = months.get(dm.group(2).lower()[:3], '01')
-                        date_str = f"{dm.group(3)}-{month}-{int(dm.group(1)):02d}"
-                        continue
-                        
-                    # Buy-in detection (we no longer use this exclusively to prevent overwrite, but keeping it for completeness)
-                    bi_m = re.search(r'(?:^|\s)(?:[$€£]|USD|EUR|GBP|A\$)\s*([\d,]+)(?:\s*\+\s*[$€£]?\s*([\d,]+))?', cell)
-                    if bi_m and not buyin:
-                        buyin = int(bi_m.group(1).replace(',', ''))
-                        continue
-                        
-                    # Game type detection — read it off the row instead of
-                    # assuming NLH. Left as None when the row says nothing.
-                    if game_type is None and re.search(
-                            r'\b(NLH|NL\s*Hold|No.?Limit|PLO|Omaha|HORSE|Stud|Razz|Mixed|Limit\s*Hold|2-7|Badugi)\b',
-                            cell, re.I):
-                        # game_from_pa() echoes its input when it recognises
-                        # nothing (e.g. a "2-7 Triple Draw" cell), which would
-                        # dump a whole table cell into game_type. Only accept a
-                        # normalized value; otherwise leave it NULL.
-                        _gt = game_from_pa(cell)
-                        game_type = _gt if _gt in KNOWN_GAME_TYPES else None
-
-                    # Event Name detection. The old guard dropped any cell
-                    # containing 'NLH'/'HOLD' — i.e. exactly the cells holding the
-                    # real event names ("Event #4 NLH Deepstack").
-                    if len(cell) > 10 and not re.match(r'^\d', cell):
-                        if not event_name:
-                            event_name = cell.strip()
-
-                if date_str and event_name:
-                    event_name = sanitize_series_event_name(event_name)
-                    if not event_name:
-                        continue
-                    event_counter += 1
-                    # Deterministic, content-derived uid (the old
-                    # generate_consistent_id() was never defined anywhere, so this
-                    # whole source raised NameError and silently returned []).
-                    event_uid = stable_event_uid(series_uid, event_name, date_str,
-                                                 buyin, prefix="hm")
-                    hm_dq, hm_conf = quality_for('hendonmob')
-                    e_dict = {
-                        "event_uid": event_uid,
-                        "series_uid": series_uid,
-                        "event_name": event_name[:150],
-                        "event_number": str(event_counter),
-                        "buy_in": buyin if buyin else None,
-                        "start_date": date_str,
-                        "game_type": game_type,
-                        "source": 'hendonmob',
-                        "data_quality": hm_dq,
-                        "scrape_confidence": hm_conf,
-                        "scrape_batch_id": batch_id,
-                        "scrape_html_hash": hm_hash,
-                        "scrape_timestamp": datetime.now(timezone.utc).isoformat(),
-                        # This source builds its row by hand instead of going
-                        # through make_event_rec, so it had no link back to the
-                        # page it was read off at all. Prefer the event's own
-                        # detail URL; fall back to the search listing.
-                        "notes": add_provenance_notes(
-                            None, source_url=event_url or hm_url,
-                            tz_name=tz_for_state(series_state)),
-                    }
-
-                    # --- NEW DEEP SCRAPE LOGIC ---
-                    if event_url and event_counter <= 10:  # Cap deep limit
-                        e_html, e_stat, _, _ = fetch_with_retry(session, event_url)
-                        if e_stat == 200 and e_html:
-                            # Search for fee in HendonMob format Buy-in: $ 400 + 40
-                            fee_m = re.search(r"Buy-in[^$€£]*[$€£A-Z]*\s*[\d,]+\s*\+\s*[$€£A-Z]*\s*([\d,]+)", e_html, re.I | re.DOTALL)
-                            if fee_m:
-                                e_dict['fee'] = int(re.sub(r'[^\d]', '', fee_m.group(1)))
-                                
-                            # Search for Starting Stack
-                            stk_m = re.search(r"Starting Stack.*?([\d,]+)", e_html, re.I | re.DOTALL)
-                            if stk_m:
-                                v = int(re.sub(r'[^\d]', '', stk_m.group(1)))
-                                if v >= 1000: e_dict['starting_stack'] = v
-                                
-                            # Search for Blind Levels
-                            lvl_m = re.search(r"Blind Levels.*?(\d+)\s*min", e_html, re.I | re.DOTALL)
-                            if lvl_m:
-                                e_dict['blind_levels'] = int(lvl_m.group(1))
-                                
-                            # Search for Guarantee
-                            gtd_m = re.search(r"Guarantee.*?\$([\d,]+)", e_html, re.I | re.DOTALL)
-                            if gtd_m:
-                                e_dict['guarantee'] = int(re.sub(r'[^\d]', '', gtd_m.group(1)))
-                    
-                    events.append(e_dict)
-
-            log(f"        [HendonMob] {len(events)} events extracted")
-
-    except CODE_DEFECTS:
-        # Re-raise: a bug in this parser must surface, not masquerade as
-        # "HendonMob had nothing".
-        raise
-    except Exception as ex:
-        log(f"        [HendonMob] Fetch/parse error: {type(ex).__name__}: {str(ex)[:200]}")
     return events
 
 # ── Core per-series scraper ────────────────────────────────────────────────────
@@ -2586,6 +3086,22 @@ def scrape_series(series: dict, session, batch_id: str,
         reconcile_evidence="",
     )
 
+    # PokerAtlas lists this series without any events yet. Its page has
+    # nothing to read, but CardPlayer sometimes publishes a schedule first.
+    if str(series.get("schedule_status") or "") == "pending":
+        cp_events = _try_cardplayer(series_uid, series_name, batch_id, session, series_state,
+                                    series=series)
+        if not cp_events:
+            log("      [Schedule] Not published yet on PokerAtlas or CardPlayer")
+            result["skipped"] = True
+            result["flags"].append("schedule_not_published")
+            return result
+        result["events"] = cp_events
+        result["found"] = True
+        result["source"] = "cardplayer"
+        result["resolved_url"] = source_url_from_records(cp_events)
+        pa_url = ""
+
     # ── SOURCE 1: PokerAtlas series page (Scrapling StealthySession) ────────
     if pa_url:
         log(f"      [Src 1: PokerAtlas] {pa_url}")
@@ -2605,6 +3121,43 @@ def scrape_series(series: dict, session, batch_id: str,
 
     if status == 200 and html:
         result["canonical_series_name"] = extract_pa_series_page_name(html, series_name)
+        page_header = parse_pa_series_page_header(html)
+        window_start, window_end, window_reason = pa_page_window_for_series(series, page_header)
+        if window_reason == "page_window" and (
+            window_start != str(series.get("start_date") or "")[:10]
+            or window_end != str(series.get("end_date") or "")[:10]
+        ):
+            log(
+                f"        [PA:HEADER] dates {window_start} to {window_end} "
+                f"(stored {series.get('start_date') or '-'} to {series.get('end_date') or '-'})"
+            )
+        # A local copy: the extractors and the parent-window guard below read
+        # the window from `series`, and the caller's catalog entry is untouched.
+        series = {**series, "start_date": window_start, "end_date": window_end}
+        if window_reason in ("page_window_disjoint", "page_edition_mismatch"):
+            # Event rows print only month and day, so they would fit the stored
+            # edition's window just as well and be stored a year off. The page
+            # is answering for a different edition: refuse it like any other
+            # page that does not match the requested series.
+            log(
+                f"        IDENTITY MISMATCH - page dates {page_header.get('start_date')} to "
+                f"{page_header.get('end_date')} are another edition than the stored "
+                f"{series.get('start_date')} to {series.get('end_date')} "
+                f"(edition year {pa_series_edition_year(series) or '-'}, description years "
+                f"{page_header.get('description_years') or '-'}) [{window_reason}]; "
+                f"quarantining {pa_url}"
+            )
+            result["scrape_fail_count"] += 1
+            result["flags"].append("page_edition_mismatch")
+            html = ""
+        else:
+            for key in ("venue_name", "city", "state"):
+                if page_header.get(key):
+                    result[key] = page_header[key]
+            if window_reason == "page_window":
+                # Same page, same dates: lets reconciliation retire rows that
+                # fall outside this edition even when they are in the past.
+                result["reconcile_window"] = (window_start, window_end)
 
     if status == 200 and html:
         byte_count = len(raw_body)
@@ -2640,6 +3193,7 @@ def scrape_series(series: dict, session, batch_id: str,
             contract_events = extract_pokeratlas_html_events(
                 html, series_uid, series_name, batch_id, pa_url, html_hash,
                 series_state,
+                window=(series.get("start_date"), series.get("end_date")),
             )
             if contract_events is None:
                 events = extract_html_events(
@@ -2711,21 +3265,18 @@ def scrape_series(series: dict, session, batch_id: str,
 
     # ── SOURCE 3: CardPlayer ────────────────────────────────────────────────
     if not result["found"]:
-        cp_events = _try_cardplayer(series_uid, series_name, batch_id, session, series_state)
+        cp_events = _try_cardplayer(series_uid, series_name, batch_id, session, series_state,
+                                    series=series)
         if cp_events:
             result["events"] = cp_events
             result["found"] = True
             result["source"] = "cardplayer"
             result["resolved_url"] = source_url_from_records(cp_events) or db_source_url or pa_url
             
-    # ── SOURCE 4: HendonMob / SummerInVegas ─────────────────────────────────
-    if not result["found"]:
-        hm_events = _try_hendonmob(series_uid, series_name, batch_id, session, series_state)
-        if hm_events:
-            result["events"] = hm_events
-            result["found"] = True
-            result["source"] = "hendonmob"
-            result["resolved_url"] = source_url_from_records(hm_events) or db_source_url or pa_url
+    # HendonMob was removed as a source on 2026-11-29. Its event database sits
+    # behind an interactive bot challenge, and in practice it returned zero
+    # events on every run while adding seconds to each series. CardPlayer's
+    # public schedule pages cover the same series.
 
     # ── SOURCE 5: Venue Web / Bravo ─────────────────────────────────────────
     if not result["found"]:
@@ -2880,6 +3431,8 @@ def flush_chunk(chunk_results: list, batch_id: str, dry_run: bool) -> int:
         if sb_ensure_series_parent(sr, batch_id):
             eligible_results.append(sr)
             eligible_uids.add(sr["series_uid"])
+        elif sr.get("duplicate_of"):
+            continue
         else:
             lost = len(sr.get("events") or [])
             RUN_ERRORS["rows_lost"] += lost
@@ -2931,6 +3484,8 @@ def flush_chunk(chunk_results: list, batch_id: str, dry_run: bool) -> int:
         # older row is made unservable.
         if sr.get("reconcile_complete"):
             reconcile_authoritative_series_events(sr)
+
+        verify_series_served_within_window(sr["series_uid"], patch)
 
     found_count = len(eligible_results)
     avg_score = 0
@@ -3009,6 +3564,14 @@ def load_missing_series(filter_state: str = "", filter_slug: str = "",
         # Prefer master list source_url, fallback to DB
         if not s.get("source_url"):
             s["source_url"] = db_row.get("source_url") or db_row.get("scrape_url") or ""
+
+    # A series PokerAtlas lists without any published events used to be fetched
+    # every six hours, report "No events found", PATCH a catalog row that does
+    # not exist and fail the run. scrape_series() now checks only CardPlayer
+    # for these and waits quietly when neither source has a schedule.
+    pending = sum(1 for series in all_series if series.get("schedule_status") == "pending")
+    if pending:
+        log(f"  {pending} series have not published a schedule on PokerAtlas yet")
 
     # Filter explicit targets only after applying the authoritative suppression
     # map.  The former early return let ``--series`` bypass quarantine rows.
@@ -3233,17 +3796,47 @@ def main():
             # master file is a fallback/catalog history, not a current schedule.
             session = create_session()
             CURRENT_SESSION = session
-            listing_html, listing_status, _, listing_hash = fetch_with_retry(
-                session, PA_SERIES_LISTING_URL
-            )
-            if CURRENT_SESSION is not None and CURRENT_SESSION is not session:
-                session = CURRENT_SESSION
-            if listing_status == 200 and listing_html:
-                discovered_series = extract_pa_series_listing(listing_html)
+            # The listing is paginated (50 cards a page). Only page 1 used to be
+            # read, so every series past the first 50 was never discovered.
+            listing_status = 0
+            for listing_page in range(1, PA_SERIES_LISTING_MAX_PAGES + 1):
+                page_html, page_status, _, page_hash = fetch_with_retry(
+                    session, pa_series_listing_page_url(listing_page)
+                )
+                if CURRENT_SESSION is not None and CURRENT_SESSION is not session:
+                    session = CURRENT_SESSION
+                if listing_page == 1:
+                    listing_status = page_status
+                if page_status != 200 or not page_html:
+                    if listing_page > 1:
+                        log(
+                            f"  PokerAtlas listing page {listing_page} unavailable "
+                            f"(HTTP {page_status}); keeping {len(discovered_series)} "
+                            "series from earlier pages and marking the run degraded"
+                        )
+                        RUN_ERRORS["series_errors"] += 1
+                    break
+                known = {row["id"] for row in discovered_series}
+                page_rows = [
+                    row for row in extract_pa_series_listing(page_html)
+                    if row["id"] not in known
+                ]
+                if not page_rows:
+                    break
+                discovered_series.extend(page_rows)
+                log(
+                    f"  Live PokerAtlas listing page {listing_page}: "
+                    f"{len(page_rows)} series (hash {page_hash[:16]}...)"
+                )
+            if listing_status == 200:
                 if discovered_series:
+                    pending = sum(
+                        1 for row in discovered_series
+                        if row.get("schedule_status") == "pending"
+                    )
                     log(
-                        f"  Live PokerAtlas listing: {len(discovered_series)} series "
-                        f"(hash {listing_hash[:16]}...)"
+                        f"  Live PokerAtlas listing: {len(discovered_series)} series, "
+                        f"{pending} without a published schedule yet"
                     )
                 else:
                     log("  Live PokerAtlas listing returned no canonical series links")
@@ -3349,7 +3942,10 @@ def main():
                 elif sr.get("skipped"):
                     # Explicitly skipped series (no fetchable URL) shouldn't trip breaker
                     consecutive_fails = 0
-                    log(f"      ⏭  Skipped — no source URL")
+                    if "schedule_not_published" in sr.get("flags", []):
+                        log("      ⏳ Waiting for a published schedule")
+                    else:
+                        log(f"      ⏭  Skipped — no source URL")
                 else:
                     # A fetched/attempted series that produced no identity-bound
                     # events is unresolved, not a successful no-op.
@@ -3358,10 +3954,10 @@ def main():
                     log(f"      ❌ No events found")
                     # Update status in DB
                     if not args.dry_run:
-                        if not sb_patch_series(series_uid, {
+                        if sb_patch_series(series_uid, {
                             "scrape_status": "failed",
                             "scrape_timestamp": datetime.now(timezone.utc).isoformat(),
-                        }):
+                        }, missing_ok=True) is False:
                             log(f"      failed to persist unresolved status for {series_uid}")
             except CODE_DEFECTS as e:
                 # A bug in the scraper is NOT "this series had no events".
@@ -3466,7 +4062,8 @@ def main():
     log(f"  Errors: upsert_failed={RUN_ERRORS['upsert_failed']} "
         f"rows_lost={RUN_ERRORS['rows_lost']} "
         f"patch_failed={RUN_ERRORS['patch_failed']} "
-        f"series_errors={RUN_ERRORS['series_errors']}")
+        f"series_errors={RUN_ERRORS['series_errors']} "
+        f"window_violations={RUN_ERRORS['window_violations']}")
     log(f"Log: {log_path}")
     # Return the number of rows the DB CONFIRMED writing so callers (daemon
     # and CI) can distinguish confirmed persistence from an empty cycle.
@@ -3495,6 +4092,7 @@ def run_daemon():
     consecutive_error_cycles = 0
     
     while running:
+        cycle_started_at = time.time()
         try:
             rows_written = main()
             cycle_control = daemon_cycle_control(
@@ -3525,14 +4123,20 @@ def run_daemon():
         if not running or STOP_REQUESTED:
             break
         
+        deadline = daemon_next_cycle_at(cycle_started_at, time.time(), cycle_control)
         if cycle_control["degraded"]:
-            log(f"\n💤 Daemon degraded backoff for {sleep_seconds}s...")
+            log(f"\nDaemon degraded backoff for {sleep_seconds}s...")
         else:
-            log(f"\n💤 Daemon sleeping for {sleep_seconds // 3600} hours...")
-        for _tick in range(sleep_seconds):
-            if not running or STOP_REQUESTED:
+            log(f"\nDaemon: next cycle {sleep_seconds // 3600} hours after this one started "
+                f"(sleeping {max(0.0, deadline - time.time()) / 3600:.1f} h)...")
+        # Sleep to a wall-clock deadline. Counting 21,600 one-second sleeps
+        # lost time on every tick, so a "6 hour" cycle started every 6h24m to
+        # 6h42m. Short steps keep the stop signal responsive.
+        while running and not STOP_REQUESTED:
+            remaining = deadline - time.time()
+            if remaining <= 0:
                 break
-            time.sleep(1)
+            time.sleep(min(1.0, remaining))
 
     log("🛑 Daemon strictly stopped.")
 

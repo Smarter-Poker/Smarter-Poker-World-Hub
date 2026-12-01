@@ -73,13 +73,13 @@ function TripleBarrelTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Triple Barrel Trainer</h3>
           <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{idx + 1}/{SCENARIOS.length}</span>
         </div>
 
-        <div style={{ padding: 14, background: 'rgba(245,158,11,0.06)', borderRadius: 10, border: '1px solid rgba(245,158,11,0.15)', marginBottom: 12, textAlign: 'center' }}>
+        <div style={{ padding: 14, background: 'rgba(56, 189, 248,0.06)', borderRadius: 10, border: '1px solid rgba(56, 189, 248,0.15)', marginBottom: 12, textAlign: 'center' }}>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: 2, marginBottom: 4 }}>{s.board}</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#86daff', marginBottom: 2 }}>Hero: {s.hero}</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>Line: {s.line}</div>
@@ -100,7 +100,7 @@ function TripleBarrelTrainer() {
           <div style={{ textAlign: 'center', marginBottom: 12 }}>
             <button onClick={() => setShowAnswer(true)} style={{
               padding: '10px 24px', borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 700,
-              cursor: 'pointer', background: '#f59e0b', color: '#000',
+              cursor: 'pointer', background: '#38bdf8', color: '#000',
             }}>Should We Triple Barrel?</button>
           </div>
         ) : (
@@ -124,7 +124,7 @@ function TripleBarrelTrainer() {
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
           <button onClick={prev} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: 12, fontWeight: 600 }}>← Prev</button>
-          <button onClick={next} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', cursor: 'pointer', background: '#f59e0b', color: '#000', fontSize: 12, fontWeight: 600 }}>Next →</button>
+          <button onClick={next} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', cursor: 'pointer', background: '#38bdf8', color: '#000', fontSize: 12, fontWeight: 600 }}>Next →</button>
         </div>
       </div>
     );

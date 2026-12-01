@@ -26,9 +26,9 @@
   --training-silver: #c4d2df;
   --training-ice: #8de6ff;
   --training-line: #667d8e;
-  --training-chrome: linear-gradient(135deg, #fbffff 0%, #647988 7%, #e6f7ff 14%, #17222a 25%, #a2b5bf 40%, #ffffff 49%, #4c6470 59%, #101a22 72%, #e6f4fa 88%, #718691 100%);
-  --training-face: linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%);
-  --training-blue: linear-gradient(180deg, #51c9ff 0%, #0873ff 10%, #0648e2 38%, #022695 82%, #0b71c4 100%);
+  --training-chrome: linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%);
+  --training-face: linear-gradient(180deg, #1d3242 0%, #0d1d2b 24%, #06111b 72%, #0e2232 100%);
+  --training-blue: linear-gradient(180deg, #2ca9ff 0%, #0b74ee 32%, #0648b8 80%, #0c5dd6 100%);
   color: var(--training-ink);
   min-width: 0;
   font-family: var(--font-rajdhani, 'Rajdhani', system-ui, sans-serif);
@@ -46,10 +46,11 @@
   min-height: 48px;
   margin: 0;
   padding: 9px 14px;
-  border: 2px solid transparent;
-  border-radius: 12px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
   background: var(--training-face) padding-box, var(--training-chrome) border-box;
-  box-shadow: inset 0 1px 1px #ffffff6b, inset 0 -1px 1px #63caff52, 0 3px 8px #00000066;
+  background-origin: border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 3px 8px rgba(0, 0, 0, 0.45);
   color: var(--training-ink);
   font-family: inherit;
   font-size: 18px;
@@ -72,6 +73,7 @@
 .chromeButton[aria-pressed='true'],
 .primaryButton {
   background: var(--training-blue) padding-box, var(--training-chrome) border-box;
+  background-origin: border-box;
   color: #fff;
   box-shadow: inset 0 1px 2px #b9efff, inset 0 -2px 3px #00c4ff80, 0 0 12px #0673c72e;
 }
@@ -145,11 +147,13 @@
 .keyboardShortcuts a { display: inline-flex; min-height: 44px; align-items: center; color: #9ee5ff; }
 
 .resultTools { display: grid; gap: 10px; margin-bottom: 18px; }
-.sortBar { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.2fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid #718996; border-radius: 10px; background: linear-gradient(160deg, #09202d, #020b12); }
+.sortBar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #6b889c; border-radius: 10px; background: linear-gradient(160deg, #09202d, #020b12); }
+.shell.shell.shell .gameWizardButton,
+.gameWizardButton { min-height: 44px; padding: 8px 14px; font-size: 16px; white-space: nowrap; gap: 6px; border-radius: 9px; }
 .resultCount { font-size: clamp(17px, 2.6vw, 22px); font-weight: 700; color: #f3f7fc; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sortSelect { position: relative; min-width: 0; }
 .shell.shell.shell .sortSelect select,
-.sortSelect select { appearance: none; display: block; width: 100%; min-height: 44px; padding: 8px 31px 8px 10px; border: 2px solid transparent; border-radius: 9px; background: var(--training-face) padding-box, var(--training-chrome) border-box; color: #f4f8fb; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.sortSelect select { appearance: none; display: block; width: 100%; min-height: 44px; padding: 8px 31px 8px 10px; border: 1.5px solid transparent; border-radius: 9px; background: var(--training-face) padding-box, var(--training-chrome) border-box; background-origin: border-box; color: #f4f8fb; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .sortSelect select:focus-visible { outline: 3px solid #8de6ff; outline-offset: 3px; }
 .sortSelect option { background: #0a1927; color: #f5f8fa; }
 .sortSelect > svg { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
@@ -163,24 +167,33 @@
 .results { width: 100%; overflow: visible; }
 .shelf { min-width: 0; margin: 0 0 20px; }
 .shelfHeading { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0 0 12px; }
-.shelfHeading h2 { flex: 0 1 auto; min-width: 0; margin: 0; padding: 9px 18px; border: 2px solid transparent; border-radius: 8px 16px; background: var(--training-face) padding-box, var(--training-chrome) border-box; color: #f4f7fa; font-size: clamp(22px, 3.4vw, 31px); font-weight: 800; line-height: 1.05; letter-spacing: .01em; text-shadow: 0 2px 2px #000; }
+.shelfHeading h2 { flex: 0 1 auto; min-width: 0; margin: 0; padding: 8px 16px; border: 1.5px solid transparent; border-radius: 10px; background: var(--training-face) padding-box, var(--training-chrome) border-box; background-origin: border-box; color: #f4f7fa; font-size: clamp(22px, 3.4vw, 31px); font-weight: 800; line-height: 1.05; letter-spacing: .01em; text-shadow: 0 1px 2px #000; }
 .shelfLine { display: block; flex: 1 1 24px; height: 2px; min-width: 8px; background: linear-gradient(90deg, #3bd7ff, #0d81b1 55%, transparent); box-shadow: 0 1px 9px #19acfc35; }
 .shell.shell.shell .viewAllButton,
 .viewAllButton { flex: 0 0 auto; min-height: 44px; padding: 7px 12px; border-radius: 24px; font-size: 17px; }
 .shelfTrack { display: grid; grid-auto-flow: column; grid-auto-columns: calc(92% - 8px); align-items: stretch; gap: 14px; width: 100%; max-width: 100%; margin: 0; padding: 3px 3px 12px; overflow-x: auto; overflow-y: hidden; list-style: none; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #43859f #07141b; }
 .shelfSlot { min-width: 0; padding: 0; list-style: none; }
-.shelfNavigation { display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 10px; margin-top: -4px; }
+/* A SHELF'S PAGE ARROWS NEVER SHRINK BELOW THE 44PX TARGET (2026-11-29).
+   .chromeButton sets min-width: 0, so inside this flex row the two arrows
+   were the only shrinkable items: once a shelf measured six or seven pages,
+   its six or seven 44px dots (264-308px) left the arrows 35.5px at 375px and
+   43px at 390px, failing the required mobile budget (e2e/mobile-budget.spec.ts,
+   "tap targets under 44px"). The arrows are now fixed at 44px and the dots
+   wrap onto a second row instead, so every control keeps its 44px target and
+   the row never scrolls sideways, at any page count and width.
+   Pinned by __tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs. */
+.shelfNavigation { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; gap: 10px; margin-top: -4px; }
 .shell.shell.shell .shelfArrow,
-.shelfArrow { min-height: 44px; width: 44px; padding: 4px; border-width: 1px; border-radius: 18px; }
-.shelfDots { display: flex; align-items: center; justify-content: center; }
-.shelfDots button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
+.shelfArrow { flex: 0 0 44px; min-width: 44px; min-height: 44px; width: 44px; padding: 4px; border-width: 1px; border-radius: 18px; }
+.shelfDots { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: center; min-width: 0; }
+.shelfDots button { display: flex; flex: 0 0 44px; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
 .shelfDots span { width: 7px; height: 7px; border: 1px solid #bdd4e2; border-radius: 50%; background: #39566b; }
 .shelfDots button[aria-current='true'] span { background: #c4f9ff; border-color: #6adeff; box-shadow: 0 0 8px 3px #009ae3; }
 .shelfPage { min-width: 60px; color: #c0d6e7; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
 
-.gameCard { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: hidden; border: 3px solid transparent; border-radius: 22px; background: linear-gradient(180deg, #06121d, #020a10) padding-box, var(--training-chrome) border-box; box-shadow: 0 6px 16px #0007; cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
-.gameCard:hover { transform: translateY(-2px); box-shadow: 0 10px 26px #0009, 0 0 18px #009ae333; }
-.cardArtButton { appearance: none; display: block; position: relative; flex: 0 0 auto; width: 100%; aspect-ratio: 1.86; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; background: #03111d; color: inherit; cursor: pointer; }
+.gameCard { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: hidden; border: 1.5px solid transparent; border-radius: 16px; background: linear-gradient(180deg, #071522, #030b13) padding-box, var(--training-chrome) border-box; background-origin: border-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 20px rgba(0, 0, 0, 0.5); cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
+.gameCard:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 12px 28px rgba(0, 0, 0, 0.62), 0 0 16px rgba(0, 154, 227, 0.22); }
+.cardArtButton { appearance: none; display: block; position: relative; flex: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; background: #03111d; color: inherit; cursor: pointer; }
 .cardArt { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform 220ms ease; }
 .gameCard:hover .cardArt { transform: scale(1.025); }
 .vipBadge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid #9caec1; border-radius: 6px; background: #021321e8; color: #e6f1fb; font-size: 13px; font-weight: 700; }
@@ -204,8 +217,8 @@
 .cardActions .chromeButton:only-child { grid-column: 1 / -1; }
 .cardGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .cardList { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.gameCardList { display: grid; grid-template-columns: minmax(100px, 29%) minmax(0, 1fr); height: auto; border-radius: 16px; }
-.gameCardList .cardArtButton { aspect-ratio: 1; align-self: center; border-radius: 10px; }
+.gameCardList { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); height: auto; border-radius: 16px; }
+.gameCardList .cardArtButton { aspect-ratio: 16 / 9; align-self: center; border-radius: 10px; }
 .gameCardList .cardBody { padding: 10px; gap: 9px; }
 .gameCardList .cardCopy .cardTitle { font-size: 23px; }
 .gameCardList .cardFocus { font-size: 15px; }
@@ -221,7 +234,7 @@
 .pagination .chromeButton { min-height: 46px; font-size: 16px; }
 .pagination > span { font-size: 15px; font-variant-numeric: tabular-nums; }
 
-.dialog { box-sizing: border-box; width: min(720px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: hidden; border: 3px solid transparent; border-radius: 18px; background: linear-gradient(165deg, #0c2031, #020c15) padding-box, var(--training-chrome) border-box; box-shadow: 0 20px 90px #000c; }
+.dialog { box-sizing: border-box; width: min(720px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(165deg, #0c2031, #020c15) padding-box, var(--training-chrome) border-box; background-origin: border-box; box-shadow: 0 20px 90px #000c; }
 .dialog::backdrop { background: #010913cc; backdrop-filter: blur(5px); }
 .dialogChrome { display: flex; flex-direction: column; max-height: calc(100vh - 38px); max-height: calc(100dvh - 38px); min-height: 0; }
 .dialogHeader { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border-bottom: 1px solid #718f9f; background: linear-gradient(180deg, #102b40, #061723); }
@@ -236,9 +249,9 @@
 .filterOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .filterOptions .chromeButton { min-height: 46px; padding: 9px 10px; font-size: 16px; }
 .previewCategory { display: block; margin-bottom: 4px; color: #a6dff1; font-size: 14px; }
-.previewArtButton { appearance: none; display: block; width: 100%; margin: 0; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 12px; background: #03111d padding-box, var(--training-chrome) border-box; box-shadow: 0 6px 18px #0008; cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
+.previewArtButton { appearance: none; display: block; width: 100%; margin: 0; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 12px; background: #03111d padding-box, var(--training-chrome) border-box; background-origin: border-box; box-shadow: 0 6px 18px #0008; cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
 .previewArtButton:hover { transform: translateY(-1px); box-shadow: 0 10px 24px #000a, 0 0 16px #009ae340; }
-.previewArt { display: block; width: 100%; aspect-ratio: 1.86; height: auto; overflow: hidden; border-radius: 10px; object-fit: cover; }
+.previewArt { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; overflow: hidden; border-radius: 10px; object-fit: cover; }
 .previewMeta { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 12px 0; color: #bde6f7; font-size: 15px; }
 .previewMeta > span { display: inline-flex; align-items: center; gap: 5px; }
 .previewFocus { margin: 3px 0 6px; color: #f2f6f9; font-size: 19px; font-weight: 600; }
@@ -279,7 +292,13 @@
   .shell.shell.shell .modeGrid .chromeButton,
   .modeGrid .chromeButton { font-size: 15px; gap: 4px; }
   .modeGrid svg { width: 16px; }
-  .sortBar { gap: 7px; padding: 7px; grid-template-columns: minmax(0, .7fr) minmax(0, 1.2fr) auto; }
+  .sortBar { gap: 7px; padding: 8px; grid-template-columns: minmax(0, 1fr) auto; }
+  .sortBar .resultCount { order: 1; }
+  .sortBar .viewSwitch { order: 2; justify-self: end; }
+  .sortBar .sortSelect { order: 3; }
+  .sortBar .gameWizardButton { order: 4; }
+  .shell.shell.shell .gameWizardButton,
+  .gameWizardButton { padding: 7px 12px; font-size: 16px; gap: 5px; }
   .resultCount { font-size: 16px; }
   .shell.shell.shell .sortSelect select,
   .sortSelect select { font-size: 16px; padding-left: 8px; padding-right: 24px; }
@@ -313,7 +332,7 @@
   .cardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filterOptions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gameCardList { grid-template-columns: minmax(180px, 30%) minmax(0, 1fr); }
-  .gameCardList .cardArtButton { aspect-ratio: 1.4; }
+  .gameCardList .cardArtButton { aspect-ratio: 16 / 9; }
   .gameCardList .cardBody { padding: 16px; }
   .gameCardList .cardCopy .cardTitle { font-size: 28px; }
   .shell.shell.shell .gameCardList .cardActions .chromeButton,
@@ -338,7 +357,7 @@
   .searchWell input { font-size: 21px; }
   .shell.shell.shell .filtersButton,
   .filtersButton { min-width: 145px; font-size: 23px; }
-  .sortBar { grid-template-columns: minmax(0, 1fr) minmax(200px, 400px) auto; padding: 9px 16px; }
+  .sortBar { grid-template-columns: minmax(0, 1fr) minmax(200px, 340px) auto auto; padding: 9px 16px; }
   .shell.shell.shell .sortSelect select,
   .sortSelect select { font-size: 20px; }
   .shelfTrack { grid-auto-columns: calc((100% - 42px) / 3.12); gap: 20px; }
@@ -346,12 +365,98 @@
   .cardGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gameCard .cardCopy .cardTitle { font-size: 28px; }
   .gameCardList { grid-template-columns: 260px minmax(0, 1fr); }
-  .gameCardList .cardArtButton { aspect-ratio: 1.5; }
+  .gameCardList .cardArtButton { aspect-ratio: 16 / 9; }
   .gameCardList .cardActions { max-width: 500px; }
   .gameCardList .cardCopy .cardTitle { font-size: 32px; }
+}
+
+.wizardProgressTrack { width: 100%; height: 6px; margin-bottom: 16px; overflow: hidden; border-radius: 999px; background: rgba(134, 218, 255, 0.14); }
+.wizardProgressTrack > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0b74ee, #5ce1ff); transition: width 220ms ease; }
+.wizardStage { display: grid; gap: 14px; }
+.wizardPrompt { display: grid; gap: 5px; }
+.wizardStepBadge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 3px 10px; border: 1px solid rgba(134, 218, 255, 0.45); border-radius: 999px; background: rgba(11, 116, 238, 0.22); color: #8de6ff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.wizardPrompt h3 { margin: 2px 0 0; color: #f4f8ff; font-size: clamp(22px, 3.6vw, 28px); font-weight: 800; line-height: 1.15; }
+.wizardPrompt p { margin: 0; color: #bdd2e4; font-size: 15px; line-height: 1.35; }
+.wizardOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.shell.shell.shell .wizardOption,
+.wizardOption { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 68px; padding: 11px 14px; text-align: left; }
+.wizardOptionLabel { color: #f4f8ff; font-size: 17px; font-weight: 800; line-height: 1.15; }
+.wizardOptionHint { color: #b8cfe2; font-size: 13px; font-weight: 600; line-height: 1.25; }
+.wizardResults { display: grid; gap: 14px; }
+.wizardMatchCard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; border: 1.5px solid transparent; border-radius: 14px; background: linear-gradient(165deg, #0b1f31, #040d17) padding-box, var(--training-chrome) border-box; background-origin: border-box; }
+.wizardMatchTop { box-shadow: 0 0 22px rgba(11, 116, 238, 0.34), inset 0 1px 0 rgba(141, 230, 255, 0.32); }
+.wizardMatchArtWrap { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #030c15; }
+.wizardMatchArt { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wizardMatchBadge { position: absolute; top: 8px; left: 8px; padding: 4px 10px; border: 1px solid rgba(141, 230, 255, 0.55); border-radius: 999px; background: rgba(3, 14, 26, 0.88); color: #8de6ff; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+.wizardMatchBody { display: grid; gap: 8px; min-width: 0; }
+.wizardMatchHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.wizardMatchHead h3 { margin: 0; color: #f5f9ff; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.wizardMatchMeta { color: #9ec6e0; font-size: 14px; font-weight: 700; }
+.wizardMatchFocus { margin: 0; color: #d3e3f0; font-size: 15px; line-height: 1.3; }
+.wizardReasonList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wizardReasonList li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid rgba(83, 242, 160, 0.34); border-radius: 999px; background: rgba(16, 185, 129, 0.12); color: #a7f3d0; font-size: 13px; font-weight: 700; }
+.wizardMatchActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+@media (min-width: 620px) {
+  .wizardMatchCard { grid-template-columns: 220px minmax(0, 1fr); align-items: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chromeButton { transition: none; }
   .shelfTrack { scroll-behavior: auto; }
+}
+
+.leaderboardProgress {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #0d2136 0%, #071422 100%);
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  display: grid;
+  gap: 10px;
+}
+
+.leaderboardProgressHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.leaderboardProgressTitle {
+  margin: 0;
+  color: #f2f7ff;
+  font: 700 1.05rem / 1.2 var(--sd-type, 'Arial Narrow'), sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.leaderboardProgressSub {
+  margin: 3px 0 0;
+  color: #bdd0e2;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboardProgressLink {
+  min-height: 44px;
+  padding-inline: 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.leaderboardProgressTrack {
+  position: relative;
+  height: 8px;
+  background: #06111c;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px rgba(124, 158, 187, 0.25);
+  overflow: hidden;
+}
+
+.leaderboardProgressFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #7fe7ff, #1d8fe0);
+  box-shadow: 0 0 8px rgba(64, 196, 255, 0.45);
 }

@@ -38,7 +38,7 @@ const SEAT_POSITIONS = [
 function getHeatColor(ratio) {
     if (ratio === 0) return 'rgba(255,255,255,0.06)';
     if (ratio < 0.25) return 'rgba(59,130,246,0.35)'; // blue — light mistakes
-    if (ratio < 0.5) return 'rgba(255, 138, 61,0.45)'; // orange: moderate
+    if (ratio < 0.5) return 'rgba(56, 189, 248,0.45)'; // orange: moderate
     if (ratio < 0.75) return 'rgba(239,68,68,0.55)'; // red — heavy
     return 'rgba(239,68,68,0.8)'; // dark red — critical
 }
@@ -46,7 +46,7 @@ function getHeatColor(ratio) {
 function getBorderColor(ratio) {
     if (ratio === 0) return 'rgba(255,255,255,0.1)';
     if (ratio < 0.25) return 'rgba(59,130,246,0.5)';
-    if (ratio < 0.5) return 'rgba(255, 138, 61,0.6)';
+    if (ratio < 0.5) return 'rgba(56, 189, 248,0.6)';
     if (ratio < 0.75) return 'rgba(239,68,68,0.6)';
     return 'rgba(239,68,68,0.9)';
 }
@@ -201,7 +201,7 @@ export default function PositionWeaknessHeatmap({ mistakes, totalAnswers, showCu
                 display: 'flex', justifyContent: 'center', gap: 12, marginTop: 4,
                 fontSize: 12, color: '#bdd0e2',
             }}>
-                {[['Clean', '#39e9a5'], ['Weak', '#ff8a3d'], ['Leaking', '#ff5c74']].map(([name, dot]) => (
+                {[['Clean', '#39e9a5'], ['Weak', '#38bdf8'], ['Leaking', '#ff5c74']].map(([name, dot]) => (
                     <span key={name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                         <i aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: dot, display: 'inline-block' }} />
                         {name}

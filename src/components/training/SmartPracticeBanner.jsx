@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useSmartPractice from '../../hooks/useSmartPractice';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const TYPE_ICONS = {
     weak_position: '◎',
@@ -20,10 +21,10 @@ const TYPE_ICONS = {
 };
 
 const TYPE_COLORS = {
-    weak_position: '#f97316',
+    weak_position: '#38bdf8',
     weak_street: '#3b82f6',
     mistake_pattern: '#ef4444',
-    spaced_review: '#8b5cf6',
+    spaced_review: '#60a5fa',
     level_up: '#22c55e',
     general: '#64748b',
 };
@@ -94,7 +95,7 @@ function RecommendationCard({ rec, isPrimary = false, onStart }) {
             {(rec.targetPositions?.length > 0 || rec.targetStreet) && (
                 <div style={styles.targetRow}>
                     {rec.targetPositions?.map(p => (
-                        <span key={p} style={{ ...styles.targetChip, background: 'rgba(249,115,22,0.15)', color: '#f97316', borderColor: 'rgba(249,115,22,0.3)' }}>
+                        <span key={p} style={{ ...styles.targetChip, background: 'rgba(56, 189, 248,0.15)', color: '#38bdf8', borderColor: 'rgba(56, 189, 248,0.3)' }}>
                             {p}
                         </span>
                     ))}
@@ -158,7 +159,7 @@ export default function SmartPracticeBanner({ gameId, onStartSmartPractice }) {
                 </div>
                 {analytics && (
                     <div style={styles.analyticsRow}>
-                        <span style={styles.analyticsStat}>{analytics.totalHands} Hands</span>
+                        <span style={styles.analyticsStat}>{countLabel(analytics.totalHands, 'Hand')}</span>
                         <span style={styles.analyticsStat}>{analytics.overallAccuracy}% Acc</span>
                     </div>
                 )}
@@ -205,7 +206,7 @@ const styles = {
         marginBottom: 16,
         padding: '14px',
         background: 'linear-gradient(180deg, rgba(0, 212, 255, 0.06) 0%, rgba(0, 0, 0, 0.15) 100%)',
-        borderRadius: 14,
+        borderRadius: 0,
         border: '1px solid rgba(0, 212, 255, 0.12)',
     },
     header: {

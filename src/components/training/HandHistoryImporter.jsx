@@ -282,7 +282,7 @@ export default function HandHistoryImporter() {
   };
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 12, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+    <div style={{ background: 'rgba(15,23,42,0.6)', borderRadius: 0, padding: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
       <h3 style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, margin: '0 0 16px 0' }}>
         Hand History Import & Analysis
       </h3>
@@ -311,7 +311,7 @@ export default function HandHistoryImporter() {
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <button onClick={handleParse} disabled={!inputText.trim() || analyzing} style={{
               padding: '10px 24px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: inputText.trim() ? 'linear-gradient(135deg, #3b82f6, #8b5cf6)' : 'rgba(255,255,255,0.06)',
+              background: inputText.trim() ? 'linear-gradient(135deg, #3b82f6, #60a5fa)' : 'rgba(255,255,255,0.06)',
               color: inputText.trim() ? '#fff' : '#475569', fontSize: 14, fontWeight: 700,
               opacity: inputText.trim() ? 1 : 0.5,
             }}>
@@ -369,7 +369,7 @@ export default function HandHistoryImporter() {
           </div>
 
           {analysisError && (
-            <div role="alert" style={{ ...sectionStyle, color: '#86daff', border: '1px solid rgba(251,191,36,0.2)' }}>
+            <div role="alert" style={{ ...sectionStyle, color: '#86daff', border: '1px solid rgba(134, 218, 255, 0.2)' }}>
               {analysisError} No Unverified Result Was Counted As Solver Evidence.
             </div>
           )}
@@ -508,7 +508,7 @@ export default function HandHistoryImporter() {
                               {dec && (
                                 <span style={{
                                   marginLeft: 'auto', padding: '1px 6px', borderRadius: 3, fontSize: 12, fontWeight: 700,
-                                  background: ['best', 'correct'].includes(dec.grade) ? 'rgba(34,197,94,0.15)' : ['wrong', 'blunder'].includes(dec.grade) ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
+                                  background: ['best', 'correct'].includes(dec.grade) ? 'rgba(34,197,94,0.15)' : ['wrong', 'blunder'].includes(dec.grade) ? 'rgba(239,68,68,0.15)' : 'rgba(56, 189, 248, 0.15)',
                                   color: ['best', 'correct'].includes(dec.grade) ? '#22c55e' : ['wrong', 'blunder'].includes(dec.grade) ? '#ef4444' : '#86daff',
                                 }}>
                                   {['best', 'correct'].includes(dec.grade)

@@ -102,8 +102,8 @@ try {
         pendingDiagnostics.add(diagnostic); diagnostic.finally(() => pendingDiagnostics.delete(diagnostic));
     });
     await page.goto(`${base}/hub/video-library`, { waitUntil: 'domcontentloaded' });
-    const statusPanel = page.getByRole('region', { name: 'Diamond Study Streak', exact: true });
-    await statusPanel.getByText(`${study.payload.data.diamondsToday} Diamonds Earned From Videos Today`, { exact: true }).waitFor({ timeout: 30000 });
+    await page.locator('#video-library-grid').waitFor({ timeout: 30000 });
+    assert.equal(await page.getByRole('region', { name: 'Diamond Study Streak', exact: true }).count(), 0);
     const recommendedRead = page.waitForResponse(response => response.url().includes('/api/video-library/discovery') && new URL(response.url()).searchParams.get('mode') === 'recommended');
     await page.getByRole('button', { name: /^Recommended For You/ }).first().click();
     const recommendedResponse = await recommendedRead;

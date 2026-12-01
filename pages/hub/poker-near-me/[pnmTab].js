@@ -64,7 +64,11 @@ import { PokerNearMePanelShell } from '../../../src/components/poker-near-me/Pok
 import {
   EVENT_SECTIONS,
   PRIMARY_SECTIONS,
+  eventSectionForSlug,
   isForeignScroll,
+  orderedEventSections,
+  orderedPrimarySections,
+  primarySectionForSlug,
   scrollToSection,
   sectionAnchorDelta,
   sectionForSlug,
@@ -192,6 +196,19 @@ const LocationEnableModal = dynamic(
 // ---- Geofence Alert Banner (bottom of screen) ----------------------------
 export default function PokerNearMePage({ initialDirectory = null }) {
   const router = useRouter();
+  // Route-first section ordering: derive the initial entry slug from the
+  // dynamic route parameter so SSR and initial client hydration match 100%,
+  // and keep it stable during in-page anchor clicks (which use native
+  // pushState and do not change router.query.pnmTab).
+  const requestedCanonicalSlug = normalizeRouteSlug(router.query.pnmTab);
+  const [entrySlug, setEntrySlug] = useState(requestedCanonicalSlug || 'venues');
+  useEffect(() => {
+    if (requestedCanonicalSlug) {
+      setEntrySlug(requestedCanonicalSlug);
+    }
+  }, [requestedCanonicalSlug]);
+  const leadingPrimary = primarySectionForSlug(entrySlug);
+  const leadingEvent = eventSectionForSlug(entrySlug);
   const { user } = useAvatar();
   const bus = eventBus;
   const userId = user?.id;
@@ -3061,10 +3078,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     // Set unconditionally so the writer effect can activate when router is ready
     paramsAbsorbed.current = true;
 
-    // Map-first entry keeps the primary canvas in view. The URL still owns
-    // filters and section state; explicit section controls and history retain
-    // their existing destination scrolling below.
-    const landingSection = 'map';
+    // Route-first entry: every non-map route puts its own section at the top
+    // and lands cleanly at scrollY = 0 with header and tool visible. Only the
+    // dedicated /map route anchors #pnm-section-map under --sp-header-height.
+    const initialRouteSlug = normalizeRouteSlug(
+      window.location.pathname.split('/').filter(Boolean).at(-1)
+    );
+    const landingSection = initialRouteSlug === 'map' ? 'map' : null;
     if (landingSection) {
       landingSectionRef.current = landingSection;
       scrollToSurface(landingSection, { behavior: 'auto' });
@@ -3374,7 +3394,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             : 'Table Counts Come From The Live Games Feed.'}
         </p>
       </PokerNearMePanelShell>
-      <LazyPanel minHeight={320}>
+      <LazyPanel eager={leadingPrimary === 'live'} minHeight={320}>
         <TabErrorBoundary>
           {/* WIRING FIX: LiveGamesFeed declares `checkinCounts = {}` and the page
               holds a populated map, but it was never passed — the Live tab showed
@@ -3411,7 +3431,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <h2 id="pnm-section-map-title" className="pnm-section__title">Poker Room Map</h2>
         <p className="pnm-section__hint">Every Pin Is A Room. Tap One For Details, Or Use My Location To Centre The Map.</p>
       </header>
-      <LazyPanel minHeight={360}>
+      <LazyPanel eager={leadingPrimary === 'map'} minHeight={360}>
         <TabErrorBoundary>
           <MapTabPanel
             allVenuesForMap={allVenuesWithTours}
@@ -3443,22 +3463,24 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <p className="pnm-section__hint">Rooms, Tours And Series You Have Favourited, In One Place.</p>
       </PokerNearMePanelShell>
       {preferenceError && <p role="alert" className="pnm-section__hint">{preferenceError}</p>}
-      <TabErrorBoundary>
-        <PlayerPlanningPanel userId={userId} />
-        <FavoritesTabPanel
-          allVenuesForMap={allVenuesForMap}
-          venues={venues}
-          isFavorited={isFavorited}
-          favorites={favorites}
-          toggleFavorite={toggleFavorite}
-          venueMaxGtd={venueMaxGtd}
-          promotionVenueIds={promotionVenueIds}
-          pnmReviewStatsMap={pnmReviewStatsMap}
-          setActiveTab={navigateActiveTab}
-          router={router}
-          openVenueModal={openVenueModal}
-        />
-      </TabErrorBoundary>
+      <LazyPanel eager={leadingPrimary === 'saved'} minHeight={260}>
+        <TabErrorBoundary>
+          <PlayerPlanningPanel userId={userId} />
+          <FavoritesTabPanel
+            allVenuesForMap={allVenuesForMap}
+            venues={venues}
+            isFavorited={isFavorited}
+            favorites={favorites}
+            toggleFavorite={toggleFavorite}
+            venueMaxGtd={venueMaxGtd}
+            promotionVenueIds={promotionVenueIds}
+            pnmReviewStatsMap={pnmReviewStatsMap}
+            setActiveTab={navigateActiveTab}
+            router={router}
+            openVenueModal={openVenueModal}
+          />
+        </TabErrorBoundary>
+      </LazyPanel>
     </section>
   );
 
@@ -3474,7 +3496,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <p className="pnm-section__hint">Casinos, Card Rooms, Clubs And Home Games Sorted By Distance. Tap The Heart To Save One.</p>
       </PokerNearMePanelShell>
       <TabErrorBoundary>
-        {hasSearched && (venueLoading || firstPaintSkeleton) ? renderSkeletons(VENUE_SKELETON_CARDS) : venuesTabJsx}
+        {hasSearched && (venueLoading || firstPaintSkeleton) ? (
+          renderSkeletons(VENUE_SKELETON_CARDS)
+        ) : (
+          <LazyPanel
+            eager={leadingPrimary === 'venues'}
+            placeholder={<CardSkeletons count={VENUE_SKELETON_CARDS} />}
+          >
+            {venuesTabJsx}
+          </LazyPanel>
+        )}
       </TabErrorBoundary>
     </section>
   );
@@ -3511,82 +3542,97 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         })}
       </nav>
       </PokerNearMePanelShell>
-      <div id={sectionId('daily')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Daily Tournaments</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          {firstPaintSkeleton ? (
-            renderSkeletons(DAILY_SKELETON_CARDS)
-          ) : (
-            <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
-              <DailyTournamentsTabPanel
-                dailyTournaments={dailyTournaments}
-                filters={filters}
-                setFilters={setFilters}
-                fetchDailyTournaments={fetchDailyTournaments}
-              />
-            </LazyPanel>
-          )}
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('tours')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Poker Tours</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            <ToursTabPanel
-              tours={tours}
-              filters={filters}
-              setFilters={setFilters}
-              displayCount={displayCount}
-              loadMore={loadMore}
-              isFavorited={isFavorited}
-              toggleFavorite={toggleFavorite}
-              router={router}
-              openVenueModal={openVenueModal}
-            />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('series')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Poker Series</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            <SeriesTabPanel
-              series={series}
-              filters={filters}
-              setFilters={setFilters}
-              displayCount={displayCount}
-              loadMore={loadMore}
-              seriesViewMode={seriesViewMode}
-              setSeriesViewMode={setSeriesViewMode}
-              isFavorited={isFavorited}
-              toggleFavorite={toggleFavorite}
-              router={router}
-              openVenueModal={openVenueModal}
-            />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
-      <div id={sectionId('calendar')} className="pnm-subsection">
-        <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
-          <h3 className="pnm-subsection__title">Events Calendar</h3>
-        </PokerNearMePanelShell>
-        <TabErrorBoundary>
-          <LazyPanel>
-            {/* WIRING FIX: SeasonalCalendar's signature is ({ series, tours }) —
-                dailyTournaments was silently dropped, so the prop only implied a
-                daily schedule that was never rendered. Removed rather than faked;
-                folding daily tournaments into the calendar needs a change in
-                SeasonalCalendar.jsx, which is outside this file. */}
-            <SeasonalCalendar series={series} tours={tours} />
-          </LazyPanel>
-        </TabErrorBoundary>
-      </div>
+      {(() => {
+        const eventSubsections = {
+          daily: (
+            <div id={sectionId('daily')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Daily Tournaments</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                {firstPaintSkeleton ? (
+                  renderSkeletons(DAILY_SKELETON_CARDS)
+                ) : (
+                  <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
+                    <DailyTournamentsTabPanel
+                      dailyTournaments={dailyTournaments}
+                      filters={filters}
+                      setFilters={setFilters}
+                      fetchDailyTournaments={fetchDailyTournaments}
+                    />
+                  </LazyPanel>
+                )}
+              </TabErrorBoundary>
+            </div>
+          ),
+          tours: (
+            <div id={sectionId('tours')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Poker Tours</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'tours'}>
+                  <ToursTabPanel
+                    tours={tours}
+                    filters={filters}
+                    setFilters={setFilters}
+                    displayCount={displayCount}
+                    loadMore={loadMore}
+                    isFavorited={isFavorited}
+                    toggleFavorite={toggleFavorite}
+                    router={router}
+                    openVenueModal={openVenueModal}
+                  />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+          series: (
+            <div id={sectionId('series')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Poker Series</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'series'}>
+                  <SeriesTabPanel
+                    series={series}
+                    filters={filters}
+                    setFilters={setFilters}
+                    displayCount={displayCount}
+                    loadMore={loadMore}
+                    seriesViewMode={seriesViewMode}
+                    setSeriesViewMode={setSeriesViewMode}
+                    isFavorited={isFavorited}
+                    toggleFavorite={toggleFavorite}
+                    router={router}
+                    openVenueModal={openVenueModal}
+                  />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+          calendar: (
+            <div id={sectionId('calendar')} className="pnm-subsection">
+              <PokerNearMePanelShell as="header" className="pnm-section__frame" bodyClassName="pnm-subsection__head">
+                <h3 className="pnm-subsection__title">Events Calendar</h3>
+              </PokerNearMePanelShell>
+              <TabErrorBoundary>
+                <LazyPanel eager={leadingEvent === 'calendar'}>
+                  {/* WIRING FIX: SeasonalCalendar's signature is ({ series, tours }) —
+                      dailyTournaments was silently dropped, so the prop only implied a
+                      daily schedule that was never rendered. Removed rather than faked;
+                      folding daily tournaments into the calendar needs a change in
+                      SeasonalCalendar.jsx, which is outside this file. */}
+                  <SeasonalCalendar series={series} tours={tours} />
+                </LazyPanel>
+              </TabErrorBoundary>
+            </div>
+          ),
+        };
+        return orderedEventSections(entrySlug).map((sub) => (
+          <React.Fragment key={sub.key}>{eventSubsections[sub.key]}</React.Fragment>
+        ));
+      })()}
     </section>
   );
 
@@ -3605,6 +3651,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         <MoreTabPanel
           activeMoreTab={activeMoreTab}
           setActiveMoreTab={navigateActiveMoreTab}
+          entrySlug={entrySlug}
           allVenuesForMap={allVenuesForMap}
           venues={venues}
           userLocation={userLocation}
@@ -3654,7 +3701,6 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   // dynamic route until the mount parser has absorbed it, then let UI state own
   // the canonical URL. This prevents /venues, /series, etc. from initially
   // publishing the persisted/default /map identity to crawlers.
-  const requestedCanonicalSlug = normalizeRouteSlug(router.query.pnmTab);
   const canonicalSlug = !paramsAbsorbed.current && requestedCanonicalSlug
     ? requestedCanonicalSlug
     : stateCanonicalSlug;
@@ -4195,8 +4241,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     </button>
                   )}
 
-                  {stackedSections.map}
-                  {PRIMARY_SECTIONS.filter((tab) => tab.key !== 'map').map((tab) => (
+                  {orderedPrimarySections(entrySlug).map((tab) => (
                     <React.Fragment key={tab.key}>{stackedSections[tab.key]}</React.Fragment>
                   ))}
                 </div>

@@ -49,8 +49,11 @@ test('tags are restricted to a short safe alphabet', () => {
   assert.equal(parseFirstTouch('?utm_source=%22%3E%3Cimg', '/'), null);
   assert.equal(parseFirstTouch('?utm_source=linkedin', '/<x>').landing_path, '/');
   assert.equal(parseFirstTouch('?utm_source=linkedin', '/hub/club-arena/invite/SECRET42').landing_path, '/hub', 'deeper segments (invite codes, usernames) are never kept');
-  const rec = parseFirstTouch('?utm_source=linkedin&access_token=abc&email=a%40b.c&code=xyz&utm_term=t', '/tools');
-  assert.deepEqual(Object.keys(rec).sort(), ['captured_at', 'landing_path', 'utm_source'], 'only the campaign tags, first path segment and time are kept');
+  const rec = parseFirstTouch('?utm_source=linkedin&access_token=abc&email=a%40b.c&code=xyz&utm_term=t&utm_content=ad&fbclid=IwAR123&gclid=EAIa1', '/tools');
+  assert.deepEqual(Object.keys(rec).sort(), ['captured_at', 'fbclid', 'gclid', 'landing_path', 'utm_content', 'utm_source', 'utm_term'], 'campaign tags and click ids are kept; tokens and email are not');
+  assert.equal(rec.fbclid, 'IwAR123');
+  assert.equal(parseFirstTouch('?fbclid=%3Cscript%3E', '/tools'), null);
+  assert.equal(parseFirstTouch('?fbclid=AbC_def-1', '/').fbclid, 'AbC_def-1');
 });
 
 test('expired and corrupt records are ignored', () => {

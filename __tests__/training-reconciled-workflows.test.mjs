@@ -112,12 +112,11 @@ test('PLO selector normalizes Holdem, PLO4, PLO5, and PLO6 and deals exact hole 
       const allDealt = [...q.heroCards, ...(q.boardCards || [])].map((c) => c.toUpperCase());
       assert.equal(new Set(allDealt).size, allDealt.length, `Duplicate card dealt in ${key}`);
 
-      if (expectedStructure === 'pot_limit') {
-        assert.ok(
-          q.options.some((opt) => /Pot/i.test(opt.text)),
-          `Expected Pot-Limit legal action sizing in ${key}`,
-        );
-      }
+      // The curated bank asks concept questions only. It used to take an
+      // action answer key (with pot-limit sizing options) from the horse
+      // brain, which is a playing heuristic and not a solved answer.
+      assert.equal(q.scenario.isActionDrill, false, `Curated ${key} question must not be a heuristic-keyed action drill`);
+      assert.equal(q.structuredExplanation, undefined);
     }
   }
 });
@@ -406,10 +405,13 @@ test('Train This Hand resolves strictly from server storage, enforces participan
   assert.deepEqual(ownerResult.questions[0].boardCards, ['Qs', '7d', '2c']);
   assert.equal(ownerResult.questions[0].scenario.syncedHandId, 'hand-server-auth-901');
   assert.equal(ownerResult.questions[0].solverPolicy?.kind, 'curated');
+  // The synced-hand drill takes its answer key from the horse brain. Until a
+  // synced hand is graded from a solver row or a computed chart, the serving
+  // gate refuses it rather than grade the player against a heuristic.
   assert.equal(
     isTrainingQuestionCampaignEligible(ownerResult.questions[0]),
-    true,
-    'Synced hand primary question must pass campaign eligibility check',
+    ownerResult.questions[0].scenario?.isActionDrill !== true,
+    'A heuristic-keyed synced hand question must not pass campaign eligibility',
   );
   assert.equal(ownerResult.syncedHand.participantVerified, true);
   assert.equal(ownerResult.syncedHand.optimalAction, undefined, 'Pre-answer syncedHand metadata must not leak optimalAction');
@@ -499,18 +501,20 @@ test('Train This Hand resolves strictly from server storage, enforces participan
 
   // 8. Phase 3 Upgrades: 1:1 Club Arena Table Play Clone Parity + Multi-Table Variants + Specialty Brain Panels + Study Tools Server Sync
   const universalTable = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.match(universalTable, /data-club-arena-action-bar="true"/);
-  assert.match(universalTable, /data-club-arena-raise-panel="true"/);
-  assert.match(universalTable, /data-club-arena-raise-slider="true"/);
-  assert.match(universalTable, /data-club-arena-preset=/);
-  assert.match(universalTable, /data-club-arena-raise-confirm="true"/);
+  // Owner instruction 2026-11-29: the sizing preset row (2X / 2.5X / 3X / POT /
+  // ALL-IN), its slider and its confirm button are removed from every training
+  // game. Answers are only the fixed option buttons.
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-panel/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-slider/);
+  assert.doesNotMatch(universalTable, /data-club-arena-preset=/);
+  assert.doesNotMatch(universalTable, /data-club-arena-raise-confirm/);
   assert.match(universalTable, /data-pot-display-mode-toggle="true"/);
   assert.match(universalTable, /data-display-toggle-source="toolbar"/);
   assert.match(universalTable, /data-display-toggle-source="pot-pill"/);
   assert.match(universalTable, /data-display-toggle-source="seat-stack"/);
   assert.match(universalTable, /data-display-toggle-source="settings"/);
   assert.match(universalTable, /data-training-stakes-badge="true"/);
-  assert.match(universalTable, /data-custom-sizing-disclosure="true"/);
+  assert.doesNotMatch(universalTable, /data-custom-sizing-disclosure/);
   assert.match(universalTable, /data-club-arena-pot-pill="true"/);
   assert.match(universalTable, /data-club-arena-street-pot-pill="true"/);
   assert.match(universalTable, /data-seat-stack-display="true"/);

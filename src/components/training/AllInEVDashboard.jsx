@@ -51,7 +51,7 @@ export default function AllInEVDashboard() {
       </div>
 
       <motion.div key={conceptIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 24 }}>{concept.icon}</span>
           <span style={{ fontSize: 16, fontWeight: 800, color: concept.color }}>{concept.concept}</span>
@@ -64,7 +64,7 @@ export default function AllInEVDashboard() {
             <div style={{ fontSize: 12, fontWeight: 700, color: concept.color }}>Example</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.example}</div>
           </div>
-          <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+          <div style={{ background: 'rgba(56, 189, 248, 0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Pro Tip</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{concept.tip}</div>
           </div>

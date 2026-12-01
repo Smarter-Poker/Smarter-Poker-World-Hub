@@ -34,6 +34,27 @@ export function trainingActionPrompt(scenario) {
   return context ? context + '. Which action would you take?' : 'Which action would you take?';
 }
 
+// Where a push/fold answer comes from, in plain words. Blind against blind
+// with the ante is a two-player game whose equilibrium is exact; a first-in
+// seat with players behind is a jam-or-fold model, and is called one.
+export function chartAnswerSource(question) {
+  const gameType = String(question?.scenario?.chartGameType || '');
+  const firstIn = /^Tournament_(\d+)max_bba$/.exec(gameType);
+  if (firstIn) {
+    return {
+      subject: `The computed push/fold model for a ${firstIn[1]}-handed table with the big-blind ante`,
+      caveat: 'It is a jam-or-fold model in chips, not an exact solution of the full game.',
+    };
+  }
+  if (gameType === 'Tournament_bba') {
+    return {
+      subject: 'The computed push/fold equilibrium for blind against blind with the big-blind ante',
+      caveat: '',
+    };
+  }
+  return { subject: 'The push/fold chart', caveat: '' };
+}
+
 export function coachingForServedAnswer(question, verified, mix) {
   const correct = question.options?.find(option => String(option.id) === String(question.correctAnswer));
   const answer = correct?.text || question.correctAnswerText || '';
@@ -50,10 +71,14 @@ export function coachingForServedAnswer(question, verified, mix) {
     };
   }
   if (verified && mix && correct) {
+    const isChart = question.type === 'CHART' || question.sourceClassification === 'CHART_AUDITED';
+    const chartSource = isChart ? chartAnswerSource(question) : null;
+    // "Should you call?" is answered Yes/No; name the play in the sentence.
+    const chartPlay = /^yes$/i.test(answer) ? 'Call' : /^no$/i.test(answer) ? 'Fold' : answer;
     return {
       correctAnswerText: answer,
-      explanation: question.type === 'CHART' || question.sourceClassification === 'CHART_AUDITED'
-        ? `The audited chart gives ${answer} a frequency of ${mix[correct.id]}% in this spot.`
+      explanation: isChart
+        ? [`${chartSource.subject} gives ${chartPlay} a frequency of ${mix[correct.id]}% in this spot.`, chartSource.caveat].filter(Boolean).join(' ')
         : `The solver uses ${answer} ${mix[correct.id]}% of the time in this spot.`,
       structuredExplanation: question.structuredExplanation || null,
     };

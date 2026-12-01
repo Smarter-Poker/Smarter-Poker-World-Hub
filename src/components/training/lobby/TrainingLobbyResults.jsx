@@ -4,10 +4,12 @@ import {
   DEFAULT_LOBBY_FILTERS,
   LOBBY_CATEGORY_META,
   countAdvancedFilters,
+  getCuratedGameValueRank,
   getLobbyResultsPage,
 } from '../../../lib/training/trainingLobbyFilter.mjs';
 import TrainingGameCard from './TrainingGameCard';
 import TrainingGameShelf from './TrainingGameShelf';
+import TrainingLeaderboardProgress from './TrainingLeaderboardProgress';
 import styles from './TrainingLobby.module.css';
 
 export default function TrainingLobbyResults({
@@ -23,16 +25,43 @@ export default function TrainingLobbyResults({
   const focusAfterPaging = useRef(false);
   const items = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const shelfGroups = useMemo(() => {
+    const TARGET_RECOMMENDED_COUNT = 6;
     const featured = sections.find((section) => section.id === 'featured');
-    if (featured) return sections.map((section) => section.id === 'featured' ? { ...section, label: 'Recommended' } : section);
-    // Honest editorial starting points when there is no personalized recommendation.
-    // Catalog items and their progress remain real, and no game is repeated across shelves.
-    const starters = items.filter((item) => item.meta.difficulty <= 2).slice(0, 4);
-    if (starters.length === 0) return sections;
-    const starterIds = new Set(starters.map((item) => item.game.id));
+    const baseFeatured = featured ? [...featured.items] : [];
+    const featuredIds = new Set(baseFeatured.map((item) => item.game.id));
+
+    // Top up the Recommended shelf to 6 high-value, non-VIP essentials across formats
+    // so players never see an almost-empty single-card Recommended shelf.
+    if (baseFeatured.length < TARGET_RECOMMENDED_COUNT) {
+      const seenCategories = new Set(baseFeatured.map((item) => item.meta.category));
+      const pool = items.filter((item) => !featuredIds.has(item.game.id) && !item.meta.vipOnly);
+      // First pass: one top-ranked game from each unrepresented category for breadth
+      for (const candidate of pool) {
+        if (baseFeatured.length >= TARGET_RECOMMENDED_COUNT) break;
+        if (seenCategories.has(candidate.meta.category)) continue;
+        seenCategories.add(candidate.meta.category);
+        featuredIds.add(candidate.game.id);
+        baseFeatured.push({ ...candidate, isRecommended: true });
+      }
+      // Second pass: highest value-ranked remaining games across all formats
+      const byGlobalValue = [...pool].sort((a, b) => getCuratedGameValueRank(a.game.id) - getCuratedGameValueRank(b.game.id));
+      for (const candidate of byGlobalValue) {
+        if (baseFeatured.length >= TARGET_RECOMMENDED_COUNT) break;
+        if (featuredIds.has(candidate.game.id)) continue;
+        featuredIds.add(candidate.game.id);
+        baseFeatured.push({ ...candidate, isRecommended: true });
+      }
+    }
+
+    if (baseFeatured.length === 0) return sections;
     return [
-      { id: 'featured', label: 'Recommended', items: starters, basis: 'starter-games' },
-      ...sections.map((section) => ({ ...section, items: section.items.filter((item) => !starterIds.has(item.game.id)) }))
+      { id: 'featured', label: 'Recommended', items: baseFeatured, basis: featured ? 'personalized-and-curated' : 'curated-value' },
+      ...sections
+        .filter((section) => section.id !== 'featured')
+        .map((section) => ({
+          ...section,
+          items: section.items.filter((item) => !featuredIds.has(item.game.id)),
+        }))
         .filter((section) => section.items.length > 0),
     ];
   }, [items, sections]);
@@ -103,6 +132,7 @@ export default function TrainingLobbyResults({
           )}
         </>
       )}
+      <TrainingLeaderboardProgress />
     </div>
   );
 }

@@ -44,6 +44,8 @@ function seriesHydrationFixture() {
     '../../src/components/seo/SEOHead': { __esModule: true, default: empty, normalizeJsonLdGraph: (graph) => graph },
     '../../src/components/seo/FaqSection': empty,
     '../../src/components/seo/SmarterAccountUnlockGate': empty,
+    // The real status, order and filter rules (2026-11-30), not a stand-in.
+    '../../src/lib/poker-near-me/seriesDirectory.mjs': require('../src/lib/poker-near-me/seriesDirectory.mjs'),
   };
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
@@ -108,15 +110,19 @@ test('actual Series restores favorites after mount and refreshes every status at
       assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'true');
       assert.match(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.match(JSON.stringify(tree.toJSON()), /Boundary Event/);
+      await renderer.act(async () => listeners.get('storage')({ key: 'pnm_series_favorites', newValue: '{}' }));
+      assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'false');
       const midnight = [...timers].find(([, timer]) => timer.ms === 60000); assert.ok(midnight, 'existing local-midnight refresh remains scheduled');
       clock('2026-10-12T00:00:01Z'); timers.delete(midnight[0]);
       await renderer.act(async () => midnight[1].fn());
       assert.doesNotMatch(JSON.stringify(tree.toJSON()), /"Live Now"/);
       assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Boundary Event/, 'expired event preview advances with the same clock');
+      // 2026-11-30: a series that has finished leaves the default
+      // live-and-upcoming view at the reader's midnight, rather than staying
+      // on the page relabelled.
+      assert.equal(tree.root.findAllByProps({ 'aria-label': 'Favorite series' }).length, 0, 'the finished series leaves the default view');
       const subtitle = tree.root.findByProps({ className: 'pnm-subtitle' });
       assert.match(subtitle.children.join(''), /0 Live Now/, 'memoized count changes with the same midnight clock');
-      await renderer.act(async () => listeners.get('storage')({ key: 'pnm_series_favorites', newValue: '{}' }));
-      assert.equal(tree.root.findByProps({ 'aria-label': 'Favorite series' }).props['aria-pressed'], 'false');
     } finally { await renderer.act(async () => tree?.unmount()); }
     assert.equal(timers.size, 0, 'unmount removes the midnight timer');
   });
@@ -207,7 +213,21 @@ test('the signal deck prints its description once', () => {
   assert.match(deck, /subtitle=\{subtitle\}/);
   const descriptionPrints = deck.match(/\{description\}/g) || [];
   assert.equal(descriptionPrints.length, 1, 'description reaches the DOM exactly once');
-  assert.match(deck, /<p className="pnm-deep-deck__description">\{description\}<\/p>/);
+  assert.match(deck, /className="pnm-deep-deck__description"\s+data-collapsed=\{descriptionCollapsible && !descriptionOpen \? 'true' : undefined\}\s+>\{description\}<\/p>/);
+});
+
+test('a long deck description folds behind a real Read More button, never out of the HTML', () => {
+  // 2026-11-28: the venue blurb pushed every fact below the fold at 393px.
+  const deck = read('src/components/poker-near-me/DeepRouteSignalDeck.jsx');
+  assert.match(deck, /collapseDescription = false/);
+  assert.match(deck, /<button\s+type="button"\s+className="pnm-deep-deck__more"\s+aria-expanded=\{descriptionOpen\}\s+aria-controls="pnm-deep-deck-description"/);
+  assert.match(deck, /\{descriptionOpen \? 'Read Less' : 'Read More'\}/);
+  const css = read('src/styles/worlds/poker-near-me-console-deep.css');
+  assert.match(css, /\.pnm-deep-deck__description\[data-collapsed='true'\] \{[^}]*-webkit-line-clamp: 3;/);
+  assert.match(css, /\.pnm-deep-deck__more \{[^}]*min-height: 44px;[^}]*chrome-row\.webp/);
+  assert.doesNotMatch(css, /\.pnm-deep-deck__more:hover/);
+  const venue = read('pages/hub/venues/[id].js');
+  assert.match(venue, /kind="venue"\s+collapseDescription/);
 });
 
 test('a phrase heading prints on the stage, not inside the painted band', () => {

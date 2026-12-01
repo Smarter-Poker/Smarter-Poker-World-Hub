@@ -17,7 +17,10 @@ export const TRIVIA_SETTINGS_STORAGE_KEY = 'trivia_settings';
 
 export const HAPTIC_PATTERNS = Object.freeze({
     tap: 10,
+    lock: [18, 45, 28],
+    deal: 12,
     correct: [12, 35, 18],
+    streak: [20, 35, 30, 35, 55],
     wrong: [24, 40, 24],
     wheel: [10, 25, 15, 25, 30],
 });

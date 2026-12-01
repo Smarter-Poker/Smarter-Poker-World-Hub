@@ -782,13 +782,32 @@ header.cmd-header-bar::before {
   mask-image: linear-gradient(90deg, transparent, #0002 18%, #0006 43%, #0009 68%, #000);
   pointer-events: none;
 }
+.cmd-header-full:has(> .sd-header-scene-img)::before,
+header.cmd-header-bar:has(> .sd-header-scene-img)::before {
+  background-image: none;
+}
+.cmd-header-full > .sd-header-scene-img,
+header.cmd-header-bar > .sd-header-scene-img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 57%;
+  height: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  object-position: 63% 53%;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #0002 18%, #0006 43%, #0009 68%, #000);
+  mask-image: linear-gradient(90deg, transparent, #0002 18%, #0006 43%, #0009 68%, #000);
+  pointer-events: none;
+}
 .cmd-header-full::after,
 header.cmd-header-bar::after { display: none; }
 /* Reserve the upper-right corner for the painted "?" - on the page's own
-   children only. The "?" is a child of the header too; padding it squeezed
-   its 36px icon out of its own 44px box and it rendered nothing. */
-.cmd-header-full > *:not(.sd-header-help),
-header.cmd-header-bar > *:not(.sd-header-help) { padding-right: 52px; }
+   children only. The "?" and scene image are children of the header too;
+   padding them squeezed the 36px icon out of its own 44px box. */
+.cmd-header-full > *:not(.sd-header-help):not(.sd-header-scene-img),
+header.cmd-header-bar > *:not(.sd-header-help):not(.sd-header-scene-img) { padding-right: 52px; }
 .cmd-header-full h1,
 header.cmd-header-bar h1 {
   color: #f3f7fc !important;

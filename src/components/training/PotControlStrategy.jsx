@@ -61,11 +61,11 @@ const SPOTS = [
 function PotControlStrategy() {
   const [selected, setSelected] = useState(0);
   const spot = SPOTS[selected];
-  const catColors = { 'Control': '#f59e0b', 'No Control': '#10b981', 'Semi-Aggro': '#e879f9' };
+  const catColors = { 'Control': '#38bdf8', 'No Control': '#10b981', 'Semi-Aggro': '#60a5fa' };
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#86daff' }}>Pot Control Strategy</h3>
 
         <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>

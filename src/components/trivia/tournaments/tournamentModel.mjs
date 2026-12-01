@@ -233,6 +233,33 @@ export function firstOpenQuestion(session) {
     )) || null;
 }
 
+/**
+ * True when the page should start the player's round questions by itself:
+ * the server says the round is open for this seat, nothing is in flight, no
+ * session is loaded yet and the player can see the page. Opening is the
+ * server's idempotent 'open' action, so a repeat never charges or restarts.
+ */
+export function shouldAutoOpenRound({ current, session, pending, pageVisible = true } = {}) {
+    if (!current?.matchupId || current.phase !== 'playing') return false;
+    if (session || pending || !pageVisible) return false;
+    const seatState = String(current?.seat?.state || '').toLowerCase();
+    if (['finished', 'no_show', 'bye'].includes(seatState)) return false;
+    return true;
+}
+
+/**
+ * Milliseconds to wait before re-reading the run so play begins at the
+ * server's round opening (plus a small margin), or null when there is
+ * nothing to wait for. Capped so a wrong clock never parks the page.
+ */
+export function msUntilRoundOpens(opensAt, nowMs, { marginMs = 400, maxMs = 120_000 } = {}) {
+    const target = asTime(opensAt);
+    if (target === null || !Number.isFinite(nowMs)) return null;
+    const wait = target - nowMs + marginMs;
+    if (wait <= 0) return 0;
+    return Math.min(wait, maxMs);
+}
+
 export function nextLockedPosition(session) {
     const question = (session?.questions || []).find(item => item?.state === 'locked');
     return Number.isInteger(question?.position) ? question.position : null;

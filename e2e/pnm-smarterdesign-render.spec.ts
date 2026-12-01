@@ -127,18 +127,38 @@ async function audit(page: Page) {
     // an opaque layer. A gradient counts as the mean of its stops (the
     // colour under the middle of a label); a url() image means the backdrop
     // is artwork, which this cannot measure, so the element is not scored.
+    //
+    // background-image can hold several comma-separated layers, painted first
+    // on top. A card with a metallic edge stacks its fill over a silver
+    // border-box gradient; averaging every stop of both made the navy
+    // newsletter card read as slate and failed its teal label at 2.3:1 when
+    // the label actually sits on navy (2026-11-29). Layers are read top-down
+    // and the walk stops at the first opaque one, exactly as for elements.
     const PAGE = [4, 13, 24, 1];
+    const imageLayers = (img: string) => {
+      const out: string[] = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < img.length; i += 1) {
+        if (img[i] === '(') depth += 1;
+        else if (img[i] === ')') depth -= 1;
+        else if (img[i] === ',' && depth === 0) { out.push(img.slice(start, i)); start = i + 1; }
+      }
+      out.push(img.slice(start));
+      return out.map((layer) => layer.trim()).filter((layer) => layer && layer !== 'none');
+    };
     const backdrop = (el: Element): number[] | null => {
       const layers: number[][] = [];
       for (let n: Element | null = el; n; n = n.parentElement) {
         const cs = getComputedStyle(n);
         if (cs.backgroundImage && cs.backgroundImage !== 'none') {
-          if (/url\(/.test(cs.backgroundImage)) return null;
-          const stops = gradientStops(cs.backgroundImage);
-          if (stops.length) {
+          for (const layer of imageLayers(cs.backgroundImage)) {
+            if (/url\(/.test(layer)) return null;
+            const stops = gradientStops(layer);
+            if (!stops.length) continue;
             const mean = [0, 1, 2, 3].map((i) => stops.reduce((s, c) => s + c[i], 0) / stops.length);
             layers.push(mean);
-            if (mean[3] >= 0.99) break;
+            if (mean[3] >= 0.99) return layers.reverse().reduce((under, top) => over(top, under), PAGE);
           }
         }
         const bg = parse(cs.backgroundColor);

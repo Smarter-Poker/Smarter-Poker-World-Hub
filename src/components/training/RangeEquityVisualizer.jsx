@@ -107,9 +107,9 @@ const EquityCell = memo(({ hand, equity, inHeroRange, inVilRange, isSelected, on
     } else if (equity >= 0.65) {
         bgColor = `rgba(34,197,94,${0.15 + equity * 0.5})`;
     } else if (equity >= 0.50) {
-        bgColor = `rgba(245,158,11,${0.15 + (equity - 0.4) * 1.5})`;
+        bgColor = `rgba(56, 189, 248,${0.15 + (equity - 0.4) * 1.5})`;
     } else if (equity >= 0.35) {
-        bgColor = `rgba(251,146,60,${0.15 + (0.5 - equity) * 1.5})`;
+        bgColor = `rgba(134, 218, 255,${0.15 + (0.5 - equity) * 1.5})`;
     } else {
         bgColor = `rgba(239,68,68,${0.15 + (0.5 - equity) * 0.8})`;
     }
@@ -316,7 +316,7 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>
@@ -488,14 +488,14 @@ export default function RangeEquityVisualizer({ board: propBoard, heroRange: pro
                                                 style={{
                                                     height: '100%', borderRadius: 4,
                                                     background: selectedDetail.equity >= 0.55 ? '#22c55e'
-                                                        : selectedDetail.equity >= 0.45 ? '#f59e0b' : '#ef4444',
+                                                        : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
                                                 }}
                                             />
                                         </div>
                                         <div style={{
                                             fontSize: 20, fontWeight: 700, marginTop: 4,
                                             color: selectedDetail.equity >= 0.55 ? '#22c55e'
-                                                : selectedDetail.equity >= 0.45 ? '#f59e0b' : '#ef4444',
+                                                : selectedDetail.equity >= 0.45 ? '#38bdf8' : '#ef4444',
                                             fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
                                         }}>
                                             {(selectedDetail.equity * 100).toFixed(1)}%

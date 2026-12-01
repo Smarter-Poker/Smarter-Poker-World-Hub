@@ -58,7 +58,7 @@ export default function StraddleAnteSolver() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4, background: 'linear-gradient(135deg, #38bdf8, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Straddle & Ante Solver
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>Strategy Solutions For Live Poker Straddles, Antes, And Bomb Pots.</p>
@@ -83,7 +83,7 @@ export default function StraddleAnteSolver() {
         </div>
 
         {/* Adjustments */}
-        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 14, marginBottom: 14 }}>
+        <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 14, marginBottom: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: struct.color, marginBottom: 10 }}>STRATEGY ADJUSTMENTS</div>
           <div style={{ display: 'grid', gap: 8 }}>
             {struct.adjustments.map((a, i) => (
@@ -97,7 +97,7 @@ export default function StraddleAnteSolver() {
 
         {/* Math Table */}
         <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, overflow: 'hidden' }}>
-          <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>
+          <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>
             STRADDLE / ANTE MATH COMPARISON
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1.2fr 1fr 1fr', padding: '6px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>

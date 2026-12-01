@@ -1,0 +1,180 @@
+/* Compact #SMARTERDESIGN Lobby Leak Finder & Mastery Radar rail.
+ * Strict approved palette ONLY, zero :hover, zero text-transform: uppercase,
+ * >= 44px touch targets on all interactive links. */
+
+.wrap {
+    width: 100%;
+    max-width: 940px;
+    margin: 0 auto 14px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    font-family: var(--sd-type, 'Arial Narrow', Arial, sans-serif);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rail,
+.emptyRail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 2px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: linear-gradient(180deg, #0e2236 0%, #0a1829 55%, #040d18 100%);
+    box-shadow:
+        inset 0 1px 0 rgb(242 247 255 / 14%),
+        0 6px 16px rgb(0 0 0 / 50%);
+}
+
+.emptyRail {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+}
+
+.emptyCopy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.emptyText {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #bdd0e2;
+    line-height: 1.3;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #86daff;
+}
+
+.leakBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid #ff5b6e;
+    background: rgb(239 68 68 / 18%);
+    color: #f2f7ff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+}
+
+.catChip {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    border: 1px solid #445e77;
+    border-radius: 8px;
+    background: #040d18;
+}
+
+.catTop {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.catLabel {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f2f7ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.catPct {
+    font-size: 13px;
+    font-weight: 800;
+    color: #9ee3ff;
+    flex-shrink: 0;
+}
+
+.track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #0e2236;
+    overflow: hidden;
+}
+
+.fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.fillGreen {
+    background: #4ade80;
+}
+
+.fillBlue {
+    background: #86daff;
+}
+
+.fillRed {
+    background: #ff5b6e;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.actionLink {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 2px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 3px stretch;
+    background: #0e2236;
+    color: #f2f7ff;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    touch-action: manipulation;
+}
+
+.actionPrimary {
+    border-image: url('/images/smarterdesign/chrome-active-v2.webp') 11 / 3px stretch;
+    background: #0c4ea9;
+    color: #f2f7ff;
+}
+
+.actionRevenge {
+    border-image: none;
+    border: 2px solid #86daff;
+    border-radius: 6px;
+    background: rgb(25 129 236 / 24%);
+    color: #f2f7ff;
+}

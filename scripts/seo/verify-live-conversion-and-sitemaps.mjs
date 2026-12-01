@@ -20,11 +20,15 @@ const SITEMAPS = [
   '/sitemap-compare.xml',
   '/sitemap-venues.xml',
   '/sitemap-videos.xml',
+  '/sitemap-tournaments.xml',
+  '/sitemap-learn.xml',
 ];
 
 const OG_CARDS = [
   '/api/og/tool-card?tool=leak-finder&score=84&leak=Turn+Barrels&bb100=3.4',
   '/api/og/tool-card?tool=gto-drill&hand=AQs&pos=BTN&action=3-Bet&grade=Optimal',
+  '/api/og/tool-card?tool=preflop-quiz&pos=BTN&correct=5&total=5',
+  '/api/og/tool-card?tool=matchup&handA=AA&handB=KK&eqA=82.2&eqB=17.8&game=NLHE',
   '/api/og/tool-card?tool=odds&title=Poker+Odds+Calculator',
   '/api/og/series-card?name=The+Gardens+Winter+Series',
 ];
@@ -35,6 +39,8 @@ const SAMPLED_PAGES = [
   { path: '/tools/preflop-ranges/btn', schema: 'SoftwareApplication' },
   { path: '/tools/embeds', schema: 'ItemList' },
   { path: '/hub/tournaments/this-weekend', schema: 'Event' },
+  { path: '/freerolls', schema: 'SportsEvent' },
+  { path: '/hub/poker-near-me/in/texas/austin', schema: 'ItemList' },
   { path: '/compare/smarter-poker-vs-pokercode', schema: 'FAQPage' },
   { path: '/tools/odds/ak-vs-qq-short-deck', schema: 'FAQPage' },
   { path: '/glossary/pot-odds', schema: 'DefinedTerm' },
@@ -95,13 +101,18 @@ async function run() {
     const html = await res.text();
     const hasJsonLd = html.includes('application/ld+json');
     const hasExpectedSchema = html.includes(`"${pageSpec.schema}"`);
-    const hasOgImage = /property=["']og:image["']/.test(html);
+    const ogMatch =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const ogImageUrl = ogMatch ? ogMatch[1] : '';
+    const hasOgImage = /^https:\/\//i.test(ogImageUrl);
     report.sampledPages.push({
       path: pageSpec.path,
       status: res.status,
       hasJsonLd,
       hasExpectedSchema,
       hasOgImage,
+      ogImageAbsolute: hasOgImage,
       ms: Date.now() - t0,
       pass: res.status === 200 && hasJsonLd && hasExpectedSchema && hasOgImage,
     });

@@ -346,10 +346,10 @@ const EXPECTED_ROUTES = documentedTotal - arenaRoutesExcluded;
 test('Training header stays above scrolling content and keeps the mobile portrait square', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, '/hub/training');
-  const header = page.locator('body > .approved-global-header');
+  const header = page.locator('#__next > .approved-global-header');
   await expect(header).toBeVisible();
   await expect(header).toHaveCSS('position', 'fixed');
-  await expect(header).toHaveCSS('background-color', 'rgb(7, 20, 31)');
+  await expect(header).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
   const profile = header.locator('.approved-global-header__profile');
   await expect(profile).toHaveCSS('min-height', '0px');

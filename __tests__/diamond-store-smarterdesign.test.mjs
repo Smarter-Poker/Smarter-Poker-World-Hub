@@ -239,6 +239,7 @@ const touchedStoreCss = [
   'pages/hub/diamond-store/marketplace-account-controls.module.css',
   'src/components/store/DiamondWalletModal.module.css',
   'pages/hub/merch-store/fulfillment.module.css',
+  'src/components/diamonds/CapHitPopup.module.css',
 ];
 
 test('the touched store CSS modules carry no hover states and no banned text colours', () => {
@@ -252,4 +253,41 @@ test('the touched store CSS modules carry no hover states and no banned text col
     assert.doesNotMatch(css, /clip-path:\s*(?!none)[a-z]/, `${file} must not clip angular shapes`);
     assert.deepEqual(offStandardPaint(css), [], file);
   }
+});
+
+test('the wallet cap-hit popup is on #SMARTERDESIGN chrome, not the old amber glass card', () => {
+  const jsx = read('src/components/diamonds/CapHitPopup.jsx');
+  const css = withoutComments(read('src/components/diamonds/CapHitPopup.module.css'));
+  assert.match(jsx, /import styles from '\.\/CapHitPopup\.module\.css'/);
+  // No Tailwind paint left: no amber/emerald/slate classes, rounded corners or hover.
+  assert.doesNotMatch(jsx, /\b(?:text|bg|border|from|to)-(?:amber|emerald|slate|red)-\d/);
+  assert.doesNotMatch(jsx, /\brounded-|hover:/);
+  assert.match(css, /\.panel \{[\s\S]*?border-image: url\('\/images\/smarterdesign\/chrome-readout\.webp'\) 21 \/ 8px stretch;/);
+  assert.match(css, /\.meterWell \{[\s\S]*?chrome-stat\.webp/);
+  const button = css.match(/\.button \{[^}]*\}/)?.[0] || '';
+  assert.match(button, /chrome-active\.webp/);
+  assert.match(button, /min-height: 48px;/);
+  // The daily meter is a real meter with readable counts.
+  assert.match(jsx, /role="meter"/);
+  assert.match(jsx, /formatCount\(sent\)} \/ {formatCount\(cap\)}/);
+});
+
+test('the wallet caption strip covers the baked text without cutting the Buy Now / Send plate', () => {
+  // Measured on public/images/diamond-wallet-bg.jpg (796x1024): plate and glow
+  // end at 90.2% of the height, the baked "For 30 Days" line starts at 92.8%.
+  const css = withoutComments(read('src/components/store/DiamondWalletModal.module.css'));
+  const rule = css.match(/\.artCaption \{[^}]*\}/)?.[0] || '';
+  const top = Number(rule.match(/top:\s*([\d.]+)%/)?.[1]);
+  assert.ok(top > 90.2 && top < 92.8, `caption top ${top}% must sit between the plate (90.2%) and the baked text (92.8%)`);
+});
+
+test('the cap-hit popup paints above the Diamond Wallet that opens it', () => {
+  // At z-index 60 it rendered behind the wallet (89/90): a capped send failed
+  // with no explanation on screen.
+  const zOf = (css, selector) => Number(withoutComments(css).match(new RegExp(`\\${selector} \\{[^}]*?z-index:\\s*(\\d+)`))?.[1]);
+  const popup = zOf(read('src/components/diamonds/CapHitPopup.module.css'), '.backdrop');
+  const walletCss = read('src/components/store/DiamondWalletModal.module.css');
+  const wallet = Math.max(zOf(walletCss, '.backdrop'), zOf(walletCss, '.dialog'));
+  assert.ok(Number.isFinite(popup) && Number.isFinite(wallet), 'both z-indexes must be readable');
+  assert.ok(popup > wallet, `CapHitPopup z-index ${popup} must exceed the wallet's ${wallet}`);
 });

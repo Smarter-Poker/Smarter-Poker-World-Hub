@@ -44,7 +44,7 @@ export default function RangeVsRange() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Range Vs Range
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Think In Ranges, Not Hands.</p>
@@ -61,7 +61,7 @@ export default function RangeVsRange() {
       </div>
 
       <motion.div key={matchIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: match.color, marginBottom: 8 }}>{match.matchup}</div>
         <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
           <div style={{ background: 'rgba(59,130,246,0.05)', borderRadius: 6, padding: 8, fontFamily: 'var(--font-inter, Inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontSize: 12 }}>
@@ -76,7 +76,7 @@ export default function RangeVsRange() {
           <div style={{ fontSize: 15, fontWeight: 800, color: match.color }}>{match.equity}</div>
         </div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 8 }}>{match.insight}</p>
-        <div style={{ background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #f59e0b' }}>
+        <div style={{ background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #38bdf8' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Takeaway</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{match.key}</div>
         </div>

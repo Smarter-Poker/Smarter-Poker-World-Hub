@@ -360,8 +360,6 @@ function errorMessageOf(data, status) {
 // ═══════════════════════════════════════════════════════════════════════════
 function MerchProductCard({
   product,
-  balance,
-  hasUser,
   cartReady,
   busyKey,
   wishlistBusyKey,
@@ -369,7 +367,6 @@ function MerchProductCard({
   onToggleWishlist,
   onAddToCart,
   onBuyCard,
-  onBuyDiamonds,
   mediaPriority = false,
   headingLevel = 4,
 }) {
@@ -424,19 +421,12 @@ function MerchProductCard({
   const clampedQty = Math.min(qty, maxQty);
 
   const unitPriceUsd = firstFiniteNumber([variant?.priceUsd, product.priceUsd]) || 0;
-  const unitPriceDiamonds =
-    firstFiniteNumber([variant?.priceDiamonds, product.priceDiamonds]) ||
-    Math.ceil(unitPriceUsd * DIAMONDS_PER_DOLLAR);
-  const diamondCost = unitPriceDiamonds * clampedQty;
   const usdCost = unitPriceUsd * clampedQty;
 
   const busy = busyKey !== null;
   const thisBusy = busyKey === product.key;
-  const shortBy = Math.max(0, diamondCost - Number(balance || 0));
-  const cannotAfford = hasUser && shortBy > 0;
   const titleId = `${cardDomId}-title`;
 
-  const diamondDisabled = soldOut || busy || cannotAfford;
   const availabilityReason = liveAvailabilityRequired
     ? 'Live Availability Required'
     : optionsUnavailable
@@ -446,11 +436,6 @@ function MerchProductCard({
         : fulfillmentUnavailable
           ? 'Fulfillment Setup Required'
           : 'Sold Out';
-  const diamondReason = soldOut
-    ? availabilityReason
-    : cannotAfford
-      ? `You Need ${fmt(shortBy)} More Diamonds`
-      : null;
 
   return (
     <article
@@ -598,7 +583,7 @@ function MerchProductCard({
           </div>
           {clampedQty > 1 && (
             <span className={merchStyles.quantityTotal}>
-              {usd(usdCost)} / {fmt(diamondCost)} Diamonds
+              {usd(usdCost)}
             </span>
           )}
         </div>
@@ -635,23 +620,10 @@ function MerchProductCard({
             {thisBusy ? 'Opening Checkout...' : soldOut ? availabilityReason : 'Buy With Card'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => onBuyDiamonds(product, variant, clampedQty)}
-            disabled={diamondDisabled}
-            title={diamondReason || `Pay ${fmt(diamondCost)} Diamonds`}
-            aria-label={`Buy ${product.name} With ${fmt(diamondCost)} Diamonds`}
-            className={`${merchStyles.actionControl} ${merchStyles.actionDiamond}`}
-          >
-            {thisBusy ? 'Processing...' : `Pay With Diamonds: ${fmt(diamondCost)}`}
-          </button>
-
-          {/* Honest, specific reason instead of a silently dead button */}
-          {diamondReason && (
-            <div className={merchStyles.purchaseReason} data-shortfall={cannotAfford || undefined}>
-              {diamondReason}
-            </div>
-          )}
+          <p className={merchStyles.purchaseReason}>
+            Diamonds Cannot Buy Merchandise. Pay With Card.
+          </p>
+          {/* Diamond merchandise purchases are closed. Card checkout remains. */}
         </div>
       </div>
     </article>
@@ -1590,11 +1562,6 @@ export default function MerchStore({
       >
         {!detailMode && (
           <div className={merchStyles.intro}>
-            {user?.id && (
-              <div className={merchStyles.balanceReadout}>
-                Diamond Balance <strong>{fmt(balance)}</strong>
-              </div>
-            )}
             <p className={merchStyles.storeIntro}>
               Neural Steel Apparel, Headwear, Table Gear, And Lifestyle Products Are Created After
               Purchase, Then Packed And Shipped Directly By A Fulfillment Partner. We Never Hold Or
@@ -1613,10 +1580,7 @@ export default function MerchStore({
         {detailMode && (
           <div role="status" aria-live="polite" className={merchStyles.detailStatus}>
             <span>
-              Choose An Available Option, Quantity, And Payment Method Below.
-            </span>
-            <span className={merchStyles.detailWallet}>
-              {user?.id ? `Wallet: ${fmt(balance)} Diamonds` : 'Sign In To Purchase'}
+              Choose An Available Option And Quantity. Merchandise Is Paid By Card.
             </span>
           </div>
         )}

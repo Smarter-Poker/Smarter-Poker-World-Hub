@@ -161,6 +161,11 @@ import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleR
 import ServiceWorkerUpdater from '../src/components/ui/ServiceWorkerUpdater';
 import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
+import {
+  GlobalHeaderSlot,
+  GlobalHeaderSlotContext,
+  createGlobalHeaderStore,
+} from '../src/components/ui/UniversalHeader';
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
 import SmarterQuickSignupSheet from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
@@ -965,6 +970,8 @@ const MessengerDockHost = dynamic(() => import('../src/components/messenger/Mess
 
 export default function App({ Component, pageProps }) {
   useEffect(() => installSingleFieldFocus(document), []);
+  // One global header store per app instance (per request on the server).
+  const [globalHeaderStore] = useState(createGlobalHeaderStore);
   const router = useRouter();
   const { isOpen: isJarvisOpen, onClose: onJarvisClose } = useJarvis();
   const isCommander = router.asPath.startsWith('/commander');
@@ -1080,6 +1087,28 @@ export default function App({ Component, pageProps }) {
       .catch(() => {});
   }, []);
 
+  // Meta Pixel PageView. No-ops when NEXT_PUBLIC_META_PIXEL_ID is unset.
+  // The first load is not a routeChangeComplete, so it is fired here, and
+  // client navigations are fired below.
+  useEffect(() => {
+    import('../src/lib/meta/pixel')
+      .then((m) => {
+        m.bootMetaPixel();
+        m.trackMetaPageView();
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onRoute = () => {
+      import('../src/lib/meta/pixel')
+        .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+    };
+    router.events.on('routeChangeComplete', onRoute);
+    return () => router.events.off('routeChangeComplete', onRoute);
+  }, [router.events]);
+
   useEffect(() => {
     try {
       setIsEmbedded(window.self !== window.top);
@@ -1137,6 +1166,7 @@ export default function App({ Component, pageProps }) {
 
   return (
     <SWRConfig value={{ ...SWR_DEFAULTS, provider: swrLocalStorageProvider }}>
+      <GlobalHeaderSlotContext.Provider value={globalHeaderStore}>
       <div
         className={`${orbitron.variable} ${inter.variable} ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${rajdhani.variable} ${robotoCondensed.variable} ${ibmPlexMono.variable} ${shouldCapitalize ? 'capitalize-world' : ''} ${worldCopyWorldId ? WORLD_COPY_SCOPE_CLASS : ''}`}
         style={{ minHeight: '100vh' }}
@@ -1251,10 +1281,10 @@ export default function App({ Component, pageProps }) {
                 <link
                   rel="apple-touch-icon"
                   sizes="180x180"
-                  href="/icons/smarter-king-180.png"
+                  href="/icons/smarter-crest-180.png"
                 />
-                <link rel="icon" type="image/png" sizes="192x192" href="/icons/smarter-king-192.png" />
-                <link rel="icon" type="image/png" sizes="512x512" href="/icons/smarter-king-512.png" />
+                <link rel="icon" type="image/png" sizes="192x192" href="/icons/smarter-crest-192.png" />
+                <link rel="icon" type="image/png" sizes="512x512" href="/icons/smarter-crest-512.png" />
                 <meta name="apple-mobile-web-app-title" content="Smarter.Poker" />
                 <meta name="application-name" content="Smarter.Poker" />
               </>
@@ -1426,6 +1456,12 @@ export default function App({ Component, pageProps }) {
           </AntiGravityProvider>
         </>
       </div>
+      {/* The global header, server-rendered at its final place: the last
+          child of #__next, after every page shell, so no page-owned stacking
+          context or transform can capture it and nothing is rebuilt after
+          hydration. See GlobalHeaderSlot in src/components/ui/UniversalHeader.js. */}
+      <GlobalHeaderSlot store={globalHeaderStore} />
+      </GlobalHeaderSlotContext.Provider>
     </SWRConfig>
   );
 }

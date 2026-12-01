@@ -119,7 +119,35 @@ def validate_inputs(inventory, forward, actual, installed=None):
         unrecorded = sorted(new - set(qualified))
         raise ValueError('Only exact independently qualified M1, digest and marketplace transitions, and migrations '
                          'recorded as installed in ' + INSTALLED_HISTORY + ', are admitted'
-                         + ('. Not recorded: ' + ', '.join(unrecorded) if unrecorded else ''))
+                         + ('. Not recorded: ' + ', '.join(unrecorded) + '. ' + record_instructions(unrecorded, actual)
+                            if unrecorded else ''))
+
+
+def proposed_entry(path, digest):
+    """The entry INSTALLED_HISTORY needs for a migration whose file name carries its installed version.
+
+    It is a proposal, not an admission: the version must first be confirmed in production's
+    supabase_migrations.schema_migrations. A file whose name does not follow
+    <14 digits>_<name>.sql gets no proposal; it has to be renamed to its installed version."""
+    stem = Path(path).name[:-len('.sql')] if path.endswith('.sql') else ''
+    version, _, name = stem.partition('_')
+    if not (len(version) == VERSION_DIGITS and version.isdigit() and name):
+        return None
+    return {'path': path, 'sha256': digest, 'installedVersion': version, 'installedName': name}
+
+
+def record_instructions(paths, actual):
+    """Turn the refusal into the exact fix. Recording before installing would admit unexecuted SQL,
+    so the instruction names the production check that must come first (2026-11-28: four merged
+    migrations went unrecorded and one of them had never been installed at all)."""
+    entries = [proposed_entry(p, actual[p]) for p in paths]
+    lines = ['Install first, then confirm each version with '
+             '"SELECT version, name FROM supabase_migrations.schema_migrations WHERE version IN (...)"; '
+             'only then add these entries to ' + INSTALLED_HISTORY + ' (or run this script with --propose <path>):']
+    for path, entry in zip(paths, entries):
+        lines.append(json.dumps(entry, sort_keys=True) if entry else
+                     f'{path}: name is not <14-digit version>_<name>.sql; rename it to its installed version first')
+    return '\n'.join(lines)
 
 
 def extend_inventory(inventory, forward, actual, proof, report_proof=None, marketplace_proof=None, installed=None):
@@ -159,8 +187,22 @@ def native_proof(stdout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkout', required=True, type=Path)
-    parser.add_argument('--shared-source', required=True, type=Path)
+    parser.add_argument('--shared-source', type=Path)
+    parser.add_argument('--propose', nargs='+', metavar='MIGRATION',
+                        help='print the installed-history entry for these migration paths and exit '
+                             '(confirm each version in production first)')
     args = parser.parse_args()
+    if args.propose:
+        root = args.checkout.resolve()
+        for path in args.propose:
+            digest = hashlib.sha256((root / path).read_bytes()).hexdigest()
+            entry = proposed_entry(path, digest)
+            if entry is None:
+                raise SystemExit(f'{path}: name is not <14-digit version>_<name>.sql')
+            print(json.dumps(entry, indent=2, sort_keys=True))
+        return 0
+    if args.shared_source is None:
+        parser.error('--shared-source is required unless --propose is given')
     root, shared = args.checkout.resolve(), args.shared_source.resolve()
     inventory = json.loads((shared / 'supabase/bootstrap/source-history.json').read_text())
     forward_path = shared / 'supabase/bootstrap/forward-schema.json'

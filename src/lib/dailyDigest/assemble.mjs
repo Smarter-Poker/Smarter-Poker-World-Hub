@@ -1,6 +1,9 @@
 /** Builds everything the daily digest email needs for one Central day. */
 import { buildHtml, buildSubject, buildText, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
+import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
+
+export { SMS_ERROR_LABELS };
 
 /**
  * A database statement that was cancelled for running past its limit. The
@@ -128,15 +131,6 @@ export async function loadSignups(sb, day, retry = {}) {
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
  * Twilio error code so a blocked number or a bad list shows at a glance.
  */
-export const SMS_ERROR_LABELS = {
-    30003: 'phone unreachable',
-    30005: 'number unknown or blocked by the carrier',
-    30006: 'landline or unreachable carrier',
-    30007: 'filtered by the carrier as spam',
-    30008: 'unknown carrier error',
-    21610: 'player texted STOP',
-};
-
 export async function loadUndeliveredTexts(sb, day) {
     try {
         const from = `${day}T00:00:00.000Z`;

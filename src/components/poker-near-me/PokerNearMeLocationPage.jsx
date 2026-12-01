@@ -13,6 +13,7 @@ import { rememberPokerPlace, capturePokerNearMeEvent } from '../../lib/poker-nea
 import { buildLocationDirectorySchema, serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { buildLocationFaqJsonLd, buildLocationPaaQuestions } from '../../lib/seo/locationAeo.mjs';
 import { venueMarkUrl } from './venueMarks';
+import { venuePlateUrl } from './venuePlates';
 import {
   buildLiveCashGameIndex,
   cashGameCountLabel,
@@ -99,6 +100,12 @@ function VenueCard({ venue }) {
   // Only the marks that exist are asked for: venueMarkUrl returns '' for a
   // venue with no checked-in file, so the <img> is never rendered and the
   // browser never spends a 404 that onError would only hide afterwards.
+  //
+  // THE PLATE BEFORE THE SEAL (2026-11-29). A venue logo plate
+  // (scripts/build_venue_logo_plates.py) is the room's own logo built at
+  // 640x400 on a background it reads on, so it is set on the band as a tile
+  // at a size a player can read. The 54px mark remains the fallback.
+  const [plate, setPlate] = useState(venuePlateUrl(venue.id));
   const [mark, setMark] = useState(venueMarkUrl(venue.id));
   const updatedLabel = formatUtcDate(venue.updated_at);
   const cashGameLabel = cashGameCountLabel(venue.live_data);
@@ -128,7 +135,18 @@ function VenueCard({ venue }) {
               }}
             />
           ) : null}
-          {mark ? (
+          {plate ? (
+            <img
+              className="pnm-location-card__plate"
+              src={plate}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              width="640"
+              height="400"
+              onError={() => setPlate('')}
+            />
+          ) : mark ? (
             <img
               className="pnm-location-card__mark"
               src={mark}

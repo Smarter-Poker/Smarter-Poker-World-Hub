@@ -12,6 +12,7 @@ import VipGifts from '../../src/components/store/VipGifts';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import dynamic from 'next/dynamic';
+import ApprovedHeaderSurface from '../../src/components/ui/ApprovedHeaderSurface';
 import useHasMounted from '../../src/hooks/useHasMounted';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
@@ -101,7 +102,13 @@ const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalH
       className={shellStyles.globalHeaderReserve}
       data-marketplace-header-reserve="true"
       aria-hidden="true"
-    />
+      inert=""
+    >
+      <ApprovedHeaderSurface
+        menuProps={{ 'aria-label': 'Open Menu' }}
+        avatarSrc="/images/global-header/header-default-avatar-192.62d36efb33.png"
+      />
+    </div>
   ),
 });
 const StoreToast = dynamic(() => import('../../src/components/store/StoreToast'), { ssr: false });
@@ -368,7 +375,7 @@ export const TAB_META = {
   diamonds: {
     title: 'Diamond Store: Smarter.Poker',
     description:
-      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics, Club Shop Items And VIP Day Passes. Diamonds Are A Promotional Rewards Currency With No Cash Value.',
+      'Buy Diamonds To Unlock Premium Features Across Smarter.Poker And Poker Arena: Time Banks, Cosmetics, Club Shop Items And VIP Day Passes. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   },
   vip: {
     title: 'VIP Membership: Smarter.Poker',
@@ -383,12 +390,12 @@ export const TAB_META = {
   rewards: {
     title: 'Smarter Rewards: Smarter.Poker',
     description:
-      'Every Way To Earn Diamonds On Smarter.Poker, The Real Daily And Monthly Caps, And Every Hidden Achievement. Diamonds Are A Promotional Rewards Currency With No Cash Value.',
+      'Every Way To Earn Diamonds On Smarter.Poker, The Real Daily And Monthly Caps, And Every Hidden Achievement. Diamonds Are Play-Money Virtual Currency With No Cash Value.',
   },
   'club-shop': {
     title: 'Club Shop: Smarter.Poker',
     description:
-      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are A Promotional Rewards Currency With No Cash Value, And Nothing Here Is A Wager.',
+      'Spend Diamonds On Time Banks, Cosmetics And The Items Your Club Owner Stocks For Their Members. Diamonds Are Play-Money Virtual Currency With No Cash Value, And Nothing Here Is A Wager.',
   },
 };
 

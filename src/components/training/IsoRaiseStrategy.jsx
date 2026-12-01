@@ -43,7 +43,7 @@ export default function IsoRaiseStrategy() {
       </div>
 
       <motion.div key={spotIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 800, color: spot.color }}>{spot.limpers}</span>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#86daff' }}>{spot.sizing}</span>

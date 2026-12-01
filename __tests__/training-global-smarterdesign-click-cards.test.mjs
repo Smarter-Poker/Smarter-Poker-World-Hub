@@ -789,3 +789,82 @@ test('anti-regression Phase 7: smarterdesign.css preserves [data-action] colors 
   assert.match(utt, /totalQuestions > 0 \? Math\.round\(\(score \/ totalQuestions\) \* 100\) : 0/, 'UniversalTrainingTable must guard victory accuracy against totalQuestions === 0');
   assert.match(utt, /event\.key === 'Escape'[\s\S]{0,40}handleDismissFeedback\(\)/, 'UniversalTrainingTable feedback dialog must dismiss on Escape');
 });
+
+test('anti-regression Phase 8: crisp brushed-steel frames & 16:9 cards, Game Wizard next to Recommended, value-ranked ordering, Club Arena saved table & avatar sync, clean arena header/prompts/blinds/slider, and centered #SMARTERDESIGN Result Popup Modal', async () => {
+  // 1. ZERO jagged 10-stop zebra chrome borders (#fbffff 0%, #647988 7%) anywhere in Training CSS or components + exact 16/9 card aspect ratio
+  const lobbyCss = read('src/components/training/lobby/TrainingLobby.module.css');
+  const worldCss = read('src/styles/worlds/training.css');
+  const gameCard = read('src/components/training/GameCard.jsx');
+  assert.doesNotMatch(lobbyCss, /#fbffff 0%,\s*#647988 7%/i, 'TrainingLobby.module.css must use crisp vertical brushed-steel rims, never jagged 10-stop diagonal zebra gradients');
+  assert.doesNotMatch(worldCss, /#fbffff 0%,\s*#647988 7%/i, 'training.css must use crisp vertical brushed-steel rims, never jagged 10-stop diagonal zebra gradients');
+  assert.doesNotMatch(gameCard, /#fbffff 0%,\s*#647988 7%/i, 'GameCard.jsx must use crisp vertical brushed-steel rims');
+  assert.match(lobbyCss, /\.cardArtButton\s*\{[\s\S]{0,240}aspect-ratio:\s*16\s*\/\s*9/, 'Lobby cards must use exact 16 / 9 aspect ratio matching 1440x810 artwork');
+  assert.match(gameCard, /aspect-ratio:\s*16\s*\/\s*9/, 'GameCard must use exact 16 / 9 aspect ratio matching 1440x810 artwork');
+
+  // 2. Game Wizard trigger right next to Recommended + deterministic 4-step scoring across Cash/MTT/Spins/Mental
+  const sortBar = read('src/components/training/lobby/TrainingSortBar.jsx');
+  const trainingPage = read('pages/hub/training.js');
+  assert.match(sortBar, /data-training-game-wizard-trigger="true"/, 'TrainingSortBar must render the Game Wizard button beside Recommended');
+  assert.match(sortBar, /Game Wizard/, 'Game Wizard button label must be present');
+  assert.match(trainingPage, /<TrainingGameWizardModal/, 'pages/hub/training.js must mount TrainingGameWizardModal');
+  const wizardModalSrc = read('src/components/training/lobby/TrainingGameWizardModal.jsx');
+  assert.match(wizardModalSrc, /<TrainingLobbyDialog[\s\S]{0,120}open=\{isOpen\}/, 'TrainingGameWizardModal must pass open={isOpen} to TrainingLobbyDialog so showModal() triggers cleanly');
+
+  const { rankGamesWithWizard } = await import('../src/lib/training/trainingGameWizard.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const mttShoveMatches = rankGamesWithWizard(TRAINING_LIBRARY, { format: 'mtt', goal: 'short_stack_icm', stack: 'short', level: 'foundation' }, { limit: 4 });
+  assert.equal(mttShoveMatches.length, 4, 'Game Wizard must return top 4 matches');
+  assert.equal(mttShoveMatches[0].game.id, 'mtt-001', 'Short-stack MTT Push/Fold wizard path must recommend Push/Fold Mastery (#1)');
+  assert.ok(mttShoveMatches[0].matchPct >= mttShoveMatches[1].matchPct, 'Game Wizard matchPct must be monotonically non-increasing across ranked matches');
+  const cashMatches = rankGamesWithWizard(TRAINING_LIBRARY, { format: 'cash', goal: 'preflop', stack: 'deep', level: 'foundation' }, { limit: 4 });
+  assert.equal(cashMatches[0].meta.category, 'CASH', 'Cash Games wizard path must prioritize CASH games');
+  const spinsMatches = rankGamesWithWizard(TRAINING_LIBRARY, { format: 'spins', goal: 'cbet_postflop', stack: 'short', level: 'intermediate' }, { limit: 4 });
+  assert.equal(spinsMatches[0].meta.category, 'SPINS', 'Spins wizard path must prioritize SPINS games even for postflop goals');
+  const mentalMatches = rankGamesWithWizard(TRAINING_LIBRARY, { format: 'mental', goal: 'mental_tilt', stack: 'any', level: 'intermediate' }, { limit: 4 });
+  assert.equal(mentalMatches[0].meta.category, 'PSYCHOLOGY', 'Mental Game wizard path must prioritize PSYCHOLOGY games');
+
+  // 3. Curated EV-impact ordering (never raw catalog creation order) + multi-game Recommended shelf
+  const filterSrc = read('src/lib/training/trainingLobbyFilter.mjs');
+  const resultsSrc = read('src/components/training/lobby/TrainingLobbyResults.jsx');
+  assert.match(filterSrc, /CURATED_VALUE_ORDER/, 'trainingLobbyFilter.mjs must define curated EV-impact value ordering');
+  assert.match(filterSrc, /getCuratedGameValueRank/, 'trainingLobbyFilter.mjs must sort recommended games by curated value rank');
+  assert.match(resultsSrc, /TARGET_RECOMMENDED_COUNT\s*=\s*6/, 'Recommended shelf must top up to a full curated lineup instead of showing a single lonely card');
+
+  // 4. Club Arena saved default table + Poker Arena avatar sync (NEVER social profile pic)
+  const themeSrc = read('src/lib/clubArenaTheme.js');
+  const udt = read('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(themeSrc, /export async function fetchClubArenaThemeFromSupabase/, 'clubArenaTheme.js must hydrate saved Club Arena table from user_theme_settings');
+  assert.match(themeSrc, /from\('user_theme_settings'\)/, 'clubArenaTheme.js must query user_theme_settings');
+  assert.match(themeSrc, /export async function fetchClubArenaAvatarFromSupabase/, 'clubArenaTheme.js must hydrate Poker Arena avatar from profiles.arena_avatar_url');
+  assert.match(themeSrc, /select\('arena_avatar_url'\)/, 'clubArenaTheme.js must query profiles.arena_avatar_url');
+  assert.match(udt, /fetchClubArenaThemeFromSupabase\(/, 'UniversalDynamicTable must hydrate saved Club Arena default table');
+  assert.match(udt, /fetchClubArenaAvatarFromSupabase\(/, 'UniversalDynamicTable must hydrate Poker Arena avatar');
+  assert.doesNotMatch(udt, /if\s*\(data\?\.avatar\)\s*setUserAvatarUrl/, 'UniversalDynamicTable must NEVER load social profile photo (data.avatar) as Poker Arena avatar');
+
+  // 5. Title Case + spelled-out top question prompt contract (including multi-card combos & decimal sizes)
+  const { formatTrainingQuestionPrompt } = await import('../src/lib/training/formatQuestionPrompt.mjs');
+  assert.equal(
+    formatTrainingQuestionPrompt('Action folds to you in MP at 5 BB effective. You hold 33. Push or Fold?'),
+    'Action Folds To You In Middle Position With 5 BB Effective. You Have 33. Push Or Fold?',
+    'formatTrainingQuestionPrompt must produce exact Title Case, spelled-out positions, With X BB Effective, and You Have',
+  );
+  assert.equal(
+    formatTrainingQuestionPrompt('BTN opens 2.5x in UTG at 25 BB. You hold AsKd.'),
+    'Button Opens 2.5X In Under The Gun With 25 BB. You Have AsKd.',
+    'formatTrainingQuestionPrompt must preserve joined card combos (AsKd), decimal sizes (2.5X), and optional effective phrasing',
+  );
+  assert.match(udt, /formatTrainingQuestionPrompt\(/, 'UniversalDynamicTable must apply formatTrainingQuestionPrompt to question prompts');
+  const dailyChallenge = read('pages/hub/training/daily-challenge.js');
+  assert.match(dailyChallenge, /formatTrainingQuestionPrompt\(/, 'daily-challenge.js must apply formatTrainingQuestionPrompt to scenario prompts');
+
+  // 6. No redundant secondary topBar header, both SB & BB (and HU BTN/SB) preflop blind chips visible, no bet-sizing slider or preset row at all
+  assert.doesNotMatch(udt, /style=\{styles\.topBar\}/, 'UniversalDynamicTable must not render redundant secondary topBar header beneath Global Header');
+  assert.match(udt, /isPreflopBlindSeat\s*=\s*isPreflopStreet\s*&&\s*\(seat\.name === 'SB' \|\| seat\.name === 'BB' \|\| seat\.name === 'BTN\/SB'\)/, 'Preflop tables must always show BOTH Small Blind and Big Blind chips');
+  assert.doesNotMatch(udt, /type=["']range["']|data-club-arena-raise-slider|data-club-arena-preset=/, 'Bet-sizing preset bar and slider are removed from every training game (owner instruction 2026-11-29)');
+
+  // 7. Centered #SMARTERDESIGN Result Popup Modal over full-size table with Result | Range | Strategy tabs and ZERO Settings tab
+  assert.match(udt, /function TrainingResultPopupModal\(/, 'UniversalDynamicTable must render post-answer results inside TrainingResultPopupModal');
+  assert.match(udt, /data-training-result-popup="true"/, 'Result popup modal must expose data-training-result-popup="true"');
+  assert.match(udt, /data-result-peek-table="true"/, 'Result popup modal must expose Peek Table button');
+  assert.doesNotMatch(udt, /\{\s*id:\s*'settings',\s*label:\s*'Settings'/, 'Settings tab must NEVER appear in post-answer result tabs');
+});

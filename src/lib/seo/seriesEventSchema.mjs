@@ -5,6 +5,12 @@
  * Zero network, zero database, zero Node-only imports (safe for SSR & Webpack).
  */
 
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from './eventSchemaHelpers.mjs';
+
 const SITE_ORIGIN = 'https://smarter.poker';
 const PLACEHOLDER_RE = /^(unknown|various|unnamed|n\/?a|tbd|tba|none|null|undefined|-+)$/i;
 const ISO_DATE_RE = /^(\d{4}-\d{2}-\d{2})/;
@@ -160,14 +166,33 @@ export function buildSeriesSubEventSchema(
     const startDate = timeMatch ? `${dateOnly}T${timeMatch[1]}` : dateOnly;
 
     const buyIn = parsePositiveNumber(item.buy_in ?? item.buyin);
+    const seriesName = typeof series.name === 'string' ? series.name.trim() : '';
+    const placeLabel = composePlaceLabel(series);
+    const rawImage = series.logoUrl || series.logo_url || `${cleanSite}/images/og-default.png`;
+    const eventImage = /^https?:\/\//i.test(String(rawImage))
+      ? String(rawImage)
+      : (String(rawImage).startsWith('/') ? `${cleanSite}${rawImage}` : DEFAULT_EVENT_IMAGE);
+    const buyInClause = buyIn !== null ? ` ($${buyIn.toLocaleString('en-US')} Buy-In)` : '';
+    const eventDescription = `${name}${buyInClause}${seriesName ? ` Part Of ${seriesName}` : ''}${placeLabel ? ` At ${placeLabel}` : ''}. View Full Schedule And Tournament Details On Smarter.Poker.`;
+    const endDate = deriveEventEndDate(startDate, item.endDate ?? item.end_date);
+    const performerName = location?.name || seriesName || 'Smarter.Poker';
 
     const subEvent = {
       '@type': 'Event',
       name,
+      description: eventDescription,
+      url: canonicalUrl,
+      image: eventImage,
       startDate,
+      ...(endDate ? { endDate } : {}),
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       organizer,
+      performer: {
+        '@type': 'Organization',
+        name: performerName,
+        url: canonicalUrl,
+      },
       location,
       superEvent: { '@id': `${canonicalUrl}#series` },
     };
@@ -180,6 +205,7 @@ export function buildSeriesSubEventSchema(
         priceCurrency: 'USD',
         url: canonicalUrl,
         availability: 'https://schema.org/InStock',
+        validFrom: deriveOfferValidFrom(series.startDate ?? series.start_date ?? startDate),
       };
     }
 

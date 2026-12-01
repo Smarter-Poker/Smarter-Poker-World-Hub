@@ -120,6 +120,9 @@ test('Video Library CSS only styles Video Library markup', () => {
 // ── 2. Images ───────────────────────────────────────────────────────────────
 
 const header = read('src/components/ui/UniversalHeader.js');
+const headerSurface = read('src/components/ui/ApprovedHeaderSurface.jsx');
+const headerSkin = read('src/components/ui/approvedHeaderSkin.js');
+const { approvedHeaderAssets, approvedHeaderCss } = await import(`data:text/javascript;base64,${Buffer.from(headerSkin).toString('base64')}`);
 
 test('the fallback avatar is a correctly sized PNG inside its budget', () => {
   const rel = 'public/default-avatar.png';
@@ -140,23 +143,43 @@ test('the header seats a small fallback portrait and keeps the full file as the 
   assert.equal(crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10), hash, 'bytes match the URL');
   assert.ok(buf.length <= 32 * 1024, `${rel} is ${buf.length} bytes (budget 32 KB)`);
   assert.match(header, /resolvedPortrait \|\| HEADER_DEFAULT_AVATAR/);
-  assert.match(header, /event\.currentTarget\.src = '\/default-avatar\.png'/);
+  assert.match(headerSurface, /event\.currentTarget\.src = '\/default-avatar\.png'/);
 });
 
-test('the header artwork serves AVIF first, every derivative hashed and inside its budget', () => {
-  const picture = header.slice(header.indexOf('<picture className="approved-global-header__picture">'));
-  const sources = [...picture.slice(0, picture.indexOf('</picture>')).matchAll(/<source\s+type="([^"]+)"\s+srcSet="([^"]+)"/g)];
-  assert.equal(sources[0]?.[1], 'image/avif', 'AVIF is the first source');
-  assert.equal(sources[1]?.[1], 'image/webp', 'the lossless WebP set stays as the fallback');
-  const budgets = { 824: 30 * 1024, 1200: 48 * 1024, 1648: 72 * 1024 };
-  const urls = sources[0][2].split(',').map((s) => s.trim().split(/\s+/));
-  assert.deepEqual(urls.map(([, w]) => w), ['824w', '1200w', '1648w']);
-  for (const [url, w] of urls) {
-    const rel = path.join('public', url);
-    const buf = fs.readFileSync(path.join(ROOT, rel));
-    const hash = url.match(/\.([0-9a-f]{10})\.avif$/)?.[1];
-    assert.equal(crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10), hash, `${url} bytes match its URL`);
-    assert.ok(buf.length <= budgets[parseInt(w, 10)], `${url} is ${buf.length} bytes (budget ${budgets[parseInt(w, 10)]})`);
+test('all three native header assets serve AVIF first within the existing 30 KB phone budget', () => {
+  assert.deepEqual(Object.keys(approvedHeaderAssets).sort(), ['icons', 'leather', 'navigation']);
+  let avifBytes = 0;
+  for (const [name, formats] of Object.entries(approvedHeaderAssets)) {
+    assert.deepEqual(Object.keys(formats).sort(), ['avif', 'webp'], `${name} retains a WebP fallback`);
+    for (const [format, url] of Object.entries(formats)) {
+      const hash = url.match(new RegExp(`\\.([0-9a-f]{10})\\.${format}$`))?.[1];
+      assert.ok(hash, `${url} must have an immutable content hash`);
+      assert.ok(url.startsWith('/images/global-header/'), `${name} is a local owned asset`);
+      const buf = fs.readFileSync(path.join(ROOT, 'public', url));
+      assert.equal(crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10), hash, `${url} bytes match its URL`);
+      assert.ok(buf.length > 0);
+      if (format === 'avif') {
+        assert.equal(buf.subarray(4, 8).toString(), 'ftyp', `${url} is an AVIF file`);
+        assert.ok(buf.subarray(8, 40).includes(Buffer.from('avif')), `${url} declares the AVIF brand`);
+        avifBytes += buf.length;
+      } else {
+        assert.equal(buf.subarray(0, 4).toString(), 'RIFF');
+        assert.equal(buf.subarray(8, 12).toString(), 'WEBP');
+        assert.ok(approvedHeaderCss.includes(`url('${url}')`), `${name} has a plain CSS fallback before image-set`);
+      }
+    }
+    assert.ok(
+      approvedHeaderCss.includes(`image-set(url("${formats.avif}") type("image/avif"), url("${formats.webp}") type("image/webp"))`),
+      `${name} chooses AVIF before WebP`,
+    );
+  }
+  const BUDGET = 30 * 1024;
+  assert.ok(avifBytes <= BUDGET, `all header AVIF assets total ${avifBytes} bytes (existing phone budget ${BUDGET})`);
+  for (const [name, source] of [
+    ['UniversalHeader', header], ['ApprovedHeaderSurface', headerSurface],
+    ['header skin', headerSkin], ['store reserve', read('src/components/diamond-store/DiamondStoreShell.module.css')],
+  ]) {
+    assert.doesNotMatch(source, /global-header-desktop[^'"\s]*\.png/, `${name} cannot request the old full PNG`);
   }
 });
 

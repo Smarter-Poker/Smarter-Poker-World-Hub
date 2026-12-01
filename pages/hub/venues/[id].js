@@ -10,6 +10,11 @@ import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccount
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -25,6 +30,7 @@ import PokerNearMeRecentRail from '../../../src/components/poker-near-me/PokerNe
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerIdentityMark from '../../../src/components/poker-near-me/PokerIdentityMark';
 import { getVenueLogoUrl } from '../../../src/components/poker-near-me/pnm-utils';
+import { venuePlateUrl, venuePlateTone } from '../../../src/components/poker-near-me/venuePlates';
 import MapSurfaceFrame from '../../../src/components/poker-near-me/MapSurfaceFrame';
 import {
   createPokerVenueIcon,
@@ -49,6 +55,7 @@ import {
   findLiveCashGameEntry,
 } from '../../../src/lib/poker-near-me/liveCashGameData';
 import { normalizeVenueName } from '../../../src/lib/poker-near-me/venueMatching';
+import { homeGameWeekSchedule, weekdayKeyInZone } from '../../../src/lib/poker-near-me/homeGameWeekSchedule.mjs';
 import { isPublishableStreetAddress } from '../../../src/lib/poker-near-me/structuredData';
 import { venueTitle } from '../../../src/lib/seo/venueTitle';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
@@ -58,6 +65,8 @@ import {
   buildVenueFactKernel,
   buildVenuePaaQuestions,
   buildVenueFaqJsonLd,
+  buildVenueOfferSentence,
+  venueSeoFacts,
   buildVenueSpeakableJsonLd,
 } from '../../../src/lib/poker-near-me/venueAeo.mjs';
 import { resolveVenueWikidataLinks } from '../../../src/lib/seo/wikidataRegistry.mjs';
@@ -156,7 +165,12 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
   const rawBlurb = venue.about || venue.description || venue.tagline;
   const venueBlurb = typeof rawBlurb === 'string' ? rawBlurb.replace(/\s+/g, ' ').trim() : '';
   if (venueBlurb) description += ' ' + venueBlurb;
-  description += ' Live games, tournament schedule, hours, directions and player reviews.';
+  // SEO HONESTY (2026-11-28): this closed every description with "Live
+  // games, tournament schedule, hours, directions and player reviews." for
+  // a room with no schedule, no hours and no reviews. It now names only
+  // what this record carries (venueSeoFacts); live game reports load in the
+  // browser, so server copy never promises them.
+  description += buildVenueOfferSentence(venue, scheduleCount);
 
   return {
     title,
@@ -336,14 +350,30 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
         } else {
           eventStart = `${dateStr}T12:00:00`;
         }
+        const buyInPhrase = !isNaN(buyInVal) && buyInVal > 0 ? ` ($${buyInVal.toLocaleString('en-US')} Buy-In)` : '';
+        const venueImageUrl = (venueNode.image && typeof venueNode.image === 'object' ? venueNode.image.url : venueNode.image) || DEFAULT_EVENT_IMAGE;
+        const venueCityState = [venue.city, venue.state].filter(Boolean).join(', ');
         eventNodes.push({
           '@type': 'SportsEvent',
           name: item.tournament_name,
+          description: `${item.tournament_name}${buyInPhrase} Daily Poker Tournament At ${venue.name}${venueCityState ? ` In ${venueCityState}` : ''}.`,
+          image: venueImageUrl,
           url: canonical,
           startDate: eventStart,
+          endDate: deriveEventEndDate(eventStart),
           eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
           eventStatus: 'https://schema.org/EventScheduled',
           sport: 'Poker',
+          organizer: {
+            '@type': 'Organization',
+            name: venue.name,
+            url: canonical,
+          },
+          performer: {
+            '@type': 'Organization',
+            name: venue.name,
+            url: canonical,
+          },
           location: {
             '@type': isCasino ? 'Casino' : (isCardRoomOrClub ? 'SportsActivityLocation' : 'LocalBusiness'),
             name: venue.name,
@@ -354,6 +384,7 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
             price: buyInVal,
             priceCurrency: 'USD',
             availability: 'https://schema.org/InStock',
+            validFrom: deriveOfferValidFrom(eventStart),
             url: canonical,
           } : undefined,
         });
@@ -885,6 +916,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  // The FAQ accordion: at most one answer open, all closed on arrival.
+  const [openFaqIndex, setOpenFaqIndex] = useState(null);
   const [isIframeMode, setIsIframeMode] = useState(false);
 
   useEffect(() => {
@@ -1018,6 +1051,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Related tours/series state
   const [relatedSeries, setRelatedSeries] = useState([]);
+  const [venuePlateFailed, setVenuePlateFailed] = useState(false);
 
   // Bravo Live Tables state (scraped real-time data)
   const [bravoLiveTables, setBravoLiveTables] = useState(null);
@@ -1321,24 +1355,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var fetchGameSchedule = async function () {
     if (venue?.venue_type === 'home_game') {
-      if (venue.settings?.tables?.length > 0) {
-        // Map settings to the structure expected by the UI (grouped by today's day)
-        var todayKey = SCHEDULE_DAYS[(new Date().getDay() + 6) % 7];
-        var scheduleObj = {};
-        SCHEDULE_DAYS.forEach(d => { scheduleObj[d] = []; });
-        venue.settings.tables.forEach((t, i) => {
-           scheduleObj[todayKey].push({
-              id: 'hg-' + i,
-              game_name: (t.game_type ? t.game_type.toUpperCase() : 'Poker') + ' ' + (t.stakes || ''),
-              start_time: venue.typical_time || '',
-              end_time: '',
-              notes: venue.settings.schedule_summary || '',
-           });
-        });
-        setGameSchedule(scheduleObj);
-      } else {
-        setGameSchedule(null);
-      }
+      // Each table sits on the days the group actually plays (typical_day,
+      // else its schedule summary). Filing them all under today's weekday
+      // badged every table "Today" on every day of the week.
+      setGameSchedule(homeGameWeekSchedule(venue));
       return;
     }
     
@@ -1406,7 +1426,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   var SCHEDULE_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   var SCHEDULE_DAY_LABELS = { monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday' };
-  var todayScheduleKey = SCHEDULE_DAYS[(new Date().getDay() + 6) % 7];
+  // Today in the venue's own time zone, so a late-evening viewer two zones
+  // away is not shown the next day's games as today's.
+  var todayScheduleKey = weekdayKeyInZone(new Date(), resolveVenueTimeZone(venue));
 
   // Fetch venue promotions
   useEffect(function () {
@@ -1437,24 +1459,25 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }, [venue, id, locationConflict]);
 
-  // Fetch related series (match by venue name)
+  // Fetch related series: the running and upcoming series at THIS room.
+  // The page used to ask /api/poker/series for its default list, which is
+  // the 70 earliest-starting series of all time, and then kept the ones here
+  // that had not finished. All 70 were long over, so the block never showed
+  // anything. The API now scopes to the room (seriesBelongsToVenue, the
+  // same name rule this page used) over the current-and-upcoming window,
+  // anchored to the Central calendar day rather than the UTC one.
   useEffect(function () {
-    if (!venue || !venue.name) return;
-    fetch('/api/poker/series')
-      .then(function (r) { return r.json(); })
+    if (!venue || !/^\d+$/.test(String(venue.id || ''))) return;
+    var cancelled = false;
+    fetch('/api/poker/series?upcoming=true&limit=5&venue_id=' + encodeURIComponent(String(venue.id)))
+      .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (json) {
-        if (json.success) {
-          var allSeries = json.series || json.data || [];
-          var venueLower = venue.name.toLowerCase();
-          var matched = allSeries.filter(function (s) {
-            var seriesVenue = (s.venue || s.venue_name || '').toLowerCase();
-            // Match if venue name appears in series venue or vice versa
-            return seriesVenue.indexOf(venueLower) !== -1 || venueLower.indexOf(seriesVenue) !== -1;
-          });
-          setRelatedSeries(matched.slice(0, 5));
-        }
+        if (cancelled || !json || !json.success) return;
+        var rows = Array.isArray(json.data) ? json.data : [];
+        setRelatedSeries(rows.slice(0, 5));
       })
       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    return function () { cancelled = true; };
   }, [venue]);
 
   // Handle ?action= and ?tab= query parameters from external navigation
@@ -2231,6 +2254,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   // this route does not apply the privacy filters that page does.
   var isIndexable = !!venue && venue.venue_type !== 'home_game';
   var seo = buildVenueSeo(venue, id, countSchedules(venue));
+  var venueFacts = venueSeoFacts(venue);
   var venueJsonLd = isIndexable
     ? buildVenueJsonLd(venue, seo.canonical, seo.image, {
         ratingValue: totalReviews > 0 ? avgRating : venue?.avg_rating,
@@ -2262,10 +2286,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       action: { label: 'Check In', onClick: function () { setShowCheckinForm(true); openQuietSection('checkins-section'); } },
     },
     quietWidgets.bestTime === true && {
-      key: 'bestTime', label: 'Best Time To Go', note: 'Needs Verified Observed Activity',
+      key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Check-Ins Yet',
     },
     popularTimesQuiet && {
-      key: 'popularTimes', label: 'Popular Times', note: 'Needs More Observed History',
+      key: 'popularTimes', label: 'Popular Times', note: 'Not Enough Check-Ins Yet',
     },
     reviewsQuiet && {
       key: 'reviews', anchor: 'reviews-section', label: 'Player Reviews', note: 'No Reviews Yet',
@@ -2430,6 +2454,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               plate={VENUE_HERO_PLATES[venue.venue_type] || null}
               imageAlt={venue.name + ' poker venue'}
               kind="venue"
+              collapseDescription
               breadcrumbs={[
                 { label: 'Hub', href: '/hub' },
                 { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
@@ -2445,36 +2470,33 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               ]}
               status={bravoLiveTables?.data_mode === 'live'
                 ? ((bravoLiveTables?.games || []).some(function (game) { return (game.tables_running || 0) > 0; })
-                  ? 'Live tables observed'
-                  : 'Live feed current, no tables reported')
+                  ? 'Live Tables Reported'
+                  : 'No Live Tables Reported Right Now')
                 : bravoLiveTables?.data_mode === 'mixed'
-                  ? 'Observed and modeled activity available'
+                  ? 'Live And Estimated Activity'
                   : bravoLiveTables?.data_mode === 'estimated'
-                    ? 'Modeled activity available'
+                    ? 'Estimated Activity'
                     : bravoLiveTables?.data_mode === 'catalog'
-                      ? 'Catalog games listed, live count unknown'
-                      : 'Venue profile available'}
+                      ? 'Cash Games Offered'
+                      : 'Poker Room Profile'}
               statusTone={bravoLiveTables?.data_mode === 'live'
                 ? 'live'
                 : ['mixed', 'estimated'].includes(bravoLiveTables?.data_mode) ? 'modeled' : 'neutral'}
               freshness={bravoLiveTables?.last_updated
-                ? {
-                  label: bravoLiveTables?.data_mode === 'catalog'
-                    ? 'Catalog timestamp available'
-                    : 'Live feed timestamp available',
-                  dateTime: bravoLiveTables.last_updated,
-                }
-                : { label: 'Venue Profile Record' }}
+                ? { label: 'Updated', dateTime: bravoLiveTables.last_updated }
+                : null}
               metrics={[
                 { label: 'Location', value: [venue.city, venue.state].filter(Boolean).join(', ') || 'See venue details' },
                 { label: 'Room Type', value: String(venue.venue_type || 'Poker room').replace(/_/g, ' ') },
                 { label: 'Schedules', value: String(countSchedules(venue)) },
-                { label: 'Player Rating', value: totalReviews > 0 ? avgRating.toFixed(1) + ' / 5' : 'Not yet rated' },
+                /* ONE COPY OF EACH FACT (2026-11-28): the player rating is the
+                   venue header's PlayerRatingDisplay (stars, count and trust
+                   score), so the deck no longer repeats it as a bare number. */
               ]}
               actions={(
                 <>
                   <button type="button" className={isSaved ? 'is-active' : ''} onClick={handleSaveVenue}>
-                    {isSaved ? 'Saved' : 'Save venue'}
+                    {isSaved ? 'Saved' : 'Save Venue'}
                   </button>
                   {!locationConflict && <button type="button" onClick={function () { openNativeMaps('directions'); }}>Get Directions</button>}
                 </>
@@ -2503,10 +2525,26 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
             {/* Header Section */}
             <PokerNearMePanelShell as="header" className="venue-header" bodyClassName="venue-header__body">
+              {/* The venue's logo plate leads the header at full size
+                  (scripts/build_venue_logo_plates.py). Without one, the
+                  compact identity mark below carries the mirrored logo. */}
+              {venuePlateUrl(venue.id) && !venuePlateFailed && (
+                <div className="venue-logo-plate" data-plate-tone={venuePlateTone(venue.id)}>
+                  <img
+                    src={venuePlateUrl(venue.id)}
+                    alt={venue.name + ' Logo'}
+                    width={640}
+                    height={400}
+                    fetchPriority="high"
+                    decoding="async"
+                    onError={function () { setVenuePlateFailed(true); }}
+                  />
+                </div>
+              )}
               <div className="venue-header-top">
                 <div className="venue-name-group" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   {/* Venue Logo */}
-                  <PokerIdentityMark
+                  {!(venuePlateUrl(venue.id) && !venuePlateFailed) && <PokerIdentityMark
                     /* getVenueLogoUrl prefers the mirrored venue-logos bucket copy.
                        Reading profile_photo_url first, as this did, hotlinked the
                        casino's own server even for venues we had already mirrored. */
@@ -2514,7 +2552,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     name={venue.name}
                     size={56}
                     className="venue-profile-identity"
-                  />
+                  />}
                   <div>
                   <h2 className="venue-name">{venue.name}</h2>
                   <div className="venue-meta">
@@ -2534,17 +2572,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 </div>
               </div>
-              <div className="venue-location">
-                {venue.city && venue.state && (
-                  <span className="location-text">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px', verticalAlign: 'middle' }}>
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                    {venue.city}, {venue.state}
-                  </span>
-                )}
-              </div>
+              {/* City and state are the deck's Location readout and the
+                  address is in Quick Facts; the header no longer repeats them. */}
               <div className="venue-trust">
                 <span className="trust-text">Player Rating</span>
                 <PlayerRatingDisplay avgRating={avgRating} totalReviews={totalReviews} trustScore={venue.trust_score} />
@@ -2569,16 +2598,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
               {/* Action Buttons */}
               <div className="action-buttons">
-                <button
-                  className={'action-btn save-btn' + (isSaved ? ' saved' : '')}
-                  onClick={handleSaveVenue}
-                  style={isSaved ? { borderColor: 'rgba(239, 68, 68, 0.5)', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' } : {}}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill={isSaved ? '#ef4444' : 'none'} stroke={isSaved ? '#ef4444' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                  </svg>
-                  {isSaved ? 'Saved' : 'Save'}
-                </button>
+                {/* Save lives once, in the deck's actions above. */}
                 <button
                   className={'action-btn follow-btn' + (isFollowed ? ' followed' : '')}
                   onClick={handleFollow}
@@ -2790,7 +2810,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <div className="bravo-live-title-row">
                     {anyObserved && !mixedCounts && <span className="bravo-live-pulse" />}
                     <h2 className="bravo-live-title">{catalogOnly
-                      ? 'Cash Games Listed'
+                      ? 'Cash Games Offered'
                       : allCountsSimulated
                         ? 'Estimated Cash-Game Activity'
                         : mixedCounts
@@ -2798,7 +2818,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           : 'Live Games Right Now'}</h2>
                     <span className="bravo-live-count">
                       {catalogOnly
-                        ? 'Live Count Unknown'
+                        ? displayedGames.length + ' ' + (displayedGames.length === 1 ? 'Game' : 'Games')
                         : totalTablesRunning + ' ' + (totalTablesRunning === 1 ? 'Table' : 'Tables') + (allCountsSimulated
                           ? ' Estimated'
                           : mixedCounts
@@ -2830,14 +2850,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     return (
                       <div key={idx} className="bravo-live-game-card">
                         <div className="bravo-game-name">{g.game}</div>
+                        {/* A listed game says what the room spreads. Only an
+                            observed or estimated count prints a table figure;
+                            a catalog row prints nothing rather than repeating
+                            "live count unknown" under every game. */}
                         <div className="bravo-game-stats">
+                          {!catalogOnly && (
                           <span className="bravo-game-tables">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={catalogOnly ? '#d8e4ec' : (allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80')} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={allCountsSimulated || mixedCounts ? '#38bdf8' : '#4ade80'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
                               <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" />
                             </svg>
-                            {catalogOnly ? 'Live count unknown' : totalTables + ' ' + (totalTables === 1 ? 'Table' : 'Tables')}
+                            {totalTables + ' ' + (totalTables === 1 ? 'Table' : 'Tables')}
                           </span>
+                          )}
                           {waiting > 0 && (
                             <span className="bravo-game-waiting">
                               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2876,8 +2902,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </div>
                 )}
                 <div className="bravo-live-footer">
-                  <span className="bravo-live-source">Data From {catalogOnly
-                    ? 'PokerAtlas Catalog'
+                  <span className="bravo-live-source">Source: {catalogOnly
+                    ? 'PokerAtlas'
                     : mixedCounts
                       ? 'Bravo Poker Live + Smarter.Poker Estimates'
                       : anyObserved
@@ -2911,252 +2937,127 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* Contact & Info Section */}
             <section className="info-section" aria-label="Venue Quick Facts And Contact Information">
               <h2 className="section-title">Contact &amp; Quick Facts</h2>
-              <dl className="info-grid">
-                {/* Address */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Address</dt>
-                    {venue.address && !locationConflict ? (
-                      <dd className="info-value">
-                        <button
-                          type="button"
-                          onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
-                          className="info-link"
-                          style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', font: 'inherit', cursor: 'pointer' }}
-                        >
-                          {venue.address}
-                          {venue.city && (', ' + venue.city)}
-                          {venue.state && (', ' + venue.state)}
-                        </button>
-                      </dd>
-                    ) : (
-                      <dd className="info-value">
-                        {venue.city && venue.state ? venue.city + ', ' + venue.state : 'Not available'}
-                      </dd>
-                    )}
-                  </div>
-                </div>
-
-                {/* Phone */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Phone</dt>
-                    {venue.phone ? (
-                      <dd className="info-value">
-                        <a href={'tel:' + venue.phone} className="info-link">{venue.phone}</a>
-                      </dd>
-                    ) : (
-                      <dd className="info-value muted">Not Available</dd>
-                    )}
-                  </div>
-                </div>
-
-                {/* Website */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="2" y1="12" x2="22" y2="12" />
-                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Website</dt>
-                    {/* Stored websites are often protocol-less ('bellagio.com').
-                        A raw href resolves relative to this page and navigates
-                        to /hub/venues/bellagio.com, a 404 — normalize first. */}
-                    {toAbsoluteUrl(venue.website) ? (
-                      <dd className="info-value">
-                        <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link">
-                          {String(venue.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
-                        </a>
-                      </dd>
-                    ) : (
-                      <dd className="info-value muted">Not Available</dd>
-                    )}
-                  </div>
-                </div>
-
-                {/* Hours */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Hours</dt>
-                    <dd className="info-value">{venue.hours || 'Not listed'}</dd>
-                  </div>
-                </div>
-
-                {/* Room Type */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                      <polyline points="9 22 9 12 15 12 15 22" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Venue Type</dt>
-                    <dd className="info-value">{String(venue.venue_type || 'Poker Room').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</dd>
-                  </div>
-                </div>
-
-                {/* Has Tournaments */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5C7 4 7 7 7 7" />
-                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5C17 4 17 7 17 7" />
-                      <path d="M4 22h16" />
-                      <path d="M10 22V2h4v20" />
-                      <path d="M8 9h8" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Tournaments</dt>
-                    <dd className={'info-value' + (venue.has_tournaments ? ' has-yes' : ' muted')}>
-                      {venue.has_tournaments ? 'Yes - Tournaments Available' : 'No'}
+              {/* COMPACT QUICK FACTS (2026-11-28). Seven framed cards with an
+                  icon each, then a four-row "amenities matrix" that repeated
+                  the same hours, phone and tournaments (and printed "Verified"
+                  for any phone, "Standard Hours" when none were on file and
+                  a daily or weekly schedule for a room with nothing
+                  listed). Venue Type and Active Schedules repeated the deck's
+                  Room Type and Schedules readouts. Every distinct fact is now
+                  one label/value pair in a two-column grid, and the claims
+                  follow venueSeoFacts. */}
+              <dl className="info-grid venue-facts">
+                <div className="venue-fact venue-fact--wide">
+                  <dt className="info-label">Address</dt>
+                  {venue.address && !locationConflict ? (
+                    <dd className="info-value">
+                      <button
+                        type="button"
+                        onClick={function(e) { e.preventDefault(); e.stopPropagation(); openNativeMaps('search'); }}
+                        className="info-link venue-fact__link"
+                      >
+                        {venue.address}
+                        {venue.city && (', ' + venue.city)}
+                        {venue.state && (', ' + venue.state)}
+                      </button>
                     </dd>
-                  </div>
+                  ) : (
+                    <dd className={'info-value' + (venue.city && venue.state ? '' : ' muted')}>
+                      {venue.city && venue.state ? venue.city + ', ' + venue.state : 'Not Available'}
+                    </dd>
+                  )}
                 </div>
-
-                {/* External Listing */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">External Listing</dt>
-                    {venue.poker_atlas_url ? (
-                      <dd className="info-value">
-                        <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="info-link">
-                          View Details
-                        </a>
-                      </dd>
-                    ) : (
-                      <dd className="info-value muted">Not Listed</dd>
-                    )}
-                  </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Phone</dt>
+                  {venue.phone ? (
+                    <dd className="info-value">
+                      <a href={'tel:' + venue.phone} className="info-link venue-fact__link">{venue.phone}</a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Available</dd>
+                  )}
                 </div>
-
-                {/* Schedules Available */}
-                <div className="info-card">
-                  <div className="info-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00D4FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                      <line x1="16" y1="2" x2="16" y2="6" />
-                      <line x1="8" y1="2" x2="8" y2="6" />
-                      <line x1="3" y1="10" x2="21" y2="10" />
-                    </svg>
-                  </div>
-                  <div className="info-content">
-                    <dt className="info-label">Active Schedules</dt>
-                    <dd className="info-value">{countSchedules(venue)} Listed Schedules</dd>
-                  </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Website</dt>
+                  {/* Stored websites are often protocol-less ('bellagio.com').
+                      A raw href resolves relative to this page and navigates
+                      to /hub/venues/bellagio.com, a 404 — normalize first. */}
+                  {toAbsoluteUrl(venue.website) ? (
+                    <dd className="info-value">
+                      <a href={toAbsoluteUrl(venue.website)} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                        {String(venue.website).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+                      </a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Available</dd>
+                  )}
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Hours</dt>
+                  <dd className={'info-value' + (venue.hours ? '' : ' muted')}>{venue.hours || 'Not Listed'}</dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Poker Tables</dt>
+                  <dd className={'info-value' + (venueFacts.tables ? '' : ' muted')}>{venueFacts.tables ? venueFacts.tables.toLocaleString() : 'Not Listed'}</dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">Tournaments</dt>
+                  <dd className={'info-value' + (venueFacts.tournamentCount > 0 ? '' : ' muted')}>
+                    {venueFacts.tournamentCount > 0
+                      ? venueFacts.tournamentCount.toLocaleString() + ' Listed'
+                      : venueFacts.reportsTournaments ? 'No Current Schedule' : 'None Listed'}
+                  </dd>
+                </div>
+                <div className="venue-fact">
+                  <dt className="info-label">External Listing</dt>
+                  {venue.poker_atlas_url ? (
+                    <dd className="info-value">
+                      <a href={venue.poker_atlas_url} target="_blank" rel="noopener noreferrer" className="info-link venue-fact__link">
+                        View Details
+                      </a>
+                    </dd>
+                  ) : (
+                    <dd className="info-value muted">Not Listed</dd>
+                  )}
                 </div>
               </dl>
-
-              {/* Structured Amenities & Services Comparative Matrix Table */}
-              <div className="venue-amenities-matrix-wrap" style={{ marginTop: '20px', overflowX: 'auto' }}>
-                <table className="venue-amenities-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
-                  <caption className="sr-only">
-                    Venue Amenities, Stakes, And Services Matrix For {venue.name || 'Poker Venue'}
-                  </caption>
-                  <thead>
-                    <tr style={{ background: 'rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                      <th scope="col" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: '#00D4FF' }}>Feature Or Service</th>
-                      <th scope="col" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: '#00D4FF' }}>Status</th>
-                      <th scope="col" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: '#00D4FF' }}>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '600', color: '#f8fafc' }}>Poker Tables</th>
-                      <td style={{ padding: '10px 14px', color: venue.poker_tables ? '#22c55e' : '#94a3b8' }}>
-                        {venue.poker_tables ? 'Available' : 'Unspecified'}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                        {venue.poker_tables ? `${venue.poker_tables} Active Tables` : 'Contact Room For Table Count'}
-                      </td>
-                    </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '600', color: '#f8fafc' }}>Scheduled Tournaments</th>
-                      <td style={{ padding: '10px 14px', color: venue.has_tournaments ? '#22c55e' : '#94a3b8' }}>
-                        {venue.has_tournaments ? 'Yes' : 'No / Cash Only'}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                        {venue.has_tournaments ? 'Daily Or Weekly Tournament Schedule' : 'Primary Focus On Live Cash Games'}
-                      </td>
-                    </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '600', color: '#f8fafc' }}>Operating Hours</th>
-                      <td style={{ padding: '10px 14px', color: venue.hours ? '#22c55e' : '#94a3b8' }}>
-                        {venue.hours ? 'Listed' : 'Standard Hours'}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                        {venue.hours || 'Contact Venue For Current Daily Schedule'}
-                      </td>
-                    </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '600', color: '#f8fafc' }}>Phone &amp; Direct Inquiries</th>
-                      <td style={{ padding: '10px 14px', color: venue.phone ? '#22c55e' : '#94a3b8' }}>
-                        {venue.phone ? 'Verified' : 'Unavailable'}
-                      </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
-                        {venue.phone || 'Directory Record Sourced Online'}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
             </section>
 
-            {/* Conversational People Also Ask (AEO FAQ Section) */}
+            {/* Conversational People Also Ask (AEO FAQ Section).
+                AN ACCORDION, ONE OPEN AT A TIME (2026-11-28). Every question
+                starts closed and opening one closes the last. Each toggle is
+                a real <button> with aria-expanded; each answer is rendered
+                into the server HTML with the hidden attribute, so crawlers
+                read the same text the FAQPage JSON-LD carries. */}
             {venue && (
               <section className="info-section venue-paa-section" aria-label="Frequently Asked Questions">
                 <h2 className="section-title">Frequently Asked Questions</h2>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
-                  {buildVenuePaaQuestions(venue).map((item, qIdx) => (
-                    <details key={qIdx} style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: 0,
-                      padding: '12px 14px',
-                      color: '#e2e8f0'
-                    }}>
-                      <summary style={{
-                        fontWeight: '600',
-                        fontSize: '14px',
-                        cursor: 'pointer',
-                        color: '#00D4FF',
-                        outline: 'none'
-                      }}>
-                        {item.question}
-                      </summary>
-                      <p style={{ margin: '8px 0 0', fontSize: '13px', lineHeight: '1.5', color: '#94a3b8' }}>
-                        {item.answer}
-                      </p>
-                    </details>
-                  ))}
+                <div className="venue-faq">
+                  {buildVenuePaaQuestions(venue).map(function (item, qIdx) {
+                    var open = openFaqIndex === qIdx;
+                    var buttonId = 'venue-faq-q-' + qIdx;
+                    var panelId = 'venue-faq-a-' + qIdx;
+                    return (
+                      <div key={qIdx} className="venue-faq__item" data-open={open ? 'true' : 'false'}>
+                        <h3 className="venue-faq__question">
+                          <button
+                            type="button"
+                            id={buttonId}
+                            className="venue-faq__toggle"
+                            aria-expanded={open}
+                            aria-controls={panelId}
+                            onClick={function () { setOpenFaqIndex(open ? null : qIdx); }}
+                          >
+                            <span className="venue-faq__label">{item.question}</span>
+                            <span className="venue-faq__mark" aria-hidden="true" />
+                          </button>
+                        </h3>
+                        <div id={panelId} className="venue-faq__answer" role="region" aria-labelledby={buttonId} hidden={!open}>
+                          <p>{item.answer}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -4137,8 +4038,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             <span className="related-series-dates">{formatDateRange(s.start_date, s.end_date)}</span>
                           </div>
                           <div className="related-series-meta">
-                            {s.total_events && <span className="related-series-events">{s.total_events} Events</span>}
-                            {s.main_event_buyin && <span className="related-series-buyin">ME: {formatMoney(s.main_event_buyin)}</span>}
+                            {Number(s.total_events) > 0 && <span className="related-series-events">{s.total_events} Events</span>}
+                            {Number(s.main_event_buyin) > 0 && <span className="related-series-buyin">ME: {formatMoney(s.main_event_buyin)}</span>}
                           </div>
                           <svg className="related-series-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="9 18 15 12 9 6" />
@@ -4490,6 +4391,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
            gutters and frame: see the venue and tour head rules in
            src/styles/worlds/poker-near-me-command-surfaces.css. Only the
            copy inside it is styled here. */
+        .venue-logo-plate {
+          width: min(100%, 360px);
+          margin: 0 0 16px;
+        }
+        .venue-logo-plate img {
+          display: block;
+          width: 100%;
+          height: auto;
+          aspect-ratio: 16 / 10;
+          object-fit: cover;
+          border: 0.5px solid rgba(203, 213, 225, 0.55);
+          border-radius: 10px;
+          background: #0b1018;
+        }
         .venue-header-top {
           display: flex;
           align-items: flex-start;
@@ -4537,14 +4452,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           background: rgba(34, 197, 94, 0.12);
           border: 1px solid rgba(34, 197, 94, 0.3);
           color: #22c55e;
-        }
-        .venue-location {
-          margin-top: 12px;
-        }
-        .location-text {
-          color: #94a3b8;
-          font-size: 15px;
-          font-weight: 500;
         }
         .venue-trust {
           display: flex;
@@ -4746,40 +4653,112 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           font-size: 12px;
           line-height: 1.45;
         }
-        .info-grid {
+        /* Quick Facts: label over value, two columns at every width, no
+           framed card inside the framed section (2026-11-28). */
+        body.world-poker-near-me .info-grid.venue-facts {
           display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 0 16px !important;
+          margin: 0;
         }
-        .info-card {
+        .venue-fact {
           display: flex;
-          align-items: flex-start;
-          gap: 12px;
-          padding: 14px 16px;
-          background: rgba(15, 23, 42, 0.5);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 0;
-          backdrop-filter: blur(12px);
-          transition: border-color 0.2s;
+          min-width: 0;
+          flex-direction: column;
+          gap: 2px;
+          padding: 10px 0;
+          border-bottom: 1px solid rgba(159, 186, 204, 0.16);
         }
-        .info-card:hover {
-          border-color: rgba(255, 255, 255, 0.15);
+        .venue-fact--wide {
+          grid-column: 1 / -1;
         }
-        .info-icon {
-          flex-shrink: 0;
-          width: 36px;
-          height: 36px;
+        .venue-fact .info-value {
+          min-height: 24px;
           display: flex;
           align-items: center;
-          justify-content: center;
-          background: rgba(0, 212, 255, 0.08);
-          border-radius: 0;
         }
-        .info-content {
+        .venue-fact__link {
+          min-height: 44px;
+          padding: 0;
+          border: 0;
+          background: none;
+          font: inherit;
+          text-align: left;
+          cursor: pointer;
+          word-break: break-word;
+        }
+
+        /* FAQ accordion: chrome toggles, one open at a time. */
+        .venue-faq {
           display: flex;
           flex-direction: column;
-          gap: 3px;
-          min-width: 0;
+          gap: 8px;
+          margin-top: 12px;
+        }
+        .venue-faq__item {
+          border: 3px solid transparent;
+          border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+          background: #06111d padding-box;
+        }
+        .venue-faq__question {
+          margin: 0;
+          font: inherit;
+        }
+        .venue-faq__toggle {
+          all: unset;
+          box-sizing: border-box;
+          display: flex;
+          width: 100%;
+          min-height: 44px;
+          padding: 10px 12px;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          color: #f2f7ff;
+          font: 600 14px / 1.35 var(--font-inter), Inter, system-ui, sans-serif;
+          cursor: pointer;
+          touch-action: manipulation;
+        }
+        .venue-faq__toggle:focus-visible {
+          outline: 2px solid #8fd4ff;
+          outline-offset: -2px;
+        }
+        .venue-faq__toggle[aria-expanded='true'] {
+          color: #86daff;
+        }
+        .venue-faq__mark {
+          position: relative;
+          flex: 0 0 14px;
+          width: 14px;
+          height: 14px;
+        }
+        .venue-faq__mark::before,
+        .venue-faq__mark::after {
+          content: '';
+          position: absolute;
+          top: 6px;
+          left: 0;
+          width: 14px;
+          height: 2px;
+          background: #86daff;
+        }
+        .venue-faq__mark::after {
+          transform: rotate(90deg);
+        }
+        .venue-faq__toggle[aria-expanded='true'] .venue-faq__mark::after {
+          transform: none;
+        }
+        .venue-faq__answer {
+          padding: 0 12px 12px;
+        }
+        .venue-faq__answer[hidden] {
+          display: none;
+        }
+        .venue-faq__answer p {
+          margin: 0;
+          color: #c3d3df;
+          font-size: 13px;
+          line-height: 1.5;
         }
         .info-label {
           font-size:12px;

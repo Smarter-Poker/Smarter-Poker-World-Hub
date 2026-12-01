@@ -169,6 +169,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-single-question-recovery-contract',
     'training-skill-tree-zero-xp-authority',
     'training-solutions-v2-authority',
+    'training-solved-spots-are-reachable',
     'training-solver-contract',
     'training-solver-row-identity',
     'training-solver-scoped-protocol-custody',

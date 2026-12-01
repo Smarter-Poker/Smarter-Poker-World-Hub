@@ -57,11 +57,11 @@ const SIZE_COLORS = {
     s50: '#06b6d4',
     s75: '#2563eb',
     s100: '#ef4444',
-    s125: '#f97316',
-    s150: '#f59e0b',
+    s125: '#38bdf8',
+    s150: '#38bdf8',
     fold: '#64748b',
     call: '#22c55e',
-    raise: '#a855f7',
+    raise: '#60a5fa',
 };
 
 const SIZE_LABELS = {
@@ -291,7 +291,7 @@ const PostflopCell = memo(({ hand, freqs, isSelected, onClick, actionFilter, han
                 <div style={{
                     position: 'absolute', bottom: 1, right: 1,
                     width: 4, height: 4, borderRadius: '50%',
-                    backgroundColor: '#fbbf24',
+                    backgroundColor: '#86daff',
                 }} />
             )}
 
@@ -360,7 +360,7 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
             style={{
                 background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
                 border: '1px solid rgba(0, 212, 255, 0.3)',
-                borderRadius: 12,
+                borderRadius: 0,
                 padding: 16,
                 minWidth: 240,
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
@@ -375,8 +375,8 @@ function PostflopHandDetail({ hand, freqs, handClass, onClose }) {
                     {isMixed && (
                         <span style={{
                             fontSize: 12, color: '#86daff',
-                            background: 'rgba(251, 191, 36, 0.15)',
-                            padding: '2px 8px', borderRadius: 20, fontWeight: 600,
+                            background: 'rgba(134, 218, 255, 0.15)',
+                            padding: '2px 8px', borderRadius: 0, fontWeight: 600,
                         }}>
                             MIXED
                         </span>

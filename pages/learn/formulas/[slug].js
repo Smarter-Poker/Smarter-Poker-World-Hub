@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   POKER_FORMULAS,
   FORMULAS_AS_OF,
@@ -207,6 +208,12 @@ export default function PokerFormulaDetailPage({ formula, allFormulas = [] }) {
             ))}
           </div>
         </section>
+        <SmarterLearnBridgeCard
+          clusterType="formulas"
+          slug={formula.slug}
+          label={formula.name || formula.h1}
+          redirectPath={canonicalPath}
+        />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-formula-${formula.slug}`}

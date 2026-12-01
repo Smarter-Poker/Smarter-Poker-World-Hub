@@ -1,5 +1,5 @@
 {
-  "_comment": "Mobile performance budgets for the production-build Playwright gates in Global Footer E2E. routes covers the non-Social World roots. trivia covers the rebuilt Trivia route families with four cold mobile samples and a p75 gate for every metric. Transfer budgets are encoded response bytes. Query count is browser fetch/XHR requests, and memory is Chromium JSHeapUsedSize. Core Web Vitals use the Phase 11 thresholds and must never silently pass when their browser APIs are unavailable. Budgets may only go down unless the same change records a measured, reviewed baseline reason.",
+  "_comment": "Mobile performance budgets for the production-build Playwright gates in Global Footer E2E. routes covers the twelve non-Social World roots and the Equity Calculator, which loads the Horse Brain engine on demand. trivia covers the rebuilt Trivia route families with four cold mobile samples and a p75 gate for every metric. Transfer budgets are encoded response bytes. Query count is browser fetch/XHR requests, and memory is Chromium JSHeapUsedSize. Core Web Vitals use the Phase 11 thresholds and must never silently pass when their browser APIs are unavailable. Budgets may only go down unless the same change records a measured, reviewed baseline reason.",
   "routes": {
     "/hub/bankroll-manager": {
       "jsKb": 850,
@@ -57,6 +57,11 @@
       "converted": false
     },
     "/hub/marketplace": {
+      "jsKb": 900,
+      "lcpMs": 3500,
+      "converted": false
+    },
+    "/hub/training/equity-calculator": {
       "jsKb": 900,
       "lcpMs": 3500,
       "converted": false

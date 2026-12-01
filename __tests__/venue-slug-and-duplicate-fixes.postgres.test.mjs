@@ -26,6 +26,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const slugPath = join(repoRoot, 'supabase/migrations/20261128164646_pokeratlas_slugs_from_the_rooms_own_page.sql');
@@ -233,7 +234,7 @@ test('both migrations, unchanged, on PostgreSQL', async (t) => {
       '-D', data, '-l', join(scratch, 'postgres.log'),
       '-o', `-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,
       '-w', 'start',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: postgresEnv() });
     started = true;
 
     // Why 3435 has to be retired: the slug index refuses 3383 its own slug.

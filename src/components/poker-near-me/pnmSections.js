@@ -37,6 +37,11 @@ export const MORE_SECTIONS = [
   { key: 'tripcost', label: 'Trip Cost', heading: 'Trip Cost Calculator' },
 ];
 
+export const MORE_TOOL_SECTIONS = [
+  { key: 'besttime', label: 'Best Time', heading: 'Best Time To Go' },
+  ...MORE_SECTIONS,
+];
+
 export const sectionId = (key) => `pnm-section-${key}`;
 
 /** Route slug (last path segment) -> section key. */
@@ -58,10 +63,76 @@ export const SLUG_TO_SECTION = {
   alerts: 'alerts',
 };
 
+const EVENT_SECTION_KEYS = new Set(EVENT_SECTIONS.map((s) => s.key));
+const MORE_TOOL_KEYS = new Set(MORE_TOOL_SECTIONS.map((s) => s.key));
+const PRIMARY_SECTION_KEYS = new Set(PRIMARY_SECTIONS.map((s) => s.key));
+
+function normalizeSlugKey(slug) {
+  if (!slug) return '';
+  const raw = Array.isArray(slug) ? slug[0] : slug;
+  return String(raw || '').trim().toLowerCase();
+}
+
+function moveKeyFirst(items, leadingKey) {
+  if (!leadingKey) return [...items];
+  const index = items.findIndex((item) => item.key === leadingKey);
+  if (index <= 0) return [...items];
+  return [items[index], ...items.slice(0, index), ...items.slice(index + 1)];
+}
+
 export function sectionForSlug(slug) {
-  if (!slug) return null;
-  const key = Array.isArray(slug) ? slug[0] : slug;
-  return SLUG_TO_SECTION[String(key).toLowerCase()] || null;
+  const key = normalizeSlugKey(slug);
+  if (!key) return null;
+  return SLUG_TO_SECTION[key] || null;
+}
+
+/** Map a route slug onto the primary section that owns it. */
+export function primarySectionForSlug(slug) {
+  const raw = normalizeSlugKey(slug);
+  if (!raw) return null;
+  const resolved = SLUG_TO_SECTION[raw] || raw;
+  if (PRIMARY_SECTION_KEYS.has(resolved)) return resolved;
+  if (EVENT_SECTION_KEYS.has(resolved)) return 'events';
+  if (MORE_TOOL_KEYS.has(resolved)) return 'more';
+  return null;
+}
+
+/** Map a route slug onto its specific Events subsection, if any. */
+export function eventSectionForSlug(slug) {
+  const resolved = sectionForSlug(slug);
+  return resolved && EVENT_SECTION_KEYS.has(resolved) ? resolved : null;
+}
+
+/** Map a route slug onto its specific Discovery Tools subsection, if any. */
+export function moreSectionForSlug(slug) {
+  const raw = normalizeSlugKey(slug);
+  if (!raw) return null;
+  const resolved = SLUG_TO_SECTION[raw] || raw;
+  return MORE_TOOL_KEYS.has(resolved) ? resolved : null;
+}
+
+/**
+ * Order PRIMARY_SECTIONS with the route's own primary section first, followed
+ * by every remaining section in canonical order so nothing is ever hidden.
+ */
+export function orderedPrimarySections(slug) {
+  return moveKeyFirst(PRIMARY_SECTIONS, primarySectionForSlug(slug));
+}
+
+/**
+ * Order EVENT_SECTIONS with the requested event subsection first, followed by
+ * the remaining event subsections in canonical order.
+ */
+export function orderedEventSections(slug) {
+  return moveKeyFirst(EVENT_SECTIONS, eventSectionForSlug(slug));
+}
+
+/**
+ * Order MORE_TOOL_SECTIONS (besttime + MORE_SECTIONS) with the requested tool
+ * first, followed by the remaining tools in canonical order.
+ */
+export function orderedMoreSections(slug) {
+  return moveKeyFirst(MORE_TOOL_SECTIONS, moreSectionForSlug(slug));
 }
 
 function headerOffsetPx() {

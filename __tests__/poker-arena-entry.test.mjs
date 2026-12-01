@@ -116,6 +116,6 @@ test('the legal pages no longer describe the retired standalone Diamond Arena', 
     assert.doesNotMatch(source, /hourly[^<\n]*Diamond Arena|Diamond Arena[^<\n]*hourly/i, file);
     assert.doesNotMatch(source, /Diamond Arena Sweepstakes/i, file);
     assert.doesNotMatch(source, /<strong>Diamond Arena:<\/strong> (Competitive|Prize|❌)/, file);
-    assert.match(source, /Last Updated: October 5, 2026/, file);
+    assert.match(source, /Last Updated: November 28, 2026/, file);
   }
 });

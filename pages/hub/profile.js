@@ -114,7 +114,7 @@ function ProfileRedirectBody() {
             <div style={{ textAlign: 'center' }}>
                 {/* Smarter.Poker logo with pulse animation */}
                 <img
-                    src="/smarter-poker-logo-transparent.webp"
+                    src="/brand/smarter-poker-crest.webp"
                     alt="Smarter.Poker"
                     width={72}
                     height={72}

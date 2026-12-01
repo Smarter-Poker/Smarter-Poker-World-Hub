@@ -47,8 +47,8 @@ function TournamentLifeCalc() {
     // Zone classification
     let zone, zoneColor;
     if (mRatio > 20) { zone = 'Green Zone'; zoneColor = '#10b981'; }
-    else if (mRatio > 10) { zone = 'Yellow Zone'; zoneColor = '#f59e0b'; }
-    else if (mRatio > 5) { zone = 'Orange Zone'; zoneColor = '#f97316'; }
+    else if (mRatio > 10) { zone = 'Yellow Zone'; zoneColor = '#38bdf8'; }
+    else if (mRatio > 5) { zone = 'Orange Zone'; zoneColor = '#38bdf8'; }
     else if (mRatio > 2) { zone = 'Red Zone'; zoneColor = '#ef4444'; }
     else { zone = 'Dead Zone'; zoneColor = '#991b1b'; }
 
@@ -65,7 +65,7 @@ function TournamentLifeCalc() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#22c55e' }}>Tournament Life Calculator</h3>
 
         {/* Structure Selector */}

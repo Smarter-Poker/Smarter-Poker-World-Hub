@@ -16,6 +16,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import * as venueClaims from '../src/lib/venueClaims.mjs';
+import * as venueStatsContext from '../src/lib/venueStatsContext.mjs';
+import * as eventSchemaHelpers from '../src/lib/seo/eventSchemaHelpers.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -102,10 +105,14 @@ const EMBEDS_STUBS = {
   '../../src/lib/seo/backlinkCatalog.mjs': { DEAD_TOOL_REPLACEMENTS: [] },
   '../../src/lib/seo/edgeCacheHeaders.mjs': { setPublicSeoHtmlCache: () => {} },
   '../../src/lib/venueCount.mjs': { VENUE_COUNT_LABEL: '470+' },
+  '../../src/lib/venueStatsContext.mjs': venueStatsContext,
+  '../../src/lib/venueClaims.mjs': venueClaims,
+  '../../src/lib/server/venueStats.mjs': { getVenueStatsProps: async () => ({}) },
   '../../src/lib/seo/seoFunnelTelemetry': { trackSeoFunnelEvent: () => {} },
 };
 
 const WEEKEND_STUBS = {
+  '../../../src/lib/seo/eventSchemaHelpers.mjs': eventSchemaHelpers,
   '../../../src/components/seo/SEOHead': {
     __esModule: true,
     default: ({ children }) => React.createElement(React.Fragment, null, children),
@@ -137,6 +144,9 @@ const WEEKEND_STUBS = {
   '../../../src/lib/seo/seoFunnelTelemetry': { trackSeoFunnelEvent: () => {} },
   '../../../src/lib/seo/edgeCacheHeaders.mjs': { setPublicSeoHtmlCache: () => {} },
   '../../../src/lib/venueCount.mjs': { VENUE_COUNT_LABEL: '470+' },
+  '../../../src/lib/venueStatsContext.mjs': venueStatsContext,
+  '../../../src/lib/venueClaims.mjs': venueClaims,
+  '../../../src/lib/server/venueStats.mjs': { getVenueStatsProps: async () => ({}) },
 };
 
 test('T8-1: buildAttributedEmbedSnippet produces clean iframe + UTM params + attributed Smarter.Poker backlink', () => {

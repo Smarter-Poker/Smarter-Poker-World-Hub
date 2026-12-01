@@ -21,19 +21,22 @@
   text-transform: none !important;
 }
 
-/* The storefront header is intentionally client-only because it reads cached
-   identity state. Reserve and paint its exact approved-art footprint in the
-   server response so hydration never begins with a blank top frame or shifts
-   the entire marketplace down when the header chunk arrives. */
+/* The client-only storefront uses the same inert native presentation while
+   its live header loads. This preserves the responsive footprint and never
+   flashes the retired baked strip during hydration. */
 .globalHeaderReserve {
   position: sticky;
   top: 0;
   z-index: 100;
-  box-sizing: content-box;
+  box-sizing: border-box;
   width: 100%;
-  aspect-ratio: 1648 / 168;
   padding-top: env(safe-area-inset-top, 0px);
-  background: #000 url('/images/global-header/global-header-desktop.png') center / contain no-repeat;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  background: #000;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .globalHeaderReserve { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
 }
 
 .loadingPanel {

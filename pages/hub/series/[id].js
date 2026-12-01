@@ -43,6 +43,7 @@ import {
   buildSeriesFactKernel,
   buildSeriesPaaQuestions,
 } from '../../../src/lib/poker-near-me/venueAeo.mjs';
+import { seriesHeadlineFigures } from '../../../src/lib/poker-near-me/seriesHeadline.mjs';
 import {
   buildSeriesMetaDescription,
   buildSeriesSubEventSchema,
@@ -531,6 +532,8 @@ function SeriesSummary({ series }) {
   const events = Array.isArray(series.events) ? series.events : [];
   const factKernel = buildSeriesFactKernel(series, place, range);
   const paaQuestions = buildSeriesPaaQuestions(series, place, range);
+  // The parent row's figures, or the ones its events publish.
+  const headline = seriesHeadlineFigures(series);
   const stateDirectoryPath = typeof series.stateDirectoryPath === 'string' ? series.stateDirectoryPath : null;
   return (
     <section className="series-summary" aria-label="Series Summary">
@@ -549,12 +552,12 @@ function SeriesSummary({ series }) {
             <dd>{range}</dd>
           </div>
         )}
-        {series.mainEventBuyin ? (
+        {headline.mainEventBuyin ? (
           <div>
             <dt>Main Event</dt>
             <dd>
-              {money(series.mainEventBuyin)} Buy-In
-              {series.mainEventGuaranteed ? ` With A ${money(series.mainEventGuaranteed)} Guarantee` : ''}
+              {money(headline.mainEventBuyin)} Buy-In
+              {headline.mainEventGuaranteed ? ` With A ${money(headline.mainEventGuaranteed)} Guarantee` : ''}
             </dd>
           </div>
         ) : null}
@@ -1059,7 +1062,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
         <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <div className="error-container" style={{ textAlign: 'center', padding: '80px 20px' }}>
-            <div style={{ fontSize: 64, marginBottom: 16 }}>🎴</div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }} aria-hidden="true">
+              <PokerNearMeConsoleIcon name="info" className="series-glyph" />
+            </div>
             <h2 className="error-title" style={{ fontSize: 24, color: '#fff', marginBottom: 8 }}>Series Not Found</h2>
             <p className="error-text" style={{ color: 'rgba(148,163,184,0.7)', marginBottom: 32, maxWidth: 400, margin: '0 auto 32px' }}>
               {(error && error.message) || 'This tournament series could not be found. It may have ended or been removed.'}
@@ -1136,6 +1141,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   };
 
   const events = sortConfig.key ? sortEvents(rawEvents, sortConfig) : rawEvents;
+  // Headline figures read the parent row first and its cleaned events second,
+  // so a series whose row lacks a main event buy-in still states the one its
+  // schedule publishes.
+  const headlineSeries = { ...series, events: rawEvents };
+  const headline = seriesHeadlineFigures(headlineSeries);
 
   return (
     <>
@@ -1267,7 +1277,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '4px', fontSize: '12px', letterSpacing: '0.5px' }}>
               Series Overview
             </strong>
-            <p style={{ margin: 0 }}>{buildSeriesFactKernel(series, venueName, formatDateRange(series.start_date, series.end_date))}</p>
+            <p style={{ margin: 0 }}>{buildSeriesFactKernel(headlineSeries, venueName, formatDateRange(series.start_date, series.end_date))}</p>
           </div>
         </PokerNearMePanelShell>
 
@@ -1280,7 +1290,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             </div>
             <div className="stat-card">
               <dt className="stat-label">Main Event Buy-In</dt>
-              <dd className="stat-value">{series.main_event_buyin ? formatMoney(series.main_event_buyin) : 'TBD'}</dd>
+              <dd className="stat-value">{headline.mainEventBuyin ? formatMoney(headline.mainEventBuyin) : 'Not Announced'}</dd>
             </div>
             <div className="stat-card">
               <dt className="stat-label">Total Events</dt>
@@ -1298,8 +1308,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               ) : null;
             })()}
             {(() => {
-              const totalGtd = events.reduce((sum, e) => sum + (Number(e.guarantee) || 0), 0);
-              const seriesGtd = series.total_guaranteed || totalGtd;
+              // Flights of one event share one guarantee; the naive sum
+              // counted Day 1A and Day 1B's $300K twice.
+              const seriesGtd = Number(series.total_guaranteed) > 0 ? Number(series.total_guaranteed) : headline.eventGuaranteed;
               return seriesGtd ? (
                 <div className="stat-card">
                   <dt className="stat-label">Total Guaranteed</dt>
@@ -1307,12 +1318,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 </div>
               ) : null;
             })()}
-            {series.main_event_guaranteed && (
+            {headline.mainEventGuaranteed ? (
               <div className="stat-card">
                 <dt className="stat-label">Main Event GTD</dt>
-                <dd className="stat-value">{formatMoney(series.main_event_guaranteed)}</dd>
+                <dd className="stat-value">{formatMoney(headline.mainEventGuaranteed)}</dd>
               </div>
-            )}
+            ) : null}
             <div className="stat-card">
               <dt className="stat-label">Series Type</dt>
               <dd className="stat-value">
@@ -1347,7 +1358,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           <PokerNearMePanelShell className="section-card series-paa-section" bodyClassName="section-card__body" aria-label="Frequently Asked Questions">
             <h2 className="section-title">Frequently Asked Questions</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
-              {buildSeriesPaaQuestions(series, venueName, formatDateRange(series.start_date, series.end_date)).map((item, qIdx) => (
+              {buildSeriesPaaQuestions(headlineSeries, venueName, formatDateRange(series.start_date, series.end_date)).map((item, qIdx) => (
                 <details key={qIdx} style={{
                   background: 'rgba(255, 255, 255, 0.03)',
                   border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -1752,7 +1763,7 @@ const styles = `
     background: radial-gradient(ellipse at 20% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
                 radial-gradient(ellipse at 80% 20%, rgba(0, 212, 255, 0.06) 0%, transparent 50%),
                 linear-gradient(180deg, #030712 0%, #0f172a 100%);
-    padding: 80px 16px 60px;
+    padding: 20px 16px 60px;
     font-family: 'Rajdhani', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #e2e8f0;
   }
@@ -1772,12 +1783,16 @@ const styles = `
     gap: 0;
   }
   .breadcrumb-item {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 500;
   }
   .breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: #94a3b8;
     text-decoration: none;
     transition: color 0.2s;
@@ -1786,6 +1801,8 @@ const styles = `
     color: #00D4FF;
   }
   .breadcrumb-sep {
+    display: inline-flex;
+    align-items: center;
     margin: 0 8px;
     color: #9fbacc;
   }
@@ -2717,7 +2734,7 @@ const styles = `
   /* Responsive */
   @media (max-width: 768px) {
     .series-page {
-      padding: 70px 12px 40px;
+      padding: 12px 12px 40px;
     }
 
     .series-header {

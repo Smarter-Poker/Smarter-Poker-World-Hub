@@ -205,6 +205,66 @@
     font-size: 17px;
 }
 
+.vl-console-page .vl-channel-directory-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr));
+    gap: 16px 12px;
+    margin: 0;
+}
+
+.vl-console-page .vl-channel-directory-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 12px 8px;
+    border-radius: 6px;
+    background: #0d1724;
+    border: 1px solid #24374c;
+    color: #eef7ff;
+    text-decoration: none;
+    text-align: center;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.vl-console-page .vl-channel-directory-card:hover,
+.vl-console-page .vl-channel-directory-card:focus-visible {
+    background: #132539;
+    border-color: #48b7ff;
+}
+
+.vl-console-page .vl-channel-directory-logo {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    flex: 0 0 96px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, #1d3a59, #050d17 72%);
+    box-shadow: 0 0 0 2.5px #9fb3c6, 0 0 0 4.5px #182534, 0 6px 14px #000b;
+    color: #eaf5ff;
+    font: 800 24px/1 'Roboto Condensed', 'Barlow Condensed', Arial, sans-serif;
+}
+
+.vl-console-page .vl-channel-directory-logo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.vl-console-page .vl-channel-directory-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #dbe7f1;
+    overflow-wrap: break-word;
+}
+
 /* ── Identity plate (channel logo / player initials) ───────────────────── */
 .vl-console-identity {
     display: grid;
@@ -216,9 +276,9 @@
 .vl-console-page .vl-console-identity .vl-player-logo {
     display: grid;
     place-items: center;
-    width: 96px;
-    height: 96px;
-    flex: 0 0 96px;
+    width: 120px;
+    height: 120px;
+    flex: 0 0 120px;
     overflow: hidden;
     border-radius: 50%;
     background: radial-gradient(circle at 50% 38%, #1d3a59, #050d17 72%);

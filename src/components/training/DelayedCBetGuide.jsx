@@ -37,7 +37,7 @@ export default function DelayedCBetGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #8b5cf6, #a855f7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #60a5fa, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         ⏱ Delayed C-Bet Guide
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>Check Flop, Attack Turn - The Sneaky Delayed Continuation Bet.</p>
@@ -46,14 +46,14 @@ export default function DelayedCBetGuide() {
         {DELAYED_SPOTS.map((s, i) => (
           <button key={i} onClick={() => { setSpotIdx(i); setRevealed(false); }}
             style={{ padding: '6px 12px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: spotIdx === i ? 'linear-gradient(135deg, #8b5cf6, #a855f7)' : 'rgba(255,255,255,0.06)',
+              background: spotIdx === i ? 'linear-gradient(135deg, #60a5fa, #60a5fa)' : 'rgba(255,255,255,0.06)',
               color: spotIdx === i ? '#fff' : '#94a3b8' }}>
             {s.hand} On {s.flop.split(' ').slice(0,2).join('')}
           </button>
         ))}
       </div>
 
-      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16, textAlign: 'center' }}>
+      <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 12, color: '#64748b', marginBottom: 4 }}>Your Hand: <span style={{ fontWeight: 800, color: '#86daff' }}>{spot.hand}</span></div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', marginBottom: 12 }}>
           <div>
@@ -71,7 +71,7 @@ export default function DelayedCBetGuide() {
         {!revealed ? (
           <button onClick={() => setRevealed(true)}
             style={{ padding: '8px 24px', borderRadius: 8, border: 'none', fontWeight: 700, cursor: 'pointer',
-              background: 'linear-gradient(135deg, #8b5cf6, #a855f7)', color: '#fff', fontSize: 14 }}>
+              background: 'linear-gradient(135deg, #60a5fa, #60a5fa)', color: '#fff', fontSize: 14 }}>
             Bet Or Check?
           </button>
         ) : (
@@ -85,7 +85,7 @@ export default function DelayedCBetGuide() {
 
       <div style={{ display: 'grid', gap: 6 }}>
         {WHEN_TO_DELAY.map((w, i) => (
-          <div key={i} style={{ background: 'rgba(139,92,246,0.06)', borderRadius: 8, padding: '8px 12px', borderLeft: '3px solid #8b5cf6' }}>
+          <div key={i} style={{ background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, padding: '8px 12px', borderLeft: '3px solid #60a5fa' }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{w.when}</div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>{w.desc}</div>
           </div>

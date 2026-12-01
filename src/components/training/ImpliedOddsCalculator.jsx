@@ -42,7 +42,7 @@ function ImpliedOddsCalculator() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <h3 style={{ margin: '0 0 16px 0', fontSize: 18, color: '#10b981' }}>Implied Odds Calculator</h3>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
@@ -81,7 +81,7 @@ function ImpliedOddsCalculator() {
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Price To Call</div>
             <div style={{ fontSize: 22, fontWeight: 900, color: '#ef4444' }}>{calc.directPct}%</div>
           </div>
-          <div style={{ padding: 10, background: profitableWithoutImplied ? 'rgba(16,185,129,0.08)' : 'rgba(249,115,22,0.08)', borderRadius: 8, textAlign: 'center' }}>
+          <div style={{ padding: 10, background: profitableWithoutImplied ? 'rgba(16,185,129,0.08)' : 'rgba(56, 189, 248, 0.08)', borderRadius: 8, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Direct Odds</div>
             <div style={{ fontSize: 16, fontWeight: 900, color: profitableWithoutImplied ? '#10b981' : '#86daff' }}>
               {profitableWithoutImplied ? 'Profitable!' : 'Need Implied'}

@@ -54,7 +54,7 @@ export default function SmallBlindComplete() {
       </div>
 
       <motion.div key={stratIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16, marginBottom: 16 }}>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{strat.desc}</p>
 
         {strat.ranges.map((r, i) => (
@@ -64,7 +64,7 @@ export default function SmallBlindComplete() {
           </div>
         ))}
 
-        <div style={{ marginTop: 8, background: 'rgba(245,158,11,0.06)', borderRadius: 8, padding: 10 }}>
+        <div style={{ marginTop: 8, background: 'rgba(56, 189, 248,0.06)', borderRadius: 8, padding: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Key Insight</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{strat.tip}</div>
         </div>

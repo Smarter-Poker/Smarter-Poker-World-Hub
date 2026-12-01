@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Play, Star, SlidersHorizontal, Lock, Check, Sparkles, Target, CircleDashed } from 'lucide-react';
 import TrainingGameArt from '../TrainingGameArt';
+import { ANSWER_SOURCE_LABELS } from '../../../lib/training/gameAnswerSource.mjs';
 import styles from './TrainingLobby.module.css';
 
 /** Artwork-first presentation of the existing catalog and launch/favorite actions. */
@@ -24,6 +25,8 @@ const TrainingGameCard = memo(function TrainingGameCard({
     : isRecommended ? Sparkles : CircleDashed;
   const variant = selectedVariant && selectedVariant !== 'ALL'
     ? selectedVariant.toUpperCase() : meta.variantShort;
+  // Set by the lobby filter from the page's answer-source resolver.
+  const answerSourceLabel = ANSWER_SOURCE_LABELS[item.answerSource] || null;
   const titleId = `training-card-title-${game.id}`;
   const handleCardClick = (event) => {
     if (event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
@@ -82,6 +85,9 @@ const TrainingGameCard = memo(function TrainingGameCard({
           <p className={styles.cardDetails}>
             <span>{meta.styleLabel}</span><span aria-hidden="true">·</span>
             <span>Level {meta.difficulty}</span>
+            {answerSourceLabel && (
+              <><span aria-hidden="true">·</span><span data-training-answer-source={item.answerSource}>{answerSourceLabel}</span></>
+            )}
             {meta.stackBb != null && <><span aria-hidden="true">·</span><span>{meta.stackBb} BB</span></>}
             {selectedVariant && selectedVariant !== 'ALL' && meta.category !== 'PSYCHOLOGY'
               && <><span aria-hidden="true">·</span><span>{variant}</span></>}

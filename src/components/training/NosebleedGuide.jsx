@@ -34,7 +34,7 @@ export default function NosebleedGuide() {
 
   return (
     <div style={{ padding: 20, color: '#e2e8f0' }}>
-      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+      <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, background: 'linear-gradient(135deg, #ef4444, #60a5fa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         Nosebleed Stakes (NL5k+)
       </h3>
       <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>The Highest Stakes In Online Poker - Where Legends Are Made.</p>
@@ -51,14 +51,14 @@ export default function NosebleedGuide() {
       </div>
 
       <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 12, padding: 16 }}>
+        style={{ background: 'rgba(0,0,0,0.3)', borderRadius: 0, padding: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 800, color: t.color, marginBottom: 8 }}>{t.icon} {t.title}</div>
         <p style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12 }}>{t.detail}</p>
         <div style={{ background: `${t.color}08`, borderRadius: 8, padding: 10, marginBottom: 8, borderLeft: `3px solid ${t.color}` }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: t.color }}>GOING DEEPER</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.depth}</div>
         </div>
-        <div style={{ background: 'rgba(139,92,246,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #8b5cf6' }}>
+        <div style={{ background: 'rgba(96, 165, 250,0.06)', borderRadius: 8, padding: 10, borderLeft: '3px solid #60a5fa' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>REALITY CHECK</div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>{t.reality}</div>
         </div>

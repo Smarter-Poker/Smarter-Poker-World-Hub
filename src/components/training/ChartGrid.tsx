@@ -48,11 +48,11 @@ const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const POSITION_COLORS: Record<string, string> = {
     BTN: '#00d4ff',
     CO: '#00ff88',
-    HJ: '#ffaa00',
-    MP: '#ff6600',
+    HJ: '#86daff',
+    MP: '#38bdf8',
     UTG: '#ff4444',
-    SB: '#aa66ff',
-    BB: '#ff66aa',
+    SB: '#60a5fa',
+    BB: '#1d8fe0',
 };
 
 // ============================================================================
@@ -81,8 +81,8 @@ const getCellStyle = (row: number, col: number, isSelected: boolean, isHighlight
 
     // Pocket pairs - diagonal
     if (row === col) {
-        background = 'rgba(138, 43, 226, 0.3)';
-        borderColor = 'rgba(138, 43, 226, 0.5)';
+        background = 'rgba(96, 165, 250, 0.3)';
+        borderColor = 'rgba(96, 165, 250, 0.5)';
     }
     // Suited - above diagonal
     else if (row < col) {
@@ -103,8 +103,8 @@ const getCellStyle = (row: number, col: number, isSelected: boolean, isHighlight
 
     // Highlight state (question hand)
     if (isHighlighted) {
-        background = 'rgba(255, 215, 0, 0.4)';
-        borderColor = '#ffd700';
+        background = 'rgba(134, 218, 255, 0.4)';
+        borderColor = '#86daff';
     }
 
     // Result states
@@ -267,7 +267,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
                                     whileTap={{ scale: 0.95 }}
                                     onClick={() => handleCellClick(hand)}
                                     animate={isHighlighted ? {
-                                        boxShadow: ['0 0 10px #ffd700', '0 0 20px #ffd700', '0 0 10px #ffd700'],
+                                        boxShadow: ['0 0 10px #86daff', '0 0 20px #86daff', '0 0 10px #86daff'],
                                     } : {}}
                                     transition={{ duration: 0.5, repeat: isHighlighted ? Infinity : 0 }}
                                 >
@@ -368,7 +368,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
             {/* Legend */}
             <div style={styles.legend}>
                 <div style={styles.legendItem}>
-                    <span style={{ ...styles.legendDot, background: 'rgba(138, 43, 226, 0.5)' }} />
+                    <span style={{ ...styles.legendDot, background: 'rgba(96, 165, 250, 0.5)' }} />
                     <span>Pairs</span>
                 </div>
                 <div style={styles.legendItem}>
@@ -395,7 +395,7 @@ const styles: Record<string, React.CSSProperties> = {
         alignItems: 'center',
         padding: 16,
         background: 'linear-gradient(180deg, #0a0a15 0%, #0d1628 100%)',
-        borderRadius: 16,
+        borderRadius: 0,
         minHeight: '100%',
     },
     header: {
@@ -425,9 +425,9 @@ const styles: Record<string, React.CSSProperties> = {
     },
     stackBadge: {
         padding: '6px 12px',
-        background: 'rgba(255, 215, 0, 0.2)',
+        background: 'rgba(134, 218, 255, 0.2)',
         borderRadius: 8,
-        border: '1px solid rgba(255, 215, 0, 0.4)',
+        border: '1px solid rgba(134, 218, 255, 0.4)',
     },
     stackText: {
         fontSize: 14,
@@ -517,7 +517,7 @@ const styles: Record<string, React.CSSProperties> = {
     },
     actionMenu: {
         background: 'linear-gradient(135deg, #1a1a2e, #0d0d1a)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 24,
         border: '2px solid rgba(0, 212, 255, 0.4)',
         textAlign: 'center',
@@ -566,7 +566,7 @@ const styles: Record<string, React.CSSProperties> = {
     },
     resultCard: {
         background: 'linear-gradient(135deg, #1a1a2e, #0d0d1a)',
-        borderRadius: 16,
+        borderRadius: 0,
         padding: 32,
         border: '2px solid',
         textAlign: 'center',

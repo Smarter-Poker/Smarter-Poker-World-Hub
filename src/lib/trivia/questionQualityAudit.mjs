@@ -20,6 +20,8 @@ export const VALID_DIFFICULTIES = Object.freeze(['easy', 'medium', 'hard']);
 export const CANONICAL_CATEGORIES = TRIVIA_STUDY_CATEGORIES;
 
 export const MIN_QUESTION_LENGTH = 25;
+const MIN_OPTION_COUNT = 2;
+const MAX_OPTION_COUNT = 6;
 export const MIN_EXPLANATION_LENGTH = 30;
 export const NINETY_DAY_SUPPLY_TARGET = 1800;
 export const DAILY_SUPPLY_BURN_RATE = 20;
@@ -146,9 +148,12 @@ export function auditTriviaQuestionStructure(row, { eligiblePromptHashes } = {})
         issues.push('placeholder_question');
     }
 
-    // 2. Options: array of exactly 4 distinct non-empty strings
+    // 2. Options: array of 2 to 6 distinct non-empty strings, the range the
+    // database's own trivia_question_structure_ok_v1 accepts. Most questions
+    // have four; the chart-verified push/fold questions have exactly two.
     const rawOptions = safeRow.options;
-    if (!Array.isArray(rawOptions) || rawOptions.length !== 4) {
+    if (!Array.isArray(rawOptions)
+        || rawOptions.length < MIN_OPTION_COUNT || rawOptions.length > MAX_OPTION_COUNT) {
         issues.push('invalid_options_count');
     } else {
         const seenOptions = new Set();
@@ -170,7 +175,7 @@ export function auditTriviaQuestionStructure(row, { eligiblePromptHashes } = {})
         if (hasDuplicate) issues.push('duplicate_options');
     }
 
-    // 3. correct_index integer in 0..3
+    // 3. correct_index integer inside the options
     const rawCorrectIndex = safeRow.correct_index !== undefined
         ? safeRow.correct_index
         : safeRow.correctIndex;
@@ -178,7 +183,9 @@ export function auditTriviaQuestionStructure(row, { eligiblePromptHashes } = {})
         typeof rawCorrectIndex !== 'number'
         || !Number.isInteger(rawCorrectIndex)
         || rawCorrectIndex < 0
-        || rawCorrectIndex > 3
+        || rawCorrectIndex >= (Array.isArray(rawOptions) && rawOptions.length <= MAX_OPTION_COUNT
+            ? Math.max(rawOptions.length, 1)
+            : 4)
     ) {
         issues.push('invalid_correct_index');
     }

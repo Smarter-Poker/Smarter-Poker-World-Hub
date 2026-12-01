@@ -22,6 +22,11 @@ import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
+import {
+  DEFAULT_EVENT_IMAGE,
+  deriveEventEndDate,
+  deriveOfferValidFrom,
+} from '../../../src/lib/seo/eventSchemaHelpers.mjs';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
@@ -220,12 +225,18 @@ function buildJsonLd(data) {
       const startIso = g.start_time
         ? `${g.scheduled_date}T${String(g.start_time).slice(0, 8)}`
         : g.scheduled_date;
+      const eventOrganizer = host && host.display_name
+        ? { '@type': 'Person', name: host.display_name }
+        : { '@type': 'Organization', name: page.name, url: canonicalUrl };
       return {
         '@context': 'https://schema.org',
         '@type': 'Event',
         name: g.title || `${GAME_TYPE_LABELS[g.game_type] || g.game_type || 'Poker'} ${g.stakes || ''}`.trim(),
         description: g.description || `${page.name} - ${formatStakesLine(group)}`,
+        image: page.cover_url || page.avatar_url || DEFAULT_EVENT_IMAGE,
+        url: canonicalUrl,
         startDate: startIso,
+        endDate: deriveEventEndDate(startIso),
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
         eventStatus: 'https://schema.org/EventScheduled',
         location: {
@@ -238,9 +249,12 @@ function buildJsonLd(data) {
             addressCountry: 'US',
           },
         },
-        organizer: host
-          ? { '@type': 'Person', name: host.display_name }
-          : undefined,
+        organizer: eventOrganizer,
+        performer: {
+          '@type': 'Organization',
+          name: page.name,
+          url: canonicalUrl,
+        },
         offers: g.buyin_min != null
           ? {
             '@type': 'Offer',
@@ -251,6 +265,7 @@ function buildJsonLd(data) {
               : g.max_players
                 ? 'https://schema.org/SoldOut'
                 : 'https://schema.org/InStock',
+            validFrom: deriveOfferValidFrom(startIso),
             url: canonicalUrl,
           }
           : undefined,

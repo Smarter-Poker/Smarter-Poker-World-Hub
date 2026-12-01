@@ -20,20 +20,20 @@ export default function AchievementsPage() {
   const { checking: authChecking } = useRequireAuth('/hub/commander/profile/achievements');
   useTrainingBus('achievements');
 
-  const { data: swrData, isLoading: loading } = useSWR('/api/commander/profile', async (url) => {
+  const { data: swrData, isLoading: loading } = useSWR(authChecking ? null : 'commander:profile:achievements', async () => {
     const token = getAccessToken();
     if (!token) return null;
     // 2026-07-25 audit fix: achievements live at data.profile.achievements
     // (not data.achievements) and the API only returns earned ones - mark
     // them unlocked so the unlocked/locked filters and progress bar work.
-    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+    return fetch('/api/commander/profile', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(d => {
         const list = d.success ? (d.data?.profile?.achievements || d.data?.achievements || []) : [];
         return list.map(a => ({ ...a, unlocked: a.unlocked ?? true }));
       });
   });
-  const achievements = swrData || [];
+  const achievements = Array.isArray(swrData) ? swrData : [];
 
   const unlocked = achievements.filter(a => a.unlocked);
   const locked = achievements.filter(a => !a.unlocked);

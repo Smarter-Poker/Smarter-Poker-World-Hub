@@ -37,6 +37,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as venueCount from '../src/lib/venueCount.mjs';
+import * as venueClaims from '../src/lib/venueClaims.mjs';
+import * as venueStatsContext from '../src/lib/venueStatsContext.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -128,17 +130,29 @@ test('a tournament row without a real date or venue publishes no SportsEvent at 
     item: {
       '@type': 'SportsEvent',
       name: 'Daily Deepstack',
+      description: 'Daily Deepstack ($150 Buy-In) At Room In Austin, TX. Live Tournament Start Time, Buy-In, And Venue Details On Smarter.Poker.',
+      image: 'https://smarter.poker/images/og-default.png',
       url: 'https://smarter.poker/hub/venues/1',
       startDate: '2026-11-14T19:00:00',
+      endDate: '2026-11-14T23:00:00',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       eventStatus: 'https://schema.org/EventScheduled',
       sport: 'Poker',
+      organizer: { '@type': 'Organization', name: 'Room', url: 'https://smarter.poker/hub/venues/1' },
+      performer: { '@type': 'Organization', name: 'Room', url: 'https://smarter.poker/hub/venues/1' },
       location: {
         '@type': 'SportsActivityLocation',
         name: 'Room',
         address: { '@type': 'PostalAddress', addressLocality: 'Austin', addressRegion: 'TX', addressCountry: 'US' },
       },
-      offers: { '@type': 'Offer', price: 150, priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: 'https://smarter.poker/hub/venues/1' },
+      offers: {
+        '@type': 'Offer',
+        price: 150,
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+        validFrom: '2026-11-14T00:00:00',
+        url: 'https://smarter.poker/hub/venues/1',
+      },
     },
   });
 });
@@ -174,6 +188,7 @@ const siteSeo = compiled('src/components/seo/SEOHead.js', (name) => {
   if (name === 'react') return React;
   if (name.endsWith('productOgImage')) return { productOgImage: () => undefined, PRODUCT_OG_IMAGES: [] };
   if (name.endsWith('shareImageMetadata.mjs')) return { shareImageMetadata: () => ({}) };
+  if (name.endsWith('eventSchemaHelpers.mjs')) return { normalizeEventStructuredData: (n) => n };
   return require(name);
 });
 const { normalizeJsonLdGraph } = siteSeo;
@@ -323,6 +338,10 @@ test('About publishes the visible company identity, not identities of its softwa
   const page = compiled('pages/about.js', (name) => {
     if (name === 'next/link') return link;
     if (name.endsWith('venueCount.mjs')) return venueCount;
+    // The room-count read: the real client modules; the server read is never called by a render.
+    if (name.endsWith('venueClaims.mjs')) return venueClaims;
+    if (name.endsWith('venueStatsContext.mjs')) return venueStatsContext;
+    if (name.endsWith('server/venueStats.mjs')) return { getVenueStatsProps: async () => ({}) };
     if (name.endsWith('LandingProductSummary')) return products;
     if (name.endsWith('FaqSection')) return faqSection;
     if (name.endsWith('SmarterConversionCta') || name.endsWith('SmarterAccountUnlockGate')) {
@@ -428,7 +447,10 @@ test('tour, series and tournament directory graphs are valid before and after th
     const faq = doc['@graph'].find((n) => n['@type'] === 'FAQPage');
     assert.deepEqual(faq.mainEntity.map((q) => q.name), tourFaqs({ code: 'WSOP', name: 'World Series of Poker', stops: s }).map((q) => q.question));
   }
-  assert.match(read('src/components/seo/TourPageSummary.js'), /<FaqSection faqs=\{tourFaqs\(\{ code, name, stops: stopList \}\)\}/, 'the tour summary renders the same questions');
+  // The visible FAQ counts the upcoming stops, the same list the page hands
+  // tourSchema (2026-11-30: past stops are listed but marked, not counted).
+  assert.match(read('src/components/seo/TourPageSummary.js'), /<FaqSection faqs=\{tourFaqs\(\{ code, name, stops: stopList[^}]*\}\)\}/, 'the tour summary renders the same questions');
+  assert.match(read('pages/hub/tours/[code].js'), /const schemaStops = stops\.filter\(\(stop\) => stop\.timing !== 'past'\)/, 'and the graph is built from the same upcoming stops');
 
   const { buildDailyTournamentSchema, serializePokerJsonLd } = await import('../src/lib/poker-near-me/structuredData.js');
   const { datasetSchema, faqSchema } = await import('../src/lib/seo/hubPageSchema.js');

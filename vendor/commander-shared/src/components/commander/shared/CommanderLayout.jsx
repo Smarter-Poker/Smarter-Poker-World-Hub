@@ -27,6 +27,7 @@ import PushNotificationProvider from './PushNotificationProvider';
 import useBusBridge from '../../../lib/commander/useBusBridge';
 import { getHeaderStats } from '../../../../../../src/lib/headerStats';
 import { resolveActiveVip, resolveHeaderPortrait } from '../../../../../../src/lib/headerPortrait';
+import ApprovedHeaderSurface from '../../../../../../src/components/ui/ApprovedHeaderSurface';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', href: '/commander/dashboard', icon: Layout },
@@ -788,7 +789,8 @@ export default function CommanderLayout({ children, title }) {
           border-color: rgba(255,255,255,0.25);
         }
 
-        /* Approved global header: one complete desktop row, uniformly scaled at every width. */
+        /* Shared approved chrome/leather presentation; this sticky wrapper stays
+           in normal flow, so its native height reserves the page's header space. */
         .cmd-approved-header {
           position: sticky;
           top: 0;
@@ -796,221 +798,39 @@ export default function CommanderLayout({ children, title }) {
           width: 100%;
           box-sizing: border-box;
           padding-top: env(safe-area-inset-top, 0px);
+          padding-left: env(safe-area-inset-left, 0px);
+          padding-right: env(safe-area-inset-right, 0px);
           overflow: hidden;
-          /* NO BACKGROUND (Dan, 2026-09-01: "on mobile, the global header needs
-             the background removed on all pages inside smarter.poker, club
-             arena, and club commander"). The approved artwork is opaque across
-             its whole canvas, so this fill was only ever visible where the
-             artwork is NOT: the safe-area band this rule pads by, the standalone
-             band below, and the left/right insets. All three are phones - a
-             desktop has no insets - so its only observable effect was an opaque
-             black block above and around the header on mobile. */
           background: transparent;
           line-height: 0;
           isolation: isolate;
         }
-        .cmd-approved-header__art {
-          display: block;
-          width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-          height: auto;
-          margin-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-          aspect-ratio: 1648 / 168;
-          object-fit: contain;
-          object-position: center;
-          user-select: none;
-          pointer-events: none;
-        }
-        .cmd-approved-header__controls {
-          position: absolute;
-          top: env(safe-area-inset-top, 0px);
-          right: env(safe-area-inset-right, 0px);
-          left: env(safe-area-inset-left, 0px);
-          aspect-ratio: 1648 / 168;
-        }
-        .cmd-approved-header__button {
-          position: absolute;
-          top: 13%;
-          height: 74%;
-          margin: 0;
-          padding: 0;
-          appearance: none;
-          border: 0;
-          border-radius: 8px;
-          background: transparent;
-          cursor: pointer;
-          -webkit-tap-highlight-color: transparent;
-          touch-action: manipulation;
-        }
-        .cmd-approved-header__button:focus-visible {
-          outline: 3px solid #20a9ff;
-          outline-offset: -3px;
-          box-shadow: 0 0 0 2px #000;
-        }
-        .cmd-approved-header__button:active { opacity: .76; }
-        /* THE ARTWORK OWNS THE GEOMETRY, NOT A GLOBAL TOUCH FLOOR. The app's
-           mobile touch floor - a max-width 768px media query setting
-           min-height 44px on button (except .sp-icon-btn) - is (0,1,1) and
-           beat these (0,1,0) rules, defeating aspect-ratio 1 on the
-           profile button and dragging the portrait
-           below the ornament aperture on every phone (the same defect Dan
-           reported on the World Hub header, 2026-09-05). This selector is
-           (0,2,0) so it wins without !important. */
-        .cmd-approved-header .cmd-approved-header__button { min-height: 0; }
-        .cmd-approved-header__menu { left: 1.7%; width: 7%; }
-        .cmd-approved-header__back { left: 8%; width: 12%; }
-        .cmd-approved-header__hub { left: 19.1%; width: 12.9%; }
-        /* ═══════════════════════════════════════════════════════════════════════
-           THE PROFILE FRAME IS A 0.5px BLACK HAIRLINE. THE BAKED ORNAMENT IS MASKED.
-           (LAW - GLOBAL_HEADER_PROFILE_FRAME_LAW.md,
-           __tests__/global-header-profile-frame-law.test.mjs)
-
-           Dan, 2026-09-07, with a screenshot of the chrome ring showing around his
-           photo: "the profile pic is supposed to be a .5 pixel black frame that
-           'appears invisible' instead of this thick broken frame that exists now."
-           Dan, 2026-09-05: "the thin .5 pixel invisible black frame". Dan,
-           2026-09-03: "INSTEAD OF HAVING THE .50 PIXEL BLACK INVISIBLE CIRCLE
-           FRAME". Dan, 2026-08-31: remove the profile ring.
-
-           The approved artwork bakes a silver ring with a blue glow around a blue
-           placeholder silhouette. That ring is the "thick broken frame": the live
-           photo and the baked ring are two circles that never agree to the pixel,
-           so wherever the ring shows it reads as a chipped bezel. It is never shown.
-           This button paints an opaque black disc over the whole ornament - ring,
-           glow and silhouette - and the only frame the photo has is the hairline on
-           the slot below.
-
-           HOW THIS REGRESSED, SO IT IS NOT DONE AGAIN. On 2026-09-01 (#1216 here,
-           #2515 in Club Arena) "the profile image needs to be fixed" was read as
-           "show the ring": the disc was removed, the photo was seated in the ring's
-           aperture, and the tests were rewritten to FORBID the disc as "a shape
-           drawn over approved artwork". Every fix since then obeyed those tests and
-           restored only the hairline, so the ring stayed. The "NO BOXES OVER HEADER
-           ICONS" rule above is about focus rings on icons; this disc is the mask
-           Dan asked for and is its one deliberate exception.
-
-           GEOMETRY, measured off images/global-header/global-header-desktop.png
-           (1648 x 168, the file this header renders; the plane every % is on).
-           Ornament centre (1159.75, 80.5). Ring r 40-48, glow gone by r 52, the
-           header's silver rails begin at r 62. The disc is centred on the ornament
-           with radius 56: 112 units = 6.8% wide, left (1159.75 - 56) / 1648 =
-           66.98%, top (80.5 - 56) / 168 = 14.58%. It covers the glow with 4 units
-           to spare and stops 6 short of the rails: black on black at every width.
-           The law test checks this arithmetic, not these literals - move the disc
-           so the ring peeks out, or onto a rail, and CI fails. */
-        .cmd-approved-header__profile {
-            top: 14.58%;
-            left: 66.98%;
-            width: 6.8%;
-            height: auto;
-            aspect-ratio: 1;
-            position: absolute !important;
-            box-sizing: border-box;
-            overflow: hidden;
-            contain: layout paint;
-            isolation: isolate;
-            border: 0;
-            border-radius: 50%;
-            background: #000;
-        }
-
-        /* Keyboard focus keeps the mask: the shared :focus-visible rule swaps the
-           button background for the radial glow, which here would show the ring
-           for as long as the button is focused. The glow is layered over black. */
-        .cmd-approved-header__profile:focus-visible {
-            background:
-                radial-gradient(closest-side, rgba(54, 186, 255, 0.32), rgba(54, 186, 255, 0) 78%),
-                #000;
-        }
-        .cmd-approved-header__wallet { left: 73.2%; width: 7.1%; }
-        .cmd-approved-header__vip {
-          left: 79.9%;
-          width: 6.5%;
-          overflow: hidden;
-          isolation: isolate;
-        }
-        .cmd-approved-header__messenger { left: 86%; width: 6.9%; }
-        .cmd-approved-header__notifications { left: 92.3%; width: 6.2%; }
-        /* The live photo: a circle of 72% of the disc (80.6 units, the size of the
-           well the ornament used to show), centred on it, with the 0.5px hairline as
-           its ONLY frame. Half a pixel of near-black is invisible as a border and
-           does the whole job as an anti-alias mask on the photo's edge. This is the
-           one rule allowed to declare the slot's border - one copy to regress.
-           THESE PERCENTAGES ARE OF THE BUTTON BOX, AND THE BUTTON BOX MUST BE
-           SQUARE - see the min-height reset above; do not reintroduce a
-           min-height, a fixed height, or padding on these buttons. */
-        .cmd-approved-header__avatar-slot {
-            position: absolute !important;
-            top: 50% !important;
-            left: 50% !important;
-            z-index: 1;
-            display: block;
-            width: 72%;
-            height: auto;
-            aspect-ratio: 1;
-            transform: translate(-50%, -50%) !important;
-            overflow: hidden;
-            box-sizing: border-box;
-            border: 0.5px solid rgba(0, 0, 0, 0.94);
-            border-radius: 50%;
-            background: transparent;
-            max-width: 100%;
-            max-height: 100%;
-            pointer-events: none;
-        }
-        .cmd-approved-header__avatar-slot > .cmd-approved-header__avatar {
-          position: absolute !important;
-          inset: 0 !important;
-          display: block !important;
-          width: 100% !important;
-          height: 100% !important;
-          max-width: none !important;
-          aspect-ratio: auto !important;
-          transform: none !important;
-          border: 0 !important;
-          border-radius: 50% !important;
-          background: transparent !important;
-          object-fit: cover !important;
-          object-position: center !important;
-          opacity: 1 !important;
-          pointer-events: none;
-        }
-        .cmd-approved-header__vip:not(.cmd-approved-header__vip--active)::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          z-index: 1;
-          background: rgba(0, 0, 0, .42);
-          pointer-events: none;
-        }
         @media (display-mode: standalone), (display-mode: fullscreen) {
           .cmd-approved-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
-          .cmd-approved-header__controls { top: max(env(safe-area-inset-top, 0px), 24px); }
         }
       `}</style>
 
       <CommanderErrorBoundary>
 
         <header className="cmd-approved-header" data-artwork="approved-global-header">
-        <img src="/images/global-header/global-header-desktop.png" alt="" width="1648" height="168" className="cmd-approved-header__art" aria-hidden="true" fetchpriority="high" decoding="sync" />
-          <div className="cmd-approved-header__controls">
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__menu" onClick={() => setMenuOpen(true)} aria-label="Open Menu" />
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__back" onClick={() => router.back()} aria-label="Go back" />
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__hub" onClick={() => router.push('/hub')} aria-label="Go to the Hub" />
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__profile" onClick={() => router.push('/hub/profile')} aria-label="My Profile">
-              <span className="cmd-approved-header__avatar-slot" aria-hidden="true">
-                <img
-                  src={profileAvatar}
-                  alt=""
-                  className="cmd-approved-header__avatar"
-                  onError={(event) => { event.currentTarget.src = '/default-avatar.png'; }}
-                />
-              </span>
-            </button>
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__wallet" onClick={() => router.push('/hub/diamond-store')} aria-label="Diamond Wallet" />
-            <button type="button" className={`cmd-approved-header__button cmd-approved-header__vip${isVip ? ' cmd-approved-header__vip--active' : ''}`} onClick={() => router.push('/hub/vip-membership')} aria-label={isVip ? 'VIP Membership active' : 'VIP Membership inactive'} data-vip-active={isVip ? 'true' : 'false'} />
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__messenger" onClick={() => router.push('/hub/messenger')} aria-label="Messages" />
-            <button type="button" className="cmd-approved-header__button cmd-approved-header__notifications" onClick={() => router.push('/hub/notifications')} aria-label="Notifications" />
-          </div>
+          <ApprovedHeaderSurface
+            prefix="cmd-approved-header"
+            menuProps={{
+              'aria-label': 'Open Menu',
+              'aria-expanded': menuOpen,
+              'aria-controls': 'commander-navigation',
+              onClick: () => setMenuOpen(true),
+            }}
+            onBack={() => router.back()}
+            onHub={() => router.push('/hub')}
+            onProfile={() => router.push('/hub/profile')}
+            onWallet={() => router.push('/hub/diamond-store')}
+            onVip={() => router.push('/hub/vip-membership')}
+            onMessages={() => router.push('/hub/messenger')}
+            onNotifications={() => router.push('/hub/notifications')}
+            avatarSrc={profileAvatar}
+            isVip={isVip}
+          />
         </header>
 
         {/* ── GLOBAL HEADER BAR ── */}
@@ -1054,7 +874,7 @@ export default function CommanderLayout({ children, title }) {
         {menuOpen && (
           <>
             <div className="cmd-menu-overlay" onClick={() => setMenuOpen(false)} />
-            <div className="cmd-menu-panel">
+            <div id="commander-navigation" className="cmd-menu-panel">
               <div className="cmd-menu-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {clubLogoUrl ? (

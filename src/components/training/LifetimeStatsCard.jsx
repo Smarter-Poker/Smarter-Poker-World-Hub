@@ -10,6 +10,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { getArenaScoreColor, formatSignedScore } from '../../engines/GTOScoreEngine';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 function StatBox({ label, value, subValue, color = '#e2e8f0', icon, delay = 0 }) {
     return (
@@ -77,7 +78,7 @@ export default function LifetimeStatsCard({
         <div style={styles.container}>
             <div style={styles.header}>
                 <div style={styles.title}>Lifetime Stats</div>
-                <div style={styles.sessionCount}>{totalSessions} Sessions</div>
+                <div style={styles.sessionCount}>{countLabel(totalSessions, 'Session')}</div>
             </div>
 
             {/* Hero score */}
@@ -145,7 +146,7 @@ const styles = {
         marginBottom: 16,
         padding: 16,
         background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.15) 100%)',
-        borderRadius: 14,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.06)',
     },
     header: {

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, rmSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import net from 'node:net';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { planMigrationTransactions } from '../scripts/lib/sql-transaction-control.js';
+import { makeScratchDir, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const fixture = JSON.parse(readFileSync(path.join(import.meta.dirname,'fixtures/pnm-contributions-installed-schema.json'),'utf8'));
@@ -26,9 +26,7 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
     .filter(Boolean).find((x)=>existsSync(path.join(x,'initdb')));
   assert.ok(bin,'PostgreSQL 17 binaries are mandatory; no skipped qualification');
   assert.match(execFileSync(path.join(bin,'postgres'),['--version']).toString(),/PostgreSQL\) 17\./);
-  const tmpRoot=process.env.TMPDIR||os.tmpdir();
-  if(process.platform==='darwin') assert.ok(tmpRoot.startsWith('/Volumes/SmarterWork/agent-work/'),'Mac test scratch must be on owned SSD');
-  const dir=mkdtempSync(path.join(tmpRoot,'pnm-contributions-pg17-'));
+  const dir=makeScratchDir('pnm-contributions-pg17-');
   const data=path.join(dir,'data');
   const server=net.createServer();
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
@@ -50,7 +48,7 @@ test('PNM contribution transaction, role, replay, CAS and ownership regression',
   const denied=(code)=>e=>e.code===code;
   try {
     execFileSync(path.join(bin,'initdb'),['-D',data,'-A','trust','-U','postgres','--no-locale','-E','UTF8'],{stdio:'pipe'});
-    execFileSync(path.join(bin,'pg_ctl'),['-D',data,'-l',path.join(dir,'postgres.log'),'-o',`-F -h 127.0.0.1 -k '' -p ${port}`,'-w','start'],{stdio:'pipe'}); started=true;
+    execFileSync(path.join(bin,'pg_ctl'),['-D',data,'-l',path.join(dir,'postgres.log'),'-o',`-F -h 127.0.0.1 -k '' -p ${port}`,'-w','start'],{stdio:'pipe',env:postgresEnv()}); started=true;
     db=await client();
     await db.query(`CREATE SCHEMA auth;CREATE SCHEMA extensions;CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;

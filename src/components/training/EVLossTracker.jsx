@@ -12,6 +12,7 @@
 
 import React, { useMemo, useState, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // CUMULATIVE EV LINE CHART (SVG)
@@ -204,7 +205,7 @@ function PositionHeatmap({ handHistory }) {
                             {p.evLoss > 0 ? `-${p.evLoss.toFixed(1)}` : '0.0'}
                         </div>
                         <div style={{ fontSize: 12, color: '#64748b', marginTop: 1 }}>
-                            {p.hands} Hands
+                            {countLabel(p.hands, 'Hand')}
                         </div>
                     </div>
                 );
@@ -407,7 +408,7 @@ export default function EVLossTracker({ handHistory, compact = false }) {
     return (
         <div style={{
             background: 'linear-gradient(135deg, rgba(15,15,30,0.95), rgba(20,20,40,0.95))',
-            borderRadius: 14, padding: compact ? 12 : 16,
+            borderRadius: 0, padding: compact ? 12 : 16,
             border: '1px solid rgba(255,255,255,0.06)',
         }}>
             {/* Header Stats */}

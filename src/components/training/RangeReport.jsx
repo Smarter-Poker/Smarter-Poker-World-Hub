@@ -179,7 +179,7 @@ export default function RangeReport({ classificationGroups = [], gridData = {}, 
             style={{
                 background: 'linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)',
                 border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 12,
+                borderRadius: 0,
                 padding: 16,
             }}
         >

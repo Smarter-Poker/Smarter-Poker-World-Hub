@@ -10,6 +10,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { countLabel } from '../../lib/format/countLabel.mjs';
 
 const SPOT_TYPE_LABELS = {
     facing_cbet: 'Facing C-bet',
@@ -34,7 +35,7 @@ const STREET_LABELS = {
 
 const SEVERITY_COLORS = {
     high:   { bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.25)', text: '#ef4444', label: 'HIGH' },
-    medium: { bg: 'rgba(251,191,36,0.1)',  border: 'rgba(251,191,36,0.2)',  text: '#fbbf24', label: 'MEDIUM' },
+    medium: { bg: 'rgba(134, 218, 255, 0.1)',  border: 'rgba(134, 218, 255, 0.2)',  text: '#86daff', label: 'MEDIUM' },
     low:    { bg: 'rgba(148,163,184,0.08)',border: 'rgba(148,163,184,0.15)',text: '#94a3b8', label: 'LOW' },
 };
 
@@ -81,7 +82,7 @@ export default function MistakePatternPanel({ mistakePatterns }) {
             <div style={styles.header}>
                 <div style={styles.title}>Mistake Patterns</div>
                 <div style={styles.headerStats}>
-                    <span style={styles.headerStat}>{totalMistakes} Mistakes</span>
+                    <span style={styles.headerStat}>{countLabel(totalMistakes, 'Mistake')}</span>
                     <span style={{ ...styles.headerStat, color: totalEvLoss === null ? '#64748b' : '#ef4444' }}>
                         {totalEvLoss === null ? 'EV Not Measured' : `-${totalEvLoss.toFixed(1)} EV`}
                     </span>
@@ -160,7 +161,7 @@ export default function MistakePatternPanel({ mistakePatterns }) {
                                                     style={{
                                                         width: `${(count / clsTotal) * 100}%`,
                                                         height: '100%',
-                                                        background: key === 'blunder' ? '#ef4444' : key === 'wrong' ? '#f97316' : '#fbbf24',
+                                                        background: key === 'blunder' ? '#ef4444' : key === 'wrong' ? '#38bdf8' : '#86daff',
                                                     }}
                                                     title={`${key}: ${count}`}
                                                 />
@@ -249,7 +250,7 @@ const styles = {
         marginBottom: 16,
         padding: '12px 14px',
         background: 'rgba(0,0,0,0.2)',
-        borderRadius: 12,
+        borderRadius: 0,
         border: '1px solid rgba(255,255,255,0.04)',
     },
     header: {

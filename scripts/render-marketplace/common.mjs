@@ -84,8 +84,22 @@ export function supabaseUrl() {
 
 // Run before every screenshot: hide the Next dev overlay and force lazy images
 // to load, otherwise full-page captures show empty frames below the fold.
-export async function settleForShot(page) {
+export async function settleForShot(page, { fullPage = true } = {}) {
   await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' }).catch(() => {});
+  // A full-page shot stitches the page as if it were one tall viewport, so a
+  // bar pinned to the bottom of the viewport lands in the middle of the sheet.
+  // Hide bottom-pinned bars there (dialogs and full-screen overlays stay).
+  if (fullPage) {
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(el);
+        if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+        const r = el.getBoundingClientRect();
+        const pinnedBottom = Math.abs(window.innerHeight - r.bottom) < 2 && r.top > window.innerHeight / 2;
+        if (pinnedBottom && r.height < 160 && !el.closest('[role="dialog"], dialog')) el.style.setProperty('visibility', 'hidden', 'important');
+      }
+    }).catch(() => {});
+  }
   await page.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; })).catch(() => {});
   await page.waitForTimeout(1200);
 }

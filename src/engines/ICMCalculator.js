@@ -256,14 +256,20 @@ export function getICMPushRange(stackBB, icmPressure = 0) {
 /**
  * Get ICM-adjusted call range vs a shove.
  *
+ * Tournaments ALWAYS include a 1 BB Big Blind Ante (`bbAnte = 1` default),
+ * so the starting dead pot before the shove is `0.5 + 1.0 + bbAnte = 2.5 BB`.
+ *
  * @param {number} stackBB - Hero's stack in BB
  * @param {number} villainStackBB - Villain's shove stack in BB
  * @param {number} icmPressure - ICM pressure (0-1)
+ * @param {number} [bbAnte=1] - Tournament Big Blind Ante in BB (default 1 BB)
  * @returns {{ range: Object<string, boolean>, handCount: number, percentage: number }}
  */
-export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0) {
+export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0, bbAnte = 1) {
     const effectiveStack = Math.min(stackBB, villainStackBB);
-    const potOdds = effectiveStack / (effectiveStack + 1.5); // approx
+    const anteBB = Number.isFinite(Number(bbAnte)) && Number(bbAnte) >= 0 ? Number(bbAnte) : 1;
+    const startingPot = 1.5 + anteBB; // 0.5 SB + 1.0 BB + 1.0 BB Ante = 2.5 BB in tournaments
+    const potOdds = effectiveStack / (effectiveStack + startingPot);
 
     // Call ranges are tighter than push ranges
     let threshold;

@@ -13,8 +13,7 @@ import { runLocalTrainingEquity } from '../../../src/lib/poker/runLocalTrainingE
 // TRAIN-CSS-TOKENS-BATCH5-11 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-8 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
-import Link from 'next/link';
-import { ArrowLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Head from 'next/head';
@@ -25,7 +24,25 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import { authedFetch } from '../../../src/lib/authUtils';
-import { evaluateTrainingSpotWithHorseBrain } from '../../../src/lib/training/horseBrainTrainingAdapter';
+
+// THE HORSE BRAIN LOADS ON DEMAND (2026-11-28). The adapter pulls in the
+// src/lib/poker-engine brains (one 121 KB chunk) and is only used for the
+// offline evaluation, which runs after a calculation or when the browser goes
+// offline. A static import shipped it before first paint. It now loads when a
+// calculation runs (so an offline fallback is ready) or when the page goes
+// offline, and the same promise is reused. A failed load is forgotten so the
+// next attempt retries. Pinned by
+// __tests__/the-equity-calculator-loads-its-engine-on-demand.law.test.mjs.
+let horseBrainAdapterPromise = null;
+function loadHorseBrainAdapter() {
+  if (!horseBrainAdapterPromise) {
+    horseBrainAdapterPromise = import('../../../src/lib/training/horseBrainTrainingAdapter').catch((err) => {
+      horseBrainAdapterPromise = null;
+      throw err;
+    });
+  }
+  return horseBrainAdapterPromise;
+}
 
 // TRAIN-CSS-MOTION-ADOPT-12 — durations routed through MOTION tokens matched to
 // --sp-motion-* CSS contract (TRAIN-CSS-MOTION-1). Values kept in seconds (the
@@ -358,7 +375,10 @@ export default function EquityCalculatorPage() {
     if (typeof window === 'undefined') return undefined;
     setIsOffline(navigator.onLine === false);
     const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
+    const handleOffline = () => {
+      setIsOffline(true);
+      loadHorseBrainAdapter().catch(() => {});
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
@@ -372,7 +392,7 @@ export default function EquityCalculatorPage() {
     [variant]
   );
 
-  const buildLocalOfflineEvaluation = useCallback(() => {
+  const buildLocalOfflineEvaluation = useCallback((evaluateTrainingSpotWithHorseBrain) => {
     const adapterVariant = variant === 'holdem' ? 'nlh' : variant;
     const resolvedStreet =
       boardCards.length >= 5
@@ -448,10 +468,23 @@ export default function EquityCalculatorPage() {
     return { localBrainAnalysis };
   }, [variant, boardCards, hands, numPlayers, activeVariantSpec.holeCount]);
 
-  const liveOfflineSpotPreview = useMemo(() => {
-    if (!isOffline && !offlineFallbackUsed) return null;
-    const { localBrainAnalysis } = buildLocalOfflineEvaluation();
-    return localBrainAnalysis;
+  const [liveOfflineSpotPreview, setLiveOfflineSpotPreview] = useState(null);
+  useEffect(() => {
+    if (!isOffline && !offlineFallbackUsed) {
+      setLiveOfflineSpotPreview(null);
+      return undefined;
+    }
+    let cancelled = false;
+    loadHorseBrainAdapter()
+      .then(({ evaluateTrainingSpotWithHorseBrain }) => {
+        if (!cancelled) setLiveOfflineSpotPreview(buildLocalOfflineEvaluation(evaluateTrainingSpotWithHorseBrain).localBrainAnalysis);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveOfflineSpotPreview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOffline, offlineFallbackUsed, buildLocalOfflineEvaluation]);
 
 
@@ -568,11 +601,23 @@ export default function EquityCalculatorPage() {
     async function showLocalResults() {
       const data = await runLocalTrainingEquity({ hands: hands.slice(0, numPlayers), board: boardCards, variant, iterations: 5000 });
       if (reqSeq !== calcSeqRef.current) return;
+      let localBrainAnalysis = null;
+      try {
+        const { evaluateTrainingSpotWithHorseBrain } = await loadHorseBrainAdapter();
+        localBrainAnalysis = buildLocalOfflineEvaluation(evaluateTrainingSpotWithHorseBrain).localBrainAnalysis;
+      } catch (_) {
+        // The engine chunk could not load (offline before it was ever
+        // fetched): the equity results still show, without the brain panel.
+      }
+      if (reqSeq !== calcSeqRef.current) return;
       setOfflineFallbackUsed(true);
       setResults(data.results);
-      setHorseBrainAnalysis(buildLocalOfflineEvaluation().localBrainAnalysis);
+      setHorseBrainAnalysis(localBrainAnalysis);
       setEquitySeq(reqSeq);
     }
+    // Warm the engine while the server simulates, so an offline fallback
+    // has it. Best effort: a failure here is retried by showLocalResults.
+    loadHorseBrainAdapter().catch(() => {});
     try {
       if (navigator.onLine === false) {
         await showLocalResults();
@@ -679,11 +724,6 @@ export default function EquityCalculatorPage() {
 
       <div className={`sp-training-tool sp-training-tool--analysis sp-analysis-equity ${at.shell}`}>
         <div className={`sp-training-head ${at.head}`}>
-          <div className="sd-back-row">
-            <Link href="/hub/training" className="sd-button">
-              <ArrowLeft size={16} aria-hidden /> Training
-            </Link>
-          </div>
           <BankrollImageHeader
             art="training-equity-calculator"
             title="Equity Calculator"

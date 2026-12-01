@@ -1299,9 +1299,9 @@ body.world-poker-near-me .pnm-location-card[data-venue-type='poker_club'] .pnm-l
 
    public/images/venues/<id>.png is a 54px cut-out mark, not a photograph of a
    room, so it is sealed onto the plate near its own size instead of being
-   stretched across the 16:8.5 band. The holder is the console's own painted
-   utility well - approved master art, so the seal draws no chrome of its own
-   - and its glass keeps both a dark mark and an opaque white one readable.
+   stretched across the 16:8.5 band. The holder is a #SmarterDesign chrome
+   well (chrome-row rim, ink-navy face, 2026-11-28), and its glass keeps both
+   a dark mark and an opaque white one readable.
    --------------------------------------------------------------------------- */
 
 body.world-poker-near-me .pnm-location-card__media {
@@ -1315,9 +1315,10 @@ body.world-poker-near-me .pnm-location-card__media img.pnm-location-card__mark {
   box-sizing: border-box;
   width: 76px;
   height: 78px;
-  padding: 19px;
-  border: 0;
-  background: transparent url('/images/pnm-console/painted-controls-v1/utility-well.webp') center / contain no-repeat;
+  padding: 16px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: #06111d padding-box;
   object-fit: contain;
 }
 
@@ -1327,8 +1328,25 @@ body.world-poker-near-me .pnm-location-card__media img.pnm-location-card__mark {
     bottom: 8px;
     width: 64px;
     height: 66px;
-    padding: 16px;
+    padding: 13px;
   }
+}
+
+/* THE PLATE BEFORE THE SEAL (2026-11-29). A 640x400 venue logo plate sits
+   centred on the painted band as one framed tile, large enough to read. */
+body.world-poker-near-me .pnm-location-card__media img.pnm-location-card__plate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(62%, 240px);
+  height: auto;
+  aspect-ratio: 16 / 10;
+  transform: translate(-50%, -50%);
+  object-fit: cover;
+  border: 0.5px solid rgb(203 213 225 / 55%);
+  border-radius: 8px;
+  background: #0b1018;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
 }
 
 /* ---------------------------------------------------------------------------

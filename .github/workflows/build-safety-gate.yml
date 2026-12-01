@@ -184,24 +184,30 @@ jobs:
 
       # CHECK 28 (incident 86bcafc1 / VercelDeploymentFailed): Full-tree AST
       # parse, duplicate-binding/export, case-exact local import, local ESM
-      # export-parity, Next.js route-collision, and simulated merge-tree check.
+      # export-parity, Next.js route-collision, .vercelignore deploy-parity,
+      # and simulated merge-tree check.
       - name: "CHECK 28: Module parse, bindings, exports, routes & merge-tree parity"
         run: |
           node scripts/ci/check-module-parse-and-bindings.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
+          node scripts/ci/check-vercelignore-parity.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node --test __tests__/module-parse-and-bindings.law.test.mjs
 
       # CHECK 29 (incident 86bcafc1 / VercelDeploymentFailed): Every pre-build
       # test executed by Vercel (`scripts["build:vercel"]`) must also gate PRs
-      # inside Pre-Deploy Safety Checks under Vercel's NODE_ENV=production outer
-      # environment so a broken marketplace/intro/digest test can never pass PR
-      # CI and crash production deployment (as #3143 / dpl_2pRjXxa8k9EEux3XV79KQAALAy2Y did).
+      # inside Pre-Deploy Safety Checks under BOTH Vercel's NODE_ENV=production
+      # outer environment AND an ephemeral `.vercelignore`-filtered shadow tree
+      # so a broken marketplace/intro/digest test or `.vercelignore`-stripped
+      # helper/asset can never pass PR CI and crash production deployment
+      # (incidents #3143, #3360, #3374).
       - name: "CHECK 29: build:vercel pre-build test parity"
         env:
           NODE_ENV: production
         run: |
-          NODE_ENV=test node --test __tests__/cinematic-intro-playback.test.mjs
-          NODE_ENV=test npm run test:marketplace
-          NODE_ENV=test node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs
+          NODE_ENV=test node scripts/ci/run-in-vercelignore-view.mjs -- bash -euo pipefail -c '
+            node --test __tests__/cinematic-intro-playback.test.mjs
+            npm run test:marketplace
+            node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs
+          '
 
       - name: Operational Alert Delivery Contracts
         run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs
@@ -324,6 +330,12 @@ jobs:
 
       - name: Fabricated Test Sessions Stay Off Live Realtime
         run: node --test __tests__/a-fabricated-session-never-reaches-live-realtime.law.test.mjs
+
+      - name: Squad Builder Survives Real Friend Rows
+        run: node --test __tests__/squad-create-survives-real-friend-rows.law.test.mjs
+
+      - name: Training Shelf Arrows Keep Their Tap Target
+        run: node --test __tests__/training-shelf-arrows-keep-their-tap-target.law.test.mjs
 
       - name: Refused WebSocket Never Crashes The App
         run: node --test __tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs
@@ -1950,6 +1962,10 @@ jobs:
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
             --head FETCH_HEAD
+          node scripts/ci/check-vercelignore-parity.mjs \
+            --merge-only \
+            --merge-against "origin/${BASE_BRANCH}" \
+            --head FETCH_HEAD
 
       - name: Report Check Duration
         if: always()
@@ -2156,6 +2172,9 @@ jobs:
           restore-keys: |
             next-wh-parity-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             next-wh-parity-${{ runner.os }}-
+
+      - name: Apply .vercelignore for Vercel build parity
+        run: node scripts/ci/apply-vercelignore-for-parity.mjs --confirm-ephemeral-ci
 
       - name: Run Vercel webpack build parity
         env:

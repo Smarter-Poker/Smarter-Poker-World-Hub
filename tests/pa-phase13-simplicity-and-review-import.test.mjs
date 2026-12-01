@@ -251,6 +251,13 @@ test('3. Virtual Sandbox Simplicity UX and Review My Play Real Club Arena Cards 
   assert.match(sandbox, /VisualOpponentSlider/);
   assert.match(table, /data-arena-bet-helper="true"/);
   assert.match(table, /formatStakeAmount/);
+  assert.match(table, /data-arena-coach-marks="true"/);
+  assert.match(table, /data-coach-position="top"/);
+  assert.match(table, /Start Here/);
+  assert.match(table, /Tap Any Card To Change The Scenario/);
+  const coachIdx = table.indexOf('data-arena-coach-marks="true"');
+  const arenaTableIdx = table.indexOf('data-arena-table="true"');
+  assert.ok(coachIdx > 0 && arenaTableIdx > 0 && coachIdx < arenaTableIdx, 'Quick Start Guide must render above the poker table');
   assert.match(summary, /data-simple-odds-bar="true"/);
   assert.match(summary, /data-what-changed="true"/);
   assert.match(slider, /data-opponent-slider="true"/);
@@ -262,4 +269,37 @@ test('3. Virtual Sandbox Simplicity UX and Review My Play Real Club Arena Cards 
   assert.match(review, /action:\s*'import_club_arena'/);
   assert.doesNotMatch(review, /function CardPill\b/, 'generic text-box CardPill must be replaced by real ArenaMiniCard');
   assert.match(reviewCss, /suggestedFeltTray|feltMiniStage|arenaCard/i);
+});
+
+test('4. Phase 6 polish: centered QuickSpotDrill with real 4-color cards, clean vector chrome, centered Home header, Debrief chrome bar, and 1:1 My Leaks alignment', () => {
+  const drill = read('src/components/sandbox/QuickSpotDrill.jsx');
+  const paKit = read('src/components/sandbox/paKit.jsx');
+  const art = read('src/components/personal-assistant/ApprovedLandingArt.jsx');
+  const home = read('pages/hub/personal-assistant/index.js');
+  const homeCss = read('src/styles/worlds/PersonalAssistantHub.module.css');
+
+  // Centered Quick Drill modal with crisp 4-color Club Arena cards
+  assert.match(paKit, /pa-sheet-centered/);
+  assert.match(paKit, /centered = false/);
+  assert.match(drill, /<BottomSheet[\s\S]*?centered/);
+  assert.match(drill, /\/hub\/club-arena\/cards\/4color\//);
+  assert.match(drill, /data-drill-playing-card=/);
+  assert.match(drill, /resolveDrillVisualCards/);
+  assert.match(drill, /resolveDrillBoardCards/);
+  assert.match(drill, /formatDrillScenarioText/);
+
+  // ApprovedChrome uses pure vector brushed-steel metallic chrome (no sprite-crop bleed)
+  assert.match(art, /data-approved-chrome=\{kind\}/);
+  const chromeFnStart = art.indexOf('export function ApprovedChrome');
+  assert.ok(chromeFnStart >= 0, 'ApprovedChrome export must exist');
+  const chromeFnBody = art.slice(chromeFnStart);
+  assert.doesNotMatch(chromeFnBody, /<image\b/, 'ApprovedChrome must not slice bitmap sprites that bleed adjacent mockup art');
+
+  // Home page: dead-centered title, dedicated Post-Session Debrief chrome button, 1:1 My Leaks layout
+  assert.match(home, /debriefChromeBtn/);
+  assert.match(home, /leaksHeadRow/);
+  assert.match(home, /featureCtaSecondary/);
+  assert.match(home, /View My Leaks/);
+  assert.match(homeCss, /\.landingTitleBlock\s*\{[\s\S]*?align-items:\s*center/);
+  assert.match(homeCss, /\.featureCardLeaks\s*\{[\s\S]*?grid-template-columns:\s*45\.45%\s+minmax\(0,\s*1fr\)/);
 });

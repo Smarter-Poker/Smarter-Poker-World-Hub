@@ -84,7 +84,7 @@ test('every remaining network mutation is guarded and every mode pick has a hapt
     /(?:recordSession|checkAndUnlock|updateLeaderboard|completeChallenge|processGameResult)\s*\(/,
     'locally graded results cannot reach retired persistence services',
   );
-  assert.match(src, /haptic\('light'\);\s*setGameType\(m\.key\);/, 'mode card haptic');
+  assert.match(src, /const openTrainingMode = \(modeKey\) => \{\s*haptic\('medium'\);/, 'mode card haptic');
   assert.match(src, /const handleStrokeStart = useCallback[\s\S]*?haptic\('light'\);/, 'one haptic per stroke');
   assert.match(src, /haptic\('success'\)/, 'pass haptic');
 });
@@ -114,7 +114,8 @@ test('the matrix is one paint control that fits 375px with no sideways scroll', 
 
 test('no rail, no snap, no hidden scrollbar: the mode grid and section nav wrap', () => {
   const css = read(CSS);
-  assert.match(css, /\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(140px, 1fr\)\);/s);
+  assert.match(css, /\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /@media \(min-width: 769px\) \{[\s\S]*?\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   assert.match(css, /@media \(max-width: 768px\) \{[\s\S]*?\.preflop-mode-rail \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.doesNotMatch(css, /scroll-snap/);
   assert.doesNotMatch(css, /scrollbar-width:\s*none/);

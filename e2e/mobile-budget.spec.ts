@@ -25,8 +25,36 @@
  */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import React from 'react';
+import type { ComponentType } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as approvedHeaderSkin from '../src/components/ui/approvedHeaderSkin';
 import { assertPnmMobileBudget } from '../scripts/ci/lib/pnmMobileBudget.mjs';
+
+// Playwright rewrites directly imported JSX into its component-test objects,
+// which React's server renderer cannot render. Compile the actual presenter
+// with the React runtime, as the Messenger geometry spec does; no UI is mocked.
+const headerRequire = createRequire(path.join(process.cwd(), 'package.json'));
+const ts = headerRequire('typescript');
+const compiledHeader = ts.transpileModule(
+  fs.readFileSync(path.join(process.cwd(), 'src/components/ui/ApprovedHeaderSurface.jsx'), 'utf8'),
+  {
+    fileName: 'ApprovedHeaderSurface.jsx',
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+    },
+  },
+).outputText;
+const headerModule: { exports: { default?: ComponentType<Record<string, unknown>> } } = { exports: {} };
+new Function('require', 'module', 'exports', compiledHeader)((name: string) => {
+  if (name === './approvedHeaderSkin') return approvedHeaderSkin;
+  if (name === 'react' || name === 'react/jsx-runtime') return headerRequire(name);
+  throw new Error(`Unexpected presenter dependency: ${name}`);
+}, headerModule, headerModule.exports);
+const ApprovedHeaderSurface = headerModule.exports.default!;
 
 type Budget = { jsKb: number; lcpMs: number; converted: boolean };
 const budgets: Record<string, Budget> = JSON.parse(
@@ -56,6 +84,9 @@ for (const route of ROUTES) {
   const budget = budgets[route];
   const routeTest = route === '/hub/poker-near-me' ? pnmMeasuredTest : test;
   routeTest(`mobile budget: ${route}`, async ({ page }) => {
+    // These route budgets and header edge assertions are defined at 375px.
+    // The project's iPhone 13 device otherwise supplies a 390px viewport.
+    await page.setViewportSize({ width: 375, height: 812 });
     const scripts: { url: string; bytes: number }[] = [];
     const scriptMeasurements: Promise<void>[] = [];
     let unmeasuredScripts = 0;
@@ -72,6 +103,15 @@ for (const route of ROUTES) {
         unmeasuredScripts += 1;
       }
       })());
+    });
+    // THE HEADER ART IS FETCHED ONCE, AS ITS <picture> CHOSE IT (2026-11-28).
+    // The full 296 KB desktop PNG is only the fallback for a browser that
+    // decodes neither AVIF nor WebP. It used to be downloaded on every page
+    // with the header because React set the <img> src before the element was
+    // inside its <picture>; nothing on a phone may ask for it.
+    const headerPngRequests: string[] = [];
+    page.on('request', (req) => {
+      if (/\/images\/global-header\/global-header-desktop\.png(\?|$)/.test(req.url())) headerPngRequests.push(req.url());
     });
 
     // A PAGE THAT HAS NOT PAINTED HAS NOT PASSED (2026-10-16). The observer
@@ -102,6 +142,19 @@ for (const route of ROUTES) {
       } catch (_) {
         // Unsupported is recorded, never read as an instant paint.
       }
+      // THE HEADER IS BUILT ONCE (2026-11-28). The server-rendered global
+      // header must be the one the visitor keeps: a header removed after
+      // hydration (the old post-mount portal into <body>) rebuilt the
+      // artwork and made it the page's last LCP element.
+      const counts = { removed: 0 };
+      (w as unknown as { __mobileBudgetHeaderRemovals: typeof counts }).__mobileBudgetHeaderRemovals = counts;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of Array.from(record.removedNodes)) {
+            if (node instanceof Element && (node.matches('header.approved-global-header') || node.querySelector('header.approved-global-header'))) counts.removed += 1;
+          }
+        }
+      }).observe(document, { childList: true, subtree: true });
     });
 
     await page.goto(route, { waitUntil: 'load', timeout: 90_000 });
@@ -155,7 +208,22 @@ for (const route of ROUTES) {
         if (r.width < 44 || r.height < 44) tinyTargets += 1;
       }
       const lcpElement = (w as unknown as { __mobileBudgetLcpWho?: string }).__mobileBudgetLcpWho || '';
-      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement };
+      const headerRemovals = (w as unknown as { __mobileBudgetHeaderRemovals?: { removed: number } }).__mobileBudgetHeaderRemovals?.removed ?? -1;
+      const headers = document.querySelectorAll('header.approved-global-header').length;
+      const headerTargets = Array.from(document.querySelectorAll('header.approved-global-header .sp-header-button')).map((el) => {
+        const rect = el.getBoundingClientRect();
+        const frame = el.closest('.sp-header-frame')!;
+        const frameRect = frame.getBoundingClientRect();
+        const brandRect = frame.querySelector('.sp-header-brand')!.getBoundingClientRect();
+        return {
+          name: el.getAttribute('aria-label'), width: rect.width, height: rect.height,
+          left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+          centerY: rect.top + rect.height / 2,
+          brandCenterY: brandRect.top + brandRect.height / 2,
+          frameTop: frameRect.top, frameBottom: frameRect.bottom,
+        };
+      });
+      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
     });
 
     await Promise.all(scriptMeasurements);
@@ -166,7 +234,7 @@ for (const route of ROUTES) {
       assertPnmMobileBudget({ jsBytes, lcpMs: metrics.lcp, scriptCount: scripts.length, unmeasuredScripts, overflow: metrics.overflow }, budget);
     }
 
-    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics }) });
+    test.info().annotations.push({ type: 'budget', description: JSON.stringify({ route, jsKb, ...metrics, headerPngRequests: headerPngRequests.length }) });
     // One line per route on every run, pass or fail, so the job log shows how
     // much headroom each root has left before a change pushes it over.
     console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
@@ -174,6 +242,24 @@ for (const route of ROUTES) {
       // Within a tenth of the budget: name the five heaviest scripts now, before it fails.
       for (const s of [...scripts].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 5)) {
         console.log(`[mobile-budget]   ${route} ${((s.bytes || 0) / 1024).toFixed(1)}KB ${s.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}`);
+      }
+    }
+
+    expect(headerPngRequests, `${route} downloaded the desktop header PNG fallback`).toEqual([]);
+    expect(metrics.headerRemovals, `${route} removed and rebuilt the global header after it was parsed`).toBe(0);
+    for (const [index, target] of metrics.headerTargets.entries()) {
+      // November 30: the owner requires every header action on the same row
+      // as the wordmark. Compact phone widths retain 44px vertical targets;
+      // unrelated page controls keep the unchanged 44px by 44px budget.
+      expect(target.width, `${route} header ${target.name} width`).toBeGreaterThanOrEqual(24);
+      expect(target.height, `${route} header ${target.name} height`).toBeGreaterThanOrEqual(44);
+      expect(target.left, `${route} header ${target.name} left edge`).toBeGreaterThanOrEqual(0);
+      expect(target.right, `${route} header ${target.name} right edge`).toBeLessThanOrEqual(375);
+      expect(target.top, `${route} header ${target.name} top edge`).toBeGreaterThanOrEqual(target.frameTop);
+      expect(target.bottom, `${route} header ${target.name} bottom edge`).toBeLessThanOrEqual(target.frameBottom);
+      expect(Math.abs(target.centerY - target.brandCenterY), `${route} header ${target.name} moved to a second row`).toBeLessThan(1);
+      if (index > 0) {
+        expect(metrics.headerTargets[index - 1].right, `${route} adjacent header targets overlap`).toBeLessThanOrEqual(target.left + 0.5);
       }
     }
 
@@ -191,3 +277,81 @@ for (const route of ROUTES) {
     }
   });
 }
+
+// The approved presentation is shared by two live header owners. Exercise its
+// actual React markup in both membership states without a synthetic login.
+test('approved header has readable caption-free controls in one row at phone and desktop widths', async ({ page, baseURL }) => {
+  // Two membership states at every phone size and on both sides of the
+  // compact-target and former stacking breakpoints, with a capture for each.
+  test.setTimeout(90_000);
+  const noop = () => undefined;
+  for (const width of [320, 360, 375, 390, 430, 498, 599, 600, 768, 840, 841, 896, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 500 });
+    for (const isVip of [false, true]) {
+      const markup = renderToStaticMarkup(React.createElement(ApprovedHeaderSurface, {
+        menuProps: { 'aria-label': 'Open Menu' },
+        onBack: noop, onHub: noop, onProfile: noop, onWallet: noop,
+        onVip: noop, onMessages: noop, onNotifications: noop,
+        avatarSrc: '/images/global-header/header-default-avatar-192.62d36efb33.png',
+        isVip, unreadCount: 0, notificationCount: 0,
+      }));
+      await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${baseURL || process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000'}"><style>body{margin:0;background:#000}</style></head><body>${markup}</body></html>`, { waitUntil: 'networkidle' });
+      const actions = page.locator('.sp-header-actions');
+      await expect(actions.locator('button')).toHaveCount(isVip ? 5 : 4);
+      await expect(actions).toHaveText('');
+      const geometry = await page.locator('.sp-header-frame').evaluate((frame) => {
+        const bounds = (element: Element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            width: rect.width, height: rect.height, left: rect.left, right: rect.right,
+            top: rect.top, bottom: rect.bottom, centerY: rect.top + rect.height / 2,
+          };
+        };
+        const rect = bounds(frame);
+        const brand = bounds(frame.querySelector('.sp-header-brand')!);
+        const avatar = frame.querySelector('.sp-header-avatar-slot')!;
+        const photo = avatar.getBoundingClientRect();
+        const buttons = Array.from(frame.querySelectorAll('button')).map((button) => {
+          const art = button.querySelector('.sp-header-nav-art, .sp-header-avatar-slot, .sp-header-icon')!;
+          return { ...bounds(button), name: button.getAttribute('aria-label'), art: bounds(art) };
+        });
+        return {
+          ...rect, brand, avatarBorder: getComputedStyle(avatar).borderTopWidth,
+          photoWidth: photo.width, photoHeight: photo.height, buttons,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      const state = `${width}px ${isVip ? 'VIP' : 'standard'}`;
+      expect(geometry.width).toBe(width);
+      expect(geometry.overflow, `${state} header causes sideways scrolling`).toBe(0);
+      expect(geometry.avatarBorder).toBe('1px');
+      expect(Math.abs(geometry.photoWidth - geometry.photoHeight)).toBeLessThan(0.5);
+      expect(geometry.buttons).toHaveLength(isVip ? 8 : 7);
+      expect(Math.abs(geometry.brand.centerY - geometry.centerY), `${state} wordmark is vertically off-center`).toBeLessThan(1);
+      for (const button of geometry.buttons) {
+        expect(button.width, `${state} ${button.name} target width`).toBeGreaterThanOrEqual(width < 600 ? 24 : 44);
+        expect(button.height, `${state} ${button.name} target height`).toBeGreaterThanOrEqual(44);
+        expect(button.left, `${state} ${button.name} left edge`).toBeGreaterThanOrEqual(geometry.left);
+        expect(button.right, `${state} ${button.name} right edge`).toBeLessThanOrEqual(geometry.right);
+        expect(button.top, `${state} ${button.name} top edge`).toBeGreaterThanOrEqual(geometry.top);
+        expect(button.bottom, `${state} ${button.name} bottom edge`).toBeLessThanOrEqual(geometry.bottom);
+        expect(Math.abs(button.centerY - geometry.brand.centerY), `${state} ${button.name} moved to a second row`).toBeLessThan(1);
+        expect(button.art.width, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
+        expect(button.art.height, `${state} ${button.name} artwork disappeared`).toBeGreaterThan(0);
+        expect(button.art.left, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.left - 0.5);
+        expect(button.art.right, `${state} ${button.name} artwork escapes its target`).toBeLessThanOrEqual(button.right + 0.5);
+        expect(button.art.top, `${state} ${button.name} artwork escapes its target`).toBeGreaterThanOrEqual(button.top - 0.5);
+        expect(button.art.bottom, `${state} ${button.name} artwork escapes its target`).toBeLessThanOrEqual(button.bottom + 0.5);
+      }
+      // Keep the wordmark between the left controls and the profile too;
+      // checking buttons alone could miss a logo painted underneath them.
+      const orderedRegions = [...geometry.buttons.slice(0, 3), geometry.brand, ...geometry.buttons.slice(3)];
+      for (let index = 1; index < orderedRegions.length; index += 1) {
+        expect(orderedRegions[index - 1].right, `${state} adjacent header controls or wordmark overlap`).toBeLessThanOrEqual(orderedRegions[index].left + 0.5);
+      }
+      await test.info().attach(`approved-header-${width}-${isVip ? 'vip' : 'standard'}`, {
+        body: await page.locator('.sp-header-frame').screenshot(), contentType: 'image/png',
+      });
+    }
+  }
+});

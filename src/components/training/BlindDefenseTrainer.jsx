@@ -62,14 +62,14 @@ function BlindDefenseTrainer() {
 
   try {
     return (
-      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ padding: 20, background: 'rgba(0,0,0,0.3)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ margin: 0, fontSize: 18, color: '#86daff' }}>Blind Defense Trainer</h3>
           <div style={{ display: 'flex', gap: 4 }}>
             {['bb', 'sb'].map(v => (
               <button key={v} onClick={() => setView(v)} style={{
                 padding: '4px 12px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 700,
-                cursor: 'pointer', background: view === v ? '#f472b6' : 'rgba(255,255,255,0.06)',
+                cursor: 'pointer', background: view === v ? '#60a5fa' : 'rgba(255,255,255,0.06)',
                 color: view === v ? '#000' : 'rgba(255,255,255,0.6)',
               }}>{v.toUpperCase()}</button>
             ))}
@@ -81,14 +81,14 @@ function BlindDefenseTrainer() {
           {DEFENSE_DATA.map((d, i) => (
             <button key={d.opener} onClick={() => setSelectedOpener(i)} style={{
               padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-              background: selectedOpener === i ? '#f472b6' : 'rgba(255,255,255,0.06)',
+              background: selectedOpener === i ? '#60a5fa' : 'rgba(255,255,255,0.06)',
               color: selectedOpener === i ? '#000' : 'rgba(255,255,255,0.6)', border: 'none',
             }}>{d.opener} ({d.openPct}%)</button>
           ))}
         </div>
 
         {/* Opener Info */}
-        <div style={{ padding: 10, background: 'rgba(244,114,182,0.06)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #f472b6' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, marginBottom: 16, borderLeft: '3px solid #60a5fa' }}>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
             <span style={{ fontWeight: 700, color: '#86daff' }}>{data.opener}</span> Opens {data.openSize} ({data.openPct}% Range) → {view === 'bb' ? 'BB' : 'SB'} Defends
           </div>
@@ -148,7 +148,7 @@ function BlindDefenseTrainer() {
         )}
 
         {/* Notes */}
-        <div style={{ padding: 10, background: 'rgba(244,114,182,0.06)', borderRadius: 8, border: '1px solid rgba(244,114,182,0.12)' }}>
+        <div style={{ padding: 10, background: 'rgba(96, 165, 250, 0.06)', borderRadius: 8, border: '1px solid rgba(96, 165, 250, 0.12)' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', marginBottom: 4 }}>Key Concept</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>{data.notes}</div>
         </div>

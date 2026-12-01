@@ -22,6 +22,25 @@ import { tourSeo, tourSchema, registryCodeForTour, tourCanonical } from '../../.
 import { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import tourSourceRegistry from '../../../data/tour-source-registry.json';
+import {
+  tourCalendarToday,
+  tourPageSchedule,
+  upcomingRegistryEvents,
+} from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
+
+/**
+ * A server read that cannot stall the page: the tour page renders from the
+ * bundle if the catalog does not answer in time, and the browser refreshes
+ * the schedule over SWR either way.
+ */
+const TOUR_SSR_READ_TIMEOUT_MS = 4000;
+function withTourReadTimeout(promise) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ timedOut: true }), TOUR_SSR_READ_TIMEOUT_MS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 
 const TOUR_COLORS = {
@@ -161,38 +180,45 @@ export async function getServerSideProps({ params, req, res, query }) {
   // because it states as fact that a tour exists. `identity` carries the
   // honest answer and the page below refuses to name a tour it cannot find.
   let identity = registryEntry ? 'known' : 'not-found';
+  let client = null;
 
-  if (!registryEntry) {
-    try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (url && key) {
-        const { createClient } = await import('@supabase/supabase-js');
-        const { data, error } = await createClient(url, key)
-          .from('tour_source_registry')
-          .select('tour_name, tour_type, official_website, headquarters, established_year, notes, regions')
-          .eq('tour_code', code)
-          .maybeSingle();
-        if (error) {
-          console.warn('[tours] identity lookup failed:', error?.message || error);
-          identity = 'unavailable';
-        } else if (data) {
-          identity = 'known';
-        }
-        dbName = data?.tour_name || null;
-        dbType = data?.tour_type || null;
-        dbSite = data?.official_website || null;
-        dbRow = data || null;
-      } else {
-        // The catalog was never asked. Fifteen of the tours in the sitemap
-        // live only in the database, so "no such tour" would be a guess
-        // here; "come back" is the truth.
-        identity = 'unavailable';
+  // The live catalog row is read for every tour, not only for tours the
+  // bundle lacks: it carries the tour's current type and the sites its
+  // schedule is published on. A failure here is fatal only for a tour the
+  // bundle does not know.
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (url && key) {
+      const { createClient } = await import('@supabase/supabase-js');
+      client = createClient(url, key);
+      const result = await withTourReadTimeout(client
+        .from('tour_source_registry')
+        .select('tour_name, tour_type, official_website, schedule_url, alternate_urls, headquarters, established_year, notes, regions')
+        .eq('tour_code', code)
+        .maybeSingle());
+      const { data, error, timedOut } = result || {};
+      if (error || timedOut) {
+        console.warn('[tours] identity lookup failed:', timedOut ? 'timeout' : (error?.message || error));
+        if (!registryEntry) identity = 'unavailable';
+      } else if (data) {
+        identity = 'known';
       }
-    } catch (e) {
-      console.warn('[tours] identity lookup failed:', e?.message || e);
+      // A bundled tour keeps its bundled name (its pages are indexed under
+      // it); its type follows the live row, as /api/poker/tours does.
+      dbName = registryEntry ? null : (data?.tour_name || null);
+      dbType = data?.tour_type || null;
+      dbSite = data?.official_website || null;
+      dbRow = data || null;
+    } else if (!registryEntry) {
+      // The catalog was never asked. Fifteen of the tours in the sitemap
+      // live only in the database, so "no such tour" would be a guess
+      // here; "come back" is the truth.
       identity = 'unavailable';
     }
+  } catch (e) {
+    console.warn('[tours] identity lookup failed:', e?.message || e);
+    if (!registryEntry) identity = 'unavailable';
   }
 
   if (identity !== 'known') {
@@ -229,31 +255,64 @@ export async function getServerSideProps({ params, req, res, query }) {
   );
   if (canonicalCode && canonicalCode !== code) seo.canonical = tourCanonical(canonicalCode);
 
-  // Only fields the registry actually holds are passed through. Caps are
-  // generous enough to carry every tour in the bundle (17 stops is the most
-  // any tour has; WSOP publishes 100 events) without letting one grow the
-  // server HTML without limit.
-  const stops = Array.isArray(registryEntry?.stops_2026)
-    ? registryEntry.stops_2026.slice(0, 40).map((stop) => ({
-      name: String(stop?.name || '').trim(),
-      venue: String(stop?.venue || '').trim() || null,
-      location: String(stop?.location || '').trim() || null,
-      dates: String(stop?.dates || '').trim() || null,
-      buyin_range: stop?.buyin_range || null,
-      buyin: Number.isFinite(stop?.buyin) ? stop.buyin : null,
-      events_count: Number.isFinite(stop?.events_count) ? stop.events_count : null,
-      flagship: stop?.flagship || null,
-      status: stop?.status || null,
-    })).filter((stop) => stop.name)
+  // THE SCHEDULE ON THE SERVER (2026-11-30). This used to print the bundled
+  // stops_2026 list with no date filter and no year: on 2026-11-29 the LIPS
+  // page offered April 2026 stops while the database held its December ones,
+  // and every past stop was published as EventScheduled. The database stops
+  // come first now (upcoming soonest first, then past ones marked past); the
+  // bundled list is used only when the database has none, and then only its
+  // stops that have not ended. Every date carries its year.
+  const today = tourCalendarToday();
+  let databaseStops = [];
+  if (client) {
+    try {
+      const { databaseTourStops, readTourScheduleRowsForTour, tourScheduleSourceIdentity } = await import('../../../src/lib/poker/tourSchedule.mjs');
+      const rows = await withTourReadTimeout(readTourScheduleRowsForTour(client, code));
+      if (Array.isArray(rows)) {
+        databaseStops = databaseTourStops(rows, [tourScheduleSourceIdentity(code, registryEntry, dbRow)]);
+      }
+    } catch (e) {
+      // The catalog could not be read: the page falls back to the bundled
+      // stops that have not ended, and the browser refreshes over SWR.
+      databaseStops = [];
+      console.warn('[tours] schedule read failed:', e?.message || e);
+    }
+  }
+  const schedule = tourPageSchedule({
+    databaseStops,
+    registryStops: Array.isArray(registryEntry?.stops_2026) ? registryEntry.stops_2026 : [],
+    today,
+  });
+  // Caps are generous enough to carry every tour (WSOP publishes 100 events)
+  // without letting one grow the server HTML without limit.
+  const stops = schedule.stops.slice(0, 40).map((stop) => ({
+    name: String(stop?.name || '').trim(),
+    venue: String(stop?.venue || '').trim() || null,
+    location: String(stop?.location || '').trim() || null,
+    dates: stop.dates || null,
+    start_date: stop.start_date,
+    end_date: stop.end_date,
+    timing: stop.timing,
+    buyin_range: stop?.buyin_range || null,
+    buyin: Number.isFinite(stop?.buyin) ? stop.buyin : null,
+    events_count: Number.isFinite(stop?.events_count) ? stop.events_count : null,
+    flagship: stop?.flagship || null,
+    status: stop?.status || null,
+  })).filter((stop) => stop.name);
+  // The bundled events belong to the bundled schedule: shown only when the
+  // page is showing that schedule, and only the ones still to come.
+  const events = schedule.source !== 'database'
+    ? upcomingRegistryEvents(Array.isArray(registryEntry?.series_2026) ? registryEntry.series_2026 : [], today)
+      .slice(0, 30).map((event) => ({
+        name: String(event?.name || '').trim(),
+        dates: event.dates || null,
+        buyin: Number.isFinite(event?.buyin) ? event.buyin : null,
+        game: event?.game || null,
+      })).filter((event) => event.name)
     : [];
-  const events = Array.isArray(registryEntry?.series_2026)
-    ? registryEntry.series_2026.slice(0, 30).map((event) => ({
-      name: String(event?.name || '').trim(),
-      dates: String(event?.dates || '').trim() || null,
-      buyin: Number.isFinite(event?.buyin) ? event.buyin : null,
-      game: event?.game || null,
-    })).filter((event) => event.name)
-    : [];
+  // The graph publishes only stops still to come: a finished stop marked
+  // EventScheduled is a false statement to a crawler.
+  const schemaStops = stops.filter((stop) => stop.timing !== 'past');
 
   // WHAT IS KNOWN ABOUT THE TOUR ITSELF. Fifteen of the twenty eight tours
   // in the sitemap live only in Supabase and have no stops anywhere, so
@@ -281,7 +340,10 @@ export async function getServerSideProps({ params, req, res, query }) {
     req?.url?.includes('format=md');
   if (isMarkdownRequested) {
     const { renderTourMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderTourMarkdown({ seo, stops, events, facts });
+    const mdStops = stops.map((stop) => (stop.timing === 'past'
+      ? { ...stop, dates: `${stop.dates || 'Dates Not Announced'} (Past)` }
+      : stop));
+    const mdContent = renderTourMarkdown({ seo, stops: mdStops, events, facts });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -296,7 +358,8 @@ export async function getServerSideProps({ params, req, res, query }) {
     req?.url?.includes('format=ics');
   if (isCalendarRequested) {
     const { buildTourIcs } = await import('../../../src/lib/poker-near-me/calendarExport.mjs');
-    const icsContent = buildTourIcs({ seo, stops, events });
+    // A calendar file carries only what is still to come.
+    const icsContent = buildTourIcs({ seo, stops: schemaStops, events });
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `inline; filename="${code.toLowerCase()}-schedule.ics"`);
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
@@ -306,10 +369,10 @@ export async function getServerSideProps({ params, req, res, query }) {
   }
 
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
-  return { props: { seo, stops, events, facts } };
+  return { props: { seo, stops, schemaStops, events, facts } };
 }
 
-export default function TourDetailPage({ seo, stops = [], events = [], facts = null, identity = 'known' }) {
+export default function TourDetailPage({ seo, stops = [], schemaStops = null, events = [], facts = null, identity = 'known' }) {
   const hasMounted = useHasMounted();
   const router = useRouter();
   const { code } = router.query;
@@ -416,6 +479,21 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
   const allEvents = scheduleData?.events ||
     allStops.flatMap(s => (s.events || []).map(e => ({ ...e, _stop_type: s.stop_type }))) || [];
   const currentStopType = currentStop?.stop_type || null;
+
+  // The tour payload's own stop list, read the same way the server read it:
+  // database stops with past ones marked, or the bundled list's stops that
+  // have not ended. Bundled events are offered only alongside the bundled
+  // schedule, and only the ones still to come.
+  const calendarToday = tourCalendarToday();
+  const payloadIsDatabase = tour?.schedule_source === 'database_recorded';
+  const payloadSchedule = tourPageSchedule({
+    databaseStops: payloadIsDatabase ? (tour?.stops_2026 || []) : [],
+    registryStops: payloadIsDatabase ? [] : (tour?.stops_2026 || []),
+    today: calendarToday,
+  });
+  const payloadStops = payloadSchedule.stops;
+  const registryEvents = payloadIsDatabase ? [] : upcomingRegistryEvents(tour?.series_2026 || [], calendarToday);
+  const stopTypeLabel = (type) => ({ current: 'Live Now', next: 'Next', past: 'Past' }[type] || null);
 
   function handleFollow() {
     const newState = !isFollowed;
@@ -580,7 +658,7 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
       title={seo.title}
       description={seo.description}
       canonical={seo.canonical}
-      jsonLd={tourSchema({ ...seo, stops })}
+      jsonLd={tourSchema({ ...seo, stops: Array.isArray(schemaStops) ? schemaStops : stops })}
       markdownUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.md` : undefined}
       calendarUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.ics` : undefined}
     />
@@ -721,7 +799,7 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
               <div className="sp-tabs-inner" aria-label="Tour Sections">
                 {[
                   { id: 'schedule', label: currentStopType === 'current' ? 'Current Event' : currentStopType === 'next' ? 'Next Event' : 'Event Schedule' },
-                  { id: 'stops',    label: 'All Stops',      count: allStops.length || (tour.stops_2026||[]).length },
+                  { id: 'stops',    label: 'All Stops',      count: allStops.length || payloadStops.length },
                   { id: 'about',    label: 'About' },
                   { id: 'results',  label: 'Results', count: results.length || null },
                 ].map(tab => (
@@ -789,7 +867,7 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
               {(() => {
                 const srcEvents = currentStop?.events?.length ? currentStop.events
                   : allEvents.length ? allEvents
-                  : (tour.series_2026 || []).map((s, i) => ({
+                  : registryEvents.map((s, i) => ({
                       event_number: i+1, event_name: s.name, game_type: s.game || 'NLH',
                       buy_in: s.buyin, start_display: s.dates || 'TBD', data_quality: 'pending'
                     }));
@@ -910,25 +988,23 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
             {activeTab === 'stops' && (
             <PokerNearMePanelShell as="section" className="tour-series" bodyClassName="tour-section__body">
               <h2 className="section-title">
-                {new Date().getFullYear()} Tour Stops
+                {/* The season is in every stop's own dates; a heading that
+                    printed the viewer's current year was wrong for any
+                    schedule crossing New Year. */}
+                Tour Stops
                 {(() => {
                   const hasGranular = allStops.some(s => s.stop_city || s.stop_venue);
-                  const count = hasGranular ? allStops.length : ((tour.stops_2026||[]).length || allStops.length);
+                  const count = hasGranular ? allStops.length : (payloadStops.length || allStops.length);
                   return count > 0 ? <span className="series-count">{count}</span> : null;
                 })()}
               </h2>
 
-              {(!tour.upcoming_series || tour.upcoming_series.length === 0) && (!tour.series_2026 || tour.series_2026.length === 0) && (
+              {!allStops.some(s => s.stop_city || s.stop_venue) && payloadStops.length === 0 && (
                 <div className="empty-state">
                   <PokerNearMeConsoleIcon name="calendar" className="tour-state__icon" />
                   <p>No Upcoming Stops Announced Yet.</p>
                   <p className="empty-subtext">Check Back Soon For Updates.</p>
                 </div>
-              )}
-
-              {/* All stops list */}
-              {(allStops.length > 0 ? allStops : []).length === 0 && (!tour.upcoming_series || tour.upcoming_series.length === 0) && (!tour.stops_2026 || tour.stops_2026.length === 0) && (
-                <div className="empty-state"><p>No Stops Announced Yet.</p></div>
               )}
               <div className="series-grid">
                 {/* Prefer registry venue stops over generic consolidated DB stops (e.g. "RGPS 2026") */}
@@ -953,7 +1029,7 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
                   >
                     <div className="series-card-header">
                       <h3 className="series-name">{s.stop_name || s.short_name || s.name}</h3>
-                      {s.stop_type && <span className={`sp-stop-type-badge sp-stype-${s.stop_type}`}>{s.stop_type === 'current' ? 'Live Now' : s.stop_type === 'next' ? 'Next' : s.stop_type}</span>}
+                      {stopTypeLabel(s.stop_type) && <span className={`sp-stop-type-badge sp-stype-${s.stop_type}`}>{stopTypeLabel(s.stop_type)}</span>}
                     </div>
                     {(s.stop_city || s.stop_state || s.city || s.state) && (
                       <div className="series-location">
@@ -973,8 +1049,8 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
                     </div>
                   </PokerNearMePanelShell>
                 ))}
-                {/* Also render registry stops when DB only has generic consolidated stops (no granular venue/city data) */}
-                {!allStops.some(s => s.stop_city || s.stop_venue) && (tour.stops_2026 || []).map((s, idx) => {
+                {/* Also render the payload's stops when the schedule endpoint has only generic consolidated stops (no granular venue/city data) */}
+                {!allStops.some(s => s.stop_city || s.stop_venue) && payloadStops.map((s, idx) => {
                   // Convert registry stop to stop shape for modal
                   const stopShape = {
                     stop_name: s.name,
@@ -982,7 +1058,7 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
                     stop_city: s.location ? s.location.split(',')[0]?.trim() : null,
                     stop_state: s.location ? s.location.split(',')[1]?.trim() : null,
                     dates: s.dates,
-                    events: (tour.series_2026 || []).map((e, i) => ({
+                    events: registryEvents.map((e, i) => ({
                       event_number: i + 1, event_name: e.name,
                       buy_in: e.buyin, game_type: e.game || 'NLH',
                       start_display: e.dates || 'TBD', data_quality: 'pending'
@@ -1003,7 +1079,11 @@ export default function TourDetailPage({ seo, stops = [], events = [], facts = n
                         }
                       }}
                     >
-                      <div className="series-card-header"><h3 className="series-name">{s.name}</h3></div>
+                      <div className="series-card-header">
+                        <h3 className="series-name">{s.name}</h3>
+                        {s.timing === 'past' && <span className="sp-stop-type-badge sp-stype-past">Past</span>}
+                        {s.timing === 'live' && <span className="sp-stop-type-badge sp-stype-current">Live Now</span>}
+                      </div>
                       {s.location && <div className="series-location"><PokerNearMeConsoleIcon name="location" className="tour-inline-icon" /><span>{s.location}</span></div>}
                       <div className="series-dates"><PokerNearMeConsoleIcon name="calendar" className="tour-inline-icon" /><span>{s.dates || 'TBD'}</span></div>
                       <div className="sp-view-sched-cta">
@@ -1352,12 +1432,16 @@ const styles = `
     display: inline-flex;
     align-items: center;
     min-width: 0;
+    min-height: 44px;
     color: var(--tour-dim);
     font: 700 12px/1.2 var(--font-inter), Inter, sans-serif;
     letter-spacing: 0.08em;
   }
 
   .breadcrumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: var(--tour-muted);
     text-decoration: none;
   }
@@ -1368,6 +1452,8 @@ const styles = `
   }
 
   .breadcrumb-sep {
+    display: inline-flex;
+    align-items: center;
     margin-left: 6px;
     color: var(--tour-dim);
   }

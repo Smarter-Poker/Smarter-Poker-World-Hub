@@ -312,19 +312,29 @@ export function generateCuratedPokerConceptBatch({
     const heroPosition = effectivePositions[index % Math.max(effectivePositions.length, 1)] || (topic === 'bb_defense' ? 'BB' : 'BTN');
     const villainPosition = heroPosition === 'BB' ? 'BTN' : 'BB';
     const stackDepth = Number(stackDepths[index % Math.max(stackDepths.length, 1)] || gameConfig?.pioStackDepth || 100);
-    const pot = street === 'preflop' ? (['rfi', 'icm'].includes(topic) ? 1.5 : 4.5)
+    const gIdLower = String(gameId || '').toLowerCase();
+    const isPkoGame = gIdLower === 'mtt-005' || gIdLower === 'mtt-020' || family.includes('pko');
+    const isIcmGame = ['mtt-001', 'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-011', 'mtt-012', 'mtt-013', 'mtt-017', 'mtt-023'].includes(gIdLower)
+      || gIdLower.startsWith('sng-')
+      || family.includes('_icm');
+    const isTournamentConcept = isPkoGame
+      || isIcmGame
+      || gIdLower.startsWith('mtt-')
+      || gIdLower.startsWith('spins-')
+      || gIdLower === 'final-table-sim'
+      || gIdLower === 'tournament-prep'
+      || topic === 'icm'
+      || ['mtt', 'tournament', 'sng', 'spins'].includes(String(gameConfig?.format || '').toLowerCase());
+    const tournamentAnteBb = isTournamentConcept ? 1 : 0;
+    const basePot = street === 'preflop' ? (['rfi', 'icm'].includes(topic) ? 1.5 : 4.5)
       : street === 'flop' ? 6 : street === 'turn' ? 14 : 30;
+    const pot = Number((basePot + tournamentAnteBb).toFixed(1));
 
     const cardPresets = VARIANT_HERO_CARDS[effectiveVariant] || VARIANT_HERO_CARDS.nlh;
     const heroCards = isPloVariant || hasExplicitVariant
       ? cardPresets[index % cardPresets.length]
       : ['As', 'Kd'];
 
-    const gIdLower = String(gameId || '').toLowerCase();
-    const isPkoGame = gIdLower === 'mtt-005' || gIdLower === 'mtt-020' || family.includes('pko');
-    const isIcmGame = ['mtt-001', 'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-011', 'mtt-012', 'mtt-013', 'mtt-017', 'mtt-023'].includes(gIdLower)
-      || gIdLower.startsWith('sng-')
-      || family.includes('_icm');
     const isExploitGame = ['adv-003', 'adv-015', 'adv-016', 'cash-020'].includes(gIdLower);
 
     const pkoBountyBb = isPkoGame ? [5, 7.5, 10, 12.5, 15][index % 5] : null;
@@ -372,11 +382,13 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
-    const useBrainActionChoices = (isPloVariant || hasExplicitVariant)
-      && !isFixedLimit
-      && brainEval?.ok
-      && Array.isArray(brainEval.options)
-      && brainEval.options.length === 4;
+    // The horse brain plays hands; it does not know the solved answer to
+    // one. It used to supply the answer key here whenever a session named
+    // its variant, which is how a 20 BB button raise with AJo was marked
+    // wrong against an all-in (2026-11-29). A graded action decision needs a
+    // solver row or a computed chart. Without one, this bank asks the concept
+    // question, whose answer is a definition and is true.
+    const useBrainActionChoices = false;
     const fallbackAnswer = fact[field];
     const fallbackChoices = rotateOptions(
       [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
@@ -414,7 +426,7 @@ export function generateCuratedPokerConceptBatch({
       evidenceDisclosure: 'Expert-authored poker concept; no solver-exact frequency or EV is claimed.',
       question: useBrainActionChoices
         ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
-        : (isFixedLimit ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
+        : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
       scenario: {
         isConceptQuestion: true,
         isActionDrill: Boolean(useBrainActionChoices),

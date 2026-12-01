@@ -1057,10 +1057,12 @@ export function evaluateTrainingSpotWithHorseBrain({
         ];
       }
     } else if (normStreet === 'preflop') {
+      const isShortMttOrSpins = ['mtt', 'spins', 'sng', 'tournament'].includes(normFormat) && cleanStack <= 30;
+      const openSizeLabel = isShortMttOrSpins ? 'Raise 2 BB' : 'Raise 2.5 BB';
       options = [
         { id: 'f', text: 'Fold' },
         { id: 'c', text: cleanToCall > 0 ? `Call ${cleanToCall} BB` : 'Call / Limp' },
-        { id: 'r_open', text: cleanToCall > 0 ? `3-Bet (${Math.min(cleanStack, Number((cleanToCall * 3).toFixed(1)))} BB)` : 'Raise 2.5 BB' },
+        { id: 'r_open', text: cleanToCall > 0 ? `3-Bet (${Math.min(cleanStack, Number((cleanToCall * 3).toFixed(1)))} BB)` : openSizeLabel },
         { id: 'allin', text: `All-In (${cleanStack} BB)` },
       ];
     } else if (cleanToCall > 0) {
@@ -1079,12 +1081,74 @@ export function evaluateTrainingSpotWithHorseBrain({
       ];
     }
 
-    // Map the brain's raw decision + adjusted handScore to the 4 options' frequencies and EVs
+    // Map the brain's raw decision + adjusted handScore to the 4 options' frequencies and EVs.
+    // IMPORTANT: For Pot-Limit (PLO), option[3] is "Bet/Raise Pot" (potLimitBounds.maxPotBetOrRaise).
+    // For No-Limit Hold'em, option[3] is "All-In (cleanStack)". Never use the pot-limit threshold
+    // (`maxPotBetOrRaise * 0.85`, which is only 1.275 BB on a 1.5 BB preflop pot!) to trigger an
+    // NLH All-In — that previously turned every normal 2 BB / 2.5 BB open-raise into a 20+ BB shove.
     const rawType = String(rawBrainDecision?.type || '').toLowerCase();
     const rawAmount = Number(rawBrainDecision?.amount) || 0;
+    const isGenuineAllIn = rawType === 'allin' || rawType === 'all_in' || rawAmount >= cleanStack * 0.75;
+    const effectiveSpr = cleanPot > 0 ? cleanStack / cleanPot : 10;
 
     let weights = [10, 20, 45, 25];
-    if (cleanToCall > 0) {
+    if (!isPotLimit && !legalBounds.isFixedLimit && normStreet === 'preflop') {
+      const posUpper = String(heroPosition || 'BTN').toUpperCase();
+      const openThreshold = posUpper === 'BTN' || posUpper === 'SB'
+        ? 44
+        : posUpper === 'CO'
+          ? 52
+          : posUpper === 'HJ' || posUpper === 'MP' || posUpper === 'MP+1'
+            ? 58
+            : 66;
+      if (cleanToCall > 0) {
+        if (isGenuineAllIn || (cleanStack <= 16 && handScore >= 76)) {
+          weights = [2, 14, 24, 60];
+        } else if (handScore >= 72 || rawType === 'raise') {
+          weights = [4, 22, 58, 16];
+        } else if (handScore >= 46 || rawType === 'call') {
+          weights = [16, 62, 18, 4];
+        } else {
+          weights = [76, 18, 5, 1];
+        }
+      } else {
+        // Unopened preflop pot: at >= 15 BB (including 20 BB 3-Max / Spins / MTT),
+        // opening hands raise 2 BB / 2.5 BB — never open-shove 20 BB with hands like AJo.
+        if (cleanStack <= 12 && handScore >= openThreshold) {
+          weights = [8, 6, 18, 68];
+        } else if (handScore >= openThreshold) {
+          weights = [4, 10, 78, 8];
+        } else if (handScore >= openThreshold - 8 && (posUpper === 'SB' || posUpper === 'BTN')) {
+          weights = [30, 44, 22, 4];
+        } else {
+          weights = [78, 14, 7, 1];
+        }
+      }
+    } else if (!isPotLimit && !legalBounds.isFixedLimit) {
+      // No-Limit postflop: All-In only when raw brain jams, SPR <= 1.2 with a strong hand,
+      // or bet size genuinely commits >= 75% of stack.
+      if (cleanToCall > 0) {
+        if (isGenuineAllIn || (effectiveSpr <= 1.2 && handScore >= 76)) {
+          weights = [2, 16, 22, 60];
+        } else if (handScore >= 70 || rawType === 'raise') {
+          weights = [4, 24, 56, 16];
+        } else if (handScore >= 44 || rawType === 'call') {
+          weights = [14, 60, 20, 6];
+        } else {
+          weights = [72, 20, 6, 2];
+        }
+      } else {
+        if (isGenuineAllIn || (effectiveSpr <= 1.2 && handScore >= 78)) {
+          weights = [8, 14, 24, 54];
+        } else if (handScore >= 68 || (rawType === 'bet' && rawAmount >= cleanPot * 0.55)) {
+          weights = [12, 24, 54, 10];
+        } else if (handScore >= 48 || rawType === 'bet') {
+          weights = [22, 54, 20, 4];
+        } else {
+          weights = [68, 22, 8, 2];
+        }
+      }
+    } else if (cleanToCall > 0) {
       if (handScore >= 80 || (rawType === 'raise' && rawAmount >= potLimitBounds.maxPotBetOrRaise * 0.85)) {
         weights = [2, 16, 24, 58];
       } else if (handScore >= 64 || rawType === 'raise') {

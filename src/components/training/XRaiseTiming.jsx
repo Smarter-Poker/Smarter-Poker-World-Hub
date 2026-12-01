@@ -51,7 +51,7 @@ export default function XRaiseTiming() {
       <motion.div key={streetIdx} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
         style={{ display: 'grid', gap: 8 }}>
         {street.scenarios.map((s, i) => {
-          const actionColor = s.action.includes('RAISE') ? '#22c55e' : s.action.includes('CALL') ? '#f59e0b' : s.action.includes('FOLD') ? '#ef4444' : '#3b82f6';
+          const actionColor = s.action.includes('RAISE') ? '#22c55e' : s.action.includes('CALL') ? '#38bdf8' : s.action.includes('FOLD') ? '#ef4444' : '#3b82f6';
           return (
             <div key={i} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: 10, padding: 12, borderLeft: `3px solid ${actionColor}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
@@ -59,7 +59,7 @@ export default function XRaiseTiming() {
                 <div style={{ display: 'flex', gap: 6 }}>
                   <span style={{ fontSize: 12, fontWeight: 800, color: actionColor, background: `${actionColor}15`, padding: '2px 8px', borderRadius: 4 }}>{s.action}</span>
                   {s.sizing !== 'N/A' && (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff', background: 'rgba(245,158,11,0.1)', padding: '2px 8px', borderRadius: 4 }}>{s.sizing}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff', background: 'rgba(56, 189, 248,0.1)', padding: '2px 8px', borderRadius: 4 }}>{s.sizing}</span>
                   )}
                 </div>
               </div>

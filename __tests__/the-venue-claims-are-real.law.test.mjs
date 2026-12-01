@@ -152,7 +152,9 @@ test('no file claims every listed room is verified', () => {
   for (const rel of SCANNED) {
     const lines = fs.readFileSync(path.join(ROOT, rel), 'utf8').split('\n');
     lines.forEach((line, i) => {
-      if (line.includes('VERIFIED_VENUE_COUNT')) return;
+      // A line that states the verified count itself (the snapshot constant, or
+      // the `verified` field of a venueStats read) may say "Verified".
+      if (line.includes('VERIFIED_VENUE_COUNT') || /\bverifiedCount\b/.test(line)) return;
       for (const re of BLANKET_VERIFIED) {
         for (const m of line.matchAll(re)) violations.push(`${rel}:${i + 1}: "${m[0]}"`);
       }

@@ -132,6 +132,15 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(runtime.run(self.root), 1)
         self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
 
+    def test_runner_fault_reaches_the_log_when_sys_stderr_is_replaced(self):
+        # pytest (and any wrapper) replaces sys.stderr with a Python object;
+        # the fault code must still land in runtime.log via descriptor 2.
+        self.install()
+        (self.root / 'current').unlink()
+        with patch.object(sys, 'stderr', io.StringIO()):
+            self.assertEqual(runtime.run(self.root), 1)
+        self.assertIn('release_missing', (self.root / 'runtime.log').read_text())
+
     def test_runtime_log_stays_bounded_while_native_child_is_alive(self):
         command = [
             sys.executable, '-c',
@@ -276,6 +285,32 @@ class RuntimeProof(unittest.TestCase):
             self.assertEqual(runtime.run(series_root), 1)
         self.assertEqual(self.requests[0]['p_source'], 'local.series-runtime')
         self.assertEqual(self.requests[0]['p_payload']['failure_code'], 'daemon_exited_7')
+
+    def test_install_refreshes_a_frozen_catalog_input_from_the_release(self):
+        # 2026-11-29: the PokerAtlas runtime still read a 2026-09-13
+        # all-venues.json because a state copy, once present, always won.
+        (self.repo / 'data').mkdir()
+        (self.repo / 'data' / 'all-venues.json').write_text('{"catalog":"release"}')
+        (self.repo / 'data' / 'pokeratlas-slug-map.json').write_text('{"slugs":"release"}')
+        self.git('add', 'data')
+        self.git('commit', '-qm', 'catalog at release')
+        sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', sha)
+        (self.state / 'all-venues.json').write_text('{"catalog":"frozen-september"}')
+        (self.inputs / 'all-venues.json').write_text('{"catalog":"worktree"}')
+        with patch.object(runtime, 'verify_python'):
+            runtime.install(self.repo, sha, self.root, self.state, self.inputs,
+                            Path(sys.executable), 'pokeratlas')
+        self.assertEqual(json.loads((self.state / 'all-venues.json').read_text()), {"catalog": "release"})
+        self.assertEqual(json.loads((self.state / 'pokeratlas-slug-map.json').read_text()), {"slugs": "release"})
+
+    def test_install_without_a_release_copy_uses_inputs_before_state(self):
+        (self.state / 'all-venues.json').write_text('{"catalog":"frozen-september"}')
+        (self.inputs / 'all-venues.json').write_text('{"catalog":"worktree"}')
+        with patch.object(runtime, 'verify_python'):
+            runtime.install(self.repo, self.sha, self.root, self.state, self.inputs,
+                            Path(sys.executable), 'pokeratlas')
+        self.assertEqual(json.loads((self.state / 'all-venues.json').read_text()), {"catalog": "worktree"})
 
     def test_tournament_daemon_exit_is_failure_not_one_shot_success(self):
         files, _ = runtime.COMPONENTS['tournaments']

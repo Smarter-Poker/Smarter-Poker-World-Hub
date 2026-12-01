@@ -14,6 +14,7 @@ import * as wireCatalog from '../../../src/lib/newsletter/weeklyWireCatalog.mjs'
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
+import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
@@ -491,6 +492,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
+                    <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>
         </PageTransition>

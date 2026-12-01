@@ -134,7 +134,7 @@ const RangeCell = memo(({ hand, weight, solverWeight, isSelected, isDragging, on
                     position: 'absolute', top: 0, right: 0,
                     width: 4, height: 4, borderRadius: '50%',
                     background: Math.abs(diff) < 0.1 ? '#22c55e'
-                        : diff > 0 ? '#f59e0b'
+                        : diff > 0 ? '#38bdf8'
                         : '#ef4444',
                 }} />
             )}
@@ -286,7 +286,7 @@ export default function RangeBuilder({ solverRange: propSolverRange, onRangeChan
             onMouseLeave={handleMouseUp}
             style={{
                 background: 'rgba(15,23,42,0.4)',
-                borderRadius: 12,
+                borderRadius: 0,
                 border: '1px solid rgba(100,116,139,0.15)',
                 overflow: 'hidden',
             }}

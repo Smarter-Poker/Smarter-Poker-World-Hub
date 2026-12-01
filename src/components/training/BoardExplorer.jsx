@@ -131,7 +131,7 @@ const TextureRow = memo(({ texture, board, heroCards, position, isSelected, onCl
         );
     }
 
-    const betColor = analysis.betFreq >= 0.7 ? '#22c55e' : analysis.betFreq >= 0.4 ? '#f59e0b' : '#ef4444';
+    const betColor = analysis.betFreq >= 0.7 ? '#22c55e' : analysis.betFreq >= 0.4 ? '#38bdf8' : '#ef4444';
 
     return (
         <motion.div
@@ -248,7 +248,7 @@ export default function BoardExplorer() {
     return (
         <div style={{
             background: 'rgba(15,23,42,0.4)',
-            borderRadius: 12,
+            borderRadius: 0,
             border: '1px solid rgba(100,116,139,0.15)',
             overflow: 'hidden',
         }}>

@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import './reels-seo.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
+import './training-counts-agree-with-their-number.test.mjs';
+import './training-components-smarterdesign-palette.law.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
@@ -33,6 +35,7 @@ import './union-leave-read-errors.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
 import './every-hub-summary-call-names-its-page.law.test.mjs';
+import './every-hub-summary-claim-is-true.law.test.mjs';
 import './schema-faq-and-rich-results.test.mjs';
 import './series-edge-cache-and-410.test.mjs';
 import './watch-page-links-only-to-real-channels.test.mjs';
@@ -57,6 +60,7 @@ import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
+import './the-required-browser-gates-always-report.law.test.mjs';
 import './aeo-video-library-schema.test.mjs';
 import './llms-corpus-parity.law.test.mjs';
 import './phase31-security-txt.test.mjs';
@@ -169,11 +173,14 @@ import './pg17-parallel-and-build-parity.law.test.mjs';
 // them by name with the reason. Both run their own harness and call
 // process.exit() on import, which would truncate this whole run.
 import './api-routes-exist.test.mjs';
+import './bankroll-header-actions-on-the-title-row.test.mjs';
 import './bankroll-export-download.test.mjs';
 import './bankroll-analytics-view.test.mjs';
 import './bankroll-trend-axis.test.mjs';
 import './toke-tracker-pages.test.mjs';
 import './bankroll-live-suite.test.mjs';
+// 2026-11-29: the signed-in production check of the push/fold training games.
+import './training-pushfold-live-suite.test.mjs';
 import './bankroll-write-live-suite.test.mjs';
 import './bankroll-phone-speed.test.mjs';
 import './bankroll-shell-wiring.test.mjs';
@@ -325,6 +332,8 @@ import './preflop-mobile-upgrades.test.mjs';
 // the retired swipe navigation, the sheets, the 12px floor and the tutorial.
 import './pnm-mobile-upgrades.test.mjs';
 import './poker-near-me-sitemap-parity.test.mjs';
+// 2026-11-29: the Series tab hid every series already under way.
+import './poker-near-me-series-upcoming-includes-running.test.mjs';
 import './poker-tours-hydration.test.mjs';
 import './pre-push-typescript-baseline-safety.test.mjs';
 // 21 of 26 advertised rewards had never paid a diamond. This pins the triggers
@@ -404,6 +413,10 @@ import './training-history-outage-honesty.test.mjs';
 import './training-hub-outage-honesty.test.mjs';
 import './training-hub-media-audit.test.mjs';
 import './training-immersive-gameplay.test.mjs';
+import './training-ev-ante-stacks-utg-balance.law.test.mjs';
+import './training-shelf-arrows-keep-their-tap-target.law.test.mjs';
+import './training-has-no-sizing-bar.law.test.mjs';
+import './squad-create-survives-real-friend-rows.law.test.mjs';
 import './training-phase-3-closeout.test.mjs';
 import './training-phase6-release-harness.test.mjs';
 import './training-production-smoke-auth.test.mjs';
@@ -900,6 +913,7 @@ import './owner-only-hub-cards.test.mjs';
 import './venue-directory-data-root-postgres.test.mjs';
 // 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
 import './venue-slug-and-duplicate-fixes.postgres.test.mjs';
+import './pokeratlas-slugs-match-the-rooms-own-page.postgres.test.mjs';
 // Dan 2026-10-15: Share & Invite short links credit the sender.
 import './club-invite-short-links.test.mjs';
 import './club-invite-figures.test.mjs';
@@ -933,6 +947,8 @@ import './gsc-series5-phase5.test.mjs';
 import './gsc-series5-phase6.test.mjs';
 import './gsc-series5-phase7.test.mjs';
 import './gsc-series5-phase8.test.mjs';
+// 2026-11-30: series, tours and venue pages tell the truth about time.
+import './pnm-series-tours-venue-pages-20261130.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
@@ -1006,6 +1022,7 @@ import './seo-aeo-geo-forensic-hardening-20261126.law.test.mjs';
 import './seo-aeo-geo-phase6-20261126.law.test.mjs';
 import './seo-aeo-geo-phase7-20261126.law.test.mjs';
 import './gsc-breadcrumbs-datasets-fix-20261127.law.test.mjs';
+import './gsc-events-structured-data-zero-warnings-20261129.law.test.mjs';
 import './smarterdesign-organic-cro-20261127.law.test.mjs';
 import './all-105-clicked-pages-hardening-20261127.law.test.mjs';
 import './smarterdesign-seo-kit-foundation.law.test.mjs';
@@ -1018,6 +1035,8 @@ import './the-venue-claims-are-real.law.test.mjs';
 import './the-room-counts-maintain-themselves.law.test.mjs';
 // The AI corpus (.md routes, llms-*.txt, markdownIngestion) states the live room count (2026-11-28).
 import './the-ai-corpus-room-count-is-live.law.test.mjs';
+// The pages and the route-served AI surfaces state the live room count (2026-11-28).
+import './the-pages-state-the-live-room-count.law.test.mjs';
 import './the-research-figures-are-real.law.test.mjs';
 import './phase3-conversion-funnel-fortress-20261127.law.test.mjs';
 import './phase4-seo-ctr-and-activation-fortress-20261127.law.test.mjs';
@@ -1037,10 +1056,21 @@ import './smarterdesign-standard.test.mjs';
 import './diamond-store-smarterdesign.test.mjs';
 import './trivia-hardening-audit.test.mjs';
 import './trivia-phase4-polish.test.mjs';
+import './trivia-phase5-launch-polish.test.mjs';
+import './trivia-question-bank-cleanup-migration.test.mjs';
+import './trivia-phase6-poker-truth-and-ux.test.mjs';
+import './trivia-phase7-master-enhancements.test.mjs';
+import './trivia-nightly-autoplay.test.mjs';
+import './trivia-nightly-entry-push-mint.test.mjs';
+import './trivia-verified-math-questions.test.mjs';
+import './trivia-no-repeat-policy.test.mjs';
+import './trivia-integrity-guards-2026-11-30.test.mjs';
 import './a-dropped-connection-is-not-a-stale-build.law.test.mjs';
 import './render-marketplace-fixtures.test.mjs';
+import './store-header-art-manifest.test.mjs';
 import './the-live-stream-sdk-stays-off-pages-that-never-stream.law.test.mjs';
 import './the-open-command-menu-paints-above-the-header.law.test.mjs';
+import './the-global-header-is-rendered-once.law.test.mjs';
 import './the-citation-box-loads-its-solver-on-demand.law.test.mjs';
 import './a-toast-shows-even-when-its-animation-cannot-load.law.test.mjs';
 import './otc-tier1-overlay-attribution-onetap-20261127.law.test.mjs';
@@ -1070,18 +1100,50 @@ import './otc-tier8-embeddable-widgets-and-tonight-hub-20261128.law.test.mjs';
 import './otc-tier8-hand-paste-teaser-and-link-mesh-20261128.law.test.mjs';
 import './otc-tier9-auth-og-sitemap-and-parity-20261128.law.test.mjs';
 import './otc-forensic-tiers-1-to-9-hardening-20261128.law.test.mjs';
+import './otc-tier10-freeroll-and-pnm-geo-conversion-20261128.law.test.mjs';
+import './otc-tier10-learn-clusters-bridge-and-mesh-20261128.law.test.mjs';
+import './otc-tier10-viral-og-scorecards-and-referral-share-20261128.law.test.mjs';
 import './site-wide-payload-budget.test.mjs';
 import './jarvis-photo-reader-removed.test.mjs';
 import './an-internal-link-reaches-a-page.law.test.mjs';
 import './preflop-vip-upsell-loads-on-demand.law.test.mjs';
 import './every-internal-link-reaches-a-page-before-merge.law.test.mjs';
 import './preflop-guest-save-prompt.law.test.mjs';
+import './gto-chart-study-is-awarded.law.test.mjs';
 import './bankroll-w4-cleanup.test.mjs';
 import './world-roots-fetch-only-their-own-page.law.test.mjs';
+import './client-bundles-never-import-node-crypto.law.test.mjs';
+import './the-equity-calculator-loads-its-engine-on-demand.law.test.mjs';
 import './the-build-compiles-in-a-worker.law.test.mjs';
+import './a-module-name-is-unique-without-its-case.law.test.mjs';
+import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
+import './repo-traps-stay-fixed.law.test.mjs';
+import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
+import './bankroll-accessibility.law.test.mjs';
+import './bankroll-fx-rates.test.mjs';
+import './no-crisp-edges-image-degradation.law.test.mjs';
+import './no-tilde-in-ui-copy.law.test.mjs';
+import './odds-calculator-sorting-and-spade.test.mjs';
+import './equity-calculator-header-fixes.test.mjs';
+
+import './mobile-header-never-faded.law.test.mjs';
+import './usePersistedState.hydration.test.mjs';
+import './training-game-answer-source.test.mjs';
+// 2026-11-29: a solved row's spot type is read from its recorded solver node,
+// so the two verified catalog spots are reachable, bounded to three hands a
+// batch. The engine and route half (training-solved-spots-are-reachable) runs
+// in npm run test:training:phase6-authority.
+import './training-solver-spot-types.test.mjs';
+// 2026-11-29: the trivia generation validators accept 2 to 6 options, the
+// range the database and serving accept (184 live push/fold questions have 2).
+import './trivia-validators-accept-two-to-six-options.test.mjs';
+import './trivia-two-option-questions.test.mjs';
+import './training-chart-games-end-to-end.test.mjs';
+import './training-chip-chair-short-stack-charts.test.mjs';
+import './verification-console-layout.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

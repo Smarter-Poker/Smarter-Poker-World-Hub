@@ -76,6 +76,7 @@ import {
   filterAndSortTrainingGames,
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
+import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
 import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
@@ -86,6 +87,10 @@ const TrainingFiltersSheet = dynamic(
 );
 const TrainingGamePreviewSheet = dynamic(
   () => import('../../src/components/training/lobby/TrainingGamePreviewSheet'),
+  { ssr: false }
+);
+const TrainingGameWizardModal = dynamic(
+  () => import('../../src/components/training/lobby/TrainingGameWizardModal'),
   { ssr: false }
 );
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
@@ -171,6 +176,7 @@ export default function TrainingPage() {
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
   const [viewMode, setViewMode] = useState('grid');
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
   const controlsRef = useRef(null);
@@ -255,6 +261,7 @@ export default function TrainingPage() {
       recommendedGameId: jarvisPick?.id || null,
       leakGameId: biggestLeak?.recommendedGame?.id || null,
       getProgress: (gameId) => progressById[gameId] ?? 0,
+      getAnswerSource: (gameId) => getGameAnswerSource(gameId).id,
     })
   ), [filters, metaMap, favoriteIds, jarvisPick?.id, biggestLeak?.recommendedGame?.id, progressById]);
 
@@ -593,7 +600,7 @@ export default function TrainingPage() {
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || Boolean(previewItem)}>
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || Boolean(previewItem)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             <TrainingLobbyHeader
@@ -629,6 +636,7 @@ export default function TrainingPage() {
                 onSortChange={(sortKey, sortDir) => updateFilters({ sortKey, sortDir })}
                 onToggleFavorites={() => updateFilters({ favoritesOnly: !filters.favoritesOnly })}
                 onOpenFilters={() => setFiltersSheetOpen(true)}
+                onOpenGameWizard={() => setWizardOpen(true)}
                 onJumpToControls={jumpToControls}
                 controlsRef={controlsRef}
                 favoriteCount={favoriteCount}
@@ -677,6 +685,17 @@ export default function TrainingPage() {
               onUpdateFilters={updateFilters}
               onResetFilters={resetBrowseFilters}
               matchingCount={filtered.length}
+            />
+
+            <TrainingGameWizardModal
+              isOpen={wizardOpen}
+              onClose={() => setWizardOpen(false)}
+              library={TRAINING_LIBRARY}
+              metaMap={metaMap}
+              getProgress={(gameId) => progressById[gameId] ?? 0}
+              favoriteIds={favoriteIds}
+              onPlayGame={handleRowStart}
+              onConfigureGame={setPreviewItem}
             />
 
             <TrainingGamePreviewSheet

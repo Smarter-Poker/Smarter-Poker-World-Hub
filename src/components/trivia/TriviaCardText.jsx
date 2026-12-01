@@ -1,25 +1,28 @@
 import { Fragment, useMemo } from 'react';
 import {
-    cardImagePath,
+    expandPokerPositionsForDisplay,
     parseStructuredTriviaQuestion,
     tokenizePokerCardText,
 } from '../../lib/trivia/pokerCardText.mjs';
+import PokerCardSvg from './PokerCardSvg';
+import TriviaSpotContextBar from './TriviaSpotContextBar';
 
 function renderCardGraphic(token, key, size = 'hero', extraClass = '') {
-    const dims = size === 'board'
+    const dims = size === 'board' || size === 'hole'
         ? { width: 54, height: 76 }
         : size === 'mini'
             ? { width: 22, height: 31 }
-            : { width: 30, height: 42 };
+            : { width: 26, height: 36 };
     return (
-        <img
+        <PokerCardSvg
             key={key}
-            className={`trivia-card-img trivia-card-img--${size}${extraClass ? ` ${extraClass}` : ''}`}
-            src={cardImagePath(token.rankCode || token.rank, token.suit)}
-            alt={`${token.rank} Of ${token.label || token.suit}`}
+            rank={token.rankCode || token.rank}
+            suit={token.suit}
+            size={size}
+            className={extraClass}
+            title={`${token.rank} Of ${token.label || token.suit}`}
             width={dims.width}
             height={dims.height}
-            decoding="async"
         />
     );
 }
@@ -39,8 +42,9 @@ function renderCardPill(token, key) {
 
 /**
  * Renders an inline token stream. Consecutive card tokens are grouped inside a
- * tight `.trivia-card-group` span so two-card starting hands (e.g. Q♠ 5♠) sit
- * neatly together with no awkward mid-hand line breaks.
+ * `.trivia-card-group` span so two-card starting hands (e.g. Q♠ 5♠) sit
+ * neatly together with no awkward mid-hand line breaks. When `cardStyle="hole"`,
+ * cards render at full board size paired in Club Arena hole-card style.
  */
 function renderInlineTokens(tokens, { formatText, cardStyle = 'pill', cardSize = 'hero', keyPrefix = 't' }) {
     const out = [];
@@ -74,11 +78,18 @@ function renderInlineTokens(tokens, { formatText, cardStyle = 'pill', cardSize =
             }
         }
 
+        const isHole = cardStyle === 'hole';
+        const isSvgGraphic = cardStyle === 'image' || cardStyle === 'mini' || isHole;
+        const resolvedSize = isHole ? 'hole' : cardStyle === 'mini' ? 'mini' : cardSize;
+        const groupClass = isHole
+            ? 'trivia-card-group trivia-card-group--hole'
+            : 'trivia-card-group';
+
         out.push(
-            <span key={`${keyPrefix}-g-${i}`} className="trivia-card-group">
+            <span key={`${keyPrefix}-g-${i}`} className={groupClass}>
                 {run.map((card, cIdx) => (
-                    cardStyle === 'image' || cardStyle === 'mini'
-                        ? renderCardGraphic(card, `${keyPrefix}-c-${i}-${cIdx}`, cardStyle === 'mini' ? 'mini' : cardSize)
+                    isSvgGraphic
+                        ? renderCardGraphic(card, `${keyPrefix}-c-${i}-${cIdx}`, resolvedSize)
                         : renderCardPill(card, `${keyPrefix}-c-${i}-${cIdx}`)
                 ))}
             </span>,
@@ -89,14 +100,14 @@ function renderInlineTokens(tokens, { formatText, cardStyle = 'pill', cardSize =
 }
 
 /**
- * Renders poker trivia copy with #SMARTERDESIGN playing cards.
+ * Renders poker trivia copy with crisp vector #SMARTERDESIGN playing cards.
  *
- * - Default (options, explanations, body copy): compact inline 4-color card pills
- *   (or real card images when `cardStyle="image"`).
+ * - `cardStyle="mini"`: crisp inline vector playing cards for answers & explanations.
+ * - `cardStyle="hole"`: full board-size paired Club Arena hole cards for hand-only answer options.
  * - `structured={true}` (question headings across all Trivia modes): automatically
  *   formats poker scenarios into a clean 3-line layout:
- *     1. Situation & hero hand (real playing cards, e.g. Q5s -> Q♠ 5♠)
- *     2. "The Board Is" + large double-size playing cards
+ *     1. Situation & hero hand (crisp vector cards, generous vertical clearance)
+ *     2. "The Board Is" + large crisp vector board cards with street gaps
  *     3. Bold closing question prompt ("What Is The GTO Play?")
  */
 export default function TriviaCardText({
@@ -117,17 +128,22 @@ export default function TriviaCardText({
         return tokenizePokerCardText(raw, { expandHands: true });
     }, [parsed, raw, structured]);
 
-    const setupTokens = useMemo(() => {
-        if (!structured || !parsed?.structured || !parsed.setupLine) return [];
-        return tokenizePokerCardText(parsed.setupLine, {
-            expandHands: true,
-            usedCards: parsed.usedCards,
-        });
+    const setupLineTokens = useMemo(() => {
+        if (!structured || !parsed?.structured) return [];
+        const lines = Array.isArray(parsed.setupLines) && parsed.setupLines.length > 0
+            ? parsed.setupLines
+            : (parsed.setupLine ? [parsed.setupLine] : []);
+        return lines.map((line) =>
+            tokenizePokerCardText(expandPokerPositionsForDisplay(line), {
+                expandHands: true,
+                usedCards: parsed.usedCards,
+            }),
+        );
     }, [parsed, structured]);
 
     const promptTokens = useMemo(() => {
         if (!structured || !parsed?.structured || !parsed.promptLine) return [];
-        return tokenizePokerCardText(parsed.promptLine, {
+        return tokenizePokerCardText(expandPokerPositionsForDisplay(parsed.promptLine), {
             expandHands: true,
             usedCards: parsed.usedCards,
         });
@@ -140,14 +156,19 @@ export default function TriviaCardText({
         const boardAlt = parsed.boardCards.map((c) => `${c.rank} Of ${c.label || c.suit}`).join(', ');
         return (
             <span className="trivia-q-structured" data-structured-question="true">
-                {parsed.setupLine ? (
+                <TriviaSpotContextBar text={raw} />
+                {setupLineTokens.length > 0 ? (
                     <span className="trivia-q-line trivia-q-line--setup">
-                        {renderInlineTokens(setupTokens, {
-                            formatText,
-                            cardStyle: 'image',
-                            cardSize: 'hero',
-                            keyPrefix: 'setup',
-                        })}
+                        {setupLineTokens.map((lineTokens, lineIdx) => (
+                            <span key={`street-${lineIdx}`} className="trivia-q-street-line">
+                                {renderInlineTokens(lineTokens, {
+                                    formatText,
+                                    cardStyle: 'image',
+                                    cardSize: 'hero',
+                                    keyPrefix: `setup-${lineIdx}`,
+                                })}
+                            </span>
+                        ))}
                     </span>
                 ) : null}
 

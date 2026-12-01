@@ -19,6 +19,23 @@ export const LEADERBOARD_MIN_QUESTIONS = Object.freeze({
   alltime: 100,
 });
 
+export const LEADERBOARD_SORT_MODES = Object.freeze(['accuracy', 'correct']);
+
+export const THIN_BOARD_THRESHOLD = 5;
+
+export const DELETED_ACCOUNT_USERNAME_RE = /^deleted-/i;
+
+export function normalizeLeaderboardSort(rawSort) {
+  return rawSort === 'correct' ? 'correct' : 'accuracy';
+}
+
+export function isDeletedLeaderboardProfile(profile) {
+  if (!profile || typeof profile !== 'object') return false;
+  if (String(profile.status || '').trim().toLowerCase() === 'deleted') return true;
+  const username = String(profile.username || '').trim();
+  return DELETED_ACCOUNT_USERNAME_RE.test(username);
+}
+
 export function minQuestionsForPeriod(period) {
   return LEADERBOARD_MIN_QUESTIONS[period] ?? LEADERBOARD_MIN_QUESTIONS.alltime;
 }
@@ -31,4 +48,10 @@ export function qualificationFor(questionsAnswered, period) {
     qualified: answered >= minQuestions,
     questionsToQualify: Math.max(0, minQuestions - answered),
   };
+}
+
+export function qualificationProgressPercent(questionsAnswered, minQuestions) {
+  const min = Math.max(1, Number(minQuestions) || 1);
+  const answered = Math.max(0, Number(questionsAnswered) || 0);
+  return Math.min(100, Math.round((answered / min) * 100));
 }

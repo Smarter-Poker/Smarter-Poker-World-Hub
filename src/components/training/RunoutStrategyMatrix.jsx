@@ -38,7 +38,7 @@ const ACTION_COLORS = {
     bet_medium: '#06b6d4',
     bet_large: '#3b82f6',
     bet_pot: '#ef4444',
-    bet_overbet: '#f97316',
+    bet_overbet: '#38bdf8',
     check: '#64748b',
     fold: '#374151',
 };
@@ -317,7 +317,7 @@ function RunoutDetail({ card, strategy, suitInfo, onClose }) {
             style={{
                 background: 'linear-gradient(135deg, #1a1a2e, #16213e)',
                 border: '1px solid rgba(0,212,255,0.3)',
-                borderRadius: 12, padding: 16, minWidth: 220,
+                borderRadius: 0, padding: 16, minWidth: 220,
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
             }}
         >
@@ -331,8 +331,8 @@ function RunoutDetail({ card, strategy, suitInfo, onClose }) {
                     </span>
                     <span style={{
                         fontSize: 12, color: '#86daff', fontWeight: 700,
-                        background: 'rgba(251,191,36,0.1)',
-                        padding: '2px 8px', borderRadius: 12,
+                        background: 'rgba(134, 218, 255,0.1)',
+                        padding: '2px 8px', borderRadius: 0,
                         textTransform: 'uppercase',
                     }}>
                         {strategy.runoutType?.replace(/_/g, ' ')}
