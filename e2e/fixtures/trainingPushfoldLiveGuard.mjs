@@ -164,8 +164,11 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}) {
  * the label decides, and data-action is only the fallback.
  */
 export function pushfoldAnswerKind(dataAction, label) {
-  // The button text starts with its keyboard-shortcut digit ("1Fold").
-  const text = String(label || '').replace(/^\s*\d\s*/, '').trim().toLowerCase();
+  // The button text carries its keyboard-shortcut digit. The arena renders
+  // it AFTER the label ("Yes1", "No2", "All-In1", "Fold2", read from the
+  // live receipts of 2026-12-01); older markup put it first ("1Fold"). Strip
+  // either, or "yes1" never matches /^yes\b/ and the label is not read.
+  const text = String(label || '').trim().replace(/^\d\s*/, '').replace(/\s*\d$/, '').trim().toLowerCase();
   if (/^no\b/.test(text) || /\bfold\b/.test(text)) return 'fold';
   if (/^yes\b/.test(text) || /\bcall\b/.test(text)) return 'call';
   if (/all[- ]?in|\bpush\b|\bjam\b|\bshove\b/.test(text)) return 'allin';

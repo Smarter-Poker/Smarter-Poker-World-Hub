@@ -29,6 +29,7 @@ import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hu
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { US_STATES_BY_CODE } from '../../src/lib/home-games/locationUtils';
 
 const SCHEDULE_OVERDUE_MS = 36 * 60 * 60 * 1000;
 
@@ -49,12 +50,39 @@ const DAILY_TOURNAMENTS_FAQS = [
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const POPULAR_STATES = [
-    { name: 'Texas', abbr: 'TX' },
-    { name: 'California', abbr: 'CA' },
-    { name: 'Florida', abbr: 'FL' },
-    { name: 'Nevada', abbr: 'NV' },
-];
+/**
+ * The viewer's own date for the next `dayName` (today included). The page
+ * sends it as exact_date so the API never has to guess the viewer's day: it
+ * used New York's clock, so a West Coast player's "today" after 9 PM was
+ * tomorrow's schedule.
+ */
+export function viewerDateForWeekday(dayName, now) {
+    const index = DAYS.indexOf(dayName);
+    if (index < 0 || !now || !Number.isFinite(now.getTime?.())) return null;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    d.setDate(d.getDate() + ((index - d.getDay() + 7) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * State filter options from the schedules actually served. This was four
+ * hard-coded states while tournaments run in about 35. Codes seen in earlier
+ * responses stay listed, so choosing a state never hides the others.
+ */
+export function mergeStateOptions(previous, byState, selected) {
+    const codes = new Set((previous || []).map(option => option.abbr));
+    for (const code of Object.keys(byState || {})) {
+        const clean = String(code || '').trim().toUpperCase();
+        if (US_STATES_BY_CODE[clean]) codes.add(clean);
+    }
+    if (selected?.abbr && US_STATES_BY_CODE[selected.abbr]) codes.add(selected.abbr);
+    const next = [...codes]
+        .map(abbr => ({ abbr, name: US_STATES_BY_CODE[abbr] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const unchanged = previous && previous.length === next.length
+        && previous.every((option, i) => option.abbr === next[i].abbr);
+    return unchanged ? previous : next;
+}
 
 const VENUE_TYPES = [
     { label: 'All Venues', value: '' },
@@ -209,9 +237,14 @@ export default function DailyTournaments() {
         if (selectedDate) {
             p.set('day', DAYS[new Date(selectedDate + 'T12:00:00').getDay()]);
             p.set('exact_date', selectedDate);
+        } else {
+            // A weekday tab is the viewer's next such date, read on the
+            // viewer's own clock, never the server's.
+            const tabDate = viewerDateForWeekday(selectedDay, viewerNow);
+            if (tabDate) p.set('exact_date', tabDate);
         }
         return p;
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, debouncedSearch, selectedDate]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, debouncedSearch, selectedDate, viewerNow]);
 
     const { data: swrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
         selectedDay ? `/api/poker/daily-tournaments?${swrParams}` : null,
@@ -261,6 +294,16 @@ export default function DailyTournaments() {
     });
     const tournaments = swrData?.tournaments || [];
     const stats = swrData?.stats || {};
+    const [stateOptions, setStateOptions] = useState([]);
+    useEffect(() => {
+        if (!swrData?.byState) return;
+        setStateOptions(previous => mergeStateOptions(previous, swrData.byState, selectedState));
+    }, [swrData, selectedState]);
+    // Server HTML and the first paint have no schedule yet: say it is loading
+    // instead of publishing "0 Tournaments" to crawlers and first paint.
+    const scheduleCountLabel = swrData
+        ? `${stats.total || 0} Tournaments At ${swrData.totalVenues ?? stats.venueCount ?? 0} Venues`
+        : error ? 'Schedules Unavailable' : 'Loading Tournament Schedules';
     const scheduleMeta = swrData?.meta || null;
     const scheduleFreshness = sourceVerificationTime(swrData?.lastUpdated);
     // The collectors refresh once a day. A schedule older than a day and a
@@ -433,7 +476,7 @@ export default function DailyTournaments() {
         <>
             <SEOHead
                 title="Daily Poker Tournaments - Compete Every Day"
-                description="Join daily poker tournaments on Smarter.Poker. Compete against players worldwide with daily challenges and prize pools."
+                description="Live poker tournaments running today at US casino poker rooms and card rooms. Compare start times, buy-ins and guarantees, and browse each day's schedule by state."
                 canonical="/hub/daily-tournaments"
             >
 
@@ -485,7 +528,7 @@ export default function DailyTournaments() {
                 </div>
                 <div className="dt-header">
                     <div className="dt-header-left">
-                        <span className="subtitle">{stats.total || 0} Tournaments At {stats.venueCount || new Set((swrData?.tournaments || []).map(t => t.venue_name)).size || '...'} Venues</span>
+                        <span className="subtitle">{scheduleCountLabel}</span>
                         <div className={`dt-source-state dt-source-state--${scheduleState}`} role="status" aria-live="polite" data-source-state={scheduleState}>
                             <span className="dt-source-state__signal" aria-hidden="true" />
                             <span>{scheduleStatusLabel}</span>
@@ -626,11 +669,11 @@ export default function DailyTournaments() {
                     <div className="filters-dropdown-group">
                         <label htmlFor="dt-state-filter" className="dt-sr-only">State</label>
                         <select id="dt-state-filter" className="pnm-filter-select" value={selectedState ? selectedState.abbr : ''} onChange={(e) => {
-                            const st = POPULAR_STATES.find(s => s.abbr === e.target.value);
+                            const st = stateOptions.find(s => s.abbr === e.target.value);
                             setSelectedState(st || null);
                         }}>
                             <option value="">All States</option>
-                            {POPULAR_STATES.map(state => (
+                            {stateOptions.map(state => (
                                 <option key={state.abbr} value={state.abbr}>{state.name}</option>
                             ))}
                         </select>

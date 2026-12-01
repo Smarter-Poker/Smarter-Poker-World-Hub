@@ -47,9 +47,11 @@ test('indexation separates public discovery from private workspaces', async () =
   assert.match(robots, /Sitemap: https:\/\/smarter\.poker\/sitemap\.xml/);
 });
 
-test('legacy and unknown discovery bookmarks converge on canonical routes', async () => {
+test('legacy discovery bookmarks converge on canonical routes and unknown ones are a 404', async () => {
   const page = await source('pages/hub/poker-near-me/[pnmTab].js');
-  assert.match(page, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\) \|\| 'venues'/);
+  // A slug that names no tab is a real 404 (2026-11-30): the permanent
+  // redirect to /venues was a soft 404 for every mistyped or retired link.
+  assert.match(page, /const canonicalSlug = normalizeRouteSlug\(requestedSlug\);\s*if \(!canonicalSlug\) return \{ notFound: true \};/);
   assert.match(page, /if \(requestedSlug !== canonicalSlug\)/);
   assert.match(page, /permanent: true/);
   assert.match(page, /if \(key === 'pnmTab'\) return/);

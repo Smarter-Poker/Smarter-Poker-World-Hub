@@ -10,11 +10,11 @@ import { redactPublicVenue, isUnverifiedSelfRegistration } from '../src/lib/poke
 const read = (p) => readFileSync(p, 'utf8');
 
 test('operator fields are always removed; verified venues keep their business address and phone', () => {
-  const verified = { id: 1, source: 'self_registration', data_quality: 'scraped_verified', address: '1 Main St', phone: '5550100', email: 'owner@example.invalid', claimed_by: 'u1', primary_contact_id: 'c1', city: 'X' };
+  const verified = { id: 1, source: 'self_registration', data_quality: 'scraped_verified', address: '1 Main St', phone: '(502) 555-0234', email: 'owner@example.invalid', claimed_by: 'u1', primary_contact_id: 'c1', city: 'X' };
   const out = redactPublicVenue(verified);
   for (const k of ['email', 'claimed_by', 'primary_contact_id']) assert.equal(k in out, false, k);
   assert.equal(out.address, '1 Main St');
-  assert.equal(out.phone, '5550100');
+  assert.equal(out.phone, '(502) 555-0234');
   assert.equal(verified.email, 'owner@example.invalid', 'input is not mutated');
 });
 

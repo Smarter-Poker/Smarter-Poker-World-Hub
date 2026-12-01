@@ -78,6 +78,24 @@ const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 /** @type {import('next').NextConfig} */
 const os = require('os');
 
+// --- One Google Fonts answer per build (2026-12-01) --------------------------
+// next/font/google downloads font CSS and files while compiling and names each
+// font's `__variable_` class after what it downloaded. With
+// `webpackBuildWorker: true` (below) the server and client compilations run
+// in separate processes and used to download separately; Google sometimes
+// serves Roboto Condensed different files, so the server HTML and the shipped
+// CSS disagreed on the class and --font-roboto-condensed was never set. This
+// names one store for the whole build before any worker forks (workers
+// inherit the environment); scripts/patch-next.js (patch 7b) makes Next's
+// Google fetch read and fill it. Unique per build: no build reuses another's
+// answer. Pinned by __tests__/one-google-fonts-answer-per-build.law.test.mjs.
+if (!process.env.SMARTER_NEXT_FONT_FETCH_CACHE_DIR) {
+  process.env.SMARTER_NEXT_FONT_FETCH_CACHE_DIR = require('path').join(
+    os.tmpdir(),
+    `smarter-next-font-${process.pid}-${Date.now()}`
+  );
+}
+
 // --- How many cores the build is allowed to use -----------------------------
 // Read the machine instead of hard-coding a number, because this same config
 // runs on three very different machines and a constant is wrong on two of them.

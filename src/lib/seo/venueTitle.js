@@ -33,6 +33,12 @@ export { renderedLength, fitsInAResult, TITLE_BUDGET };
  * The candidates, most informative first. `namesPoker` drops the redundant
  * "Poker Room" from a venue whose name already says it, which is the same
  * thing the old code did and worth keeping.
+ *
+ * 2026-11-30: the "<name> Poker Room, <city>, <state>" candidate was the one
+ * place that forgot, so "Full House Poker", "CCG Poker" and "Chasers Poker
+ * Room" were titled "Full House Poker Poker Room, Eugene, OR" and "Chasers
+ * Poker Room Poker Room, Salem, NH". Every "Poker Room" suffix now checks
+ * the name first.
  */
 export function venueTitleCandidates({ name, city, state }) {
   const trimmed = String(name || '').trim();
@@ -40,7 +46,7 @@ export function venueTitleCandidates({ name, city, state }) {
   const out = [];
   if (city && state) {
     if (!namesPoker) out.push(`${trimmed} - Poker Room in ${city}, ${state}`);
-    out.push(`${trimmed} Poker Room, ${city}, ${state}`);
+    if (!namesPoker) out.push(`${trimmed} Poker Room, ${city}, ${state}`);
     out.push(`${trimmed}, ${city}, ${state}`);
     out.push(`${trimmed}, ${state}`);
   } else if (state) {

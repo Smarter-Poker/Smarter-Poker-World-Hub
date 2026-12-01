@@ -20,14 +20,29 @@ function liveFeedLabel(mode) {
   return { label: 'Connecting', tone: 'pending' };
 }
 
+/**
+ * The Schedule cell. "No events reported" is a claim that the schedule was
+ * read and is empty, so it is only said after a read answered with zero.
+ * Before that (server render, first paint) the cell is loading; after a
+ * failed read it is unavailable (2026-11-30: every tab's server HTML said
+ * "No events reported" while the schedule had not been asked for yet).
+ */
+function scheduleLabel({ tournamentCount, tournamentDay, tournamentsUnavailable }) {
+  if (tournamentsUnavailable) return 'Unavailable';
+  if (tournamentCount == null || !Number.isFinite(Number(tournamentCount))) return 'Loading';
+  const count = Number(tournamentCount);
+  return count > 0 ? `${count.toLocaleString()} ${tournamentDay || 'today'}` : 'No events reported';
+}
+
 export default function DiscoveryStatusRail({
   venueCount = 0,
   mappedVenueCount = 0,
   liveTableCount = 0,
   liveDataMode = null,
   liveDataAgeMinutes = null,
-  tournamentCount = 0,
+  tournamentCount = null,
   tournamentDay = null,
+  tournamentsUnavailable = false,
 }) {
   const feed = liveFeedLabel(liveDataMode);
   const age = formatAge(liveDataAgeMinutes);
@@ -60,11 +75,7 @@ export default function DiscoveryStatusRail({
       </div>
       <div className="pnm-status-rail__item">
         <dt>Schedule</dt>
-        <dd>
-          {tournamentCount > 0
-            ? `${tournamentCount.toLocaleString()} ${tournamentDay || 'today'}`
-            : 'No events reported'}
-        </dd>
+        <dd>{scheduleLabel({ tournamentCount, tournamentDay, tournamentsUnavailable })}</dd>
       </div>
       {age && (
         <div className="pnm-status-rail__item pnm-status-rail__item--age">
@@ -76,4 +87,4 @@ export default function DiscoveryStatusRail({
   );
 }
 
-export { formatAge, liveFeedLabel };
+export { formatAge, liveFeedLabel, scheduleLabel };
