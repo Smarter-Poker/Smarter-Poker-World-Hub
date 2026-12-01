@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 
 const VenueCard = dynamic(() => import('./VenueCard'), { ssr: false });
+const FollowAlertsPanel = dynamic(() => import('./FollowAlertsPanel'), { ssr: false });
 
 // Guard rail: never fire more than this many single-venue lookups for one favourites view.
 const MAX_HYDRATE = 30;
@@ -44,6 +45,19 @@ export default function FavoritesTabPanel({
             .filter(Boolean);
         return Array.from(new Set(ids));
     }, [favorites]);
+
+    // Saved series (the series heart) live in the same map as `series-<id>`.
+    // They have no card here, but they can take alerts like a saved room.
+    const savedSeriesIds = React.useMemo(() => Array.from(new Set(
+        Object.keys(favorites || {})
+            .filter(k => k.startsWith('series-') && favorites[k])
+            .map(k => k.slice('series-'.length))
+            .filter(id => /^[1-9]\d*$/.test(id))
+    )), [favorites]);
+    const alertVenueIds = React.useMemo(() => favIds.filter(id => /^[1-9]\d*$/.test(String(id))), [favIds]);
+    const alertsPanel = (alertVenueIds.length > 0 || savedSeriesIds.length > 0)
+        ? <FollowAlertsPanel venueIds={alertVenueIds} seriesIds={savedSeriesIds} />
+        : null;
 
     const pool = React.useMemo(() => {
         const byId = new Map();
@@ -122,6 +136,8 @@ export default function FavoritesTabPanel({
 
     if (favVenues.length === 0) {
         return (
+            <>
+            {alertsPanel}
             <PokerNearMePanelShell className="pnm-state-panel" bodyClassName="pnm-state-panel__body">
                 <PokerNearMeConsoleIcon name="saved" className="pnm-state-panel__icon" />
                 <h3 className="pnm-state-panel__title">Your Saved Venues</h3>
@@ -134,11 +150,13 @@ export default function FavoritesTabPanel({
                     Explore Venues
                 </button>
             </PokerNearMePanelShell>
+            </>
         );
     }
 
     return (
         <>
+            {alertsPanel}
             <div className="results-bar">
                 <span className="results-count">{favVenues.length} Saved {favVenues.length !== 1 ? 'venues' : 'venue'}</span>
             </div>

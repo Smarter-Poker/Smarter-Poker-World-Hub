@@ -1170,6 +1170,11 @@ import './verification-console-layout.law.test.mjs';
 // weekend date exactly, and collapses cross-collector duplicate tournaments.
 import './pnm-dates-and-tournament-feeds.test.mjs';
 import './pnm-dates-client-surfaces.test.mjs';
+// 2026-12-01: Poker Near Me discovery: game/stakes/buy-in/date search, follow
+// alerts from the collectors' own inserts (never a poller, never twice),
+// zero-result searches with a coarse place only, the city trip planner and
+// next steps on every dead end (existing pages, never a redirect).
+import './pnm-discovery-search-alerts-planner.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

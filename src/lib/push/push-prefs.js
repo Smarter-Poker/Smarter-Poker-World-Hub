@@ -64,7 +64,7 @@ export const PUSH_TYPES = [
     { key: 'seat_open', group: 'Poker and Clubs', label: 'Seat Available', desc: 'A seat opens on a waitlist you joined' },
     { key: 'tournament_starting', group: 'Poker and Clubs', label: 'Tournament Starting', desc: 'A tournament you registered for begins' },
     { key: 'late_reg_closing', group: 'Poker and Clubs', label: 'Late Reg Closing', desc: 'Last call to register' },
-    { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games running near you' },
+    { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games near you and rooms you follow' },
     // Personal Assistant (registered 2026-11-25). Both are explicit keys so the
     // push gate can name them: an unregistered type resolves to null, which
     // means "unknown, allow it", and the toggle would silently do nothing.
@@ -145,6 +145,10 @@ const EVENT_ALIASES = {
     late_reg: 'late_reg_closing',
     game_threshold: 'venue_alert',
     geofence_alert: 'venue_alert',
+    // Poker Near Me follow alerts (20261201152725_pnm_follow_alerts.sql): a
+    // followed room posted a schedule or added a big tournament, or a followed
+    // series posted events. Same switch as every other venue alert.
+    pnm_follow_update: 'venue_alert',
 
     // THE ONE THAT WAS MISSING (added 2026-08-28).
     //
