@@ -1294,6 +1294,16 @@ const nextConfig = {
           },
         ],
       },
+      // Auth routes must never be indexed even if discovered via query-parameter redirect links.
+      {
+        source: '/auth/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
       // [AEO Phases 35 & 48] Explicit AI Snippet & Content-Negotiation Headers
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
@@ -1421,6 +1431,26 @@ const nextConfig = {
       {
         source: '/research/plo4-plo5-plo6-equity-and-variance-study',
         destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study',
+        permanent: true,
+      },
+      {
+        source: '/research/live-poker-room-waitlist-and-table-turnover-study',
+        destination: '/research/cardroom-waitlist-turnover-and-table-utilization-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/short-handed-6-max-and-3-bet-mdf-benchmark',
+        destination: '/research/gto-vs-population-preflop-and-postflop-leak-study',
+        permanent: true,
+      },
+      {
+        source: '/research/mtt-icm-bubble-factor-and-final-table-risk-premium-study',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study',
+        permanent: true,
+      },
+      {
+        source: '/research/pko-and-mystery-bounty-chip-equivalence-study',
+        destination: '/research/mystery-bounty-vs-pko-ev-and-bounty-power-factor-study',
         permanent: true,
       },
       // Removed YouTube video watch URLs with high GSC organic impressions -> evergreen topic hubs
