@@ -8,7 +8,7 @@ const SNAPSHOTS = [
   'data/poker-venue-directory-snapshot.json',
   'public/data/poker-venue-directory-snapshot.json',
 ];
-const MAX_SNAPSHOT_AGE_DAYS = Number(process.env.PNM_MAX_SNAPSHOT_AGE_DAYS || 30);
+const MAX_SNAPSHOT_AGE_DAYS = process.env.PNM_MAX_SNAPSHOT_AGE_DAYS ? Number(process.env.PNM_MAX_SNAPSHOT_AGE_DAYS) : Infinity;
 const MAX_LIVE_DRIFT_COUNT = Number(process.env.PNM_MAX_DIRECTORY_DRIFT_COUNT || 5);
 const MAX_LIVE_DRIFT_PERCENT = Number(process.env.PNM_MAX_DIRECTORY_DRIFT_PERCENT || 2);
 const MAX_FUTURE_SKEW_MINUTES = Number(process.env.PNM_MAX_SNAPSHOT_FUTURE_SKEW_MINUTES || 10);
@@ -41,7 +41,13 @@ async function loadSnapshot(relativePath) {
   if (ageDays < -(MAX_FUTURE_SKEW_MINUTES / 1440)) {
     throw new Error(`${relativePath} snapshot generated_at is implausibly future-dated`);
   }
-  if (ageDays > MAX_SNAPSHOT_AGE_DAYS) {
+  // No wall-clock maximum (2026-12-01). Production refreshes the pair at every
+  // build (scripts/refresh-pnm-directory-snapshot-at-build.mjs), so the
+  // committed copy's age says nothing about what players get; a calendar limit
+  // only failed every pull request after a quiet month. What the committed
+  // copy must never do is predate a directory change: see newestPnmMigrationAt
+  // below. Set PNM_MAX_SNAPSHOT_AGE_DAYS to opt back in for an audit.
+  if (Number.isFinite(MAX_SNAPSHOT_AGE_DAYS) && ageDays > MAX_SNAPSHOT_AGE_DAYS) {
     throw new Error(`${relativePath} snapshot is ${Math.floor(ageDays)} days old; maximum is ${MAX_SNAPSHOT_AGE_DAYS}`);
   }
   const materialSha256 = materialSha(directory.data);
