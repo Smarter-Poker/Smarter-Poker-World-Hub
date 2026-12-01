@@ -1085,6 +1085,7 @@ import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
 import './trivia-no-repeat-policy.test.mjs';
 import './trivia-followups-20261130.test.mjs';
+import './trivia-pool-quality-20261201.test.mjs';
 import './trivia-horse-gates-mint-first.test.mjs';
 import './trivia-client-wiring-20261130.test.mjs';
 import './trivia-integrity-guards-2026-11-30.test.mjs';

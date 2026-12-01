@@ -49,12 +49,22 @@ Owner standing rule. After finishing a set of fixes:
 | 21 | Every PR failed the training surface inventory after #3447 and #3449 merged together | A generated inventory is checked per PR against the main of that moment; two PRs that each passed left main one test behind | Inventory regenerated (#3463) | `training-surface-inventory.test.mjs`; the repo has no merge queue, so generated artifacts can still skew when two PRs merge close together |
 | 22 | 1v1 and Nightly horse gates could refuse for lack of Diamonds | The gates read the treasury reserve but never minted; the Mint top-up lived only in the subsidy and payout guard, so any debit outside it (the Nov 29 make-whole repair) could leave the reserve short. The Nightly reserve still assumed the 10-Diamond entry | Each horse gate mints to reserve before it reads it; reserve restated as 140 x 100 (`20261201114826`) | `__tests__/trivia-horse-gates-mint-first.test.mjs` (fails without the migration); migration postflight asserts order and both gates pass |
 | 23 | Review queue grew to 3,302 unservable model questions; health alarm fired permanently | The scheduled writer kept producing model questions after a person's full review became mandatory, and nobody reviews that queue on a schedule | Scheduled runs write no model questions (`?generate=N` only); the backlog parked with reason `model_written_never_fully_reviewed`, nothing deleted (`20261201114838`) | `trivia-verified-math-refill.test.mjs` pins the opt-in and that the cron path never requests generation; migration postflight asserts the servable pool did not move |
+| 24 | A report could clear and put a bad question back without review | One valid report already hid a question (the `open_report` reject reason), but the quarantine waited for three reporters, so closing the report re-admitted it | Eligibility policy 2: the first valid report quarantines it until reviewed (`20261201152646`) | `trivia-pool-quality-20261201.test.mjs` |
+| 25 | Difficulty labels were never checked against how players did | The label was fixed at writing time and lives in the immutable revision | Human answers counted at write time; at 30 answers the eligibility view serves the measured difficulty; horse answers excluded (`20261201191122`) | `trivia-pool-quality-20261201.test.mjs`; migration postflight keeps the full-review and give-away rules |
+| 26 | GTO Scenarios was empty in every roster | All 3,379 old questions were ungraded action decisions and were retired | 863 solved-chart spot questions, answers read from the chart and re-checked by a separate script (`20261201154929`, PR #3492) | `trivia-gto-scenarios-solved-spots.test.mjs`; health `empty_profile_categories` |
+| 27 | The same fact was asked many times in one game (up to 28 versions) | The Nov 29 audit checked each question alone; reworded duplicates and model questions with unverified details passed one by one | 1,804 duplicates and 25 wrong or unverifiable questions retired, one sourced keeper per fact (`20261201191340`) | `trivia-pool-quality-20261201.test.mjs`; migration postflight proves every roster still builds |
+| 28 | Famous Hands and GTO Theory were thin | Model writing was retired and only math was refilled automatically | 783 sourced questions, each passed by an independent reviewer who answered cold and re-fetched the source (`20261201191336`) | `trivia-pool-quality-20261201.test.mjs` (pins the bank file and the review recording) |
+| 29 | Seven test suites could start failing on a calendar date | Fixtures were dated and the code read the wall clock | Clocks pinned; a law test guards them (PR #3497) | `a-dated-fixture-pins-its-clock.law.test.mjs` |
+
+## How new sourced questions are added (the repeatable lane)
+
+1. A writer fetches a reputable page and writes questions only from what it states, keeping `source_url` and a verbatim quote.
+2. A second, independent reviewer answers each cold, re-fetches the source, and fails anything wrong, unprovable, duplicated (against the live pool too), two-answer or give-away.
+3. Only passes are committed to `supabase/data/trivia-question-bank-<date>/` and installed by a migration that pins the file by commit and SHA-256 and records a verified `human/1` review for each.
+4. Before any install that removes questions, rehearse it in a rolled-back block and confirm `trivia_question_health_v1(false)` still builds every roster.
 
 ## Known limits (not defects, recorded so nobody rediscovers them)
 
-- `gto_scenarios` is listed in roster profiles but has no servable questions; rosters
-  draw from the other categories and the health check names it in
-  `empty_profile_categories`.
 - Survival needs 12,000 distinct questions per player per 60 days; the pool held 8,396 on
   2026-12-01. The daily verified refill adds up to 300 a day against the 60-day demand
   model, so the gap closes over about two weeks; a heavy Survival player who exhausts the
