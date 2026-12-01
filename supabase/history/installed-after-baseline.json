@@ -775,6 +775,12 @@
       "sha256": "01ed21fb22e3c66e3e438142b7261fc162bca235c25c7aac051378f0d294b979",
       "installedVersion": "20261201152725",
       "installedName": "pnm_follow_alerts"
+    },
+    {
+      "installedName": "pnm_follow_alerts_per_recipient",
+      "installedVersion": "20261201160557",
+      "path": "supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql",
+      "sha256": "192c3819b199a3336f233aae52ac2cee5d97bd47cacde8069ac6a4088e6cf03f"
     }
   ]
 }

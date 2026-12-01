@@ -131,6 +131,20 @@ test('follow alerts are delivered by triggers on the collectors’ inserts, neve
   assert.equal(eventToTypeKey('pnm_follow_update'), 'venue_alert', 'the push obeys the Venue Alerts switch');
 });
 
+test('one follower\u2019s failed alert never rolls back another follower\u2019s alert', () => {
+  const sql = read('supabase/migrations/20261201160557_pnm_follow_alerts_per_recipient.sql').replace(/--.*$/gm, '');
+  const fns = ['pnm_follow_alerts_on_tournaments', 'pnm_follow_alerts_on_series', 'pnm_follow_alerts_on_series_events'];
+  assert.equal(fns.length, 3);
+  for (const fn of fns) {
+    const start = sql.indexOf(`function public.${fn}()`);
+    assert.ok(start >= 0, `${fn} is redefined`);
+    const body = sql.slice(start, sql.indexOf('$$;', start));
+    const loop = body.slice(body.indexOf('    loop'), body.lastIndexOf('end loop;'));
+    assert.match(loop, /^\s*loop\s+begin/, `${fn} opens a subtransaction per recipient`);
+    assert.match(loop, /exception when others then\s+raise warning 'pnm follow alert for user/, `${fn} contains one recipient's failure`);
+  }
+});
+
 test('follow alerts are explicit consent: the API reads identity from the JWT and the Saved panel asks', () => {
   const api = read('pages/api/poker/follow-alerts.js');
   assert.match(api, /getServerUserWithFallback\(req, sb\)/);
