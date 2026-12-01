@@ -7,6 +7,12 @@ import { databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey } fr
 import { tourCalendarToday } from '../src/lib/poker-near-me/tourStopCalendar.mjs';
 import { decodeScrapedTournamentText, fetchAllRows } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 
+// The fixtures below are fixed calendar dates, so the handler's "today" is
+// pinned too. Reading the real clock made "current" depend on the day the
+// suite ran: on 2026-12-01 the Dec 1-10 fixture stop became current and the
+// overlap test counted three current stops instead of two.
+const FIXTURE_TODAY = '2026-11-15';
+
 const source = readFileSync(new URL('../pages/api/poker/tour-schedule.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?;\n/gm, '')
   .replace('export default async function handler', 'async function handler');
@@ -29,7 +35,8 @@ async function request(rows, query = {}, failure = null, failAt = -1, liveTour =
     select() { return this; }, eq() { return this; }, maybeSingle() { return { data: liveTour, error: null }; },
   };
   const context = vm.createContext({
-    ...eventTruth, databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey, tourCalendarToday,
+    ...eventTruth, databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey,
+    tourCalendarToday: () => FIXTURE_TODAY,
     decodeScrapedTournamentText, fetchAllRows,
     createClient: () => ({ from: (table) => table === 'tour_source_registry' ? registryQuery : chain }),
     applyRateLimit: () => true, LIMITS: { read: {} }, reportApiError: () => {},
@@ -118,4 +125,11 @@ test('new tour codes use the live source registry and the Wynn PDF is scoped to 
   }
   assert.equal(databaseTourStops([{ ...summary, source_url: pdf }], [{ tour_code: 'TEST' }]).length, 0);
   assert.equal(databaseTourStops([{ ...summary, tour_code: 'WPT', source_url: pdf + '.other' }], [{ tour_code: 'WPT' }]).length, 0);
+});
+
+test('the handler classifies stops against its calendar day, not the machine clock', async () => {
+  assert.equal(tourCalendarToday(new Date('2026-12-01T12:00:00Z')), '2026-12-01');
+  const response = await request([summary], { all_stops: 'true' });
+  // On the pinned day the Dec 1-10 stop is still ahead (the next stop), whatever today is.
+  assert.equal(response.body.stops[0].stop_type, 'next');
 });
