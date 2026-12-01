@@ -26,6 +26,7 @@ import { eventToTypeKey, pushTypeAllowed, PUSH_TYPE_KEYS, isUrgentType } from '.
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIR = new URL('../supabase/migrations/', import.meta.url);
 const files = readdirSync(DIR).filter(f => f.endsWith('.sql')).sort();
+assert.ok(files.length > 500, `expected the migration history, found ${files.length} files`);
 const readMigration = f => readFileSync(new URL(f, DIR), 'utf8');
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
