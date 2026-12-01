@@ -715,6 +715,18 @@
       "sha256": "10b8e8ed168812f67ecfe8d165104aceb6ecc4c0615d894342e21dcec6ef0daa",
       "installedVersion": "20261130052617",
       "installedName": "trivia_operator_approval_is_a_full_review"
+    },
+    {
+      "path": "supabase/migrations/20261201114826_trivia_horse_gates_mint_before_refusing.sql",
+      "sha256": "84a746155218a16914aedeb5b420ad3c359c236cfce2a25fd891d34ec57b40e8",
+      "installedVersion": "20261201114826",
+      "installedName": "trivia_horse_gates_mint_before_refusing"
+    },
+    {
+      "path": "supabase/migrations/20261201114838_trivia_park_unreviewed_model_backlog.sql",
+      "sha256": "f10b4930e4162a991b42bba13ae2bf01ed0ce870f4cf04e48bfc651caf5fb177",
+      "installedVersion": "20261201114838",
+      "installedName": "trivia_park_unreviewed_model_backlog"
     }
   ]
 }

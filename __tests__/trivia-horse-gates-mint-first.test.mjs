@@ -7,7 +7,7 @@
 // because trivia_competitive_release_required_v1('pvp_horses') raises below a 25,000
 // treasury reserve. The Mint top-up lived only in trivia_ledger_treasury_guard (subsidy
 // and payout), so the gate stayed safe only while every treasury debit happened to go
-// through the guard. 20261201073000 makes each horse gate mint before it reads the
+// through the guard. 20261201114826 makes each horse gate mint before it reads the
 // reserve. This test fails if a later redefinition of either trigger drops or reorders
 // that call, or puts the Nightly horse reserve back at the 10-Diamond figure.
 
