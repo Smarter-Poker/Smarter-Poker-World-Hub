@@ -24,7 +24,7 @@ export const DAY0_INTENT_TILES = Object.freeze([
   {
     id: 'play-live-rooms',
     label: 'Play Live Poker Rooms',
-    href: '/hub/poker-near-me',
+    href: '/hub/poker-near-me/lobby',
     tag: 'Live Venues',
   },
   {
