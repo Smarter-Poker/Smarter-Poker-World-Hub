@@ -91,7 +91,9 @@ test('buildSeriesSubEventSchema emits valid Schema.org Event + Offer, caps at 25
   const first = subEvents[0];
   assert.equal(first['@type'], 'Event');
   assert.equal(first.name, 'Event #1: NLH DeepStack');
-  assert.equal(first.startDate, '2026-06-01T11:00');
+  // Shared event builder (poker-near-me/eventSchema.mjs) writes seconds; no
+  // venue zone is known for this series, so no offset is invented.
+  assert.equal(first.startDate, '2026-06-01T11:00:00');
   assert.equal(first.eventStatus, 'https://schema.org/EventScheduled');
   assert.equal(first.eventAttendanceMode, 'https://schema.org/OfflineEventAttendanceMode');
   assert.equal(first.location['@type'], 'Place');

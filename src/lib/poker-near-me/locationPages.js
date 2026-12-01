@@ -39,6 +39,8 @@ function normalizeVenue(row) {
     longitude: finiteOrNull(row.longitude ?? row.lng),
     trust_score: Number(row.trust_score) || 0,
     is_featured: !!row.is_featured,
+    // The game pages (intentPages.mjs) list rooms by the games they spread.
+    games_offered: Array.isArray(row.games_offered) ? row.games_offered.filter((g) => typeof g === 'string') : [],
     location_quality: row.location_quality || null,
     updated_at: row.updated_at || row.last_verified_at || row.last_scraped_at || null,
   };

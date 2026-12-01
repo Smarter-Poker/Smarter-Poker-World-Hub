@@ -49,7 +49,10 @@ test('schedule verification never substitutes request generation for source evid
 
 test('daily producer preserves authoritative venue zones through the actual enrichment mapper', () => {
   const api = fs.readFileSync(new URL('../pages/api/poker/daily-tournaments.js', import.meta.url), 'utf8');
-  assert.match(api, /\.select\('id, state, city, timezone'\)/);
+  // The room's address and ZIP ride along for event structured data, through
+  // the public-venue privacy rule (PNM search visibility, 2026-12-01).
+  assert.match(api, /\.select\('id, state, city, timezone, address, zip, source, data_quality'\)/);
+  assert.match(api, /dbVenueInfoById\.set\(Number\(v\.id\), redactPublicVenue\(v\)\)/);
   const start = api.indexOf('tournaments = clusteredTournaments.map(t => {');
   const end = api.indexOf('}).filter(Boolean);', start) + '}).filter(Boolean);'.length;
   assert.ok(start >= 0 && end > start);

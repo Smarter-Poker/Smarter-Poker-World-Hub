@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import http.server
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -233,6 +234,36 @@ class RuntimeProof(unittest.TestCase):
                     self.assertFalse(set(Path(path).parts) & set(runtime.SCRATCH_TREES), path)
         self.assertIn('--target ' + PRODUCTION_ROOT + '/pdf-packages',
                       (scripts / 'pnm-pdf-requirements.txt').read_text())
+
+    def test_launchd_lets_every_runner_finish_its_own_stop(self):
+        # Incident 4cdcc541 (2026-12-01 06:51 Chicago): with no ExitTimeOut,
+        # launchd SIGKILLs a job 5 seconds after SIGTERM (`launchctl print`
+        # reports "exit timeout = 5"). The runner's stop needs
+        # STOP_GRACE_SECONDS before it SIGKILLs its collector's process group,
+        # so launchd killed the runner first, the collector kept the writer
+        # lock, and the restarted collector exited daemon_exited_0. Every
+        # maintained LaunchAgent that runs the runner must outwait that stop.
+        launchd_default_exit_timeout = 5
+        self.assertGreater(runtime.STOP_GRACE_SECONDS, launchd_default_exit_timeout)
+        self.assertGreaterEqual(runtime.LAUNCHD_EXIT_TIMEOUT_SECONDS,
+                                2 * runtime.STOP_GRACE_SECONDS)
+        self.assertEqual(
+            inspect.signature(runtime.supervise).parameters['grace_seconds'].default,
+            runtime.STOP_GRACE_SECONDS)
+        scripts = Path(runtime.__file__).parent
+        runners = {}
+        for path in sorted(scripts.glob('com.smarter-poker.*.plist')):
+            with path.open('rb') as source:
+                value = plistlib.load(source)
+            if any(a.endswith('/runner.py') for a in value['ProgramArguments']):
+                runners[value['Label']] = value
+        self.assertEqual(set(runners), {
+            'com.smarter-poker.pokeratlas-daemon', 'com.smarter-poker.series-scraper',
+            'com.smarter-poker.tour-scraper', 'com.smarter-poker.tournament-schedule-daemon'})
+        for label, value in runners.items():
+            with self.subTest(label=label):
+                self.assertGreaterEqual(value.get('ExitTimeOut', launchd_default_exit_timeout),
+                                        runtime.LAUNCHD_EXIT_TIMEOUT_SECONDS)
 
     def test_production_install_refuses_a_scratch_root_before_writing(self):
         scratch = self.base / 'agent-work' / 'pnm' / 'series'

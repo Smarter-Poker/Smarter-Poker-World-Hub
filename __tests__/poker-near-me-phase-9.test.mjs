@@ -31,16 +31,6 @@ test('operator queue keeps actionable source records and identifies duplicate gr
 });
 
 test('checked-in venue snapshots carry the live integrity contract', async () => {
-  for (const path of ['data/all-venues.json', 'public/data/all-venues.json']) {
-    const snapshot = JSON.parse(await read(path));
-    assert.equal(snapshot.metadata.data_integrity.input, snapshot.venues.length);
-    assert.equal(snapshot.metadata.data_integrity.output, snapshot.venues.length);
-    assert.ok(snapshot.metadata.data_integrity.verified > 0);
-    assert.ok(snapshot.venues.every((venue) => venue.location_quality?.status));
-    assert.ok(snapshot.venues.filter((venue) => venue.location_quality.status === 'conflict')
-      .every((venue) => venue.location_quality.mappable === false));
-  }
-
   for (const path of [
     'data/poker-venue-directory-snapshot.json',
     'public/data/poker-venue-directory-snapshot.json',
@@ -51,20 +41,7 @@ test('checked-in venue snapshots carry the live integrity contract', async () =>
   }
 });
 
-test('offline fallbacks retire the audited foreign room without hiding traveling poker entities', async () => {
-  for (const path of ['data/all-venues.json', 'public/data/all-venues.json']) {
-    const snapshot = JSON.parse(await read(path));
-    const foreignRoom = snapshot.venues.find((venue) => Number(venue.id) === 2912);
-    assert.ok(foreignRoom, `${path} must retain the tombstone for audit history`);
-    assert.equal(foreignRoom.country, 'FR');
-    assert.equal(foreignRoom.is_active, false);
-    assert.equal(foreignRoom.is_suppressed, true);
-    for (const id of [2834, 2835, 3115, 3116]) {
-      const traveling = snapshot.venues.find((venue) => Number(venue.id) === id);
-      assert.equal(traveling?.is_active, true, `${path} must keep traveling entity ${id} searchable`);
-    }
-  }
-
+test('offline fallbacks retire the audited foreign room', async () => {
   for (const path of [
     'data/poker-venue-directory-snapshot.json',
     'public/data/poker-venue-directory-snapshot.json',
@@ -75,13 +52,12 @@ test('offline fallbacks retire the audited foreign room without hiding traveling
 });
 
 test('admin correction surface is role-gated, MFA-gated, atomic, and audit logged', async () => {
-  const [api, page, styles, migration, revisionMigration, sync, auditScript] = await Promise.all([
+  const [api, page, styles, migration, revisionMigration, auditScript] = await Promise.all([
     read('pages/api/admin/venue-integrity.js'),
     read('pages/admin/venue-integrity.js'),
     read('styles/VenueIntegrityConsole.module.css'),
     read('supabase/migrations/20260830190000_venue_location_integrity_operations.sql'),
     read('supabase/migrations/20260830194000_venue_location_integrity_revision.sql'),
-    read('scripts/sync_supabase_to_json.js'),
     read('scripts/apply-venue-integrity-to-json.mjs'),
   ]);
 
@@ -108,6 +84,5 @@ test('admin correction surface is role-gated, MFA-gated, atomic, and audit logge
   assert.match(revisionMigration, /ADD COLUMN IF NOT EXISTS location_integrity_revision/);
   assert.match(revisionMigration, /v_before\.location_integrity_revision IS DISTINCT FROM p_expected_updated_at/);
   assert.doesNotMatch(revisionMigration, /v_before\.updated_at/);
-  assert.match(sync, /applyVenueIntegrity\(formattedVenues\)/);
   assert.match(auditScript, /--check/);
 });

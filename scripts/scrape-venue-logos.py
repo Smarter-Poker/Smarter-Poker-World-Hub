@@ -66,7 +66,7 @@ def get_uploaded_ids():
     return uploaded
 
 def load_venues_without_logos(skip_uploaded=False):
-    with open(PROJECT_ROOT / 'public' / 'data' / 'all-venues.json') as f:
+    with open(PROJECT_ROOT / 'data' / 'poker-venue-directory-snapshot.json') as f:
         data = json.load(f)
     venues = data.get('venues', [])
     missing = [v for v in venues if not v.get('logo_url')]
