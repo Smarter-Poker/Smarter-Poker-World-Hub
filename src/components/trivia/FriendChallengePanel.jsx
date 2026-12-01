@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
 import { VALID_CHALLENGE_STAKES } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import { DIAMOND_STORE_ROUTE, friendChallengeAcceptError } from './friendChallengeCopy.mjs';
 
 export default function FriendChallengePanel({
     signedIn = false,
@@ -22,6 +23,9 @@ export default function FriendChallengePanel({
     const [busy, setBusy] = useState('');
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
+    // The error message that earned a Get Diamonds link. Compared with the
+    // current error, so any later message drops the link on its own.
+    const [storeLinkError, setStoreLinkError] = useState('');
 
     const codeFromQuery = typeof router.query?.challenge === 'string'
         ? router.query.challenge.trim().toUpperCase()
@@ -203,14 +207,9 @@ export default function FriendChallengePanel({
                 void router.push(targetRoute);
             }
         } catch (err) {
-            const code = err?.message || '';
-            setError(
-                code === 'cannot_accept_own_challenge'
-                    ? 'You Cannot Accept Your Own Challenge Link.'
-                    : code === 'challenge_expired'
-                        ? 'That Challenge Link Has Expired.'
-                        : 'That Challenge Is No Longer Open.',
-            );
+            const refusal = friendChallengeAcceptError(err?.message || '');
+            setError(refusal.message);
+            setStoreLinkError(refusal.offerDiamondStore ? refusal.message : '');
         } finally {
             setBusy('');
         }
@@ -364,6 +363,11 @@ export default function FriendChallengePanel({
 
             {notice ? <p className="trivia-console-copy tc-ink--green" role="status" style={{ margin: 0 }}>{notice}</p> : null}
             {error ? <p className="trivia-console-copy tc-ink--red" role="alert" style={{ margin: 0 }}>{error}</p> : null}
+            {error && storeLinkError === error ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                    <TriviaGlassAction label="Get Diamonds" ink="blue" onClick={() => router.push(DIAMOND_STORE_ROUTE)} />
+                </div>
+            ) : null}
 
             {openOwnChallenges.length > 0 ? (
                 <ul className="tc-rows" aria-label="Your Open Friend Challenges">

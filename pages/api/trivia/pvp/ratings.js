@@ -2,8 +2,14 @@
  * GET /api/trivia/pvp/ratings
  *
  * Rate-limited (LIMITS.read) endpoint returning the top Trivia PvP Elo
- * leaderboard (humans-only default, sanitized display name, Elo, tier, W-L-T)
- * plus the current authenticated viewer's PvP Elo rating when signed in.
+ * leaderboard (every player, horses included, sanitized display name, Elo,
+ * tier, W-L-T) plus the current authenticated viewer's PvP Elo rating when
+ * signed in.
+ *
+ * Horses are players (CLAUDE.md 10.5): they are rated by the same settled
+ * matches and rank on the same board. Only an explicit includeHorses=false
+ * narrows the view to human accounts; an absent or any other value keeps
+ * every player.
  */
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -24,6 +30,10 @@ function serviceClient() {
     if (!url || !key) return null;
     if (!cachedClient) cachedClient = createClient(url, key, { auth: { persistSession: false } });
     return cachedClient;
+}
+
+function includeHorsesFromQuery(raw) {
+    return String(raw ?? '').trim().toLowerCase() !== 'false';
 }
 
 function parseLimit(raw) {
@@ -54,9 +64,10 @@ export default async function handler(req, res) {
 
     try {
         const limit = parseLimit(req.query?.limit);
-        const includeHorses = req.query?.includeHorses === 'true';
+        const includeHorses = includeHorsesFromQuery(req.query?.includeHorses);
 
-        // Fetch top rated accounts with headroom in case horse rows are filtered out.
+        // Fetch top rated accounts with headroom for the rows filtered out
+        // below (deleted accounts, and horses only when explicitly opted out).
         const fetchLimit = Math.min(250, limit + 50);
         const { data: ratingRows, error: ratingsErr } = await sb
             .from('trivia_pvp_ratings')

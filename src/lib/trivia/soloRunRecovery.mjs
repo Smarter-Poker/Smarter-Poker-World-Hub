@@ -8,6 +8,8 @@
  * an uncertain response can charge and deal a second run.
  */
 
+import { isUuidShape } from './uuidShape.mjs';
+
 export const SOLO_RUN_RECOVERY_VERSION = 1;
 export const SOLO_RUN_RECOVERY_PREFIX = 'sp.trivia.solo-recovery.v1';
 export const SOLO_RUN_RECOVERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -17,7 +19,6 @@ export function soloRunExpiryGraceMs(mode) {
     return cleanIdentity(mode) === 'time-attack' ? 0 : SOLO_RUN_EXPIRY_SKEW_GRACE_MS;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PHASES = new Set(['starting', 'active', 'settling']);
 
 function cleanIdentity(value) {
@@ -39,7 +40,7 @@ export function normalizeSoloRunRecovery(value, { mode, accountId, now = Date.no
     if (value.version !== SOLO_RUN_RECOVERY_VERSION
         || value.mode !== cleanMode
         || value.accountId !== cleanAccount
-        || !UUID_RE.test(String(value.sessionId || ''))
+        || !isUuidShape(String(value.sessionId || ''))
         || !PHASES.has(value.phase)
         || !Number.isFinite(value.createdAt)) return null;
 
@@ -57,7 +58,7 @@ export function normalizeSoloRunRecovery(value, { mode, accountId, now = Date.no
 
     const settlementRequestId = value.settlementRequestId == null
         ? null
-        : (UUID_RE.test(String(value.settlementRequestId)) ? String(value.settlementRequestId) : null);
+        : (isUuidShape(String(value.settlementRequestId)) ? String(value.settlementRequestId) : null);
     if (value.phase === 'settling' && !settlementRequestId) return null;
     // Endless and Survival cannot advance past an expired question until its
     // binding -1 answer has an authoritative receipt. Keep that exact question
@@ -65,7 +66,7 @@ export function normalizeSoloRunRecovery(value, { mode, accountId, now = Date.no
     // replays it instead of silently losing the miss.
     const pendingTimeoutQuestionId = value.pendingTimeoutQuestionId == null
         ? null
-        : (UUID_RE.test(String(value.pendingTimeoutQuestionId))
+        : (isUuidShape(String(value.pendingTimeoutQuestionId))
             ? String(value.pendingTimeoutQuestionId)
             : null);
     const survivalLevel = value.survivalLevel == null
