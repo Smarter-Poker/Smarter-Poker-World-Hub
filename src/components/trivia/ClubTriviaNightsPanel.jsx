@@ -154,6 +154,7 @@ export default function ClubTriviaNightsPanel({
     const [settledResultsById, setSettledResultsById] = useState({});
     const [subTab, setSubTab] = useState('events');
     const [lastSubmission, setLastSubmission] = useState(null);
+    const [confirmIncompleteSubmit, setConfirmIncompleteSubmit] = useState(false);
     const loadRequestIdRef = useRef(0);
 
     const invitedClubCode = useMemo(() => {
@@ -485,6 +486,7 @@ export default function ClubTriviaNightsPanel({
             });
             setSelectedAnswers(new Array(questions.length).fill(-1));
             setCurrentQuestionIdx(0);
+            setConfirmIncompleteSubmit(false);
             runStartedAtRef.current = Date.now();
         } catch (err) {
             setError(err?.message || 'Could Not Open Club Night Play Runner.');
@@ -494,6 +496,7 @@ export default function ClubTriviaNightsPanel({
     };
 
     const handleSelectOption = (optionIndex) => {
+        setConfirmIncompleteSubmit(false);
         setSelectedAnswers((prev) => {
             const next = [...prev];
             next[currentQuestionIdx] = optionIndex;
@@ -503,6 +506,15 @@ export default function ClubTriviaNightsPanel({
 
     const handleSubmitAnswers = async () => {
         if (!activeRun || !signedIn) return;
+        const unansweredCount = selectedAnswers.filter((answer) => !Number.isInteger(answer) || answer < 0).length;
+        if (unansweredCount > 0 && !confirmIncompleteSubmit) {
+            setConfirmIncompleteSubmit(true);
+            setNotice(
+                `You Still Have ${unansweredCount} Unanswered ${unansweredCount === 1 ? 'Question' : 'Questions'}. Tap Confirm Submit Anyway To Lock In Your Score.`,
+            );
+            return;
+        }
+        setConfirmIncompleteSubmit(false);
         const elapsedMs = Math.max(0, Date.now() - (runStartedAtRef.current || Date.now()));
         setBusyKey(`submit:${activeRun.clubTournamentId}`);
         setError('');
@@ -722,8 +734,12 @@ export default function ClubTriviaNightsPanel({
                         </div>
 
                         <TriviaGlassAction
-                            label={busyKey === `submit:${activeRun.clubTournamentId}` ? 'Submitting...' : 'Submit Club Night Answers'}
-                            ink="green"
+                            label={busyKey === `submit:${activeRun.clubTournamentId}`
+                                ? 'Submitting...'
+                                : confirmIncompleteSubmit
+                                    ? 'Confirm Submit Anyway'
+                                    : 'Submit Club Night Answers'}
+                            ink={confirmIncompleteSubmit ? 'red' : 'green'}
                             disabled={busyKey === `submit:${activeRun.clubTournamentId}`}
                             onClick={handleSubmitAnswers}
                         />

@@ -1191,8 +1191,9 @@ export default function TriviaModePage() {
                 // so only surface the toast and sync the balance.
                 if (savePhaseRef.current < 2) {
                     if (useServerPayout) {
-                        if ((Number(serverResult.diamondsAwarded) || 0) > 0) {
-                            busEmit.diamondsEarned(Number(serverResult.diamondsAwarded) || 0, `Trivia ${mode}`);
+                        const totalCredited = (Number(serverResult.diamondsAwarded) || 0) + dailyBonusDiamonds;
+                        if (totalCredited > 0) {
+                            busEmit.diamondsEarned(totalCredited, `Trivia ${mode}`);
                         }
                         const settledBalance = serverResult.newBalance == null
                             ? null
@@ -1301,6 +1302,7 @@ export default function TriviaModePage() {
         if (personalBest == null || finalScore > personalBest) setPersonalBest(finalScore);
         setResult({
             mode,
+            score: finalScore,
             correctCount: effCorrectCount,
             isPerfect,
             streakMultiplier: streakTier.multiplier,
@@ -1652,12 +1654,6 @@ export default function TriviaModePage() {
                         Math.max(0, Math.round(((dailyLeaderboard.length - 1 - selfIdx) / (dailyLeaderboard.length - 1)) * 100)),
                     );
                 }
-            } else if (dailyLeaderboard.length >= 2 && Number(result.totalQuestions) > 0) {
-                const roundAcc = Math.round(((Number(result.correctCount) || 0) / Number(result.totalQuestions)) * 100);
-                const beaten = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) < roundAcc).length;
-                const above = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) > roundAcc).length;
-                resultDailyRank = above + 1;
-                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / dailyLeaderboard.length) * 100)));
             }
         } else if (mode === 'arcade' && Array.isArray(leaderboard) && leaderboard.length > 0) {
             const selfIdx = userId ? leaderboard.findIndex((entry) => entry?.user_id === userId) : -1;
@@ -1982,7 +1978,7 @@ export default function TriviaModePage() {
                                 surface: 'daily',
                                 retry_kind: retryKind,
                             })}
-                            onInvalidQuestionRefresh={mode === 'daily' ? resumeDailyRun : null}
+                            onInvalidQuestionRefresh={serverGraded ? resumeDailyRun : null}
                             onLeaveAndSave={() => router.push('/hub/trivia')}
                             // onDiamondsChange is deliberately NOT passed. It
                             // existed to settle hint purchases and stake

@@ -1139,6 +1139,9 @@ export default function StrategyTrivia({ mode }) {
         if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
         if (!isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+                return;
+            }
             void nextQuestion();
         }, 1100);
         return () => window.clearTimeout(timer);
