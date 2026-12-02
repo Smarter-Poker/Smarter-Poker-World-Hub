@@ -771,6 +771,12 @@
       "installedName": "pnm_venue_logos_for_every_listed_room"
     },
     {
+      "path": "supabase/migrations/20261201154759_trivia_gto_scenarios_solved_spot_questions_probe.sql",
+      "sha256": "c92e389689531ab01a6f0177496575eaa72152f5910a85ef7389cbd752d6a020",
+      "installedVersion": "20261201154759",
+      "installedName": "trivia_gto_scenarios_solved_spot_questions_probe"
+    },
+    {
       "path": "supabase/migrations/20261201154929_trivia_gto_scenarios_solved_spot_questions.sql",
       "sha256": "4d3afa0aa522cc762f010afbe6e6e24159610940c045d38b5d9461de7bdebd8c",
       "installedVersion": "20261201154929",
