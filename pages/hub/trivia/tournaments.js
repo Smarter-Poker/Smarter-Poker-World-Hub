@@ -39,9 +39,12 @@ import {
     TournamentTabs,
 } from '../../../src/components/trivia/tournaments/TournamentSections';
 import {
+    buildPostRoundRecap,
     chooseTournamentInstance,
     createTournamentActionLease,
     createTournamentRequestAuthority,
+    deriveOpponentProgressPulse,
+    findMyBracketFocus,
     firstOpenQuestion,
     mergeOpenedQuestion,
     msUntilRoundOpens,
@@ -225,6 +228,7 @@ function TournamentPageExperience({ user, authLoading }) {
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [reviewSessionId, setReviewSessionId] = useState('');
     const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
+    const [bracketFocusToken, setBracketFocusToken] = useState(0);
 
     const bracketTouchedRef = useRef(false);
     const fieldRequestedForIdRef = useRef(null);
@@ -1163,6 +1167,29 @@ function TournamentPageExperience({ user, authLoading }) {
         setBracketQuery('');
     }, []);
 
+    const opponentPulse = useMemo(
+        () => deriveOpponentProgressPulse({ currentMatch, myRun, session, tournament }),
+        [currentMatch, myRun, session, tournament],
+    );
+    const postRoundRecap = useMemo(
+        () => buildPostRoundRecap({ myRun, summary, receipt }),
+        [myRun, receipt, summary],
+    );
+    const myBracketFocus = useMemo(
+        () => findMyBracketFocus({ myRun }),
+        [myRun],
+    );
+
+    const jumpToMyMatch = useCallback(() => {
+        if (!myBracketFocus) return;
+        setBracketQuery('');
+        if (myBracketFocus.roundNumber && myBracketFocus.roundNumber !== bracketRound) {
+            selectRound(myBracketFocus.roundNumber);
+        }
+        setActiveTab('bracket');
+        setBracketFocusToken(token => token + 1);
+    }, [bracketRound, myBracketFocus, selectRound]);
+
     const viewState = tournamentViewState({ tournament, myRun, receipt, session, nowMs });
     const title = tournament?.name || 'Nightly Trivia Tournament';
     const reviewableHistoryRounds = useMemo(
@@ -1246,7 +1273,23 @@ function TournamentPageExperience({ user, authLoading }) {
         if (activeTab === 'history') {
             return <TournamentHistory history={history} loading={loading.history} error={errors.history} signedIn={signedIn} pending={pending === 'history-receipt'} onSignIn={signIn} onOpenReceipt={openHistoricalReceipt} onPage={offset => loadHistory(offset)} onRetry={() => loadHistory(history?.offset || 0)} />;
         }
-        return <TournamentBracketViewport bracket={bracket} summary={summary} myRun={myRun} loading={loading.bracket} error={errors.bracket} round={bracketRound} query={bracketQuery} onQuery={setBracketQuery} onRound={selectRound} onPage={offset => loadBracket(offset)} onRetry={() => loadBracket(bracket?.offset || 0)} />;
+        return (
+            <TournamentBracketViewport
+                bracket={bracket}
+                summary={summary}
+                myRun={myRun}
+                loading={loading.bracket}
+                error={errors.bracket}
+                round={bracketRound}
+                query={bracketQuery}
+                onQuery={setBracketQuery}
+                onRound={selectRound}
+                onPage={offset => loadBracket(offset)}
+                onRetry={() => loadBracket(bracket?.offset || 0)}
+                focusToken={bracketFocusToken}
+                onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+            />
+        );
     }
 
     const tournamentHelpAction = (
@@ -1336,6 +1379,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     onSkip={() => submitAnswer(-1)}
                                     onFinish={finishRound}
                                     onRetry={refreshSession}
+                                    opponentPulse={opponentPulse}
                                 />
                             </TriviaConsole>
                         ) : null}
@@ -1406,6 +1450,11 @@ function TournamentPageExperience({ user, authLoading }) {
                                         onEnter={enterTournament}
                                         onSignIn={signIn}
                                         onPlay={() => { void openOrResume('open'); }}
+                                        opponentPulse={opponentPulse}
+                                        postRoundRecap={postRoundRecap}
+                                        myBracketFocus={myBracketFocus}
+                                        onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+                                        onReviewSession={setReviewSessionId}
                                     />
                                 </div>
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (

@@ -121,3 +121,8 @@ Owner standing rule. After finishing a set of fixes:
     idempotent invites, opt-out, entrant and horse exclusion, `trivia_ledger_health_v1` healthy).
   * Install note: table and index DDL ship in their own migrations, because the live-table DDL
     guard refuses table DDL in any message that also names the player profile table.
+- **Trivia Next-Gen Upgrades: Nightly In-Play, 1v1 PvP Live & Solo/Study Progression (2026-12-01).**
+  * *Nightly Tournament In-Play (Track 1):* Added answer-free live Opponent Progress Pulse (`deriveOpponentProgressPulse`, never exposing `correct` or verdicts mid-round), Post-Round Bracket Recap card (`buildPostRoundRecap`), and instant `"Jump To My Match"` focus (`findMyBracketFocus` + smooth scroll/focus to `data-current-path="true"` in `TournamentBracketViewport`).
+  * *1v1 PvP Live Experience (Track 2):* Added server-synced rematch/direct-duel accept toast (`data-pvp-paired-toast="true"`, `role="status"`), Human-Only Head-To-Head Rivalry cards (`buildPvpRivalryCards`, strictly excluding Smarter Horses, with zero silent charging), and authoritative Elo Delta breakdown on settled results (`computePvpEloDelta`, never fabricating unsettled ratings).
+  * *Solo & Study Progression (Track 3):* Unified `"Train Your Weakest Spot"` loop inside `PostSettlementReviewDrawer` linking directly to category-scoped zero-reward Study Miss drills (`/hub/trivia/study?category=...&drill=1` via `resolveStudyQueryParams` / `buildStudyMissDrillHref`), plus Cross-Mode Accuracy & Streak Telemetry (`buildCrossModeTelemetry`) on `/hub/trivia/stats`.
+  * Gates: `__tests__/trivia-nextgen-upgrades-20261201.test.mjs` (registered in `__tests__/_test-guards-exist.test.mjs`).

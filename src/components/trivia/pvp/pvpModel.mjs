@@ -701,3 +701,165 @@ export function buildPvpCategoryBreakdown(reviewItems) {
 
     return breakdown;
 }
+
+/**
+ * Aggregates human-only head-to-head rivalry summaries from authoritative
+ * /api/trivia/pvp/history rows, strictly excluding Smarter Horses and
+ * anonymous/missing opponent identities.
+ */
+export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
+    if (!Array.isArray(historyRows) || historyRows.length === 0) return [];
+    const safeLimit = Number.isInteger(maxCards) && maxCards > 0 ? maxCards : 4;
+
+    const byKey = new Map();
+    for (const row of historyRows) {
+        if (!row || typeof row !== 'object') continue;
+        if (isPvpHorseOpponent(row)) continue;
+
+        const key = resolvePvpOpponentKey(row);
+        if (!key) continue;
+        const normKey = key.toLowerCase();
+
+        const opponent = row.opponent && typeof row.opponent === 'object' ? row.opponent : null;
+        const rawId = [opponent?.id, opponent?.userId, opponent?.user_id, row.opponentId, row.opponent_id]
+            .find((val) => typeof val === 'string' && val.trim().length > 0);
+        const rawName = String(
+            opponent?.displayName
+            ?? opponent?.display_name
+            ?? row.opponentName
+            ?? row.opponent_name
+            ?? key,
+        ).trim();
+        if (!rawName || rawName.toLowerCase() === 'player' || rawName.toLowerCase() === 'smarter horse') {
+            continue;
+        }
+
+        const outcome = String(row.outcome || '').trim().toLowerCase();
+        const rawNet = row.net ?? row.netDiamonds ?? row.net_diamonds;
+        const netValue = rawNet !== null && rawNet !== undefined && rawNet !== '' && Number.isFinite(Number(rawNet))
+            ? Math.trunc(Number(rawNet))
+            : 0;
+        const rawStake = Number(row.stake);
+        const stakeValue = Number.isInteger(rawStake) && rawStake > 0 ? rawStake : null;
+        const settledAt = typeof row.settledAt === 'string' && row.settledAt.trim() ? row.settledAt.trim() : null;
+        const settledMs = settledAt ? Date.parse(settledAt) : NaN;
+
+        const existing = byKey.get(normKey);
+        if (!existing) {
+            byKey.set(normKey, {
+                opponentKey: key,
+                opponentId: rawId ? rawId.trim() : null,
+                opponentName: rawName,
+                played: 1,
+                wins: outcome === 'win' ? 1 : 0,
+                losses: outcome === 'loss' ? 1 : 0,
+                ties: outcome === 'tie' ? 1 : 0,
+                netDiamonds: netValue,
+                lastStake: stakeValue,
+                lastOutcome: outcome || 'resolved',
+                lastPlayedAt: settledAt,
+                _lastPlayedMs: Number.isFinite(settledMs) ? settledMs : 0,
+            });
+            continue;
+        }
+
+        existing.played += 1;
+        if (outcome === 'win') existing.wins += 1;
+        else if (outcome === 'loss') existing.losses += 1;
+        else if (outcome === 'tie') existing.ties += 1;
+        existing.netDiamonds += netValue;
+        if (!existing.opponentId && rawId) existing.opponentId = rawId.trim();
+
+        const candidateMs = Number.isFinite(settledMs) ? settledMs : 0;
+        if (candidateMs > existing._lastPlayedMs) {
+            existing._lastPlayedMs = candidateMs;
+            existing.lastPlayedAt = settledAt;
+            if (stakeValue) existing.lastStake = stakeValue;
+            if (outcome) existing.lastOutcome = outcome;
+        } else if (!existing.lastStake && stakeValue) {
+            existing.lastStake = stakeValue;
+        }
+    }
+
+    return Array.from(byKey.values())
+        .sort((left, right) => (
+            (right.played - left.played)
+            || (right._lastPlayedMs - left._lastPlayedMs)
+            || (Math.abs(right.netDiamonds) - Math.abs(left.netDiamonds))
+            || left.opponentName.localeCompare(right.opponentName)
+        ))
+        .slice(0, safeLimit)
+        .map(({ _lastPlayedMs, ...card }) => card);
+}
+
+/**
+ * Computes an authoritative PvP Elo breakdown for a settled match result.
+ * Never fabricates Elo math: returns a numeric `delta` ONLY when backed by
+ * explicit server result fields or a verified pre- vs post-match rating
+ * transition (gamesPlayed incremented or Elo changed).
+ */
+export function computePvpEloDelta({ preMatchRating = null, postMatchRating = null, result = null } = {}) {
+    const numOrNull = (value) => (
+        value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+            ? Math.round(Number(value))
+            : null
+    );
+
+    const serverDelta = numOrNull(result?.eloDelta ?? result?.elo_delta);
+    const serverBefore = numOrNull(result?.eloBefore ?? result?.elo_before);
+    const serverAfter = numOrNull(result?.eloAfter ?? result?.elo_after);
+    const postElo = numOrNull(postMatchRating?.elo);
+    const preElo = numOrNull(preMatchRating?.elo);
+    const postGames = numOrNull(postMatchRating?.gamesPlayed);
+    const preGames = numOrNull(preMatchRating?.gamesPlayed);
+    const tierBefore = typeof preMatchRating?.tier === 'string' && preMatchRating.tier.trim()
+        ? preMatchRating.tier.trim()
+        : null;
+    const tierAfter = typeof postMatchRating?.tier === 'string' && postMatchRating.tier.trim()
+        ? postMatchRating.tier.trim()
+        : (typeof result?.eloTier === 'string' && result.eloTier.trim() ? result.eloTier.trim() : null);
+
+    if (serverDelta !== null) {
+        const afterElo = serverAfter ?? postElo;
+        const beforeElo = serverBefore ?? (afterElo !== null ? afterElo - serverDelta : preElo);
+        return {
+            beforeElo,
+            afterElo,
+            delta: serverDelta,
+            tierBefore,
+            tierAfter,
+            tierChanged: Boolean(tierBefore && tierAfter && tierBefore !== tierAfter),
+            gamesPlayedAfter: postGames,
+        };
+    }
+
+    if (preElo !== null && postElo !== null) {
+        const progressed = (postGames !== null && preGames !== null && postGames > preGames)
+            || postElo !== preElo;
+        if (progressed) {
+            return {
+                beforeElo: preElo,
+                afterElo: postElo,
+                delta: postElo - preElo,
+                tierBefore,
+                tierAfter,
+                tierChanged: Boolean(tierBefore && tierAfter && tierBefore !== tierAfter),
+                gamesPlayedAfter: postGames,
+            };
+        }
+    }
+
+    if (postElo !== null) {
+        return {
+            beforeElo: null,
+            afterElo: postElo,
+            delta: null,
+            tierBefore: null,
+            tierAfter,
+            tierChanged: false,
+            gamesPlayedAfter: postGames,
+        };
+    }
+
+    return null;
+}
