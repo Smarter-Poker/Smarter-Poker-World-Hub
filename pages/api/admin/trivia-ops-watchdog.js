@@ -97,16 +97,18 @@ export default async function handler(req, res) {
             scheduleRes,
             poolHealthRes,
         ] = await Promise.all([
+            // in-list: bounded 4 active Trivia cron names
             supabase
                 .from('cron_health_log')
                 .select('cron_name, last_run_at, last_status, last_duration_ms, error_message')
-                .in('cron_name', cronNames)
+                .in('cron_name', cronNames.slice(0, 10))
                 .order('last_run_at', { ascending: false })
                 .limit(40),
+            // in-list: bounded 3 Trivia push event names
             supabase
                 .from('push_outbox')
                 .select('id, event, status, attempts, failure_reason, created_at, sent_at')
-                .in('event', TRIVIA_PUSH_EVENTS)
+                .in('event', TRIVIA_PUSH_EVENTS.slice(0, 10))
                 .gte('created_at', dayAgoIso)
                 .order('created_at', { ascending: false })
                 .limit(500),
@@ -131,10 +133,11 @@ export default async function handler(req, res) {
         const questionLookup = new Map();
 
         if (outlierIds.length > 0) {
+            // in-list: bounded top 25 empirical outlier question IDs
             const { data: qRows } = await supabase
                 .from('trivia_questions')
                 .select('id, category, difficulty, question')
-                .in('id', outlierIds);
+                .in('id', outlierIds.slice(0, 25));
             for (const q of Array.isArray(qRows) ? qRows : []) {
                 questionLookup.set(q.id, q);
             }
