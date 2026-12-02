@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       .from('bankroll_ledger')
       .select('net_result, gross_in, gross_out, entry_date, category, is_revision')
       .eq('user_id', user.id)
-      .in('location_id', locationIds)
+      .in('location_id', locationIds.slice(0, 50))
       .order('entry_date', { ascending: false })
       .limit(500);
 
