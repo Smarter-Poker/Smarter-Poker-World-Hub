@@ -131,7 +131,7 @@ export const TRAINING_LIBRARY = [
     { id: 'spins-003', name: 'Button Limp', focus: 'Trap strategies', category: 'SPINS', difficulty: 3, icon: '◆', tags: ['exploitative'] },
     { id: 'spins-004', name: 'SNG Endgame', focus: 'Final 2 battles', category: 'SPINS', difficulty: 3, icon: '★', tags: ['gto'] },
     { id: 'spins-005', name: 'Phase Shifting', focus: 'Stack depth transitions', category: 'SPINS', difficulty: 3, icon: '↻', tags: ['gto', 'math'] },
-    { id: 'spins-006', name: 'Limb Trap', focus: 'Limp-call lines', category: 'SPINS', difficulty: 3, icon: '○', tags: ['exploitative'] },
+    { id: 'spins-006', name: 'Limp Trap', focus: 'Limp-call lines', category: 'SPINS', difficulty: 3, icon: '○', tags: ['exploitative'] },
     { id: 'spins-007', name: '50/50 Survival', focus: 'Extreme ICM', category: 'SPINS', difficulty: 4, icon: '◇', tags: ['math', 'gto'] },
     { id: 'spins-008', name: 'Aggression Mode', focus: 'Constant pressure', category: 'SPINS', difficulty: 3, icon: '▲', tags: ['exploitative'] },
     { id: 'spins-009', name: 'Chip Lead Lock', focus: 'Protecting the lead', category: 'SPINS', difficulty: 3, icon: '■', tags: ['gto'] },

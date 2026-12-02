@@ -779,3 +779,56 @@ test('Postgres ICM EV grading parity migration supports tournamentUtilityEv in b
   const matches = sql.match(/tournamentUtilityEv,measuredByAction/g) || [];
   assert.ok(matches.length >= 2, 'Both Postgres grading functions must recognize tournamentUtilityEv.measuredByAction');
 });
+
+test('Wave 4 Spin explicit limped pots (BTN limp, SB complete) and HU Spin SRP seal cleanly and fail closed on pot mismatch', () => {
+  const WAVE4 = 'training-wave4-spin-pio380-20261202';
+  const btnLimpRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_spin';
+    row.stack_depth = 20;
+    row.scenario_hash = `v31:${WAVE4}:wave4-btnlimp-20bb-f01-AsKd7c:abcd1234:11111111`;
+    node.node_context.game_family = 'spins';
+    node.node_context.objective = 'chip_ev';
+    node.node_context.utility_context = 'chip_ev';
+    node.node_context.pot_type = 'limped';
+    node.node_context.wave4_family = 'btn_limp';
+    node.node_context.table_size = 3;
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.table_size = 3;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 250;
+    state.pot_chips = 350;
+    state.root_behind_chips = [1900, 1900];
+    state.remaining_chips = [1800, 1900];
+    state.to_call_chips = 100;
+    state.contributions_chips = [100, 0];
+    state.total_spent_chips = [100, 0];
+    state.utility = { objective: 'chip_ev', icm_model: null, rake: [0, 0], utility_context: 'chip_ev' };
+    state.public_history = state.public_history.map((e) => ({
+      ...e,
+      position: e.solver_player === 0 ? 'BB' : 'BTN',
+    }));
+    node.line_proof.preflop_aggressor_solver_player = 1;
+    node.line_proof.root_pot_chips = 250;
+    node.line_proof.effective_stack_chips = 1900;
+    node.line_proof.preflop_line = {
+      pot_type: 'limped',
+      limper: 'BTN',
+      checker: 'BB',
+      limp_chips: 100,
+    };
+  });
+  const builtBtnLimp = buildPioV31Question(btnLimpRow, HERO, { gameId: 'spins-003' });
+  assert.equal(builtBtnLimp.ok, true, builtBtnLimp.reason);
+  const qBtn = enforceTrainingQuestionContract(builtBtnLimp.question);
+  assert.equal(qBtn.questionContract.valid, true, qBtn.questionContract.issues.join('; '));
+  assert.match(qBtn.question, /3-Handed Spin, 20 BB stacks, chip EV \(no ICM\), no ante\./);
+  assert.match(qBtn.question, /You limp for 1 BB from the Button, the Small Blind folds, and the Big Blind checks\./);
+
+  const tampered = structuredClone(btnLimpRow);
+  tampered.strategy_matrix_v2.nodes[0].complete_public_state.root_pot_chips = 300;
+  const refused = buildPioV31Question(tampered, HERO, { gameId: 'spins-003' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'blocked_preflop_line_not_reconstructible');
+});

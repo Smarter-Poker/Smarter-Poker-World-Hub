@@ -123,7 +123,11 @@ function loadHandler(captured, {
       reconcileAnswerKey() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
-    '../../../src/lib/training/cacheContract.mjs': { filterCachedRowsForGame: (rows) => rows },
+    '../../../src/lib/training/cacheContract.mjs': {
+      filterCachedRowsForGame: (rows) => rows,
+      isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
+      isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
+    },
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,
       isTrainingQuestionValid: () => true,

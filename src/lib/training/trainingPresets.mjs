@@ -15,6 +15,15 @@
 
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 
+// Single canonical list of catalog games whose default variant is PLO4.
+// Never duplicate this list in API routes, concept generators, or leak analyzers:
+// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
+export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+
+export function isDefaultPlo4Game(gameId) {
+  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
+}
+
 export const SUPPORTED_VARIANTS = Object.freeze(['nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
 export const SUPPORTED_STRUCTURES = Object.freeze(['no_limit', 'pot_limit', 'fixed_limit']);
 export const SUPPORTED_FORMATS = Object.freeze(['cash', 'mtt', 'spins', 'hu', '9max']);
@@ -576,10 +585,12 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
   }
 
   let basePreset = TRAINING_PRESETS.cash_nlh_6max;
-  if (gameId === 'mtt-015' || gameId === 'spins-004' || /heads[- ]?up/i.test(String(gameObj.name || ''))) {
+  if (gameId === 'mtt-015' || gameId === 'spins-008') {
     basePreset = TRAINING_PRESETS.hu_duel_2max;
   } else if (gameId.startsWith('spins-') || category === 'SPINS') {
     basePreset = TRAINING_PRESETS.spins_hyper_3max;
+  } else if (['psy-005', 'psy-013', 'psy-018'].includes(gameId)) {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, format: 'mtt', title: '9-Max Live Psychology' };
   } else if (gameId === 'mtt-018') {
     basePreset = {
       ...TRAINING_PRESETS.plo4_pot_limit_cash,

@@ -89,6 +89,20 @@ export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
       }),
     }),
   }),
+  // Training Wave 4 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability)
+  // for 3-Max Spin BTN/SB limped pots (20 BB) and Heads-Up Spin 20 BB SRP.
+  'training-wave4-spin-pio380-20261202': Object.freeze({
+    label: 'Wave 4 Spins',
+    families: Object.freeze({
+      gto_v31_training_spin: Object.freeze({
+        tableSizes: Object.freeze([2, 3]),
+        format: 'spins',
+        catalogFormat: 'spins_wave4',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['chip_ev']),
+      }),
+    }),
+  }),
 });
 
 /** The serving rule for one row's dataset and family, or null. */
@@ -207,6 +221,12 @@ export function reconstructPioV31Preflop(read) {
         else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
       }
       actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.threeBetChips });
+    } else if (explicit.potType === 'limped') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: explicit.openChips });
+        else if (seat === explicit.caller) actions.push({ street: 'preflop', actor: seat, action: 'check', amountChips: null });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
     } else {
       for (const seat of order) {
         if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
@@ -604,7 +624,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const heroHand = handNotation(heroCards);
   const startBb = preflop.startChipsBySeat[heroSeat] / cpb;
   const tableWords = family.format === 'spins'
-    ? `${tableSize}-Handed Spin`
+    ? (tableSize === 2 ? 'Heads-Up Spin' : `${tableSize}-Handed Spin`)
     : family.format === 'mtt'
       ? `${tableSize}-Handed Tournament`
       : tableSize === 2
@@ -641,6 +661,18 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       ? `you call from ${seatWords(heroSeat)}`
       : `${seatWords(preflop.callerSeat)} calls`;
     preflopLine = `Preflop: ${straddlePart}, ${openPart}${foldedWords}, and ${callPart}.`;
+  } else if (preflop.potType === 'limped') {
+    const isSbComplete = preflop.openerSeat === 'SB';
+    const limpPart = preflop.openerSeat === heroSeat
+      ? (isSbComplete ? 'you complete to 1 BB from the Small Blind' : `you limp for 1 BB from the ${seatWords(heroSeat)}`)
+      : (isSbComplete ? 'the Small Blind completes to 1 BB' : `the ${seatWords(preflop.openerSeat)} limps for 1 BB`);
+    const checkPart = preflop.callerSeat === heroSeat
+      ? 'you check from the Big Blind'
+      : 'the Big Blind checks';
+    const leadFold = isSbComplete && tableSize === 3 ? 'The Button folds, ' : '';
+    const midFold = !isSbComplete && tableSize === 3 ? ', the Small Blind folds' : '';
+    const capLimp = leadFold ? limpPart : limpPart.charAt(0).toUpperCase() + limpPart.slice(1);
+    preflopLine = `Preflop: ${leadFold}${capLimp}${midFold}, and ${checkPart}.`;
   } else {
     const openerWords = preflop.openerSeat === heroSeat
       ? `You raise to ${formatBb(preflop.raiseBb)} BB from the ${seatWords(heroSeat)}`

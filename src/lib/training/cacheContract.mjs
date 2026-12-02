@@ -3,6 +3,28 @@ import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
 
 const normalize = (value) => String(value || '').trim().toUpperCase();
 
+// Single canonical list of catalog games whose default variant is PLO4.
+// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
+export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+
+export function isDefaultPlo4Game(gameId) {
+  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
+}
+
+// Audited tournament BBA push/fold & PKO chart families (rejects older no-ante 'Tournament').
+export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze([
+  'Tournament_bba',
+  'Tournament_3max_bba',
+  'Tournament_6max_bba',
+  'Tournament_6max_pko_bba',
+  'Tournament_9max_bba',
+]);
+
+export function isAuditedTournamentChartScenarioHash(hash) {
+  const parts = String(hash || '').trim().split('|');
+  return parts[0] === 'chart' && AUDITED_TOURNAMENT_CHART_GAME_TYPES.includes(parts[1]);
+}
+
 /**
  * Questions produced by the deterministic/curated engines still belong to the
  * exact Training game contract that requested them. Preserve authored values,
@@ -39,7 +61,7 @@ function optionFamilies(question) {
   }));
 }
 
-function isChartQuestion(row) {
+function isChartQuestion(row, gameConfig = null) {
   const question = row?.question_data || {};
   const engineType = normalize(row?.engine_type);
   const questionType = normalize(question.type);
@@ -49,10 +71,38 @@ function isChartQuestion(row) {
   const legalDecision = (families.has('PUSH') && families.has('FOLD'))
     || (families.has('YES') && families.has('NO'));
 
-  return (engineType === 'CHART' || questionType === 'CHART')
+  if (!((engineType === 'CHART' || questionType === 'CHART')
     && (!street || street === 'PREFLOP')
     && (!Array.isArray(board) || board.length === 0)
-    && legalDecision;
+    && legalDecision)) {
+    return false;
+  }
+
+  if (gameConfig && typeof gameConfig === 'object') {
+    const scenario = question.scenario || {};
+    if (typeof gameConfig.chartGameType === 'string' && gameConfig.chartGameType.trim().length > 0) {
+      if (String(scenario.chartGameType || '').trim() !== gameConfig.chartGameType.trim()) {
+        return false;
+      }
+    }
+    const minStack = Number(gameConfig.chartMinStack);
+    const maxStack = Number(gameConfig.chartMaxStack);
+    const stackDepth = Number(scenario.stackDepth ?? question.stackDepth);
+    if (Number.isFinite(stackDepth)) {
+      if (Number.isFinite(minStack) && stackDepth < minStack) return false;
+      if (Number.isFinite(maxStack) && stackDepth > maxStack) return false;
+    }
+    if (Array.isArray(gameConfig.chartNodes) && gameConfig.chartNodes.length > 0) {
+      const node = String(scenario.chartNode || '').trim();
+      if (node && !gameConfig.chartNodes.includes(node)) return false;
+    }
+    if (Array.isArray(gameConfig.chartPositions) && gameConfig.chartPositions.length > 0) {
+      const heroPos = normalize(scenario.heroPosition || scenario.position);
+      const allowed = new Set(gameConfig.chartPositions.map((p) => normalize(p)));
+      if (heroPos && !allowed.has(heroPos)) return false;
+    }
+  }
+  return true;
 }
 
 function isScenarioQuestion(row) {
@@ -153,7 +203,7 @@ export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
   const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
   const source = normalize(gameConfig?.sourceOfTruth);
 
-  if (source === 'ICMIZER') return streetCompatible.filter(isChartQuestion);
+  if (source === 'ICMIZER') return streetCompatible.filter((row) => isChartQuestion(row, gameConfig));
   if (source === 'SCENARIO') return streetCompatible.filter(isScenarioQuestion);
 
   return streetCompatible.filter((row) => pioContractMatches(row, gameConfig, options));

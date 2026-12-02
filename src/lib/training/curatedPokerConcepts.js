@@ -10,6 +10,7 @@
 
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
+import { isDefaultPlo4Game } from './trainingPresets.mjs';
 
 const FACTS = {
   rfi: {
@@ -273,7 +274,7 @@ export function generateCuratedPokerConceptBatch({
         ? 'plo6'
         : family === 'plo8' || family === 'plo_hilo'
           ? 'plo8'
-          : (family.includes('plo') || ['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)))
+          : (family.includes('plo') || isDefaultPlo4Game(gameId))
             ? 'plo4'
             : 'nlh';
   const isPloVariant = effectiveVariant.startsWith('plo');

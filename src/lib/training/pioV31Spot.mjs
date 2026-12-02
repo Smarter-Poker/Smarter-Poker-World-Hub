@@ -154,6 +154,30 @@ function verifyExplicitPreflopLine(node, state) {
     };
   }
 
+  if (pl.pot_type === 'limped') {
+    const limper = pl.limper;
+    const checker = pl.checker;
+    const limpChips = pl.limp_chips;
+    if (typeof limper !== 'string' || typeof checker !== 'string'
+      || limper === checker || checker !== 'BB'
+      || !inHand.has(limper) || !inHand.has(checker)) return null;
+    if (!Number.isSafeInteger(limpChips) || limpChips !== cpb) return null;
+    const deadChips = !inHand.has('SB') ? sb : 0;
+    if (state.root_pot_chips !== 2 * cpb + deadChips) return null;
+    return {
+      potType: 'limped',
+      opener: limper,
+      openChips: cpb,
+      threeBettor: null,
+      threeBetChips: null,
+      caller: checker,
+      straddleBb: 0,
+      straddler: null,
+      finalPreflopChips: cpb,
+      deadChips,
+    };
+  }
+
   return null;
 }
 

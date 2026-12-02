@@ -67,7 +67,7 @@ export const PLAYER_COUNT_MAP = {
     'spins-005': 3, // Phase Shifting
     'spins-006': 3, // Limp Trap
     'spins-007': 3, // 50/50 Survival
-    'spins-008': 3, // Aggression Mode
+    'spins-008': 2, // Aggression Mode (Heads-Up Spin & Go, 20 BB)
     'spins-009': 3, // Chip Lead Lock
     'spins-010': 3, // Boss: Spin Master
 
@@ -100,7 +100,7 @@ export const PLAYER_COUNT_MAP = {
     'adv-004': 6, // Range Construction
     'adv-005': 6, // Frequency Math
     'adv-006': 6, // EV Calculations
-    'adv-007': 2, // Indifference Theory (TOY GAME / HEADS UP)
+    'adv-007': 6, // Indifference Theory (6-Max Cash R8 solver spots)
     'adv-008': 6, // Range Advantage
     'adv-009': 6, // Nut Advantage
     'adv-010': 6, // Board Coverage
@@ -114,6 +114,15 @@ export const PLAYER_COUNT_MAP = {
     'adv-018': 6, // Polarity Index
     'adv-019': 6, // Solver Scripts
     'adv-020': 6, // Boss: GTO Apex
+
+    // SPECIAL GAMES (7 games in TRAINING_LIBRARY)
+    'tournament-prep': 9, // Tournament Prep (9-Max MTT ICM)
+    'final-table-sim': 9, // Final Table Sim (9-Max Final Table ICM)
+    'quiz-gauntlet': 6, // Quiz Gauntlet (6-Max Cash/MTT/Spins)
+    'hand-lab': 6, // Hand Lab V2 (6-Max Cash)
+    'bluff-catcher': 6, // Bluff Catcher (6-Max Cash)
+    'mixed-strategy-lab': 6, // Mixed Strategy Lab (6-Max Cash)
+    'study-group': 6, // Study Group (6-Max Cash/MTT)
 };
 
 // Helper function to get player count for a game

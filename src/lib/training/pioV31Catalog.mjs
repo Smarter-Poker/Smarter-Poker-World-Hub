@@ -20,6 +20,7 @@ export { PIO_V31_CATALOG_GAME_IDS } from './pioV31GameIds.mjs';
 const R8 = 'horse-v31-public215-cash-r8-20261107';
 const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
 const WAVE2 = 'training-wave2-pio380-20261201';
+const WAVE4 = 'training-wave4-spin-pio380-20261202';
 
 export const PIO_V31_LEVELS = 10;
 export const PIO_V31_QUESTIONS_PER_LEVEL = 60;
@@ -57,6 +58,7 @@ export function pioV31SpotMeta(liteRow) {
     dataset: pioV31DatasetOf(liteRow.scenario_hash),
     format: servableFamily?.catalogFormat || servableFamily?.format || null,
     wave2Family: context.wave2_family || null,
+    wave4Family: context.wave4_family || null,
     street: state.street,
     tableSize: Number(state.table_size),
     stackDepth: Number(liteRow.stack_depth) || (cpb > 0 ? Math.round(effBehindChips / cpb) : null),
@@ -221,15 +223,36 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: () => true,
     acceptsAnswer: (difficulty) => difficulty.secondFrequency >= 0.2 && difficulty.evGapBb <= 0.1,
   }),
+  'spins-001': Object.freeze({
+    title: 'Hyper Opener',
+    formats: Object.freeze(['spins']),
+    acceptsSpot: (spot) => spot.objective === 'chip_ev' && spot.stackDepth <= 25
+      && ['cbet', 'delayed_cbet', 'barrel'].includes(spot.nodeRole),
+  }),
   'spins-002': Object.freeze({
     title: 'Jackpot Pressure',
     formats: Object.freeze(['spins']),
     acceptsSpot: (spot) => spot.objective === 'icm' && spot.icmStage === 'spin_icm',
   }),
+  'spins-003': Object.freeze({
+    title: 'Button Limp',
+    formats: Object.freeze(['spins_wave4']),
+    acceptsSpot: (spot) => spot.dataset === WAVE4 && spot.wave4Family === 'btn_limp',
+  }),
   'spins-005': Object.freeze({
     title: 'Phase Shifting',
     formats: Object.freeze(['spins']),
     acceptsSpot: (spot) => spot.objective === 'chip_ev',
+  }),
+  'spins-006': Object.freeze({
+    title: 'Limp Trap',
+    formats: Object.freeze(['spins_wave4']),
+    acceptsSpot: (spot) => spot.dataset === WAVE4 && spot.wave4Family === 'sb_limp',
+  }),
+  'spins-008': Object.freeze({
+    title: 'Aggression Mode',
+    formats: Object.freeze(['spins_wave4']),
+    acceptsSpot: (spot) => spot.dataset === WAVE4 && spot.wave4Family === 'hu_spin_srp',
   }),
   'spins-009': Object.freeze({
     title: 'Chip Lead Lock',
@@ -395,7 +418,11 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
 
 export function pioV31GamesForSpot(spot) {
   if (!spot || !spot.format) return [];
-  if (spot.potType !== 'srp' && !(spot.potType === '3bet' && spot.format === 'cash_wave2')) return [];
+  if (
+    spot.potType !== 'srp'
+    && !(spot.potType === '3bet' && spot.format === 'cash_wave2')
+    && !(spot.potType === 'limped' && spot.format === 'spins_wave4')
+  ) return [];
   if (spot.objective === 'icm' && !spot.icmModelId) return [];
   return Object.entries(PIO_V31_GAME_CATALOG)
     .filter(([, game]) => (game.formats || ['cash']).includes(spot.format) && game.acceptsSpot(spot))

@@ -10,8 +10,8 @@ export const PIO_V31_CATALOG_GAME_IDS = Object.freeze([
   'cash-002', 'cash-003', 'cash-004', 'cash-006', 'cash-007', 'cash-009', 'cash-010', 'cash-011',
   'cash-012', 'cash-013', 'cash-014', 'cash-015', 'cash-017', 'cash-018', 'cash-019', 'cash-021',
   'cash-022', 'cash-023', 'cash-024', 'cash-025',
-  // Spins chip-EV & ICM (4)
-  'spins-002', 'spins-005', 'spins-009', 'spins-010',
+  // Spins chip-EV, limped, HU & ICM (8 — all 10 Spins solved/charted!)
+  'spins-001', 'spins-002', 'spins-003', 'spins-005', 'spins-006', 'spins-008', 'spins-009', 'spins-010',
   // MTT chip-EV & ICM (15)
   'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-012', 'mtt-013', 'mtt-014',
   'mtt-015', 'mtt-017', 'mtt-021', 'mtt-024', 'mtt-025', 'tournament-prep', 'final-table-sim',

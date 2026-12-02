@@ -254,6 +254,9 @@ export const CHART_GAME_TYPES = Object.freeze([
 ]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
 export const TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_bba';
+export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze(
+  CHART_GAME_TYPES.filter((type) => /^Tournament_(?:\d+max_(?:pko_)?)?bba$/.test(type))
+);
 // First-in jams for seats with several players still to act, solved with
 // overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
 // Only table sizes listed here have been solved and installed.
