@@ -2827,3 +2827,32 @@ test('MAG LAW 31: the Strategy Lab table art fills the space left on the page an
     assert.match(css, /\.spm-figure--fill \{[^}]*container-type: size;/, 'a fill figure is a size container');
     assert.match(css, /@container \(min-aspect-ratio: 9 \/ 2\) \{\s*\.spm-figure--fill \.spm-figure__frame \{\s*display: none;/, 'a too-shallow fill figure is hidden instead of printed as a strip');
 });
+
+test('MAG LAW 32: quiz answers sit in a two-column grid so four options always fit on the page, and print ads never repeat a QR as a button', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /<div className="spm-quiz-options">/, 'quiz options render inside the options grid');
+    assert.match(css, /\.spm-quiz-options \{[^}]*display: grid;[^}]*grid-template-columns: 1fr 1fr;/, 'the options grid has two columns');
+    assert.match(css, /\.spm-quiz-options \.spm-option \+ \.spm-option \{[^}]*margin-top: 0;/, 'grid options carry no stacked margin');
+    assert.match(renderer, /page\?\.ctaLabel && !\(isPrint\(mode\) && page\?\.showQr\)/, 'a print ad with a QR drops the on-screen button');
+});
+
+test('MAG LAW 33: cover page references never break across lines and a photo caption keeps its space after the label', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /\\u00a0p\.\\u00a0\$\{l\.pageNumber\}/, 'the coverline page ref uses non-breaking spaces');
+    assert.match(css, /\.spm-coverline__page \{[^}]*white-space: nowrap;/, 'the coverline page ref never wraps');
+    assert.match(renderer, /<b>Photo<\/b> \{caption\}/, 'the Photo label is followed by a space');
+    assert.match(renderer, /\{credit && caption \? ' ' : null\}/, 'a figure credit and caption are separated by a space');
+});
+
+test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow or comparison symbols', async () => {
+    const { SPOT_OF_THE_WEEK_CATALOG } = await import('../src/lib/newsletter/weeklyWireCatalog.mjs');
+    for (const spot of SPOT_OF_THE_WEEK_CATALOG) {
+        for (const option of spot.options || []) {
+            const label = typeof option === 'string' ? option : (option?.label || '');
+            assert.doesNotMatch(label, /[<>~]|->/, `${spot.slug}: answer "${label}" uses a symbol instead of words`);
+        }
+        assert.doesNotMatch(spot.evSummary || '', /->|~/, `${spot.slug}: the EV summary uses a symbol instead of words`);
+    }
+});

@@ -1503,7 +1503,7 @@ export function buildMagazineManifestFromVault({
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
             runningHeader: 'Tournament ICM Lab • Final Table Pressure',
-            headline: `Final-Table ICM Lab: ${icmSpot.title}`,
+            headline: `Tournament ICM Lab: ${icmSpot.title}`,
             subheadline: `${icmSpot.category} • Navigating Asymmetric Pay-Jump Risk`,
             byline: 'Smarter.Poker Tournament Lab',
             imageUrl: icmSpot.cardImageUrl,
