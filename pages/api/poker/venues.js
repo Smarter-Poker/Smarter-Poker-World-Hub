@@ -1910,8 +1910,9 @@ export default async function handler(req, res) {
 
           // --- Single venue by ID: attach daily tournament schedules + venue news ---
           if (id && venues.length > 0) {
-              // Projected onto the public column allow-list before anything is
-              // attached (publicVenueFields.mjs); home groups pass through.
+              // Capture internal schedule_last_scraped_at for freshness computation before
+              // projecting onto the public column allow-list (publicVenueFields.mjs).
+              const scheduleLastScrapedAt = venues[0]?.schedule_last_scraped_at ?? null;
               const venue = projectPublicVenueRow(venues[0]);
 
               // venue_daily_tournaments / venue_news / venue_game_schedules are all
@@ -1939,7 +1940,6 @@ export default async function handler(req, res) {
                   venue.schedule_unavailable = venue.daily_tournaments.length === 0;
                   if (!venue.venue_news) venue.venue_news = [];
                   if (venue.game_schedule === undefined) venue.game_schedule = null;
-                  venue = projectPublicVenueRow(venue);
                   return res.status(200).json({
                       success: true,
                       data: redactPublicVenue(venue),
@@ -1986,7 +1986,9 @@ export default async function handler(req, res) {
               // Same derivation as the venue page's getServerSideProps: the
               // badge and empty state read this, not the legacy last_scraped
               // column the collector no longer writes.
+              if (scheduleLastScrapedAt) venue.schedule_last_scraped_at = scheduleLastScrapedAt;
               venue.schedule_freshness = describeVenueScheduleFreshness(venue, freshnessRows);
+              delete venue.schedule_last_scraped_at;
 
               // === VENUE NEWS from Supabase ===
               try {
@@ -2027,7 +2029,6 @@ export default async function handler(req, res) {
                   venue.game_schedule = null;
               }
 
-              venue = projectPublicVenueRow(venue);
               return res.status(200).json({
                   success: true,
                   data: redactPublicVenue(venue),
