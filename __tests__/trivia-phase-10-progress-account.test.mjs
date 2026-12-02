@@ -211,6 +211,7 @@ test('every native settings toggle has a unique accessible name', () => {
     'Timer Visibility',
     'Auto-Advance On Correct',
     'Sound Effects',
+    'Shot-Clock Ticks',
     'Haptic Vibration',
     'Screen Shake',
     'Reduced Motion',

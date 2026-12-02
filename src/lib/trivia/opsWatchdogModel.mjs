@@ -596,3 +596,133 @@ export function detectStaleAndDuplicateQuestions(questionRows, nowMs = Date.now(
         nearDuplicates,
     };
 }
+
+/**
+ * Computes Smarter Horse Realism metrics (human vs horse average PvP Elo and
+ * 7-day human win rate vs Smarter Horses) alongside the 7-day Trivia funnel
+ * (Daily -> PvP / Nightly human overlap). Pure and deterministic.
+ */
+export function summarizeHorseRealismAndFunnel({
+    pvpRatings = [],
+    profileMap = new Map(),
+    pvpMatches7d = [],
+    dailyScores7d = [],
+    nightlyEntrants7d = [],
+} = {}) {
+    const isHorseUser = (uid) => {
+        if (!uid) return false;
+        const prof = profileMap instanceof Map
+            ? profileMap.get(uid)
+            : (profileMap && profileMap[uid]) || null;
+        return prof?.is_horse === true;
+    };
+
+    let humanEloSum = 0;
+    let humanRatedCount = 0;
+    let horseEloSum = 0;
+    let horseRatedCount = 0;
+
+    for (const row of Array.isArray(pvpRatings) ? pvpRatings : []) {
+        if (!row?.user_id || !Number.isFinite(Number(row.elo))) continue;
+        const elo = Number(row.elo);
+        if (isHorseUser(row.user_id)) {
+            horseEloSum += elo;
+            horseRatedCount += 1;
+        } else {
+            humanEloSum += elo;
+            humanRatedCount += 1;
+        }
+    }
+
+    const humanAvgElo = humanRatedCount > 0 ? Math.round(humanEloSum / humanRatedCount) : null;
+    const horseAvgElo = horseRatedCount > 0 ? Math.round(horseEloSum / horseRatedCount) : null;
+    const eloGap = humanAvgElo !== null && horseAvgElo !== null ? humanAvgElo - horseAvgElo : null;
+
+    let humanVsHorseSettled7d = 0;
+    let humanWinsVsHorse7d = 0;
+    let humanVsHumanSettled7d = 0;
+    const pvpHumanUsers = new Set();
+
+    for (const m of Array.isArray(pvpMatches7d) ? pvpMatches7d : []) {
+        if (!m || typeof m !== 'object') continue;
+        const p1 = m.player1_id || null;
+        const p2 = m.player2_id || null;
+        const p1Horse = isHorseUser(p1);
+        const p2Horse = isHorseUser(p2);
+        if (p1 && !p1Horse) pvpHumanUsers.add(p1);
+        if (p2 && !p2Horse) pvpHumanUsers.add(p2);
+
+        const status = String(m.status || '').toLowerCase();
+        const isSettled = status === 'completed' || status === 'settled' || Boolean(m.winner_id);
+        if (!isSettled || !p1 || !p2) continue;
+
+        if (p1Horse !== p2Horse) {
+            humanVsHorseSettled7d += 1;
+            const humanId = p1Horse ? p2 : p1;
+            if (m.winner_id && m.winner_id === humanId) {
+                humanWinsVsHorse7d += 1;
+            }
+        } else if (!p1Horse && !p2Horse) {
+            humanVsHumanSettled7d += 1;
+        }
+    }
+
+    const humanWinRateVsHorsesPct = humanVsHorseSettled7d > 0
+        ? Math.round((humanWinsVsHorse7d / humanVsHorseSettled7d) * 1000) / 10
+        : null;
+
+    const realismStatus = humanWinRateVsHorsesPct === null
+        ? 'no_sample'
+        : (humanWinRateVsHorsesPct >= 35 && humanWinRateVsHorsesPct <= 70 ? 'healthy' : 'review');
+
+    const dailyUsers = new Set();
+    for (const row of Array.isArray(dailyScores7d) ? dailyScores7d : []) {
+        if (row?.user_id && !isHorseUser(row.user_id)) {
+            dailyUsers.add(row.user_id);
+        }
+    }
+
+    const nightlyHumanUsers = new Set();
+    let nightlyHorseEntries7d = 0;
+    for (const row of Array.isArray(nightlyEntrants7d) ? nightlyEntrants7d : []) {
+        if (!row || row.entry_state === 'refunded') continue;
+        if (row.participant_kind === 'human' && row.participant_id) {
+            nightlyHumanUsers.add(row.participant_id);
+        } else if (row.participant_kind === 'horse') {
+            nightlyHorseEntries7d += 1;
+        }
+    }
+
+    let dailyToNightlyOverlap = 0;
+    let dailyToPvpOverlap = 0;
+    for (const uid of dailyUsers) {
+        if (nightlyHumanUsers.has(uid)) dailyToNightlyOverlap += 1;
+        if (pvpHumanUsers.has(uid)) dailyToPvpOverlap += 1;
+    }
+
+    const dailyCount = dailyUsers.size;
+    return {
+        horseRealism: {
+            status: realismStatus,
+            humanRatedCount,
+            horseRatedCount,
+            humanAvgElo,
+            horseAvgElo,
+            eloGap,
+            humanVsHorseSettled7d,
+            humanWinsVsHorse7d,
+            humanVsHumanSettled7d,
+            humanWinRateVsHorsesPct,
+        },
+        funnel7d: {
+            dailyHumanPlayers: dailyCount,
+            pvpHumanPlayers: pvpHumanUsers.size,
+            nightlyHumanPlayers: nightlyHumanUsers.size,
+            nightlyHorseEntries: nightlyHorseEntries7d,
+            dailyToPvpOverlap,
+            dailyToPvpPct: dailyCount > 0 ? Math.round((dailyToPvpOverlap / dailyCount) * 1000) / 10 : null,
+            dailyToNightlyOverlap,
+            dailyToNightlyPct: dailyCount > 0 ? Math.round((dailyToNightlyOverlap / dailyCount) * 1000) / 10 : null,
+        },
+    };
+}

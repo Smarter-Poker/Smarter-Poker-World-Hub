@@ -348,11 +348,22 @@ function BracketPathStrip({ pathSummary }) {
                             : step.status === 'lost'
                                 ? 'tc-ink--red'
                                 : 'tc-ink--muted';
+                    const statusMarker = step.status === 'won'
+                        ? 'W'
+                        : step.status === 'bye'
+                            ? 'Bye'
+                            : step.status === 'live'
+                                ? 'Live'
+                                : step.status === 'lost'
+                                    ? 'L'
+                                    : 'Next';
                     return (
                         <li
                             key={step.roundNumber}
                             data-path-round={step.roundNumber}
                             data-path-status={step.status}
+                            data-status-marker={statusMarker}
+                            aria-label={`${step.label} ${statusMarker}`}
                             className={textInk}
                             style={{
                                 padding: '4px 8px',
@@ -363,7 +374,7 @@ function BracketPathStrip({ pathSummary }) {
                                 fontWeight: 700,
                             }}
                         >
-                            {step.label}
+                            <span>{statusMarker}</span>{' '}<span>{step.label}</span>
                         </li>
                     );
                 })}
@@ -465,6 +476,96 @@ function RunHistory({ history }) {
     );
 }
 
+function WhyYouBustedCard({ eliminationLeak, onReviewSession }) {
+    if (!eliminationLeak) return null;
+    const weakest = eliminationLeak.weakestCategory || null;
+    const tieBreakInfo = formatTieBreakReason(eliminationLeak.decidedReason);
+    const drillHref = weakest?.drillHref || '/hub/trivia/study';
+    return (
+        <section
+            data-why-you-busted="true"
+            aria-label="Why You Busted Leak Summary"
+            style={{
+                marginTop: '10px',
+                padding: '12px',
+                border: '1px solid #f02849',
+                borderRadius: '8px',
+                background: '#050607',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="tc-label tc-ink--red">Why You Busted</span>
+                <span className="tc-ink--muted" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+                    Round {exactDiamonds(eliminationLeak.roundNumber)} | {exactDiamonds(eliminationLeak.missedCount)} Of {exactDiamonds(eliminationLeak.totalQuestions)} Missed
+                </span>
+            </div>
+            {weakest ? (
+                <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.9rem' }}>
+                    Weakest Spot: <strong className="tc-ink--blue">{weakest.label}</strong> ({exactDiamonds(weakest.correct)} / {exactDiamonds(weakest.total)} Correct, {exactDiamonds(weakest.accuracy)}%)
+                </p>
+            ) : (
+                <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.9rem' }}>
+                    {eliminationLeak.missedCount === 0
+                        ? 'Zero Missed Answers. Speed Decided This Round.'
+                        : `${exactDiamonds(eliminationLeak.missedCount)} Missed Spots Decided This Round.`}
+                </p>
+            )}
+            {tieBreakInfo?.isTieBreak ? (
+                <p style={{ margin: 0, color: '#86daff', fontSize: '0.84rem', fontWeight: 600 }}>
+                    {tieBreakInfo.label}
+                </p>
+            ) : null}
+            <div className="tt-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <a
+                    href={drillHref}
+                    className="tc-word tc-ink--blue"
+                    style={{
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        border: '1px solid #86daff',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        textDecoration: 'none',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                    }}
+                >
+                    Train This Spot
+                </a>
+                <a
+                    href="/hub/trivia/study"
+                    className="tc-word tc-ink--silver"
+                    style={{
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        border: '1px solid #445e77',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        textDecoration: 'none',
+                        fontSize: '0.84rem',
+                    }}
+                >
+                    Drill Missed Questions
+                </a>
+                {onReviewSession && eliminationLeak.sessionId ? (
+                    <TriviaGlassAction
+                        label={`Review Round ${exactDiamonds(eliminationLeak.roundNumber)}`}
+                        ink="blue"
+                        onClick={() => onReviewSession(eliminationLeak.sessionId)}
+                    />
+                ) : null}
+            </div>
+        </section>
+    );
+}
+
 export function TournamentMyRun({
     tournament,
     summary = null,
@@ -479,11 +580,13 @@ export function TournamentMyRun({
     onPlay,
     opponentPulse = null,
     postRoundRecap = null,
+    eliminationLeak = null,
     myBracketFocus = null,
     onJumpToMyMatch = null,
     onReviewSession = null,
     onWatchFinalTable = null,
 }) {
+    const [inviteStatus, setInviteStatus] = useState('');
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
     const action = registrationAction(tournament, myRun, nowMs);
     const entered = Boolean(myRun?.entered || tournament?.viewer?.entered);
@@ -497,6 +600,28 @@ export function TournamentMyRun({
         () => buildBracketPathSummary({ myRun, summary, tournament }),
         [myRun, summary, tournament],
     );
+
+    const handleInviteFriend = async () => {
+        if (typeof window === 'undefined') return;
+        const eventParam = tournament?.tournamentId ? `event=${encodeURIComponent(tournament.tournamentId)}&` : '';
+        const inviteUrl = `https://smarter.poker/hub/trivia/tournaments?${eventParam}ref=trivia_invite`;
+        const inviteText = `Join Me In The 8 PM CT Smarter.Poker Nightly Trivia Bracket (100 Diamonds Entry): ${inviteUrl}`;
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({ title: '8 PM CT Nightly Poker Trivia', text: inviteText, url: inviteUrl });
+                setInviteStatus('Invite Shared');
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(inviteUrl);
+                setInviteStatus('Invite Link Copied');
+                return;
+            }
+            setInviteStatus('Invite Link Ready');
+        } catch (_err) {
+            setInviteStatus('Invite Cancelled');
+        }
+    };
     return (
         <section className="tt-run tt-section" aria-labelledby="tt-run-title" data-view-state={viewState}>
             <h2 id="tt-run-title" className="tc-label">My Run</h2>
@@ -564,11 +689,28 @@ export function TournamentMyRun({
                             {`Round ${exactDiamonds(current.roundNumber)} Starts ${opens !== null && opens > 0 ? `In ${formatCountdown(opens)}` : 'Now'}. Stay On This Page And Your Questions Open Automatically.`}
                         </p>
                     ) : null}
-                    {viewState === 'entered' ? <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p> : null}
+                    {viewState === 'entered' ? (
+                        <>
+                            <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p>
+                            <div className="tt-actions" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }} data-nightly-invite-friend="true">
+                                <TriviaGlassAction
+                                    label={inviteStatus || 'Invite A Friend'}
+                                    ink="blue"
+                                    onClick={handleInviteFriend}
+                                />
+                            </div>
+                        </>
+                    ) : null}
                     {viewState === 'advance' ? <p className="tt-run__notice tc-ink--green">You Advanced. Your Next Round Starts Automatically On This Page, And We Push You When It Is Live.</p> : null}
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}
                     {viewState === 'settling' ? <p className="tt-run__notice tc-ink--blue">The Result Is Locked While The Settlement Receipt Is Prepared.</p> : null}
                     {viewState === 'refund' ? <p className="tt-run__notice tc-ink--red">This Event Was Cancelled. Every Stored Entry Is Refunded Through The Original Tournament Ledger.</p> : null}
+                    {viewState === 'eliminated' && eliminationLeak ? (
+                        <WhyYouBustedCard
+                            eliminationLeak={eliminationLeak}
+                            onReviewSession={onReviewSession}
+                        />
+                    ) : null}
                     {viewState === 'eliminated' && typeof onWatchFinalTable === 'function' ? (
                         <div className="tt-actions" style={{ marginTop: '10px' }} data-watch-final-table="true">
                             <TriviaGlassAction
@@ -627,7 +769,9 @@ export function TournamentBracketViewport({
     onRetry,
     focusToken = 0,
     onJumpToMyMatch = null,
+    tournamentId = null,
 }) {
+    const [copiedBracketLink, setCopiedBracketLink] = useState(false);
     const scrollerRef = useRef(null);
     const lastFocusedTokenRef = useRef(0);
     const pathIds = useMemo(() => currentPathMatchupIds(myRun), [myRun]);
@@ -638,6 +782,25 @@ export function TournamentBracketViewport({
     const offset = Number(bracket?.offset || 0);
     const limit = Number(bracket?.limit || 64);
     const total = Number(bracket?.total || 0);
+
+    const handleCopyBracketLink = async () => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams();
+        if (tournamentId) params.set('event', String(tournamentId));
+        params.set('round', String(round || 1));
+        params.set('tab', 'bracket');
+        params.set('ref', 'trivia_share');
+        const link = `https://smarter.poker/hub/trivia/tournaments?${params.toString()}`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(link);
+                setCopiedBracketLink(true);
+                window.setTimeout(() => setCopiedBracketLink(false), 2400);
+            }
+        } catch (_err) {
+            setCopiedBracketLink(false);
+        }
+    };
 
     useEffect(() => {
         if (!focusToken || focusToken === lastFocusedTokenRef.current) return;
@@ -667,25 +830,46 @@ export function TournamentBracketViewport({
                 <h2 id="tt-bracket-title" className="tc-label">Tournament Bracket</h2>
                 <span className="tc-ink--muted">Round {round || 1}</span>
             </div>
-            {myFocus && typeof onJumpToMyMatch === 'function' ? (
-                <div className="tt-actions" style={{ marginBottom: '8px' }}>
-                    <button
-                        type="button"
-                        className="tc-word tc-ink--blue"
-                        data-jump-to-my-match="true"
-                        style={{
-                            minHeight: '44px',
-                            padding: '6px 12px',
-                            border: '1px solid #86daff',
-                            borderRadius: '8px',
-                            background: '#0a1829',
-                            color: '#f2f7ff',
-                            cursor: 'pointer',
-                        }}
-                        onClick={onJumpToMyMatch}
-                    >
-                        {myFocus.label}
-                    </button>
+            {(myFocus && typeof onJumpToMyMatch === 'function') || tournamentId ? (
+                <div className="tt-actions" style={{ marginBottom: '8px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {myFocus && typeof onJumpToMyMatch === 'function' ? (
+                        <button
+                            type="button"
+                            className="tc-word tc-ink--blue"
+                            data-jump-to-my-match="true"
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 12px',
+                                border: '1px solid #86daff',
+                                borderRadius: '8px',
+                                background: '#0a1829',
+                                color: '#f2f7ff',
+                                cursor: 'pointer',
+                            }}
+                            onClick={onJumpToMyMatch}
+                        >
+                            {myFocus.label}
+                        </button>
+                    ) : null}
+                    {tournamentId ? (
+                        <button
+                            type="button"
+                            className="tc-word tc-ink--silver"
+                            data-copy-bracket-link="true"
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 12px',
+                                border: '1px solid #445e77',
+                                borderRadius: '8px',
+                                background: '#050607',
+                                color: '#f2f7ff',
+                                cursor: 'pointer',
+                            }}
+                            onClick={handleCopyBracketLink}
+                        >
+                            {copiedBracketLink ? 'Bracket Link Copied' : 'Copy Bracket Link'}
+                        </button>
+                    ) : null}
                 </div>
             ) : null}
             {rounds > 0 ? (
