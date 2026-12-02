@@ -549,7 +549,28 @@ export default function TriviaLeaderboard() {
                                             ) : loadError ? (
                                                 <section className="trivia-progress-state trivia-progress-state--error" role="alert"><p>{loadError}</p></section>
                                             ) : pageRows.length === 0 ? (
-                                                <section className="trivia-progress-state trivia-progress-state--empty"><p>{validBoard === SOLO_BOARD ? `No Verified ${triviaModeLabel(validMode)} Scores Match This Period Yet.` : validBoard === PVP_ELO_BOARD ? 'No Ranked PvP Elo Ratings Have Posted Yet.' : validBoard === SEASON_BOARD ? 'No Settled Public Nightly Tournaments Have Posted Points For This Month Yet.' : tournament ? (tournamentSettled && validScope === 'human' ? 'No Human Entrants Finished In This Settled Event.' : 'Official Results Have Not Posted For This Event Yet.') : 'No Nightly Event Is Available In The Official Schedule Window.'}</p></section>
+                                                <section className="trivia-progress-state trivia-progress-state--empty" data-leaderboard-empty-cta="true">
+                                                    <p>{validBoard === SOLO_BOARD ? `No Verified ${triviaModeLabel(validMode)} Scores Match This Period Yet.` : validBoard === PVP_ELO_BOARD ? 'No Ranked PvP Elo Ratings Have Posted Yet.' : validBoard === SEASON_BOARD ? 'No Settled Public Nightly Tournaments Have Posted Points For This Month Yet.' : tournament ? (tournamentSettled && validScope === 'human' ? 'No Human Entrants Finished In This Settled Event.' : 'Official Results Have Not Posted For This Event Yet.') : 'No Nightly Event Is Available In The Official Schedule Window.'}</p>
+                                                    <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                                        <button
+                                                            type="button"
+                                                            className="tc-word tc-ink--blue"
+                                                            onClick={() => router.push(
+                                                                validBoard === PVP_ELO_BOARD
+                                                                    ? '/hub/trivia/pvp'
+                                                                    : validBoard === SEASON_BOARD || validBoard === TOURNAMENT_BOARD
+                                                                        ? '/hub/trivia/tournaments'
+                                                                        : '/hub/trivia/daily',
+                                                            )}
+                                                        >
+                                                            {validBoard === PVP_ELO_BOARD
+                                                                ? 'Play 1v1 PvP Match'
+                                                                : validBoard === SEASON_BOARD || validBoard === TOURNAMENT_BOARD
+                                                                    ? 'Enter 8 PM CT Nightly'
+                                                                    : 'Play Daily Trivia'}
+                                                        </button>
+                                                    </div>
+                                                </section>
                                             ) : (
                                                 <>
                                                     <div className="trivia-progress-table-wrap" tabIndex="0" role="region" aria-label="Paged Trivia Leaderboard">

@@ -3,7 +3,12 @@
  * Route: /hub/trivia/[mode]
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
@@ -42,6 +47,7 @@ import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase
 import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/triviaQuestionLoader';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
+import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import {
     createAccountOperationScope,
     isStaleAccountOperation,
@@ -1719,12 +1725,28 @@ export default function TriviaModePage() {
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
 
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
+
+    const rawSeoTarget = typeof router.query?.targetScore === 'string'
+        ? Number.parseInt(router.query.targetScore, 10)
+        : NaN;
+    const seoTargetScore = Number.isInteger(rawSeoTarget) && rawSeoTarget > 0 && rawSeoTarget <= 100
+        ? rawSeoTarget
+        : null;
+    const dynamicModeOgImage = seoTargetScore
+        ? `https://smarter.poker/api/og/tool-card?tool=trivia&badge=BEAT+MY+SCORE&title=${encodeURIComponent(`Can You Beat ${seoTargetScore} Correct?`)}&subtitle=${encodeURIComponent(`${modeConfig?.name || 'Daily Poker Trivia'} Challenge On Smarter.Poker`)}`
+        : undefined;
+
     return (
         <TriviaErrorBoundary pageName={`Trivia - ${modeConfig?.name || mode}`}>
             <SEOHead
-                title="Poker Trivia Game"
+                title={seoTargetScore ? `Beat ${seoTargetScore} Correct - Poker Trivia` : 'Poker Trivia Game'}
                 description="Play Poker Trivia On Smarter.Poker. Test Your Knowledge Across Multiple Game Modes."
                 canonical={mode === 'daily' ? '/hub/trivia/daily' : `/hub/trivia/${mode}`}
+                ogImage={dynamicModeOgImage}
                 noindex={true}
             />
 
@@ -2159,6 +2181,7 @@ export default function TriviaModePage() {
                     {celebrations.CelebrationComponents()}
                     </TriviaConsole>
                 </main>
+                <TriviaKeyboardShortcutsModal />
             </div>
         </TriviaErrorBoundary>
     );

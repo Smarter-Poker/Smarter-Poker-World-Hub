@@ -15,6 +15,24 @@ function getCtx() {
     return _ctx;
 }
 
+/**
+ * Silently unlocks Web Audio on the user's first pointer/key gesture (required
+ * on iOS Safari so 5-second shot-clock heartbeats and fanfares never drop).
+ */
+export function unlockTriviaAudio() {
+    if (typeof window === 'undefined') return false;
+    const ctx = getCtx();
+    if (!ctx) return false;
+    try {
+        if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 // ══ Mute Toggle ══
 // Single source of truth for "is trivia audio on". Pages that keep their own
 // sound flag should delegate here (isMuted/setMuted) rather than maintaining

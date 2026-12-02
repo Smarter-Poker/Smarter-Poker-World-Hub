@@ -243,7 +243,7 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     assert.equal(opts.timeoutMs, 8000);
     assert.throws(() => parsePreflightArgs(['--base=javascript:alert(1)']));
     const specs = buildPreflightSpecs('https://smarter.poker');
-    assert.equal(specs.length, 6);
+    assert.equal(specs.length, 8);
 
     const mockFetch = async (url) => {
         if (url.includes('/api/health')) {
@@ -256,13 +256,25 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
             });
         }
         if (url.includes('/api/trivia/pvp/ratings')) {
-            return new Response(JSON.stringify({ success: true, leaderboard: [{ userId: 'u1', elo: 1200 }] }), { status: 200 });
+            return new Response(JSON.stringify({ success: true, leaderboard: [{ userId: 'u1', elo: 1200 }] }), {
+                status: 200,
+                headers: { 'server-timing': 'total;dur=14', 'cache-control': 'public, s-maxage=30' },
+            });
+        }
+        if (url.includes('/api/trivia/championship')) {
+            return new Response(JSON.stringify({ success: true, items: [{ rank: 1, points: 100 }] }), {
+                status: 200,
+                headers: { 'server-timing': 'rpc;dur=10, total;dur=12', 'cache-control': 'public, s-maxage=30' },
+            });
         }
         if (url.includes('/api/trivia/nightly-calendar.ics')) {
             return new Response('BEGIN:VCALENDAR\r\nRRULE:FREQ=DAILY\r\nEND:VCALENDAR', {
                 status: 200,
                 headers: { 'content-type': 'text/calendar; charset=utf-8' },
             });
+        }
+        if (url.endsWith('/hub/trivia/quiz')) {
+            return new Response('<html><script type="application/ld+json">{"@type":"CollectionPage","ItemList":true}</script></html>', { status: 200 });
         }
         if (url.includes('/hub/trivia/quiz/')) {
             return new Response('<html><script type="application/ld+json">{}</script></html>', { status: 200 });
@@ -271,5 +283,5 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     };
     const report = await runPreflightChecks({ base: 'https://smarter.poker', fetchImpl: mockFetch });
     assert.equal(report.ok, true);
-    assert.equal(report.passedCount, 6);
+    assert.equal(report.passedCount, 8);
 });

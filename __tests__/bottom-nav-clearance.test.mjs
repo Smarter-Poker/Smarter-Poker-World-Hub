@@ -162,7 +162,7 @@ test('all 13 requested worlds use exact approved artwork and unique six-destinat
   );
 });
 
-test('all 214 fixed-footer physical routes resolve to one exact-artwork family', () => {
+test('all 215 fixed-footer physical routes resolve to one exact-artwork family', () => {
   // The five Marketplace store-tab routes are one page component and own a
   // single in-flow commerce footer. They are excluded from the fixed-artwork
   // family for the same reason Page 1 is.
@@ -199,15 +199,16 @@ test('all 214 fixed-footer physical routes resolve to one exact-artwork family',
   // 210 with the five Zero-to-Hero Poker Academy routes under /hub/training/academy (2026-12-01);
   // 211 with the public SEO poker quiz route /hub/trivia/quiz/[topic] (2026-12-02);
   // 213 with Training Games Wave 7+8 /hub/training/diagnostic and /hub/training/spot-lab (2026-12-02);
-  // 214 with Poker Near Me Round 5 /hub/poker-near-me/compare (2026-12-02).
-  assert.equal(applicable.length, 214);
+  // 214 with Poker Near Me Round 5 /hub/poker-near-me/compare (2026-12-02);
+  // 215 with the public SEO poker quiz index route /hub/trivia/quiz (2026-12-02).
+  assert.equal(applicable.length, 215);
   for (const { route, owners } of applicable) {
     assert.equal(owners.length, 1, `${route} resolves to ${owners.map((owner) => owner.id).join(', ')}`);
     assert.ok(owners[0].artwork, `${route} resolved to a legacy footer`);
   }
 
   const matrix = fs.readFileSync(path.join(ROOT, 'docs/world-hub-footer-route-matrix.md'), 'utf8');
-  assert.match(matrix, /\*\*Total applicable physical routes: 214\.\*\*/);
+  assert.match(matrix, /\*\*Total applicable physical routes: 215\.\*\*/);
   for (const { route } of applicable) {
     assert.ok(matrix.includes(`| \`${route}\` |`), `${route} is missing from the route matrix`);
   }

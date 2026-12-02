@@ -261,3 +261,68 @@ export function buildCrossModeTelemetry(modeBreakdown, {
     bestStreak: Math.max(0, Math.floor(Number(bestStreak) || 0)),
   };
 }
+
+/**
+ * Compares verified 7-day accuracy against the prior 23-day baseline (30-day
+ * window) per mode to surface the player's biggest weekly improvement.
+ */
+export function computeWeeklyAccuracyImprovement(scores, todayChicago) {
+  const rows = Array.isArray(scores) ? scores : [];
+  if (rows.length === 0 || typeof todayChicago !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(todayChicago)) {
+    return null;
+  }
+  const todayMs = Date.parse(`${todayChicago}T12:00:00Z`);
+  if (!Number.isFinite(todayMs)) return null;
+  const sevenDaysMs = 7 * 86400000;
+  const thirtyDaysMs = 30 * 86400000;
+
+  const buckets = new Map();
+  for (const row of rows) {
+    if (!row || row.server_verified !== true || typeof row.play_date !== 'string') continue;
+    const rowMs = Date.parse(`${row.play_date.slice(0, 10)}T12:00:00Z`);
+    if (!Number.isFinite(rowMs)) continue;
+    const ageMs = todayMs - rowMs;
+    if (ageMs < 0 || ageMs >= thirtyDaysMs) continue;
+    const total = Math.max(0, Number(row.total_questions) || 0);
+    const correct = Math.min(total, Math.max(0, Number(row.correct_count) || 0));
+    if (total === 0) continue;
+
+    const modeKey = String(row.mode || 'daily');
+    const bucket = buckets.get(modeKey) || {
+      mode: modeKey,
+      label: triviaModeLabel(modeKey),
+      recentCorrect: 0,
+      recentTotal: 0,
+      priorCorrect: 0,
+      priorTotal: 0,
+    };
+    if (ageMs < sevenDaysMs) {
+      bucket.recentCorrect += correct;
+      bucket.recentTotal += total;
+    } else {
+      bucket.priorCorrect += correct;
+      bucket.priorTotal += total;
+    }
+    buckets.set(modeKey, bucket);
+  }
+
+  let best = null;
+  for (const b of buckets.values()) {
+    if (b.recentTotal < 5 || b.priorTotal < 5) continue;
+    const recentPct = Math.round((b.recentCorrect / b.recentTotal) * 100);
+    const priorPct = Math.round((b.priorCorrect / b.priorTotal) * 100);
+    const deltaPct = recentPct - priorPct;
+    if (!best || deltaPct > best.deltaPct || (deltaPct === best.deltaPct && b.recentTotal > best.recentTotal)) {
+      best = {
+        mode: b.mode,
+        label: b.label,
+        recentPct,
+        priorPct,
+        deltaPct,
+        recentTotal: b.recentTotal,
+        priorTotal: b.priorTotal,
+      };
+    }
+  }
+  return best;
+}

@@ -927,7 +927,20 @@ export default function StrategyTrivia({ mode }) {
         };
         tick();
         const intervalId = window.setInterval(tick, 250);
-        return () => window.clearInterval(intervalId);
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                tick();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibility);
+        }
+        return () => {
+            window.clearInterval(intervalId);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibility);
+            }
+        };
     }, [currentQuestion?.id, gameState, hasAuthoritativeShotClock, showResult, timerDeadlineMs]);
 
     useEffect(() => {

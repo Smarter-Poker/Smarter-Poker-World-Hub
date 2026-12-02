@@ -1,4 +1,5 @@
 import { capture } from '../analytics.js';
+import { ALLOWED_TRIVIA_REFS, getStoredTriviaReferral } from './referralAttribution.mjs';
 
 export const COMPETITIVE_JOURNEY_EVENT = 'trivia_competitive_journey';
 
@@ -58,6 +59,7 @@ const ALLOWED_PROPERTY_VALUES = Object.freeze({
     ]),
     opponent_kind: Object.freeze(['human', 'smarter_horse', 'unknown']),
     settlement_kind: Object.freeze(['payout', 'refund', 'void', 'zero_payout']),
+    ref: ALLOWED_TRIVIA_REFS,
 });
 
 const MODE_SET = new Set(COMPETITIVE_JOURNEY_MODES);
@@ -80,6 +82,12 @@ export function buildCompetitiveJourneyEvent(mode, stage, candidateProperties = 
         for (const [key, allowedValues] of Object.entries(PROPERTY_VALUE_SETS)) {
             const value = candidateProperties[key];
             if (allowedValues.has(value)) properties[key] = value;
+        }
+    }
+    if (!properties.ref) {
+        const storedRef = getStoredTriviaReferral();
+        if (storedRef && PROPERTY_VALUE_SETS.ref.has(storedRef)) {
+            properties.ref = storedRef;
         }
     }
 

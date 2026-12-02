@@ -157,7 +157,19 @@ export default function useTriviaTimer({
     timerRef.current = setInterval(tick, 200);
     tick();
 
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;

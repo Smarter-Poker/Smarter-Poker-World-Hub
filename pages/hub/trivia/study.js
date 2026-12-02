@@ -20,7 +20,9 @@ import {
 } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import {
     buildMissDrillQuestions,
+    buildNightlyWarmupSprintDeck,
     buildWeakSpotSmartPracticeDeck,
+    formatStudyDeckExport,
     getLeitnerBoxLabel,
     isItemMastered,
     loadStudyBookmarks,
@@ -32,6 +34,8 @@ import {
     saveStudySrsState,
     toggleStudyBookmark,
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
+import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
+import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
@@ -154,7 +158,9 @@ function formatDate(iso) {
 export default function TriviaStudyDeck() {
     useTrainingBus('trivia-study');
     const router = useRouter();
+    const online = useOnlineStatus();
     const { user: avatarUser, loading: avatarLoading } = useAvatar();
+    const [copiedSpotNote, setCopiedSpotNote] = useState('');
 
     const [userId, setUserId] = useState(null);
     const [categoryFilter, setCategoryFilter] = useState('all');
@@ -513,6 +519,62 @@ export default function TriviaStudyDeck() {
         setDrillActive(true);
     }, [categoryMastery, filteredBookmarks, items, srsState]);
 
+    const handleStartWarmupSprint = useCallback(() => {
+        const selected = buildNightlyWarmupSprintDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            srsState,
+            5,
+            Date.now(),
+        );
+        if (selected.length === 0) return;
+        setDrillQuestions(selected);
+        setDrillIndex(0);
+        setDrillSelectedOption(null);
+        setDrillResults([]);
+        setDrillCompleted(false);
+        setDrillActive(true);
+    }, [filteredBookmarks, items, srsState]);
+
+    const handleExportDeck = useCallback((format) => {
+        const source = visibleItems.length > 0 ? visibleItems : items;
+        if (source.length === 0 || typeof window === 'undefined') return;
+        const content = formatStudyDeckExport(source, format);
+        const mime = format === 'csv' ? 'text/csv;charset=utf-8' : 'text/markdown;charset=utf-8';
+        const ext = format === 'csv' ? 'csv' : 'md';
+        try {
+            const blob = new Blob([content], { type: mime });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `smarter-poker-trivia-study-deck.${ext}`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            document.body.removeChild(anchor);
+            window.URL.revokeObjectURL(url);
+        } catch (_err) {
+            // Export unavailable in restricted browser context.
+        }
+    }, [items, visibleItems]);
+
+    const handleShareActiveSpot = useCallback(async () => {
+        if (!activeCard) return;
+        const text = buildSpoilerFreeSpotShareText({
+            question: activeCard.question,
+            options: activeCard.options,
+            categoryLabel: activeCard.categoryLabel || 'Poker Trivia',
+        });
+        if (!text) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setCopiedSpotNote('Spoiler-Free Spot Copied');
+                window.setTimeout(() => setCopiedSpotNote(''), 2200);
+            }
+        } catch (_err) {
+            setCopiedSpotNote('');
+        }
+    }, [activeCard]);
+
     // Auto-start zero-reward local Practice Drill once when arriving from a
     // "Train Your Weakest Spot" deep-link (?category=...&drill=1).
     useEffect(() => {
@@ -861,6 +923,15 @@ export default function TriviaStudyDeck() {
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                                 <button
                                                     type="button"
+                                                    data-nightly-warmup-sprint="true"
+                                                    disabled={smartPracticeDeck.questions.length === 0}
+                                                    className="study-btn"
+                                                    onClick={handleStartWarmupSprint}
+                                                >
+                                                    5Q Nightly Warmup Sprint
+                                                </button>
+                                                <button
+                                                    type="button"
                                                     data-smart-weak-spot-practice="true"
                                                     disabled={smartPracticeDeck.questions.length === 0}
                                                     className="study-btn study-btn--flip"
@@ -917,20 +988,37 @@ export default function TriviaStudyDeck() {
                                         <div className="study-session-bar" role="status" aria-live="polite">
                                             <span className="study-session-bar__count">
                                                 Session Mastery: {formatTriviaDisplayNumber(sessionMasteredInDeck)} Of {formatTriviaDisplayNumber(items.length)} Got It
+                                                {!online ? ' · Saved On Device (Offline)' : ''}
                                             </span>
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-checked={hideMastered}
-                                                className={`sd-button${hideMastered ? ' sd-primary' : ''} study-session-bar__toggle`}
-                                                onClick={() => {
-                                                    setHideMastered((prev) => !prev);
-                                                    setCurrentIndex(0);
-                                                    setIsFlipped(false);
-                                                }}
-                                            >
-                                                <span>Hide Mastered: {hideMastered ? 'On' : 'Off'}</span>
-                                            </button>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }} data-study-export="true" data-study-offline-status={online ? 'online' : 'offline'}>
+                                                <button
+                                                    type="button"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => handleExportDeck('markdown')}
+                                                >
+                                                    <span>Export Markdown</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => handleExportDeck('csv')}
+                                                >
+                                                    <span>Export CSV</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={hideMastered}
+                                                    className={`sd-button${hideMastered ? ' sd-primary' : ''} study-session-bar__toggle`}
+                                                    onClick={() => {
+                                                        setHideMastered((prev) => !prev);
+                                                        setCurrentIndex(0);
+                                                        setIsFlipped(false);
+                                                    }}
+                                                >
+                                                    <span>Hide Mastered: {hideMastered ? 'On' : 'Off'}</span>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <fieldset className="trivia-progress-filter study-filter-group">
@@ -981,6 +1069,11 @@ export default function TriviaStudyDeck() {
                                                         >
                                                             View All Misses
                                                         </button>
+                                                    ) : null}
+                                                    {studyMode === 'bookmarked' ? (
+                                                        <Link href="/hub/trivia/daily" className="tc-word study-inline-btn">
+                                                            Play Daily Trivia
+                                                        </Link>
                                                     ) : null}
                                                 </div>
                                             </section>
@@ -1069,6 +1162,15 @@ export default function TriviaStudyDeck() {
                                                         {bookmarkedItems.some((entry) => entry.questionId === activeCard.questionId)
                                                             ? 'Remove Bookmark'
                                                             : 'Bookmark Spot'}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-share-poker-spot="true"
+                                                        onClick={() => void handleShareActiveSpot()}
+                                                    >
+                                                        {copiedSpotNote || 'Share This Poker Spot'}
                                                     </button>
 
                                                     {activeSpot ? (

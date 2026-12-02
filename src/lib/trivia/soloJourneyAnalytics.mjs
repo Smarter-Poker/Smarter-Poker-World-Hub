@@ -1,4 +1,5 @@
 import { capture } from '../analytics.js';
+import { ALLOWED_TRIVIA_REFS, getStoredTriviaReferral } from './referralAttribution.mjs';
 
 export const SOLO_JOURNEY_EVENT = 'trivia_solo_journey';
 
@@ -19,6 +20,7 @@ const ALLOWED_VALUES = Object.freeze({
     report_outcome: Object.freeze(['recorded', 'deduped']),
     settlement_outcome: Object.freeze(['verified', 'replayed', 'failed']),
     cap_state: Object.freeze(['applied']),
+    ref: ALLOWED_TRIVIA_REFS,
 });
 
 const MODE_SET = new Set(SOLO_JOURNEY_MODES);
@@ -40,6 +42,12 @@ export function buildSoloJourneyEvent(mode, metric, candidateProperties = {}) {
         for (const [key, allowedValues] of Object.entries(VALUE_SETS)) {
             const value = candidateProperties[key];
             if (allowedValues.has(value)) properties[key] = value;
+        }
+    }
+    if (!properties.ref) {
+        const storedRef = getStoredTriviaReferral();
+        if (storedRef && VALUE_SETS.ref.has(storedRef)) {
+            properties.ref = storedRef;
         }
     }
     return { event: SOLO_JOURNEY_EVENT, properties };
