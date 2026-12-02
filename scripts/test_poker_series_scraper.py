@@ -1602,6 +1602,56 @@ class AuthoritativeEventReconciliationTests(unittest.TestCase):
             [],
         )
 
+    def test_pokeratlas_schedule_retires_superseded_cardplayer_fallback_rows(self):
+        # Borgata December Deep Stack Series (2026-12-01): CardPlayer fallback
+        # wrote two summary rows while PokerAtlas was down; once PokerAtlas
+        # republished full flight rows, the lower-priority CardPlayer rows must
+        # retire instead of duplicating Day 1A.
+        pa_row = self._row("pa-keep", "pa-flight-1a", source_url=self.SOURCE_URL)
+        cp_row = {
+            **self._row(
+                "cp-dup", "cp-summary-1",
+                source_url="https://www.cardplayer.com/poker-tournaments/1636441-2026-december-deep-stack-series",
+            ),
+            "source": "cardplayer",
+            "data_quality": "scraped_inferred",
+        }
+        curated_row = {
+            **self._row("manual-keep", "curated-1", source_url="https://borgata.mgmresorts.com/poker"),
+            "source": "manual",
+            "data_quality": "curated_verified",
+        }
+        self.assertEqual(
+            scraper.retirable_series_event_ids(
+                [pa_row, cp_row, curated_row],
+                {"pa-flight-1a"},
+                "pa_daytona",
+                self.SOURCE_URL,
+                today=date(2026, 9, 6),
+                current_source="pokeratlas_html",
+            ),
+            ["cp-dup"],
+        )
+
+    def test_series_parent_record_unescapes_html_entities_in_series_name(self):
+        rec = scraper.build_series_parent_record(
+            {
+                "found": True,
+                "series_uid": "pa_mspt-26-test",
+                "series_name": "MSPT &#39;26 Spring &amp; Summer",
+                "source": "pokeratlas_html",
+                "resolved_url": "https://www.pokeratlas.com/poker-tournament-series/test",
+                "events": [{
+                    "start_date": "2026-12-10",
+                    "buy_in": 400,
+                    "scrape_html_hash": "a" * 64,
+                    "scrape_timestamp": "2026-12-01T12:00:00Z",
+                }],
+            },
+            "00000000-0000-0000-0000-000000000001",
+        )
+        self.assertEqual(rec["series_name"], "MSPT '26 Spring & Summer")
+
     def test_reconciliation_claim_without_collection_evidence_fails_closed(self):
         result = {
             "series_uid": "pa_daytona",

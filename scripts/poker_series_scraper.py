@@ -1223,11 +1223,11 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
     resolved_url = str(series_result.get("resolved_url") or "")
     record = {
         "series_uid": str(series_result.get("series_uid") or ""),
-        "series_name": str(
+        "series_name": html_lib.unescape(str(
             series_result.get("canonical_series_name")
             or series_result.get("series_name")
             or "Poker tournament series"
-        )[:180],
+        )).strip()[:180],
         "source": source,
         "source_url": resolved_url or None,
         "scrape_url": resolved_url or None,
@@ -1503,13 +1503,20 @@ def retirable_series_event_ids(existing_rows: list[dict],
                                current_event_uids: set[str],
                                series_uid: str, source_url: str,
                                today: date_cls | None = None,
-                               window: Optional[tuple] = None) -> list[str]:
+                               window: Optional[tuple] = None,
+                               current_source: Optional[str] = None) -> list[str]:
     """Return exact auto-scraped row IDs disproved by a complete source page.
 
     Keep historical rows (older than a 14-day grace window), curated rows,
     other sources, and rows without machine-readable provenance.  An empty
     current set is never authoritative enough to retire anything: it may mean a
     parser regression rather than a truly empty schedule.
+
+    When ``current_source`` is ``pokeratlas_html`` (full flight-level schedule),
+    lower-priority fallback rows from ``cardplayer`` (``scraped_inferred``) for
+    the same ``series_uid`` are also retired so fallback summaries never
+    duplicate PokerAtlas flights once PokerAtlas publishes (2026-12-01,
+    Borgata December Deep Stack Series).
 
     ``window`` is the series' own dates read from the same page (its header).
     A row outside it, beyond SERIES_WINDOW_SLACK, cannot be this edition's
@@ -1540,9 +1547,14 @@ def retirable_series_event_ids(existing_rows: list[dict],
             continue
         if row.get("data_quality") not in RECONCILABLE_SERIES_EVENT_QUALITIES:
             continue
-        if row.get("source") not in RECONCILABLE_SERIES_EVENT_SOURCES:
+        superseded_fallback = (
+            current_source == "pokeratlas_html"
+            and row.get("source") == "cardplayer"
+            and row.get("data_quality") == "scraped_inferred"
+        )
+        if not superseded_fallback and row.get("source") not in RECONCILABLE_SERIES_EVENT_SOURCES:
             continue
-        if _event_provenance_source_url(row.get("notes")) != expected_source:
+        if not superseded_fallback and _event_provenance_source_url(row.get("notes")) != expected_source:
             continue
 
         # Source pages often remove completed events as the series advances.
@@ -1554,7 +1566,7 @@ def retirable_series_event_ids(existing_rows: list[dict],
         except (TypeError, ValueError):
             continue
         outside_edition = bool(edition_start) and not (edition_start <= last_date <= edition_end)
-        if last_date < cutoff and not outside_edition:
+        if last_date < cutoff and not outside_edition and not superseded_fallback:
             continue
         if row.get("id"):
             retirable.append(str(row["id"]))
@@ -1705,6 +1717,7 @@ def reconcile_authoritative_series_events(series_result: dict) -> bool:
     retire_ids = retirable_series_event_ids(
         existing, current_uids, series_uid, source_url,
         window=series_result.get("reconcile_window"),
+        current_source=series_result.get("source"),
     )
     if not retire_ids:
         return True

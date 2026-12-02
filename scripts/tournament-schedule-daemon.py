@@ -2673,6 +2673,10 @@ _PA_EMPTY_SENTENCE_RE = re.compile(
     r"\bwe are told that\s+(?P<room>.+?)\s+does not currently run any poker tournaments\b",
     re.I | re.S,
 )
+_PA_NO_RECURRING_SENTENCE_RE = re.compile(
+    r"\balthough\s+(?P<room>.+?)\s+does not have a daily\s*\(recurring\)\s*tournament schedule\b",
+    re.I | re.S,
+)
 
 
 def pokeratlas_schedule_section(html_text: str) -> str | None:
@@ -2757,24 +2761,34 @@ def pokeratlas_schedule_confirms_empty(html_text: str, venue_name: str) -> tuple
     if not markers:
         return False, "empty_marker_missing"
     expected = _name_tokens(venue_name)
+    own_names = [venue_name, *_pa_page_room_names(html_text)]
     for room_name in _pa_page_room_names(html_text):
         expected |= _name_tokens(room_name)
+    own_initials = {
+        "".join(word[0] for word in re.findall(r"[a-z0-9]+", str(name or "").lower()))
+        for name in own_names if name
+    }
+    own_initials = {abbr for abbr in own_initials if len(abbr) >= 3}
     for text in markers:
         sentence = _PA_EMPTY_SENTENCE_RE.search(text)
+        match_kind = "matched"
+        if not sentence:
+            sentence = _PA_NO_RECURRING_SENTENCE_RE.search(text)
+            match_kind = "matched_no_recurring"
         if not sentence:
             continue
         named = _name_tokens(sentence.group("room"))
         if named and expected and named & expected:
-            return True, "matched"
+            return True, match_kind
+        named_key = normalized_venue_key(sentence.group("room"))
+        if named_key and len(named_key) >= 3 and named_key in own_initials:
+            return True, match_kind
         if not named:
             # A room named only in common words ("The D") leaves no token to
             # compare, which used to read as "names another room": The D was
             # never stamped empty. Compare the whole normalized name with the
             # venue's and the page's own room names instead.
-            named_key = normalized_venue_key(sentence.group("room"))
-            own_keys = {normalized_venue_key(venue_name)} | {
-                normalized_venue_key(room) for room in _pa_page_room_names(html_text)
-            }
+            own_keys = {normalized_venue_key(name) for name in own_names}
             if named_key and any(
                 key == named_key or key.startswith(named_key + " ") for key in own_keys if key
             ):

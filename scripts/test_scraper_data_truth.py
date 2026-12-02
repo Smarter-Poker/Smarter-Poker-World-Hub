@@ -211,11 +211,15 @@ class VenueIdentityTests(unittest.TestCase):
         self.assertFalse(is_noise_venue_label("Deerfoot Inn &amp; Casino"))
         self.assertEqual(normalize_venue_label("Deerfoot  Inn &amp; Casino"), "Deerfoot Inn & Casino")
         self.assertIn("vancouver", NON_US_POKERATLAS_REGION_SLUGS)
+        self.assertIn("paris", NON_US_POKERATLAS_REGION_SLUGS)
+        self.assertIn("france", NON_US_POKERATLAS_REGION_SLUGS)
         self.assertIn("caesars-windsor", NON_US_POKERATLAS_VENUE_SLUGS)
         self.assertIn(
             "casino-niagara-niagara-falls", NON_US_POKERATLAS_VENUE_SLUGS
         )
         self.assertIn("club-montmartre-paris", NON_US_POKERATLAS_VENUE_SLUGS)
+        self.assertIn("imperial-club-paris", NON_US_POKERATLAS_VENUE_SLUGS)
+        self.assertIn("paris-club-elysees", NON_US_POKERATLAS_VENUE_SLUGS)
         self.assertIn(
             "patc-las-vegas", NON_PRODUCTION_POKERATLAS_VENUE_SLUGS
         )
