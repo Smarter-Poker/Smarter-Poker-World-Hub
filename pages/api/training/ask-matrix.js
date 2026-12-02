@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     const scenarioHash = sanitizeParam(body.scenarioHash, 256);
     const question = sanitizeParam(body.question, 400);
     const requestedClass = sanitizeParam(body.handClass, 8);
-    const holding = parseHolding(body.cards || body.holding);
+    const holding = parseHolding(body.cards || body.heroCards || body.holding);
 
     if (!artifactId && !scenarioHash) {
       return res.status(400).json({ success: false, error: 'artifactId or scenarioHash is required' });
