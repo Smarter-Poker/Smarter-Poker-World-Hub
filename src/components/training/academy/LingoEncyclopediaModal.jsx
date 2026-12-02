@@ -1,12 +1,12 @@
 /**
  * LingoEncyclopediaModal.jsx
- * ═══════════════════════════════════════════════════════════════════════════
- * Searchable 120-Term Poker Lingo & Live Etiquette Encyclopedia + 1-Tap
- * Flashcard Speed Drill powered by src/content/academy/lingo.js.
- * ═══════════════════════════════════════════════════════════════════════════
+ * ===========================================================================
+ * Searchable 120-Term Poker Lingo & Live Etiquette Encyclopedia + Active
+ * Recall Flashcard Drill Mode powered by src/content/academy/lingo.js.
+ * ===========================================================================
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -15,44 +15,164 @@ import {
   Layers,
   RotateCcw,
   Search,
+  Shuffle,
   Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
+import { safeGetItem, safeSetItem } from '../../../lib/academy/academyPrefs';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+
+const LINGO_MASTERY_KEY = 'sp_academy_lingo_mastered_v1';
+
+const CATEGORY_WHY_IT_MATTERS = {
+  'Hand Notation':
+    'Recognizing shorthand like suited vs. offsuit, connectors, and pairs lets you read preflop charts and hand histories in under a second.',
+  'Preflop Actions':
+    'Most big mistakes start before the flop. Knowing exact preflop actions helps you protect your play-credit stack and avoid costly traps.',
+  'Postflop Actions':
+    'Postflop bet timing and action labels explain why opponents check-raise, float, or barrel across Flop, Turn, and River streets.',
+  'Board & Outcomes':
+    'Reading board texture and showdown rules prevents misreading kickers, counterfeited pairs, and draw strength when pots get large.',
+  'Player Types':
+    'Spotting player tendencies early lets you adjust your ranges instead of playing every opponent the exact same way.',
+  'Live Rules & Etiquette':
+    'Knowing official live cardroom rules keeps your hand protected, avoids binding verbal mistakes, and makes you feel like a seasoned regular.',
+  'Formats & Stakes':
+    'Every poker format shifts stack depth and strategy. Understanding blinds, antes, and structure keeps your decisions aligned with the game.',
+};
+
+function getWhyItMatters(entry) {
+  if (!entry) return '';
+  if (entry.whyItMatters) return entry.whyItMatters;
+  return (
+    CATEGORY_WHY_IT_MATTERS[entry.category] ||
+    'Mastering table terminology keeps you calm, decisive, and fluent in every live or online poker conversation.'
+  );
+}
+
+function loadMasteredSlugs() {
+  try {
+    const raw = safeGetItem(LINGO_MASTERY_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((s) => typeof s === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveMasteredSlugs(slugSet) {
+  try {
+    safeSetItem(LINGO_MASTERY_KEY, JSON.stringify([...slugSet]));
+  } catch {
+    // Ignore storage quota or private browsing errors gracefully
+  }
+}
+
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
 
 export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
   const { tap, success } = useHaptics();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
-  const [cardIdx, setCardIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [knownSlugs, setKnownSlugs] = useState(() => new Set());
+  const [masteredSlugs, setMasteredSlugs] = useState(() => new Set());
+  const masteredRef = useRef(masteredSlugs);
+  masteredRef.current = masteredSlugs;
+  const [deckSlugs, setDeckSlugs] = useState([]);
+  const [requeueNotice, setRequeueNotice] = useState('');
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speakingSlug, setSpeakingSlug] = useState(null);
 
+  const safeTap = useCallback(() => {
+    try {
+      tap?.();
+    } catch {
+      // Ignore haptics errors in unsupported environments
+    }
+  }, [tap]);
+
+  const safeSuccess = useCallback(() => {
+    try {
+      success?.();
+    } catch {
+      // Ignore haptics errors in unsupported environments
+    }
+  }, [success]);
+
   const stopSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-      } catch {}
+      }
+    } catch {
+      // Ignore speech cancellation errors in restricted browsers
     }
     setSpeakingSlug(null);
   }, []);
 
   useEffect(() => {
-    const supported =
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window &&
-      typeof window.SpeechSynthesisUtterance === 'function';
+    let supported = false;
+    try {
+      supported =
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        typeof window.SpeechSynthesisUtterance === 'function';
+    } catch {
+      supported = false;
+    }
     setSpeechSupported(supported);
     return () => {
       stopSpeech();
     };
   }, [stopSpeech]);
+
+  const lingoBySlug = useMemo(() => {
+    const map = new Map();
+    ACADEMY_LINGO.forEach((item) => map.set(item.slug, item));
+    return map;
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ACADEMY_LINGO.filter((item) => {
+      if (category !== 'All' && item.category !== category) return false;
+      if (!q) return true;
+      return (
+        item.term.toLowerCase().includes(q) ||
+        item.shortDef.toLowerCase().includes(q) ||
+        (item.example || '').toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q)
+      );
+    });
+  }, [category, query]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const loaded = loadMasteredSlugs();
+    const merged = new Set([...masteredRef.current, ...loaded]);
+    masteredRef.current = merged;
+    setMasteredSlugs(merged);
+    const unmastered = filtered.filter((item) => !merged.has(item.slug));
+    const source = unmastered.length > 0 ? unmastered : filtered;
+    setDeckSlugs(source.map((item) => item.slug));
+    setFlipped(false);
+    setRequeueNotice('');
+  }, [filtered, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -60,25 +180,36 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       return undefined;
     }
     function onKey(e) {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') {
+        onClose?.();
+        return;
+      }
+      if (mode === 'flashcards' && (e.code === 'Space' || e.key === ' ')) {
+        const tag = String(e.target?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') {
+          return;
+        }
+        e.preventDefault();
+        safeTap();
+        setFlipped((f) => !f);
+      }
     }
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
       stopSpeech();
     };
-  }, [isOpen, onClose, stopSpeech]);
+  }, [isOpen, mode, onClose, safeTap, stopSpeech]);
 
   function handleSpeakTerm(entry) {
-    if (!entry || !speechSupported || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return;
-    }
-    tap();
+    if (!entry || !speechSupported) return;
+    safeTap();
     if (speakingSlug === entry.slug) {
       stopSpeech();
       return;
     }
     try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(`${entry.term}. ${entry.shortDef}`);
       utterance.lang = 'en-US';
@@ -96,41 +227,65 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     }
   }
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return ACADEMY_LINGO.filter((item) => {
-      if (category !== 'All' && item.category !== category) return false;
-      if (!q) return true;
-      return (
-        item.term.toLowerCase().includes(q) ||
-        item.shortDef.toLowerCase().includes(q) ||
-        (item.example || '').toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-      );
-    });
-  }, [category, query]);
-
-  const activeCard = filtered.length > 0 ? filtered[cardIdx % filtered.length] : null;
+  const masteredInFiltered = useMemo(
+    () => filtered.reduce((acc, item) => acc + (masteredSlugs.has(item.slug) ? 1 : 0), 0),
+    [filtered, masteredSlugs]
+  );
+  const masteryPct = filtered.length > 0 ? Math.round((masteredInFiltered / filtered.length) * 100) : 0;
+  const activeCard = deckSlugs.length > 0 ? lingoBySlug.get(deckSlugs[0]) || null : null;
 
   if (!isOpen) return null;
 
-  function markKnown() {
+  function handleGotIt() {
     if (!activeCard) return;
-    success();
-    trainingSounds.play('correct');
-    setKnownSlugs((prev) => {
+    safeSuccess();
+    try {
+      trainingSounds?.play?.('correct');
+    } catch {
+      // Ignore sound playback errors in muted/restricted browsers
+    }
+    setMasteredSlugs((prev) => {
       const next = new Set(prev);
       next.add(activeCard.slug);
+      saveMasteredSlugs(next);
       return next;
     });
+    setDeckSlugs((prev) => prev.slice(1));
     setFlipped(false);
-    setCardIdx((i) => (i + 1) % Math.max(1, filtered.length));
+    setRequeueNotice('');
   }
 
-  function drillAgain() {
-    tap();
+  function handleReviewAgain() {
+    if (!activeCard) return;
+    safeTap();
+    setDeckSlugs((prev) => {
+      if (prev.length <= 1) return prev;
+      const [current, ...rest] = prev;
+      const insertAt = Math.min(3, rest.length);
+      return [...rest.slice(0, insertAt), current, ...rest.slice(insertAt)];
+    });
     setFlipped(false);
-    setCardIdx((i) => (i + 1) % Math.max(1, filtered.length));
+    setRequeueNotice(`"${activeCard.term}" re-queued 3 cards later for active recall.`);
+  }
+
+  function handleShuffleDeck() {
+    safeTap();
+    const unmastered = filtered.filter((item) => !masteredSlugs.has(item.slug));
+    const source = unmastered.length > 0 ? unmastered : filtered;
+    setDeckSlugs(shuffleArray(source.map((item) => item.slug)));
+    setFlipped(false);
+    setRequeueNotice('Deck shuffled for randomized recall.');
+  }
+
+  function handleResetMastery() {
+    safeTap();
+    const empty = new Set();
+    masteredRef.current = empty;
+    setMasteredSlugs(empty);
+    saveMasteredSlugs(empty);
+    setDeckSlugs(filtered.map((item) => item.slug));
+    setFlipped(false);
+    setRequeueNotice('Mastery progress reset. Fresh deck ready.');
   }
 
   return (
@@ -139,7 +294,9 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       aria-modal="true"
       aria-label="120-Term Poker Lingo And Etiquette Vault"
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose?.();
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -167,8 +324,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
           gap: 14,
         }}
       >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        {/* Header With Prominent Mode Toggle */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <BookOpen size={20} color="#00D4FF" aria-hidden="true" />
             <div>
@@ -181,86 +338,100 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Lingo Vault"
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              borderRadius: 6,
-              border: '1px solid rgba(148,163,184,0.25)',
-              background: 'rgba(255,255,255,0.04)',
-              color: '#E2E8F0',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <div
+              role="group"
+              aria-label="Lingo Vault Mode"
+              style={{
+                display: 'inline-flex',
+                padding: 3,
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(148, 163, 184, 0.24)',
+                gap: 4,
+              }}
+            >
+              <button
+                type="button"
+                aria-pressed={mode === 'browse'}
+                onClick={() => setMode('browse')}
+                style={{
+                  minHeight: 38,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: mode === 'browse' ? '1px solid #00D4FF' : '1px solid transparent',
+                  background: mode === 'browse' ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
+                  color: mode === 'browse' ? '#E0F2FE' : '#CBD5E1',
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Layers size={14} aria-hidden="true" />
+                <span>Browse All (120+)</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={mode === 'flashcards'}
+                onClick={() => {
+                  setMode('flashcards');
+                  setFlipped(false);
+                }}
+                style={{
+                  minHeight: 38,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: mode === 'flashcards' ? '1px solid #4ADE80' : '1px solid transparent',
+                  background: mode === 'flashcards' ? 'rgba(74, 222, 128, 0.16)' : 'transparent',
+                  color: mode === 'flashcards' ? '#86EFAC' : '#CBD5E1',
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                <span>Flashcard Drill</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Lingo Vault"
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                borderRadius: 6,
+                border: '1px solid rgba(148,163,184,0.25)',
+                background: 'rgba(255,255,255,0.04)',
+                color: '#E2E8F0',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        {/* Mode Toggle + Search */}
+        {/* Search + Status Bar */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button
-            type="button"
-            aria-pressed={mode === 'browse'}
-            onClick={() => setMode('browse')}
-            style={{
-              minHeight: 44,
-              padding: '0 14px',
-              borderRadius: 6,
-              border: mode === 'browse' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.24)',
-              background: mode === 'browse' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-              color: mode === 'browse' ? '#E0F2FE' : '#CBD5E1',
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Layers size={14} aria-hidden="true" />
-            <span>Browse Dictionary ({filtered.length})</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={mode === 'flashcards'}
-            onClick={() => {
-              setMode('flashcards');
-              setFlipped(false);
-            }}
-            style={{
-              minHeight: 44,
-              padding: '0 14px',
-              borderRadius: 6,
-              border: mode === 'flashcards' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.24)',
-              background: mode === 'flashcards' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
-              color: mode === 'flashcards' ? '#86EFAC' : '#CBD5E1',
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Sparkles size={14} aria-hidden="true" />
-            <span>Flashcard Drill ({knownSlugs.size} Mastered)</span>
-          </button>
-
-          <div style={{ flex: '1 1 220px', position: 'relative', display: 'flex', alignItems: 'center' }}>
+          <div style={{ flex: '1 1 260px', position: 'relative', display: 'flex', alignItems: 'center' }}>
             <Search size={15} color="#94A3B8" aria-hidden="true" style={{ position: 'absolute', left: 12, pointerEvents: 'none' }} />
             <input
               type="search"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setCardIdx(0);
                 setFlipped(false);
               }}
               placeholder="Search Lingo (e.g., String Bet, 3-Bet, Kicker, Nuts)..."
@@ -277,6 +448,9 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
               }}
             />
           </div>
+          <span style={{ fontSize: 12.5, color: '#94A3B8', fontWeight: 700 }}>
+            Showing {filtered.length} Of {ACADEMY_LINGO.length} Terms · Mastered: {masteredInFiltered} / {filtered.length}
+          </span>
         </div>
 
         {/* Category Filter Row */}
@@ -290,7 +464,6 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 aria-pressed={active}
                 onClick={() => {
                   setCategory(cat);
-                  setCardIdx(0);
                   setFlipped(false);
                 }}
                 style={{
@@ -311,141 +484,360 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
           })}
         </div>
 
-        {/* Flashcard Drill View */}
-        {mode === 'flashcards' && activeCard && (
+        {/* Flashcard Drill Mode (Active Recall Trainer) */}
+        {mode === 'flashcards' && (
           <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#94A3B8' }}>
-              <span>
-                Card {(cardIdx % filtered.length) + 1} Of {filtered.length} · Category: {activeCard.category}
-              </span>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <button
-                  type="button"
-                  disabled={!speechSupported}
-                  onClick={() => handleSpeakTerm(activeCard)}
-                  aria-label={`Pronounce ${activeCard.term}`}
-                  aria-pressed={speakingSlug === activeCard.slug}
-                  title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    padding: '0 12px',
-                    borderRadius: 6,
-                    border:
-                      speakingSlug === activeCard.slug
-                        ? '1px solid #00D4FF'
-                        : '1px solid rgba(56, 189, 248, 0.32)',
-                    background:
-                      speakingSlug === activeCard.slug
-                        ? 'rgba(0, 212, 255, 0.2)'
-                        : '#06101F',
-                    color:
-                      speakingSlug === activeCard.slug
-                        ? '#00D4FF'
-                        : '#BAE6FD',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: speechSupported ? 'pointer' : 'not-allowed',
-                    opacity: speechSupported ? 1 : 0.45,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <Volume2 size={15} aria-hidden="true" />
-                  <span>{speakingSlug === activeCard.slug ? 'Speaking' : 'Hear It Spoken'}</span>
-                </button>
-                <span>Mastered This Session: {knownSlugs.size}</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                tap();
-                setFlipped((f) => !f);
-              }}
+            {/* Mastery Progress Bar + Deck Actions */}
+            <div
               style={{
-                minHeight: 200,
-                padding: 24,
+                padding: 12,
                 borderRadius: 8,
-                border: flipped ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
                 background: '#06101F',
-                color: '#F8FAFC',
-                textAlign: 'left',
-                cursor: 'pointer',
+                border: '1px solid rgba(0, 212, 255, 0.24)',
                 display: 'grid',
-                gap: 10,
-                alignContent: 'center',
+                gap: 8,
               }}
             >
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
-                {flipped ? 'Definition & Table Example' : 'Tap Card To Reveal Plain-English Meaning'}
-              </span>
-              <strong style={{ fontSize: 22, color: '#F8FAFC' }}>{activeCard.term}</strong>
-              {flipped && (
-                <>
-                  <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: '#E2E8F0' }}>
-                    {activeCard.shortDef}
-                  </p>
-                  {activeCard.example && (
-                    <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', fontStyle: 'italic' }}>
-                      Example: {activeCard.example}
-                    </p>
-                  )}
-                </>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#86EFAC' }}>
+                  Mastered: {masteredInFiltered} / {filtered.length} ({masteryPct}%)
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={handleShuffleDeck}
+                    disabled={filtered.length === 0}
+                    style={{
+                      minHeight: 36,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(0, 212, 255, 0.35)',
+                      background: 'rgba(0, 212, 255, 0.12)',
+                      color: '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: filtered.length === 0 ? 'not-allowed' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <Shuffle size={13} aria-hidden="true" />
+                    <span>Shuffle Deck</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetMastery}
+                    style={{
+                      minHeight: 36,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.3)',
+                      background: 'rgba(255,255,255,0.04)',
+                      color: '#CBD5E1',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <RotateCcw size={13} aria-hidden="true" />
+                    <span>Reset Mastery</span>
+                  </button>
+                </div>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Flashcard mastery progress"
+                aria-valuenow={masteredInFiltered}
+                aria-valuemin={0}
+                aria-valuemax={filtered.length}
+                style={{
+                  height: 8,
+                  borderRadius: 4,
+                  background: 'rgba(148, 163, 184, 0.18)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${masteryPct}%`,
+                    height: '100%',
+                    background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                    transition: 'width 0.25s ease',
+                  }}
+                />
+              </div>
+              {requeueNotice && (
+                <div role="status" aria-live="polite" style={{ fontSize: 12, color: '#BAE6FD' }}>
+                  {requeueNotice}
+                </div>
               )}
-            </button>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <button
-                type="button"
-                onClick={markKnown}
-                style={{
-                  flex: '1 1 200px',
-                  minHeight: 46,
-                  padding: '0 16px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: '#4ADE80',
-                  color: '#06101F',
-                  fontWeight: 800,
-                  fontSize: 13.5,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                }}
-              >
-                <CheckCircle2 size={16} aria-hidden="true" />
-                <span>I Know This Term</span>
-              </button>
-              <button
-                type="button"
-                onClick={drillAgain}
-                style={{
-                  flex: '1 1 200px',
-                  minHeight: 46,
-                  padding: '0 16px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(148,163,184,0.3)',
-                  background: 'rgba(255,255,255,0.05)',
-                  color: '#F1F5F9',
-                  fontWeight: 700,
-                  fontSize: 13.5,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                }}
-              >
-                <RotateCcw size={15} aria-hidden="true" />
-                <span>Keep Drilling · Next Card</span>
-              </button>
             </div>
+
+            {filtered.length === 0 ? (
+              <div style={{ padding: 24, borderRadius: 8, background: '#06101F', border: '1px solid rgba(148,163,184,0.2)', color: '#94A3B8', fontSize: 13.5 }}>
+                No Lingo Terms Matched &ldquo;{query}&rdquo;. Clear Your Search Or Pick Another Category To Drill Flashcards.
+              </div>
+            ) : !activeCard ? (
+              <div
+                style={{
+                  padding: 26,
+                  borderRadius: 8,
+                  background: 'rgba(74, 222, 128, 0.1)',
+                  border: '1px solid rgba(74, 222, 128, 0.4)',
+                  display: 'grid',
+                  gap: 12,
+                  textAlign: 'center',
+                  justifyItems: 'center',
+                }}
+              >
+                <CheckCircle2 size={32} color="#4ADE80" aria-hidden="true" />
+                <strong style={{ fontSize: 18, color: '#F8FAFC' }}>
+                  Deck Mastered: {masteredInFiltered} / {filtered.length} Terms Cleared!
+                </strong>
+                <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', maxWidth: 460 }}>
+                  You Mastered Every Term In This Category. Shuffle To Run A Speed-Review Pass Or Reset Mastery For A Clean Slate.
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={handleShuffleDeck}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Shuffle size={15} aria-hidden="true" />
+                    <span>Shuffle Deck &amp; Practice Again</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetMastery}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.32)',
+                      background: '#0B1220',
+                      color: '#E2E8F0',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Reset Mastery
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#94A3B8' }}>
+                  <span>
+                    Remaining In Queue: {deckSlugs.length} · Press Space Or Tap Flip Card
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!speechSupported}
+                    onClick={() => handleSpeakTerm(activeCard)}
+                    aria-label={`Pronounce ${activeCard.term}`}
+                    aria-pressed={speakingSlug === activeCard.slug}
+                    title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
+                    style={{
+                      minWidth: 44,
+                      minHeight: 40,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border:
+                        speakingSlug === activeCard.slug
+                          ? '1px solid #00D4FF'
+                          : '1px solid rgba(56, 189, 248, 0.32)',
+                      background:
+                        speakingSlug === activeCard.slug
+                          ? 'rgba(0, 212, 255, 0.2)'
+                          : '#06101F',
+                      color:
+                        speakingSlug === activeCard.slug
+                          ? '#00D4FF'
+                          : '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: speechSupported ? 'pointer' : 'not-allowed',
+                      opacity: speechSupported ? 1 : 0.45,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Volume2 size={15} aria-hidden="true" />
+                    <span>{speakingSlug === activeCard.slug ? 'Speaking' : 'Hear It Spoken'}</span>
+                  </button>
+                </div>
+
+                {/* Large Interactive Flashcard */}
+                <div
+                  style={{
+                    minHeight: 230,
+                    padding: 24,
+                    borderRadius: 8,
+                    border: flipped ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.38)',
+                    background: '#06101F',
+                    color: '#F8FAFC',
+                    display: 'grid',
+                    gap: 14,
+                    alignContent: 'space-between',
+                  }}
+                >
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <span
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: 4,
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          color: '#BAE6FD',
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        {activeCard.category}
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: flipped ? '#86EFAC' : '#00D4FF', textTransform: 'uppercase' }}>
+                        {flipped ? 'Answer Revealed' : 'Active Recall Prompt'}
+                      </span>
+                    </div>
+
+                    <strong style={{ fontSize: 24, color: '#F8FAFC', lineHeight: 1.25 }}>
+                      {activeCard.term}
+                    </strong>
+
+                    {flipped ? (
+                      <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
+                        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)' }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                            Plain-English Definition
+                          </div>
+                          <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: '#F1F5F9' }}>
+                            {activeCard.shortDef}
+                          </p>
+                        </div>
+
+                        {activeCard.example && (
+                          <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)' }}>
+                            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginBottom: 4 }}>
+                              At-The-Table Example
+                            </div>
+                            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1', fontStyle: 'italic' }}>
+                              {activeCard.example}
+                            </p>
+                          </div>
+                        )}
+
+                        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
+                            Why It Matters
+                          </div>
+                          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#E2E8F0' }}>
+                            {getWhyItMatters(activeCard)}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p style={{ margin: '4px 0 0', fontSize: 13.5, color: '#94A3B8', lineHeight: 1.5 }}>
+                        Say The Plain-English Meaning And A Table Example Out Loud Before Flipping The Card.
+                      </p>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        safeTap();
+                        setFlipped((f) => !f);
+                      }}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 18px',
+                        borderRadius: 6,
+                        border: '1px solid #00D4FF',
+                        background: flipped ? 'rgba(0, 212, 255, 0.1)' : '#00D4FF',
+                        color: flipped ? '#BAE6FD' : '#06101F',
+                        fontWeight: 800,
+                        fontSize: 13.5,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {flipped ? 'Hide Answer' : 'Flip Card (Space)'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Self-Grading Buttons */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={handleReviewAgain}
+                    style={{
+                      flex: '1 1 200px',
+                      minHeight: 46,
+                      padding: '0 16px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      color: '#BAE6FD',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    <span>Review Again (Re-Queue +3)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGotIt}
+                    style={{
+                      flex: '1 1 200px',
+                      minHeight: 46,
+                      padding: '0 16px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: '#4ADE80',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    <span>Got It!</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -459,6 +851,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             ) : (
               filtered.map((entry) => {
                 const isSpeaking = speakingSlug === entry.slug;
+                const isMastered = masteredSlugs.has(entry.slug);
                 return (
                   <div
                     key={entry.slug}
@@ -468,7 +861,9 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                       background: isSpeaking ? 'rgba(0, 212, 255, 0.08)' : '#06101F',
                       border: isSpeaking
                         ? '1px solid #00D4FF'
-                        : '1px solid rgba(148,163,184,0.18)',
+                        : isMastered
+                          ? '1px solid rgba(74, 222, 128, 0.35)'
+                          : '1px solid rgba(148,163,184,0.18)',
                       display: 'grid',
                       gap: 6,
                       alignContent: 'start',
@@ -476,9 +871,25 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                       <div style={{ display: 'grid', gap: 2 }}>
-                        <strong style={{ fontSize: 14.5, color: isSpeaking ? '#00D4FF' : '#F8FAFC' }}>
-                          {entry.term}
-                        </strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 14.5, color: isSpeaking ? '#00D4FF' : '#F8FAFC' }}>
+                            {entry.term}
+                          </strong>
+                          {isMastered && (
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 800,
+                                color: '#86EFAC',
+                                background: 'rgba(74, 222, 128, 0.14)',
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                              }}
+                            >
+                              Mastered
+                            </span>
+                          )}
+                        </div>
                         <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>
                           {entry.category}
                         </span>

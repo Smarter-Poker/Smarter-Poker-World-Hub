@@ -15,6 +15,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -36,6 +37,10 @@ import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
 import {
+  recordGuestLessonPreview,
+  saveLastVisited,
+} from '../../../../../src/lib/academy/academyPrefs';
+import {
   flushOfflineCompletionQueue,
   loadAcademyProgressCache,
   queueOfflineLessonCompletion,
@@ -47,8 +52,12 @@ import {
   getCourseById,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
-import { getLessonContent } from '../../../../../src/content/academy/lessonsIndex';
+import {
+  loadCourseLessonMap,
+  loadPhaseLessons,
+} from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
+import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
@@ -101,10 +110,16 @@ const COURSE_PLAYER_STYLES = `
   }
 `;
 
-export default function AcademyCoursePlayerPage() {
+export default function AcademyCoursePlayerPage({
+  initialPhaseId = '',
+  initialCourseId = '',
+  ssrLessons = {},
+}) {
   const router = useRouter();
-  const phaseId = typeof router.query.phaseId === 'string' ? router.query.phaseId : '';
-  const courseId = typeof router.query.courseId === 'string' ? router.query.courseId : '';
+  const phaseId =
+    (typeof router.query.phaseId === 'string' && router.query.phaseId) || initialPhaseId;
+  const courseId =
+    (typeof router.query.courseId === 'string' && router.query.courseId) || initialCourseId;
   const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
   const queryTab = typeof router.query.tab === 'string' ? router.query.tab : '';
 
@@ -115,12 +130,26 @@ export default function AcademyCoursePlayerPage() {
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
-  const [activeLessonId, setActiveLessonId] = useState('');
+  const [activeLessonId, setActiveLessonId] = useState(
+    () => course?.lessons?.[0]?.id || ''
+  );
+  const [clientLessonMap, setClientLessonMap] = useState(() => ssrLessons || {});
+  const [scrollFraction, setScrollFraction] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [shieldActivated, setShieldActivated] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
+
+  const activeLessonMeta = course
+    ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
+    : null;
+
+  useEffect(() => {
+    if (ssrLessons && typeof ssrLessons === 'object') {
+      setClientLessonMap((prev) => ({ ...prev, ...ssrLessons }));
+    }
+  }, [ssrLessons]);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -175,6 +204,73 @@ export default function AcademyCoursePlayerPage() {
     setStatusMsg('');
   }, [courseId, queryTab]);
 
+  // Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons
+  useEffect(() => {
+    const targetId = activeLessonMeta?.id;
+    if (!phase?.id || !targetId) return undefined;
+    if (ssrLessons?.[targetId] || clientLessonMap?.[targetId]) return undefined;
+    let cancelled = false;
+    loadPhaseLessons(phase.id)
+      .then((phaseMap) => {
+        if (cancelled || !phaseMap || typeof phaseMap !== 'object') return;
+        setClientLessonMap((prev) => ({ ...prev, ...phaseMap }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [phase?.id, activeLessonMeta?.id, ssrLessons, clientLessonMap]);
+
+  // Exact "Resume Where You Left Off" persistence
+  useEffect(() => {
+    if (!phase?.id || !course?.id) return;
+    saveLastVisited({
+      phaseId: phase.id,
+      courseId: course.id,
+      lessonId: activeLessonMeta?.id,
+      lessonTitle: activeLessonMeta?.title,
+      courseTitle: course.title,
+      tab: activeTab,
+    });
+  }, [
+    phase?.id,
+    course?.id,
+    course?.title,
+    activeLessonMeta?.id,
+    activeLessonMeta?.title,
+    activeTab,
+  ]);
+
+  // Guest preview continuity (credits signed-out Phase 1 previews automatically upon sign-in)
+  useEffect(() => {
+    if (authUser?.id || getAuthUser()?.id) return;
+    if (activeTab !== 'lesson') return;
+    if (!activeLessonMeta?.id || !activeLessonMeta?.previewFree) return;
+    recordGuestLessonPreview(activeLessonMeta.id);
+  }, [authUser?.id, activeTab, activeLessonMeta?.id, activeLessonMeta?.previewFree]);
+
+  // Track in-lesson scroll reading progress for the in-flow hairline progress bar
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    const updateScroll = () => {
+      try {
+        const docEl = document.documentElement;
+        const scrollable = Math.max(1, docEl.scrollHeight - window.innerHeight);
+        const raw = window.scrollY / scrollable;
+        setScrollFraction(Math.min(1, Math.max(0, raw)));
+      } catch {
+        setScrollFraction(0);
+      }
+    };
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    window.addEventListener('resize', updateScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, [activeLessonMeta?.id, activeTab]);
+
   // Keyboard shortcuts for Lesson Player (ArrowLeft/ArrowRight lesson nav, L lab toggle, C cheat sheet, V lingo vault)
   useEffect(() => {
     if (!course || cheatSheetOpen || lingoOpen) return undefined;
@@ -208,7 +304,7 @@ export default function AcademyCoursePlayerPage() {
     [progress?.completedLessonIds]
   );
 
-  if (!router.isReady) {
+  if (!router.isReady && (!phase || !course)) {
     return (
       <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
         <main style={{ padding: 32, color: '#94A3B8' }}>Loading Course...</main>
@@ -231,19 +327,90 @@ export default function AcademyCoursePlayerPage() {
 
   const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
   const phaseLocked = phase.number > highestUnlockedPhase;
-  const activeLessonMeta =
-    course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0];
-  const lessonContent = getLessonContent(activeLessonMeta.id);
+  const lessonContent =
+    ssrLessons?.[activeLessonMeta.id] || clientLessonMap?.[activeLessonMeta.id] || null;
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
   const prevLessonMeta = lessonIdx > 0 ? course.lessons[lessonIdx - 1] : null;
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
   const doneInCourse = course.lessons.filter((l) => completedSet.has(l.id)).length;
   const coursePct = Math.round((doneInCourse / Math.max(1, course.lessons.length)) * 100);
+  const totalTrackUnits = Math.max(1, course.lessons.length + 1); // 5 lessons + interactive lab
+  const activeStepUnits =
+    activeTab === 'lab'
+      ? course.lessons.length + Math.max(0.25, scrollFraction)
+      : Math.max(0, lessonIdx) + scrollFraction;
+  const readingHairlinePct = Math.min(
+    100,
+    Math.max(
+      coursePct,
+      Math.max(4, Math.round((activeStepUnits / totalTrackUnits) * 100))
+    )
+  );
   const courseGlobalIdx = ALL_COURSES.findIndex((c) => c.id === course.id);
   const nextCourseMeta = courseGlobalIdx >= 0 ? ALL_COURSES[courseGlobalIdx + 1] || null : null;
   const isFreePreview = Boolean(activeLessonMeta.previewFree);
   const requiresLogin = !authUser?.id && !isFreePreview;
   const isCompleted = completedSet.has(activeLessonMeta.id);
+
+  const courseUrl = `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`;
+  const courseDescription =
+    course.subtitle ||
+    `Interactive Beginner Poker Course: ${course.title}. Part of ${phase.title} (${phase.subtitle || 'Zero-To-Hero Poker Academy'}) inside Smarter.Poker Training Games.`;
+  const learningResourceJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'LearningResource',
+        name: `Course ${course.number}: ${course.title}`,
+        description: courseDescription,
+        url: courseUrl,
+        educationalLevel: 'Beginner',
+        learningResourceType: 'Interactive Poker Course',
+        isAccessibleForFree: true,
+        timeRequired: `PT${course.estMinutes || 20}M`,
+        isPartOf: {
+          '@type': 'Course',
+          name: 'Smarter.Poker Zero-To-Hero Poker Academy',
+          url: 'https://smarter.poker/hub/training/academy',
+        },
+        provider: {
+          '@type': 'Organization',
+          name: 'Smarter.Poker',
+          url: 'https://smarter.poker',
+        },
+        teaches: (course.lessons || []).map((l) => l.title),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: 'https://smarter.poker',
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Training',
+            item: 'https://smarter.poker/hub/training',
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'Zero-to-Hero Poker Academy',
+            item: 'https://smarter.poker/hub/training/academy',
+          },
+          {
+            '@type': 'ListItem',
+            position: 4,
+            name: course.title,
+            item: courseUrl,
+          },
+        ],
+      },
+    ],
+  };
 
   const gtoBridges = (course.gtoBridgeGames || [])
     .map((gid) => getGameById(gid))
@@ -324,9 +491,16 @@ export default function AcademyCoursePlayerPage() {
     <PageTransition disableInitialAnimation>
       <SEOHead
         title={`Course ${course.number}: ${course.title} - Zero-To-Hero Poker Academy`}
-        description={`Interactive Beginner Poker Course: ${course.title}. Part of ${phase.title} inside Smarter.Poker Training Games.`}
+        description={courseDescription}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
+        ogImage={`/api/og/academy-certificate?course=${encodeURIComponent(course.id)}`}
       />
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(learningResourceJsonLd) }}
+        />
+      </Head>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: COURSE_PLAYER_STYLES }} />
@@ -438,73 +612,100 @@ export default function AcademyCoursePlayerPage() {
             </div>
           </div>
 
-          {/* Course Title Header */}
+          {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
           <header
             style={{
-              padding: '18px 20px',
+              padding: '18px 20px 0',
               borderRadius: 8,
               background: 'rgba(15, 23, 42, 0.85)',
               border: `1px solid ${phase.color}55`,
+              overflow: 'hidden',
             }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-              {phase.title} · Course {course.number} · Day {course.days.join('-')}
-            </div>
-            <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
-              {course.title}
-            </h1>
-
-            {/* Course Progress Bar */}
-            <div style={{ marginBottom: 12, maxWidth: 460 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 4 }}>
-                <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
-                <strong style={{ color: coursePct === 100 ? '#4ADE80' : '#00D4FF' }}>{coursePct}%</strong>
+            <div style={{ paddingBottom: 18 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                {phase.title} · Course {course.number} · Day {course.days.join('-')}
               </div>
-              <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${coursePct}%`, background: coursePct === 100 ? '#4ADE80' : '#00D4FF', transition: 'width 0.25s ease' }} />
+              <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
+                {course.title}
+              </h1>
+
+              {/* Course Progress Bar */}
+              <div style={{ marginBottom: 12, maxWidth: 460 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 4 }}>
+                  <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
+                  <strong style={{ color: coursePct === 100 ? '#4ADE80' : '#00D4FF' }}>{coursePct}%</strong>
+                </div>
+                <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${coursePct}%`, background: coursePct === 100 ? '#4ADE80' : '#00D4FF', transition: 'width 0.25s ease' }} />
+                </div>
+              </div>
+
+              {/* Mode Switch: Lesson vs Interactive Lab */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('lesson')}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                    background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                    color: activeTab === 'lesson' ? '#E0F2FE' : '#CBD5E1',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Lessons ({course.lessons.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('lab')}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
+                    background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
+                    color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Gamepad2 size={15} aria-hidden="true" />
+                  <span>Interactive Lab: {course.labTitle}</span>
+                </button>
               </div>
             </div>
 
-            {/* Mode Switch: Lesson vs Interactive Lab */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => setActiveTab('lesson')}
+            {/* In-Lesson Reading Progress Hairline Bar (In-Flow, 3px Cyan) */}
+            <div
+              role="progressbar"
+              aria-label="Lesson And Lab Reading Progress"
+              aria-valuenow={readingHairlinePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              style={{
+                margin: '0 -20px',
+                height: 3,
+                background: 'rgba(0, 212, 255, 0.14)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
                 style={{
-                  minHeight: 44,
-                  padding: '0 16px',
-                  borderRadius: 8,
-                  border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                  background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                  color: activeTab === 'lesson' ? '#E0F2FE' : '#CBD5E1',
-                  fontWeight: 800,
-                  fontSize: 13,
-                  cursor: 'pointer',
+                  height: '100%',
+                  width: `${readingHairlinePct}%`,
+                  background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 65%, #4ADE80 100%)',
+                  transition: 'width 0.18s ease-out',
                 }}
-              >
-                Lessons ({course.lessons.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('lab')}
-                style={{
-                  minHeight: 44,
-                  padding: '0 16px',
-                  borderRadius: 8,
-                  border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
-                  background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
-                  color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
-                  fontWeight: 800,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Gamepad2 size={15} aria-hidden="true" />
-                <span>Interactive Lab: {course.labTitle}</span>
-              </button>
+              />
             </div>
           </header>
 
@@ -727,12 +928,14 @@ export default function AcademyCoursePlayerPage() {
               <div style={{ gridColumn: 'span 2', minWidth: 0 }}>
                 {activeTab === 'lab' ? (
                   <div style={{ display: 'grid', gap: 14 }}>
-                    <LabDispatcher
-                      labId={course.labId}
-                      labMode={course.labMode}
-                      phaseNumber={phase.number}
-                      onComplete={() => markLessonComplete(true)}
-                    />
+                    <AcademyWidgetErrorBoundary label={course.labTitle || 'Interactive Course Lab'}>
+                      <LabDispatcher
+                        labId={course.labId}
+                        labMode={course.labMode}
+                        phaseNumber={phase.number}
+                        onComplete={() => markLessonComplete(true)}
+                      />
+                    </AcademyWidgetErrorBoundary>
                   </div>
                 ) : requiresLogin ? (
                   <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
@@ -760,7 +963,11 @@ export default function AcademyCoursePlayerPage() {
                   </div>
                 ) : (
                   <>
-                    <LessonCanvas key={activeLessonMeta.id} lesson={lessonContent} />
+                    <LessonCanvas
+                      key={activeLessonMeta.id}
+                      lesson={lessonContent}
+                      course={course}
+                    />
 
                     {course.id === 'course-2-4' && <FirstSessionChecklist />}
 
@@ -919,11 +1126,13 @@ export default function AcademyCoursePlayerPage() {
                       </div>
                     </div>
 
-                    <JarvisBeginnerTutor
-                      lessonId={activeLessonMeta.id}
-                      phaseNumber={phase.number}
-                      lessonTitle={activeLessonMeta.title}
-                    />
+                    <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
+                      <JarvisBeginnerTutor
+                        lessonId={activeLessonMeta.id}
+                        phaseNumber={phase.number}
+                        lessonTitle={activeLessonMeta.title}
+                      />
+                    </AcademyWidgetErrorBoundary>
                   </>
                 )}
               </div>
@@ -1033,4 +1242,26 @@ export default function AcademyCoursePlayerPage() {
       )}
     </PageTransition>
   );
+}
+
+export async function getServerSideProps({ params }) {
+  const phaseId = typeof params?.phaseId === 'string' ? params.phaseId : '';
+  const courseId = typeof params?.courseId === 'string' ? params.courseId : '';
+  const phase = getPhaseById(phaseId);
+  const course = getCourseById(courseId);
+
+  if (!phase || !course || course.phaseId !== phase.id) {
+    return { notFound: true };
+  }
+
+  const lessonIds = (course.lessons || []).map((l) => l.id);
+  const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
+
+  return {
+    props: {
+      initialPhaseId: phase.id,
+      initialCourseId: course.id,
+      ssrLessons,
+    },
+  };
 }

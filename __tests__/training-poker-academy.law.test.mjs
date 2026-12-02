@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   ACADEMY_PHASES,
@@ -423,7 +423,7 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
 
   const tutorUi = read('src/components/training/academy/JarvisBeginnerTutor.jsx');
   assert.match(tutorUi, /renderFormattedText/);
-  assert.match(tutorUi, /\[lessonId,\s*phaseNumber\]/);
+  assert.match(tutorUi, /\[lessonId,\s*phaseNumber(?:,\s*autoSubmitKey)?\]/);
 
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /labMode=\{course\.labMode\}/);
@@ -885,4 +885,114 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   if (fs.existsSync(path.join(ROOT, 'playwright.config.ts')) && fs.existsSync(path.join(ROOT, 'e2e/mobile-budget.spec.ts'))) {
     assert.ok(fs.existsSync(path.join(ROOT, 'e2e/training-poker-academy.spec.ts')));
   }
+});
+
+test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills, showdown solver, daily hand, casino walkthrough, deep-link duels, viral verify, multi-turn Jarvis, Felt Lab audio/HUD & error boundaries', async () => {
+  // 1. Deterministic Showdown Evaluator (kicker win + split pot + counterfeited two pair)
+  const { resolveShowdown } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/showdownEvaluator.js')).href
+  );
+  const kickerBattle = resolveShowdown(['As', '7s'], ['Ad', '6d'], ['Ac', 'Kh', 'Kd', '8c', '2s']);
+  assert.equal(kickerBattle.winner, 'split', 'Board plays Aces & Kings with 8 kicker -> chopped pot');
+  const kickerWin = resolveShowdown(['Ah', 'Kd'], ['As', 'Js'], ['Ac', '8d', '8s', '4c', '2h']);
+  assert.equal(kickerWin.winner, 'A', 'Hero King kicker beats Villain Jack kicker on A-8-8-4-2');
+  const dupGuard = resolveShowdown(['Ah', 'Kd'], ['Ah', 'Js'], ['Ac', '8d', '8s', '4c', '2h']);
+  assert.ok(dupGuard.error, 'Duplicate card must return validation error');
+
+  // 2. Academy Prefs, 30-Day ICS Study Reminder & Coaching Dossier builders
+  const { buildStudyScheduleIcs, buildCoachingDossierMarkdown, getSuitPalette } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/academyPrefs.js')).href
+  );
+  const ics = buildStudyScheduleIcs({ hour: 20, minute: 0, durationMinutes: 15, days: 30 });
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /RRULE:FREQ=DAILY;COUNT=30/);
+  assert.match(ics, /https:\/\/smarter\.poker\/hub\/training\/academy/);
+  const dossier = buildCoachingDossierMarkdown({
+    progress: { overallMasteryPct: 45, completedLessons: ['lesson-1-1-1'], streakDays: 5, currentDay: 8, pillarScores: { rules: 80, math: 60 } },
+    bookmarks: [{ id: 'lesson-1-1-1', lessonTitle: 'Deck Basics' }],
+    notes: [{ id: 'lesson-1-1-1', text: 'Count outs cleanly' }],
+    recommendedDrills: [{ id: 'cash-001', name: 'Preflop Open' }],
+  });
+  assert.match(dossier, /Personal Coaching Dossier/);
+  assert.match(dossier, /Overall Mastery: 45%/);
+  assert.equal(getSuitPalette('d', true, false).fg, '#38BDF8', '4-color diamonds must be cyan-blue');
+  assert.equal(getSuitPalette('c', true, false).fg, '#4ADE80', '4-color clubs must be green');
+
+  // 3. Per-Phase Dynamic Lesson Loader & zero static lessonsIndex / lingo bundle bloat
+  const { loadCourseLessonMap } = await import(
+    pathToFileURL(path.join(ROOT, 'src/content/academy/phases/loadPhaseLessons.js')).href
+  );
+  const c11 = await loadCourseLessonMap('phase-1', ['lesson-1-1-1', 'lesson-1-1-2']);
+  assert.equal(Object.keys(c11).length, 2);
+
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.ok(!coursePlayer.includes("from '../../../../../src/content/academy/lessonsIndex'"), 'Course player must NOT statically bundle all 460KB lessonsIndex');
+  assert.match(coursePlayer, /export async function getServerSideProps/);
+  assert.match(coursePlayer, /LearningResource/);
+  assert.match(coursePlayer, /BreadcrumbList/);
+  assert.match(coursePlayer, /saveLastVisited/);
+  assert.match(coursePlayer, /recordGuestLessonPreview/);
+  assert.match(coursePlayer, /AcademyWidgetErrorBoundary/);
+
+  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.ok(!/import\s+[^;]*from\s+['"][^'"]*content\/academy\/lingo['"]/.test(lessonCanvas), 'LessonCanvas must lazy-load lingo.js instead of static import');
+  assert.match(lessonCanvas, /useAcademyPrefs/);
+  assert.match(lessonCanvas, /getLessonFontScale/);
+  assert.match(lessonCanvas, /\/hub\/bankroll-manager/);
+  assert.match(lessonCanvas, /\/hub\/poker-near-me\/lobby/);
+
+  // 4. Felt Lab audio cues, Training Wheels pot-odds helper, Personal Assistant export & Club Arena CTA
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /trainingSounds/);
+  assert.match(feltLab, /Training Wheels/);
+  assert.match(feltLab, /\/hub\/personal-assistant\/review/);
+  assert.match(feltLab, /\/hub\/club-arena/);
+  assert.match(feltLab, /recordGuestFeltLabHand/);
+
+  // 5. Multi-Turn Jarvis Tutor + Exam "Ask Jarvis Why I Missed This" + full keyboard shortcuts
+  const jarvis = read('src/components/training/academy/JarvisBeginnerTutor.jsx');
+  assert.match(jarvis, /Show Me An Example Hand/);
+  assert.match(jarvis, /Quiz Me On This/);
+  assert.match(jarvis, /Explain In 1 Sentence/);
+  const examPage = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examPage, /Ask Jarvis Why I Missed This/);
+  assert.match(examPage, /AcademyWidgetErrorBoundary/);
+
+  // 6. Cheat Sheet Showdown Resolver, Pocket Print Card (safe-area safe) & Home Games bridge + Lingo Flashcards + Viral Verify page
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /resolveShowdown/);
+  assert.match(cheatSheet, /Print Pocket Cheat Card/);
+  assert.match(cheatSheet, /sp-pocket-card-print-only/);
+  assert.match(cheatSheet, /\/hub\/home-games/);
+  const lingoModal = read('src/components/training/academy/LingoEncyclopediaModal.jsx');
+  assert.match(lingoModal, /Flashcard Drill/);
+  assert.match(lingoModal, /Got It!/);
+  const verifyPage = read('pages/hub/training/academy/verify/[code].js');
+  assert.match(verifyPage, /linkedin\.com\/profile\/add/);
+  assert.match(verifyPage, /twitter\.com\/intent\/tweet/);
+  assert.match(verifyPage, /api\.qrserver\.com/);
+  assert.match(verifyPage, /\/hub\/club-arena/);
+
+  // 7. Daily Hand, First Night Casino Walkthrough, ?duel= Deep Links, Course OG, Sitemaps & Command Center integration
+  const dailyHand = read('src/components/training/academy/AcademyDailyHandCard.jsx');
+  assert.match(dailyHand, /Daily Academy Hand Of The Day/i);
+  assert.match(dailyHand, /Copy Shareable Result Grid/i);
+  const walkthrough = read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx');
+  assert.match(walkthrough, /\/hub\/poker-near-me\/lobby/);
+  assert.match(walkthrough, /Live Room Ready/i);
+  const duelCard = read('src/components/training/academy/ChallengeFriendDuelCard.jsx');
+  assert.match(duelCard, /encodeDuelPayload/);
+  assert.match(duelCard, /decodeDuelPayload/);
+  assert.match(read('pages/api/og/academy-certificate.js'), /course/);
+  assert.match(read('src/lib/seo/sitemapBuilders.mjs'), /ALL_COURSES/);
+
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /AcademyDailyHandCard/);
+  assert.match(academyIndex, /FirstNightCasinoWalkthrough/);
+  assert.match(academyIndex, /AcademyWidgetErrorBoundary/);
+  assert.match(academyIndex, /Start Today&apos;s 5-Min Smart Session/);
+  assert.match(academyIndex, /Add 30-Day Reminder \(\.ics\)/);
+  assert.match(academyIndex, /Coaching Dossier/);
+  assert.match(academyIndex, /syncGuestProgressToAccount/);
+  assert.match(academyIndex, /inboundDuelCode/);
 });

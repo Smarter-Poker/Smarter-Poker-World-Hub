@@ -1,0 +1,63 @@
+name: Poker Academy Regression and E2E Contract Gate
+
+# Path-filtered read-only PR verification check for Zero-to-Hero Poker Academy.
+# Runs the full Academy law/unit suite, Safe-Area Top Guard, and Playwright spec syntax check.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pages/hub/training/academy/**'
+      - 'pages/api/training/academy/**'
+      - 'pages/api/og/academy-certificate.js'
+      - 'src/components/training/academy/**'
+      - 'src/content/academy/**'
+      - 'src/lib/academy/**'
+      - 'scripts/ci/academy-live-smoke.mjs'
+      - '__tests__/training-poker-academy.law.test.mjs'
+      - 'e2e/training-poker-academy.spec.ts'
+      - '.github/workflows/academy-regression-gate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-regression-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  academy-contract-and-laws:
+    name: Poker Academy Law, Bundle, Safe-Area and E2E Spec Gate
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Run Zero-to-Hero Poker Academy Law Suite
+        run: node --test __tests__/training-poker-academy.law.test.mjs
+
+      - name: Run Safe-Area Top Guard
+        run: node scripts/check-safe-area-top.mjs
+
+      - name: Verify Playwright E2E Spec Compiles Cleanly
+        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --moduleResolution node --target es2020 e2e/training-poker-academy.spec.ts || node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('e2e/training-poker-academy.spec.ts','utf8'),{sourceType:'module',plugins:['typescript']}); console.log('E2E spec parsed cleanly');"
