@@ -750,3 +750,58 @@ test('6-Phase Master Elevation: 10 inline sandboxes across Phases 1-5, 10/10 lab
   assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /next\/dynamic/);
   assert.match(read('pages/hub/training/academy/felt-lab.js'), /next\/dynamic/);
 });
+
+test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, audio speed, reflection notes, Live Readiness, 3-step daily loop & 10-topic Jarvis', () => {
+  // 1. Public SEO discovery banner is 100% static/pure (zero auth fetch) and wired on all 5 beginner SEO pages
+  const pubBanner = read('src/components/training/academy/AcademyPublicEntryBanner.jsx');
+  assert.doesNotMatch(pubBanner, /authedFetch|\bfetch\s*\(|useEffect/, 'AcademyPublicEntryBanner must remain 100% pure/static');
+  for (const rel of [
+    'pages/learn/index.js',
+    'pages/learn/poker-hand-rankings.js',
+    'pages/learn/poker-math.js',
+    'pages/rules/index.js',
+    'pages/glossary/index.js',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /AcademyPublicEntryBanner/, `${rel} must embed AcademyPublicEntryBanner`);
+    assert.match(src, /\/hub\/training\/academy/, `${rel} must link directly into /hub/training/academy`);
+  }
+
+  // 2. All 3 new inline sandboxes (13 total) exported & wired in LessonCanvas + audio speed + reflection notes
+  const widgets = read('src/components/training/academy/AcademyInlineWidgets.jsx');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  for (const name of [
+    'InlinePositionRangeHeatStrip',
+    'InlineTurnRiverDecisionTree',
+    'InlineTiltResetTimer',
+  ]) {
+    assert.match(widgets, new RegExp(`export function ${name}`), `missing ${name} export`);
+    assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
+  }
+  assert.match(canvas, /0\.85/);
+  assert.match(canvas, /1\.25/);
+  assert.match(canvas, /sp_academy_lesson_notes_v1/);
+
+  // 3. CheatSheetDrawer syncs personal lesson notes into My Saved Notes & Export
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /sp_academy_lesson_notes_v1/);
+  assert.match(cheatSheet, /My Personal Lesson Notes/);
+
+  // 4. Live Table Readiness & Session Budget Planner + 3-Step Daily Loop + 10-Topic Jarvis
+  const readiness = read('src/components/training/academy/AcademyLiveReadinessCard.jsx');
+  assert.match(readiness, /Play-Credit Educational Bankroll Math/);
+  assert.match(readiness, /Home Game Ready/);
+  assert.match(readiness, /Zero-To-Hero Graduate Ready/);
+
+  const dailyBar = read('src/components/training/academy/AcademyDailyMissionBar.jsx');
+  assert.match(dailyBar, /Daily Loop Progress/);
+  assert.match(dailyBar, /#mistake-vault/);
+
+  const tutorUi = read('src/components/training/academy/JarvisBeginnerTutor.jsx');
+  assert.match(tutorUi, /10 Quick Topics/);
+  assert.match(tutorUi, /Clear Chat/);
+
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /AcademyLiveReadinessCard/);
+  assert.match(academyIndex, /id="mistake-vault"/);
+});

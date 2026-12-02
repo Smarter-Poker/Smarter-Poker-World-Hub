@@ -65,6 +65,7 @@ import AcademyDailyMissionBar from '../../../../src/components/training/academy/
 import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
 import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
 import BeginnerLeakRadarCard from '../../../../src/components/training/academy/BeginnerLeakRadarCard';
+import AcademyLiveReadinessCard from '../../../../src/components/training/academy/AcademyLiveReadinessCard';
 import PostGraduationRoadmapCard from '../../../../src/components/training/academy/PostGraduationRoadmapCard';
 import AcademyLabArcadeCard from '../../../../src/components/training/academy/AcademyLabArcadeCard';
 import AcademyCurriculumSearch from '../../../../src/components/training/academy/AcademyCurriculumSearch';
@@ -720,16 +721,18 @@ export default function PokerAcademyCommandCenter() {
 
           {/* Adaptive Spaced-Repetition Mistake Vault 2-Min Warm-Up */}
           {authUser?.id && (
-            <MistakeVaultWarmup
-              dueCount={dueWarmupCount}
-              dueReviews={progress?.dueReviews || []}
-              onCompleted={(fresh) => {
-                if (fresh) {
-                  setProgress(fresh);
-                  saveAcademyProgressCache(fresh);
-                }
-              }}
-            />
+            <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>
+              <MistakeVaultWarmup
+                dueCount={dueWarmupCount}
+                dueReviews={progress?.dueReviews || []}
+                onCompleted={(fresh) => {
+                  if (fresh) {
+                    setProgress(fresh);
+                    saveAcademyProgressCache(fresh);
+                  }
+                }}
+              />
+            </div>
           )}
 
           {/* Felt Lab Tier 1-5 Mastery Strip */}
@@ -884,12 +887,23 @@ export default function PokerAcademyCommandCenter() {
           {/* Beginner Leak Radar (Top 3 Focus Areas) */}
           <BeginnerLeakRadarCard leaks={progress?.beginnerLeakRadar || []} />
 
+          {/* Live Table Readiness Score & Session Bankroll Planner */}
+          <AcademyLiveReadinessCard
+            pillars={pillars}
+            labSummary={progress?.labSummary}
+            summary={progress?.summary}
+            enrollment={progress?.enrollment}
+            onOpenCheatSheet={() => setCheatSheetOpen(true)}
+          />
+
           {/* Today's Adaptive 15-Minute Focus Mission */}
           <AcademyDailyMissionBar
             pillars={pillars}
             nextLesson={nextLesson}
             dueWarmupCount={dueWarmupCount}
             highestUnlockedPhase={highestUnlockedPhase}
+            labSummary={progress?.labSummary}
+            completedLessonsCount={progress?.summary?.completedLessonsCount || 0}
           />
 
           {/* Instant Curriculum & Lingo Search */}

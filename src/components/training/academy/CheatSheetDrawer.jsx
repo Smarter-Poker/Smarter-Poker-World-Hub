@@ -7,7 +7,7 @@
  *   2. 6-Max & 9-Max Seat Positions & Preflop/Postflop Order
  *   3. Live Computed Rule-Of-4-And-2 & Pot Odds Cheat Table (pokerMath.js)
  *   4. Top 10 Live Casino & Home-Game Etiquette Laws
- *   5. My Saved Notes (sp_academy_bookmarks_v1 from localStorage)
+ *   5. My Saved Notes (sp_academy_bookmarks_v1 + sp_academy_lesson_notes_v1)
  *   6. Live Break Companion (Compact Ladder, 4 Magic Numbers, Top 5 TDA, Who Wins?)
  *   7. Host A Home Game (Dealing Mechanics, Chip Splits, Home Game Tool Links)
  *   + Print Pocket Reference with clean @media print CSS
@@ -27,6 +27,7 @@ import {
   ExternalLink,
   Home,
   Layers,
+  PenLine,
   Printer,
   ShieldAlert,
   Trash2,
@@ -42,6 +43,7 @@ import {
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
+const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 
 const HAND_LADDER = [
   { rank: 1, name: 'Royal Flush', example: 'A♠ K♠ Q♠ J♠ T♠', note: 'Highest possible hand; unbeatable.' },
@@ -182,9 +184,22 @@ function loadBookmarksFromStorage() {
   }
 }
 
+function loadLessonNotesFromStorage() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LESSON_NOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [tab, setTab] = useState('rankings');
   const [bookmarks, setBookmarks] = useState([]);
+  const [lessonNotes, setLessonNotes] = useState([]);
   const [copiedNotes, setCopiedNotes] = useState(false);
   const [handARank, setHandARank] = useState(5);
   const [handBRank, setHandBRank] = useState(6);
@@ -193,7 +208,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   useEffect(() => {
     if (!isOpen) return undefined;
     setBookmarks(loadBookmarksFromStorage());
-    const sync = () => setBookmarks(loadBookmarksFromStorage());
+    setLessonNotes(loadLessonNotesFromStorage());
+    const sync = () => {
+      setBookmarks(loadBookmarksFromStorage());
+      setLessonNotes(loadLessonNotesFromStorage());
+    };
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
@@ -209,6 +228,8 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
+  const totalSavedCount = bookmarks.length + lessonNotes.length;
+
   function handleDeleteBookmark(id) {
     const next = bookmarks.filter((item) => item.id !== id);
     setBookmarks(next);
@@ -220,29 +241,51 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     }
   }
 
+  function handleDeleteLessonNote(id) {
+    const next = lessonNotes.filter((item) => item.id !== id);
+    setLessonNotes(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(LESSON_NOTES_KEY, JSON.stringify(next));
+        window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
+      } catch {}
+    }
+  }
+
   function handlePrintReference() {
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print();
     }
   }
 
-  function formatBookmarksPlainText(items) {
+  function formatBookmarksPlainText(bookmarkItems, personalNotes = []) {
+    const total = bookmarkItems.length + personalNotes.length;
     const header = [
       'SMARTER.POKER ZERO-TO-HERO POKER ACADEMY - MY SAVED STUDY NOTES',
-      `Saved Notes: ${items.length}`,
+      `Saved Notes: ${countLabel(total, 'Total Note')} (${countLabel(bookmarkItems.length, 'Bookmarked Card')}, ${countLabel(personalNotes.length, 'Personal Lesson Note')})`,
       '================================================================',
       '',
     ];
-    const body = items.map((item, idx) => {
-      const kind = BOOKMARK_TYPE_LABELS[item.type] || 'Study Note';
-      return `${idx + 1}. [${kind}] ${item.headline || 'Academy Lesson'}\n${item.text || ''}\n`;
-    });
-    return [...header, ...body].join('\n');
+    const sections = [];
+    if (bookmarkItems.length > 0) {
+      sections.push('--- BOOKMARKED STUDY SHEET CARDS ---', '');
+      bookmarkItems.forEach((item, idx) => {
+        const kind = BOOKMARK_TYPE_LABELS[item.type] || 'Study Note';
+        sections.push(`${idx + 1}. [${kind}] ${item.headline || 'Academy Lesson'}\n${item.text || ''}\n`);
+      });
+    }
+    if (personalNotes.length > 0) {
+      sections.push('--- MY PERSONAL LESSON NOTES ---', '');
+      personalNotes.forEach((item, idx) => {
+        sections.push(`${idx + 1}. [Personal Takeaway] ${item.headline || 'Academy Lesson'}\n${item.text || ''}\n`);
+      });
+    }
+    return [...header, ...sections].join('\n');
   }
 
   async function handleCopyAllNotes() {
-    if (bookmarks.length === 0 || typeof window === 'undefined') return;
-    const text = formatBookmarksPlainText(bookmarks);
+    if (totalSavedCount === 0 || typeof window === 'undefined') return;
+    const text = formatBookmarksPlainText(bookmarks, lessonNotes);
     try {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
@@ -265,9 +308,9 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   }
 
   function handleExportNotesTxt() {
-    if (bookmarks.length === 0 || typeof window === 'undefined') return;
+    if (totalSavedCount === 0 || typeof window === 'undefined') return;
     try {
-      const text = formatBookmarksPlainText(bookmarks);
+      const text = formatBookmarksPlainText(bookmarks, lessonNotes);
       const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -437,7 +480,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               >
                 <Icon size={14} aria-hidden="true" />
                 <span>{label}</span>
-                {id === 'saved' && bookmarks.length > 0 && (
+                {id === 'saved' && totalSavedCount > 0 && (
                   <span
                     style={{
                       padding: '1px 6px',
@@ -448,7 +491,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                       fontWeight: 800,
                     }}
                   >
-                    {bookmarks.length}
+                    {totalSavedCount}
                   </span>
                 )}
               </button>
@@ -593,11 +636,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: 14, color: '#00D4FF' }}>My Saved Study Sheet</strong>
                 <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-                  {countLabel(bookmarks.length, 'Saved Note')}
+                  {countLabel(totalSavedCount, 'Saved Note')}
                 </span>
               </div>
 
-              {bookmarks.length > 0 && (
+              {totalSavedCount > 0 && (
                 <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <button
                     type="button"
@@ -649,7 +692,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 </div>
               )}
 
-              {bookmarks.length === 0 ? (
+              {totalSavedCount === 0 ? (
                 <div
                   style={{
                     padding: 18,
@@ -665,77 +708,155 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 >
                   <strong style={{ color: '#F8FAFC' }}>No Saved Notes Yet</strong>
                   <span>
-                    Open Any Academy Lesson And Tap <strong>Save To My Study Sheet</strong> On A Key Takeaways, Beginner Trap, Or Winning Habit Card To Pin It Right Here For Fast Pre-Session Review.
+                    Open Any Academy Lesson And Tap <strong>Save To My Study Sheet</strong> On A Key Takeaways, Beginner Trap, Or Winning Habit Card - Or Write A Personal Takeaway In <strong>My 1-Sentence Lesson Takeaway</strong> - To Pin It Right Here For Fast Pre-Session Review.
                   </span>
                 </div>
               ) : (
-                bookmarks.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: 12,
-                      borderRadius: 8,
-                      background: '#06101F',
-                      border: '1px solid rgba(148, 163, 184, 0.2)',
-                      display: 'grid',
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <div style={{ display: 'grid', gap: 4 }}>
-                        <span
+                <>
+                  {bookmarks.length > 0 && (
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      {bookmarks.map((item) => (
+                        <div
+                          key={item.id}
                           style={{
-                            width: 'fit-content',
-                            padding: '2px 8px',
-                            borderRadius: 4,
-                            background:
-                              item.type === 'trap'
-                                ? 'rgba(96, 165, 250, 0.16)'
-                                : item.type === 'proTip'
-                                  ? 'rgba(74, 222, 128, 0.16)'
-                                  : 'rgba(0, 212, 255, 0.16)',
-                            color:
-                              item.type === 'trap'
-                                ? '#BAE6FD'
-                                : item.type === 'proTip'
-                                  ? '#86EFAC'
-                                  : '#00D4FF',
-                            fontSize: 12,
-                            fontWeight: 800,
+                            padding: 12,
+                            borderRadius: 8,
+                            background: '#06101F',
+                            border: '1px solid rgba(148, 163, 184, 0.2)',
+                            display: 'grid',
+                            gap: 8,
                           }}
                         >
-                          {BOOKMARK_TYPE_LABELS[item.type] || 'Study Note'}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                            <div style={{ display: 'grid', gap: 4 }}>
+                              <span
+                                style={{
+                                  width: 'fit-content',
+                                  padding: '2px 8px',
+                                  borderRadius: 4,
+                                  background:
+                                    item.type === 'trap'
+                                      ? 'rgba(96, 165, 250, 0.16)'
+                                      : item.type === 'proTip'
+                                        ? 'rgba(74, 222, 128, 0.16)'
+                                        : 'rgba(0, 212, 255, 0.16)',
+                                  color:
+                                    item.type === 'trap'
+                                      ? '#BAE6FD'
+                                      : item.type === 'proTip'
+                                        ? '#86EFAC'
+                                        : '#00D4FF',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                {BOOKMARK_TYPE_LABELS[item.type] || 'Study Note'}
+                              </span>
+                              <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{item.headline}</strong>
+                            </div>
+
+                            <button
+                              type="button"
+                              className="sp-no-print"
+                              onClick={() => handleDeleteBookmark(item.id)}
+                              aria-label={`Delete saved note from ${item.headline}`}
+                              style={{
+                                minHeight: 34,
+                                padding: '0 10px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(248, 113, 113, 0.35)',
+                                background: 'rgba(248, 113, 113, 0.12)',
+                                color: '#FCA5A5',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{item.text}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {lessonNotes.length > 0 && (
+                    <div style={{ display: 'grid', gap: 10, marginTop: bookmarks.length > 0 ? 6 : 0 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <PenLine size={14} aria-hidden="true" />
+                          <span>My Personal Lesson Notes</span>
+                        </div>
+                        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                          {countLabel(lessonNotes.length, 'Personal Note')}
                         </span>
-                        <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{item.headline}</strong>
                       </div>
 
-                      <button
-                        type="button"
-                        className="sp-no-print"
-                        onClick={() => handleDeleteBookmark(item.id)}
-                        aria-label={`Delete saved note from ${item.headline}`}
-                        style={{
-                          minHeight: 34,
-                          padding: '0 10px',
-                          borderRadius: 6,
-                          border: '1px solid rgba(248, 113, 113, 0.35)',
-                          background: 'rgba(248, 113, 113, 0.12)',
-                          color: '#FCA5A5',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <Trash2 size={13} aria-hidden="true" />
-                        <span>Delete</span>
-                      </button>
+                      {lessonNotes.map((note) => (
+                        <div
+                          key={note.id}
+                          style={{
+                            padding: 12,
+                            borderRadius: 8,
+                            background: '#06101F',
+                            border: '1px solid rgba(56, 189, 248, 0.3)',
+                            display: 'grid',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                            <div style={{ display: 'grid', gap: 4 }}>
+                              <span
+                                style={{
+                                  width: 'fit-content',
+                                  padding: '2px 8px',
+                                  borderRadius: 4,
+                                  background: 'rgba(56, 189, 248, 0.16)',
+                                  color: '#BAE6FD',
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                Personal Takeaway
+                              </span>
+                              <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{note.headline || 'Academy Lesson'}</strong>
+                            </div>
+
+                            <button
+                              type="button"
+                              className="sp-no-print"
+                              onClick={() => handleDeleteLessonNote(note.id)}
+                              aria-label={`Delete personal lesson note from ${note.headline || 'Academy Lesson'}`}
+                              style={{
+                                minHeight: 34,
+                                padding: '0 10px',
+                                borderRadius: 6,
+                                border: '1px solid rgba(248, 113, 113, 0.35)',
+                                background: 'rgba(248, 113, 113, 0.12)',
+                                color: '#FCA5A5',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{note.text}</div>
+                        </div>
+                      ))}
                     </div>
-                    <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{item.text}</div>
-                  </div>
-                ))
+                  )}
+                </>
               )}
             </div>
           )}

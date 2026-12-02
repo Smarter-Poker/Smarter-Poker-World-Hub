@@ -21,6 +21,7 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
   POKER_RULES,
   RULE_CATEGORIES,
@@ -302,6 +303,13 @@ export default function PokerRulesIndexPage() {
           }
         `,
           }}
+        />
+
+        <AcademyPublicEntryBanner
+          title="Practice Real Casino TDA Rulings & Verbal Action Rehearsal"
+          subtitle="Rehearse One-Chip Calls, String-Bet Boundaries, Showdown Order, And Binding Verbal Declarations Before Sitting At A Live Table."
+          ctaHref="/hub/training/academy/phase-2/course-2-2"
+          ctaLabel="Drill TDA Floor Rulings"
         />
 
         <section aria-label="Filter Rules By Category" style={styles.filterBar}>
