@@ -184,6 +184,99 @@ export async function runLiveSeoCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+export async function runPhase2LiveSeoCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => {
+    results.push({ id, ok: Boolean(ok), detail });
+  };
+
+  // 11. /hub/events-calendar Edge cached (no private/no-store) + compact __NEXT_DATA__
+  const ecRes = await fetchImpl(`${base}/hub/events-calendar`);
+  const ecCc = ecRes.headers.get('cache-control') || '';
+  const ecHtml = await ecRes.text();
+  const ecNd = ecHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  const ecNdKb = ecNd ? +(ecNd[1].length / 1024).toFixed(1) : 0;
+  record(
+    'events-calendar-cache',
+    ecRes.status === 200 && ecCc.includes('public') && !/private|no-store/i.test(ecCc) && ecNdKb < 135,
+    `status=${ecRes.status} cc=${ecCc} nextDataKB=${ecNdKb}`
+  );
+
+  // 12. 9 Hub/search/tour pages serve tailored /api/og/tool-card (zero generic og-card.jpg)
+  const ogHubPages = [
+    '/hub/daily-tournaments',
+    '/hub/events-calendar',
+    '/hub/poker-tours',
+    '/hub/poker-series',
+    '/hub/tours/WSOP',
+    '/hub/video-library',
+    '/hub/news',
+    '/hub/preflop-charts',
+    '/search',
+  ];
+  let ogAllDynamic = true;
+  const ogDetails = [];
+  for (const p of ogHubPages) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const img = m ? m[1] : 'NONE';
+    const ok = r.status === 200 && img.includes('/api/og/tool-card') && !img.endsWith('/og-card.jpg');
+    if (!ok) ogAllDynamic = false;
+    ogDetails.push(`${p}:${ok}`);
+  }
+  record('hub-dynamic-og', ogAllDynamic, ogDetails.join(' | '));
+
+  // 13. Static discovery assets carry max-age=3600
+  const staticFiles = ['/manifest.json', '/opensearch.xml', '/llms.txt', '/llms-full.txt'];
+  let staticAllOk = true;
+  const staticDetails = [];
+  for (const p of staticFiles) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes('max-age=3600');
+    if (!ok) staticAllOk = false;
+    staticDetails.push(`${p}:${cc}`);
+  }
+  record('static-discovery-cache', staticAllOk, staticDetails.join(' | '));
+
+  // 14. Final ?format=md gaps closed (/compare/*, /learn/hands/*, /press)
+  const mdPages = [
+    '/compare/smarter-poker-vs-gto-wizard?format=md',
+    '/learn/hands/pocket-aces?format=md',
+    '/press?format=md',
+  ];
+  let mdOk = true;
+  const mdDetails = [];
+  for (const p of mdPages) {
+    const r = await fetchImpl(`${base}${p}`);
+    const ct = r.headers.get('content-type') || '';
+    const ok = r.status === 200 && ct.includes('text/markdown');
+    if (!ok) mdOk = false;
+    mdDetails.push(`${p.split('?')[0]}:${r.status}:${ct.split(';')[0]}`);
+  }
+  record('phase2-markdown-parity', mdOk, mdDetails.join(' | '));
+
+  // 15. /search HTML payload trimmed below 260 KB (down from 518 KB)
+  const sr = await fetchImpl(`${base}/search`);
+  const sHtml = await sr.text();
+  const sKb = +(sHtml.length / 1024).toFixed(1);
+  record(
+    'search-html-budget',
+    sr.status === 200 && sKb < 260 && sHtml.includes('Show All'),
+    `status=${sr.status} htmlKB=${sKb}`
+  );
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -195,13 +288,19 @@ if (isCli) {
   const shaIdx = args.indexOf('--expected-sha');
   const origin = originIdx >= 0 ? args[originIdx + 1] : 'https://smarter.poker';
   const expectedSha = shaIdx >= 0 ? args[shaIdx + 1] : null;
-  runLiveSeoCanary({ origin, expectedSha })
-    .then((report) => {
-      for (const r of report.results) {
+  Promise.all([
+    runLiveSeoCanary({ origin, expectedSha }),
+    runPhase2LiveSeoCanary({ origin }),
+  ])
+    .then(([p1, p2]) => {
+      const all = [...p1.results, ...p2.results];
+      for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      console.log(`\nCANARY SUMMARY: ${report.passed}/${report.total} PASSED`);
-      if (!report.ok) process.exit(1);
+      const passed = p1.passed + p2.passed;
+      const total = p1.total + p2.total;
+      console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
+      if (!p1.ok || !p2.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

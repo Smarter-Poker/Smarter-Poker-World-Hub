@@ -549,7 +549,24 @@ export async function getServerSideProps(context) {
     // [B3 FIX] Match server-side default (week) to client useState default ('week') to prevent layout shift
     const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=200&sort=date`;
     const data = await fetchJsonWithDeadline(url, { timeoutMs: 5_000 });
-    return { props: { fallbackData: data?.success ? data : null, initialDateKey } };
+    if (data?.success) {
+      context.res?.setHeader?.(
+        'Cache-Control',
+        'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+      );
+      const compactEvents = Array.isArray(data.events)
+        ? data.events.map((ev) => {
+            if (!ev || typeof ev !== 'object') return ev;
+            const out = {};
+            for (const [k, v] of Object.entries(ev)) {
+              if (v !== null && v !== undefined && v !== '') out[k] = v;
+            }
+            return out;
+          })
+        : data.events;
+      return { props: { fallbackData: { ...data, events: compactEvents }, initialDateKey } };
+    }
+    return { props: { fallbackData: null, initialDateKey } };
   } catch (err) {
     return { props: { fallbackData: null, initialDateKey } };
   }

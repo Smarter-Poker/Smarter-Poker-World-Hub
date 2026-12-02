@@ -13,7 +13,21 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { ArrowLeft, AlertTriangle, Loader2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Award,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  GraduationCap,
+  Loader2,
+  Printer,
+  Share2,
+  ShieldCheck,
+  Trophy,
+} from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
@@ -138,6 +152,7 @@ export default function VerifyAcademyCertificatePage({
   const [loading, setLoading] = useState(!ssrChecked);
   const [certificate, setCertificate] = useState(initialCertificate);
   const [error, setError] = useState(initialError);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (ssrChecked || !router.isReady || !code) return;
@@ -165,14 +180,59 @@ export default function VerifyAcademyCertificatePage({
     };
   }, [ssrChecked, router.isReady, code]);
 
+  const recipientName = certificate?.recipientName || 'Smarter.Poker Graduate';
+  const parsedGradDate = certificate?.graduatedAt ? new Date(certificate.graduatedAt) : null;
+  const isValidGradDate = Boolean(parsedGradDate && !Number.isNaN(parsedGradDate.getTime()));
+  const issuedDate = isValidGradDate ? parsedGradDate.toISOString().slice(0, 10) : '';
+
   const ogParams = new URLSearchParams();
   if (code) ogParams.set('code', code);
   if (certificate?.recipientName) ogParams.set('name', certificate.recipientName);
-  if (certificate?.graduatedAt) {
-    ogParams.set('date', new Date(certificate.graduatedAt).toISOString().slice(0, 10));
-  }
+  if (issuedDate) ogParams.set('date', issuedDate);
   if (certificate?.goalTrack) ogParams.set('track', certificate.goalTrack.replace(/_/g, ' '));
   const ogImageUrl = `/api/og/academy-certificate?${ogParams.toString()}`;
+
+  const canonicalVerifyUrl = `https://smarter.poker/hub/training/academy/verify/${code}`;
+  const downloadDiplomaUrl = `/api/og/academy-certificate?code=${encodeURIComponent(code)}&name=${encodeURIComponent(recipientName)}&date=${encodeURIComponent(issuedDate)}`;
+  const shareText = `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
+  const shareToXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalVerifyUrl)}`;
+  const linkedInDateSuffix = isValidGradDate
+    ? `&issueYear=${parsedGradDate.getUTCFullYear()}&issueMonth=${parsedGradDate.getUTCMonth() + 1}`
+    : '';
+  const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=Smarter.Poker+Zero-to-Hero+Poker+Academy+Graduate&organizationName=Smarter.Poker&certUrl=${encodeURIComponent(canonicalVerifyUrl)}&certId=${encodeURIComponent(code)}${linkedInDateSuffix}`;
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(canonicalVerifyUrl)}`;
+
+  async function handleCopyVerificationLink() {
+    if (typeof window === 'undefined') return;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(canonicalVerifyUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = canonicalVerifyUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2400);
+    } catch {
+      setCopiedLink(false);
+    }
+  }
+
+  function handlePrintDiploma() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+        window.print();
+      }
+    } catch {
+      // Ignore print errors in restricted environments
+    }
+  }
 
   return (
     <PageTransition disableInitialAnimation>
@@ -183,7 +243,7 @@ export default function VerifyAcademyCertificatePage({
         ogImage={ogImageUrl}
       />
 
-      <HubPageShell className="training" maxWidth={860} header={<UniversalHeader />}>
+      <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
         <main id="main" style={{ padding: '24px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}>
           <Link
             href="/hub/training/academy"
@@ -220,7 +280,316 @@ export default function VerifyAcademyCertificatePage({
             </div>
           )}
 
-          {!loading && certificate && <GraduationCertificateCard certificate={certificate} />}
+          {!loading && certificate && (
+            <>
+              <GraduationCertificateCard certificate={certificate} />
+
+              {/* 1-Click Social Proof & Credential Actions Bar */}
+              <section
+                aria-label="Credential Actions And Sharing"
+                style={{
+                  padding: 16,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.32)',
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Share2 size={16} color="#00D4FF" aria-hidden="true" />
+                    <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
+                      Share &amp; Export Verified Credential
+                    </strong>
+                  </div>
+                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
+                    {code}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <a
+                    href={downloadDiplomaUrl}
+                    download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      background: '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    <span>Download PNG Diploma</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyVerificationLink}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: copiedLink
+                        ? '1px solid #4ADE80'
+                        : '1px solid rgba(56, 189, 248, 0.42)',
+                      background: copiedLink
+                        ? 'rgba(74, 222, 128, 0.16)'
+                        : 'rgba(56, 189, 248, 0.12)',
+                      color: copiedLink ? '#86EFAC' : '#BAE6FD',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    {copiedLink ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                    <span>{copiedLink ? 'Copied!' : 'Copy Verification Link'}</span>
+                  </button>
+
+                  <a
+                    href={shareToXUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.35)',
+                      background: '#0B1220',
+                      color: '#F8FAFC',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <ExternalLink size={14} aria-hidden="true" />
+                    <span>Share To X</span>
+                  </a>
+
+                  <a
+                    href={linkedInUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      background: 'rgba(14, 165, 233, 0.16)',
+                      color: '#E0F2FE',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Award size={15} aria-hidden="true" />
+                    <span>Add To LinkedIn</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handlePrintDiploma}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.3)',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      color: '#E2E8F0',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Printer size={15} aria-hidden="true" />
+                    <span>Print Diploma</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Inline Scannable Verification QR Code Panel */}
+              <section
+                aria-label="Scannable Verification QR Code"
+                style={{
+                  padding: 18,
+                  borderRadius: 8,
+                  background: '#0B1220',
+                  border: '1px solid rgba(148, 163, 184, 0.24)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
+                }}
+              >
+                <div style={{ flex: '1 1 280px', display: 'grid', gap: 6 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#4ADE80', fontWeight: 800, fontSize: 13 }}>
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    <span>Authentic Smarter.Poker Credential Record</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+                    Anyone Can Verify This Diploma Instantly By Scanning The QR Code Or Visiting The Canonical Verification Link Below.
+                  </p>
+                  <code
+                    style={{
+                      fontSize: 12,
+                      color: '#BAE6FD',
+                      background: '#06101F',
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(0, 212, 255, 0.22)',
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {canonicalVerifyUrl}
+                  </code>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    justifyItems: 'center',
+                    gap: 6,
+                    padding: 10,
+                    borderRadius: 8,
+                    background: '#06101F',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                  }}
+                >
+                  <div style={{ padding: 6, borderRadius: 6, background: '#FFFFFF', lineHeight: 0 }}>
+                    <img
+                      src={qrCodeUrl}
+                      alt={`Verification QR Code For Certificate ${code}`}
+                      width={140}
+                      height={140}
+                      style={{ display: 'block', width: 140, height: 140 }}
+                    />
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
+                    Scan To Verify Credential
+                  </span>
+                </div>
+              </section>
+            </>
+          )}
+
+          {/* Club Arena Graduation Bridge + Start Your Own Academy CTAs */}
+          <section
+            aria-label="Next Steps After Graduation"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 14,
+              marginTop: 4,
+            }}
+          >
+            <div
+              style={{
+                padding: 18,
+                borderRadius: 8,
+                background: 'rgba(74, 222, 128, 0.08)',
+                border: '1px solid rgba(74, 222, 128, 0.36)',
+                display: 'grid',
+                gap: 10,
+                alignContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'grid', gap: 6 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#86EFAC', fontWeight: 800, fontSize: 13 }}>
+                  <Trophy size={16} aria-hidden="true" />
+                  <span>Club Arena Graduation Bridge</span>
+                </div>
+                <strong style={{ fontSize: 16, color: '#F8FAFC', lineHeight: 1.35 }}>
+                  Put Your Graduation Skills To Work: Play Free Play-Credit Tables In Club Arena
+                </strong>
+                <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables.
+                </p>
+              </div>
+              <Link
+                href="/hub/club-arena"
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  background: '#4ADE80',
+                  color: '#06101F',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span>Play Free Play-Credit Tables In Club Arena</span>
+                <ExternalLink size={15} aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div
+              style={{
+                padding: 18,
+                borderRadius: 8,
+                background: 'rgba(0, 212, 255, 0.08)',
+                border: '1px solid rgba(0, 212, 255, 0.34)',
+                display: 'grid',
+                gap: 10,
+                alignContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'grid', gap: 6 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#00D4FF', fontWeight: 800, fontSize: 13 }}>
+                  <GraduationCap size={16} aria-hidden="true" />
+                  <span>Zero-To-Hero Poker Academy</span>
+                </div>
+                <strong style={{ fontSize: 16, color: '#F8FAFC', lineHeight: 1.35 }}>
+                  Start Your Own Free 30-Day Academy
+                </strong>
+                <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  Go From Complete Beginner To Confident Table Regular With 100 Interactive Lessons, 10 Felt Labs, And A Verified Graduation Diploma.
+                </p>
+              </div>
+              <Link
+                href="/hub/training/academy"
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span>Start Your Own Free 30-Day Academy</span>
+                <ExternalLink size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </section>
         </main>
       </HubPageShell>
     </PageTransition>

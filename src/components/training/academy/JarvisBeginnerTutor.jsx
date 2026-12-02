@@ -15,11 +15,64 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  MessageSquare,
   RotateCcw,
   Send,
   Sparkles,
+  User,
 } from 'lucide-react';
 import { authedFetch } from '../../../lib/authUtils';
+
+const MAX_THREAD_TURNS = 12;
+const MAX_THREAD_MESSAGES = MAX_THREAD_TURNS * 2;
+
+const FOLLOW_UP_CHIPS = Object.freeze([
+  {
+    id: 'example-hand',
+    label: 'Show Me An Example Hand',
+    buildPrompt: (topic) => `Show me an example hand for: ${topic}`,
+  },
+  {
+    id: 'quiz-me',
+    label: 'Quiz Me On This',
+    buildPrompt: (topic) => `Quiz me on this concept: ${topic}`,
+  },
+  {
+    id: 'one-sentence',
+    label: 'Explain In 1 Sentence',
+    buildPrompt: (topic) => `Explain in 1 sentence: ${topic}`,
+  },
+]);
+
+function stripFollowUpPrefix(text) {
+  return String(text || '')
+    .replace(/^(Show me an example hand for|Quiz me on this concept|Explain in 1 sentence):\s*/i, '')
+    .trim();
+}
+
+function formatMessageTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function inferDomainLabel(promptText, phaseGuard, fallbackTitle) {
+  const q = String(promptText || '').toLowerCase();
+  if (/pot odd|rule of 4|outs|equity|flush draw|straight draw/.test(q)) return 'Pot Odds & Equity';
+  if (/one[- ]?chip|string bet|etiquette|floor|verbal|muck/.test(q)) return 'Casino Etiquette';
+  if (/multi[- ]?way|limped pot|isolat/.test(q)) return 'Multiway Pots';
+  if (/\bspr\b|stack[- ]?to[- ]?pot/.test(q)) return 'SPR Math';
+  if (/\bplo\b|omaha|two hole cards/.test(q)) return 'PLO 2-Card Rule';
+  if (/bankroll|variance|tilt|buy[- ]?in|stop[- ]?loss/.test(q)) return 'Bankroll & Tilt';
+  if (/bluff|semi[- ]?bluff|value bet|c[- ]?bet|calling station/.test(q)) return 'Postflop Blueprint';
+  if (/flush|straight|kicker|split|wheel|counterfeit/.test(q)) return 'Hand Rankings';
+  if (/limp|position|button|utg|open|raise first/.test(q)) return 'Position & Preflop';
+  if (phaseGuard) return String(phaseGuard).split('·')[0].trim();
+  return fallbackTitle || 'Jarvis Coach';
+}
 
 function renderFormattedText(text) {
   const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
@@ -116,25 +169,43 @@ const QUICK_TOPIC_DOMAINS = Object.freeze([
   },
 ]);
 
-export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, lessonTitle = '' }) {
-  const [open, setOpen] = useState(false);
+export default function JarvisBeginnerTutor({
+  lessonId = null,
+  phaseNumber = 1,
+  lessonTitle = '',
+  initialPrompt = '',
+  autoSubmitKey = null,
+  defaultOpen = false,
+}) {
+  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
   const [showQuickTopics, setShowQuickTopics] = useState(true);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([]);
-  const [copiedIdx, setCopiedIdx] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
   const [suggested, setSuggested] = useState(
     DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]
   );
   const copyTimerRef = useRef(null);
+  const threadRef = useRef(null);
+  const msgCounterRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  const prevContextRef = useRef({ lessonId, phaseNumber });
+  const lastAutoSubmitKeyRef = useRef(null);
 
   // Sync suggested prompts & clear stale messages when navigating across lessons or phases
   useEffect(() => {
     setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
-    setMessages([]);
-    setQuestion('');
-    setCopiedIdx(null);
-  }, [lessonId, phaseNumber]);
+    const changed =
+      prevContextRef.current.lessonId !== lessonId ||
+      prevContextRef.current.phaseNumber !== phaseNumber;
+    prevContextRef.current = { lessonId, phaseNumber };
+    if (changed && !autoSubmitKey) {
+      setMessages([]);
+      setQuestion('');
+      setCopiedId(null);
+    }
+  }, [lessonId, phaseNumber, autoSubmitKey]);
 
   useEffect(() => {
     return () => {
@@ -142,35 +213,57 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
     };
   }, []);
 
-  async function handleCopyAnswer(rawText, idx) {
+  // Auto-scroll chat thread smoothly when new turns appear
+  useEffect(() => {
+    if (threadRef.current) {
+      threadRef.current.scrollTop = threadRef.current.scrollHeight;
+    }
+  }, [messages.length, loading]);
+
+  async function handleCopyAnswer(rawText, messageId) {
     const cleanText = String(rawText || '').replace(/\*\*/g, '');
     if (!cleanText) return;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(cleanText);
       }
-      setCopiedIdx(idx);
+      setCopiedId(messageId);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => {
-        setCopiedIdx(null);
+        setCopiedId(null);
       }, 1800);
     } catch {
       // Ignore clipboard permission denials cleanly
     }
   }
 
-  function handleClearChat() {
+  function handleClearThread() {
     setMessages([]);
-    setCopiedIdx(null);
+    setCopiedId(null);
     setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
   }
 
-  async function askJarvis(promptText) {
-    const text = String(promptText || question).trim();
-    if (!text || loading) return;
+  function nextMsgId(prefix) {
+    msgCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${msgCounterRef.current}`;
+  }
+
+  async function askJarvis(promptText, { force = false } = {}) {
+    const text = String(promptText !== undefined ? promptText : question).trim();
+    if (!text || (loading && !force)) return;
+    const seq = ++reqSeqRef.current;
+    const userDomain = inferDomainLabel(text, null, lessonTitle);
+    const userEntry = {
+      id: nextMsgId('user'),
+      role: 'user',
+      text,
+      domain: userDomain,
+      timestamp: new Date().toISOString(),
+    };
     setLoading(true);
     setQuestion('');
-    setMessages((prev) => [...prev, { role: 'user', text }]);
+    setMessages((prev) => [...prev, userEntry].slice(-MAX_THREAD_MESSAGES));
+
     try {
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
@@ -178,29 +271,93 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
         body: JSON.stringify({ question: text, lessonId, phaseNumber }),
       });
       const data = await res.json();
+      if (seq !== reqSeqRef.current) return;
       if (data?.success && data.reply) {
-        setMessages((prev) => [
-          ...prev,
-          { role: 'jarvis', text: data.reply, meta: data.phaseGuard },
-        ]);
+        const replyEntry = {
+          id: nextMsgId('jarvis'),
+          role: 'jarvis',
+          text: data.reply,
+          domain: data.domain || inferDomainLabel(text, data.phaseGuard, lessonTitle),
+          meta: data.phaseGuard,
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, replyEntry].slice(-MAX_THREAD_MESSAGES));
         if (Array.isArray(data.suggestedPrompts) && data.suggestedPrompts.length > 0) {
           setSuggested(data.suggestedPrompts);
         }
       } else {
-        setMessages((prev) => [
-          ...prev,
-          { role: 'jarvis', text: 'I could not load that explanation right now. Please try another question.' },
-        ]);
+        setMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: nextMsgId('jarvis'),
+              role: 'jarvis',
+              text: 'I could not load that explanation right now. Please try another question.',
+              domain: 'Jarvis Coach',
+              timestamp: new Date().toISOString(),
+            },
+          ].slice(-MAX_THREAD_MESSAGES)
+        );
       }
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'jarvis', text: 'Connection hiccup - try asking again in a moment.' },
-      ]);
+      if (seq !== reqSeqRef.current) return;
+      setMessages((prev) =>
+        [
+          ...prev,
+          {
+            id: nextMsgId('jarvis'),
+            role: 'jarvis',
+            text: 'Connection hiccup - try asking again in a moment.',
+            domain: 'Jarvis Coach',
+            timestamp: new Date().toISOString(),
+          },
+        ].slice(-MAX_THREAD_MESSAGES)
+      );
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
+
+  // Support parent-driven initialPrompt & autoSubmitKey (e.g., Exam Missed-Question Coach)
+  useEffect(() => {
+    const trimmed = String(initialPrompt || '').trim();
+    if (!trimmed) return;
+    if (autoSubmitKey) {
+      if (lastAutoSubmitKeyRef.current === autoSubmitKey) return;
+      lastAutoSubmitKeyRef.current = autoSubmitKey;
+      setOpen(true);
+      askJarvis(trimmed, { force: true });
+    } else {
+      setQuestion(trimmed);
+    }
+  }, [initialPrompt, autoSubmitKey]);
+
+  const latestJarvisIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'jarvis') return i;
+    }
+    return -1;
+  })();
+
+  function getContextualFollowUpTopic() {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') {
+        const cleaned = stripFollowUpPrefix(messages[i].text);
+        if (cleaned) return cleaned.slice(0, 140);
+      }
+    }
+    return String(lessonTitle || 'this poker concept').slice(0, 140);
+  }
+
+  function handleFollowUpChip(chip) {
+    if (loading) return;
+    const topic = getContextualFollowUpTopic();
+    askJarvis(chip.buildPrompt(topic));
+  }
+
+  const turnCount = messages.filter((m) => m.role === 'user').length;
 
   return (
     <div
@@ -239,6 +396,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
               Phase {phaseNumber} Zero-Jargon Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
+              {turnCount > 0 ? ` · ${turnCount}/${MAX_THREAD_TURNS} Turns` : ''}
             </span>
           </span>
         </span>
@@ -298,7 +456,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
               {messages.length > 0 && (
                 <button
                   type="button"
-                  onClick={handleClearChat}
+                  onClick={handleClearThread}
                   style={{
                     minHeight: 30,
                     padding: '2px 10px',
@@ -315,7 +473,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                   }}
                 >
                   <RotateCcw size={12} aria-hidden="true" />
-                  <span>Clear Chat</span>
+                  <span>Clear Thread</span>
                 </button>
               )}
             </div>
@@ -380,48 +538,123 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
             ))}
           </div>
 
+          {/* Multi-Turn Scrollable Conversational Thread */}
           {messages.length > 0 && (
-            <div style={{ display: 'grid', gap: 10, maxHeight: 320, overflowY: 'auto' }}>
+            <div
+              ref={threadRef}
+              role="log"
+              aria-label="Jarvis coaching conversation thread"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                maxHeight: 360,
+                overflowY: 'auto',
+                padding: '10px',
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+              }}
+            >
               {messages.map((m, idx) => {
                 const isJarvis = m.role === 'jarvis';
-                const isCopied = copiedIdx === idx;
+                const isCopied = copiedId === m.id;
+                const isLatestJarvis = isJarvis && idx === latestJarvisIdx;
+                const timeLabel = formatMessageTime(m.timestamp);
                 return (
                   <div
-                    key={idx}
+                    key={m.id || idx}
                     style={{
-                      padding: '10px 12px',
-                      borderRadius: 8,
-                      background:
-                        m.role === 'user' ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
-                      border:
-                        m.role === 'user'
-                          ? '1px solid rgba(0, 212, 255, 0.3)'
-                          : '1px solid rgba(148, 163, 184, 0.2)',
-                      fontSize: 13,
-                      lineHeight: 1.55,
-                      color: '#E2E8F0',
-                      whiteSpace: 'pre-line',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: isJarvis ? 'flex-start' : 'flex-end',
+                      gap: 6,
                     }}
                   >
-                    <div>{renderFormattedText(m.text)}</div>
-                    {(m.meta || isJarvis) && (
+                    <div
+                      style={{
+                        maxWidth: isJarvis ? '94%' : '86%',
+                        width: isJarvis ? '100%' : 'auto',
+                        padding: '10px 12px',
+                        borderRadius: isJarvis ? '10px 10px 10px 3px' : '10px 10px 3px 10px',
+                        background: isJarvis
+                          ? 'rgba(15, 23, 42, 0.92)'
+                          : 'rgba(0, 212, 255, 0.16)',
+                        border: isJarvis
+                          ? '1px solid rgba(56, 189, 248, 0.28)'
+                          : '1px solid rgba(0, 212, 255, 0.42)',
+                        fontSize: 13,
+                        lineHeight: 1.55,
+                        color: '#E2E8F0',
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
                       <div
                         style={{
-                          marginTop: 8,
                           display: 'flex',
                           flexWrap: 'wrap',
-                          justifyContent: 'space-between',
                           alignItems: 'center',
+                          justifyContent: 'space-between',
                           gap: 8,
+                          marginBottom: 6,
+                          fontSize: 12,
+                          fontWeight: 800,
                         }}
                       >
-                        <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                          {m.meta || 'Jarvis Beginner Coach'}
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            color: isJarvis ? '#00D4FF' : '#BAE6FD',
+                          }}
+                        >
+                          {isJarvis ? (
+                            <Bot size={13} color="#00D4FF" aria-hidden="true" />
+                          ) : (
+                            <User size={13} color="#BAE6FD" aria-hidden="true" />
+                          )}
+                          <span>{isJarvis ? 'Jarvis Coach' : 'You'}</span>
+                          {isJarvis && m.domain && (
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.3)',
+                                color: '#BAE6FD',
+                              }}
+                            >
+                              {m.domain}
+                            </span>
+                          )}
                         </span>
-                        {isJarvis && (
+                        {timeLabel && (
+                          <span style={{ color: '#64748B', fontWeight: 600 }}>{timeLabel}</span>
+                        )}
+                      </div>
+
+                      <div>{renderFormattedText(m.text)}</div>
+
+                      {isJarvis && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                            {m.meta || 'Jarvis Beginner Coach'}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => handleCopyAnswer(m.text, idx)}
+                            onClick={() => handleCopyAnswer(m.text, m.id)}
                             style={{
                               minHeight: 30,
                               padding: '2px 9px',
@@ -448,12 +681,70 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                             )}
                             <span>{isCopied ? 'Copied!' : 'Copy'}</span>
                           </button>
-                        )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Contextual One-Tap Follow-Up Chips Right Beneath Latest Jarvis Reply */}
+                    {isLatestJarvis && (
+                      <div
+                        role="group"
+                        aria-label="Contextual follow-up actions"
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                          paddingTop: 2,
+                        }}
+                      >
+                        {FOLLOW_UP_CHIPS.map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            disabled={loading}
+                            onClick={() => handleFollowUpChip(chip)}
+                            style={{
+                              minHeight: 34,
+                              padding: '4px 10px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(74, 222, 128, 0.4)',
+                              background: 'rgba(74, 222, 128, 0.1)',
+                              color: '#86EFAC',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: loading ? 'wait' : 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
+                          >
+                            <MessageSquare size={12} color="#4ADE80" aria-hidden="true" />
+                            <span>{chip.label}</span>
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
                 );
               })}
+
+              {loading && (
+                <div
+                  role="status"
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.8)',
+                    border: '1px solid rgba(56, 189, 248, 0.24)',
+                    color: '#94A3B8',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}
+                >
+                  Jarvis Coach Is Thinking...
+                </div>
+              )}
             </div>
           )}
 

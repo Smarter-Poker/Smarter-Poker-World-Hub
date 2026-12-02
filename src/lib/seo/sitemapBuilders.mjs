@@ -53,6 +53,7 @@ import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../../content/auth
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../../content/guides/corridors.js';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
 import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
+import { ALL_COURSES } from '../../content/academy/curriculum.js';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -83,8 +84,11 @@ export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
-  { path: '/hub/training/academy/phase-1/course-1-1', priority: '0.8', changefreq: 'monthly' },
-  { path: '/hub/training/academy/phase-1/course-1-2', priority: '0.8', changefreq: 'monthly' },
+  ...ALL_COURSES.map((course) => ({
+    path: `/hub/training/academy/${course.phaseId}/${course.id}`,
+    priority: '0.8',
+    changefreq: 'monthly',
+  })),
   ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },

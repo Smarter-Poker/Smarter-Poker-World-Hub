@@ -10,6 +10,15 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import {
+  ACADEMY_LAST_VISITED_KEY,
+  ACADEMY_PREFS_KEY,
+  loadAcademyPrefs,
+  loadLastVisited,
+  saveAcademyPrefs,
+  saveLastVisited,
+} from './academyPrefs.js';
+
 export const ACADEMY_BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 export const ACADEMY_LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const TOOL_ID = 'academy-study-notes';
@@ -76,7 +85,24 @@ export async function hydrateAcademyStudyNotes({ authedFetchFn, getAccessTokenFn
     const mergedNotes = mergeStudyItems(localNotes, latest.payload.notes || []);
     writeJsonArray(ACADEMY_BOOKMARKS_KEY, mergedBookmarks);
     writeJsonArray(ACADEMY_LESSON_NOTES_KEY, mergedNotes);
-    return { bookmarks: mergedBookmarks, notes: mergedNotes, synced: true };
+    if (latest.payload.prefs && typeof latest.payload.prefs === 'object') {
+      saveAcademyPrefs(latest.payload.prefs);
+    }
+    if (latest.payload.lastVisited && typeof latest.payload.lastVisited === 'object') {
+      const localVisited = loadLastVisited();
+      const remoteTs = Number(latest.payload.lastVisited.visitedAt || 0);
+      const localTs = Number(localVisited?.visitedAt || 0);
+      if (!localVisited || remoteTs > localTs) {
+        saveLastVisited(latest.payload.lastVisited);
+      }
+    }
+    return {
+      bookmarks: mergedBookmarks,
+      notes: mergedNotes,
+      prefs: loadAcademyPrefs(),
+      lastVisited: loadLastVisited(),
+      synced: true,
+    };
   } catch {
     return { bookmarks: localBookmarks, notes: localNotes, synced: false };
   }
@@ -85,11 +111,18 @@ export async function hydrateAcademyStudyNotes({ authedFetchFn, getAccessTokenFn
 export async function persistAcademyStudyNotes({
   bookmarks,
   notes,
+  prefs,
+  lastVisited,
   authedFetchFn,
   getAccessTokenFn,
 } = {}) {
   const nextBookmarks = Array.isArray(bookmarks) ? bookmarks : readJsonArray(ACADEMY_BOOKMARKS_KEY);
   const nextNotes = Array.isArray(notes) ? notes : readJsonArray(ACADEMY_LESSON_NOTES_KEY);
+  const nextPrefs = prefs && typeof prefs === 'object' ? saveAcademyPrefs(prefs) : loadAcademyPrefs();
+  const nextLastVisited =
+    lastVisited && typeof lastVisited === 'object'
+      ? saveLastVisited(lastVisited)
+      : loadLastVisited();
 
   writeJsonArray(ACADEMY_BOOKMARKS_KEY, nextBookmarks);
   writeJsonArray(ACADEMY_LESSON_NOTES_KEY, nextNotes);
@@ -117,6 +150,9 @@ export async function persistAcademyStudyNotes({
         payload: {
           bookmarks: nextBookmarks.slice(0, 120),
           notes: nextNotes.slice(0, 120),
+          prefs: nextPrefs,
+          lastVisited: nextLastVisited,
+          keys: [ACADEMY_PREFS_KEY, ACADEMY_LAST_VISITED_KEY],
         },
       }),
     });
