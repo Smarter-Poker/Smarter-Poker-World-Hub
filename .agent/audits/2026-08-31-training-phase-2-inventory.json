@@ -36299,7 +36299,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 1065,
+          "line": 1059,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -36326,7 +36326,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 818,
+          "line": 812,
           "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -36335,7 +36335,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 873,
+          "line": 867,
           "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36343,7 +36343,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 883,
+          "line": 877,
           "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36351,7 +36351,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 885,
+          "line": 879,
           "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -36359,7 +36359,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 917,
+          "line": 911,
           "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -36367,7 +36367,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1048,
+          "line": 1042,
           "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -99244,7 +99244,7 @@
         {
           "name": "readPioV31Spot",
           "line": 315,
-          "references": 1,
+          "references": 3,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -99264,12 +99264,20 @@
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
+        },
+        {
+          "name": "fetchValidatedPioV31SpotById",
+          "line": 528,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
         }
       ],
       "possibleUnwiredFunctions": [
-        "readPioV31Spot",
         "pioV31AnswerForHolding",
-        "gradePioV31Action"
+        "gradePioV31Action",
+        "fetchValidatedPioV31SpotById"
       ],
       "markers": []
     },
@@ -163468,7 +163476,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 818,
+        "line": 812,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -163478,7 +163486,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 873,
+        "line": 867,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -163487,7 +163495,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 883,
+        "line": 877,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -163496,7 +163504,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 885,
+        "line": 879,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -163505,7 +163513,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 917,
+        "line": 911,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -163514,7 +163522,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1048,
+        "line": 1042,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -177338,31 +177346,6 @@
       },
       {
         "file": "src/lib/training/pioV31Spot.mjs",
-        "name": "readPioV31Spot",
-        "line": 315,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/pio-v31-spot-reader.test.mjs",
-          "__tests__/training-pio-v31-serving.test.mjs",
-          "pages/api/training/ask-matrix.js",
-          "pages/api/training/get-question.js",
-          "pages/api/training/node-chain.js",
-          "pages/api/training/node-range-matrix.js",
-          "pages/api/training/nodelock-diff.js",
-          "pages/api/training/rake-comparison.js",
-          "pages/api/training/texture-aggregate.js",
-          "scripts/training-pio-v31/materialize.mjs",
-          "src/lib/training/pioV31Question.mjs"
-        ]
-      },
-      {
-        "file": "src/lib/training/pioV31Spot.mjs",
         "name": "pioV31AnswerForHolding",
         "line": 455,
         "references": 1,
@@ -177390,6 +177373,21 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/pio-v31-spot-reader.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "fetchValidatedPioV31SpotById",
+        "line": 528,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/api/training/get-question.js"
         ]
       },
       {
@@ -179430,7 +179428,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 818,
+        "line": 812,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -179440,7 +179438,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 873,
+        "line": 867,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -179449,7 +179447,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 883,
+        "line": 877,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -179458,7 +179456,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 885,
+        "line": 879,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -179467,7 +179465,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 917,
+        "line": 911,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -179476,7 +179474,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1048,
+        "line": 1042,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -193300,31 +193298,6 @@
       },
       {
         "file": "src/lib/training/pioV31Spot.mjs",
-        "name": "readPioV31Spot",
-        "line": 315,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/pio-v31-spot-reader.test.mjs",
-          "__tests__/training-pio-v31-serving.test.mjs",
-          "pages/api/training/ask-matrix.js",
-          "pages/api/training/get-question.js",
-          "pages/api/training/node-chain.js",
-          "pages/api/training/node-range-matrix.js",
-          "pages/api/training/nodelock-diff.js",
-          "pages/api/training/rake-comparison.js",
-          "pages/api/training/texture-aggregate.js",
-          "scripts/training-pio-v31/materialize.mjs",
-          "src/lib/training/pioV31Question.mjs"
-        ]
-      },
-      {
-        "file": "src/lib/training/pioV31Spot.mjs",
         "name": "pioV31AnswerForHolding",
         "line": 455,
         "references": 1,
@@ -193352,6 +193325,21 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/pio-v31-spot-reader.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "fetchValidatedPioV31SpotById",
+        "line": 528,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/api/training/get-question.js"
         ]
       },
       {
