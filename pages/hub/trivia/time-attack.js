@@ -7,8 +7,12 @@
  * pays - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -39,8 +43,18 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { printPlayerName } from '../../../src/lib/trivia/printPlayerName';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
@@ -609,6 +623,7 @@ export default function TimeAttackPage() {
                     title="Time Attack Trivia: Beat The Clock"
                     description="Race the physical 30-second shot clock in server-verified Time Attack poker trivia, track your personal best and daily cap, and receive a verified settlement receipt."
                     canonical="/hub/trivia/time-attack"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=TIME+ATTACK&title=Time+Attack+Poker+Trivia&subtitle=Beat+The+30-Second+Shot+Clock+%7C+Server-Verified+Runs"
                 />
                 <HubPageSummarySchema page="trivia-time-attack" />
 
@@ -838,6 +853,7 @@ export default function TimeAttackPage() {
                         </TriviaConsole>
                     </main>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

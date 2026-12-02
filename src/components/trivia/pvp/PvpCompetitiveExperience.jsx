@@ -7,7 +7,7 @@ import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls'
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
 import { createCompetitiveJourneyTracker } from '../../../lib/trivia/competitiveJourneyAnalytics.mjs';
 import { preloadTriviaDeckAhead } from '../../../lib/trivia/preloadTriviaCards';
-import { cardDealWhoosh, clockHeartbeatTick } from '../../../lib/trivia/triviaAudio';
+import { cardDealWhoosh, clockHeartbeatTick, victoryFanfare } from '../../../lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../lib/trivia/triviaHaptics';
 import ResponsiveModeArt from '../console/ResponsiveModeArt';
 import TriviaConsole, { TriviaGlassAction } from '../console/TriviaConsole';
@@ -1768,7 +1768,28 @@ export default function PvpCompetitiveExperience({
         if (prev === 'searching' && (effectiveState === 'dealing' || effectiveState === 'playing')) {
             try { cardDealWhoosh(); } catch (_err) { /* audio optional */ }
             triggerTriviaHaptic('correct');
+        } else if (prev && prev !== 'result' && effectiveState === 'result') {
+            try { victoryFanfare(); } catch (_err) { /* audio optional */ }
         }
+    }, [effectiveState]);
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        const baseTitle = 'Head To Head Poker Trivia | Smarter.Poker';
+        if (effectiveState === 'searching') {
+            document.title = 'Searching Queue | 1v1 PvP Trivia';
+        } else if (effectiveState === 'dealing' || effectiveState === 'playing') {
+            document.title = 'Match Live | 1v1 PvP Trivia';
+        } else if (effectiveState === 'waiting' || effectiveState === 'settling') {
+            document.title = 'Settling Match | 1v1 PvP Trivia';
+        } else if (effectiveState === 'result') {
+            document.title = 'Result Ready | 1v1 PvP Trivia';
+        } else {
+            document.title = baseTitle;
+        }
+        return () => {
+            document.title = baseTitle;
+        };
     }, [effectiveState]);
 
     useEffect(() => {

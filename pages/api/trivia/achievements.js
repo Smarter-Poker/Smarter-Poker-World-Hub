@@ -32,6 +32,7 @@ function safeReport(error, context) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Allow', 'GET, POST');
 
@@ -66,6 +67,7 @@ export default async function handler(req, res) {
                 return res.status(achievementErrorStatus(code)).json({ success: false, error: code });
             }
             const snapshot = normalizeAchievementSnapshot(data);
+            res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
             return res.status(200).json({ success: true, ...snapshot });
         }
 
@@ -95,6 +97,7 @@ export default async function handler(req, res) {
             }
 
             const item = normalizeAchievementItem(data.item);
+            res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
             return res.status(200).json({
                 success: true,
                 contract: ACHIEVEMENT_CONTRACT,

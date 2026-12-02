@@ -17,8 +17,12 @@
  * daily cap - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -62,7 +66,14 @@ import {
     isStaleAccountOperation,
     shouldGateAccountOwnedRender,
 } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 
@@ -1510,7 +1521,7 @@ export default function SurvivalGamePage() {
         return (
             <TriviaErrorBoundary pageName="Survival Mode">
                 <>
-                    <SEOHead title="Survival Poker Trivia: One Life" description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger." canonical="/hub/trivia/survival-game" />
+                    <SEOHead title="Survival Poker Trivia: One Life" description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger." canonical="/hub/trivia/survival-game" ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=SURVIVAL+MODE&title=Survival+Poker+Trivia&subtitle=Ten+Rising+Checkpoints+%7C+Protect+Your+Lives" />
                     <HubPageSummarySchema page="trivia-survival" />
                     <div className="smarterdesign trivia-challenge-page trivia-challenge-page--survival" data-trivia-family="challenge" data-trivia-surface="survival-game" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
@@ -1546,6 +1557,7 @@ export default function SurvivalGamePage() {
                     title="Survival Poker Trivia: One Life"
                     description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger."
                     canonical="/hub/trivia/survival-game"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=SURVIVAL+MODE&title=Survival+Poker+Trivia&subtitle=Ten+Rising+Checkpoints+%7C+Protect+Your+Lives"
                 />
                 <HubPageSummarySchema page="trivia-survival" />
 
@@ -2099,6 +2111,7 @@ export default function SurvivalGamePage() {
                         </main>
                     </PageTransition>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

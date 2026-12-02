@@ -129,6 +129,16 @@ function formatDurationLabel(seconds) {
     return mins > 0 ? `${mins} Min ${secs} Sec` : `${secs} Sec`;
 }
 
+export function classifyTriviaPacing(timeSpentSeconds, totalQuestions) {
+    const secs = Number(timeSpentSeconds);
+    const count = Number(totalQuestions);
+    if (!Number.isFinite(secs) || secs <= 0 || !Number.isFinite(count) || count <= 0) return null;
+    const avgSec = Math.round((secs / count) * 10) / 10;
+    if (avgSec <= 4.5) return { avgSec, band: 'Fast Pace', tone: 'cyan' };
+    if (avgSec <= 10.5) return { avgSec, band: 'Optimal Tempo', tone: 'green' };
+    return { avgSec, band: 'Deliberate Pace', tone: 'silver' };
+}
+
 /**
  * Club Arena-grade High-Def 3D Metallic Summary Card for all Trivia modes.
  * Displays clean player performance telemetry (beveled brushed-chrome chassis,
@@ -308,6 +318,17 @@ export default function TriviaResultSummaryCard({
                 value: formatTriviaDisplayNumber(personalBestNum),
                 tone: beatPersonalBest ? 'green' : 'silver',
             });
+        }
+        if (hasTime && safeTotal > 0) {
+            const pacing = classifyTriviaPacing(timeSpent, safeTotal);
+            if (pacing) {
+                metaChips.push({
+                    key: 'pacing',
+                    label: 'Pacing',
+                    value: `${pacing.avgSec}s / Q (${pacing.band})`,
+                    tone: pacing.tone,
+                });
+            }
         }
         if (hasOpponent) {
             const oppScore = Number(opponentScore) || 0;

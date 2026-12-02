@@ -49,6 +49,7 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-pvp-rivalries' })) return undefined;
 
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
     const sb = serviceClient();
@@ -87,6 +88,7 @@ export default async function handler(req, res) {
         }
 
         const rivalries = buildPvpRivalryCards(allItems, { maxCards });
+        res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

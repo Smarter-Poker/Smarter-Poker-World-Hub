@@ -34,9 +34,9 @@ function readText(relPath) {
     return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-test('C1: 10 curated SEO poker quiz topics obey title, description, schema, sitemap, OG, ICS, and lobby laws', () => {
+test('C1: 16 curated SEO poker quiz topics obey title, description, schema, sitemap, OG, ICS, and lobby laws', () => {
     const topics = listPublicQuizTopics();
-    assert.equal(topics.length, 10, 'Expected 10 curated public SEO poker quiz topics');
+    assert.equal(topics.length, 16, 'Expected 16 curated public SEO poker quiz topics');
 
     const titles = new Set();
     for (const topic of topics) {

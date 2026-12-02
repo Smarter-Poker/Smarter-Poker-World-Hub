@@ -97,7 +97,7 @@ export function summarizeLatencySamples(samples) {
     };
 }
 
-export async function runBenchmark(opts) {
+async function runSingleEndpointBenchmark(opts, fetchImpl = fetch) {
     const url = `${opts.baseUrl}${opts.endpoint}`;
     const samples = [];
     let cursor = 0;
@@ -112,9 +112,9 @@ export async function runBenchmark(opts) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
             try {
-                const response = await fetch(url, {
+                const response = await fetchImpl(url, {
                     method: 'GET',
-                    headers: { Accept: 'application/json' },
+                    headers: { Accept: 'application/json, text/html;q=0.9' },
                     signal: controller.signal,
                 });
                 await response.text();
@@ -133,10 +133,43 @@ export async function runBenchmark(opts) {
 
     return {
         url,
+        endpoint: opts.endpoint,
         concurrency: workerCount,
         elapsedMs,
         ...summarizeLatencySamples(samples),
     };
+}
+
+export async function runBenchmark(opts, { fetchImpl = fetch } = {}) {
+    if (opts.suite === '8pm') {
+        const suiteStartedAt = Date.now();
+        const endpoints = [];
+        let total = 0;
+        let errors = 0;
+        let worstP95Ms = 0;
+
+        for (const endpoint of EIGHT_PM_SUITE_ENDPOINTS) {
+            const report = await runSingleEndpointBenchmark({ ...opts, suite: null, endpoint }, fetchImpl);
+            endpoints.push(report);
+            total += report.total;
+            errors += report.errors;
+            if (report.p95Ms > worstP95Ms) worstP95Ms = report.p95Ms;
+        }
+
+        return {
+            suite: '8pm',
+            baseUrl: opts.baseUrl,
+            concurrency: Math.min(opts.concurrency, opts.requests),
+            elapsedMs: Date.now() - suiteStartedAt,
+            total,
+            errors,
+            errorRatePct: total > 0 ? Math.round((errors / total) * 10000) / 100 : 0,
+            worstP95Ms,
+            endpoints,
+        };
+    }
+
+    return runSingleEndpointBenchmark(opts, fetchImpl);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

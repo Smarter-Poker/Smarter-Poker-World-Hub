@@ -281,6 +281,17 @@ export default function TriviaResult({
                     Share Result Card
                 </button>
 
+                <a
+                    href={sessionId
+                        ? `/api/trivia/og-result-card?sessionId=${encodeURIComponent(sessionId)}`
+                        : `/api/trivia/og-result-card?mode=${encodeURIComponent(mode || 'daily')}&score=${safeCorrect}&total=${safeTotal}&diamonds=${Math.max(0, Math.trunc(Number(diamondsEarned) || 0))}&streak=${Math.max(0, Math.trunc(Number(streak) || 0))}`}
+                    download={`smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.png`}
+                    data-save-result-png="true"
+                    className="result-action result-action--save-png tc-word tc-ink--cyan"
+                >
+                    Save Result Card (PNG)
+                </a>
+
                 {shareGrid ? (
                     <button
                         type="button"
