@@ -121,3 +121,26 @@ test('src/index.css gives both html and body explicit opaque dark backgrounds', 
     'body must declare an explicit opaque background color so Safari edge sampling never sees transparent body'
   );
 });
+
+test('legacy translucent Home Screen installs keep the artwork below the native blur band', () => {
+  // Root cause (2026-12-02): a Home Screen icon keeps the status-bar
+  // presentation it was installed with. Icons added under black-translucent
+  // run the page beneath the status bar, and iOS 26+ blurs about 43pt past it
+  // whatever the page paints. Only there (standalone, inset above 0, iOS) the
+  // opaque backing grows by 44px; with inset 0 the term must be 0.
+  const clearance = /calc\(max\(env\(safe-area-inset-top, 0px\), 24px\) \+ min\(44px, env\(safe-area-inset-top, 0px\) \* 1000\)\)/;
+  const block = (source) => {
+    const start = source.indexOf('@supports (-webkit-touch-callout: none)');
+    assert.notEqual(start, -1, 'iOS-only legacy-install clearance block is missing');
+    return source.slice(start, start + 900);
+  };
+  const hub = block(read('src/components/ui/UniversalHeader.js'));
+  assert.match(hub, /@media \(display-mode: standalone\)/);
+  assert.match(hub, new RegExp(`--approved-header-safe-top:\\s*${clearance.source}`),
+    'the spacer and the header must grow together');
+  assert.match(hub, new RegExp(`\\.approved-global-header\\s*\\{\\s*padding-top:\\s*${clearance.source}`));
+  const commander = block(read('vendor/commander-shared/src/components/commander/shared/CommanderLayout.jsx'));
+  assert.match(commander, /@media \(display-mode: standalone\)/);
+  assert.match(commander, new RegExp(`\\.cmd-approved-header\\s*\\{\\s*padding-top:\\s*${clearance.source}`));
+});
+

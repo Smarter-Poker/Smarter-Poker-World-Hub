@@ -809,6 +809,14 @@ export default function CommanderLayout({ children, title }) {
         @media (display-mode: standalone), (display-mode: fullscreen) {
           .cmd-approved-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
         }
+        /* Legacy Home Screen icons (installed with black-translucent) run the
+           page under the status bar, where iOS 26+ blurs about 43pt past it.
+           Same clearance as UniversalHeader: zero when the inset is 0. */
+        @supports (-webkit-touch-callout: none) {
+          @media (display-mode: standalone) {
+            .cmd-approved-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(44px, env(safe-area-inset-top, 0px) * 1000)); }
+          }
+        }
       `}</style>
 
       <CommanderErrorBoundary>
