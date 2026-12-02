@@ -449,14 +449,32 @@ function PvpCategoryBreakdownCard({ breakdown, loading }) {
     );
 }
 
-function PvpOpponentScoutingStrip({ match, historyItems }) {
+function PvpOpponentScoutingStrip({ match, historyItems, rivalryCards = [] }) {
     if (!match) return null;
     const isHorse = isPvpHorseOpponent(match);
     const opponentKey = !isHorse ? resolvePvpOpponentKey(match) : null;
-    const h2h = opponentKey ? computeHeadToHeadSeries(historyItems, opponentKey) : null;
+    const normOpponentKey = opponentKey ? opponentKey.toLowerCase() : null;
+    const serverMatch = normOpponentKey && Array.isArray(rivalryCards)
+        ? rivalryCards.find((card) => {
+            const cardKey = typeof card?.opponentKey === 'string' ? card.opponentKey.toLowerCase() : '';
+            const cardId = typeof card?.opponentId === 'string' ? card.opponentId.toLowerCase() : '';
+            return cardKey === normOpponentKey || (cardId && cardId === normOpponentKey);
+        }) || null
+        : null;
+    const h2h = serverMatch
+        ? {
+            played: serverMatch.played,
+            wins: serverMatch.wins,
+            losses: serverMatch.losses,
+            ties: serverMatch.ties,
+            netDiamonds: serverMatch.netDiamonds,
+            opponentName: serverMatch.opponentName,
+        }
+        : (opponentKey ? computeHeadToHeadSeries(historyItems, opponentKey) : null);
     return (
         <div
             data-pvp-opponent-scouting="true"
+            data-pvp-scouting-source={serverMatch ? 'server' : 'history'}
             style={{
                 marginBottom: '10px',
                 padding: '8px 10px',
@@ -479,11 +497,11 @@ function PvpOpponentScoutingStrip({ match, historyItems }) {
             </strong>
             {h2h && h2h.played > 0 ? (
                 <span className="tc-ink--blue" style={{ fontSize: '0.82rem' }}>
-                    Prior Series: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
+                    {serverMatch ? 'All-Time Series' : 'Prior Series'}: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
                 </span>
             ) : (
                 <span className="tc-ink--silver" style={{ fontSize: '0.82rem' }}>
-                    {isHorse ? 'Shared Server Roster And Equal Shot Clock.' : 'First Recorded Match In Current History Window.'}
+                    {isHorse ? 'Shared Server Roster And Equal Shot Clock.' : 'First Recorded Match Against This Opponent.'}
                 </span>
             )}
         </div>
@@ -538,12 +556,14 @@ function PvpEloDeltaCard({ eloDelta }) {
     );
 }
 
-function PvpRivalryCards({ cards, onRematch }) {
+function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned = 0 }) {
     if (!Array.isArray(cards) || cards.length === 0) return null;
+    const isServer = source === 'server';
     return (
         <section
             className="trivia-pvp-rivalries"
             data-pvp-rivalry-cards="true"
+            data-pvp-rivalries-source={isServer ? 'server' : 'history'}
             aria-labelledby="pvp-rivalries-title"
             style={{
                 marginTop: '14px',
@@ -557,7 +577,11 @@ function PvpRivalryCards({ cards, onRematch }) {
             }}
         >
             <div>
-                <p className="tc-label" style={{ margin: 0 }}>Human Opponents Only</p>
+                <p className="tc-label" style={{ margin: 0 }}>
+                    {isServer && matchesScanned > 0
+                        ? `All-Time Human Opponents (${formatDiamonds(matchesScanned)} Matches Scanned)`
+                        : 'Human Opponents Only'}
+                </p>
                 <h2 id="pvp-rivalries-title" className="trivia-pvp-section-title" style={{ margin: '2px 0 0' }}>
                     Head-To-Head Rivalries
                 </h2>
@@ -806,6 +830,7 @@ export default function PvpCompetitiveExperience({
     const [history, setHistory] = useState(null);
     const [historyLoading, setHistoryLoading] = useState(false);
     const [historyError, setHistoryError] = useState(null);
+    const [serverRivalries, setServerRivalries] = useState(null);
     const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
     const [shareModalOpen, setShareModalOpen] = useState(false);
     const [categoryBreakdown, setCategoryBreakdown] = useState([]);
@@ -823,6 +848,7 @@ export default function PvpCompetitiveExperience({
     const terminalQuoteRef = useRef(null);
     const historySettlementRef = useRef(null);
     const historyRequestSequenceRef = useRef(0);
+    const rivalriesRequestSequenceRef = useRef(0);
     const categoryBreakdownRequestRef = useRef(0);
     const staleQuoteRecoveryRef = useRef(false);
     const appliedPreferredStakeRef = useRef(null);
@@ -938,6 +964,43 @@ export default function PvpCompetitiveExperience({
         }
     }, []);
 
+    const loadRivalries = useCallback(async ({ signal } = {}) => {
+        const requestSequence = ++rivalriesRequestSequenceRef.current;
+        try {
+            const headers = { Accept: 'application/json' };
+            try {
+                const token = await getFreshAccessToken();
+                if (token) headers.Authorization = `Bearer ${token}`;
+            } catch (_tokenErr) {
+                // Cookie fallback handled server-side.
+            }
+            if (signal?.aborted || rivalriesRequestSequenceRef.current !== requestSequence) return null;
+            const response = await fetch('/api/trivia/pvp/rivalries?limit=8', {
+                method: 'GET',
+                headers,
+                credentials: 'include',
+                cache: 'no-store',
+                signal,
+            });
+            if (!response.ok) return null;
+            const payload = await response.json();
+            if (!signal?.aborted
+                && rivalriesRequestSequenceRef.current === requestSequence
+                && payload?.success === true
+                && Array.isArray(payload.rivalries)) {
+                setServerRivalries({
+                    rivalries: payload.rivalries,
+                    matchesScanned: Number(payload.matchesScanned) || 0,
+                    totalMatches: Number(payload.totalMatches) || 0,
+                });
+                return payload;
+            }
+            return null;
+        } catch (_err) {
+            return null;
+        }
+    }, []);
+
     useEffect(() => {
         const authority = dtoAuthorityRef.current;
         authority.reset();
@@ -967,6 +1030,7 @@ export default function PvpCompetitiveExperience({
         setHistory(null);
         setHistoryLoading(false);
         setHistoryError(null);
+        setServerRivalries(null);
         setReviewDrawerOpen(false);
         setShareModalOpen(false);
         setQuote(null);
@@ -1027,8 +1091,9 @@ export default function PvpCompetitiveExperience({
         const controller = new AbortController();
         historySettlementRef.current = latestDtoRef.current?.result?.settlementReference || null;
         void loadHistory(0, { signal: controller.signal });
+        void loadRivalries({ signal: controller.signal });
         return () => controller.abort();
-    }, [bootState, loadHistory, user?.id]);
+    }, [bootState, loadHistory, loadRivalries, user?.id]);
 
     useEffect(() => {
         if (!isAuthoritativePvpQuote(quote)) return;
@@ -1361,6 +1426,7 @@ export default function PvpCompetitiveExperience({
         if (!settlementReference || historySettlementRef.current === settlementReference) return;
         historySettlementRef.current = settlementReference;
         void loadHistory(0);
+        void loadRivalries();
         if (typeof onMatchSettled === 'function') {
             onMatchSettled({
                 match: dto?.match || null,
@@ -1368,7 +1434,7 @@ export default function PvpCompetitiveExperience({
                 sessionId: dto?.match?.mySessionId || serverRun.sessionId || null,
             });
         }
-    }, [dto?.match, dto?.result, dto?.state, loadHistory, onMatchSettled, serverRun.sessionId]);
+    }, [dto?.match, dto?.result, dto?.state, loadHistory, loadRivalries, onMatchSettled, serverRun.sessionId]);
 
     useEffect(() => {
         if (showLobby || dto?.state === 'result') {
@@ -1710,9 +1776,14 @@ export default function PvpCompetitiveExperience({
         ? (match?.mySessionId || serverRun.sessionId || settledSessionId || '')
         : '';
     const rivalryCards = useMemo(
-        () => buildPvpRivalryCards(history?.items, { maxCards: 4 }),
-        [history?.items],
+        () => (Array.isArray(serverRivalries?.rivalries) && serverRivalries.rivalries.length > 0
+            ? serverRivalries.rivalries
+            : buildPvpRivalryCards(history?.items, { maxCards: 4 })),
+        [history?.items, serverRivalries],
     );
+    const rivalriesSource = Array.isArray(serverRivalries?.rivalries) && serverRivalries.rivalries.length > 0
+        ? 'server'
+        : 'history';
     const settledEloDelta = useMemo(
         () => (isSettledResult
             ? computePvpEloDelta({ preMatchRating, postMatchRating, result })
@@ -2021,7 +2092,7 @@ export default function PvpCompetitiveExperience({
                     ) : <p className="trivia-pvp-state" aria-live="polite">Restoring Your Bound Session.</p>}
                 </section>
                 <aside className="trivia-pvp-side">
-                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} />
+                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} rivalryCards={rivalryCards} />
                     <dl className="trivia-pvp-data">
                         <DataRow label="Opponent" value={displayOpponent(match)} />
                         <DataRow label="Stake" value={`${formatDiamonds(match?.stake)} Diamonds`} ink="blue" />
@@ -2108,7 +2179,7 @@ export default function PvpCompetitiveExperience({
                 <aside className="trivia-pvp-side">
                     <p className="tc-label">Match Clock</p>
                     <p className="trivia-pvp-countdown">{formatPvpDuration(matchSeconds)}</p>
-                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} />
+                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} rivalryCards={rivalryCards} />
                     <dl className="trivia-pvp-data">
                         <DataRow label="You Locked" value={`${formatDiamonds(match?.me?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
                         <DataRow label={`${displayOpponent(match)} Locked`} value={`${formatDiamonds(match?.opponent?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
@@ -2331,7 +2402,12 @@ export default function PvpCompetitiveExperience({
             {body}
             {friendChallengeSlot}
             {user?.id && bootState === 'ready' && !isActivePvpState(effectiveState) && rivalryCards.length > 0 ? (
-                <PvpRivalryCards cards={rivalryCards} onRematch={handleRematch} />
+                <PvpRivalryCards
+                    cards={rivalryCards}
+                    onRematch={handleRematch}
+                    source={rivalriesSource}
+                    matchesScanned={serverRivalries?.matchesScanned || 0}
+                />
             ) : null}
             {user?.id && bootState === 'ready' ? (
                 <PvpHistory

@@ -26,6 +26,7 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
   LEARN_PATH,
   LEARN_URL,
@@ -137,6 +138,13 @@ export default function LearnIndex({ count, groups }) {
               secondaryLabel="Browse 169 Hand Charts"
             />
           </div>
+
+          <AcademyPublicEntryBanner
+            title="Never Played Poker Before? Go Zero To Hero In 30 Days."
+            subtitle="Follow A Structured 5-Phase Beginner Path With Guided Lessons, Interactive Practice Labs, And A Play-Credit Felt Table Built For New Players."
+            ctaHref="/hub/training/academy"
+            ctaLabel="Start Day 1 - Free"
+          />
 
           <p style={styles.lead}>
             {count} Free Poker Strategy Lessons, Each One A Complete Answer To A Single Question With The Chart Or

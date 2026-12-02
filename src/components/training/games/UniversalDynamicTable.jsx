@@ -13,6 +13,7 @@
 
 // TRAIN-CSS-TOKENS-SHARED-5 — token adoption in UniversalDynamicTable (5496 lines, 366 hex)
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { authedFetch } from '../../../lib/authUtils';
 import {
     getClubArenaTheme,
     fetchClubArenaThemeFromSupabase,
@@ -1493,6 +1494,8 @@ function TrainingResultPopupModal({
     canPracticeAgain = false,
     studyToolsNode = null,
     postSessionNode = null,
+    solverArtifactId = null,
+    solverScenarioHash = null,
 }) {
     const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
     const accentSoft = verdictCorrect ? 'rgba(75, 232, 154, 0.14)' : 'rgba(255, 102, 116, 0.14)';
@@ -1500,6 +1503,29 @@ function TrainingResultPopupModal({
     const hasMeasuredEV = evLossMeasured === true && typeof evLoss === 'number' && Number.isFinite(evLoss);
     const showMeasuredEv = hasMeasuredEV && Math.abs(evLoss) >= 0.01;
     const actionPresentation = rangeModeGrid?.actionPresentation || null;
+
+    const [nodeInsights, setNodeInsights] = React.useState(null);
+    const [selectedMatrixHand, setSelectedMatrixHand] = React.useState(null);
+    const heroCardsKey = Array.isArray(heroCards) ? heroCards.filter(Boolean).join(',') : '';
+
+    React.useEffect(() => {
+        if (!solverArtifactId && !solverScenarioHash) {
+            setNodeInsights(null);
+            return undefined;
+        }
+        const controller = new AbortController();
+        const params = new URLSearchParams();
+        if (solverArtifactId) params.set('artifactId', String(solverArtifactId));
+        else if (solverScenarioHash) params.set('scenarioHash', String(solverScenarioHash));
+        if (heroCardsKey) params.set('cards', heroCardsKey);
+        authedFetch(`/api/training/node-range-matrix?${params.toString()}`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (data?.success && data.matrix) setNodeInsights(data);
+            })
+            .catch(() => { /* non-blocking enhancement */ });
+        return () => controller.abort();
+    }, [solverArtifactId, solverScenarioHash, heroCardsKey]);
 
     const mixEntries = strategyMix
         ? (options || [])
@@ -1891,6 +1917,53 @@ function TrainingResultPopupModal({
                                 </div>
                             </div>
 
+                            {/* Deterministic Solver WHY Breakdown + Direct 13x13 Range Matrix Shortcut */}
+                            {nodeInsights?.why?.bullets?.length > 0 && (
+                                <div
+                                    data-training-solver-why="true"
+                                    style={{
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        background: 'rgba(6, 20, 36, 0.86)',
+                                        border: '1px solid rgba(56, 189, 248, 0.28)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 6,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                        <span style={{ color: '#7dd3fc', fontSize: 12, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                                            Why The Solver Plays This Way
+                                        </span>
+                                        {onChangeTab && nodeInsights?.matrix?.grid && (
+                                            <button
+                                                type="button"
+                                                data-training-open-range-matrix="true"
+                                                data-training-raw-control="true"
+                                                onClick={() => onChangeTab('range')}
+                                                style={{
+                                                    padding: '4px 10px',
+                                                    borderRadius: 6,
+                                                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                                                    background: 'rgba(14, 165, 233, 0.18)',
+                                                    color: '#e0f2fe',
+                                                    fontSize: 12,
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                13×13 Full Range (G)
+                                            </button>
+                                        )}
+                                    </div>
+                                    {nodeInsights.why.bullets.map((b, bi) => (
+                                        <div key={`${b.label}-${bi}`} style={{ fontSize: 13, lineHeight: 1.42, color: '#cbd5e1' }}>
+                                            <strong style={{ color: '#f8fafc' }}>{b.label}:</strong> {b.detail}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
                             {/* TRAIN-FB-IA-1: Auxiliary coaching & replay tools collapsed behind disclosure */}
                             {studyToolsNode && (
                                 <details
@@ -1950,7 +2023,70 @@ function TrainingResultPopupModal({
                                     </button>
                                 )}
                             </div>
-                            {rangeModeGrid ? (
+                            {nodeInsights?.matrix?.grid ? (() => {
+                                const m = nodeInsights.matrix;
+                                const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+                                const famColor = (fam) => (
+                                    fam === 'all_in' ? '#dc2626'
+                                    : fam === 'raise' ? '#ea580c'
+                                    : fam === 'bet' ? '#ef4444'
+                                    : fam === 'call' ? '#22c55e'
+                                    : fam === 'check' ? '#38bdf8'
+                                    : '#475569'
+                                );
+                                const actColorMap = Object.fromEntries((m.actions || []).map((a) => [a.id, famColor(a.family)]));
+                                const activeHandKey = selectedMatrixHand || nodeInsights?.why?.handClass || heroHandNotation || null;
+                                const activeCell = activeHandKey ? m.grid[activeHandKey] : null;
+                                return (
+                                    <div data-training-live-13x13-matrix="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, fontWeight: 700 }}>
+                                            {(m.actions || []).map((a) => (
+                                                <span key={a.id} style={{ padding: '3px 7px', borderRadius: 5, background: 'rgba(15,23,42,0.85)', border: `1px solid ${actColorMap[a.id]}`, color: '#f1f5f9' }}>
+                                                    {a.label}: {a.frequencyPct}%
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(13, minmax(0, 1fr))', gap: 2 }}>
+                                            {RANKS_DESC.flatMap((r1, i) => RANKS_DESC.map((r2, j) => {
+                                                const cls = i === j ? `${r1}${r2}` : i < j ? `${r1}${r2}s` : `${r2}${r1}o`;
+                                                const cell = m.grid[cls];
+                                                const isHero = cls === (nodeInsights?.why?.handClass || heroHandNotation);
+                                                const isSel = cls === activeHandKey;
+                                                const bg = cell ? (actColorMap[cell.dominantAction] || '#334155') : 'rgba(15, 23, 42, 0.55)';
+                                                return (
+                                                    <button
+                                                        key={cls}
+                                                        type="button"
+                                                        data-training-raw-control="true"
+                                                        onClick={() => setSelectedMatrixHand(cls)}
+                                                        title={cell ? `${cls}: EV ${cell.evBb >= 0 ? '+' : ''}${cell.evBb} BB` : `${cls}: not in range`}
+                                                        style={{
+                                                            padding: '4px 0',
+                                                            borderRadius: 3,
+                                                            fontSize: 9,
+                                                            fontWeight: isHero ? 900 : 700,
+                                                            lineHeight: 1.1,
+                                                            border: isHero ? '2px solid #86daff' : isSel ? '1px solid #ffffff' : '1px solid rgba(255,255,255,0.08)',
+                                                            background: bg,
+                                                            opacity: cell ? Math.min(1, 0.42 + (cell.reach || 0) * 0.12) : 0.25,
+                                                            color: '#ffffff',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {cls}
+                                                    </button>
+                                                );
+                                            }))}
+                                        </div>
+                                        {activeCell && (
+                                            <div style={{ padding: '7px 10px', borderRadius: 8, background: 'rgba(4, 15, 27, 0.9)', border: '1px solid rgba(134, 218, 255, 0.28)', fontSize: 12, color: '#e2e8f0' }}>
+                                                <strong style={{ color: '#86daff' }}>{activeHandKey}</strong> ({activeCell.combos} Combos · EV {activeCell.evBb >= 0 ? '+' : ''}{activeCell.evBb} BB):{' '}
+                                                {(m.actions || []).map((a) => `${a.label} ${activeCell.frequencies?.[a.id] ?? 0}%`).join(' · ')}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })() : rangeModeGrid ? (
                                 <div data-matrix-provenance="solver-raw-frequencies" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
                                     {showRangeGrid && rawFrequencies ? (
                                         <RangeMatrixViewer
@@ -5436,7 +5572,7 @@ function UniversalDynamicTable({
         const rngMeta = rngAvailable && rngMode && Number.isInteger(Number(rngRoll))
             ? { rngRoll, rngMode: rngHighLow }
             : null;
-        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, ...(rngMeta || {}), ...(extraMeta || {}) });
+        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs: Math.round(elapsed * 1000), ...(rngMeta || {}), ...(extraMeta || {}) });
         try { busEmit('ARENA_HAND_ANSWERED', { answerId: resolvedId, timeSeconds: elapsed, questionNumber, gradingPending: true }); } catch (e) { console.warn('[App] Handled exception:', e); }
     }, [showFeedback, selectedAnswer, groupingMode, difficultyActionMapping, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options]);
 
@@ -5501,6 +5637,9 @@ function UniversalDynamicTable({
                 setSelectedAnswer(null);
                 setFeedbackCollapsed(false);
                 onNextHand({ retry: true, retryQuestion: lastQuestionRef.current || question });
+            } else if (showFeedback && (key === 'g' || key === 'G')) {
+                e.preventDefault();
+                setResultPopupTab((tab) => (tab === 'range' ? 'result' : 'range'));
             }
             if (presetOnlyProp && (key === 'k' || key === 'K' || (e.shiftKey && (key === 'c' || key === 'C')))) {
                 e.preventDefault();
@@ -6593,6 +6732,29 @@ function UniversalDynamicTable({
                             >
                                 RNG
                             </button>
+                            {rngMode && rngAvailable && (
+                                <button
+                                    type="button"
+                                    data-allow-small="true"
+                                    data-compact="true"
+                                    data-training-rng-polarity="true"
+                                    onClick={() => setRngHighLow((prev) => (prev === 'low' ? 'high' : 'low'))}
+                                    title={`RNG Polarity: ${rngHighLow === 'low' ? 'Low rolls favor primary action' : 'High rolls favor primary action'}`}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        border: `1px solid ${rngTheme.strong}`,
+                                        background: rngTheme.soft,
+                                        color: rngTheme.fg,
+                                        textTransform: 'uppercase',
+                                    }}
+                                >
+                                    {rngHighLow}
+                                </button>
+                            )}
                             <span
                                 style={{
                                     marginLeft: 'auto',
@@ -10491,6 +10653,8 @@ function UniversalDynamicTable({
                         }}
                         studyToolsNode={studyToolsNode}
                         postSessionNode={postSessionNode}
+                        solverArtifactId={fq?.solverProvenance?.artifactId || null}
+                        solverScenarioHash={fq?.scenario?.scenarioHash || fq?.solverProvenance?.scenarioHash || null}
                     />
                 );
             })()}

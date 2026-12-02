@@ -216,5 +216,17 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Wave B Trivia mobile (390x844) and desktop (1440x900) layout & SEO smoke.
+      name: 'trivia-wave-b-smoke',
+      testMatch: /trivia-wave-b-smoke\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });
