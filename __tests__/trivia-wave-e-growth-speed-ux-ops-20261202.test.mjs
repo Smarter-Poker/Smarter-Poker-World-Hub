@@ -205,6 +205,8 @@ test('E3: Achievements Claim All & filters, Lobby Checklist, PvP Double Stakes, 
     const lobbySrc = readText('pages/hub/trivia/index.js');
     assert.match(lobbySrc, /data-trivia-daily-checklist="true"/);
     assert.match(lobbySrc, /data-quiz-library-link="true"/);
+    assert.match(lobbySrc, /href="\/hub\/trivia\/quiz"\s+prefetch=\{false\}/, '/hub/trivia quiz links must set prefetch={false} to preserve the Phase 11 cold mobile query budget');
+    assert.match(lobbySrc, /href=\{`\/hub\/trivia\/quiz\/\$\{topic\.slug\}`\}\s+prefetch=\{false\}/);
 
     const pvpSrc = readText('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
     assert.match(pvpSrc, /data-pvp-rivalry-double-stakes="true"/);

@@ -538,6 +538,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 </span>
                                 <Link
                                     href="/hub/trivia/quiz"
+                                    prefetch={false}
                                     data-quiz-library-link="true"
                                     style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textDecoration: 'none' }}
                                 >
@@ -550,6 +551,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 <Link
                                     key={topic.slug}
                                     href={`/hub/trivia/quiz/${topic.slug}`}
+                                    prefetch={false}
                                     style={{
                                         minHeight: 44,
                                         padding: '8px 12px',
@@ -596,6 +598,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                 <Link
                                     href="/hub/trivia/daily"
+                                    prefetch={false}
                                     style={{
                                         minHeight: 44,
                                         padding: '8px 12px',
@@ -614,6 +617,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 </Link>
                                 <Link
                                     href="/hub/trivia/study"
+                                    prefetch={false}
                                     style={{
                                         minHeight: 44,
                                         padding: '8px 12px',
@@ -632,6 +636,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 </Link>
                                 <Link
                                     href="/hub/trivia/achievements"
+                                    prefetch={false}
                                     style={{
                                         minHeight: 44,
                                         padding: '8px 12px',
@@ -651,6 +656,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 {modeAvailability?.tournaments ? (
                                     <Link
                                         href="/hub/trivia/tournaments"
+                                        prefetch={false}
                                         style={{
                                             minHeight: 44,
                                             padding: '8px 12px',
