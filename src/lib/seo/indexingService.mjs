@@ -21,19 +21,27 @@ export const INDEXNOW_ENDPOINTS = [
   'https://searchadvisor.naver.com/indexnow',
 ];
 export const GOOGLE_INDEXING_ENDPOINT = 'https://indexing.googleapis.com/v3/urlNotifications:publish';
+// Canonical verified 32-hex key matching public/ebee30927d6f8e9d19a8deb450a4359e.txt.
+// Vercel serverless Lambda functions do not bundle static public/ files into /var/task/public,
+// so getIndexNowKey() reads public/<key>.txt when present and falls back to this verified key.
+export const VERIFIED_INDEXNOW_KEY = 'ebee30927d6f8e9d19a8deb450a4359e';
 
 /**
- * Read the 32-hex IndexNow key from public/<key>.txt
+ * Read the 32-hex IndexNow key from public/<key>.txt (or verified serverless fallback).
  */
 export function getIndexNowKey(projectRoot = process.cwd()) {
   const publicDir = join(projectRoot, 'public');
-  if (!existsSync(publicDir)) return null;
-  const keyFile = readdirSync(publicDir).find((f) => /^[a-f0-9]{32}\.txt$/.test(f));
-  if (!keyFile) return null;
-  const key = keyFile.replace(/\.txt$/, '');
-  const body = readFileSync(join(publicDir, keyFile), 'utf8').trim();
-  if (body !== key) return null;
-  return key;
+  if (existsSync(publicDir)) {
+    const keyFile = readdirSync(publicDir).find((f) => /^[a-f0-9]{32}\.txt$/.test(f));
+    if (keyFile) {
+      const key = keyFile.replace(/\.txt$/, '');
+      const body = readFileSync(join(publicDir, keyFile), 'utf8').trim();
+      if (body === key) return key;
+    }
+  }
+  const envKey = String(process.env.INDEXNOW_KEY || '').trim();
+  if (/^[a-f0-9]{32}$/.test(envKey)) return envKey;
+  return VERIFIED_INDEXNOW_KEY;
 }
 
 /**

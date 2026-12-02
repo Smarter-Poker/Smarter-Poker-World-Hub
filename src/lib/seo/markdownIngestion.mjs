@@ -2661,7 +2661,7 @@ export function renderRulesIndexMarkdown() {
 }
 
 export function renderRuleDetailMarkdown(slug) {
-  const rule = POKER_RULES.find((r) => r.slug === slug);
+  const rule = getRuleBySlug(slug);
   if (!rule) return null;
   const url = `https://smarter.poker/rules/${rule.slug}`;
   return [
@@ -2713,7 +2713,7 @@ export function renderGamesIndexMarkdown() {
 }
 
 export function renderGameVariantMarkdown(slug) {
-  const variant = POKER_VARIANTS.find((v) => v.slug === slug);
+  const variant = getGameVariantBySlug(slug);
   if (!variant) return null;
   const url = `https://smarter.poker/games/${variant.slug}`;
   return [
@@ -2811,7 +2811,7 @@ export function renderMarketGuidesIndexMarkdown() {
 }
 
 export function renderMarketGuideCityMarkdown(slug) {
-  const market = POKER_MARKET_GUIDES.find((m) => m.slug === slug);
+  const market = getMarketGuideBySlug(slug);
   if (!market) return null;
   const url = `https://smarter.poker/poker-rooms/guides/${market.slug}`;
   return [
