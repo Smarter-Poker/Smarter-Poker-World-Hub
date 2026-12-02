@@ -143,7 +143,7 @@ export default async function handler(req, res) {
     if (venuePatch && existing.venue_id) {
       const { error: vErr } = await supabase
         .from('poker_venues')
-        .update({ ...venuePatch, updated_at: new Date().toISOString() })
+        .update(venuePatch)
         .eq('id', existing.venue_id);
       if (vErr) throw vErr;
       appliedVenuePatch = venuePatch;
