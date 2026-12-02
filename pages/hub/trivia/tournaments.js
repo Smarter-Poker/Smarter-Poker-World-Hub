@@ -1490,45 +1490,6 @@ function TournamentPageExperience({ user, authLoading }) {
         return () => cancelIdle(handle);
     }, [activeQuestion, myRun?.entered]);
 
-    const nightlyFaqJsonLd = useMemo(() => ({
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: [
-            {
-                '@type': 'Question',
-                name: 'What Time Does The Smarter.Poker Nightly Trivia Tournament Start?',
-                acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'The Smarter.Poker Nightly Trivia Tournament starts every evening at 8:00 PM Central Time with server-timed single-elimination rounds.',
-                },
-            },
-            {
-                '@type': 'Question',
-                name: 'How Much Does Nightly Trivia Tournament Entry Cost?',
-                acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'Your first Nightly Trivia Tournament entry is free via the Trivia Treasury. Subsequent entries cost 100 Diamonds with full payout ladder disclosure before registration closes.',
-                },
-            },
-            {
-                '@type': 'Question',
-                name: 'How Are Ties Broken In The Nightly Poker Trivia Bracket?',
-                acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'Matchups are decided by more correct answers, then lower total server-measured answer time, then earlier round completion, then better bracket seed.',
-                },
-            },
-            {
-                '@type': 'Question',
-                name: 'What Are Smarter Horses In Nightly Poker Trivia?',
-                acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: 'Smarter Horses are transparently labeled AI field competitors that fill open bracket seats so every 8 PM CT Nightly runs on time with a full bracket and guaranteed payout structure.',
-                },
-            },
-        ],
-    }), []);
-
     const sharedRoundNum = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;
     const isSharedInvite = router.query?.ref === 'trivia_invite';
     const dynamicOgTitle = Number.isInteger(sharedRoundNum) && sharedRoundNum >= 1 && sharedRoundNum <= 9
@@ -1546,7 +1507,6 @@ function TournamentPageExperience({ user, authLoading }) {
                     description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, Disclosed Smarter Horses, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
                     ogImage={dynamicOgImage}
-                    jsonLd={nightlyFaqJsonLd}
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
                 />
                 <HubPageSummarySchema page="trivia-tournaments" />

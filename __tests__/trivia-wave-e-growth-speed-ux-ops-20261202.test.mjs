@@ -43,6 +43,7 @@ import {
     EIGHT_PM_SUITE_ENDPOINTS,
     parseBenchmarkArgs,
 } from '../scripts/trivia/benchmark-round-open-load.mjs';
+import { summarySchema } from '../src/lib/seo/summarySchema.js';
 
 const ROOT = process.cwd();
 const readText = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -90,6 +91,17 @@ test('E1: Referral attribution, /hub/trivia/quiz hub, sitemap, dynamic OG, FAQPa
     assert.match(sitemapBuilders, /path:\s*'\/hub\/trivia\/quiz'/);
     assert.match(sitemapPage, /path:\s*'\/hub\/trivia\/quiz'/);
 
+    // Unified summarySchema FAQPage node on trivia-tournaments (single graph, no duplicate jsonLd)
+    const tournGraph = summarySchema('trivia-tournaments', {
+        heading: 'About Nightly Trivia Tournaments',
+        lead: 'Nightly 8 PM Central poker trivia brackets.',
+    });
+    const faqNode = tournGraph['@graph'].find((n) => n && n['@type'] === 'FAQPage');
+    assert.ok(faqNode, 'trivia-tournaments summarySchema must emit unified FAQPage node');
+    assert.equal(faqNode.mainEntity.length, 4);
+    const tournSrc = readText('pages/hub/trivia/tournaments.js');
+    assert.doesNotMatch(tournSrc, /jsonLd=\{/, 'tournaments.js must not emit a duplicate jsonLd alongside HubPageSummarySchema');
+
     // Server-Timing & Vary on pvp/ratings and championship
     const ratingsApi = readText('pages/api/trivia/pvp/ratings.js');
     assert.match(ratingsApi, /res\.setHeader\('Vary', 'Authorization, Cookie'\)/);
@@ -128,7 +140,7 @@ test('E2: Audio unlock, visibilitychange clock resync, desktop shortcuts modal, 
     }
 
     const tourneySrc = readText('pages/hub/trivia/tournaments.js');
-    assert.match(tourneySrc, /FAQPage/);
+    assert.match(tourneySrc, /HubPageSummarySchema page="trivia-tournaments"/);
     assert.match(tourneySrc, /requestIdleCallback/);
     assert.match(tourneySrc, /TriviaKeyboardShortcutsModal/);
     assert.match(tourneySrc, /captureTriviaReferral/);
