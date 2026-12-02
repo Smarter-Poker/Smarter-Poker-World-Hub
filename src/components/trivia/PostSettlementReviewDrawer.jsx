@@ -326,7 +326,7 @@ export default function PostSettlementReviewDrawer({
                                                 try {
                                                     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
                                                         await navigator.clipboard.writeText(text);
-                                                        setCopiedSpotId(item.questionId || String(idx));
+                                                        setCopiedSpotId(item.questionId || String(item.position ?? ''));
                                                         window.setTimeout(() => setCopiedSpotId(''), 2200);
                                                     }
                                                 } catch (_err) {
@@ -342,7 +342,7 @@ export default function PostSettlementReviewDrawer({
                                                 cursor: 'pointer',
                                             }}
                                         >
-                                            {copiedSpotId === (item.questionId || String(idx)) ? 'Spot Copied' : 'Share This Poker Spot'}
+                                            {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
                                         </button>
                                     ) : null}
                                 </div>
