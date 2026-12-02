@@ -130,6 +130,8 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
     '../../../src/lib/training/cacheContract.mjs': {
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
+      isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
+      isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
     },
     '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
     '../../../src/lib/training/declaredStreet': { streetOfCachedRow: () => null },

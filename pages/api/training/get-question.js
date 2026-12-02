@@ -29,7 +29,11 @@ import {
   evaluateTrainingSpotWithHorseBrain,
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import {
+  filterCachedRowsForGame,
+  isAuditedTournamentChartScenarioHash,
+  isDefaultPlo4Game,
+} from '../../../src/lib/training/cacheContract.mjs';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
 import { enforceSolverClaimHonesty, normalizeAuditedChartQuestion } from '../../../src/lib/training/solverDecisionEvidence';
 import {
@@ -183,7 +187,7 @@ export function applyHorseBrainEnrichment(questionPayload, gameIdOrOpts = {}, re
             ? 'nlh'
             : null;
   const resolvedVariant = mappedVariant
-    || (['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)) ? 'plo4' : 'nlh');
+    || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh');
 
   const normBettingRaw = String(rawBettingInput || scenario.bettingStructure || '').trim().toLowerCase();
   const resolvedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(normBettingRaw)
@@ -530,7 +534,7 @@ export default async function handler(req, res) {
           requestedVariant
           || requestedBettingStructure
           || requestedFormat
-          || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId)
+          || isDefaultPlo4Game(gameId)
         )
           ? applyHorseBrainEnrichment(recovered.questions[0], gameId, {
               ...req.query,
@@ -596,9 +600,13 @@ export default async function handler(req, res) {
               .eq('level', level)
               .in('quality_status', ['active', 'active_fallback']);
             // Same rule as batch-preload: a validated Pio catalog game reads
-            // its solver spots, not the older rows that share its game id.
-            if (pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true) {
+            // its solver spots, and an ICMIZER chart game reads its audited
+            // chart rows newest-first so older legacy/curated rows cannot crowd them out.
+            const declaredCacheCfg = pioQueryService.getGameConfig(gameId);
+            if (declaredCacheCfg?.validatedPioCatalog === true) {
               query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
+            } else if (declaredCacheCfg?.sourceOfTruth === 'ICMIZER') {
+              query = query.eq('source_classification', 'CHART_AUDITED').order('generated_at', { ascending: false });
             }
             return query.limit(50);
           },
@@ -623,7 +631,7 @@ export default async function handler(req, res) {
         // one; when the filter empties the pool the engine path below runs,
         // which is the correct source for a declaration the cache predates.
         const targetVariantFilter = requestedVariant
-          || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : null);
+          || (isDefaultPlo4Game(gameId) ? 'plo4' : null);
         const expectedHoleCardCount = targetVariantFilter === 'plo6' ? 6
           : targetVariantFilter === 'plo5' ? 5
           : (targetVariantFilter === 'plo4' || targetVariantFilter === 'plo8') ? 4
@@ -646,6 +654,13 @@ export default async function handler(req, res) {
         })).filter((row) => {
           const q = row.question_data;
           if (!q || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
+          const declaredForRow = pioQueryService.getGameConfig(gameId);
+          if (declaredForRow?.sourceOfTruth === 'ICMIZER'
+            && /^(mtt|sng|spins?)-/i.test(String(gameId))
+            && String(q.type || '').toUpperCase() === 'CHART'
+            && !isAuditedTournamentChartScenarioHash(q.scenario?.chartScenarioHash)) {
+            return false;
+          }
           if (Array.isArray(targetPositions) && targetPositions.length > 0) {
             const heroPos = String(q.scenario?.heroPosition || q.scenario?.position || '').toUpperCase();
             if (heroPos && !targetPositions.includes(heroPos)) return false;
@@ -860,7 +875,7 @@ export default async function handler(req, res) {
         requestedVariant
         || requestedBettingStructure
         || requestedFormat
-        || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId)
+        || isDefaultPlo4Game(gameId)
       ) {
         servedQuestion = applyHorseBrainEnrichment(servedQuestion, gameId, {
           ...req.query,

@@ -17,7 +17,11 @@ applyDeterministicEnginePatches(deterministicEngine);
 import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
-import { filterCachedRowsForGame } from '../../../src/lib/training/cacheContract.mjs';
+import {
+    filterCachedRowsForGame,
+    isAuditedTournamentChartScenarioHash,
+    isDefaultPlo4Game,
+} from '../../../src/lib/training/cacheContract.mjs';
 import { capHandsPerSolvedSpot } from '../../../src/lib/training/solverSpotTypes.mjs';
 import { streetOfCachedRow } from '../../../src/lib/training/declaredStreet';
 import { enforceTrainingQuestionContract, isTrainingQuestionValid } from '../../../src/lib/training/questionContract.mjs';
@@ -654,7 +658,7 @@ export default async function handler(req, res) {
                           effectiveVariant
                           || effectiveBettingStructure
                           || effectiveFormat
-                          || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId),
+                          || isDefaultPlo4Game(gameId),
                       );
                       const adaptedRecoveredQuestions = shouldAdaptRecovered
                           ? recovered.questions.map((q, idx) => adaptQuestionToVariant(q, effectiveVariant, idx, {
@@ -775,12 +779,13 @@ export default async function handler(req, res) {
                               .eq('source_classification', 'SOLVER_EXACT')
                               .like('question_id', 'pio31:%');
                       } else if (pioQueryService.getGameConfig(gameId)?.sourceOfTruth === 'ICMIZER') {
-                          // A push/fold game keeps hundreds of rows per level
-                          // from charts it no longer deals (no ante, legacy
-                          // archive). Unordered, this bounded read could
-                          // return only those, and the rows from today's
-                          // charts would never be found again. Newest first.
-                          query = query.order('generated_at', { ascending: false });
+                          // A push/fold game keeps older legacy and curated rows per
+                          // level from before its audited charts were installed. Filter
+                          // directly to CHART_AUDITED newest-first so legacy/curated rows
+                          // can never crowd out the audited Nash charts.
+                          query = query
+                              .eq('source_classification', 'CHART_AUDITED')
+                              .order('generated_at', { ascending: false });
                       }
                       return query.limit(Math.max(100, candidateQuestionCount * 3));
                   },
@@ -834,7 +839,7 @@ export default async function handler(req, res) {
               declaredCfg,
           );
           const targetVariantFilter = effectiveVariant
-              || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : null);
+              || (isDefaultPlo4Game(gameId) ? 'plo4' : null);
           const expectedHoleCardCount = targetVariantFilter === 'plo6' ? 6
               : targetVariantFilter === 'plo5' ? 5
               : (targetVariantFilter === 'plo4' || targetVariantFilter === 'plo8') ? 4
@@ -884,15 +889,18 @@ export default async function handler(req, res) {
                       if (targetVariantFilter === 'plo4' && (q.scenario?.hiLo || q.scenario?.variant === 'plo8')) return false;
                   }
                   // A tournament push/fold game serves only charts solved
-                  // with the big-blind ante it displays. Rows cached from the
-                  // older no-ante charts stay in the table but are not dealt.
+                  // with the big-blind ante it displays (including PKO BBA).
+                  // Rows cached from older no-ante charts stay out of serving.
+                  const isChartQuestion = String(q.type || '').toUpperCase() === 'CHART';
                   if (declaredCfg?.sourceOfTruth === 'ICMIZER'
                       && /^(mtt|sng|spins?)-/i.test(String(gameId))
-                      && String(q.type || '').toUpperCase() === 'CHART'
-                      && !/^chart\|Tournament_(?:\d+max_)?bba\|/.test(String(q.scenario?.chartScenarioHash || ''))) {
+                      && isChartQuestion
+                      && !isAuditedTournamentChartScenarioHash(q.scenario?.chartScenarioHash)) {
                       return false;
                   }
-                  if (requiresPkoScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.bountyBb)) || !q.scenario?.brainEvaluation?.engineModule)) {
+                  if (requiresPkoScenarioTelemetry
+                      && (!Number.isFinite(Number(q.scenario?.bountyBb))
+                          || (!isChartQuestion && !q.scenario?.brainEvaluation?.engineModule))) {
                       return false;
                   }
                   if (requiresExploitScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.villainStats?.vpip)) || !q.scenario?.brainEvaluation?.engineModule)) {
@@ -1485,7 +1493,7 @@ export default async function handler(req, res) {
               effectiveVariant
               || effectiveBettingStructure
               || effectiveFormat
-              || ['cash-005', 'cash-015', 'mtt-018'].includes(gameId),
+              || isDefaultPlo4Game(gameId),
           );
           const finalDeliveredQuestions = shouldAdaptServed
               ? (delivery.questions || []).map((q, idx) => adaptQuestionToVariant(q, effectiveVariant, idx, {
@@ -1506,7 +1514,7 @@ export default async function handler(req, res) {
                   const activeDuelId = duelPayload?.duelId
                       || `duel_${String(delivery.attemptId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`;
                   const resolvedDuelVariant = effectiveVariant
-                      || (['cash-005', 'cash-015', 'mtt-018'].includes(gameId) ? 'plo4' : 'nlh');
+                      || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh');
                   const resolvedDuelStructure = effectiveBettingStructure
                       || (resolvedDuelVariant.startsWith('plo') ? 'pot_limit' : 'no_limit');
                   const resolvedDuelFormat = effectiveFormat

@@ -201,6 +201,8 @@ function createHarness({
     '../../../src/config/GameScenarioMap': { getGameScenarioConfig: () => ({}) },
     '../../../src/lib/training/cacheContract.mjs': {
       filterCachedRowsForGame: (rows) => rows,
+      isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
+      isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
     },
     // The real per-spot bound: these rows have no solved-spot key, so it keeps them all.
     '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
