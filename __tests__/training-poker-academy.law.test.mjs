@@ -51,6 +51,8 @@ import {
 } from '../src/content/academy/questionBank.server.js';
 import {
   buildBeginnerAnswer,
+  buildDays31To60Roadmap,
+  computeBeginnerLeakRadar,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
   computeUpdatedStreak,
@@ -58,9 +60,21 @@ import {
   gradeAssessment,
   milestoneForPassedAssessment,
   nextLeitnerState,
+  passThresholdFor,
   placementRecommendation,
   sanitizeQuestionForClient,
+  selectCourseTestoutQuestions,
+  shuffleAssessmentForAttempt,
+  summarizeAcademyLabRuns,
 } from '../src/lib/academy/academyEngine.server.js';
+import {
+  clearOfflineCompletionQueue,
+  flushOfflineCompletionQueue,
+  getOfflineCompletionQueue,
+  loadAcademyProgressCache,
+  queueOfflineLessonCompletion,
+  saveAcademyProgressCache,
+} from '../src/lib/academy/offlineCache.js';
 import { GLOSSARY_TERMS } from '../src/content/glossary/terms.js';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import { REWARDS } from '../src/config/diamondRewards.js';
@@ -289,6 +303,8 @@ test('all Academy pages, APIs, components, and labs parse cleanly with Babel', (
     ...walkFiles('pages/hub/training/academy'),
     ...walkFiles('pages/api/training/academy'),
     ...walkFiles('src/components/training/academy'),
+    'pages/api/og/academy-certificate.js',
+    'src/lib/academy/offlineCache.js',
   ];
   for (const rel of allFiles) {
     assert.doesNotThrow(
@@ -311,9 +327,10 @@ test('authored curriculum provenance is explicitly declared on Academy surfaces'
 });
 
 test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day Calendar, Audio Narrator, Focus Exams, Checklist & Felt Lab Hand Logger', () => {
-  // 1. Lab 9 registered in LabDispatcher & wired to Courses 1.1 and 2.4
+  // 1. Lab 9 registered in LabDispatcher (lazy-loaded via next/dynamic) & wired to Courses 1.1 and 2.4
   const dispatcher = read('src/components/training/academy/labs/LabDispatcher.jsx');
-  assert.match(dispatcher, /'chip-stack-speed':\s*ChipStackSpeedLab/);
+  assert.match(dispatcher, /'chip-stack-speed':\s*dynamicLab\(\(\)\s*=>\s*import\('\.\/ChipStackSpeedLab'\)\)/);
+  assert.match(dispatcher, /ssr:\s*false/);
   const c11 = ALL_COURSES.find((c) => c.id === 'course-1-1');
   const c24 = ALL_COURSES.find((c) => c.id === 'course-2-4');
   assert.equal(c11?.labId, 'chip-stack-speed');
@@ -419,4 +436,153 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
   assert.match(academyIndex, /AcademyDailyMissionBar/);
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(examPage, /Missed Only/);
+});
+
+test('Phase 4-5 Server Authority: shuffling, rapid course test-out, leak radar, lab mastery, Days 31-60 roadmap, SQL audit & OG diploma', () => {
+  // 1. Shuffling preserves every questionId, optionId, and correctOptionId while varying order across seeds
+  const c11 = getAssessmentQuestions('course_quiz', 'course-1-1');
+  const shufA = shuffleAssessmentForAttempt(c11, 'seed-alpha');
+  const shufB = shuffleAssessmentForAttempt(c11, 'seed-beta');
+  assert.equal(shufA.length, c11.length);
+  assert.deepEqual(new Set(shufA.map((q) => q.id)), new Set(c11.map((q) => q.id)));
+  assert.notDeepEqual(shufA.map((q) => q.id), shufB.map((q) => q.id), 'distinct seeds must vary question order');
+  for (const q of shufA) {
+    const orig = c11.find((o) => o.id === q.id);
+    assert.equal(q.correctOptionId, orig.correctOptionId);
+    assert.deepEqual(new Set(q.options.map((o) => o.id)), new Set(orig.options.map((o) => o.id)));
+  }
+
+  // 2. Rapid Course Test-Out selects 5 unique questions and grades at 80% pass threshold
+  assert.equal(passThresholdFor('course_testout'), 80);
+  const testoutQs = selectCourseTestoutQuestions(c11, 'testout-seed');
+  assert.equal(testoutQs.length, 5);
+  assert.equal(new Set(testoutQs.map((q) => q.id)).size, 5);
+  const testoutGrade = gradeAssessment({
+    assessmentType: 'course_testout',
+    targetId: 'course-1-1',
+    questions: testoutQs,
+    submittedAnswers: testoutQs.map((q, idx) => ({
+      questionId: q.id,
+      selectedOptionId: idx < 4 ? q.correctOptionId : q.options.find((o) => o.id !== q.correctOptionId).id,
+    })),
+  });
+  assert.equal(testoutGrade.scorePct, 80);
+  assert.equal(testoutGrade.passed, true);
+
+  // 3. Beginner Leak Radar ranks top 3 weakest concepts with valid remedial links
+  const leaks = computeBeginnerLeakRadar({
+    reviewQueueRows: [
+      { concept_tag: 'one_chip_rule', review_lesson_id: 'lesson-2-2-1', miss_count: 4, mastered_at: null },
+      { concept_tag: 'kicker_tiebreaker', review_lesson_id: 'lesson-1-2-4', miss_count: 2, mastered_at: null },
+      { concept_tag: 'pot_odds_math', review_lesson_id: 'lesson-3-4-2', miss_count: 3, mastered_at: null },
+      { concept_tag: 'mastered_topic', review_lesson_id: 'lesson-1-1-1', miss_count: 9, mastered_at: '2026-12-01T00:00:00Z' },
+    ],
+  });
+  assert.equal(leaks.length, 3);
+  assert.equal(leaks[0].conceptTag, 'one_chip_rule');
+  assert.equal(leaks[1].conceptTag, 'pot_odds_math');
+  assert.equal(leaks[2].conceptTag, 'kicker_tiebreaker');
+  for (const leak of leaks) {
+    assert.match(leak.courseHref, /^\/hub\/training\/academy\/phase-\d\/course-\d-\d/);
+    assert.match(leak.labHref, /^\/hub\/training\/academy\/phase-\d\/course-\d-\d\?tab=lab$/);
+  }
+
+  // 4. Lab summary & Felt Lab Tier 1-5 mastery + Felt Lab Champion badge (0 extra Diamonds)
+  const labSummary = summarizeAcademyLabRuns([
+    { lab_id: 'felt-lab', tier: 1, total_count: 10, correct_count: 9, accuracy_pct: 90, best_streak: 5 },
+    { lab_id: 'felt-lab', tier: 5, total_count: 10, correct_count: 8, accuracy_pct: 80, best_streak: 4 },
+    { lab_id: 'chip-stack-speed', tier: null, total_count: 12, correct_count: 11, accuracy_pct: 92, best_streak: 7 },
+  ]);
+  assert.deepEqual(labSummary.feltLabTiersCleared, [1, 5]);
+  assert.equal(labSummary.feltLabChampion, true);
+  assert.equal(labSummary.bestByLab['chip-stack-speed']?.bestStreak, 7);
+
+  const labRunApi = read('pages/api/training/academy/lab-run.js');
+  assert.match(labRunApi, /felt-lab-champion/);
+  assert.match(labRunApi, /diamonds_awarded:\s*0/);
+
+  // 5. Days 31-60 Post-Graduation Roadmap covers all 4 tracks with verified TRAINING_LIBRARY game IDs
+  const libIds = new Set(TRAINING_LIBRARY.map((g) => g.id));
+  for (const track of ['live_cash', 'home_game', 'online_cash', 'mtt']) {
+    const roadmap = buildDays31To60Roadmap(track);
+    assert.equal(roadmap.weeks.length, 4, `${track} roadmap must have 4 weeks`);
+    for (const wk of roadmap.weeks) {
+      assert.ok(libIds.has(wk.gameId), `invalid Days 31-60 gameId ${wk.gameId} in ${track}`);
+    }
+  }
+
+  // 6. Phase 4 SQL migration passes explicit table access audit and declares academy_lab_runs RLS + course_testout
+  const phase4Sql = read('supabase/migrations/20261202030000_training_poker_academy_phase4_telemetry.sql');
+  const p4Issues = auditMigration(phase4Sql);
+  assert.deepEqual(p4Issues, [], `Phase 4 explicit table access issues: ${JSON.stringify(p4Issues)}`);
+  assert.match(phase4Sql, /academy_lab_runs/);
+  assert.match(phase4Sql, /course_testout/);
+
+  // 7. Dynamic @vercel/og Diploma route & verify/[code] wiring
+  const ogDiploma = read('pages/api/og/academy-certificate.js');
+  assert.match(ogDiploma, /ImageResponse/);
+  assert.match(ogDiploma, /runtime:\s*'edge'/);
+  const verifyPage = read('pages/hub/training/academy/verify/[code].js');
+  assert.match(verifyPage, /\/api\/og\/academy-certificate/);
+});
+
+test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal Rehearsal, Offline Cache & Ecosystem Wiring', () => {
+  const inlineWidgets = read('src/components/training/academy/AcademyInlineWidgets.jsx');
+  assert.match(inlineWidgets, /SvgOvalPokerTable/);
+  assert.match(inlineWidgets, /InlinePotOddsSandbox/);
+  assert.match(inlineWidgets, /InlineMatchupVisualizer/);
+  assert.match(inlineWidgets, /InlineVarianceSimulator/);
+  assert.match(inlineWidgets, /computeMatchupMathInsights/);
+
+  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.match(lessonCanvas, /SvgOvalPokerTable/);
+  assert.match(lessonCanvas, /sp_academy_bookmarks_v1/);
+  assert.match(lessonCanvas, /sp_academy_reading_comfort_v1/);
+
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /My Saved Notes/);
+  assert.match(cheatSheet, /Live Break Companion/);
+  assert.match(cheatSheet, /Host A Home Game/);
+  assert.match(cheatSheet, /@media print/);
+  assert.match(cheatSheet, /\/tools\/home-game-director/);
+
+  const certCard = read('src/components/training/academy/GraduationCertificateCard.jsx');
+  assert.match(certCard, /@media print/);
+  assert.match(certCard, /Print Diploma/);
+
+  assert.match(read('src/components/training/academy/labs/ShowdownJudgeLab.jsx'), /Endless Live Deck/);
+  assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /Endless Procedural Math/);
+  assert.match(read('src/components/training/academy/labs/ChipStackSpeedLab.jsx'), /Endless Casino Chip Rush/);
+  assert.match(read('src/components/training/academy/labs/FloorRulingLab.jsx'), /Verbal Action Rehearsal/);
+  assert.match(read('src/components/training/academy/labs/BoardTextureActionLab.jsx'), /multiway/);
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /\/api\/training\/academy\/lab-run/);
+  assert.match(feltLab, /Save To Session Notes/);
+  assert.match(feltLab, /\/api\/training\/tool-records/);
+
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /BeginnerLeakRadarCard/);
+  assert.match(academyIndex, /PostGraduationRoadmapCard/);
+  assert.match(academyIndex, /ChallengeFriendDuelCard/);
+  assert.match(academyIndex, /offlineCache/);
+
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(coursePlayer, /testout-/);
+  assert.match(coursePlayer, /offlineCache/);
+
+  const examPage = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examPage, /course_testout/);
+  assert.match(examPage, /testedOutLessonIds/);
+
+  const studyPlan = read('pages/hub/training/study-plan.js');
+  assert.match(studyPlan, /\/api\/training\/academy\/progress/);
+  assert.match(studyPlan, /\/hub\/training\/academy/);
+
+  // Offline cache helpers safely no-op in SSR (no window)
+  assert.equal(loadAcademyProgressCache(), null);
+  assert.equal(saveAcademyProgressCache({ ok: true }), false);
+  assert.deepEqual(getOfflineCompletionQueue(), []);
+  assert.deepEqual(queueOfflineLessonCompletion({ lessonId: 'lesson-1-1-1' }), []);
+  assert.doesNotThrow(() => clearOfflineCompletionQueue());
+  assert.equal(typeof flushOfflineCompletionQueue, 'function');
 });

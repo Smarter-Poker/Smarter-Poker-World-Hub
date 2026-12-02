@@ -1,0 +1,975 @@
+/**
+ * ChallengeFriendDuelCard.jsx
+ * ===========================================================================
+ * Zero-login 5-hand deterministic Friend Duel widget for /hub/training/academy.
+ * Activated via ?challenge=showdown&seed=... or ?challenge=floor&seed=...
+ * or toggled directly from the Academy Command Center.
+ *
+ * - Deterministic seeded PRNG guarantees two friends opening the exact same
+ *   challenge URL face the exact same 5 hands or TDA floor rulings.
+ * - Showdown mode renders 3 buttons directly in JSX (Hero Wins / Opponent
+ *   Wins / Split Pot) with zero inline 3-option arrays.
+ * - Floor mode presents 4-option TDA live-table rulings.
+ * ===========================================================================
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Copy,
+  Gavel,
+  RefreshCw,
+  Scale,
+  Share2,
+  Swords,
+  Trophy,
+  X,
+  XCircle,
+} from 'lucide-react';
+import Card from '../Card';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+function makeSeededPrng(seedStr) {
+  let h = 2166136261 >>> 0;
+  const s = String(seedStr || 'Z2H-DUEL-1');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(items, rand) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function parseCard(code) {
+  const s = String(code || '').trim();
+  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
+  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
+}
+
+function generateFreshSeed() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = 'SP-';
+  for (let i = 0; i < 6; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
+
+const SHOWDOWN_POOL = [
+  {
+    id: 'duel-sd-1',
+    tag: 'Royal Flush Vs Straight Flush',
+    heroCards: ['As', '2c'],
+    villainCards: ['9s', '8c'],
+    board: ['Ks', 'Qs', 'Js', 'Ts', '4h'],
+    winner: 'hero',
+    heroHand: 'Royal Flush (A-K-Q-J-T Of Spades)',
+    villainHand: 'King-High Straight Flush (K-Q-J-T-9)',
+    explanation:
+      'Hero holds the Ace of Spades to complete the unbeatable Royal Flush, outranking Opponent King-high Straight Flush.',
+  },
+  {
+    id: 'duel-sd-2',
+    tag: 'Four Of A Kind Kicker Battle',
+    heroCards: ['Ks', 'Kh'],
+    villainCards: ['Ad', '3c'],
+    board: ['Qs', 'Qh', 'Qd', 'Qc', '4s'],
+    winner: 'opponent',
+    heroHand: 'Four Queens, King Kicker',
+    villainHand: 'Four Queens, Ace Kicker',
+    explanation:
+      'Every poker hand is strictly 5 cards. With four Queens on board, only one kicker plays - Opponent single Ace beats Hero pocket Kings.',
+  },
+  {
+    id: 'duel-sd-3',
+    tag: 'Full House Trips Tiebreaker',
+    heroCards: ['Jd', '3c'],
+    villainCards: ['8s', 'Ah'],
+    board: ['Js', 'Jh', '8d', '8c', '2s'],
+    winner: 'hero',
+    heroHand: 'Full House (Jacks Full Of Eights)',
+    villainHand: 'Full House (Eights Full Of Jacks)',
+    explanation:
+      'In Full House vs Full House, the three-of-a-kind rank decides first. Jacks full of Eights beats Eights full of Jacks.',
+  },
+  {
+    id: 'duel-sd-4',
+    tag: 'Flush Vs Straight',
+    heroCards: ['Ts', '6h'],
+    villainCards: ['6d', '3d'],
+    board: ['Jd', '9d', '8c', '7d', '2s'],
+    winner: 'opponent',
+    heroHand: 'Jack-High Straight (J-T-9-8-7)',
+    villainHand: 'Jack-High Flush (Diamonds)',
+    explanation:
+      'Any Flush always outranks any Straight because five cards of one suit occur less often than five cards in sequence.',
+  },
+  {
+    id: 'duel-sd-5',
+    tag: 'Counterfeited Two Pair Trap',
+    heroCards: ['Qc', '2d'],
+    villainCards: ['Ad', '3c'],
+    board: ['Ks', 'Kh', '7d', '7c', '2s'],
+    winner: 'opponent',
+    heroHand: 'Two Pair (Kings & Sevens, Queen Kicker)',
+    villainHand: 'Two Pair (Kings & Sevens, Ace Kicker)',
+    explanation:
+      'There is no three pair in Holdem. Hero pair of Twos is counterfeited by Kings and Sevens on the board, so Opponent Ace kicker wins.',
+  },
+  {
+    id: 'duel-sd-6',
+    tag: 'Playing The Board',
+    heroCards: ['9c', '8d'],
+    villainCards: ['7h', '6s'],
+    board: ['As', 'Kd', 'Qh', 'Jc', 'Ts'],
+    winner: 'split',
+    heroHand: 'Ace-High Broadway Straight (Board)',
+    villainHand: 'Ace-High Broadway Straight (Board)',
+    explanation:
+      'Neither player can beat the A-K-Q-J-T Broadway Straight already on the board, so both players play the board and split the pot.',
+  },
+  {
+    id: 'duel-sd-7',
+    tag: 'Wheel Straight Vs Six-High Straight',
+    heroCards: ['Ad', '2h'],
+    villainCards: ['6c', '2s'],
+    board: ['5s', '4d', '3c', '9h', 'Ks'],
+    winner: 'opponent',
+    heroHand: 'Five-High Wheel Straight (A-2-3-4-5)',
+    villainHand: 'Six-High Straight (2-3-4-5-6)',
+    explanation:
+      'Ace plays low in the A-2-3-4-5 Wheel, making it a 5-high straight. Opponent 6-high straight (2-3-4-5-6) wins.',
+  },
+  {
+    id: 'duel-sd-8',
+    tag: 'Set Vs Top Two Pair',
+    heroCards: ['7h', '7d'],
+    villainCards: ['Ah', 'Js'],
+    board: ['Ac', 'Jd', '7s', '4h', '2c'],
+    winner: 'hero',
+    heroHand: 'Three Of A Kind (Set Of Sevens)',
+    villainHand: 'Two Pair (Aces & Jacks)',
+    explanation:
+      'Three of a Kind (a pocket Set of Sevens) always beats Two Pair, even Top Two Pair Aces and Jacks.',
+  },
+  {
+    id: 'duel-sd-9',
+    tag: 'Shared Kickers Split Pot',
+    heroCards: ['Ah', '9c'],
+    villainCards: ['Ad', '8s'],
+    board: ['Ac', 'Ks', 'Qh', 'Jd', '3c'],
+    winner: 'split',
+    heroHand: 'Pair Of Aces (K-Q-J Kickers)',
+    villainHand: 'Pair Of Aces (K-Q-J Kickers)',
+    explanation:
+      'Both players make Pair of Aces using K-Q-J from the board as their three kickers. Neither 9 nor 8 plays, so the pot splits evenly.',
+  },
+  {
+    id: 'duel-sd-10',
+    tag: 'One-Card Flush Vs Two-Card Flush',
+    heroCards: ['Kh', '4d'],
+    villainCards: ['Qh', 'Th'],
+    board: ['Ah', 'Jh', '7h', '3h', '2c'],
+    winner: 'hero',
+    heroHand: 'Ace-King High Flush (Hearts)',
+    villainHand: 'Ace-Queen High Flush (Hearts)',
+    explanation:
+      'You can use 1 or 2 hole cards in Holdem. Hero single King of Hearts makes A-K-J-7-3 of Hearts, beating Opponent A-Q-J-T-7.',
+  },
+];
+
+const FLOOR_POOL = [
+  {
+    id: 'duel-fl-1',
+    ruleRef: 'TDA Rule 45 · Oversized Chip',
+    title: 'Silent Single Oversized Chip',
+    incident:
+      'Facing a $15 flop bet, Seat 4 says nothing and drops one silent $100 chip across the betting line.',
+    options: [
+      'Call of $15 - dealer returns $85 in change',
+      'Raise to $100 automatically because a $100 chip crossed the line',
+      'Minimum raise to $30 with $70 change returned',
+      'Seat 4 is forced to fold for failing to announce an action',
+    ],
+    correctText: 'Call of $15 - dealer returns $85 in change',
+    rationale:
+      'Under the universal One-Chip Rule (TDA Rule 45), tossing a single oversized chip silently facing a bet is always a call.',
+  },
+  {
+    id: 'duel-fl-2',
+    ruleRef: 'TDA Rule 42 · Forward Motion',
+    title: 'The Two-Motion String Raise',
+    incident:
+      'Facing a $25 bet, Seat 6 says nothing, pushes $25 forward, pauses, and reaches back to grab $50 more.',
+    options: [
+      'Only the first $25 call stands; the extra $50 must be pulled back',
+      'The full $75 raise stands because Seat 6 clearly wanted to raise',
+      'Seat 6 hand is declared dead immediately',
+      'The dealer splits the pot and redeals the turn',
+    ],
+    correctText: 'Only the first $25 call stands; the extra $50 must be pulled back',
+    rationale:
+      'Without a prior verbal declaration of Raise, all chips must enter in one continuous forward motion.',
+  },
+  {
+    id: 'duel-fl-3',
+    ruleRef: 'TDA Rule 41 · Verbal Declarations',
+    title: 'Verbal Raise Plus One Chip',
+    incident:
+      'Facing a $20 bet, Seat 3 clearly says "Raise" in turn and places a single $100 chip forward without stating a smaller total.',
+    options: [
+      'Raise to $100 - verbal Raise overrides the silent one-chip call rule',
+      'Still only a $20 call because just one chip entered the pot',
+      'Seat 3 picks any raise size after watching Seat 4 react',
+      'Seat 3 forfeits the $100 chip as a dead penalty',
+    ],
+    correctText: 'Raise to $100 - verbal Raise overrides the silent one-chip call rule',
+    rationale:
+      'Verbal declarations in turn are binding. Saying Raise before dropping a single oversized chip makes the raise for the chip full value.',
+  },
+  {
+    id: 'duel-fl-4',
+    ruleRef: 'TDA Rule 53 · Action Out Of Turn',
+    title: 'Betting Out Of Turn Then Check',
+    incident:
+      'Seat 5 jumps ahead of Seat 3 and announces "Bet $40." Action backs up to Seat 3, who checks.',
+    options: [
+      'Seat 5 $40 bet stands because Seat 3 check did not change action',
+      'Seat 5 takes the $40 back and chooses freely again',
+      'Seat 5 must fold immediately as a penalty',
+      'The turn card is burned and replaced',
+    ],
+    correctText: 'Seat 5 $40 bet stands because Seat 3 check did not change action',
+    rationale:
+      'Substantial action out of turn is binding when prior action does not change (checks and folds do not change action).',
+  },
+  {
+    id: 'duel-fl-5',
+    ruleRef: 'TDA Rule 65 · Protecting Hands',
+    title: 'Unprotected Cards Swept Into Muck',
+    incident:
+      'Seat 1 leaves unprotected Pocket Aces near the betting line and the dealer sweeps them indistinguishably into the muck.',
+    options: [
+      'The hand is dead - players are solely responsible for protecting their cards',
+      'Floor digs through the muck and hands back two Aces',
+      'Seat 1 receives a refund of every chip placed in the pot',
+      'Dealer deals two replacement cards from the deck',
+    ],
+    correctText: 'The hand is dead - players are solely responsible for protecting their cards',
+    rationale:
+      'Once unprotected cards mix unidentifiably into the muck, the hand is dead. Always place a chip guard on your cards.',
+  },
+  {
+    id: 'duel-fl-6',
+    ruleRef: 'TDA Rule 16 · Showdown Order',
+    title: 'Who Tables First At Showdown',
+    incident:
+      'On the river, Seat 7 bets $60 and Seat 2 calls. Both wait for the other to reveal cards first.',
+    options: [
+      'Seat 7 shows first as the last aggressor on the final street',
+      'Seat 2 shows first because Seat 2 sits closer to the left of the Button',
+      'Both players reveal one card at a time simultaneously',
+      'The player with the larger remaining stack shows first',
+    ],
+    correctText: 'Seat 7 shows first as the last aggressor on the final street',
+    rationale:
+      'The last bettor or raiser on the river shows first. Only if the river checks through does showdown start left of the Button.',
+  },
+  {
+    id: 'duel-fl-7',
+    ruleRef: 'TDA Rule 13 · Cards Speak',
+    title: 'Misdeclared Tabled Winning Hand',
+    incident:
+      'Seat 2 tables a winning Straight face-up on the felt while accidentally saying "Just Seven-high." Seat 4 tables a Pair of Kings.',
+    options: [
+      'Seat 2 wins the pot - tabled cards speak for themselves',
+      'Seat 4 wins because Seat 2 misspoke verbally',
+      'The pot is split due to the misdeclaration',
+      'The pot stays dead for the next hand',
+    ],
+    correctText: 'Seat 2 wins the pot - tabled cards speak for themselves',
+    rationale:
+      'Once both cards are properly tabled face-up, Cards Speak and the dealer awards the pot to the true best 5-card hand.',
+  },
+  {
+    id: 'duel-fl-8',
+    ruleRef: 'Standard Cardroom Rule · Show One Show All',
+    title: 'Flashing Cards Privately To One Neighbor',
+    incident:
+      'After winning an uncalled pot, Seat 8 privately flashes one hole card only to a friend sitting in Seat 9.',
+    options: [
+      'The entire table is entitled to see the exposed card',
+      'Allowed whenever the hand is already over',
+      'Seat 8 must return the pot to the last player who folded',
+      'Only players seated to the left of Seat 8 may see it',
+    ],
+    correctText: 'The entire table is entitled to see the exposed card',
+    rationale:
+      'Show One, Show All prevents private information sharing between neighbors and keeps table fairness intact.',
+  },
+  {
+    id: 'duel-fl-9',
+    ruleRef: 'TDA Rule 25 · Visible Big Chips',
+    title: 'Hiding High-Denomination Chips',
+    incident:
+      'Seat 5 hides two large-denomination chips behind tall stacks of small chips so opponents underestimate their stack.',
+    options: [
+      'Rule violation - highest denomination chips must stay clearly visible',
+      'Legal tactic as long as opponents can ask for a count',
+      'Hidden chips are forfeited to the tournament prize pool',
+      'Permitted in tournaments but not in cash games',
+    ],
+    correctText: 'Rule violation - highest denomination chips must stay clearly visible',
+    rationale:
+      'TDA Rule 25 requires large-denomination chips to remain clearly visible in front or on top of stacks at all times.',
+  },
+  {
+    id: 'duel-fl-10',
+    ruleRef: 'TDA Rule 68 · One Player To A Hand',
+    title: 'Asking A Railbird For River Advice',
+    incident:
+      'Facing a river all-in, Seat 2 shows live hole cards to a friend standing behind the table and asks whether to call.',
+    options: [
+      'Violation of One Player To A Hand - railbirds may never advise on live hands',
+      'Allowed when the railbird is not seated in the game',
+      'Allowed once per hour as a coaching timeout',
+      'Allowed only on river all-in decisions',
+    ],
+    correctText: 'Violation of One Player To A Hand - railbirds may never advise on live hands',
+    rationale:
+      'Under TDA Rule 68, every player must make decisions independently without viewing or discussing live hands with spectators.',
+  },
+];
+
+export default function ChallengeFriendDuelCard({
+  initialMode = 'showdown',
+  initialSeed = '',
+  onClose = null,
+}) {
+  const normalizedInitialMode = initialMode === 'floor' ? 'floor' : 'showdown';
+  const [mode, setMode] = useState(normalizedInitialMode);
+  const [seed, setSeed] = useState(initialSeed || 'Z2H-DUEL-1');
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [selectedChoice, setSelectedChoice] = useState(null);
+  const [results, setResults] = useState([]);
+  const [showSummary, setShowSummary] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (initialMode === 'showdown' || initialMode === 'floor') {
+      setMode(initialMode);
+      setRoundIdx(0);
+      setSelectedChoice(null);
+      setResults([]);
+      setShowSummary(false);
+    }
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialSeed) {
+      setSeed(initialSeed);
+      setRoundIdx(0);
+      setSelectedChoice(null);
+      setResults([]);
+      setShowSummary(false);
+    }
+  }, [initialSeed]);
+
+  const deck = useMemo(() => {
+    const rand = makeSeededPrng(`${mode}:${seed}`);
+    if (mode === 'floor') {
+      return seededShuffle(FLOOR_POOL, rand)
+        .slice(0, 5)
+        .map((item) => ({
+          ...item,
+          shuffledOptions: seededShuffle(item.options, rand),
+        }));
+    }
+    return seededShuffle(SHOWDOWN_POOL, rand).slice(0, 5);
+  }, [mode, seed]);
+
+  const isFinished = showSummary && results.length >= 5;
+  const currentItem = deck[roundIdx] || deck[0];
+  const score = results.filter(Boolean).length;
+
+  function resetWith(nextMode, nextSeed) {
+    setMode(nextMode);
+    setSeed(nextSeed);
+    setRoundIdx(0);
+    setSelectedChoice(null);
+    setResults([]);
+    setShowSummary(false);
+    setCopied(false);
+  }
+
+  function handleSelectShowdown(pick) {
+    if (selectedChoice !== null || isFinished) return;
+    const isCorrect = pick === currentItem.winner;
+    setSelectedChoice(pick);
+    setResults((prev) => [...prev, isCorrect]);
+  }
+
+  function handleSelectFloor(optionText) {
+    if (selectedChoice !== null || isFinished) return;
+    const isCorrect = optionText === currentItem.correctText;
+    setSelectedChoice(optionText);
+    setResults((prev) => [...prev, isCorrect]);
+  }
+
+  function handleNextRound() {
+    if (roundIdx < 4) {
+      setRoundIdx((i) => i + 1);
+      setSelectedChoice(null);
+    } else {
+      setShowSummary(true);
+    }
+  }
+
+  async function handleCopyChallengeLink() {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.origin}/hub/training/academy?challenge=${encodeURIComponent(mode)}&seed=${encodeURIComponent(seed)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2600);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  const renderCards = (codes, label) => (
+    <div style={{ display: 'grid', gap: 5 }}>
+      <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+        {label}
+      </span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {codes.map((c, idx) => {
+          const { rank, suit } = parseCard(c);
+          return <Card key={`${c}-${idx}`} rank={rank} suit={suit} size="small" animate="none" />;
+        })}
+      </div>
+    </div>
+  );
+
+  const isCurrentCorrect =
+    selectedChoice !== null &&
+    (mode === 'showdown'
+      ? selectedChoice === currentItem.winner
+      : selectedChoice === currentItem.correctText);
+
+  return (
+    <section
+      aria-labelledby="friend-duel-h"
+      style={{
+        padding: 20,
+        borderRadius: 8,
+        background:
+          'linear-gradient(135deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.96) 55%, rgba(59, 130, 246, 0.14) 100%)',
+        border: '1px solid rgba(0, 212, 255, 0.42)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      {/* Header Row */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'grid', gap: 3 }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
+              fontWeight: 800,
+              color: '#00D4FF',
+              textTransform: 'uppercase',
+            }}
+          >
+            <Swords size={14} aria-hidden="true" />
+            <span>Zero-Login 5-Hand Friend Duel · Seed: {seed}</span>
+          </div>
+          <h2 id="friend-duel-h" style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
+            {mode === 'showdown' ? 'Showdown Judge 5-Hand Duel' : 'TDA Floor Ruling 5-Spot Duel'}
+          </h2>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => resetWith('showdown', seed)}
+            style={{
+              minHeight: 38,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: mode === 'showdown' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+              background: mode === 'showdown' ? 'rgba(0, 212, 255, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+              color: mode === 'showdown' ? '#BAE6FD' : '#CBD5E1',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Scale size={13} aria-hidden="true" />
+            <span>Showdown Mode</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => resetWith('floor', seed)}
+            style={{
+              minHeight: 38,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: mode === 'floor' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+              background: mode === 'floor' ? 'rgba(0, 212, 255, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+              color: mode === 'floor' ? '#BAE6FD' : '#CBD5E1',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Gavel size={13} aria-hidden="true" />
+            <span>Floor Ruling Mode</span>
+          </button>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Friend Duel"
+              style={{
+                minHeight: 38,
+                minWidth: 38,
+                borderRadius: 6,
+                border: '1px solid rgba(148, 163, 184, 0.28)',
+                background: 'rgba(255, 255, 255, 0.04)',
+                color: '#CBD5E1',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Round Progress Strip */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          {[0, 1, 2, 3, 4].map((idx) => {
+            const done = idx < results.length;
+            const passed = done ? results[idx] : null;
+            const isActive = !isFinished && idx === roundIdx;
+            return (
+              <div
+                key={idx}
+                style={{
+                  minWidth: 34,
+                  height: 30,
+                  padding: '0 8px',
+                  borderRadius: 4,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  background: done
+                    ? passed
+                      ? 'rgba(74, 222, 128, 0.18)'
+                      : 'rgba(248, 113, 113, 0.18)'
+                    : isActive
+                      ? 'rgba(0, 212, 255, 0.2)'
+                      : '#06101F',
+                  border: done
+                    ? passed
+                      ? '1px solid #4ADE80'
+                      : '1px solid #F87171'
+                    : isActive
+                      ? '1px solid #00D4FF'
+                      : '1px solid rgba(148, 163, 184, 0.22)',
+                  color: done ? (passed ? '#86EFAC' : '#FCA5A5') : isActive ? '#BAE6FD' : '#94A3B8',
+                }}
+              >
+                {idx + 1}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: 12.5, color: '#CBD5E1', fontWeight: 700 }}>
+          Score: <strong style={{ color: '#4ADE80' }}>{score}/5</strong>
+        </div>
+      </div>
+
+      {/* Final Score Screen */}
+      {isFinished ? (
+        <div
+          style={{
+            padding: 18,
+            borderRadius: 6,
+            background: '#06101F',
+            border: '1px solid rgba(74, 222, 128, 0.36)',
+            display: 'grid',
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Trophy size={24} color="#4ADE80" aria-hidden="true" />
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                5-Hand Duel Complete · Seed {seed}
+              </div>
+              <h3 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 900, color: '#F8FAFC' }}>
+                You Scored {score}/5 ({Math.round((score / 5) * 100)}%) - {countLabel(score, 'Correct Call')}
+              </h3>
+            </div>
+          </div>
+
+          <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+            Send This Exact Challenge Link To A Friend - They Will Face The Exact Same 5 {mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'} In The Same Order.
+          </p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <button
+              type="button"
+              onClick={handleCopyChallengeLink}
+              style={{
+                minHeight: 44,
+                padding: '0 16px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#00D4FF',
+                color: '#06101F',
+                fontWeight: 800,
+                fontSize: 13.5,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
+              {copied ? <Copy size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
+              <span>{copied ? 'Challenge Link Copied!' : 'Copy Challenge Link To Beat My Score'}</span>
+            </button>
+
+            <Link
+              href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+              style={{
+                minHeight: 44,
+                padding: '0 16px',
+                borderRadius: 6,
+                background: 'rgba(74, 222, 128, 0.14)',
+                border: '1px solid rgba(74, 222, 128, 0.4)',
+                color: '#86EFAC',
+                fontWeight: 800,
+                fontSize: 13.5,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>Start Free Day 1 Lesson</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => resetWith(mode, generateFreshSeed())}
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                background: 'rgba(255, 255, 255, 0.04)',
+                color: '#E2E8F0',
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>Deal New 5-Hand Seed</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 6,
+            background: '#06101F',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            display: 'grid',
+            gap: 14,
+          }}
+        >
+          {mode === 'showdown' ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                  Hand {roundIdx + 1} Of 5 · {currentItem.tag}
+                </span>
+                <span style={{ fontSize: 12, color: '#94A3B8' }}>Who Wins This Showdown Pot?</span>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
+                {renderCards(currentItem.heroCards, 'Hero Hand')}
+                {renderCards(currentItem.board, 'Community Board')}
+                {renderCards(currentItem.villainCards, 'Opponent Hand')}
+              </div>
+
+              {/* 3 Direct Decision Buttons (no inline 3-option array) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                <button
+                  type="button"
+                  disabled={selectedChoice !== null}
+                  onClick={() => handleSelectShowdown('hero')}
+                  style={{
+                    minHeight: 46,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    border:
+                      selectedChoice === 'hero'
+                        ? currentItem.winner === 'hero'
+                          ? '1px solid #4ADE80'
+                          : '1px solid #F87171'
+                        : '1px solid rgba(0, 212, 255, 0.38)',
+                    background:
+                      selectedChoice === 'hero'
+                        ? currentItem.winner === 'hero'
+                          ? 'rgba(74, 222, 128, 0.18)'
+                          : 'rgba(248, 113, 113, 0.18)'
+                        : 'rgba(0, 212, 255, 0.1)',
+                    color: '#F8FAFC',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    cursor: selectedChoice !== null ? 'default' : 'pointer',
+                  }}
+                >
+                  Hero Wins
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedChoice !== null}
+                  onClick={() => handleSelectShowdown('opponent')}
+                  style={{
+                    minHeight: 46,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    border:
+                      selectedChoice === 'opponent'
+                        ? currentItem.winner === 'opponent'
+                          ? '1px solid #4ADE80'
+                          : '1px solid #F87171'
+                        : '1px solid rgba(56, 189, 248, 0.36)',
+                    background:
+                      selectedChoice === 'opponent'
+                        ? currentItem.winner === 'opponent'
+                          ? 'rgba(74, 222, 128, 0.18)'
+                          : 'rgba(248, 113, 113, 0.18)'
+                        : 'rgba(56, 189, 248, 0.1)',
+                    color: '#F8FAFC',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    cursor: selectedChoice !== null ? 'default' : 'pointer',
+                  }}
+                >
+                  Opponent Wins
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedChoice !== null}
+                  onClick={() => handleSelectShowdown('split')}
+                  style={{
+                    minHeight: 46,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    border:
+                      selectedChoice === 'split'
+                        ? currentItem.winner === 'split'
+                          ? '1px solid #4ADE80'
+                          : '1px solid #F87171'
+                        : '1px solid rgba(148, 163, 184, 0.34)',
+                    background:
+                      selectedChoice === 'split'
+                        ? currentItem.winner === 'split'
+                          ? 'rgba(74, 222, 128, 0.18)'
+                          : 'rgba(248, 113, 113, 0.18)'
+                        : 'rgba(255, 255, 255, 0.05)',
+                    color: '#F8FAFC',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    cursor: selectedChoice !== null ? 'default' : 'pointer',
+                  }}
+                >
+                  Split Pot
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                  Ruling {roundIdx + 1} Of 5 · {currentItem.ruleRef}
+                </span>
+                <span style={{ fontSize: 12, color: '#94A3B8' }}>{currentItem.title}</span>
+              </div>
+
+              <p style={{ margin: 0, fontSize: 14.5, color: '#F8FAFC', lineHeight: 1.55, fontWeight: 600 }}>
+                {currentItem.incident}
+              </p>
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                {currentItem.shuffledOptions.map((optText, optIdx) => {
+                  const isPicked = selectedChoice === optText;
+                  const isRight = optText === currentItem.correctText;
+                  return (
+                    <button
+                      key={`${currentItem.id}-${optIdx}`}
+                      type="button"
+                      disabled={selectedChoice !== null}
+                      onClick={() => handleSelectFloor(optText)}
+                      style={{
+                        minHeight: 46,
+                        padding: '10px 14px',
+                        borderRadius: 6,
+                        textAlign: 'left',
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        border:
+                          selectedChoice !== null && isRight
+                            ? '1px solid #4ADE80'
+                            : isPicked && !isRight
+                              ? '1px solid #F87171'
+                              : '1px solid rgba(148, 163, 184, 0.24)',
+                        background:
+                          selectedChoice !== null && isRight
+                            ? 'rgba(74, 222, 128, 0.16)'
+                            : isPicked && !isRight
+                              ? 'rgba(248, 113, 113, 0.16)'
+                              : 'rgba(255, 255, 255, 0.03)',
+                        color: '#F8FAFC',
+                        cursor: selectedChoice !== null ? 'default' : 'pointer',
+                      }}
+                    >
+                      <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 800 }}>{optIdx + 1}.</span>
+                      {optText}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {/* Immediate Feedback & Explicit Next Control */}
+          {selectedChoice !== null && (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 6,
+                background: isCurrentCorrect
+                  ? 'rgba(74, 222, 128, 0.12)'
+                  : 'rgba(248, 113, 113, 0.12)',
+                border: isCurrentCorrect
+                  ? '1px solid rgba(74, 222, 128, 0.36)'
+                  : '1px solid rgba(248, 113, 113, 0.36)',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, color: isCurrentCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                {isCurrentCorrect ? (
+                  <CheckCircle2 size={17} aria-hidden="true" />
+                ) : (
+                  <XCircle size={17} aria-hidden="true" />
+                )}
+                <span>{isCurrentCorrect ? 'Correct Call!' : 'Not Quite - Review The Ruling'}</span>
+              </div>
+
+              {mode === 'showdown' && (
+                <div style={{ fontSize: 12.5, color: '#BAE6FD', display: 'grid', gap: 2 }}>
+                  <div>
+                    <strong>Hero:</strong> {currentItem.heroHand}
+                  </div>
+                  <div>
+                    <strong>Opponent:</strong> {currentItem.villainHand}
+                  </div>
+                </div>
+              )}
+
+              <p style={{ margin: 0, fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
+                {mode === 'showdown' ? currentItem.explanation : currentItem.rationale}
+              </p>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={handleNextRound}
+                  style={{
+                    minHeight: 42,
+                    padding: '0 16px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>
+                    {roundIdx < 4
+                      ? `Next ${mode === 'showdown' ? 'Hand' : 'Ruling'}`
+                      : 'See Final Score'}
+                  </span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

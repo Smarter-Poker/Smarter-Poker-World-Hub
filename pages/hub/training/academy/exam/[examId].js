@@ -52,6 +52,8 @@ function resolveAssessmentKind(examId) {
   if (examId === 'capstone') return { type: 'capstone', targetId: 'capstone' };
   if (/^phase-[1-5]$/.test(examId)) return { type: 'phase_exam', targetId: examId };
   if (/^course-[1-5]-[1-4]$/.test(examId)) return { type: 'course_quiz', targetId: examId };
+  const testoutMatch = /^testout-(course-[1-5]-[1-4])$/.exec(examId);
+  if (testoutMatch) return { type: 'course_testout', targetId: testoutMatch[1] };
   return null;
 }
 
@@ -172,7 +174,7 @@ export default function AcademyExamPage() {
   // Smart Post-Pass Next Step Resolver
   const nextStepLink = (() => {
     if (!resolved) return null;
-    if (resolved.type === 'course_quiz') {
+    if (resolved.type === 'course_quiz' || resolved.type === 'course_testout') {
       const idx = ALL_COURSES.findIndex((c) => c.id === resolved.targetId);
       const cur = idx >= 0 ? ALL_COURSES[idx] : null;
       const nxt = idx >= 0 ? ALL_COURSES[idx + 1] : null;
@@ -352,6 +354,29 @@ export default function AcademyExamPage() {
                   Score: <strong>{gradedPayload.graded.correctCount}/{gradedPayload.graded.totalCount} ({gradedPayload.graded.scorePct}%)</strong>{' '}
                   · Passing Bar: {gradedPayload.graded.passThreshold}%
                 </p>
+
+                {gradedPayload?.testedOutLessonIds?.length > 0 && (
+                  <div
+                    role="status"
+                    style={{
+                      padding: 12,
+                      borderRadius: 8,
+                      background: 'rgba(74, 222, 128, 0.16)',
+                      border: '1px solid rgba(74, 222, 128, 0.44)',
+                      color: '#86EFAC',
+                      fontSize: 13.5,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 12,
+                      marginRight: 10,
+                    }}
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    <span>Course Tested Out! All 5 Lessons Marked Complete.</span>
+                  </div>
+                )}
 
                 {gradedPayload.milestoneAwarded && (
                   <div

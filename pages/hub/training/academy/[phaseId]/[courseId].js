@@ -26,12 +26,19 @@ import {
   Gamepad2,
   Lock,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
+import {
+  flushOfflineCompletionQueue,
+  loadAcademyProgressCache,
+  queueOfflineLessonCompletion,
+  saveAcademyProgressCache,
+} from '../../../../../src/lib/academy/offlineCache';
 import {
   ACADEMY_PROVENANCE,
   ALL_COURSES,
@@ -72,13 +79,39 @@ export default function AcademyCoursePlayerPage() {
   useEffect(() => {
     const user = getAuthUser();
     setAuthUser(user);
+    const cached = loadAcademyProgressCache();
+    if (cached) setProgress(cached);
     if (!user?.id) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     authedFetch('/api/training/academy/progress')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.success) setProgress(data);
+        if (data?.success) {
+          setProgress(data);
+          saveAcademyProgressCache(data);
+        }
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleOnline = async () => {
+      const user = getAuthUser();
+      if (!user?.id) return;
+      try {
+        const flushed = await flushOfflineCompletionQueue(authedFetch);
+        if (flushed.flushedCount > 0 && flushed.lastProgress) {
+          setProgress(flushed.lastProgress);
+          saveAcademyProgressCache(flushed.lastProgress);
+          setStatusMsg('Offline Progress Synced To Server!');
+        }
+      } catch {
+        // Keep queue intact for next retry
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, []);
 
   useEffect(() => {
@@ -176,6 +209,39 @@ export default function AcademyCoursePlayerPage() {
       return;
     }
     if (saving) return;
+
+    const queueOfflineFallback = () => {
+      queueOfflineLessonCompletion({ lessonId: activeLessonMeta.id, labCompleted });
+      setProgress((prev) => {
+        const prevIds = Array.isArray(prev?.completedLessonIds) ? prev.completedLessonIds : [];
+        const mergedIds = prevIds.includes(activeLessonMeta.id)
+          ? prevIds
+          : [...prevIds, activeLessonMeta.id];
+        const nextSnapshot = {
+          ...(prev || {}),
+          completedLessonIds: mergedIds,
+          summary: {
+            ...(prev?.summary || {}),
+            completedLessonsCount: mergedIds.length,
+          },
+        };
+        saveAcademyProgressCache(nextSnapshot);
+        return nextSnapshot;
+      });
+      trainingSounds.play('correct');
+      success();
+      setStatusMsg('Saved Offline - Will Sync Automatically When Back Online');
+      if (advanceToNext && nextLessonMeta) {
+        setActiveLessonId(nextLessonMeta.id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      queueOfflineFallback();
+      return;
+    }
+
     setSaving(true);
     setStatusMsg('');
     try {
@@ -187,6 +253,7 @@ export default function AcademyCoursePlayerPage() {
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
+        saveAcademyProgressCache(data);
         trainingSounds.play('correct');
         success();
         setStatusMsg(labCompleted ? 'Interactive lab & lesson recorded!' : 'Lesson marked complete!');
@@ -198,7 +265,7 @@ export default function AcademyCoursePlayerPage() {
         setStatusMsg(data?.error || 'Could not save progress.');
       }
     } catch {
-      setStatusMsg('Connection error while saving progress.');
+      queueOfflineFallback();
     } finally {
       setSaving(false);
     }
@@ -272,6 +339,29 @@ export default function AcademyCoursePlayerPage() {
                 <BookMarked size={15} color="#00D4FF" aria-hidden="true" />
                 <span>Pocket Cheat Sheet</span>
               </button>
+
+              {!phaseLocked && doneInCourse < course.lessons.length && (
+                <Link
+                  href={`/hub/training/academy/exam/testout-${course.id}`}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(74, 222, 128, 0.42)',
+                    background: 'rgba(74, 222, 128, 0.14)',
+                    color: '#86EFAC',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Zap size={15} aria-hidden="true" />
+                  <span>5-Q Rapid Test-Out</span>
+                </Link>
+              )}
 
               {!phaseLocked && (
                 <Link

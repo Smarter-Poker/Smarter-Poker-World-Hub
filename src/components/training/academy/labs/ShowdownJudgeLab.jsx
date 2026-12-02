@@ -13,11 +13,15 @@ import {
     VolumeX,
     Info,
     Layers,
+    Infinity as InfinityIcon,
+    Share2,
+    Check,
 } from 'lucide-react';
 import Card from '../../Card';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 
 /**
  * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
@@ -371,6 +375,307 @@ const parseCardCode = (code) => ({
     suit: code[1],
 });
 
+// ============================================================================
+// EXACT 7-CARD TEXAS HOLD'EM HAND EVALUATOR & 52-CARD LIVE DECK DEALER
+// ============================================================================
+
+const DECK_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+const DECK_SUITS = ['s', 'h', 'd', 'c'];
+
+const RANK_VAL = {
+    '2': 2,
+    '3': 3,
+    '4': 4,
+    '5': 5,
+    '6': 6,
+    '7': 7,
+    '8': 8,
+    '9': 9,
+    T: 10,
+    J: 11,
+    Q: 12,
+    K: 13,
+    A: 14,
+};
+
+const VAL_NAME = {
+    2: 'Two',
+    3: 'Three',
+    4: 'Four',
+    5: 'Five',
+    6: 'Six',
+    7: 'Seven',
+    8: 'Eight',
+    9: 'Nine',
+    10: 'Ten',
+    11: 'Jack',
+    12: 'Queen',
+    13: 'King',
+    14: 'Ace',
+};
+
+const VAL_PLURAL = {
+    2: 'Twos',
+    3: 'Threes',
+    4: 'Fours',
+    5: 'Fives',
+    6: 'Sixes',
+    7: 'Sevens',
+    8: 'Eights',
+    9: 'Nines',
+    10: 'Tens',
+    11: 'Jacks',
+    12: 'Queens',
+    13: 'Kings',
+    14: 'Aces',
+};
+
+function compareScoreVectors(a, b) {
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i += 1) {
+        const diff = (a[i] || 0) - (b[i] || 0);
+        if (diff !== 0) return diff;
+    }
+    return 0;
+}
+
+function getStraightHighFromFive(uniqueDescVals) {
+    if (uniqueDescVals.length !== 5) return 0;
+    if (uniqueDescVals[0] - uniqueDescVals[4] === 4) {
+        return uniqueDescVals[0];
+    }
+    if (
+        uniqueDescVals[0] === 14 &&
+        uniqueDescVals[1] === 5 &&
+        uniqueDescVals[2] === 4 &&
+        uniqueDescVals[3] === 3 &&
+        uniqueDescVals[4] === 2
+    ) {
+        return 5;
+    }
+    return 0;
+}
+
+function evaluateFiveCardCodes(codes) {
+    const vals = codes.map((c) => RANK_VAL[c[0]]).sort((a, b) => b - a);
+    const suits = codes.map((c) => c[1]);
+    const isFlush = suits.every((s) => s === suits[0]);
+
+    const counts = {};
+    for (let i = 0; i < vals.length; i += 1) {
+        counts[vals[i]] = (counts[vals[i]] || 0) + 1;
+    }
+    const groups = Object.entries(counts)
+        .map(([v, cnt]) => ({ val: Number(v), cnt }))
+        .sort((a, b) => (b.cnt !== a.cnt ? b.cnt - a.cnt : b.val - a.val));
+
+    const uniqueDesc = Array.from(new Set(vals)).sort((a, b) => b - a);
+    const straightHigh = getStraightHighFromFive(uniqueDesc);
+
+    if (isFlush && straightHigh > 0) {
+        if (straightHigh === 14) {
+            return {
+                category: 9,
+                score: [9, 14],
+                name: 'Royal Flush',
+                cards: codes,
+            };
+        }
+        return {
+            category: 8,
+            score: [8, straightHigh],
+            name:
+                straightHigh === 5
+                    ? 'Five-High Wheel Straight Flush'
+                    : `${VAL_NAME[straightHigh]}-High Straight Flush`,
+            cards: codes,
+        };
+    }
+
+    if (groups[0].cnt === 4) {
+        return {
+            category: 7,
+            score: [7, groups[0].val, groups[1].val],
+            name: `Four Of A Kind (${VAL_PLURAL[groups[0].val]}, ${VAL_NAME[groups[1].val]} Kicker)`,
+            cards: codes,
+        };
+    }
+
+    if (groups[0].cnt === 3 && groups[1].cnt === 2) {
+        return {
+            category: 6,
+            score: [6, groups[0].val, groups[1].val],
+            name: `Full House (${VAL_PLURAL[groups[0].val]} Full Of ${VAL_PLURAL[groups[1].val]})`,
+            cards: codes,
+        };
+    }
+
+    if (isFlush) {
+        return {
+            category: 5,
+            score: [5, ...vals],
+            name: `${VAL_NAME[vals[0]]}-High Flush (${VAL_NAME[vals[0]]}-${VAL_NAME[vals[1]]})`,
+            cards: codes,
+        };
+    }
+
+    if (straightHigh > 0) {
+        return {
+            category: 4,
+            score: [4, straightHigh],
+            name:
+                straightHigh === 5
+                    ? 'Five-High Wheel Straight (A-2-3-4-5)'
+                    : `${VAL_NAME[straightHigh]}-High Straight`,
+            cards: codes,
+        };
+    }
+
+    if (groups[0].cnt === 3) {
+        const k1 = groups[1].val;
+        const k2 = groups[2].val;
+        return {
+            category: 3,
+            score: [3, groups[0].val, k1, k2],
+            name: `Three Of A Kind (${VAL_PLURAL[groups[0].val]}, ${VAL_NAME[k1]}-${VAL_NAME[k2]} Kickers)`,
+            cards: codes,
+        };
+    }
+
+    if (groups[0].cnt === 2 && groups[1].cnt === 2) {
+        return {
+            category: 2,
+            score: [2, groups[0].val, groups[1].val, groups[2].val],
+            name: `Two Pair (${VAL_PLURAL[groups[0].val]} & ${VAL_PLURAL[groups[1].val]}, ${VAL_NAME[groups[2].val]} Kicker)`,
+            cards: codes,
+        };
+    }
+
+    if (groups[0].cnt === 2) {
+        const k1 = groups[1].val;
+        const k2 = groups[2].val;
+        const k3 = groups[3].val;
+        return {
+            category: 1,
+            score: [1, groups[0].val, k1, k2, k3],
+            name: `Pair Of ${VAL_PLURAL[groups[0].val]} (${VAL_NAME[k1]} Kicker)`,
+            cards: codes,
+        };
+    }
+
+    return {
+        category: 0,
+        score: [0, ...vals],
+        name: `${VAL_NAME[vals[0]]}-High (${VAL_NAME[vals[0]]}-${VAL_NAME[vals[1]]})`,
+        cards: codes,
+    };
+}
+
+function evaluateBestSevenCardHand(holeCodes, boardCodes) {
+    const seven = [...holeCodes, ...boardCodes];
+    let best = null;
+    for (let a = 0; a < 3; a += 1) {
+        for (let b = a + 1; b < 4; b += 1) {
+            for (let c = b + 1; c < 5; c += 1) {
+                for (let d = c + 1; d < 6; d += 1) {
+                    for (let e = d + 1; e < 7; e += 1) {
+                        const evalFive = evaluateFiveCardCodes([
+                            seven[a],
+                            seven[b],
+                            seven[c],
+                            seven[d],
+                            seven[e],
+                        ]);
+                        if (!best || compareScoreVectors(evalFive.score, best.score) > 0) {
+                            best = evalFive;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return best;
+}
+
+function createMulberry32(seed) {
+    let t = seed >>> 0;
+    return () => {
+        t += 0x6d2b79f5;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function dealLiveShowdownHand(rngFn, handNumber) {
+    const deck = [];
+    for (let r = 0; r < DECK_RANKS.length; r += 1) {
+        for (let s = 0; s < DECK_SUITS.length; s += 1) {
+            deck.push(`${DECK_RANKS[r]}${DECK_SUITS[s]}`);
+        }
+    }
+    // Fisher-Yates partial shuffle for 9 unique cards
+    for (let i = deck.length - 1; i >= deck.length - 9; i -= 1) {
+        const j = Math.floor(rngFn() * (i + 1));
+        const tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+    }
+    const dealt = deck.slice(deck.length - 9);
+    const heroCards = [dealt[0], dealt[1]];
+    const villainCards = [dealt[2], dealt[3]];
+    const board = dealt.slice(4, 9);
+
+    const heroEval = evaluateBestSevenCardHand(heroCards, board);
+    const villainEval = evaluateBestSevenCardHand(villainCards, board);
+    const cmp = compareScoreVectors(heroEval.score, villainEval.score);
+
+    const winner = cmp > 0 ? 'hero' : cmp < 0 ? 'villain' : 'split';
+    const pot = (Math.floor(rngFn() * 18) + 4) * 10;
+    const heroIsBtn = rngFn() >= 0.5;
+
+    let explanation = '';
+    if (winner === 'hero') {
+        explanation = `Hero wins the $${pot} pot! Hero's best 5-card hand is ${heroEval.name}, beating Villain's ${villainEval.name}.`;
+    } else if (winner === 'villain') {
+        explanation = `Villain wins the $${pot} pot! Villain's best 5-card hand is ${villainEval.name}, beating Hero's ${heroEval.name}.`;
+    } else {
+        explanation = `Exact Split Pot ($${pot})! Both Hero and Villain play the exact same best 5-card hand: ${heroEval.name}.`;
+    }
+
+    const winningCards =
+        winner === 'hero'
+            ? heroEval.cards
+            : winner === 'villain'
+            ? villainEval.cards
+            : Array.from(new Set([...heroEval.cards, ...villainEval.cards]));
+
+    return {
+        id: `live-${handNumber}-${dealt.join('')}`,
+        tag: `Live 52-Card Deal #${handNumber}`,
+        pot,
+        buttonPlayer: heroIsBtn ? 'hero' : 'villain',
+        playerA: {
+            label: 'Hero',
+            seat: heroIsBtn ? 'BTN' : 'BB',
+            cards: heroCards,
+            handName: heroEval.name,
+        },
+        playerB: {
+            label: 'Villain',
+            seat: heroIsBtn ? 'BB' : 'BTN',
+            cards: villainCards,
+            handName: villainEval.name,
+        },
+        board,
+        winner,
+        winningCards,
+        explanation,
+    };
+}
+
+const PERSONAL_BEST_STORAGE_KEY = 'sp-academy-showdown-endless-best';
+
 const FILTER_OPTIONS = [
     { id: 'all', label: 'All 23 Hands' },
     { id: 'rankings', label: 'Hand Rankings' },
@@ -382,6 +687,7 @@ const ROUND_TARGET = 5;
 
 export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const [labMode, setLabMode] = useState('curated'); // 'curated' | 'endless'
     const [filter, setFilter] = useState('all');
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
@@ -394,16 +700,79 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     const [roundCompleteBanner, setRoundCompleteBanner] = useState(false);
     const completedRef = useRef(false);
 
+    // Endless Live Deck state
+    const rngRef = useRef(createMulberry32(Math.floor(Date.now() % 1000000) || 424242));
+    const [duelSeed, setDuelSeed] = useState(() => Math.floor(100000 + Math.random() * 899999));
+    const [endlessHandNum, setEndlessHandNum] = useState(1);
+    const [liveHand, setLiveHand] = useState(() => dealLiveShowdownHand(rngRef.current, 1));
+    const [endlessChoice, setEndlessChoice] = useState(null);
+    const [endlessScore, setEndlessScore] = useState(0);
+    const [endlessAnswered, setEndlessAnswered] = useState(0);
+    const [endlessStreak, setEndlessStreak] = useState(0);
+    const [endlessBestStreak, setEndlessBestStreak] = useState(0);
+    const [personalBestStreak, setPersonalBestStreak] = useState(0);
+    const [duelCopied, setDuelCopied] = useState(false);
+    const lastPersistedEndlessRef = useRef(0);
+
     useEffect(() => {
         setLocalSound(soundEnabled);
     }, [soundEnabled]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const savedBest = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            if (Number.isFinite(savedBest) && savedBest > 0) {
+                setPersonalBestStreak(savedBest);
+            }
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('challenge') === 'showdown' && params.get('seed')) {
+                const parsedSeed = Number(params.get('seed')) || 424242;
+                setDuelSeed(parsedSeed);
+                rngRef.current = createMulberry32(parsedSeed);
+                setLabMode('endless');
+                setEndlessHandNum(1);
+                setLiveHand(dealLiveShowdownHand(rngRef.current, 1));
+                setEndlessChoice(null);
+            }
+        } catch (_) {
+            // Ignore storage/URL errors
+        }
+    }, []);
+
+    const persistEndlessRun = useCallback((correctCount, totalCount, runBestStreak) => {
+        if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
+        if (!getAccessToken()) return;
+        lastPersistedEndlessRef.current = totalCount;
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                labId: 'showdown-judge',
+                mode: 'endless_live_deck',
+                correctCount,
+                totalCount,
+                accuracyPct,
+                bestStreak: runBestStreak,
+                metadata: { duelSeed },
+            }),
+        }).catch(() => {});
+    }, [duelSeed]);
 
     const filteredPuzzles = useMemo(() => {
         if (filter === 'all') return PUZZLES;
         return PUZZLES.filter((p) => p.category === filter);
     }, [filter]);
 
-    const puzzle = filteredPuzzles[index % filteredPuzzles.length];
+    const curatedPuzzle = filteredPuzzles[index % filteredPuzzles.length];
+    const isEndless = labMode === 'endless';
+    const puzzle = isEndless ? liveHand : curatedPuzzle;
+    const activeChoice = isEndless ? endlessChoice : choice;
+    const activeScore = isEndless ? endlessScore : score;
+    const activeAnswered = isEndless ? endlessAnswered : answered;
+    const activeStreak = isEndless ? endlessStreak : streak;
+    const activeBestStreak = isEndless ? endlessBestStreak : bestStreak;
 
     const playSfx = useCallback(
         (name) => {
@@ -428,8 +797,48 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     };
 
     const handleSelectWinner = (selected) => {
-        if (choice !== null) return;
+        if (activeChoice !== null) return;
         const isCorrect = selected === puzzle.winner;
+
+        if (isEndless) {
+            setEndlessChoice(selected);
+            const nextAnswered = endlessAnswered + 1;
+            const nextScore = isCorrect ? endlessScore + 1 : endlessScore;
+            setEndlessAnswered(nextAnswered);
+            setEndlessScore(nextScore);
+
+            let nextBest = endlessBestStreak;
+            if (isCorrect) {
+                const nextStreak = endlessStreak + 1;
+                setEndlessStreak(nextStreak);
+                nextBest = Math.max(endlessBestStreak, nextStreak);
+                setEndlessBestStreak(nextBest);
+                if (nextBest > personalBestStreak) {
+                    setPersonalBestStreak(nextBest);
+                    try {
+                        localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                    } catch (_) {}
+                }
+                haptic('success');
+                playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+            } else {
+                setEndlessStreak(0);
+                haptic('medium');
+                playSfx('incorrect');
+            }
+
+            if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
+                persistEndlessRun(nextScore, nextAnswered, nextBest);
+            }
+            if (nextAnswered >= ROUND_TARGET && !completedRef.current) {
+                completedRef.current = true;
+                setRoundCompleteBanner(true);
+                playSfx('mastery');
+                onComplete?.({ score: nextScore, total: nextAnswered });
+            }
+            return;
+        }
+
         setChoice(selected);
         const nextAnswered = answered + 1;
         const nextScore = isCorrect ? score + 1 : score;
@@ -472,6 +881,13 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     const handleNext = () => {
         haptic('light');
         playSfx('deal');
+        if (isEndless) {
+            const nextNum = endlessHandNum + 1;
+            setEndlessHandNum(nextNum);
+            setEndlessChoice(null);
+            setLiveHand(dealLiveShowdownHand(rngRef.current, nextNum));
+            return;
+        }
         setChoice(null);
         setOddChipChoice(null);
         setIndex((prev) => (prev + 1) % filteredPuzzles.length);
@@ -479,6 +895,24 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
     const handleReset = () => {
         haptic('light');
+        if (isEndless) {
+            if (endlessAnswered >= 5) {
+                persistEndlessRun(endlessScore, endlessAnswered, endlessBestStreak);
+            }
+            const freshSeed = Math.floor(100000 + Math.random() * 899999);
+            setDuelSeed(freshSeed);
+            rngRef.current = createMulberry32(freshSeed);
+            lastPersistedEndlessRef.current = 0;
+            setEndlessHandNum(1);
+            setLiveHand(dealLiveShowdownHand(rngRef.current, 1));
+            setEndlessChoice(null);
+            setEndlessScore(0);
+            setEndlessAnswered(0);
+            setEndlessStreak(0);
+            setEndlessBestStreak(0);
+            setRoundCompleteBanner(false);
+            return;
+        }
         setIndex(0);
         setChoice(null);
         setOddChipChoice(null);
@@ -488,15 +922,30 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         setRoundCompleteBanner(false);
     };
 
-    const isRevealed = choice !== null;
-    const isCorrectAnswer = choice === puzzle.winner;
-    const needsOddChipFollowUp = isRevealed && puzzle.winner === 'SPLIT' && Boolean(puzzle.oddChipWinner);
+    const handleCopyDuelLink = () => {
+        haptic('light');
+        const nextSeed = duelSeed || Math.floor(100000 + Math.random() * 899999);
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
+        const url = `${origin}/hub/training/academy?challenge=showdown&seed=${nextSeed}`;
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).catch(() => {});
+        }
+        setDuelCopied(true);
+        setTimeout(() => setDuelCopied(false), 3000);
+    };
+
+    const isRevealed = activeChoice !== null;
+    const isCorrectAnswer = activeChoice === puzzle.winner;
+    const needsOddChipFollowUp =
+        !isEndless && isRevealed && puzzle.winner === 'SPLIT' && Boolean(puzzle.oddChipWinner);
     const winningSet = useMemo(() => new Set(puzzle.winningCards), [puzzle]);
-    const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+    const accuracy = activeAnswered > 0 ? Math.round((activeScore / activeAnswered) * 100) : 0;
+
+    const isSplitWinner = puzzle.winner === 'SPLIT' || puzzle.winner === 'split';
 
     const isCardHighlighted = (code, owner) => {
         if (!isRevealed) return false;
-        if (puzzle.winner === 'SPLIT') {
+        if (isSplitWinner) {
             return winningSet.has(code);
         }
         if (owner === 'board') return winningSet.has(code);
@@ -505,7 +954,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
     const isCardDimmed = (code, owner) => {
         if (!isRevealed) return false;
-        if (puzzle.winner === 'SPLIT') {
+        if (isSplitWinner) {
             return !winningSet.has(code);
         }
         if (owner !== 'board' && owner !== puzzle.winner) return true;
@@ -911,6 +1360,56 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 .sj-next-btn:hover {
                     filter: brightness(1.08);
                 }
+                .sj-mode-toggle {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                    margin-bottom: 12px;
+                    padding: 4px;
+                    border-radius: 8px;
+                    background: #06101F;
+                    border: 1px solid #283654;
+                }
+                .sj-mode-btn {
+                    min-height: 44px;
+                    padding: 8px 12px;
+                    border-radius: 6px;
+                    border: 1px solid transparent;
+                    background: transparent;
+                    color: #94A3B8;
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 7px;
+                    transition: all 0.15s ease;
+                }
+                .sj-mode-btn[aria-pressed="true"] {
+                    background: rgba(0, 212, 255, 0.15);
+                    border-color: #00D4FF;
+                    color: #00D4FF;
+                }
+                .sj-duel-btn {
+                    min-height: 44px;
+                    padding: 8px 12px;
+                    border-radius: 6px;
+                    border: 1px solid rgba(56, 189, 248, 0.45);
+                    background: rgba(56, 189, 248, 0.12);
+                    color: #BAE6FD;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .sj-duel-btn.copied {
+                    border-color: #4ADE80;
+                    background: rgba(74, 222, 128, 0.16);
+                    color: #86EFAC;
+                }
             ` }} />
 
             <div className="sj-header">
@@ -929,12 +1428,26 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 <div className="sj-stats-bar">
                     <span className="sj-stat-pill">
                         <Trophy size={14} color="#38BDF8" />
-                        {score}/{answered} ({accuracy}%)
+                        {activeScore}/{activeAnswered} ({accuracy}%)
                     </span>
                     <span className="sj-stat-pill">
                         <Flame size={14} color="#60A5FA" />
-                        Streak {streak}
+                        Streak {activeStreak}
                     </span>
+                    {isEndless && personalBestStreak > 0 && (
+                        <span className="sj-stat-pill">
+                            <Award size={14} color="#4ADE80" />
+                            Best {personalBestStreak}
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        className={`sj-duel-btn ${duelCopied ? 'copied' : ''}`}
+                        onClick={handleCopyDuelLink}
+                    >
+                        {duelCopied ? <Check size={14} /> : <Share2 size={14} />}
+                        <span>{duelCopied ? 'Duel Link Copied!' : 'Challenge A Friend (5-Hand Duel)'}</span>
+                    </button>
                     <button
                         type="button"
                         className="sj-icon-btn"
@@ -956,34 +1469,75 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 </div>
             </div>
 
-            <div className="sj-filters" role="group" aria-label="Puzzle category filter">
-                {FILTER_OPTIONS.map((opt) => (
-                    <button
-                        key={opt.id}
-                        type="button"
-                        className="sj-filter-btn"
-                        aria-pressed={filter === opt.id}
-                        onClick={() => handleFilterChange(opt.id)}
-                    >
-                        {opt.label}
-                    </button>
-                ))}
+            <div className="sj-mode-toggle" role="group" aria-label="Showdown Judge Lab Mode">
+                <button
+                    type="button"
+                    className="sj-mode-btn"
+                    aria-pressed={!isEndless}
+                    onClick={() => {
+                        haptic('light');
+                        setLabMode('curated');
+                    }}
+                >
+                    <Layers size={15} />
+                    <span>Curated Drills</span>
+                </button>
+                <button
+                    type="button"
+                    className="sj-mode-btn"
+                    aria-pressed={isEndless}
+                    onClick={() => {
+                        haptic('light');
+                        setLabMode('endless');
+                    }}
+                >
+                    <InfinityIcon size={15} />
+                    <span>Endless Live Deck</span>
+                </button>
             </div>
+
+            {!isEndless && (
+                <div className="sj-filters" role="group" aria-label="Puzzle category filter">
+                    {FILTER_OPTIONS.map((opt) => (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            className="sj-filter-btn"
+                            aria-pressed={filter === opt.id}
+                            onClick={() => handleFilterChange(opt.id)}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             <div className="sj-progress-wrap">
                 <div className="sj-progress-meta">
                     <span>
-                        Hand {(index % filteredPuzzles.length) + 1} Of {filteredPuzzles.length}
+                        {isEndless
+                            ? `Live Deal #${endlessHandNum} · 52-Card Deck Evaluator`
+                            : `Hand ${(index % filteredPuzzles.length) + 1} Of ${filteredPuzzles.length}`}
                     </span>
                     <span>
-                        Round Goal: {Math.min(answered, ROUND_TARGET)}/{countLabel(ROUND_TARGET, 'Hand')}
-                        {bestStreak > 1 ? ` · Best streak: ${bestStreak}` : ''}
+                        {isEndless
+                            ? `Milestone: ${countLabel(endlessAnswered, 'Hand')} · Best Streak: ${Math.max(activeBestStreak, personalBestStreak)}`
+                            : `Round Goal: ${Math.min(answered, ROUND_TARGET)}/${countLabel(ROUND_TARGET, 'Hand')}${
+                                  bestStreak > 1 ? ` · Best Streak: ${bestStreak}` : ''
+                              }`}
                     </span>
                 </div>
                 <div className="sj-progress-track">
                     <div
                         className="sj-progress-fill"
-                        style={{ width: `${Math.min(100, (answered / ROUND_TARGET) * 100)}%` }}
+                        style={{
+                            width: `${Math.min(
+                                100,
+                                ((isEndless ? endlessAnswered % 5 || (endlessAnswered >= 5 ? 5 : 0) : answered) /
+                                    ROUND_TARGET) *
+                                    100
+                            )}%`,
+                        }}
                     />
                 </div>
             </div>
@@ -992,7 +1546,9 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 <div className="sj-complete-banner" role="status">
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                         <Award size={18} />
-                        5-Hand Showdown Round Complete! Keep Judging All {countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.
+                        {isEndless
+                            ? `5-Hand Live Deck Milestone Complete! Every 5 Hands Auto-Saves Your Endless Run.`
+                            : `5-Hand Showdown Round Complete! Keep Judging All ${countLabel(PUZZLES.length, 'Hand')} To Sharpen Your Eye.`}
                     </span>
                 </div>
             )}
@@ -1001,7 +1557,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 <div className="sj-felt-top">
                     <span className="sj-tag">
                         <Layers size={13} />
-                        {isRevealed ? puzzle.tag : 'Evaluate Best 5-Card Hand'}
+                        {isRevealed ? puzzle.tag : isEndless ? `Live 52-Card Deal #${endlessHandNum}` : 'Evaluate Best 5-Card Hand'}
                     </span>
                     <span className="sj-pot-badge">Pot: ${puzzle.pot}</span>
                 </div>
@@ -1013,7 +1569,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                             const { rank, suit } = parseCardCode(code);
                             return (
                                 <Card
-                                    key={code}
+                                    key={`${puzzle.id}-b-${code}`}
                                     rank={rank}
                                     suit={suit}
                                     size="small"
@@ -1027,11 +1583,11 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 </div>
 
                 <div className="sj-players-grid">
-                    {(['A', 'B']).map((key) => {
-                        const player = key === 'A' ? puzzle.playerA : puzzle.playerB;
+                    {(isEndless ? ['hero', 'villain'] : ['A', 'B']).map((key, slotIdx) => {
+                        const player = slotIdx === 0 ? puzzle.playerA : puzzle.playerB;
                         const isBtn = puzzle.buttonPlayer === key;
                         const isWin = isRevealed && puzzle.winner === key;
-                        const isSplit = isRevealed && puzzle.winner === 'SPLIT';
+                        const isSplit = isRevealed && isSplitWinner;
 
                         return (
                             <div
@@ -1059,7 +1615,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                         const { rank, suit } = parseCardCode(code);
                                         return (
                                             <Card
-                                                key={code}
+                                                key={`${puzzle.id}-${key}-${code}`}
                                                 rank={rank}
                                                 suit={suit}
                                                 size="medium"
@@ -1072,7 +1628,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                 </div>
 
                                 <div className="sj-hand-name">
-                                    {isRevealed ? player.handName : 'Compare with the 5 board cards'}
+                                    {isRevealed ? player.handName : 'Compare With The 5 Board Cards'}
                                 </div>
                             </div>
                         );
@@ -1081,15 +1637,22 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             </div>
 
             <div className="sj-actions" role="group" aria-label="Choose showdown winner">
-                {[
-                    { id: 'A', label: 'Player A Wins' },
-                    { id: 'SPLIT', label: 'Split Pot' },
-                    { id: 'B', label: 'Player B Wins' },
-                ].map((opt) => {
+                {(isEndless
+                    ? [
+                          { id: 'hero', label: 'Hero Wins' },
+                          { id: 'split', label: 'Split Pot' },
+                          { id: 'villain', label: 'Villain Wins' },
+                      ]
+                    : [
+                          { id: 'A', label: 'Player A Wins' },
+                          { id: 'SPLIT', label: 'Split Pot' },
+                          { id: 'B', label: 'Player B Wins' },
+                      ]
+                ).map((opt) => {
                     let statusClass = '';
                     if (isRevealed) {
                         if (opt.id === puzzle.winner) statusClass = 'correct';
-                        else if (opt.id === choice) statusClass = 'wrong';
+                        else if (opt.id === activeChoice) statusClass = 'wrong';
                     }
                     return (
                         <button
@@ -1100,7 +1663,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                             onClick={() => handleSelectWinner(opt.id)}
                         >
                             {isRevealed && opt.id === puzzle.winner && <CheckCircle2 size={17} />}
-                            {isRevealed && opt.id === choice && opt.id !== puzzle.winner && (
+                            {isRevealed && opt.id === activeChoice && opt.id !== puzzle.winner && (
                                 <XCircle size={17} />
                             )}
                             {opt.label}
@@ -1120,8 +1683,12 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                             {isCorrectAnswer
                                 ? 'Correct Ruling!'
                                 : `Official Ruling: ${
-                                      puzzle.winner === 'SPLIT'
+                                      isSplitWinner
                                           ? 'Split Pot (Chop)'
+                                          : isEndless
+                                          ? puzzle.winner === 'hero'
+                                              ? 'Hero Wins'
+                                              : 'Villain Wins'
                                           : `Player ${puzzle.winner} Wins`
                                   }`}
                         </span>
@@ -1177,7 +1744,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
                     <div className="sj-footer-row">
                         <button type="button" className="sj-next-btn" onClick={handleNext}>
-                            Next Showdown
+                            {isEndless ? 'Deal Next Live Hand' : 'Next Showdown'}
                             <ChevronRight size={18} />
                         </button>
                     </div>

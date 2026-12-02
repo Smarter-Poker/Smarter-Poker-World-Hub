@@ -33,6 +33,8 @@ import {
 import {
   passThresholdFor,
   sanitizeQuestionForClient,
+  selectCourseTestoutQuestions,
+  shuffleAssessmentForAttempt,
 } from '../../../../src/lib/academy/academyEngine.server';
 
 let _supabase = null;
@@ -46,7 +48,14 @@ function getSupabase() {
   return _supabase;
 }
 
-const ALLOWED_TYPES = new Set(['placement', 'course_quiz', 'phase_exam', 'capstone', 'warmup']);
+const ALLOWED_TYPES = new Set([
+  'placement',
+  'course_quiz',
+  'course_testout',
+  'phase_exam',
+  'capstone',
+  'warmup',
+]);
 
 export default async function handler(req, res) {
   try {
@@ -115,7 +124,7 @@ export default async function handler(req, res) {
     let title = 'Academy Assessment';
     if (type === 'placement') {
       title = '60-Second Diagnostic Placement Check';
-    } else if (type === 'course_quiz') {
+    } else if (type === 'course_quiz' || type === 'course_testout') {
       const course = getCourseById(targetId);
       if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
       const phase = getPhaseById(course.phaseId);
@@ -126,7 +135,10 @@ export default async function handler(req, res) {
           error: `Unlock Phase ${phase.number} first to take this quiz.`,
         });
       }
-      title = `Course ${course.number} Quiz: ${course.title}`;
+      title =
+        type === 'course_testout'
+          ? `Course ${course.number} Rapid Test-Out: ${course.title}`
+          : `Course ${course.number} Quiz: ${course.title}`;
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
@@ -154,6 +166,13 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Assessment questions not found' });
     }
 
+    const deliveredQuestions =
+      type === 'course_testout'
+        ? selectCourseTestoutQuestions(rawQuestions)
+        : type === 'placement'
+          ? rawQuestions
+          : shuffleAssessmentForAttempt(rawQuestions);
+
     return res.status(200).json({
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
@@ -161,8 +180,9 @@ export default async function handler(req, res) {
       targetId: targetId || type,
       title,
       passThreshold: passThresholdFor(type),
-      totalQuestions: rawQuestions.length,
-      questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+      totalQuestions: deliveredQuestions.length,
+      shuffled: type !== 'placement',
+      questions: deliveredQuestions.map(sanitizeQuestionForClient).filter(Boolean),
     });
   } catch (error) {
     try {
