@@ -883,6 +883,18 @@
       "sha256": "9f6e54cbaf4e47c1fa007f6b2ffa4c39c8dbd0c2266c8e694c1814bc535d9f39",
       "installedVersion": "20261201210610",
       "installedName": "training_nash_charts_resteal_wars"
+    },
+    {
+      "installedName": "pnm_venue_slug_trigger",
+      "installedVersion": "20261202015500",
+      "path": "supabase/migrations/20261202015500_pnm_venue_slug_trigger.sql",
+      "sha256": "28dc1669ad52cf97b43aebc9c0c5cd0a1bd8330d80bdd246343848469c489ae0"
+    },
+    {
+      "installedName": "pnm_directory_truth_borgata_and_closed_rooms",
+      "installedVersion": "20261202015600",
+      "path": "supabase/migrations/20261202015600_pnm_directory_truth_borgata_and_closed_rooms.sql",
+      "sha256": "8fc8a7b667a730c410c787c2df4e3a7c1d2fae440cf159a86e91381be95419b3"
     }
   ]
 }
