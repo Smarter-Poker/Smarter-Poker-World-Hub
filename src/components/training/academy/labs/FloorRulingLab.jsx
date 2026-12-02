@@ -633,6 +633,33 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
         setTimeout(() => setChallengeCopied(false), 3000);
     };
 
+    const keyHandlerRef = useRef(null);
+    keyHandlerRef.current = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (
+            e.target &&
+            (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+        ) {
+            return;
+        }
+        if (!isRevealed) {
+            const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+            if (e.key in idxMap && idxMap[e.key] < ruling.options.length) {
+                e.preventDefault();
+                handleSelect(idxMap[e.key]);
+            }
+        } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            handleNext();
+        }
+    };
+
+    useEffect(() => {
+        const onKeyDown = (e) => keyHandlerRef.current?.(e);
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     return (
         <section className="fr-lab" aria-label="TDA Casino Floor Director Ruling Simulator">
             <style dangerouslySetInnerHTML={{ __html: `
@@ -1158,10 +1185,33 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             {isRevealed && idx === activeChoice && idx !== ruling.answerIndex && (
                                 <XCircle size={18} style={{ flexShrink: 0 }} />
                             )}
+                            <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                                [{idx + 1}]
+                            </span>
                             <span>{opt}</span>
                         </button>
                     );
                 })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <span
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: '#06101F',
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        color: '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                    }}
+                >
+                    {isVerbal
+                        ? 'Keys: 1-4 Pick Phrase · Enter / Right Arrow Next'
+                        : 'Keys: 1-4 Pick Ruling · Enter / Right Arrow Next'}
+                </span>
             </div>
 
             {isRevealed && (

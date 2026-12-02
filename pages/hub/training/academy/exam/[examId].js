@@ -16,14 +16,17 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BarChart3,
   CheckCircle2,
+  Clock,
+  Flag,
   Gem,
   Loader2,
   RotateCcw,
@@ -36,7 +39,7 @@ import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import Card from '../../../../../src/components/training/Card';
-import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
@@ -46,6 +49,60 @@ import {
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+function formatElapsedClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatConceptLabel(tag) {
+  return String(tag || 'fundamentals')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (/^(tda|bb|sb|utg|btn|co|hj|ev|spr|icm|plo|mtt|cbet|3bet|gto)$/i.test(word)) {
+        return word.toUpperCase();
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
+function resolveConceptBreakdown(graded) {
+  if (Array.isArray(graded?.conceptBreakdown) && graded.conceptBreakdown.length > 0) {
+    return graded.conceptBreakdown;
+  }
+  const byTag = new Map();
+  for (const r of graded?.results || []) {
+    const tag = String(r.conceptTag || 'fundamentals').trim() || 'fundamentals';
+    const prev = byTag.get(tag) || {
+      conceptTag: tag,
+      label: formatConceptLabel(tag),
+      correctCount: 0,
+      totalCount: 0,
+      reviewLessonId: r.reviewLessonId || null,
+    };
+    prev.totalCount += 1;
+    if (r.isCorrect) prev.correctCount += 1;
+    if (!prev.reviewLessonId && r.reviewLessonId) prev.reviewLessonId = r.reviewLessonId;
+    byTag.set(tag, prev);
+  }
+  return Array.from(byTag.values())
+    .map((item) => {
+      const lessonMeta = item.reviewLessonId ? getLessonMetaById(item.reviewLessonId) : null;
+      return {
+        ...item,
+        accuracyPct: item.totalCount > 0 ? Math.round((item.correctCount / item.totalCount) * 100) : 0,
+        courseHref: lessonMeta
+          ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
+          : null,
+      };
+    })
+    .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
+}
 
 function resolveAssessmentKind(examId) {
   if (!examId) return null;
@@ -114,11 +171,14 @@ export default function AcademyExamPage() {
 
   const { tap, success, error: hapticError } = useHaptics();
   const [authUser, setAuthUser] = useState(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [assessment, setAssessment] = useState(null);
   const [answers, setAnswers] = useState({});
+  const [flaggedIds, setFlaggedIds] = useState(() => new Set());
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [gradedPayload, setGradedPayload] = useState(null);
   const [certificate, setCertificate] = useState(null);
   const [focusMode, setFocusMode] = useState(true);
@@ -132,22 +192,32 @@ export default function AcademyExamPage() {
   useEffect(() => {
     if (!router.isReady || !resolved) return;
     const user = getAuthUser();
-    if (!user?.id) {
+    if (!user?.id || !getAccessToken()) {
+      setNeedsSignIn(true);
       setLoading(false);
       return;
     }
     let active = true;
+    setNeedsSignIn(false);
     setLoading(true);
     setError(null);
     setGradedPayload(null);
     setAnswers({});
+    setFlaggedIds(new Set());
+    setElapsedSec(0);
     setFocusIdx(0);
     setReviewFilter('all');
 
     authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (res.status === 401) {
+          if (active) setNeedsSignIn(true);
+          return null;
+        }
+        return res.json();
+      })
       .then((data) => {
-        if (!active) return;
+        if (!active || !data) return;
         if (data?.success) {
           setAssessment(data);
         } else {
@@ -170,6 +240,40 @@ export default function AcademyExamPage() {
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
   const activeQuestion = questions[focusIdx] || questions[0] || null;
+  const conceptBreakdown = useMemo(
+    () => (gradedPayload?.graded ? resolveConceptBreakdown(gradedPayload.graded) : []),
+    [gradedPayload]
+  );
+
+  // Informational Elapsed Pace Clock (counts up while answering, freezes on submit)
+  useEffect(() => {
+    if (loading || error || gradedPayload || questions.length === 0) return undefined;
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [loading, error, gradedPayload, questions.length]);
+
+  function toggleFlag(questionId) {
+    tap();
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+  }
+
+  function handleNavigatorJump(idx, questionId) {
+    tap();
+    setFocusIdx(idx);
+    if (!focusMode && typeof document !== 'undefined') {
+      const targetEl = document.getElementById(`exam-q-${questionId}`);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
 
   // Smart Post-Pass Next Step Resolver
   const nextStepLink = (() => {
@@ -287,7 +391,7 @@ export default function AcademyExamPage() {
             </span>
           </div>
 
-          {!authUser?.id && !loading && (
+          {(!authUser?.id || needsSignIn) && !loading && (
             <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
               <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
               <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
@@ -319,8 +423,8 @@ export default function AcademyExamPage() {
             </div>
           )}
 
-          {error && (
-            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FECACA' }}>
+          {error && !needsSignIn && (
+            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FCA5A5' }}>
               {error}
             </div>
           )}
@@ -350,9 +454,15 @@ export default function AcademyExamPage() {
                     {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
                   </h1>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0' }}>
-                  Score: <strong>{gradedPayload.graded.correctCount}/{gradedPayload.graded.totalCount} ({gradedPayload.graded.scorePct}%)</strong>{' '}
-                  · Passing Bar: {gradedPayload.graded.passThreshold}%
+                <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                  <span>
+                    Score: <strong>{gradedPayload.graded.correctCount}/{gradedPayload.graded.totalCount} ({gradedPayload.graded.scorePct}%)</strong>{' '}
+                    · Passing Bar: {gradedPayload.graded.passThreshold}%
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, color: '#BAE6FD', fontWeight: 700 }}>
+                    <Clock size={14} color="#38BDF8" aria-hidden="true" />
+                    <span>Study Pace: {formatElapsedClock(elapsedSec)}</span>
+                  </span>
                 </p>
 
                 {gradedPayload?.testedOutLessonIds?.length > 0 && (
@@ -382,7 +492,7 @@ export default function AcademyExamPage() {
                   <div
                     style={{
                       padding: 12,
-                      borderRadius: 10,
+                      borderRadius: 8,
                       background: 'rgba(56, 189, 248, 0.14)',
                       border: '1px solid rgba(56, 189, 248, 0.38)',
                       color: '#BAE6FD',
@@ -435,7 +545,7 @@ export default function AcademyExamPage() {
                       borderRadius: 8,
                       background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
                       border: gradedPayload.graded.passed && nextStepLink ? '1px solid rgba(148,163,184,0.35)' : 'none',
-                      color: gradedPayload.graded.passed && nextStepLink ? '#F1F5F9' : '#06101F',
+                      color: gradedPayload.graded.passed && nextStepLink ? '#F8FAFC' : '#06101F',
                       fontWeight: 800,
                       fontSize: 13.5,
                       textDecoration: 'none',
@@ -454,15 +564,18 @@ export default function AcademyExamPage() {
                       onClick={() => {
                         setGradedPayload(null);
                         setAnswers({});
+                        setFlaggedIds(new Set());
+                        setElapsedSec(0);
+                        setFocusIdx(0);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       style={{
                         minHeight: 44,
                         padding: '0 16px',
-                        borderRadius: 10,
+                        borderRadius: 8,
                         border: '1px solid rgba(148,163,184,0.35)',
                         background: 'rgba(255,255,255,0.06)',
-                        color: '#F1F5F9',
+                        color: '#F8FAFC',
                         fontWeight: 700,
                         fontSize: 13.5,
                         cursor: 'pointer',
@@ -475,6 +588,90 @@ export default function AcademyExamPage() {
               </div>
 
               {certificate && <GraduationCertificateCard certificate={certificate} />}
+
+              {/* Concept-Mastery Breakdown Card */}
+              {conceptBreakdown.length > 0 && (
+                <div
+                  aria-label="Concept-Mastery Breakdown"
+                  style={{
+                    padding: 18,
+                    borderRadius: 8,
+                    background: 'rgba(11, 18, 32, 0.88)',
+                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    display: 'grid',
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <BarChart3 size={18} color="#38BDF8" aria-hidden="true" />
+                      <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
+                        Concept-Mastery Breakdown
+                      </h2>
+                    </div>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      Target 80%+ Per Concept - Tap Any Gap To Review Its Lesson
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+                    {conceptBreakdown.map((item) => {
+                      const strong = item.accuracyPct >= 80;
+                      const barColor = strong ? '#4ADE80' : '#F87171';
+                      return (
+                        <div
+                          key={item.conceptTag}
+                          style={{
+                            padding: 12,
+                            borderRadius: 6,
+                            background: '#06101F',
+                            border: strong
+                              ? '1px solid rgba(74, 222, 128, 0.28)'
+                              : '1px solid rgba(248, 113, 113, 0.34)',
+                            display: 'grid',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 13, color: '#F8FAFC' }}>{item.label}</strong>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: strong ? '#86EFAC' : '#FCA5A5', whiteSpace: 'nowrap' }}>
+                              {item.correctCount}/{item.totalCount} ({item.accuracyPct}%)
+                            </span>
+                          </div>
+                          <div style={{ height: 6, borderRadius: 4, background: 'rgba(148, 163, 184, 0.2)', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                height: '100%',
+                                width: `${Math.min(100, Math.max(0, item.accuracyPct))}%`,
+                                background: barColor,
+                              }}
+                            />
+                          </div>
+                          {item.accuracyPct < 100 && item.courseHref && (
+                            <div>
+                              <Link
+                                href={item.courseHref}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: '#00D4FF',
+                                  textDecoration: 'none',
+                                }}
+                              >
+                                <span>Review Lesson</span>
+                                <ArrowRight size={13} aria-hidden="true" />
+                              </Link>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
@@ -627,11 +824,31 @@ export default function AcademyExamPage() {
                     </button>
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#94A3B8' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, fontSize: 13, color: '#94A3B8' }}>
                   <span>{countLabel(questions.length, 'Question')}</span>
                   <span>Pass Threshold: {assessment.passThreshold}%</span>
                   <span style={{ color: '#00D4FF', fontWeight: 700 }}>
                     Answered: {answeredCount}/{questions.length}
+                  </span>
+                  {flaggedIds.size > 0 && (
+                    <span style={{ color: '#60A5FA', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Flag size={13} aria-hidden="true" />
+                      <span>Flagged: {flaggedIds.size}</span>
+                    </span>
+                  )}
+                  <span
+                    aria-label="Elapsed study pace clock"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      color: '#BAE6FD',
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <Clock size={13} color="#38BDF8" aria-hidden="true" />
+                    <span>Pace: {formatElapsedClock(elapsedSec)}</span>
                   </span>
                   {focusMode && <span>Keys: 1-4 Answer · Left/Right Navigate</span>}
                 </div>
@@ -645,50 +862,124 @@ export default function AcademyExamPage() {
                     }}
                   />
                 </div>
+
+                {/* Interactive Question Navigator Strip (1 .. N) */}
+                <div
+                  role="navigation"
+                  aria-label="Question Navigator"
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 4 }}
+                >
+                  {questions.map((q, idx) => {
+                    const isDone = Boolean(answers[q.id]);
+                    const isFlagged = flaggedIds.has(q.id);
+                    const isCur = idx === focusIdx;
+                    const borderStyle = isCur
+                      ? '2px solid #00D4FF'
+                      : isFlagged
+                        ? '1px dashed #60A5FA'
+                        : isDone
+                          ? '1px solid rgba(56, 189, 248, 0.55)'
+                          : '1px solid rgba(148, 163, 184, 0.22)';
+                    const bgStyle = isCur
+                      ? 'rgba(0, 212, 255, 0.2)'
+                      : isFlagged
+                        ? 'rgba(96, 165, 250, 0.16)'
+                        : isDone
+                          ? 'rgba(56, 189, 248, 0.14)'
+                          : 'rgba(255, 255, 255, 0.03)';
+                    const textColor = isCur
+                      ? '#F8FAFC'
+                      : isFlagged || isDone
+                        ? '#BAE6FD'
+                        : '#94A3B8';
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => handleNavigatorJump(idx, q.id)}
+                        aria-label={`Jump To Question ${idx + 1}${isFlagged ? ' (Flagged)' : ''}${isDone ? ' (Answered)' : ''}`}
+                        aria-current={isCur ? 'step' : undefined}
+                        style={{
+                          position: 'relative',
+                          minWidth: 38,
+                          minHeight: 38,
+                          borderRadius: 6,
+                          border: borderStyle,
+                          background: bgStyle,
+                          color: textColor,
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <span>{idx + 1}</span>
+                        {isFlagged && (
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: 'absolute',
+                              top: 3,
+                              right: 3,
+                              width: 6,
+                              height: 6,
+                              borderRadius: 4,
+                              background: '#60A5FA',
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </header>
 
               {focusMode && activeQuestion ? (
                 <div style={{ display: 'grid', gap: 14 }}>
-                  {/* Quick Question Navigator */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {questions.map((q, idx) => {
-                      const isDone = Boolean(answers[q.id]);
-                      const isCur = idx === focusIdx;
-                      return (
-                        <button
-                          key={q.id}
-                          type="button"
-                          onClick={() => setFocusIdx(idx)}
-                          aria-label={`Jump to question ${idx + 1}`}
-                          style={{
-                            minWidth: 38,
-                            minHeight: 38,
-                            borderRadius: 6,
-                            border: isCur ? '2px solid #00D4FF' : isDone ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
-                            background: isCur ? 'rgba(0, 212, 255, 0.2)' : isDone ? 'rgba(74, 222, 128, 0.14)' : 'rgba(255,255,255,0.03)',
-                            color: isCur ? '#E0F2FE' : isDone ? '#86EFAC' : '#94A3B8',
-                            fontSize: 12,
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {idx + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-
                   {/* Single Focused Question Card */}
                   <div
+                    id={`exam-q-${activeQuestion.id}`}
                     style={{
                       padding: 20,
                       borderRadius: 8,
                       background: 'rgba(15, 23, 42, 0.78)',
-                      border: '1px solid rgba(0, 212, 255, 0.26)',
+                      border: flaggedIds.has(activeQuestion.id)
+                        ? '1px dashed #60A5FA'
+                        : '1px solid rgba(0, 212, 255, 0.26)',
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 6, textTransform: 'uppercase' }}>
-                      Question {focusIdx + 1} Of {questions.length}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                        Question {focusIdx + 1} Of {questions.length}
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={flaggedIds.has(activeQuestion.id)}
+                        onClick={() => toggleFlag(activeQuestion.id)}
+                        style={{
+                          minHeight: 36,
+                          padding: '0 10px',
+                          borderRadius: 6,
+                          border: flaggedIds.has(activeQuestion.id)
+                            ? '1px dashed #60A5FA'
+                            : '1px solid rgba(148, 163, 184, 0.25)',
+                          background: flaggedIds.has(activeQuestion.id)
+                            ? 'rgba(96, 165, 250, 0.16)'
+                            : 'rgba(255, 255, 255, 0.03)',
+                          color: flaggedIds.has(activeQuestion.id) ? '#BAE6FD' : '#94A3B8',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        <Flag size={13} color={flaggedIds.has(activeQuestion.id) ? '#60A5FA' : '#94A3B8'} aria-hidden="true" />
+                        <span>{flaggedIds.has(activeQuestion.id) ? 'Flagged' : 'Flag For Review'}</span>
+                      </button>
                     </div>
                     <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
                       {activeQuestion.prompt}
@@ -775,50 +1066,85 @@ export default function AcademyExamPage() {
                   </div>
                 </div>
               ) : (
-                questions.map((q, idx) => (
-                  <div
-                    key={q.id}
-                    style={{
-                      padding: 18,
-                      borderRadius: 8,
-                      background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(148, 163, 184, 0.16)',
-                    }}
-                  >
-                    <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', marginBottom: 12 }}>
-                      {idx + 1}. {q.prompt}
+                questions.map((q, idx) => {
+                  const isFlagged = flaggedIds.has(q.id);
+                  return (
+                    <div
+                      key={q.id}
+                      id={`exam-q-${q.id}`}
+                      style={{
+                        padding: 18,
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.72)',
+                        border: isFlagged
+                          ? '1px dashed #60A5FA'
+                          : '1px solid rgba(148, 163, 184, 0.16)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', flex: '1 1 260px' }}>
+                          {idx + 1}. {q.prompt}
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={isFlagged}
+                          onClick={() => toggleFlag(q.id)}
+                          style={{
+                            minHeight: 36,
+                            padding: '0 10px',
+                            borderRadius: 6,
+                            border: isFlagged
+                              ? '1px dashed #60A5FA'
+                              : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: isFlagged
+                              ? 'rgba(96, 165, 250, 0.16)'
+                              : 'rgba(255, 255, 255, 0.03)',
+                            color: isFlagged ? '#BAE6FD' : '#94A3B8',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Flag size={13} color={isFlagged ? '#60A5FA' : '#94A3B8'} aria-hidden="true" />
+                          <span>{isFlagged ? 'Flagged' : 'Flag For Review'}</span>
+                        </button>
+                      </div>
+                      <QuestionVisual visual={q.visual} />
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        {q.options.map((opt) => {
+                          const selected = answers[q.id] === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                tap();
+                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
+                              }}
+                              style={{
+                                minHeight: 46,
+                                padding: '10px 14px',
+                                borderRadius: 8,
+                                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                                background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                                color: '#F1F5F9',
+                                textAlign: 'left',
+                                fontSize: 13.5,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <QuestionVisual visual={q.visual} />
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      {q.options.map((opt) => {
-                        const selected = answers[q.id] === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              tap();
-                              setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
-                            }}
-                            style={{
-                              minHeight: 46,
-                              padding: '10px 14px',
-                              borderRadius: 8,
-                              border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                              background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                              color: '#F1F5F9',
-                              textAlign: 'left',
-                              fontSize: 13.5,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
 
               <button

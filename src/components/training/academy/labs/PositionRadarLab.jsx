@@ -666,6 +666,38 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
         runStartRef.current = Date.now();
     };
 
+    const keyHandlerRef = useRef(null);
+    keyHandlerRef.current = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (
+            e.target &&
+            (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+        ) {
+            return;
+        }
+        if (isBlitz) {
+            if (blitzChoice === null) {
+                const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+                if (e.key in idxMap && blitzPrompt.options[idxMap[e.key]] !== undefined) {
+                    e.preventDefault();
+                    handleBlitzSelect(blitzPrompt.options[idxMap[e.key]]);
+                }
+            } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleNext();
+            }
+        } else if (isRevealed && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+            e.preventDefault();
+            handleNext();
+        }
+    };
+
+    useEffect(() => {
+        const onKeyDown = (e) => keyHandlerRef.current?.(e);
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     return (
         <section className="pr-lab" aria-label="Rotating Dealer Button Position Radar">
             <style dangerouslySetInnerHTML={{ __html: `
@@ -1256,7 +1288,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
 
             {isBlitz && (
                 <div className="pr-blitz-options" role="group" aria-label="Endless seat blitz choices">
-                    {blitzPrompt.options.map((opt) => {
+                    {blitzPrompt.options.map((opt, idx) => {
                         let cls = '';
                         if (blitzChoice !== null) {
                             if (opt === blitzPrompt.answer) cls = 'correct';
@@ -1278,12 +1310,35 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                                     opt !== blitzPrompt.answer && (
                                         <XCircle size={17} style={{ flexShrink: 0 }} />
                                     )}
+                                <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                                    [{idx + 1}]
+                                </span>
                                 <span>{opt}</span>
                             </button>
                         );
                     })}
                 </div>
             )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <span
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: '#06101F',
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        color: '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                    }}
+                >
+                    {isBlitz
+                        ? 'Keys: 1-4 Pick Seat · Enter / Right Arrow Next'
+                        : 'Keys: Enter / Right Arrow Next Hand'}
+                </span>
+            </div>
 
             {isRevealed && (
                 <div className={`pr-feedback ${isCorrect ? 'ok' : 'bad'}`} role="status">

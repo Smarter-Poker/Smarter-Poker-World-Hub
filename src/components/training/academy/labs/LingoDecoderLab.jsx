@@ -662,6 +662,60 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
 
     const blitzAccuracy = blitzAnswered > 0 ? Math.round((blitzScore / blitzAnswered) * 100) : 0;
 
+    const keyHandlerRef = useRef(null);
+    keyHandlerRef.current = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (
+            e.target &&
+            (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+        ) {
+            return;
+        }
+        const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+
+        if (mode === 'lingo') {
+            if (lingoChoice === null) {
+                if (e.key in idxMap && currentQ.options[idxMap[e.key]] !== undefined) {
+                    e.preventDefault();
+                    handleLingoPick(currentQ.options[idxMap[e.key]]);
+                }
+            } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleNextLingo();
+            }
+            return;
+        }
+
+        if (mode === 'blitz') {
+            if (blitzChoice === null) {
+                if (e.key in idxMap && blitzQuestion.options[idxMap[e.key]] !== undefined) {
+                    e.preventDefault();
+                    handleBlitzPick(blitzQuestion.options[idxMap[e.key]]);
+                }
+            } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleNextBlitz();
+            }
+            return;
+        }
+
+        if (mode === 'notation') {
+            if (notationSubmitted && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+                e.preventDefault();
+                handleNextHand();
+            } else if (!notationSubmitted && e.key === 'Enter' && firstRank && secondRank && suffix) {
+                e.preventDefault();
+                handleCheckNotation();
+            }
+        }
+    };
+
+    useEffect(() => {
+        const onKeyDown = (e) => keyHandlerRef.current?.(e);
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     const renderHighlightedSentence = () => {
         const token = currentQ.token;
         const idx = scenario.sentence.toLowerCase().indexOf(token.toLowerCase());
@@ -1054,6 +1108,26 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     <Zap size={16} />
                     Endless 120-Term Blitz
                 </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <span
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: '#06101F',
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        color: '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                    }}
+                >
+                    {mode === 'notation'
+                        ? 'Keys: Enter Check / Right Arrow Next Hand'
+                        : 'Keys: 1-4 Pick Option · Enter / Right Arrow Next'}
+                </span>
             </div>
 
             {mode === 'lingo' && (

@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ArrowLeft, BookMarked, BookOpen, CheckCircle2, Gamepad2, Trophy } from 'lucide-react';
@@ -20,8 +21,15 @@ import PageTransition from '../../../../src/components/transitions/PageTransitio
 import { authedFetch, getAccessToken } from '../../../../src/lib/authUtils';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
-import CheatSheetDrawer from '../../../../src/components/training/academy/CheatSheetDrawer';
-import LingoEncyclopediaModal from '../../../../src/components/training/academy/LingoEncyclopediaModal';
+
+const CheatSheetDrawer = dynamic(
+  () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
+  { ssr: false }
+);
+const LingoEncyclopediaModal = dynamic(
+  () => import('../../../../src/components/training/academy/LingoEncyclopediaModal'),
+  { ssr: false }
+);
 
 export default function FeltLabPage() {
   const router = useRouter();
@@ -197,8 +205,12 @@ export default function FeltLabPage() {
         </main>
       </HubPageShell>
 
-      <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
-      <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+      {cheatSheetOpen && (
+        <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      )}
+      {lingoOpen && (
+        <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+      )}
     </PageTransition>
   );
 }

@@ -5,7 +5,7 @@
  *   - Real custom deck visuals via Card.tsx
  *   - Real chip denomination visuals via Chip.tsx
  *   - Responsive 6-Max / 9-Max SVG Oval Poker Table diagrams
- *   - Contextual interactive sandboxes (Matchup, Pot Odds, Variance)
+ *   - Contextual interactive sandboxes across all 5 Phases (Hand Rankings, Bet Sizing, Verbal Actions, Casino Walkthrough, Matchup, Pot Odds, Board Texture & SPR, Exploit Matrix, Variance, PLO Checker)
  *   - Live math boxes (computed by pokerMath.js)
  *   - Clickable inline Lingo popovers (reading academy/lingo.js & /glossary)
  *   - In-lesson bookmarks ("Save To My Study Sheet")
@@ -34,9 +34,15 @@ import {
 import Card from '../Card';
 import Chip from '../Chip';
 import {
+  InlineBetSizingSimulator,
+  InlineBoardTextureClassifier,
+  InlineExploitAndPloWidget,
+  InlineFirstCasinoWalkthrough,
+  InlineHandRankingsExplorer,
   InlineMatchupVisualizer,
   InlinePotOddsSandbox,
   InlineVarianceSimulator,
+  InlineVerbalActionSimulator,
   SvgOvalPokerTable,
 } from './AcademyInlineWidgets';
 import { getLingoBySlug } from '../../../content/academy/lingo';
@@ -490,10 +496,17 @@ export default function LessonCanvas({ lesson }) {
         </section>
       ))}
 
-      {/* Contextual Interactive Sandboxes */}
+      {/* Contextual Interactive Sandboxes Across All 5 Phases */}
+      {lessonId.startsWith('lesson-1-2-') && <InlineHandRankingsExplorer />}
+      {lessonId.startsWith('lesson-1-3-') && <InlineBetSizingSimulator />}
+      {lessonId.startsWith('lesson-2-2-') && <InlineVerbalActionSimulator />}
+      {lessonId.startsWith('lesson-2-4-') && <InlineFirstCasinoWalkthrough />}
       {lessonId.startsWith('lesson-3-1-') && <InlineMatchupVisualizer />}
       {lessonId.startsWith('lesson-3-4-') && <InlinePotOddsSandbox />}
+      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && <InlineBoardTextureClassifier />}
+      {lessonId.startsWith('lesson-5-1-') && <InlineExploitAndPloWidget variant="exploit" />}
       {lessonId.startsWith('lesson-5-3-') && <InlineVarianceSimulator />}
+      {lessonId.startsWith('lesson-5-4-') && <InlineExploitAndPloWidget variant="plo" />}
 
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>

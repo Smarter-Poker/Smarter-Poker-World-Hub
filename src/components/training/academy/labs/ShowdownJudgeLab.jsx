@@ -943,6 +943,38 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
 
     const isSplitWinner = puzzle.winner === 'SPLIT' || puzzle.winner === 'split';
 
+    const keyHandlerRef = useRef(null);
+    keyHandlerRef.current = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (
+            e.target &&
+            (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+        ) {
+            return;
+        }
+        if (!isRevealed) {
+            if (e.key === '1') {
+                e.preventDefault();
+                handleSelectWinner(isEndless ? 'hero' : 'A');
+            } else if (e.key === '2') {
+                e.preventDefault();
+                handleSelectWinner(isEndless ? 'villain' : 'B');
+            } else if (e.key === '3') {
+                e.preventDefault();
+                handleSelectWinner(isEndless ? 'split' : 'SPLIT');
+            }
+        } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            handleNext();
+        }
+    };
+
+    useEffect(() => {
+        const onKeyDown = (e) => keyHandlerRef.current?.(e);
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     const isCardHighlighted = (code, owner) => {
         if (!isRevealed) return false;
         if (isSplitWinner) {
@@ -1639,14 +1671,14 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             <div className="sj-actions" role="group" aria-label="Choose showdown winner">
                 {(isEndless
                     ? [
-                          { id: 'hero', label: 'Hero Wins' },
-                          { id: 'split', label: 'Split Pot' },
-                          { id: 'villain', label: 'Villain Wins' },
+                          { id: 'hero', label: 'Hero Wins', keyHint: '1' },
+                          { id: 'split', label: 'Split Pot', keyHint: '3' },
+                          { id: 'villain', label: 'Villain Wins', keyHint: '2' },
                       ]
                     : [
-                          { id: 'A', label: 'Player A Wins' },
-                          { id: 'SPLIT', label: 'Split Pot' },
-                          { id: 'B', label: 'Player B Wins' },
+                          { id: 'A', label: 'Player A Wins', keyHint: '1' },
+                          { id: 'SPLIT', label: 'Split Pot', keyHint: '3' },
+                          { id: 'B', label: 'Player B Wins', keyHint: '2' },
                       ]
                 ).map((opt) => {
                     let statusClass = '';
@@ -1666,10 +1698,33 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                             {isRevealed && opt.id === activeChoice && opt.id !== puzzle.winner && (
                                 <XCircle size={17} />
                             )}
+                            <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800 }}>
+                                [{opt.keyHint}]
+                            </span>
                             {opt.label}
                         </button>
                     );
                 })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <span
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: '#06101F',
+                        border: '1px solid rgba(148, 163, 184, 0.28)',
+                        color: '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                    }}
+                >
+                    {isEndless
+                        ? 'Keys: 1 Hero Wins · 2 Opponent Wins · 3 Split Pot · Enter / Right Arrow Next'
+                        : 'Keys: 1 Player A · 2 Player B · 3 Split Pot · Enter / Right Arrow Next'}
+                </span>
             </div>
 
             {isRevealed && (

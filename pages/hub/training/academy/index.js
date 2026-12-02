@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -59,18 +60,31 @@ import {
   GOAL_TRACKS,
 } from '../../../../src/content/academy/curriculum';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
-import CheatSheetDrawer from '../../../../src/components/training/academy/CheatSheetDrawer';
-import LingoEncyclopediaModal from '../../../../src/components/training/academy/LingoEncyclopediaModal';
 import ThirtyDayCalendarStrip from '../../../../src/components/training/academy/ThirtyDayCalendarStrip';
 import AcademyDailyMissionBar from '../../../../src/components/training/academy/AcademyDailyMissionBar';
-import PlacementQuizModal from '../../../../src/components/training/academy/PlacementQuizModal';
 import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
 import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
 import BeginnerLeakRadarCard from '../../../../src/components/training/academy/BeginnerLeakRadarCard';
 import PostGraduationRoadmapCard from '../../../../src/components/training/academy/PostGraduationRoadmapCard';
-import ChallengeFriendDuelCard from '../../../../src/components/training/academy/ChallengeFriendDuelCard';
 import AcademyLabArcadeCard from '../../../../src/components/training/academy/AcademyLabArcadeCard';
 import AcademyCurriculumSearch from '../../../../src/components/training/academy/AcademyCurriculumSearch';
+
+const CheatSheetDrawer = dynamic(
+  () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
+  { ssr: false }
+);
+const LingoEncyclopediaModal = dynamic(
+  () => import('../../../../src/components/training/academy/LingoEncyclopediaModal'),
+  { ssr: false }
+);
+const PlacementQuizModal = dynamic(
+  () => import('../../../../src/components/training/academy/PlacementQuizModal'),
+  { ssr: false }
+);
+const ChallengeFriendDuelCard = dynamic(
+  () => import('../../../../src/components/training/academy/ChallengeFriendDuelCard'),
+  { ssr: false }
+);
 
 const DAILY_PACE_STORAGE_KEY = 'sp_academy_daily_pace_v1';
 const DAILY_PACE_OPTIONS = Object.freeze([
@@ -352,7 +366,7 @@ export default function PokerAcademyCommandCenter() {
                 style={{
                   minHeight: 44,
                   padding: '0 14px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: '1px solid rgba(0, 212, 255, 0.35)',
                   background: 'rgba(0, 212, 255, 0.1)',
                   color: '#E0F2FE',
@@ -399,7 +413,7 @@ export default function PokerAcademyCommandCenter() {
                 style={{
                   minHeight: 44,
                   padding: '0 14px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: '1px solid rgba(74, 222, 128, 0.38)',
                   background: 'rgba(74, 222, 128, 0.12)',
                   color: '#86EFAC',
@@ -587,13 +601,13 @@ export default function PokerAcademyCommandCenter() {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#94A3B8' }}>
                       <Flame size={13} color="#60A5FA" aria-hidden="true" /> STREAK
                     </div>
                     <strong style={{ fontSize: 16, color: '#F8FAFC' }}>{countLabel(streakDays, 'Day')}</strong>
                   </div>
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#94A3B8' }}>
                       <Shield size={13} color="#00D4FF" aria-hidden="true" /> STREAK SHIELDS
                     </div>
@@ -708,6 +722,7 @@ export default function PokerAcademyCommandCenter() {
           {authUser?.id && (
             <MistakeVaultWarmup
               dueCount={dueWarmupCount}
+              dueReviews={progress?.dueReviews || []}
               onCompleted={(fresh) => {
                 if (fresh) {
                   setProgress(fresh);
@@ -982,7 +997,7 @@ export default function PokerAcademyCommandCenter() {
                     style={{
                       minHeight: 44,
                       padding: '0 14px',
-                      borderRadius: 10,
+                      borderRadius: 8,
                       border: '1px solid rgba(74, 222, 128, 0.35)',
                       background: 'rgba(74, 222, 128, 0.1)',
                       color: '#86EFAC',
@@ -1003,7 +1018,7 @@ export default function PokerAcademyCommandCenter() {
                     style={{
                       minHeight: 44,
                       padding: '0 16px',
-                      borderRadius: 10,
+                      borderRadius: 8,
                       background: selectedPhase.color,
                       color: '#06101F',
                       fontWeight: 800,
@@ -1084,7 +1099,7 @@ export default function PokerAcademyCommandCenter() {
                               flex: 1,
                               minHeight: 44,
                               padding: '0 12px',
-                              borderRadius: 10,
+                              borderRadius: 8,
                               background: locked ? 'rgba(148,163,184,0.16)' : 'rgba(0, 212, 255, 0.14)',
                               border: locked ? '1px solid rgba(148,163,184,0.25)' : '1px solid rgba(0, 212, 255, 0.35)',
                               color: locked ? '#94A3B8' : '#E0F2FE',
@@ -1107,7 +1122,7 @@ export default function PokerAcademyCommandCenter() {
                               style={{
                                 minHeight: 44,
                                 padding: '0 12px',
-                                borderRadius: 10,
+                                borderRadius: 8,
                                 border: '1px solid rgba(56, 189, 248, 0.35)',
                                 background: 'rgba(56, 189, 248, 0.08)',
                                 color: '#BAE6FD',
@@ -1166,7 +1181,7 @@ export default function PokerAcademyCommandCenter() {
                       style={{
                         minHeight: 48,
                         padding: '8px 10px',
-                        borderRadius: 10,
+                        borderRadius: 8,
                         border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
                         background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
                         color: selected ? '#E0F2FE' : '#CBD5E1',
@@ -1290,18 +1305,24 @@ export default function PokerAcademyCommandCenter() {
         </main>
       </HubPageShell>
 
-      <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
-      <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
-      <PlacementQuizModal
-        isOpen={placementOpen}
-        onClose={() => setPlacementOpen(false)}
-        onCompleted={(data) => {
-          if (data?.progress) {
-            setProgress(data.progress);
-            saveAcademyProgressCache(data.progress);
-          }
-        }}
-      />
+      {cheatSheetOpen && (
+        <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      )}
+      {lingoOpen && (
+        <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+      )}
+      {placementOpen && (
+        <PlacementQuizModal
+          isOpen={placementOpen}
+          onClose={() => setPlacementOpen(false)}
+          onCompleted={(data) => {
+            if (data?.progress) {
+              setProgress(data.progress);
+              saveAcademyProgressCache(data.progress);
+            }
+          }}
+        />
+      )}
     </PageTransition>
   );
 }

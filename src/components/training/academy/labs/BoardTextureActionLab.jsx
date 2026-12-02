@@ -730,6 +730,92 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
     setMwChoice(null);
   };
 
+  const keyHandlerRef = useRef(null);
+  keyHandlerRef.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      e.target &&
+      (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+    ) {
+      return;
+    }
+
+    const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+    const lower = e.key.toLowerCase();
+
+    if (activeTab === 'texture') {
+      if (!texSubmitted) {
+        if (e.key in idxMap) {
+          const idx = idxMap[e.key];
+          if (texChoice !== null && advChoice === null && idx < ADVANTAGE_CHOICES.length) {
+            e.preventDefault();
+            setAdvChoice(ADVANTAGE_CHOICES[idx].id);
+          } else if (TEXTURE_CHOICES[idx]) {
+            e.preventDefault();
+            setTexChoice(TEXTURE_CHOICES[idx].id);
+          }
+        } else if (lower === 'p') {
+          e.preventDefault();
+          setAdvChoice('pfr');
+        } else if (lower === 'b') {
+          e.preventDefault();
+          setAdvChoice('bb');
+        } else if (e.key === 'Enter' && texChoice && advChoice) {
+          e.preventDefault();
+          handleSubmitTexture();
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextTexture();
+      }
+      return;
+    }
+
+    if (activeTab === 'cbet') {
+      if (cbetChoice === null) {
+        if (e.key in idxMap && CBET_CHOICES[idxMap[e.key]]) {
+          e.preventDefault();
+          handlePickCbet(CBET_CHOICES[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextCbet();
+      }
+      return;
+    }
+
+    if (activeTab === 'exploit') {
+      if (expChoice === null) {
+        if (e.key in idxMap && expSpot.options[idxMap[e.key]]) {
+          e.preventDefault();
+          handlePickExploit(expSpot.options[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextExploit();
+      }
+      return;
+    }
+
+    if (activeTab === 'multiway') {
+      if (mwChoice === null) {
+        if (e.key in idxMap && mwSpot.options[idxMap[e.key]]) {
+          e.preventDefault();
+          handlePickMultiway(mwSpot.options[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextMultiway();
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => keyHandlerRef.current?.(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="sp-bt-root">
       <style dangerouslySetInnerHTML={{ __html: `
@@ -958,6 +1044,26 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
             <Compass size={15} />
             <span>4. Multi-Way &amp; Limps (8)</span>
           </button>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '4px 10px',
+              borderRadius: 6,
+              background: '#06101F',
+              border: '1px solid rgba(148, 163, 184, 0.28)',
+              color: '#94A3B8',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {activeTab === 'texture'
+              ? 'Keys: 1-4 Texture · 1-2 Advantage (P/B) · Enter Submit / Right Arrow Next'
+              : 'Keys: 1-4 Pick Option · Enter / Right Arrow Next'}
+          </span>
         </div>
 
         {/* TAB 1: TEXTURE & RANGE ADVANTAGE */}
