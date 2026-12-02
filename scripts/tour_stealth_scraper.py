@@ -290,7 +290,7 @@ def seminole_schedule_title(page_html: str) -> str | None:
         r'<h1\b[^>]*>(.*?)</h1>', page_html or '', re.I | re.S,
     )]
     return next((value for value in titles if re.fullmatch(
-        r'20\d{2} Rock .N. Roll Poker Open Schedule', value,
+        r'20\d{2}\s+.+\s+Poker\s+(?:Open|Showdown|Championship)\s+Schedule', value, re.I,
     )), None)
 
 
@@ -894,21 +894,25 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         if not items and diagnostics is not None:
             diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         for item in items:
-            label = re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
-            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h3>', item, re.S)
-            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</p>', item, re.S)
+            label = (
+                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
+                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item)
+            )
+            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h[1-6]>', item, re.S)
+            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span)>', item, re.S)
             if not label or not title or not subtitle:
                 if diagnostics is not None:
                     diagnostics.append('showcase card without its title, date line or details link')
                 continue
+            label_text, label_href = (label[1], label[2]) if 'aria-label' in label.group(0)[:20] else (label[2], label[1])
             name, when = normalize_stop_name(title[1]), normalize_stop_name(subtitle[1])
             span = DATE_RANGE.fullmatch(when)
-            if (normalize_stop_name(label[1]) != name or not span or span['y1'] or span['y2']
+            if (normalize_stop_name(label_text) != name or not span or span['y1'] or span['y2']
                     or not is_plausible_tour_stop_name(name)):
                 if diagnostics is not None:
                     diagnostics.append(f'{name}: date line {when!r} is not a yearless range of this card')
                 continue
-            pdf_url = html_lib.unescape(label[2])
+            pdf_url = html_lib.unescape(label_href)
             text = schedule_pdf_text(pdf_url)
             pairs = re.findall(
                 r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)\s+'
@@ -1164,7 +1168,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
         # Scope the explicit year to the schedule heading and its adjacent table;
         # archived navigation, JSON app data and copyright cannot supply a year.
         for year, table in re.findall(
-            r'<h2\b[^>]*>\s*(20\d{2}) RunGood Poker Series Fall Schedule\s*</h2>\s*'
+            r'<h2\b[^>]*>\s*(20\d{2}) RunGood Poker Series (?:(?:Spring|Summer|Fall|Winter)\s+)?Schedule\s*</h2>\s*'
             r'(?:<div\b[^>]*\bclass=["\']table-wrapper["\'][^>]*>\s*)?'
             r'<table\b[^>]*>(.*?)</table>',
             html, re.I | re.S,
@@ -1248,7 +1252,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                 stop = {'stop_name': name, 'start': start.isoformat(), 'end': start.isoformat(), 'start_only': True}
                 location = event.get('location') or {}
                 if isinstance(location, dict) and location.get('name'):
-                    stop['venue'] = str(location['name'])
+                    stop['venue'] = normalize_stop_name(location['name'])
                 stops.append(stop)
         return stops
     if code in {'WSOP', 'WSOPC'} and host in {'www.wsop.com', 'wsop.com'}:
@@ -1333,9 +1337,14 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             continue
         if end < start and yr:
             continue  # An explicitly contradictory end year is never repaired.
-        if end < start:  # yearless end range wrapped (Dec 28 - Jan 4)
-            y, mo, dd = end.split("-")
-            end = f"{int(y) + 1}-{mo}-{dd}"
+        if end < start:  # yearless end range wrapped (Dec 28 - Jan 4 only; never reversed same-month typos or invalid Feb 29)
+            if not crosses_year:
+                continue
+            y, _mo, _dd = end.split("-")
+            wrapped = _iso(m2 or m1, d2, int(y) + 1)
+            if not wrapped:
+                continue
+            end = wrapped
         if datetime.strptime(end, "%Y-%m-%d").date() < cutoff:
             continue
         # walk back for the nearest heading/anchor text - but never past the
@@ -1692,7 +1701,9 @@ def write_heartbeat(**kw):
     hb = {"daemon": "tour-stealth-scraper", "pid": os.getpid(),
           "timestamp": datetime.now(timezone.utc).isoformat(), **kw}
     try:
-        HEARTBEAT.write_text(json.dumps(hb, indent=2))
+        tmp = HEARTBEAT.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(hb, indent=2))
+        os.replace(tmp, HEARTBEAT)
     except OSError:
         pass
 

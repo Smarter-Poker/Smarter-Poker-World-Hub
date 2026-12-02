@@ -126,12 +126,13 @@ def ensure_browser(log=None, force=False):
     emit = log or (lambda m: print(m, flush=True))
 
     state = browser_present()
-    if state is True:
-        return True
-    if state is None:
-        # Could not determine. Do nothing — assuming "missing" here is what
-        # caused the reinstall storm this module was rewritten to stop.
-        return True
+    if not force:
+        if state is True:
+            return True
+        if state is None:
+            # Could not determine. Do nothing — assuming "missing" here is what
+            # caused the reinstall storm this module was rewritten to stop.
+            return True
 
     now = time.time()
     if not force and (now - _last_heal_attempt) < HEAL_COOLDOWN_SECONDS:
