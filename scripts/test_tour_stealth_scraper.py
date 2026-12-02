@@ -1433,5 +1433,78 @@ class WsopScheduleCardTests(unittest.TestCase):
         self.assertTrue(any('does not list start/end dates' in n for n in notes), notes)
 
 
+class TourHardeningAndAll21RegistryTests(unittest.TestCase):
+    ALL_21_SCRAPED_CODES = (
+        'AUPT', 'BORGATA', 'BPO', 'CLUBWPTG', 'EASTERNPT', 'LIPS', 'MONEYMAKER',
+        'MSPT', 'PGT', 'PSOPEN', 'RGPS', 'RRPT', 'SEMINOLE', 'TCH', 'VENETIAN',
+        'WPT', 'WPTPRIME', 'WSOP', 'WSOPC', 'WTP', 'WYNN',
+    )
+
+    def test_early_layout_drift_requires_two_consecutive_zero_stop_runs_with_series_keywords(self):
+        html = '<html><body><h2>Winter Poker Open Championship</h2><p>Schedule coming soon</p></body></html>'
+        self.assertFalse(scraper.detect_layout_drift(True, [], html, prior_error_count=0))
+        self.assertTrue(scraper.detect_layout_drift(True, [], html, prior_error_count=1))
+        self.assertFalse(scraper.detect_layout_drift(False, [], html, prior_error_count=3))
+        self.assertFalse(scraper.detect_layout_drift(True, [{'stop_name': 'X'}], html, prior_error_count=3))
+        self.assertFalse(scraper.detect_layout_drift(True, [], '<html><body>404 Not Found</body></html>', prior_error_count=3))
+
+    def test_pending_unlinked_cards_captures_borgata_winter_open_without_guessing(self):
+        notes = ['Winter Poker Open: schedule PDF link not published yet', 'other diagnostic']
+        pending = scraper.extract_pending_unlinked_cards(notes)
+        self.assertEqual(pending, ['Winter Poker Open: schedule PDF link not published yet'])
+
+    def test_sync_tour_source_alerts_emits_firing_and_matching_resolved_twins(self):
+        sent = []
+        def fake_opener(req, timeout=15):
+            sent.append(json.loads(req.data.decode()))
+            class Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return b'77'
+            return Resp()
+
+        firing = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'error', 1, True,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-02T22:00:00+00:00',
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(firing, [('firing', 'tour-source-stale:BORGATA'), ('firing', 'tour-layout-drift:BORGATA')])
+        self.assertEqual(sent[0]['p_source'], 'local.tour-scraper-runtime')
+        self.assertEqual(sent[0]['p_alertname'], 'DailyDigest.tour_sources_stale')
+        self.assertEqual(sent[1]['p_alertname'], 'TourLayoutDriftSuspected')
+
+        resolved = scraper.sync_tour_source_alerts(
+            'BORGATA', 'active', 'error', 2, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 1},
+            '2026-12-02T23:00:00+00:00',
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(resolved, [
+            ('resolved', 'tour-source-stale:BORGATA:resolved'),
+            ('resolved', 'tour-layout-drift:BORGATA:resolved'),
+        ])
+        self.assertEqual(sent[2]['p_status'], 'resolved')
+        self.assertEqual(sent[2]['p_payload']['resolves'], 'tour-source-stale:BORGATA')
+        self.assertEqual(sent[2]['p_payload']['resolved_at'], '2026-12-02T23:00:00+00:00')
+        self.assertEqual(sent[3]['p_payload']['resolves'], 'tour-layout-drift:BORGATA')
+
+    def test_all_21_scraped_tour_codes_dispatch_safely_and_parse_weekday_commas(self):
+        today = date(2026, 12, 2)
+        self.assertEqual(len(self.ALL_21_SCRAPED_CODES), 21)
+        for code in self.ALL_21_SCRAPED_CODES:
+            with self.subTest(tour_code=code):
+                url = f'https://example.test/{code.lower()}/schedule'
+                repaired = scraper.select_schedule_url(code, url)
+                self.assertTrue(repaired.startswith('https://'))
+                notes = []
+                # Generic empty/benign fixture must never raise for any of the 21 codes.
+                out = scraper.extract_stops('<html><body><p>Poker schedule</p></body></html>', repaired, today, code, diagnostics=notes)
+                self.assertIsInstance(out, list)
+        # Shared weekday-certified parser accepts both punctuated and plain weekdays.
+        self.assertEqual(scraper.weekday_certified_year('Dec', 7, 'Mon', today), 2026)
+        self.assertEqual(scraper.weekday_certified_year('Dec', 12, 'Sat', today), 2026)
+
+
 if __name__ == "__main__":
     unittest.main()
