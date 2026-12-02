@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
 import { resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import { buildStudyMissDrillHref } from '../../lib/trivia/studySpacedRepetition.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
 
 export default function PostSettlementReviewDrawer({
@@ -89,6 +91,15 @@ export default function PostSettlementReviewDrawer({
     }, [open, sessionId, triggerLoadReview]);
 
     const items = Array.isArray(review?.items) ? review.items : [];
+    const categoryBreakdown = useMemo(() => buildPvpCategoryBreakdown(items), [items]);
+    const weakestCategory = categoryBreakdown[0] || null;
+    const missedCount = useMemo(
+        () => items.filter((item) => !item?.wasCorrect).length,
+        [items],
+    );
+    const studyDrillHref = weakestCategory
+        ? buildStudyMissDrillHref(weakestCategory.category, { autoDrill: true })
+        : '/hub/trivia/study?drill=1';
 
     return (
         <TriviaConsoleDialog
@@ -123,6 +134,70 @@ export default function PostSettlementReviewDrawer({
 
                 {!loading && !lockedMessage && !error && items.length === 0 ? (
                     <p className="trivia-console-copy tc-ink--muted">No Settled Questions Found For This Session.</p>
+                ) : null}
+
+                {!loading && !lockedMessage && !error && weakestCategory ? (
+                    <section
+                        data-review-weakest-spot="true"
+                        aria-label="Train Your Weakest Spot"
+                        style={{
+                            border: '1px solid #86daff',
+                            borderRadius: '8px',
+                            background: '#0a1829',
+                            padding: '12px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="tc-label">Train Your Weakest Spot</span>
+                            <strong className={weakestCategory.accuracyPct >= 75 ? 'tc-ink--green' : weakestCategory.accuracyPct >= 50 ? 'tc-ink--blue' : 'tc-ink--red'}>
+                                {weakestCategory.label}: {weakestCategory.correct} Of {weakestCategory.total} ({weakestCategory.accuracyPct}%)
+                            </strong>
+                        </div>
+                        <p style={{ margin: 0, color: '#bdd0e2', fontSize: '13px' }}>
+                            {missedCount > 0
+                                ? `Launch A Zero-Cost Study Miss Drill For ${weakestCategory.label} Or Open ${weakestCategory.trainingLabel}.`
+                                : `Sharpen ${weakestCategory.label} With Your Study Deck Or Open ${weakestCategory.trainingLabel}.`}
+                        </p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            <Link
+                                href={studyDrillHref}
+                                className="tc-word tc-ink--blue"
+                                data-review-drill-misses="true"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #86daff',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#f2f7ff',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Drill Missed Questions
+                            </Link>
+                            <Link
+                                href={weakestCategory.trainingHref}
+                                className="tc-word tc-ink--blue"
+                                data-review-train-spot="true"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #445e77',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Train This Spot: {weakestCategory.trainingLabel}
+                            </Link>
+                        </div>
+                    </section>
                 ) : null}
 
                 {!loading && !lockedMessage && !error && items.map((item) => {

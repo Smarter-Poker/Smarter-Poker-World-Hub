@@ -7,6 +7,8 @@
  * wager, or session-grading API.
  */
 
+import { TRAINING_SPOT_MAP } from './trainingSpotMap.mjs';
+
 export const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export const LEITNER_MIN_BOX = 1;
@@ -271,4 +273,53 @@ export function buildMissDrillQuestions(items, srsState, limit = 10, nowMs = Dat
         .slice()
         .sort((a, b) => compareDeckItems(a, b, safeState, now, weakestCategory))
         .slice(0, safeLimit);
+}
+
+/**
+ * Parses and allowlists URL query parameters for /hub/trivia/study deep-links:
+ *   - queue=revenge -> studyMode: 'revenge_queue'
+ *   - category=<valid TRAINING_SPOT_MAP key> -> categoryFilter
+ *   - drill=1 | drill=true -> autoDrill: true (zero-reward local practice only)
+ */
+export function resolveStudyQueryParams(query) {
+    const safeQuery = query && typeof query === 'object' ? query : {};
+    const first = (val) => (Array.isArray(val) ? val[0] : val);
+
+    const rawQueue = first(safeQuery.queue);
+    const queue = typeof rawQueue === 'string' && rawQueue.trim().toLowerCase() === 'revenge'
+        ? 'revenge'
+        : null;
+
+    const rawCategory = first(safeQuery.category);
+    const normalizedCategory = typeof rawCategory === 'string' ? rawCategory.trim().toLowerCase() : '';
+    const category = normalizedCategory && Object.prototype.hasOwnProperty.call(TRAINING_SPOT_MAP, normalizedCategory)
+        ? normalizedCategory
+        : null;
+
+    const rawDrill = first(safeQuery.drill);
+    const normalizedDrill = typeof rawDrill === 'string' ? rawDrill.trim().toLowerCase() : '';
+    const autoDrill = normalizedDrill === '1' || normalizedDrill === 'true';
+
+    return {
+        queue,
+        category,
+        autoDrill,
+    };
+}
+
+/**
+ * Builds a validated /hub/trivia/study deep-link targeting a specific Trivia
+ * category and optionally launching the zero-reward local Miss Practice Drill.
+ */
+export function buildStudyMissDrillHref(category, { autoDrill = true } = {}) {
+    const normalized = typeof category === 'string' ? category.trim().toLowerCase() : '';
+    const params = new URLSearchParams();
+    if (normalized && Object.prototype.hasOwnProperty.call(TRAINING_SPOT_MAP, normalized)) {
+        params.set('category', normalized);
+    }
+    if (autoDrill) {
+        params.set('drill', '1');
+    }
+    const qs = params.toString();
+    return qs ? `/hub/trivia/study?${qs}` : '/hub/trivia/study';
 }

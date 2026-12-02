@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
@@ -8,6 +8,7 @@ import {
     TOURNAMENT_TABS,
     currentPathMatchupIds,
     exactDiamonds,
+    findMyBracketFocus,
     formatCountdown,
     formatTournamentHorseCount,
     participantLabel,
@@ -183,6 +184,127 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
     );
 }
 
+function OpponentProgressPulse({ pulse, compact = false }) {
+    if (!pulse) return null;
+    const fillHex = pulse.tone === 'green'
+        ? '#4ade80'
+        : pulse.tone === 'red'
+            ? '#f02849'
+            : '#45adff';
+    return (
+        <div
+            className="tt-opponent-pulse"
+            data-opponent-pulse="true"
+            data-opponent-state={pulse.seatState}
+            role="status"
+            aria-live="polite"
+            style={{
+                marginTop: compact ? '10px' : '12px',
+                padding: compact ? '8px 10px' : '10px 12px',
+                border: '1px solid #445e77',
+                borderRadius: '8px',
+                background: '#0a1829',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="tc-label" style={{ color: '#bdd0e2' }}>
+                    Opponent Pulse: <strong className={pulse.isHorse ? 'tc-ink--blue' : 'tc-ink--silver'} data-preserve-case="true">{pulse.opponentName}</strong>
+                </span>
+                <span className={`tc-ink--${pulse.tone}`} style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                    {pulse.statusLabel} ({exactDiamonds(pulse.answered)} / {exactDiamonds(pulse.questionCount)} Answered)
+                </span>
+            </div>
+            <div
+                role="progressbar"
+                aria-label={`${pulse.opponentName} Answered Progress`}
+                aria-valuemin={0}
+                aria-valuemax={pulse.questionCount}
+                aria-valuenow={pulse.answered}
+                style={{
+                    width: '100%',
+                    height: '6px',
+                    borderRadius: '999px',
+                    background: '#050607',
+                    border: '1px solid #445e77',
+                    overflow: 'hidden',
+                }}
+            >
+                <div
+                    style={{
+                        width: `${pulse.progressPct}%`,
+                        height: '100%',
+                        background: fillHex,
+                        borderRadius: '999px',
+                    }}
+                />
+            </div>
+        </div>
+    );
+}
+
+function PostRoundRecapCard({ recap, myFocus, onJumpToMyMatch, onReviewSession }) {
+    if (!recap) return null;
+    const hasScores = recap.myCorrect !== null && recap.opponentCorrect !== null;
+    return (
+        <section
+            className="tt-post-round-recap"
+            data-post-round-recap="true"
+            aria-label={`Round ${exactDiamonds(recap.roundNumber)} Bracket Recap`}
+            style={{
+                marginTop: '12px',
+                padding: '12px',
+                border: '1px solid #86daff',
+                borderRadius: '8px',
+                background: '#0a1829',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="tc-label">Round {exactDiamonds(recap.roundNumber)} Recap</span>
+                <strong className={`tc-ink--${recap.resultInk}`}>{recap.resultLabel}</strong>
+            </div>
+            <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.92rem' }}>
+                Vs <strong data-preserve-case="true">{recap.opponentName}</strong>
+                {hasScores
+                    ? ` | Score: ${exactDiamonds(recap.myCorrect)} To ${exactDiamonds(recap.opponentCorrect)} Correct`
+                    : recap.myAnswered !== null
+                        ? ` | ${exactDiamonds(recap.myAnswered)} Answered`
+                        : ''}
+            </p>
+            <p style={{ margin: 0, color: '#bdd0e2', fontSize: '0.84rem' }}>
+                {recap.totalRounds > 0
+                    ? `Bracket Progress: ${exactDiamonds(recap.roundsWon)} Of ${exactDiamonds(recap.totalRounds)} Rounds Cleared`
+                    : `Rounds Cleared: ${exactDiamonds(recap.roundsWon)}`}
+                {recap.decidedReason ? ` | ${toTitleCase(recap.decidedReason)}` : ''}
+                {recap.payout > 0 ? ` | Payout: ${exactDiamonds(recap.payout)} Diamonds` : ''}
+            </p>
+            {(onJumpToMyMatch && myFocus) || (onReviewSession && recap.sessionId) ? (
+                <div className="tt-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
+                    {onJumpToMyMatch && myFocus ? (
+                        <TriviaGlassAction
+                            label="Jump To My Match"
+                            ink="blue"
+                            onClick={onJumpToMyMatch}
+                        />
+                    ) : null}
+                    {onReviewSession && recap.sessionId ? (
+                        <TriviaGlassAction
+                            label={`Review Round ${exactDiamonds(recap.roundNumber)}`}
+                            ink="blue"
+                            onClick={() => onReviewSession(recap.sessionId)}
+                        />
+                    ) : null}
+                </div>
+            ) : null}
+        </section>
+    );
+}
+
 function RunHistory({ history }) {
     if (!Array.isArray(history) || history.length === 0) return null;
     return (
@@ -198,7 +320,23 @@ function RunHistory({ history }) {
     );
 }
 
-export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowMs, signedIn, pending, onEnter, onSignIn, onPlay }) {
+export function TournamentMyRun({
+    tournament,
+    myRun,
+    receipt,
+    currentMatch,
+    nowMs,
+    signedIn,
+    pending,
+    onEnter,
+    onSignIn,
+    onPlay,
+    opponentPulse = null,
+    postRoundRecap = null,
+    myBracketFocus = null,
+    onJumpToMyMatch = null,
+    onReviewSession = null,
+}) {
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
     const action = registrationAction(tournament, myRun, nowMs);
     const entered = Boolean(myRun?.entered || tournament?.viewer?.entered);
@@ -251,6 +389,7 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                             receipt?.refund ? { label: 'Refund', value: `${exactDiamonds(receipt.refund.amount)} Diamonds`, ink: 'green' } : null,
                         ]}
                     />
+                    {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} /> : null}
                     {canPlay ? (
                         <>
                             <p className="tt-run__notice tc-ink--green" role="status">
@@ -276,6 +415,22 @@ export function TournamentMyRun({ tournament, myRun, receipt, currentMatch, nowM
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}
                     {viewState === 'settling' ? <p className="tt-run__notice tc-ink--blue">The Result Is Locked While The Settlement Receipt Is Prepared.</p> : null}
                     {viewState === 'refund' ? <p className="tt-run__notice tc-ink--red">This Event Was Cancelled. Every Stored Entry Is Refunded Through The Original Tournament Ledger.</p> : null}
+                    {postRoundRecap ? (
+                        <PostRoundRecapCard
+                            recap={postRoundRecap}
+                            myFocus={myBracketFocus}
+                            onJumpToMyMatch={onJumpToMyMatch}
+                            onReviewSession={onReviewSession}
+                        />
+                    ) : (myBracketFocus && onJumpToMyMatch ? (
+                        <div className="tt-actions" style={{ marginTop: '10px' }}>
+                            <TriviaGlassAction
+                                label="Jump To My Match"
+                                ink="blue"
+                                onClick={onJumpToMyMatch}
+                            />
+                        </div>
+                    ) : null)}
                     <RunHistory history={myRun.history} />
                 </>
             )}
@@ -295,15 +450,46 @@ function Seat({ seat, winnerEntrantId }) {
     );
 }
 
-export function TournamentBracketViewport({ bracket, summary, myRun, loading, error, round, query, onQuery, onRound, onPage, onRetry }) {
+export function TournamentBracketViewport({
+    bracket,
+    summary,
+    myRun,
+    loading,
+    error,
+    round,
+    query,
+    onQuery,
+    onRound,
+    onPage,
+    onRetry,
+    focusToken = 0,
+    onJumpToMyMatch = null,
+}) {
     const scrollerRef = useRef(null);
+    const lastFocusedTokenRef = useRef(0);
     const pathIds = useMemo(() => currentPathMatchupIds(myRun), [myRun]);
+    const myFocus = useMemo(() => findMyBracketFocus({ myRun }), [myRun]);
     const rounds = Number(bracket?.roundCount || summary?.field?.rounds || 0);
     const normalizedQuery = String(query || '').trim().toLowerCase();
     const items = (bracket?.items || []).filter(matchup => !normalizedQuery || (matchup.seats || []).some(seat => participantLabel(seat).toLowerCase().includes(normalizedQuery)));
     const offset = Number(bracket?.offset || 0);
     const limit = Number(bracket?.limit || 64);
     const total = Number(bracket?.total || 0);
+
+    useEffect(() => {
+        if (!focusToken || focusToken === lastFocusedTokenRef.current) return;
+        if (loading || !scrollerRef.current || items.length === 0) return;
+        const container = scrollerRef.current;
+        const target = (myFocus?.matchupId
+            ? container.querySelector(`li[data-matchup-id="${CSS?.escape ? CSS.escape(myFocus.matchupId) : myFocus.matchupId}"]`)
+            : null)
+            || container.querySelector('li[data-current-path="true"]');
+        if (!target) return;
+        lastFocusedTokenRef.current = focusToken;
+        target.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        target.focus?.({ preventScroll: true });
+    }, [focusToken, items.length, loading, myFocus?.matchupId]);
+
     function pan(event) {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
         const amount = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -240 : 240;
@@ -314,7 +500,31 @@ export function TournamentBracketViewport({ bracket, summary, myRun, loading, er
     }
     return (
         <section className="tt-bracket tt-section" aria-labelledby="tt-bracket-title">
-            <div className="tt-section-head"><h2 id="tt-bracket-title" className="tc-label">Tournament Bracket</h2><span className="tc-ink--muted">Round {round || 1}</span></div>
+            <div className="tt-section-head">
+                <h2 id="tt-bracket-title" className="tc-label">Tournament Bracket</h2>
+                <span className="tc-ink--muted">Round {round || 1}</span>
+            </div>
+            {myFocus && typeof onJumpToMyMatch === 'function' ? (
+                <div className="tt-actions" style={{ marginBottom: '8px' }}>
+                    <button
+                        type="button"
+                        className="tc-word tc-ink--blue"
+                        data-jump-to-my-match="true"
+                        style={{
+                            minHeight: '44px',
+                            padding: '6px 12px',
+                            border: '1px solid #86daff',
+                            borderRadius: '8px',
+                            background: '#0a1829',
+                            color: '#f2f7ff',
+                            cursor: 'pointer',
+                        }}
+                        onClick={onJumpToMyMatch}
+                    >
+                        {myFocus.label}
+                    </button>
+                </div>
+            ) : null}
             {rounds > 0 ? (
                 <nav className="tt-minimap" aria-label="Tournament Bracket Minimap">
                     {Array.from({ length: rounds }, (_, index) => index + 1).map(number => (
@@ -329,15 +539,24 @@ export function TournamentBracketViewport({ bracket, summary, myRun, loading, er
             {!loading && !error && items.length > 0 ? (
                 <div ref={scrollerRef} className="tt-bracket-scroll" tabIndex={0} role="region" aria-label={`Round ${round || 1} Matchups. Use Arrow Keys To Pan.`} onKeyDown={pan}>
                     <ol className="tt-bracket-list">
-                        {items.map(matchup => (
-                            <li key={matchup.matchupId} className="tt-matchup" data-current-path={pathIds.has(matchup.matchupId) ? 'true' : 'false'}>
-                                <span className="tt-matchup__slot">Match {exactDiamonds(Number.isFinite(Number(matchup.slot)) ? Number(matchup.slot) + 1 : 1)}</span>
-                                <Seat seat={matchup.seats?.[0]} winnerEntrantId={matchup.winnerEntrantId} />
-                                <span className="tt-matchup__versus">{matchup.isBye ? 'Bye' : 'Vs'}</span>
-                                <Seat seat={matchup.seats?.[1]} winnerEntrantId={matchup.winnerEntrantId} />
-                                <span className={`tt-matchup__status tc-ink--${matchup.status === 'resolved' ? 'green' : matchup.status === 'ready' ? 'blue' : 'muted'}`}>{pathIds.has(matchup.matchupId) ? 'Your Path: ' : ''}{toTitleCase(matchup.status)}</span>
-                            </li>
-                        ))}
+                        {items.map(matchup => {
+                            const isMyPath = pathIds.has(matchup.matchupId);
+                            return (
+                                <li
+                                    key={matchup.matchupId}
+                                    className="tt-matchup"
+                                    data-matchup-id={matchup.matchupId}
+                                    data-current-path={isMyPath ? 'true' : 'false'}
+                                    tabIndex={isMyPath ? -1 : undefined}
+                                >
+                                    <span className="tt-matchup__slot">Match {exactDiamonds(Number.isFinite(Number(matchup.slot)) ? Number(matchup.slot) + 1 : 1)}</span>
+                                    <Seat seat={matchup.seats?.[0]} winnerEntrantId={matchup.winnerEntrantId} />
+                                    <span className="tt-matchup__versus">{matchup.isBye ? 'Bye' : 'Vs'}</span>
+                                    <Seat seat={matchup.seats?.[1]} winnerEntrantId={matchup.winnerEntrantId} />
+                                    <span className={`tt-matchup__status tc-ink--${matchup.status === 'resolved' ? 'green' : matchup.status === 'ready' ? 'blue' : 'muted'}`}>{isMyPath ? 'Your Path: ' : ''}{toTitleCase(matchup.status)}</span>
+                                </li>
+                            );
+                        })}
                     </ol>
                 </div>
             ) : null}
@@ -474,7 +693,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
     );
 }
 
-export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, error, onAnswer, onSkip, onFinish, onRetry }) {
+export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null }) {
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
     return (
@@ -497,6 +716,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         label={`Question ${exactDiamonds(question?.position)} Of ${exactDiamonds(progress.total)}`}
                     />
                 ) : null}
+                {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} compact /> : null}
             </div>
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
             <h2 id="tt-question-title" className="tt-question">

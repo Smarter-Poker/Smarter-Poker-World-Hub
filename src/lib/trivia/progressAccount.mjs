@@ -189,3 +189,75 @@ export function derivePreferenceSyncState({
   if (pending && localFingerprint !== cloudFingerprint) return 'pending';
   return 'cloud';
 }
+
+/**
+ * Derives cross-mode accuracy and streak consistency telemetry from verified
+ * per-mode summaries (`summarizeModes`). Pure and deterministic.
+ */
+export function buildCrossModeTelemetry(modeBreakdown, {
+  currentStreak = 0,
+  bestStreak = 0,
+  activeDaysIn30 = 0,
+} = {}) {
+  const modes = Array.isArray(modeBreakdown) ? modeBreakdown.filter(Boolean) : [];
+  if (modes.length === 0) return null;
+
+  let totalGames = 0;
+  let totalQuestions = 0;
+  let totalCorrect = 0;
+  let totalDiamonds = 0;
+  for (const entry of modes) {
+    totalGames += Math.max(0, Number(entry.games) || 0);
+    totalQuestions += Math.max(0, Number(entry.questions) || 0);
+    totalCorrect += Math.max(0, Number(entry.correct) || 0);
+    totalDiamonds += Math.max(0, Number(entry.diamonds) || 0);
+  }
+
+  const ratedModes = modes
+    .filter((entry) => entry.accuracy !== null && entry.accuracy !== undefined && Number.isFinite(Number(entry.accuracy)) && Number(entry.questions) > 0)
+    .map((entry) => ({
+      mode: entry.mode,
+      label: triviaModeLabel(entry.mode),
+      games: Math.max(0, Number(entry.games) || 0),
+      questions: Math.max(0, Number(entry.questions) || 0),
+      accuracy: Math.round(Number(entry.accuracy)),
+      best: Math.max(0, Number(entry.best) || 0),
+      diamonds: Math.max(0, Number(entry.diamonds) || 0),
+    }));
+
+  const byStrongest = ratedModes.slice().sort((left, right) => (
+    (right.accuracy - left.accuracy)
+    || (right.questions - left.questions)
+    || (right.games - left.games)
+    || left.label.localeCompare(right.label)
+  ));
+  const byWeakest = ratedModes.slice().sort((left, right) => (
+    (left.accuracy - right.accuracy)
+    || (right.questions - left.questions)
+    || (right.games - left.games)
+    || left.label.localeCompare(right.label)
+  ));
+
+  const strongestMode = byStrongest[0] || null;
+  const weakestMode = ratedModes.length >= 2 ? byWeakest[0] : null;
+  const accuracySpread = strongestMode && weakestMode
+    ? Math.max(0, strongestMode.accuracy - weakestMode.accuracy)
+    : null;
+  const safeActiveDays = Math.min(30, Math.max(0, Math.floor(Number(activeDaysIn30) || 0)));
+
+  return {
+    modesPlayed: modes.length,
+    totalGames,
+    totalQuestions,
+    totalCorrect,
+    totalDiamonds,
+    overallAccuracy: totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : null,
+    strongestMode,
+    weakestMode,
+    accuracySpread,
+    activeDaysIn30: safeActiveDays,
+    consistencyPct: Math.round((safeActiveDays / 30) * 100),
+    currentStreak: Math.max(0, Math.floor(Number(currentStreak) || 0)),
+    bestStreak: Math.max(0, Math.floor(Number(bestStreak) || 0)),
+  };
+}

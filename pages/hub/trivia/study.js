@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -24,6 +24,7 @@ import {
     loadStudySrsState,
     partitionStudyDeck,
     recordStudyReview,
+    resolveStudyQueryParams,
     saveStudySrsState,
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
@@ -172,6 +173,8 @@ export default function TriviaStudyDeck() {
     const [drillSelectedOption, setDrillSelectedOption] = useState(null);
     const [drillResults, setDrillResults] = useState([]);
     const [drillCompleted, setDrillCompleted] = useState(false);
+    const autoDrillAppliedKeyRef = useRef('');
+    const loadedCategoryRef = useRef('all');
 
     const loadDeck = useCallback(async (category, cancelled) => {
         setLoadError('');
@@ -196,6 +199,7 @@ export default function TriviaStudyDeck() {
                 setIsLoading(false);
                 return;
             }
+            loadedCategoryRef.current = category || 'all';
             setItems(Array.isArray(payload.items) ? payload.items : []);
             setCategoryCounts(payload.categories && typeof payload.categories === 'object' ? payload.categories : {});
             setTotalMissed(Number(payload.totalMissed) || 0);
@@ -210,15 +214,31 @@ export default function TriviaStudyDeck() {
         }
     }, []);
 
+    const studyQuery = useMemo(
+        () => resolveStudyQueryParams(router.isReady ? {
+            queue: router.query?.queue,
+            category: router.query?.category,
+            drill: router.query?.drill,
+        } : null),
+        [router.isReady, router.query?.category, router.query?.drill, router.query?.queue],
+    );
+
     useEffect(() => {
         if (!router.isReady) return;
-        const rawQueue = Array.isArray(router.query?.queue) ? router.query.queue[0] : router.query?.queue;
-        if (typeof rawQueue === 'string' && rawQueue.trim().toLowerCase() === 'revenge') {
+        if (studyQuery.queue === 'revenge') {
             setStudyMode('revenge_queue');
             setCurrentIndex(0);
             setIsFlipped(false);
         }
-    }, [router.isReady, router.query?.queue]);
+        if (studyQuery.category) {
+            setCategoryFilter(studyQuery.category);
+            if (studyQuery.queue !== 'revenge') {
+                setStudyMode('all');
+            }
+            setCurrentIndex(0);
+            setIsFlipped(false);
+        }
+    }, [router.isReady, studyQuery.category, studyQuery.queue]);
 
     useEffect(() => {
         if (avatarLoading) return undefined;
@@ -419,7 +439,7 @@ export default function TriviaStudyDeck() {
         setIsFlipped(false);
     };
 
-    const handleStartMissDrill = () => {
+    const handleStartMissDrill = useCallback(() => {
         const selected = studyMode === 'revenge_queue' && revengeQueueItems.length > 0
             ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
             : buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
@@ -430,7 +450,30 @@ export default function TriviaStudyDeck() {
         setDrillResults([]);
         setDrillCompleted(false);
         setDrillActive(true);
-    };
+    }, [items, revengeQueueItems, srsState, studyMode]);
+
+    // Auto-start zero-reward local Practice Drill once when arriving from a
+    // "Train Your Weakest Spot" deep-link (?category=...&drill=1).
+    useEffect(() => {
+        if (!router.isReady || !studyQuery.autoDrill || isLoading || loadError || !userId || drillActive) return;
+        if (studyQuery.category && loadedCategoryRef.current !== studyQuery.category) return;
+        if (drillCandidates.length === 0) return;
+        const drillKey = `${userId}:${studyQuery.category || 'all'}:${studyQuery.queue || 'default'}`;
+        if (autoDrillAppliedKeyRef.current === drillKey) return;
+        autoDrillAppliedKeyRef.current = drillKey;
+        handleStartMissDrill();
+    }, [
+        drillActive,
+        drillCandidates.length,
+        handleStartMissDrill,
+        isLoading,
+        loadError,
+        router.isReady,
+        studyQuery.autoDrill,
+        studyQuery.category,
+        studyQuery.queue,
+        userId,
+    ]);
 
     const handleDrillAnswer = (optionIdx) => {
         if (drillSelectedOption !== null || drillCompleted) return;
