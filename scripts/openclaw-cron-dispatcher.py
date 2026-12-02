@@ -2013,6 +2013,7 @@ _COMMANDER_CHECK_SIGNATURES = (
     (('cross-venue', 'cross_venue', 'tenant'), 'commander_tenant_isolation'),
     (('heartbeat',), 'commander_room_heartbeat'),
     (('system-info', 'system_info'), 'commander_system_info'),
+    (('/api/health', 'signing secret', 'service-role', 'service_role'), 'commander_health'),
 )
 
 
@@ -2032,14 +2033,19 @@ def _extract_commander_failure_signature(detail_lower: str) -> str:
         except Exception:
             parsed = None
 
-    # 1. Explicit canonical `failure_code` token (full JSON or truncated snippet).
+    # 1. Explicit canonical `failure_code` (singular) or `failure_codes[0]` (plural)
+    #    token (full JSON or 120-char-truncated snippet).
     code = ''
     if parsed is not None:
         raw_code = parsed.get('failure_code')
+        if not isinstance(raw_code, str) and isinstance(parsed.get('failure_codes'), list) and parsed['failure_codes']:
+            raw_code = parsed['failure_codes'][0]
         if isinstance(raw_code, str) and re.fullmatch(r'[a-z0-9][a-z0-9_-]{1,63}', raw_code.strip()):
             code = raw_code.strip().replace('-', '_')
     if not code:
         m_code = re.search(r'"failure_code"\s*:\s*"([a-z0-9][a-z0-9_-]{1,63})"', detail_lower)
+        if not m_code:
+            m_code = re.search(r'"failure_codes"\s*:\s*\[\s*"([a-z0-9][a-z0-9_-]{1,63})"', detail_lower)
         if m_code:
             code = m_code.group(1).replace('-', '_')
     if code:
