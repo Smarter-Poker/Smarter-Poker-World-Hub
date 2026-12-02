@@ -16,8 +16,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('1. /hub/events-calendar wires Edge CDN caching on healthy responses and compacts null event keys', () => {
   const src = read('pages/hub/events-calendar.js');
-  assert.match(src, /import\s*\{\s*setPublicSeoHtmlCache\s*\}\s*from/);
-  assert.match(src, /setPublicSeoHtmlCache\(context\.res,\s*\{\s*sMaxAge:\s*300,\s*staleWhileRevalidate:\s*1800/);
+  assert.match(src, /'Cache-Control',\s*'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'/);
   assert.match(src, /const compactEvents = Array\.isArray\(data\.events\)/);
 });
 

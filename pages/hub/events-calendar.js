@@ -16,7 +16,6 @@
  */
 
 import SEOHead from '../../src/components/seo/SEOHead';
-import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useMemo, memo, useDeferredValue } from 'react';
 import { useRouter } from 'next/router';
@@ -551,7 +550,10 @@ export async function getServerSideProps(context) {
     const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=200&sort=date`;
     const data = await fetchJsonWithDeadline(url, { timeoutMs: 5_000 });
     if (data?.success) {
-      setPublicSeoHtmlCache(context.res, { sMaxAge: 300, staleWhileRevalidate: 1800, varyAccept: false });
+      context.res?.setHeader?.(
+        'Cache-Control',
+        'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+      );
       const compactEvents = Array.isArray(data.events)
         ? data.events.map((ev) => {
             if (!ev || typeof ev !== 'object') return ev;
