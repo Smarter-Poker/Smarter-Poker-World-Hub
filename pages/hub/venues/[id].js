@@ -63,6 +63,8 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
+import VenuePersonalStatsBadge from '../../../src/components/poker-near-me/VenuePersonalStatsBadge';
+import VenueActivityTrendsChart from '../../../src/components/poker-near-me/VenueActivityTrendsChart';
 import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
@@ -2686,6 +2688,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </strong>
                 <p style={{ margin: 0 }}>{buildVenueFactKernel(venue)}</p>
               </div>
+
+              {typeof VenuePersonalStatsBadge === 'function' && (
+                <VenuePersonalStatsBadge venue={venue} />
+              )}
+              {typeof VenueActivityTrendsChart === 'function' && (
+                <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
+              )}
 
               {/* Action Buttons */}
               <div className="action-buttons">

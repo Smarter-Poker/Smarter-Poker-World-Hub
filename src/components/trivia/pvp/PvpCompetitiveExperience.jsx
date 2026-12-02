@@ -624,37 +624,72 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                             </span>
                         </div>
                         {typeof onRematch === 'function' ? (
-                            <button
-                                type="button"
-                                className="tc-word tc-ink--blue"
-                                data-pvp-rivalry-rematch="true"
-                                data-pvp-rematch="true"
-                                data-pvp-rematch-kind="human"
-                                style={{
-                                    minHeight: '44px',
-                                    padding: '6px 12px',
-                                    border: '1px solid #86daff',
-                                    borderRadius: '8px',
-                                    background: '#0a1829',
-                                    color: '#f2f7ff',
-                                    cursor: 'pointer',
-                                    alignSelf: 'flex-start',
-                                }}
-                                onClick={() => onRematch({
-                                    stake: card.lastStake,
-                                    opponent: {
-                                        id: card.opponentId,
-                                        displayName: card.opponentName,
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="tc-word tc-ink--blue"
+                                    data-pvp-rivalry-rematch="true"
+                                    data-pvp-rematch="true"
+                                    data-pvp-rematch-kind="human"
+                                    style={{
+                                        minHeight: '44px',
+                                        padding: '6px 12px',
+                                        border: '1px solid #86daff',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        color: '#f2f7ff',
+                                        cursor: 'pointer',
+                                        alignSelf: 'flex-start',
+                                    }}
+                                    onClick={() => onRematch({
+                                        stake: card.lastStake,
+                                        opponent: {
+                                            id: card.opponentId,
+                                            displayName: card.opponentName,
+                                            isHorse: false,
+                                        },
+                                        matchType: 'human_human',
                                         isHorse: false,
-                                    },
-                                    matchType: 'human_human',
-                                    isHorse: false,
-                                })}
-                            >
-                                {card.lastStake
-                                    ? `Rematch (${formatDiamonds(card.lastStake)} Diamonds)`
-                                    : 'Draft Rematch'}
-                            </button>
+                                    })}
+                                >
+                                    {card.lastStake
+                                        ? `Rematch (${formatDiamonds(card.lastStake)} Diamonds)`
+                                        : 'Draft Rematch'}
+                                </button>
+                                {Number(card.lastStake) > 0 && Number(card.lastStake) < 100 ? (
+                                    <button
+                                        type="button"
+                                        className="tc-word tc-ink--green"
+                                        data-pvp-rivalry-double-stakes="true"
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '6px 12px',
+                                            border: '1px solid #4ade80',
+                                            borderRadius: '8px',
+                                            background: '#050607',
+                                            color: '#4ade80',
+                                            cursor: 'pointer',
+                                            alignSelf: 'flex-start',
+                                        }}
+                                        onClick={() => {
+                                            const ladders = [10, 25, 50, 100];
+                                            const doubledStake = ladders.find((s) => s >= Number(card.lastStake) * 2) || 100;
+                                            onRematch({
+                                                stake: doubledStake,
+                                                opponent: {
+                                                    id: card.opponentId,
+                                                    displayName: card.opponentName,
+                                                    isHorse: false,
+                                                },
+                                                matchType: 'human_human',
+                                                isHorse: false,
+                                            });
+                                        }}
+                                    >
+                                        {`Double Stakes (${formatDiamonds([10, 25, 50, 100].find((s) => s >= Number(card.lastStake) * 2) || 100)})`}
+                                    </button>
+                                ) : null}
+                            </div>
                         ) : null}
                     </li>
                 ))}

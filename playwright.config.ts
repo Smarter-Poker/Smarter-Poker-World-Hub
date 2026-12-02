@@ -240,5 +240,17 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Round 5 Poker Near Me compare, embed, payload budget, and filter smoke.
+      name: 'pnm-round5-smoke',
+      testMatch: /pnm-round5-smoke\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });

@@ -27,6 +27,7 @@ import {
     TRIVIA_PERIOD_FILTERS,
     TRIVIA_STATS_MODE_FILTERS,
     buildCrossModeTelemetry,
+    computeWeeklyAccuracyImprovement,
     filterTriviaScores,
     summarizeModes,
     summarizeTriviaScores,
@@ -370,6 +371,10 @@ export default function TriviaStats() {
         () => deriveWeakestCategorySpotlight(categoryMastery),
         [categoryMastery],
     );
+    const weeklyImprovement = useMemo(
+        () => computeWeeklyAccuracyImprovement(scores, today),
+        [scores, today],
+    );
     const crossModeTelemetry = useMemo(
         () => buildCrossModeTelemetry(modeBreakdown, {
             currentStreak: streakCalendar.currentStreak,
@@ -612,6 +617,27 @@ export default function TriviaStats() {
                                             <h2 id="trivia-stats-weakest-spot" className="trivia-progress-heading">
                                                 Weakest Spot Of The Week
                                             </h2>
+                                            {weeklyImprovement ? (
+                                                <div
+                                                    data-weekly-improvement-spotlight="true"
+                                                    style={{
+                                                        marginBottom: 10,
+                                                        padding: '8px 10px',
+                                                        borderRadius: 8,
+                                                        background: '#050607',
+                                                        border: `1px solid ${weeklyImprovement.deltaPct >= 0 ? '#4ade80' : '#86daff'}`,
+                                                        fontSize: '0.86rem',
+                                                        color: '#f2f7ff',
+                                                    }}
+                                                >
+                                                    <strong className={weeklyImprovement.deltaPct >= 0 ? 'tc-ink--green' : 'tc-ink--blue'}>
+                                                        {weeklyImprovement.deltaPct >= 0 ? 'Biggest Improvement This Week: ' : '7-Day Trend: '}
+                                                        {weeklyImprovement.label}
+                                                    </strong>{' '}
+                                                    ({weeklyImprovement.priorPct}% To {weeklyImprovement.recentPct}%,{' '}
+                                                    {weeklyImprovement.deltaPct >= 0 ? `+${weeklyImprovement.deltaPct}%` : `${weeklyImprovement.deltaPct}%`})
+                                                </div>
+                                            ) : null}
                                             <p className="trivia-progress-summary" style={{ marginTop: 0 }}>
                                                 Based On Your All-Time Verified Category Mastery.
                                             </p>

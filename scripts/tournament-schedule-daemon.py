@@ -2195,17 +2195,26 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
             gtd = extract_guaranteed_amount(block, buy_in=buyin)
 
         # Inline structure metadata when PokerAtlas renders chips/levels/late-reg
-        # inside the tournament block.
+        # inside the tournament block (supports both "20,000 chips" and "20K chips").
         plain_block = re.sub(r'<[^>]+>', ' ', block)
         inline_stack = None
-        sm_inline = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d[\d,]{3,6})|\b(\d{1,3}(?:,\d{3})+)\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
-        if sm_inline:
+        sm_k = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d+(?:\.\d+)?)\s*k\b|\b(\d+(?:\.\d+)?)\s*k\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
+        if sm_k:
             try:
-                sv = int((sm_inline.group(1) or sm_inline.group(2)).replace(',', ''))
+                sv = int(round(float(sm_k.group(1) or sm_k.group(2)) * 1000))
                 if 1000 <= sv <= 500000:
                     inline_stack = sv
             except ValueError:
                 pass
+        if inline_stack is None:
+            sm_inline = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d[\d,]{3,6})|\b(\d{1,3}(?:,\d{3})+)\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
+            if sm_inline:
+                try:
+                    sv = int((sm_inline.group(1) or sm_inline.group(2)).replace(',', ''))
+                    if 1000 <= sv <= 500000:
+                        inline_stack = sv
+                except ValueError:
+                    pass
         inline_level_min = None
         lm_inline = re.search(r'\b(\d{1,3})\s*(?:-|\s)?min(?:ute)?s?\s*(?:levels?|blinds?)\b', plain_block, re.I)
         if lm_inline:
@@ -2224,6 +2233,10 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         if spdf_m:
             raw_pdf = spdf_m.group(1).strip()
             inline_struct_url = ('https://www.pokeratlas.com' + raw_pdf) if raw_pdf.startswith('/') else raw_pdf
+        inline_rebuy = None
+        rm_inline = re.search(r'\b(unlimited\s+re-?entries|unlimited\s+rebuys|re-?entry|rebuy(?:\s*&\s*add-?on)?|freezeout)\b', plain_block, re.I)
+        if rm_inline:
+            inline_rebuy = rm_inline.group(1).strip()[:80]
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2236,6 +2249,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 level_duration_minutes=inline_level_min,
                 late_reg=inline_late_reg,
                 struct_url=inline_struct_url,
+                rebuy_addon=inline_rebuy,
                 state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)

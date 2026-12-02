@@ -1,0 +1,158 @@
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  TRAVEL_HUB_PRESETS,
+  readSavedHomeMarket,
+  saveHomeMarket,
+  clearSavedHomeMarket,
+} from '../../lib/poker-near-me/homeMarket.mjs';
+
+/**
+ * Saved Home Market & One-Tap Travel Mode Bar for the Poker Near Me lobby.
+ * Lets players save their current market and switch into major US poker hubs
+ * in one tap without fighting browser geolocation prompts.
+ */
+export default function HomeMarketBar({ currentLocation, currentCity, currentState, onSelectMarket }) {
+  const [savedHome, setSavedHome] = useState(null);
+  const [activeId, setActiveId] = useState(null);
+
+  useEffect(() => {
+    setSavedHome(readSavedHomeMarket());
+  }, []);
+
+  const handleSelectPreset = (preset) => {
+    setActiveId(preset.id);
+    if (typeof onSelectMarket === 'function') {
+      onSelectMarket(preset);
+    }
+    fetch('/api/poker/search-telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_type: 'hub_preset_selected',
+        surface: 'lobby',
+        query_bucket: preset.id,
+        state_code: preset.state,
+      }),
+    }).catch(() => {});
+  };
+
+  const handleSaveCurrentAsHome = () => {
+    if (!currentLocation || !Number.isFinite(Number(currentLocation.lat))) return;
+    const market = {
+      label: [currentCity, currentState].filter(Boolean).join(', ') || 'My Home Market',
+      city: currentCity || '',
+      state: currentState || '',
+      lat: Number(currentLocation.lat),
+      lng: Number(currentLocation.lng),
+      radius: 50,
+    };
+    if (saveHomeMarket(market)) {
+      setSavedHome(readSavedHomeMarket());
+    }
+  };
+
+  const handleClearHome = () => {
+    clearSavedHomeMarket();
+    setSavedHome(null);
+  };
+
+  return (
+    <div className="pnm-hm-bar" role="region" aria-label="Travel Mode And Home Market Presets">
+      <div className="pnm-hm-row">
+        <span className="pnm-hm-label">Travel Mode:</span>
+        {savedHome && (
+          <button
+            type="button"
+            className={`pnm-hm-chip pnm-hm-chip-home ${activeId === 'saved-home' ? 'pnm-hm-chip-active' : ''}`}
+            onClick={() => handleSelectPreset({ ...savedHome, id: 'saved-home' })}
+          >
+            Home: {savedHome.label}
+          </button>
+        )}
+        {TRAVEL_HUB_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className={`pnm-hm-chip ${activeId === preset.id ? 'pnm-hm-chip-active' : ''}`}
+            onClick={() => handleSelectPreset(preset)}
+          >
+            {preset.label}
+          </button>
+        ))}
+        {currentLocation && !savedHome && (
+          <button type="button" className="pnm-hm-action" onClick={handleSaveCurrentAsHome}>
+            Save Home Market
+          </button>
+        )}
+        {savedHome && (
+          <button type="button" className="pnm-hm-action" onClick={handleClearHome}>
+            Clear Home
+          </button>
+        )}
+        <Link href="/hub/poker-near-me/compare" className="pnm-hm-compare">
+          Compare Rooms
+        </Link>
+      </div>
+
+      <style jsx>{`
+        .pnm-hm-bar {
+          margin: 10px 0 14px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: rgba(15, 23, 42, 0.85);
+          border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .pnm-hm-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .pnm-hm-label {
+          font-size: 12px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .pnm-hm-chip,
+        .pnm-hm-action,
+        .pnm-hm-compare {
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
+          padding: 0 12px;
+          border-radius: 999px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          text-decoration: none;
+        }
+        .pnm-hm-chip {
+          background: rgba(30, 41, 59, 0.9);
+          border: 1px solid rgba(148, 163, 184, 0.25);
+          color: #e2e8f0;
+        }
+        .pnm-hm-chip-home {
+          border-color: rgba(16, 185, 129, 0.45);
+          color: #6ee7b7;
+        }
+        .pnm-hm-chip-active {
+          background: rgba(2, 132, 199, 0.28);
+          border-color: #38bdf8;
+          color: #ffffff;
+        }
+        .pnm-hm-action {
+          background: transparent;
+          border: 1px dashed rgba(148, 163, 184, 0.4);
+          color: #cbd5e1;
+        }
+        .pnm-hm-compare {
+          background: rgba(2, 132, 199, 0.2);
+          border: 1px solid rgba(56, 189, 248, 0.4);
+          color: #7dd3fc;
+          margin-left: auto;
+        }
+      `}</style>
+    </div>
+  );
+}
