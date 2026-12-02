@@ -217,6 +217,45 @@ function verifyExplicitPreflopLine(node, state) {
     };
   }
 
+  if (pl.pot_type === 'squeeze') {
+    const {
+      opener,
+      open_chips: openChips,
+      flat_caller: flatCaller,
+      three_bettor: threeBettor,
+      three_bet_chips: threeBetChips,
+      caller,
+      ante_chips: anteChips = 0,
+    } = pl;
+    if (typeof opener !== 'string' || typeof flatCaller !== 'string'
+      || typeof threeBettor !== 'string' || typeof caller !== 'string'
+      || opener !== caller || opener === flatCaller || opener === threeBettor || flatCaller === threeBettor
+      || !inHand.has(threeBettor) || !inHand.has(caller) || inHand.has(flatCaller)) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || !Number.isSafeInteger(anteChips) || anteChips < 0
+      || openChips <= cpb || threeBetChips <= openChips) return null;
+    const deadBlinds = (!inHand.has('SB') && flatCaller !== 'SB' ? sb : 0)
+      + (!inHand.has('BB') && flatCaller !== 'BB' ? cpb : 0);
+    const deadChips = openChips + deadBlinds + anteChips;
+    if (state.root_pot_chips !== 2 * threeBetChips + deadChips) return null;
+    return {
+      potType: 'squeeze',
+      opener,
+      openChips,
+      flatCaller,
+      threeBettor,
+      threeBetChips,
+      fourBettor: null,
+      fourBetChips: null,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips,
+      finalPreflopChips: threeBetChips,
+      deadChips,
+    };
+  }
+
   if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips) && pl.ante_chips > 0) {
     const { opener, open_chips: openChips, caller, ante_chips: anteChips } = pl;
     if (typeof opener !== 'string' || typeof caller !== 'string' || opener === caller

@@ -35,7 +35,7 @@ const gradingReceipt = await load('src/lib/training/gradingReceipt.mjs');
 
 const USER_ID = '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e';
 const GAME_IDS = TRAINING_LIBRARY.map((game) => game.id);
-const PREFLOP_LOCAL_RANGE_GAMES = ['cash-001', 'cash-008'];
+const PREFLOP_LOCAL_RANGE_GAMES = ['cash-001'];
 
 function classify(gameId) {
   const declared = pioQueryService.getGameConfig(gameId);
@@ -209,7 +209,7 @@ test('every other PioSOLVER game takes the same honest authored fallback with an
 
 test('chart games fail closed without audited chart rows and never 500', async () => {
   const chartGames = GAME_IDS.filter((gameId) => classify(gameId) === 'chart_rows_required');
-  assert.deepEqual(chartGames, ['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016', 'spins-004', 'spins-007']);
+  assert.deepEqual(chartGames, ['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016', 'mtt-020', 'spins-004', 'spins-007']);
   for (const gameId of chartGames) {
     const { response, refusalLine, db } = await requestCampaignBatch(gameId, 1);
     assert.equal(response.statusCode, 404, `${gameId}: ${JSON.stringify(response.body).slice(0, 160)}`);

@@ -481,6 +481,7 @@ export default function PreflopCharts() {
                 { id: 'Tournament_9max_bba', label: '9-Max BBA' },
                 { id: 'Tournament_6max_bba', label: '6-Max BBA' },
                 { id: 'Tournament_6max_pko_bba', label: '6-Max PKO' },
+                { id: 'Tournament_6max_pko_late_bba', label: '6-Max PKO Late' },
                 { id: 'Tournament_3max_bba', label: '3-Max Spin' },
               ].map((fam) => (
                 <button

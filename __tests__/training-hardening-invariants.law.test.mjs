@@ -177,6 +177,14 @@ test('4. 107-game cross-file config parity and case-insensitive getStackDepthNum
     const expectedEngine = pio.sourceOfTruth === 'ICMIZER' ? 'CHART' : pio.sourceOfTruth === 'SCENARIO' ? 'SCENARIO' : 'PIO';
     assert.equal(gc.engine, expectedEngine, `${id}: GAME_CONFIGS.engine (${gc.engine}) !== PIOQueryService (${pio.sourceOfTruth})`);
 
+    if (pio.validatedPioCatalog === true) {
+      assert.notEqual(
+        pio.pioStreet,
+        'preflop',
+        `${id}: validated PioSOLVER postflop catalog game must not declare pioStreet: 'preflop' (routes away from SOLVER_EXACT cache)`,
+      );
+    }
+
     if (pio.sourceOfTruth === 'ICMIZER') {
       const expectedStack = `${pio.chartMinStack}-${pio.chartMaxStack}BB`;
       assert.equal(gc.stackDepth, expectedStack, `${id}: GAME_CONFIGS.stackDepth (${gc.stackDepth}) !== ${expectedStack}`);

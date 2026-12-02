@@ -25,7 +25,7 @@ export const PLAYER_COUNT_MAP = {
     'mtt-017': 9, // Blind Defense MTT
     'mtt-018': 9, // Button Warfare
     'mtt-019': 9, // Stop & Go
-    'mtt-020': 9, // Multi-way Bounty
+    'mtt-020': 6, // Multi-way Bounty (6-Max Late-Stage PKO Charts)
     'mtt-021': 9, // Check-Shove Power
     'mtt-022': 9, // Clock Management
     'mtt-023': 9, // Registration Edge

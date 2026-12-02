@@ -446,13 +446,16 @@ const SOLVER_GAMES = [
   { gameId: 'spins-003', tableSizes: [3] },
   { gameId: 'spins-010', tableSizes: [3] },
   { gameId: 'mtt-003', tableSizes: [6, 9] },
+  { gameId: 'mtt-010', tableSizes: [9] },
   { gameId: 'mtt-019', tableSizes: [9] },
   { gameId: 'spins-002', tableSizes: [3] },
   { gameId: 'adv-003', tableSizes: [6] },
 ];
 // The answer button appends its key hint and chip amount to the label
-// ("Check2", "Call 7.5 BB17.5 BB"), so only the leading word is read.
-const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no)(?![a-z])/i;
+// ("Check2", "Call 7.5 BB17.5 BB"), and grouped difficulty mode renders
+// sizing-band labels ("Medium Bet · 41-80% Pot", "Large Bet · 81-100% Pot",
+// "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
+const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
 for (const game of SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
