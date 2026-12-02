@@ -124,9 +124,9 @@ test('PNM API security, privacy, caching, and offset-resolution source invariant
   assert.match(followAlerts, /supabaseServerClient/, 'follow-alerts uses resilient supabaseServerClient');
 
   const venues = read('pages/api/poker/venues.js');
-  assert.match(venues, /const scheduleLastScrapedAt = venues\[0\]\?\.schedule_last_scraped_at \?\? null;\s*const venue = projectPublicVenueRow\(venues\[0\]\);/, 'single-venue query captures schedule_last_scraped_at internally then projects public allow-list');
-  assert.match(venues, /schedule_last_scraped_at: scheduleLastScrapedAt/, 'schedule freshness receives internal schedule_last_scraped_at without exposing it on venue');
-  assert.doesNotMatch(venues, /\bvenue\s*=\s*projectPublicVenueRow\(venue\)/, 'const venue must never be reassigned');
+  assert.match(venues, /let venue = \{ \.\.\.venues\[0\] \};/, 'single-venue lookup binds mutable let venue so public projection never throws const-assign TypeError');
+  assert.match(venues, /venue\.schedule_freshness = describeVenueScheduleFreshness\(venue, freshnessRows\)/, 'schedule freshness reads internal schedule_last_scraped_at before public projection');
+  assert.match(venues, /venue = projectPublicVenueRow\(venue\)/, 'single-venue response projects public allow-list before redaction');
   assert.match(venues, /data\.is_suppressed \|\| data\.is_active === false/, 'direct ID lookup rejects inactive venues');
   assert.match(venues, /const resolvedIdStr = String\(venue\?\.id/, 'single-venue subqueries use resolved venue.id');
 
