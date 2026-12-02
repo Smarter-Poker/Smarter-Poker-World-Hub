@@ -12,7 +12,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -22,10 +22,14 @@ import {
   BookOpen,
   HelpCircle,
   ExternalLink,
+  Volume2,
+  Square,
 } from 'lucide-react';
 import Card from '../Card';
 import Chip from '../Chip';
 import { getLingoBySlug } from '../../../content/academy/lingo';
+import { trainingSounds } from '../../../utils/trainingSounds';
+import { useHaptics } from '../../../hooks/useHaptics';
 
 function parseCardCode(code) {
   if (!code || typeof code !== 'string') return { rank: 'A', suit: 's' };
@@ -56,10 +60,87 @@ function CardRow({ codes = [], label }) {
 }
 
 export default function LessonCanvas({ lesson }) {
+  const { success, error: hapticError } = useHaptics();
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [speechRate, setSpeechRate] = useState(1.0);
+  const [speechSupported, setSpeechSupported] = useState(false);
+
+  useEffect(() => {
+    setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
+  }, []);
+
+  // Reset per-lesson interactive state & stop narration cleanly whenever lesson changes
+  useEffect(() => {
+    setSelectedQuickIdx(null);
+    setActiveLingo(null);
+    setSpeaking(false);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+    };
+  }, [lesson?.id, lesson?.headline]);
 
   if (!lesson) return null;
+
+  function buildLessonSpeechText() {
+    const parts = [lesson.headline, lesson.summary];
+    for (const sec of lesson.sections || []) {
+      if (sec.heading) parts.push(sec.heading);
+      if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
+      if (Array.isArray(sec.bullets)) parts.push(...sec.bullets);
+    }
+    if (lesson.mythBuster) {
+      parts.push(`Myth Buster. Myth: ${lesson.mythBuster.myth}. Truth: ${lesson.mythBuster.truth}.`);
+    }
+    if (lesson.beginnerTrap) parts.push(`Beginner Trap: ${lesson.beginnerTrap}`);
+    if (lesson.proTip) parts.push(`Winning Habit: ${lesson.proTip}`);
+    return parts.filter(Boolean).join('. ');
+  }
+
+  function handleToggleSpeech() {
+    if (!speechSupported || typeof window === 'undefined') return;
+    const synth = window.speechSynthesis;
+    if (speaking) {
+      try {
+        synth.cancel();
+      } catch {}
+      setSpeaking(false);
+      return;
+    }
+    try {
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(buildLessonSpeechText());
+      utter.rate = speechRate;
+      utter.onend = () => setSpeaking(false);
+      utter.onerror = () => setSpeaking(false);
+      setSpeaking(true);
+      synth.speak(utter);
+    } catch {
+      setSpeaking(false);
+    }
+  }
+
+  function handleSelectQuick(idx) {
+    setSelectedQuickIdx(idx);
+    const isRight = idx === lesson.quickCheck?.answerIndex;
+    if (isRight) {
+      trainingSounds.play('correct');
+      success();
+    } else {
+      trainingSounds.play('wrong');
+      hapticError();
+    }
+  }
 
   const lingoItems = (lesson.lingoSlugs || [])
     .map((slug) => getLingoBySlug(slug))
@@ -67,7 +148,7 @@ export default function LessonCanvas({ lesson }) {
 
   return (
     <article style={{ display: 'grid', gap: 18 }}>
-      {/* Answer-first Summary Banner */}
+      {/* Answer-first Summary Banner + Hands-Free Audio Narrator */}
       <div
         style={{
           padding: '16px 18px',
@@ -76,8 +157,59 @@ export default function LessonCanvas({ lesson }) {
           border: '1px solid rgba(0, 212, 255, 0.25)',
         }}
       >
-        <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#00D4FF', marginBottom: 6 }}>
-          Core Takeaway · About {lesson.durationMin || 4} Min Read
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#00D4FF' }}>
+            Core Takeaway · About {lesson.durationMin || 4} Min Read
+          </div>
+
+          {speechSupported && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                onClick={handleToggleSpeech}
+                aria-pressed={speaking}
+                style={{
+                  minHeight: 38,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: speaking ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
+                  background: speaking ? 'rgba(74, 222, 128, 0.16)' : 'rgba(6, 16, 31, 0.72)',
+                  color: speaking ? '#86EFAC' : '#E0F2FE',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+                <span>{speaking ? 'Stop Audio' : 'Listen To Lesson'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const rates = [0.9, 1.0, 1.25, 1.5];
+                  const next = rates[(rates.indexOf(speechRate) + 1) % rates.length];
+                  setSpeechRate(next);
+                }}
+                aria-label="Change narration playback speed"
+                style={{
+                  minHeight: 38,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(148,163,184,0.25)',
+                  background: 'rgba(6, 16, 31, 0.72)',
+                  color: '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {speechRate}x
+              </button>
+            </div>
+          )}
         </div>
         <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(19px, 2.5vw, 24px)', fontWeight: 800, color: '#F8FAFC' }}>
           {lesson.headline}
@@ -353,7 +485,7 @@ export default function LessonCanvas({ lesson }) {
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setSelectedQuickIdx(idx)}
+                  onClick={() => handleSelectQuick(idx)}
                   style={{
                     minHeight: 44,
                     padding: '10px 14px',

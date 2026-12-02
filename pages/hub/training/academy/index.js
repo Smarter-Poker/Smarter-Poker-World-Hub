@@ -22,6 +22,7 @@ import {
   ArrowRight,
   Award,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   Compass,
   Flame,
@@ -48,7 +49,10 @@ import {
   FIVE_PILLARS,
   GOAL_TRACKS,
 } from '../../../../src/content/academy/curriculum';
+import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import CheatSheetDrawer from '../../../../src/components/training/academy/CheatSheetDrawer';
+import LingoEncyclopediaModal from '../../../../src/components/training/academy/LingoEncyclopediaModal';
+import ThirtyDayCalendarStrip from '../../../../src/components/training/academy/ThirtyDayCalendarStrip';
 import PlacementQuizModal from '../../../../src/components/training/academy/PlacementQuizModal';
 import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
 import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
@@ -81,6 +85,7 @@ export default function PokerAcademyCommandCenter() {
   const [loading, setLoading] = useState(true);
   const [activePhaseId, setActivePhaseId] = useState('phase-1');
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [lingoOpen, setLingoOpen] = useState(false);
   const [placementOpen, setPlacementOpen] = useState(false);
   const [savingTrack, setSavingTrack] = useState(false);
 
@@ -199,6 +204,28 @@ export default function PokerAcademyCommandCenter() {
             </Link>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setLingoOpen(true)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  color: '#BAE6FD',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <BookOpen size={15} color="#38BDF8" aria-hidden="true" />
+                <span>Lingo Vault (120)</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setCheatSheetOpen(true)}
@@ -447,6 +474,14 @@ export default function PokerAcademyCommandCenter() {
               ))}
             </div>
           </section>
+
+          {/* Interactive 30-Day Calendar */}
+          <ThirtyDayCalendarStrip
+            currentDay={currentDay}
+            completedLessonIds={progress?.completedLessonIds || []}
+            bestScores={bestScores}
+            highestUnlockedPhase={highestUnlockedPhase}
+          />
 
           {/* 5-Phase Interactive Stepper + Course Syllabus */}
           <section aria-labelledby="roadmap-h" style={{ display: 'grid', gap: 16 }}>
@@ -745,24 +780,27 @@ export default function PokerAcademyCommandCenter() {
                 {selectedTrack.description}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {selectedTrack.recommendedGames.slice(0, 3).map((gid) => (
-                  <Link
-                    key={gid}
-                    href={`/hub/training?autoLaunch=${gid}`}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: 8,
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid rgba(148,163,184,0.2)',
-                      color: '#00D4FF',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    GTO Bridge: {gid} →
-                  </Link>
-                ))}
+                {selectedTrack.recommendedGames.slice(0, 3).map((gid) => {
+                  const game = getGameById(gid);
+                  return (
+                    <Link
+                      key={gid}
+                      href={`/hub/training?autoLaunch=${gid}`}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(255,255,255,0.05)',
+                        border: '1px solid rgba(148,163,184,0.2)',
+                        color: '#00D4FF',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      {game ? game.name : gid} →
+                    </Link>
+                  );
+                })}
               </div>
             </div>
 
@@ -841,6 +879,7 @@ export default function PokerAcademyCommandCenter() {
       </HubPageShell>
 
       <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
       <PlacementQuizModal
         isOpen={placementOpen}
         onClose={() => setPlacementOpen(false)}

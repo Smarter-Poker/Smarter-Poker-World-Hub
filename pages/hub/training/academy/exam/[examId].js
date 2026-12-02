@@ -38,10 +38,14 @@ import PageTransition from '../../../../../src/components/transitions/PageTransi
 import Card from '../../../../../src/components/training/Card';
 import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
 import {
+  ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
+  ALL_COURSES,
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
+import { trainingSounds } from '../../../../../src/utils/trainingSounds';
+import { useHaptics } from '../../../../../src/hooks/useHaptics';
 
 function resolveAssessmentKind(examId) {
   if (!examId) return null;
@@ -106,6 +110,7 @@ export default function AcademyExamPage() {
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const resolved = resolveAssessmentKind(examId);
 
+  const { tap, success, error: hapticError } = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -114,6 +119,8 @@ export default function AcademyExamPage() {
   const [answers, setAnswers] = useState({});
   const [gradedPayload, setGradedPayload] = useState(null);
   const [certificate, setCertificate] = useState(null);
+  const [focusMode, setFocusMode] = useState(true);
+  const [focusIdx, setFocusIdx] = useState(0);
 
   useEffect(() => {
     setAuthUser(getAuthUser());
@@ -131,6 +138,7 @@ export default function AcademyExamPage() {
     setError(null);
     setGradedPayload(null);
     setAnswers({});
+    setFocusIdx(0);
 
     authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
       .then((res) => res.json())
@@ -157,6 +165,50 @@ export default function AcademyExamPage() {
   const questions = assessment?.questions || [];
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
+  const activeQuestion = questions[focusIdx] || questions[0] || null;
+
+  // Smart Post-Pass Next Step Resolver
+  const nextStepLink = (() => {
+    if (!resolved) return null;
+    if (resolved.type === 'course_quiz') {
+      const idx = ALL_COURSES.findIndex((c) => c.id === resolved.targetId);
+      const cur = idx >= 0 ? ALL_COURSES[idx] : null;
+      const nxt = idx >= 0 ? ALL_COURSES[idx + 1] : null;
+      if (cur && nxt && nxt.phaseId === cur.phaseId) {
+        return { href: `/hub/training/academy/${nxt.phaseId}/${nxt.id}`, label: `Next Course: ${nxt.number} ${nxt.title}` };
+      }
+      if (cur) {
+        return { href: `/hub/training/academy/exam/${cur.phaseId}`, label: `Take ${cur.phaseId.replace('phase-', 'Phase ')} Boss Exam` };
+      }
+    }
+    if (resolved.type === 'phase_exam') {
+      const pIdx = ACADEMY_PHASES.findIndex((p) => p.id === resolved.targetId);
+      const nxtPhase = pIdx >= 0 ? ACADEMY_PHASES[pIdx + 1] : null;
+      if (nxtPhase && nxtPhase.courses[0]) {
+        return { href: `/hub/training/academy/${nxtPhase.id}/${nxtPhase.courses[0].id}`, label: `Start ${nxtPhase.title}` };
+      }
+      return { href: '/hub/training/academy/exam/capstone', label: 'Launch Day 30 Graduation Capstone' };
+    }
+    return null;
+  })();
+
+  useEffect(() => {
+    if (!focusMode || gradedPayload || !activeQuestion) return;
+    function onKey(e) {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const map = { '1': 0, '2': 1, '3': 2, '4': 3 };
+      if (e.key in map && activeQuestion.options[map[e.key]]) {
+        tap();
+        setAnswers((prev) => ({ ...prev, [activeQuestion.id]: activeQuestion.options[map[e.key]].id }));
+      } else if (e.key === 'ArrowRight' && focusIdx < questions.length - 1) {
+        setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft' && focusIdx > 0) {
+        setFocusIdx((i) => Math.max(0, i - 1));
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, tap]);
 
   async function handleSubmit() {
     if (!allAnswered || submitting || !resolved) return;
@@ -175,6 +227,13 @@ export default function AcademyExamPage() {
       const data = await res.json();
       if (data?.success) {
         setGradedPayload(data);
+        if (data.graded?.passed) {
+          trainingSounds.play('correct');
+          success();
+        } else {
+          trainingSounds.play('wrong');
+          hapticError();
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (data.graded?.passed && typeof window !== 'undefined') {
           import('canvas-confetti')
@@ -319,14 +378,37 @@ export default function AcademyExamPage() {
                 )}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {gradedPayload.graded.passed && nextStepLink && (
+                    <Link
+                      href={nextStepLink.href}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 18px',
+                        borderRadius: 8,
+                        background: '#4ADE80',
+                        color: '#06101F',
+                        fontWeight: 800,
+                        fontSize: 13.5,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span>{nextStepLink.label}</span>
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  )}
+
                   <Link
                     href="/hub/training/academy"
                     style={{
                       minHeight: 44,
                       padding: '0 18px',
-                      borderRadius: 10,
-                      background: '#00D4FF',
-                      color: '#06101F',
+                      borderRadius: 8,
+                      background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
+                      border: gradedPayload.graded.passed && nextStepLink ? '1px solid rgba(148,163,184,0.35)' : 'none',
+                      color: gradedPayload.graded.passed && nextStepLink ? '#F1F5F9' : '#06101F',
                       fontWeight: 800,
                       fontSize: 13.5,
                       textDecoration: 'none',
@@ -335,7 +417,7 @@ export default function AcademyExamPage() {
                       gap: 6,
                     }}
                   >
-                    <span>Continue Academy Roadmap</span>
+                    <span>Academy Roadmap</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </Link>
 
@@ -433,58 +515,241 @@ export default function AcademyExamPage() {
           {/* Active Unsubmitted Questions */}
           {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <header style={{ padding: 18, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
-                <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
+              <header style={{ padding: 18, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)', display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      aria-pressed={focusMode}
+                      onClick={() => setFocusMode(true)}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        border: focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
+                        background: focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                        color: focusMode ? '#E0F2FE' : '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Focus Card Mode
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!focusMode}
+                      onClick={() => setFocusMode(false)}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        border: !focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
+                        background: !focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                        color: !focusMode ? '#E0F2FE' : '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      All Questions
+                    </button>
+                  </div>
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#94A3B8' }}>
                   <span>{countLabel(questions.length, 'Question')}</span>
                   <span>Pass Threshold: {assessment.passThreshold}%</span>
                   <span style={{ color: '#00D4FF', fontWeight: 700 }}>
                     Answered: {answeredCount}/{questions.length}
                   </span>
+                  {focusMode && <span>Keys: 1-4 Answer · Left/Right Navigate</span>}
+                </div>
+                <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${Math.round((answeredCount / Math.max(1, questions.length)) * 100)}%`,
+                      background: allAnswered ? '#4ADE80' : '#00D4FF',
+                      transition: 'width 0.25s ease',
+                    }}
+                  />
                 </div>
               </header>
 
-              {questions.map((q, idx) => (
-                <div
-                  key={q.id}
-                  style={{
-                    padding: 18,
-                    borderRadius: 8,
-                    background: 'rgba(15, 23, 42, 0.72)',
-                    border: '1px solid rgba(148, 163, 184, 0.16)',
-                  }}
-                >
-                  <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', marginBottom: 12 }}>
-                    {idx + 1}. {q.prompt}
-                  </div>
-                  <QuestionVisual visual={q.visual} />
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    {q.options.map((opt) => {
-                      const selected = answers[q.id] === opt.id;
+              {focusMode && activeQuestion ? (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  {/* Quick Question Navigator */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {questions.map((q, idx) => {
+                      const isDone = Boolean(answers[q.id]);
+                      const isCur = idx === focusIdx;
                       return (
                         <button
-                          key={opt.id}
+                          key={q.id}
                           type="button"
-                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                          onClick={() => setFocusIdx(idx)}
+                          aria-label={`Jump to question ${idx + 1}`}
                           style={{
-                            minHeight: 46,
-                            padding: '10px 14px',
-                            borderRadius: 10,
-                            border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                            background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                            color: '#F1F5F9',
-                            textAlign: 'left',
-                            fontSize: 13.5,
+                            minWidth: 38,
+                            minHeight: 38,
+                            borderRadius: 6,
+                            border: isCur ? '2px solid #00D4FF' : isDone ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
+                            background: isCur ? 'rgba(0, 212, 255, 0.2)' : isDone ? 'rgba(74, 222, 128, 0.14)' : 'rgba(255,255,255,0.03)',
+                            color: isCur ? '#E0F2FE' : isDone ? '#86EFAC' : '#94A3B8',
+                            fontSize: 12,
+                            fontWeight: 800,
                             cursor: 'pointer',
                           }}
                         >
-                          {opt.label}
+                          {idx + 1}
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Single Focused Question Card */}
+                  <div
+                    style={{
+                      padding: 20,
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.78)',
+                      border: '1px solid rgba(0, 212, 255, 0.26)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 6, textTransform: 'uppercase' }}>
+                      Question {focusIdx + 1} Of {questions.length}
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
+                      {activeQuestion.prompt}
+                    </div>
+                    <QuestionVisual visual={activeQuestion.visual} />
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {activeQuestion.options.map((opt, optIdx) => {
+                        const selected = answers[activeQuestion.id] === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              tap();
+                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
+                            }}
+                            style={{
+                              minHeight: 48,
+                              padding: '10px 14px',
+                              borderRadius: 8,
+                              border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                              background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                              color: '#F1F5F9',
+                              textAlign: 'left',
+                              fontSize: 14,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 700 }}>{optIdx + 1}.</span>
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 10 }}>
+                      <button
+                        type="button"
+                        disabled={focusIdx === 0}
+                        onClick={() => setFocusIdx((i) => Math.max(0, i - 1))}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 14px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(148,163,184,0.28)',
+                          background: 'rgba(255,255,255,0.04)',
+                          color: focusIdx === 0 ? '#64748B' : '#F1F5F9',
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: focusIdx === 0 ? 'not-allowed' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <ArrowLeft size={14} aria-hidden="true" />
+                        <span>Previous</span>
+                      </button>
+
+                      {focusIdx < questions.length - 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setFocusIdx((i) => Math.min(questions.length - 1, i + 1))}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 16px',
+                            borderRadius: 8,
+                            border: 'none',
+                            background: '#00D4FF',
+                            color: '#06101F',
+                            fontWeight: 800,
+                            fontSize: 13,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <span>Next Question</span>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              ))}
+              ) : (
+                questions.map((q, idx) => (
+                  <div
+                    key={q.id}
+                    style={{
+                      padding: 18,
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                    }}
+                  >
+                    <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', marginBottom: 12 }}>
+                      {idx + 1}. {q.prompt}
+                    </div>
+                    <QuestionVisual visual={q.visual} />
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {q.options.map((opt) => {
+                        const selected = answers[q.id] === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              tap();
+                              setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
+                            }}
+                            style={{
+                              minHeight: 46,
+                              padding: '10px 14px',
+                              borderRadius: 8,
+                              border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
+                              background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                              color: '#F1F5F9',
+                              textAlign: 'left',
+                              fontSize: 13.5,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
 
               <button
                 type="button"
