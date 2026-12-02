@@ -74,7 +74,45 @@ export function parseSmartDiscoveryQuery(rawQuery) {
 
   const open24h = /\b(24\s*\/?\s*7|24\s*hours?|open\s*late|all\s*night)\b/i.test(lower);
   const openNow = /\b(open\s*now|running\s*now|tonight)\b/i.test(lower);
-  const tournamentIntent = /\b(tournament|tournaments|mtt|daily|gtd|guaranteed|deepstack|bounty|freeroll)\b/i.test(lower) || maxBuyin !== null || minGuaranteed !== null;
+  const tournamentIntent = /\b(tournament|tournaments|tourney|tourneys|mtt|daily|gtd|guaranteed|deepstack|bounty|freeroll)\b/i.test(lower) || maxBuyin !== null || minGuaranteed !== null;
+
+  let dayIntent = null;
+  if (/\btonight\b/i.test(lower)) dayIntent = 'tonight';
+  else if (/\btoday\b/i.test(lower)) dayIntent = 'today';
+  else if (/\btomorrow\b/i.test(lower)) dayIntent = 'tomorrow';
+  else if (/\bthis\s+weekend\b|\bweekend\b/i.test(lower)) dayIntent = 'weekend';
+  else {
+    const wd = lower.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    if (wd) dayIntent = wd[1].charAt(0).toUpperCase() + wd[1].slice(1).toLowerCase();
+  }
+
+  const CORRIDOR_PATTERNS = [
+    { re: /\b(?:las\s+vegas|vegas|strip)\b/i, corridor: 'Las Vegas', stateCode: 'NV' },
+    { re: /\b(?:south\s+florida|miami|ft\.?\s*lauderdale|fort\s+lauderdale|hollywood\s+fl|pompano)\b/i, corridor: 'South Florida', stateCode: 'FL' },
+    { re: /\b(?:tampa|st\.?\s*pete|sarasota)\b/i, corridor: 'Tampa Bay', stateCode: 'FL' },
+    { re: /\b(?:austin|round\s+rock)\b/i, corridor: 'Austin', stateCode: 'TX' },
+    { re: /\b(?:houston)\b/i, corridor: 'Houston', stateCode: 'TX' },
+    { re: /\b(?:dallas|dfw|fort\s+worth)\b/i, corridor: 'Dallas / DFW', stateCode: 'TX' },
+    { re: /\b(?:los\s+angeles|la\s+poker|in\s+la\b|near\s+la\b)\b/i, corridor: 'Los Angeles', stateCode: 'CA' },
+    { re: /\b(?:bay\s+area|san\s+jose|san\s+francisco)\b/i, corridor: 'Bay Area', stateCode: 'CA' },
+    { re: /\b(?:atlantic\s+city|in\s+ac\b)\b/i, corridor: 'Atlantic City', stateCode: 'NJ' },
+    { re: /\b(?:phoenix|scottsdale)\b/i, corridor: 'Phoenix / Scottsdale', stateCode: 'AZ' },
+    { re: /\b(?:boston|new\s+england)\b/i, corridor: 'Boston', stateCode: 'MA' },
+    { re: /\b(?:chicago|chicagoland)\b/i, corridor: 'Chicago', stateCode: 'IL' },
+  ];
+  let corridor = null;
+  let stateCode = null;
+  for (const item of CORRIDOR_PATTERNS) {
+    if (item.re.test(lower)) {
+      corridor = item.corridor;
+      stateCode = item.stateCode;
+      break;
+    }
+  }
+  if (!stateCode) {
+    const stMatch = original.match(/\b(?:in|near)\s+([A-Z]{2})\b/);
+    if (stMatch) stateCode = stMatch[1];
+  }
 
   return {
     original,
@@ -86,5 +124,8 @@ export function parseSmartDiscoveryQuery(rawQuery) {
     open24h,
     openNow,
     tournamentIntent,
+    dayIntent,
+    corridor,
+    stateCode,
   };
 }

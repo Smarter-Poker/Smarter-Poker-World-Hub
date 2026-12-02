@@ -20,6 +20,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import {
   classifyScraperHealth,
   fetchAllRows,
@@ -384,6 +385,22 @@ export default async function handler(req, res) {
         ? 'warning'
         : 'healthy';
 
+    let directoryHygiene = null;
+    if (access.authorized) {
+      const snapVenues = Array.isArray(directorySnapshot)
+        ? directorySnapshot
+        : (directorySnapshot?.venues || []);
+      directoryHygiene = {
+        total_venues: snapVenues.length,
+        missing_logo: snapVenues.filter((v) => !v?.logo_url).length,
+        missing_hours: snapVenues.filter((v) => !(v?.hours_weekday || v?.hours_weekend || v?.hours)).length,
+        missing_stakes: snapVenues.filter((v) => !v?.games_offered && !v?.stakes_cash).length,
+        missing_phone: snapVenues.filter((v) => !v?.phone).length,
+        missing_website: snapVenues.filter((v) => !v?.website).length,
+        missing_tables: snapVenues.filter((v) => !v?.poker_tables).length,
+      };
+    }
+
     // Return 200 for healthy/stale (operational), 503 only for dead/critical
     // This prevents external monitors from flagging normal staleness as outages
     const httpStatus = overallStatus === 'critical' ? 503 : 200;
@@ -392,6 +409,7 @@ export default async function handler(req, res) {
       checked_at: now.toISOString(),
       scrapers: health,
       ...(catalogCollectors ? { catalog_collectors: catalogCollectors } : {}),
+      ...(directoryHygiene ? { directory_hygiene: directoryHygiene } : {}),
       issues,
       alert_history: alertHistory,
       thresholds: {

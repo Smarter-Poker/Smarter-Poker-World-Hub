@@ -426,6 +426,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 50, maxAgeSeconds: 60 * 2 }, // 2 min fallback only
         },
       },
+      // Offline-first casino floor cache for PNM schedules, series, tours, live-tables & directory snapshot
+      {
+        urlPattern: /\/(?:api\/poker\/(?:series|tours|live-tables)|data\/poker-venue-directory-snapshot\.json)/,
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: 'pnm-offline-catalog',
+          networkTimeoutSeconds: 6,
+          expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 12 }, // 12h casino-basement fallback
+        },
+      },
       // Never cache auth, financial, or realtime routes
       {
         urlPattern:

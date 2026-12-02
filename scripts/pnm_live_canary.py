@@ -129,34 +129,86 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     )
     record("follow_auth_guard", status == 401, {"status": status})
 
-    # 5. Daily tournaments (non-degraded, CDN cacheable, populated)
+    # 5. Daily tournaments (non-degraded, CDN cacheable, populated, payload budget, no internal leaks)
     status, headers, body = fetch_fn(f"{base}/api/poker/daily-tournaments?day=all")
     tournaments = body.get("tournaments") if isinstance(body, dict) and isinstance(body.get("tournaments"), list) else []
     degraded = bool(isinstance(body, dict) and (body.get("meta") or {}).get("degraded"))
     cc = headers.get("cache-control", "")
-    record("daily_tournaments", status == 200 and not degraded and len(tournaments) >= 100 and "no-store" not in cc, {
-        "status": status,
-        "count": len(tournaments),
-        "degraded": degraded,
-        "cache_control": cc,
-    })
+    serialized_bytes = len(json.dumps(body).encode("utf-8")) if isinstance(body, dict) else 0
+    leaked_internal_fields = sum(
+        1 for t in tournaments
+        if isinstance(t, dict) and ("scrape_html_hash" in t or "scrape_batch_id" in t)
+    )
+    bogus_gtd = sum(
+        1 for t in tournaments
+        if isinstance(t, dict)
+        and isinstance(t.get("buy_in"), (int, float))
+        and isinstance(t.get("guaranteed"), (int, float))
+        and 0 < t["guaranteed"] < 500
+        and t["guaranteed"] == t["buy_in"]
+    )
+    record(
+        "daily_tournaments",
+        status == 200
+        and not degraded
+        and len(tournaments) >= 100
+        and "no-store" not in cc
+        and serialized_bytes < 2_500_000
+        and leaked_internal_fields == 0
+        and bogus_gtd == 0,
+        {
+            "status": status,
+            "count": len(tournaments),
+            "bytes": serialized_bytes,
+            "degraded": degraded,
+            "leaked_internal_fields": leaked_internal_fields,
+            "bogus_gtd": bogus_gtd,
+            "cache_control": cc,
+        },
+    )
 
-    # 6. Series (populated, 0 HTML entities)
+    # 6. Series (populated, 0 HTML entities, 0 blank series_name)
     status, _, body = fetch_fn(f"{base}/api/poker/series?limit=500")
     series = (body.get("data") or body.get("series") or []) if isinstance(body, dict) else []
-    dirty = sum(1 for s in series if isinstance(s, dict) and HTML_ENTITY_RE.search(str(s.get("series_name") or "")))
-    record("series_catalog", status == 200 and len(series) >= 50 and dirty == 0, {
+    dirty = sum(
+        1 for s in series
+        if isinstance(s, dict) and HTML_ENTITY_RE.search(str(s.get("series_name") or s.get("name") or ""))
+    )
+    blank_names = sum(
+        1 for s in series
+        if isinstance(s, dict) and not str(s.get("series_name") or "").strip()
+    )
+    record("series_catalog", status == 200 and len(series) >= 50 and dirty == 0 and blank_names == 0, {
         "status": status,
         "count": len(series),
         "html_entities": dirty,
+        "blank_series_name": blank_names,
     })
 
-    # 7. Live cash tables
-    status, _, body = fetch_fn(f"{base}/api/poker/live-tables?list=true")
+    # 7. Live cash tables (compact link rate + strict ?game=PLO filter)
+    status, _, body = fetch_fn(f"{base}/api/poker/live-tables?compact=1")
     live_venues = body.get("venues") if isinstance(body, dict) and isinstance(body.get("venues"), list) else []
-    record("live_tables", status == 200 and len(live_venues) >= 50, {
+    unlinked_live = sum(1 for v in live_venues if isinstance(v, dict) and v.get("venue_id") is None)
+    unlinked_ratio = (unlinked_live / len(live_venues)) if live_venues else 1.0
+    record("live_tables", status == 200 and len(live_venues) >= 50 and unlinked_ratio < 0.05, {
         "status": status,
         "venues_reported": len(live_venues),
+        "unlinked_venues": unlinked_live,
+        "unlinked_ratio": round(unlinked_ratio, 4),
+    })
+
+    status_plo, _, body_plo = fetch_fn(f"{base}/api/poker/live-tables?game=PLO&limit=5")
+    plo_venues = body_plo.get("venues") if isinstance(body_plo, dict) and isinstance(body_plo.get("venues"), list) else []
+    non_plo_leaks = 0
+    for v in plo_venues:
+        for g in (v.get("games") or []):
+            fam = ((g.get("canonical") or {}).get("family") or "").upper()
+            if fam and fam not in ("PLO", "PLO8", "BIG_O", "LIMIT_OMAHA"):
+                non_plo_leaks += 1
+    record("live_tables_plo_filter", status_plo == 200 and len(plo_venues) <= 5 and non_plo_leaks == 0, {
+        "status": status_plo,
+        "venues": len(plo_venues),
+        "non_plo_leaks": non_plo_leaks,
     })
 
     failed = [c for c in checks if not c["ok"]]

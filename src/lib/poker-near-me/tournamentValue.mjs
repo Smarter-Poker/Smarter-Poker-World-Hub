@@ -221,10 +221,13 @@ export function buildVenueNavigationLinks(venue) {
   );
   if (!hasCoords && !query) return null;
 
+  const googleMaps = hasCoords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${query}`;
+
   return {
-    googleMaps: hasCoords
-      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-      : `https://www.google.com/maps/search/?api=1&query=${query}`,
+    googleMaps,
+    googleMapsUrl: googleMaps,
     appleMaps: hasCoords
       ? `https://maps.apple.com/?daddr=${lat},${lng}&q=${encodeURIComponent(venue.name || 'Poker Room')}`
       : `https://maps.apple.com/?q=${query}`,
@@ -234,10 +237,76 @@ export function buildVenueNavigationLinks(venue) {
     uber: hasCoords
       ? `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=${lat}&dropoff[longitude]=${lng}&dropoff[nickname]=${encodeURIComponent(venue.name || 'Poker Room')}`
       : null,
+    lyft: hasCoords
+      ? `https://lyft.com/ride?id=lyft&destination[latitude]=${lat}&destination[longitude]=${lng}`
+      : null,
   };
 }
 
-export { normalizeTournamentGuarantee } from './dailyTournamentData.mjs';
+export {
+  normalizeTournamentGuarantee,
+  parseTournamentFeePct,
+  classifyTournamentStructureSpeed,
+} from './dailyTournamentData.mjs';
+
+/**
+ * Evaluate whether a buy-in fits a player's bankroll using standard poker
+ * bankroll management guidelines (25 buy-ins cash, 50 buy-ins MTT).
+ */
+export function fitsBankroll(buyIn, bankroll, mode = 'mtt') {
+  const bi = Number(buyIn);
+  const br = Number(bankroll);
+  if (!Number.isFinite(bi) || bi <= 0 || !Number.isFinite(br) || br <= 0) {
+    return { fits: null, buyInMultiple: null, recommendedMinBankroll: null, label: null };
+  }
+  const requiredMultiple = mode === 'cash' ? 25 : 50;
+  const buyInMultiple = Math.round((br / bi) * 10) / 10;
+  const recommendedMinBankroll = Math.round(bi * requiredMultiple);
+  const fits = br >= recommendedMinBankroll;
+  const label = fits
+    ? `Fits Bankroll (${buyInMultiple} BI)`
+    : `Stretch (${buyInMultiple} BI · Rec. $${recommendedMinBankroll.toLocaleString()})`;
+  return { fits, buyInMultiple, recommendedMinBankroll, label };
+}
+
+/**
+ * Derive verified poker-specific amenity chips from venue metadata without
+ * inventing unpublished features.
+ */
+export function extractVenueAmenities(venue) {
+  if (!venue || typeof venue !== 'object') return [];
+  const chips = [];
+  const hoursBlob = `${venue.hours_weekday || ''} ${venue.hours_weekend || ''} ${venue.hours || ''}`.toLowerCase();
+  const type = String(venue.venue_type || '').toLowerCase();
+  const state = String(venue.state || '').toUpperCase();
+  const name = String(venue.name || '').toLowerCase();
+
+  if (/\b24\s*\/?\s*7\b|\b24\s*hours?\b/.test(hoursBlob)) {
+    chips.push({ id: 'open_24_7', label: 'Open 24/7' });
+  }
+  if ((type === 'poker_club' || type === 'card_room') && state === 'TX') {
+    chips.push({ id: 'time_rake', label: 'Time-Rake Club' });
+  }
+  if (type === 'casino' || /hotel|resort/.test(name)) {
+    chips.push({ id: 'hotel_casino', label: 'Casino Property' });
+  }
+  if (Number(venue.poker_tables) >= 20) {
+    chips.push({ id: 'large_room', label: `${venue.poker_tables}+ Tables` });
+  }
+  if (venue.commander_venue_id || venue.is_commander_partner) {
+    chips.push({ id: 'commander_live', label: 'Commander Verified' });
+  }
+  if (venue.has_tournaments || Number(venue.daily_tournaments_count) > 0) {
+    chips.push({ id: 'daily_tournaments', label: 'Daily Tournaments' });
+  }
+  const age21States = new Set(['NV', 'NJ', 'PA', 'IL', 'IN', 'MA', 'MD', 'OH', 'MI', 'CO', 'AZ', 'LA', 'MS', 'MO', 'IA', 'KS']);
+  if (type === 'casino' && age21States.has(state)) {
+    chips.push({ id: 'age_21', label: '21+ Entry' });
+  } else if (state === 'FL' || state === 'TX' || state === 'OK' || state === 'MN') {
+    chips.push({ id: 'age_18', label: '18+ Poker' });
+  }
+  return chips;
+}
 
 /**
  * Detect same-day / overlapping start-time conflicts in a player's personal festival itinerary.

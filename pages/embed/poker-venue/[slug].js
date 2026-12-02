@@ -1,0 +1,254 @@
+import React, { useEffect, useState } from 'react';
+import Head from 'next/head';
+import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+
+/**
+ * Lightweight, zero-chrome embeddable widget showing live cash games and
+ * upcoming daily tournaments for any Poker Near Me venue.
+ *
+ * Embed snippet:
+ *   <iframe src="https://smarter.poker/embed/poker-venue/<slug>" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
+ */
+export default function PokerVenueEmbedPage({ initialSlug }) {
+  const [venue, setVenue] = useState(null);
+  const [liveGames, setLiveGames] = useState([]);
+  const [tournaments, setTournaments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!initialSlug) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/poker/venues?id=${encodeURIComponent(initialSlug)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(async (payload) => {
+        if (cancelled) return;
+        const v = payload?.data || payload?.venue || null;
+        if (!v || !v.id) {
+          setError('Poker room not found');
+          setLoading(false);
+          return;
+        }
+        setVenue(v);
+        const [ltRes, dtRes] = await Promise.all([
+          fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]);
+        if (cancelled) return;
+        const matchedLive = Array.isArray(ltRes?.venues) ? ltRes.venues[0] : null;
+        setLiveGames(Array.isArray(matchedLive?.games) ? matchedLive.games.slice(0, 6) : []);
+        setTournaments(Array.isArray(dtRes?.tournaments) ? dtRes.tournaments.slice(0, 5) : []);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('Unable to load room schedule right now.');
+          setLoading(false);
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [initialSlug]);
+
+  const openStatus = venue ? getVenueOpenStatus(venue) : null;
+  const venueUrl = venue?.slug
+    ? `https://smarter.poker/hub/venues/${encodeURIComponent(venue.slug)}`
+    : `https://smarter.poker/hub/venues/${encodeURIComponent(initialSlug || '')}`;
+
+  return (
+    <>
+      <Head>
+        <title>{venue ? `${venue.name} Live Games & Tournaments - Smarter.Poker` : 'Poker Room Live Schedule - Smarter.Poker'}</title>
+        <meta name="robots" content="noindex, follow" />
+      </Head>
+      <div className="pnm-embed-shell">
+        <header className="pnm-embed-header">
+          <div>
+            <h1 className="pnm-embed-title">{venue?.name || 'Poker Room Schedule'}</h1>
+            {venue && (
+              <p className="pnm-embed-sub">
+                {[venue.city, venue.state].filter(Boolean).join(', ')}
+                {openStatus && openStatus.state !== 'unknown' ? ` • ${openStatus.label}` : ''}
+              </p>
+            )}
+          </div>
+          <a href={venueUrl} target="_blank" rel="noopener noreferrer" className="pnm-embed-link">
+            Full Room Profile
+          </a>
+        </header>
+
+        {loading && <div className="pnm-embed-empty">Loading Live Games And Daily Schedule...</div>}
+        {!loading && error && <div className="pnm-embed-empty">{error}</div>}
+
+        {!loading && !error && venue && (
+          <div className="pnm-embed-grid">
+            <section className="pnm-embed-card">
+              <h2 className="pnm-embed-section-title">Cash Games Spread</h2>
+              {liveGames.length === 0 ? (
+                <p className="pnm-embed-muted">Check Full Profile For Current Cash Game List.</p>
+              ) : (
+                <ul className="pnm-embed-list">
+                  {liveGames.map((g, idx) => (
+                    <li key={`${g.game}-${idx}`} className="pnm-embed-row">
+                      <span className="pnm-embed-row-main">{g.canonical?.canonicalLabel || g.game}</span>
+                      <span className="pnm-embed-row-meta">
+                        {Number(g.tables_running) > 0
+                          ? `${g.tables_running} Tables${Number(g.players_waiting) > 0 ? ` • ${g.players_waiting} Wait` : ''}`
+                          : 'Spread'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="pnm-embed-card">
+              <h2 className="pnm-embed-section-title">Daily Tournaments</h2>
+              {tournaments.length === 0 ? (
+                <p className="pnm-embed-muted">No Scheduled Daily Tournaments Listed Today.</p>
+              ) : (
+                <ul className="pnm-embed-list">
+                  {tournaments.map((t, idx) => (
+                    <li key={`${t.id || idx}`} className="pnm-embed-row">
+                      <span className="pnm-embed-row-main">
+                        {t.start_time ? `${t.start_time} - ` : ''}
+                        {t.tournament_name || t.game_type || 'Daily Tournament'}
+                      </span>
+                      <span className="pnm-embed-row-meta">
+                        {t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
+                        {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+
+        <footer className="pnm-embed-footer">
+          <a href={venueUrl} target="_blank" rel="noopener noreferrer">
+            Powered By Smarter.Poker - Live Poker Near Me
+          </a>
+        </footer>
+      </div>
+
+      <style jsx>{`
+        .pnm-embed-shell {
+          min-height: 100vh;
+          background: #0b1120;
+          color: #e2e8f0;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          padding: 16px;
+          box-sizing: border-box;
+        }
+        .pnm-embed-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding-bottom: 12px;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+          margin-bottom: 14px;
+        }
+        .pnm-embed-title {
+          margin: 0;
+          font-size: 18px;
+          font-weight: 700;
+          color: #f8fafc;
+        }
+        .pnm-embed-sub {
+          margin: 4px 0 0;
+          font-size: 13px;
+          color: #94a3b8;
+        }
+        .pnm-embed-link {
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
+          padding: 0 14px;
+          border-radius: 8px;
+          background: #0284c7;
+          color: #ffffff;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+        .pnm-embed-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 12px;
+        }
+        .pnm-embed-card {
+          background: #111827;
+          border: 1px solid rgba(148, 163, 184, 0.18);
+          border-radius: 10px;
+          padding: 12px;
+        }
+        .pnm-embed-section-title {
+          margin: 0 0 10px;
+          font-size: 14px;
+          font-weight: 700;
+          color: #38bdf8;
+        }
+        .pnm-embed-list {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .pnm-embed-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 8px;
+          font-size: 13px;
+          padding-bottom: 6px;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .pnm-embed-row-main {
+          color: #f1f5f9;
+          font-weight: 500;
+        }
+        .pnm-embed-row-meta {
+          color: #7dd3fc;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+        .pnm-embed-empty,
+        .pnm-embed-muted {
+          font-size: 13px;
+          color: #94a3b8;
+          margin: 4px 0;
+        }
+        .pnm-embed-footer {
+          margin-top: 14px;
+          padding-top: 10px;
+          border-top: 1px solid rgba(148, 163, 184, 0.16);
+          text-align: right;
+          font-size: 12px;
+        }
+        .pnm-embed-footer a {
+          color: #94a3b8;
+          text-decoration: none;
+        }
+      `}</style>
+    </>
+  );
+}
+
+export async function getServerSideProps(context) {
+  const slug = String(context.params?.slug || '').trim();
+  // Explicitly allow iframe embedding from external poker room & blog sites
+  context.res.setHeader('Content-Security-Policy', 'frame-ancestors *');
+  context.res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+  return {
+    props: { initialSlug: slug },
+  };
+}

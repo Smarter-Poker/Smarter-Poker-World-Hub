@@ -36,6 +36,7 @@ import {
   isServableDailyTournamentStartTime,
   matchesHomeGameTournamentFilters,
   normalizeTournamentGuarantee,
+  sanitizePublicTournamentRow,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
@@ -130,12 +131,15 @@ async function handler(req, res) {
               venue_ids: _venue_ids,
               starts_after_min: _starts_after_min,
               starts_before_min: _starts_before_min,
+              include_groups: _include_groups,
               limit: _limit = 999
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?day[]=A&day[]=B as an array.
           // Pass to ilike as [object Array] which silently breaks the filter.
           const safeStr = (v) => Array.isArray(v) ? v[0] : v;
+          const includeGroupsRaw = String(safeStr(_include_groups) || '').toLowerCase();
+          const includeGroups = includeGroupsRaw === '1' || includeGroupsRaw === 'true';
           const day = safeStr(_day);
           const exact_date = safeStr(_exact_date);
           const state = safeStr(_state);
@@ -925,9 +929,6 @@ async function handler(req, res) {
           // reported a number the paginating client could never reach.
           tournaments = tournaments.slice(0, parsedLimit);
 
-          // Group by time slot
-          const byTimeSlot = groupByTimeSlot(tournaments);
-
           // Coverage stats derived from the data actually being served, rather
           // than from constants frozen inside data/tournament-venues.json (which
           // under-reported the venue count by a third and advertised a
@@ -939,6 +940,11 @@ async function handler(req, res) {
           for (const t of tournaments) {
               if (t.last_scraped && (!lastUpdated || t.last_scraped > lastUpdated)) lastUpdated = t.last_scraped;
           }
+
+          // Strip internal scraper columns and attach decision-intelligence fields
+          // (fee_pct, entries_to_cover, structure_speed) before serializing.
+          const publicTournaments = tournaments.map(sanitizePublicTournamentRow);
+          const stateCounts = countByField(publicTournaments, 'state');
 
           // Routine data-hygiene suppression counts stay in meta.warnings for
           // observability, but only real source failures or scan truncations
@@ -952,7 +958,7 @@ async function handler(req, res) {
           if (hasDegradedWarning) {
               res.setHeader('Cache-Control', 'private, no-store');
           }
-          return res.status(200).json({
+          const payload = {
               success: true,
               meta: {
                   generatedAt: new Date().toISOString(),
@@ -970,17 +976,19 @@ async function handler(req, res) {
               dateBasis: anchor.kind === 'date' ? 'viewer_date' : anchor.kind === 'all' ? 'all_current_dates' : 'venue_local',
               totalVenues: distinctVenues,
               lastUpdated,
-              tournaments,
-              byTimeSlot,
-              byState: groupByState(tournaments),
+              tournaments: publicTournaments,
+              stateCounts,
+              // Compact state-key map by default (eliminates 3x payload triplication;
+              // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
+              byState: includeGroups ? groupByState(publicTournaments) : stateCounts,
               stats: {
-                  total: tournaments.length,
-                  venueCount: new Set(tournaments.map(t => t.venue_name)).size,
-                  avgBuyin: tournaments.length > 0
-                      ? Math.round(tournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / tournaments.length)
+                  total: publicTournaments.length,
+                  venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
+                  avgBuyin: publicTournaments.length > 0
+                      ? Math.round(publicTournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / publicTournaments.length)
                       : 0,
-                  byType: countByField(tournaments, 'venueType'),
-                  byGameType: countByField(tournaments, 'game_type'),
+                  byType: countByField(publicTournaments, 'venueType'),
+                  byGameType: countByField(publicTournaments, 'game_type'),
                   dedup: {
                       raw_db_rows: rawCount,
                       duplicates_removed: dedupedCount,
@@ -994,7 +1002,11 @@ async function handler(req, res) {
                       tour_events: (dbToursEvents || []).length,
                   }
               }
-          });
+          };
+          if (includeGroups) {
+              payload.byTimeSlot = groupByTimeSlot(publicTournaments);
+          }
+          return res.status(200).json(payload);
 
       } catch (error) {
           console.warn('Daily tournaments API error:', error);
