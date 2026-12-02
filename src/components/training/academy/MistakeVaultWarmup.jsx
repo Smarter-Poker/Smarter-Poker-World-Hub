@@ -8,9 +8,44 @@
 
 import React, { useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
+import Card from '../Card';
 import { authedFetch } from '../../../lib/authUtils';
+import { trainingSounds } from '../../../utils/trainingSounds';
+import { useHaptics } from '../../../hooks/useHaptics';
+
+function parseWarmupCard(code) {
+  const s = String(code || '').trim();
+  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
+  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
+}
+
+function WarmupVisual({ visual }) {
+  if (!visual) return null;
+  const rows = [
+    { label: 'Hero Hand', cards: visual.heroCards },
+    { label: 'Board', cards: visual.board },
+    { label: 'Opponent', cards: visual.villainCards },
+  ].filter((r) => Array.isArray(r.cards) && r.cards.length > 0);
+  if (rows.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 10, padding: 10, borderRadius: 6, background: '#06101F', border: '1px solid rgba(0, 212, 255, 0.2)' }}>
+      {rows.map((r) => (
+        <div key={r.label} style={{ display: 'grid', gap: 4 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>{r.label}</span>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {r.cards.map((c, i) => {
+              const { rank, suit } = parseWarmupCard(c);
+              return <Card key={`${c}-${i}`} rank={rank} suit={suit} size="small" animate="none" />;
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
+  const { tap, success, error: hapticError } = useHaptics();
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [questions, setQuestions] = useState([]);
@@ -57,6 +92,13 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
       const data = await res.json();
       if (data?.success) {
         setGraded(data.graded);
+        if (data.graded?.correctCount === data.graded?.totalCount) {
+          trainingSounds.play('correct');
+          success();
+        } else {
+          trainingSounds.play('wrong');
+          hapticError();
+        }
         onCompleted?.(data.progress);
       } else {
         setError(data?.error || 'Could not submit warm-up.');
@@ -129,6 +171,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
               <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 8 }}>
                 {idx + 1}. {q.prompt}
               </div>
+              <WarmupVisual visual={q.visual} />
               <div style={{ display: 'grid', gap: 6 }}>
                 {q.options.map((opt) => {
                   const selected = answers[q.id] === opt.id;
@@ -136,7 +179,10 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                      onClick={() => {
+                        tap();
+                        setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
+                      }}
                       style={{
                         minHeight: 44,
                         padding: '8px 12px',

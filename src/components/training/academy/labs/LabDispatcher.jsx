@@ -8,6 +8,7 @@ import FloorRulingLab from './FloorRulingLab';
 import HandMatrixTierLab from './HandMatrixTierLab';
 import PotOddsOutsLab from './PotOddsOutsLab';
 import BoardTextureActionLab from './BoardTextureActionLab';
+import ChipStackSpeedLab from './ChipStackSpeedLab';
 import FeltLabPracticeTable from './FeltLabPracticeTable';
 
 const LAB_COMPONENTS = {
@@ -19,6 +20,7 @@ const LAB_COMPONENTS = {
   'hand-matrix': HandMatrixTierLab,
   'pot-odds-outs': PotOddsOutsLab,
   'board-texture': BoardTextureActionLab,
+  'chip-stack-speed': ChipStackSpeedLab,
   'felt-lab': FeltLabPracticeTable,
 };
 
