@@ -931,6 +931,12 @@
       "sha256": "e7de374ebdb36e32c68c3b0a68932daa8ef28686b516d7fdbe880b8744863182",
       "installedVersion": "20261202070000",
       "installedName": "pnm_r3_series_venue_id_and_stakes_backfill"
+    },
+    {
+      "path": "supabase/migrations/20261202075500_training_nash_charts_pko_late_multiway.sql",
+      "sha256": "3c44a9446c40cd0d442a8d3f2470d137e03b6b7397f9dd0959ad9e54d708d495",
+      "installedVersion": "20261202075500",
+      "installedName": "training_nash_charts_pko_late_multiway"
     }
   ]
 }
