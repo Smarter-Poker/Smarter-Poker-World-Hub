@@ -1088,9 +1088,10 @@ export default function App({ Component, pageProps }) {
       .catch(() => {});
   }, []);
 
-  // Meta Pixel PageView. No-ops when NEXT_PUBLIC_META_PIXEL_ID is unset.
-  // The first load is not a routeChangeComplete, so it is fired here, and
-  // client navigations are fired below.
+  // Meta Pixel PageView. The dataset id defaults on; NEXT_PUBLIC_META_PIXEL_ID=off
+  // disables it, and Do Not Track / Global Privacy Control skip it. The first
+  // load is not a routeChangeComplete, so it is fired here, and client
+  // navigations are fired below.
   useEffect(() => {
     import('../src/lib/meta/pixel')
       .then((m) => {

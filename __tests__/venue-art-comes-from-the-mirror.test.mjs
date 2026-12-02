@@ -46,7 +46,16 @@ test('a protocol-relative URL is refused rather than guessed at', () => {
 test('the policy and the guard read the same list, so they cannot drift', () => {
     const CONFIG = read('next.config.js');
     assert.match(CONFIG, /require\('\.\/src\/lib\/security\/imageHosts'\)/, 'the config must compose from the shared list');
-    assert.match(CONFIG, /imgSrcDirective\(\),/, 'and use it for img-src');
+    assert.match(
+        CONFIG,
+        /\$\{imgSrcDirective\(\)\} https:\/\/www\.facebook\.com/,
+        'img-src is the shared content list plus the Meta pixel image beacon',
+    );
+    assert.equal(
+        safeImageUrl('https://www.facebook.com/tr?id=1&ev=PageView'),
+        null,
+        'the beacon host stays out of the content-image guard',
+    );
     assert.doesNotMatch(CONFIG, /"img-src 'self'/, 'no second hand-written copy of the directive');
     // every https source in the list is one the guard also accepts
     for (const src of IMAGE_SOURCES.filter((x) => x.startsWith('https://') && !x.includes('*')))

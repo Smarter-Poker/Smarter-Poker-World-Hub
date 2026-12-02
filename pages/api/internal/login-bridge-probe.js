@@ -19,7 +19,8 @@
  * Not under pages/api/cron/ on purpose: CLAUDE.md 11.3 freezes that directory;
  * this follows the /api/internal/cron-auth-probe pattern.
  */
-import { mintProbeTicket } from '../../../src/lib/probeTicket';
+import crypto from 'crypto';
+import { mintProbeTicket } from '../../../src/lib/probeTicket.js';
 
 const COMMANDER_PROBE_URL =
   process.env.COMMANDER_PROBE_URL || 'https://commander.smarter.poker/api/internal/login-bridge-probe';
@@ -27,8 +28,21 @@ const COMMANDER_PROBE_URL =
 // Commander's probe takes 10-30 s (two legs, ~25 HTTP calls).
 export const config = { maxDuration: 60 };
 
+function resolveRequestId(req) {
+  const raw = req?.headers?.['x-request-id'];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length > 0 && trimmed.length <= 128) return trimmed;
+  }
+  return crypto.randomUUID();
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  const requestId = resolveRequestId(req);
+  res.setHeader('x-request-id', requestId);
+
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
@@ -54,20 +68,32 @@ export default async function handler(req, res) {
       method: 'GET',
       headers: {
         'x-probe-ticket': mintProbeTicket(ticketSecret),
+        'x-request-id': requestId,
         accept: 'application/json',
         'user-agent': 'smarter-poker-hub/login-bridge-probe-relay',
       },
       signal: ctl.signal,
     });
+    const commanderVersion = upstream.headers?.get?.('x-commander-version');
+    if (commanderVersion) {
+      res.setHeader('x-commander-version', commanderVersion);
+    }
     const text = await upstream.text();
     let body;
     try { body = JSON.parse(text); } catch { body = { ok: false, error: 'commander returned non-JSON', body: text.slice(0, 300) }; }
-    return res.status(upstream.status).json({ ...body, relay: 'hub', commander_status: upstream.status });
+    const normalizedBody = body && typeof body === 'object' && !Array.isArray(body) ? body : { ok: false, body };
+    return res.status(upstream.status).json({
+      ...normalizedBody,
+      relay: 'hub',
+      commander_status: upstream.status,
+      request_id: requestId,
+    });
   } catch (err) {
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 502).json({
       ok: false,
       relay: 'hub',
+      request_id: requestId,
       error: timedOut ? 'commander probe did not answer within 50s' : `commander probe unreachable: ${err?.message || err}`,
     });
   } finally {

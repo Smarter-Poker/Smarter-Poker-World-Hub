@@ -61,6 +61,12 @@ const CORE_HUB_LINKS = [
   { href: '/poker-rooms/international', label: 'International Poker Destinations' },
   { href: '/research', label: 'Open Poker Industry Research & Datasets' },
   { href: '/compare', label: 'Poker Platform & Room Comparisons' },
+  { href: '/compare/decision-matrix', label: 'Poker Decision & Recommendation Matrix (20 Audited Scenarios)' },
+  { href: '/authors', label: 'Editorial Desks & Quantitative Research Authors' },
+  { href: '/authors/quantitative-solver-desk', label: 'Smarter.Poker Quantitative Solver Desk' },
+  { href: '/authors/live-venue-intelligence-team', label: 'Smarter.Poker Live Venue Intelligence Team' },
+  { href: '/authors/tournament-icm-research-group', label: 'Smarter.Poker Tournament And ICM Research Group' },
+  { href: '/authors/ai-mcp-protocol-engineering', label: 'Smarter.Poker AI And MCP Protocol Engineering' },
   { href: '/rules', label: 'Official Poker Rules Directory' },
   { href: '/games', label: 'Poker Game Variants Guide' },
   { href: '/features', label: 'Platform Features Directory' },
@@ -93,6 +99,9 @@ const FEATURED_TOOL_LINKS = [
   { href: '/tools/outs-calculator', label: 'Rule Of 2 And 4 Outs Calculator' },
   { href: '/tools/board-texture-analyzer', label: 'Flop Board Texture Analyzer' },
   { href: '/tools/m-ratio-calculator', label: 'Harrington M-Ratio & Zone Calculator' },
+  { href: '/tools/odds/aa-vs-kk', label: 'AA Vs KK Preflop Odds & 150-Matchup Equity Library' },
+  { href: '/tools/odds/qq-vs-aks', label: 'QQ Vs AKs Coin Flip Preflop Odds Calculator' },
+  { href: '/tools/odds/jj-vs-ako', label: 'JJ Vs AKo Preflop Race Equity Breakdown' },
   { href: '/tools/embeds', label: 'Free Webmaster Calculator Embeds' },
 ];
 

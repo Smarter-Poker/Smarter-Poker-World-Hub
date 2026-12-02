@@ -252,7 +252,8 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                             <Link
-                                href="/hub/trivia/tournaments"
+                                href="/hub/trivia/tournaments?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="nightly"
                                 style={{
                                     minHeight: 44,
                                     padding: '10px 16px',
@@ -270,7 +271,8 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                                 Enter Nightly Trivia Tournament
                             </Link>
                             <Link
-                                href="/hub/trivia/daily"
+                                href="/hub/trivia/daily?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="daily"
                                 style={{
                                     minHeight: 44,
                                     padding: '10px 16px',
@@ -288,7 +290,8 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                                 Play Free Daily Trivia
                             </Link>
                             <Link
-                                href="/hub/trivia"
+                                href="/hub/trivia?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="lobby"
                                 style={{
                                     minHeight: 44,
                                     padding: '10px 16px',

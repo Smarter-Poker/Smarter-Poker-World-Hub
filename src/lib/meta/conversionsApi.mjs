@@ -1,16 +1,16 @@
 /**
- * Server-side Meta Conversions API. No-ops unless both META_CAPI_TOKEN and
- * the pixel id are set. The browser pixel and this call share event_id so
- * Meta can dedupe CompleteRegistration.
+ * Server-side Meta Conversions API. No-ops unless META_CAPI_TOKEN is set.
+ * The pixel id defaults to the Smarter Poker dataset; "off" disables the call.
+ * The browser pixel and this call share event_id so Meta can dedupe
+ * CompleteRegistration. Do not invent a token: with none set, this stays a no-op.
  */
 import { createHash } from 'node:crypto';
+import { resolveMetaPixelId } from './pixelId.mjs';
 
-const PIXEL_RE = /^\d{5,20}$/;
 const EVENT_ID_RE = /^[A-Za-z0-9._:-]{8,80}$/;
 
 export function metaCapiPixelId() {
-  const id = String(process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID || '').trim();
-  return PIXEL_RE.test(id) ? id : '';
+  return resolveMetaPixelId(process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.META_PIXEL_ID);
 }
 
 export function metaCapiToken() {

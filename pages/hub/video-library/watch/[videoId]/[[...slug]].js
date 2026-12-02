@@ -305,6 +305,13 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
     const parsedSeek = Number.parseInt(String(rawSeekParam || '').replace(/s$/i, ''), 10);
     const initialSeekSeconds = Number.isFinite(parsedSeek) && parsedSeek > 0 ? parsedSeek : 0;
     useEffect(() => { setMiniPlayer(false); }, [video?.videoId]);
+    // Meta Pixel ViewContent for the watched video (once per video per session).
+    useEffect(() => {
+        if (!video?.videoId || unavailable) return;
+        import('../../../../../src/lib/meta/pixel')
+            .then((m) => m.trackMetaViewContent({ id: video.videoId, kind: 'video', name: video.title }))
+            .catch(() => {});
+    }, [video?.videoId, unavailable]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [shareState, setShareState] = useState('idle');
     const { ytError, errorInfo } = useYouTubeErrorManager({ active: Boolean(video) && !unavailable, videoId: video?.videoId, iframeRef, surface: 'VideoWatchPage', autoActionDelay: 0 });

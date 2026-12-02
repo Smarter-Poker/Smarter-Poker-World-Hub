@@ -297,6 +297,33 @@ export default function PokerDecisionMatrixPage() {
   const quoteText =
     'A Player Grinding $1/$3 Or $50 MTTs Should Never Pay $1,500 Per Year In Fragmented Desktop Solver, ICM, And Bankroll App Subscriptions When Reproducible Browser-Native Engines Solve The Same Equations For Free.';
 
+  const decisionMatrixFollowUps = [
+    {
+      question: 'Where Can I Read Full Side-By-Side Feature Tables Comparing Smarter.Poker Against Specific Competitors?',
+      answer:
+        'Browse All 30 Sourced Comparison Reports At /compare Covering ICMIZER, Equilab, PokerAtlas, Bravo, GTO Wizard, And Pokerbase.',
+      calculatorHref: '/compare',
+      calculatorLabel: 'Open All 30 Comparison Reports',
+      markdownHref: '/compare.md',
+    },
+    {
+      question: 'Who Audits The Benchmarks And Selection Criteria Used In This Decision Matrix?',
+      answer:
+        'Every Benchmark Is Audited By The 4 Smarter.Poker Editorial & Quantitative Verification Desks Profiled At /authors.',
+      calculatorHref: '/authors',
+      calculatorLabel: 'Meet The 4 Research & Audit Desks',
+      markdownHref: '/authors.md',
+    },
+    {
+      question: 'How Can I Test All 52 Recommended Calculators Right Now With Zero Registration?',
+      answer:
+        'Open The Master Tools & Calculators Directory At /tools To Launch Any Holdem, PLO, ICM, Or Live Cash Solver Instantly.',
+      calculatorHref: '/tools',
+      calculatorLabel: 'Open All 52 Free Poker Calculators',
+      markdownHref: '/tools.md',
+    },
+  ];
+
   const jsonLd = [
     {
       '@type': 'CollectionPage',
@@ -306,9 +333,13 @@ export default function PokerDecisionMatrixPage() {
         '20 Quantitative Best-X-For-Y Poker Recommendations Covering ICM Calculators, GTO Trainers, Zero-Tax Live Poker Markets, Bankroll Trackers, Club Platforms, And AI MCP Servers.',
       url: canonicalUrl,
       inLanguage: 'en-US',
-      dateModified: '2026-11-24',
+      dateModified: '2026-12-02',
       isPartOf: { '@id': 'https://smarter.poker/#website' },
       publisher: { '@id': 'https://smarter.poker/#organization' },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '[data-testid="decision-matrix-summary"]'],
+      },
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: DECISION_SCENARIOS.length,
@@ -327,6 +358,18 @@ export default function PokerDecisionMatrixPage() {
       doi: '10.5281/zenodo.24115647',
       canonicalPath,
     }),
+    {
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      mainEntity: decisionMatrixFollowUps.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
+        },
+      })),
+    },
     {
       '@type': 'BreadcrumbList',
       '@id': `${canonicalUrl}#breadcrumb`,
@@ -373,7 +416,7 @@ export default function PokerDecisionMatrixPage() {
             Poker Decision &amp; Recommendation Matrix: 20 Quantitative &ldquo;Best X For Y&rdquo; Guides
           </h1>
 
-          <p style={styles.lead}>
+          <p data-testid="decision-matrix-summary" style={styles.lead}>
             <strong>Direct Answer:</strong> Choosing The Right Poker Calculator, GTO Trainer, Live Cardroom Market, Or Club Management Platform Depends On Your Exact Format, Bankroll, Operating System, And Tax Jurisdiction. Below Are <strong>20 Audited &ldquo;Best X For Y&rdquo; Decisions</strong> With Explicit Selection Criteria, Quantitative Justifications, And Runner-Up Comparisons.
           </p>
 
@@ -495,32 +538,7 @@ export default function PokerDecisionMatrixPage() {
 
         <GeoFollowUpChain
           topicTitle="Poker Decision And Recommendation Matrix"
-          followUps={[
-            {
-              question: 'Where Can I Read Full Side-By-Side Feature Tables Comparing Smarter.Poker Against Specific Competitors?',
-              answer:
-                'Browse All 30 Sourced Comparison Reports At /compare Covering ICMIZER, Equilab, PokerAtlas, Bravo, GTO Wizard, And Pokerbase.',
-              calculatorHref: '/compare',
-              calculatorLabel: 'Open All 30 Comparison Reports',
-              markdownHref: '/compare.md',
-            },
-            {
-              question: 'Who Audits The Benchmarks And Selection Criteria Used In This Decision Matrix?',
-              answer:
-                'Every Benchmark Is Audited By The 4 Smarter.Poker Editorial & Quantitative Verification Desks Profiled At /authors.',
-              calculatorHref: '/authors',
-              calculatorLabel: 'Meet The 4 Research & Audit Desks',
-              markdownHref: '/authors.md',
-            },
-            {
-              question: 'How Can I Test All 52 Recommended Calculators Right Now With Zero Registration?',
-              answer:
-                'Open The Master Tools & Calculators Directory At /tools To Launch Any Holdem, PLO, ICM, Or Live Cash Solver Instantly.',
-              calculatorHref: '/tools',
-              calculatorLabel: 'Open All 52 Free Poker Calculators',
-              markdownHref: '/tools.md',
-            },
-          ]}
+          followUps={decisionMatrixFollowUps}
         />
 
         <HubPageSummary page="compare-decision-matrix" />

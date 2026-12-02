@@ -1,13 +1,34 @@
 /**
- * Meta Pixel. Does nothing unless NEXT_PUBLIC_META_PIXEL_ID is a numeric id.
- * PageView is fired by the app on the first load and on client route changes.
+ * Meta Pixel (browser). The id defaults to the Smarter Poker dataset and can be
+ * overridden or switched off with NEXT_PUBLIC_META_PIXEL_ID (see pixelId.mjs).
+ *
+ * PageView is fired by pages/_app.js on the first load and on every client
+ * route change. Standard events fired elsewhere:
+ *   CompleteRegistration  src/lib/meta/completeRegistration.js (sign-up)
+ *   Lead                  newsletter sign-up and home-game seat requests
+ *   ViewContent           reels and video-library watch pages
+ *
+ * Privacy: the pixel never loads when the browser sends Do Not Track (the signal
+ * PostHog's respect_dnt already honors) or Global Privacy Control.
  */
+import { resolveMetaPixelId } from './pixelId.mjs';
 
-const PIXEL_ID = String(process.env.NEXT_PUBLIC_META_PIXEL_ID || '').trim();
-const PIXEL_RE = /^\d{5,20}$/;
+const PIXEL_ID = resolveMetaPixelId(process.env.NEXT_PUBLIC_META_PIXEL_ID);
 
 export function metaPixelId() {
-  return PIXEL_RE.test(PIXEL_ID) ? PIXEL_ID : '';
+  return PIXEL_ID;
+}
+
+/** True when the visitor's browser asks not to be tracked. */
+export function metaPrivacyBlocked() {
+  if (typeof window === 'undefined') return true;
+  const nav = window.navigator || {};
+  return (
+    String(nav.doNotTrack) === '1' ||
+    String(window.doNotTrack) === '1' ||
+    String(nav.msDoNotTrack) === '1' ||
+    nav.globalPrivacyControl === true
+  );
 }
 
 let booted = false;
@@ -15,7 +36,7 @@ let booted = false;
 export function bootMetaPixel() {
   if (booted || typeof window === 'undefined') return metaPixelId();
   const id = metaPixelId();
-  if (!id) return '';
+  if (!id || metaPrivacyBlocked()) return '';
   booted = true;
   if (!window.fbq) {
     const fbq = function fbqStub() {
@@ -40,6 +61,7 @@ export function bootMetaPixel() {
 
 export function trackMeta(eventName, params, eventId) {
   if (!metaPixelId() || typeof window === 'undefined' || !eventName) return false;
+  if (metaPrivacyBlocked()) return false;
   bootMetaPixel();
   if (typeof window.fbq !== 'function') return false;
   if (eventId) window.fbq('track', eventName, params || {}, { eventID: eventId });
@@ -54,4 +76,44 @@ export function trackMetaPageView() {
 export function newMetaEventId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   return `sp-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+const sentOnce = new Set();
+
+/** Clears the once-per-page boot and dedupe state. Tests only. */
+export function resetMetaPixelForTests() {
+  booted = false;
+  sentOnce.clear();
+}
+
+/**
+ * Fire an event at most once per page session for a given key, so a re-render
+ * or a swipe back to the same reel does not double count.
+ */
+export function trackMetaOnce(key, eventName, params) {
+  if (!key || sentOnce.has(key)) return false;
+  const sent = trackMeta(eventName, params);
+  if (sent) sentOnce.add(key);
+  return sent;
+}
+
+/**
+ * ViewContent for one reel or video. `kind` is 'reel' or 'video'.
+ * Never sends titles of private content: pass only public ids and titles.
+ */
+export function trackMetaViewContent({ id, kind = 'video', name } = {}) {
+  if (!id) return false;
+  const params = { content_ids: [String(id)], content_type: kind, content_category: kind === 'reel' ? 'Reels' : 'Video Library' };
+  if (name) params.content_name = String(name).slice(0, 120);
+  return trackMetaOnce(`vc:${kind}:${id}`, 'ViewContent', params);
+}
+
+/**
+ * Lead for a form submission that reached the server successfully.
+ * `source` is a short slug such as 'newsletter' or 'home_game_seat_request'.
+ */
+export function trackMetaLead(source, eventId) {
+  const params = { content_name: String(source || 'lead').slice(0, 60) };
+  if (eventId) return trackMeta('Lead', params, eventId);
+  return trackMeta('Lead', params, newMetaEventId());
 }

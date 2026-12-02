@@ -814,6 +814,15 @@ export default function ReelsPage({ reelsListing = null, initialReel = null, ree
     };
   }, [activeReelId, activeReelVideoUrl, loading, preferences.autoplay, preferences.soundOnScroll, preferencesLoaded]);
 
+  // Meta Pixel ViewContent: once per reel the viewer lands on (deduped in the
+  // pixel helper). Only the reel id is sent, never user captions.
+  useEffect(() => {
+    if (!activeReelId || loading) return;
+    import('../../src/lib/meta/pixel')
+      .then((m) => m.trackMetaViewContent({ id: activeReelId, kind: 'reel' }))
+      .catch(() => {});
+  }, [activeReelId, loading]);
+
   const handleUnmute = () => {
     sendYouTubeCommand('unMute');
     sendYouTubeCommand('setVolume', [100]);

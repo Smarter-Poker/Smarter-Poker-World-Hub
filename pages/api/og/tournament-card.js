@@ -115,7 +115,13 @@ export default async function handler(req) {
                     </div>
                 </div>
             ),
-            { width: 800, height: 420 }
+            {
+                width: 800,
+                height: 420,
+                headers: {
+                    'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+                },
+            }
         );
     } catch (err) {
         console.warn('[OG Tournament Card] Error:', err);

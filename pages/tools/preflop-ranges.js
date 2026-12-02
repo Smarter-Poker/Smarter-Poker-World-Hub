@@ -6,6 +6,7 @@
 
 import PreflopRangeMatrixHub from '../../src/components/seo/PreflopRangeMatrixHub';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -32,11 +33,17 @@ export default function PreflopRangesEntry() {
   return (
     <PreflopRangeMatrixHub
       unlockGateSlot={
-        <SmarterAccountUnlockGate
-          variant="solver-matrix"
-          context="tools-preflop-ranges"
-          redirectPath="/tools/preflop-ranges"
-        />
+        <>
+          <SmarterAccountUnlockGate
+            variant="solver-matrix"
+            context="tools-preflop-ranges"
+            redirectPath="/tools/preflop-ranges"
+          />
+          <CitationBacklinkBox
+            title="13x13 GTO Preflop Range Matrix"
+            canonicalPath="/tools/preflop-ranges"
+          />
+        </>
       }
     />
   );
