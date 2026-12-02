@@ -2003,6 +2003,73 @@ CRITICAL_RUNBOOKS = {
 _critical_state = {}
 
 
+_COMMANDER_CHECK_SIGNATURES = (
+    # Order matters: more specific endpoints/phrases before broader substrings.
+    (('staff-session/verify', 'staff_session/verify'), 'commander_auth_verify'),
+    (('staff-session/renew', 'staff_session/renew'), 'commander_session_renew'),
+    (('check-subscription', 'check_subscription'), 'commander_session_issue'),
+    (('sso-exchange', 'sso_exchange', 'commander-sso', 'commander_sso'), 'commander_sso_exchange'),
+    (('pin-verify', 'pin_verify'), 'commander_pin_verify'),
+    (('cross-venue', 'cross_venue', 'tenant'), 'commander_tenant_isolation'),
+    (('heartbeat',), 'commander_room_heartbeat'),
+    (('system-info', 'system_info'), 'commander_system_info'),
+)
+
+
+def _extract_commander_failure_signature(detail_lower: str) -> str:
+    """
+    Extract a stable Commander login-bridge-probe failure signature from a full
+    or 120-char-truncated JSON response body before falling back to `http_500`.
+    Returns '' when no Commander signature matches.
+    """
+    parsed = None
+    brace = detail_lower.find('{')
+    if brace != -1:
+        try:
+            obj = json.loads(detail_lower[brace:])
+            if isinstance(obj, dict):
+                parsed = obj
+        except Exception:
+            parsed = None
+
+    # 1. Explicit canonical `failure_code` token (full JSON or truncated snippet).
+    code = ''
+    if parsed is not None:
+        raw_code = parsed.get('failure_code')
+        if isinstance(raw_code, str) and re.fullmatch(r'[a-z0-9][a-z0-9_-]{1,63}', raw_code.strip()):
+            code = raw_code.strip().replace('-', '_')
+    if not code:
+        m_code = re.search(r'"failure_code"\s*:\s*"([a-z0-9][a-z0-9_-]{1,63})"', detail_lower)
+        if m_code:
+            code = m_code.group(1).replace('-', '_')
+    if code:
+        return code
+
+    # 2. Extract the `failed_checks`-first array text (handles both complete JSON
+    #    and `HTTP 500 {"ok":false,"failed":1,"failed_checks":[...` truncated at 120 chars).
+    fc_text = ''
+    if parsed is not None and isinstance(parsed.get('failed_checks'), list):
+        fc_text = ' '.join(str(item) for item in parsed['failed_checks'] if item is not None)
+    else:
+        m_fc = re.search(r'"failed_checks"\s*:\s*\[(.*?)(?:\]\s*[,}]|$)', detail_lower, re.DOTALL)
+        if m_fc:
+            fc_text = m_fc.group(1)
+
+    if not fc_text:
+        return ''
+
+    for needles, signature in _COMMANDER_CHECK_SIGNATURES:
+        if any(needle in fc_text for needle in needles):
+            return signature
+
+    if 'settings' in fc_text:
+        if any(w in fc_text for w in ('write', 'round-trip', 'round_trip', 'roundtrip', 'put', 'patch', 'save', 'persist', 'mutate')):
+            return 'commander_settings_write'
+        return 'commander_settings_db'
+
+    return ''
+
+
 def _failure_signature(detail: str) -> str:
     """
     A short, stable name for WHAT went wrong, from the response body.
@@ -2022,6 +2089,9 @@ def _failure_signature(detail: str) -> str:
             return name
     if 'pick-table' in d or 'pick_table' in d:
         return 'pick_table'
+    commander_sig = _extract_commander_failure_signature(d)
+    if commander_sig:
+        return commander_sig
     if 'timed out' in d or 'timeout' in d:
         return 'timeout'
     # WORD-BOUNDED, because these bodies are full of numbers that merely CONTAIN
