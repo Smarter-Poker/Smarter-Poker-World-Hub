@@ -184,6 +184,22 @@ still be no older than the newest `pnm_` migration.
   rows for the same `series_uid` so fallback summaries never duplicate flights
   (2026-12-01, Borgata December Deep Stack Series). `build_series_parent_record`
   also HTML-unescapes `series_name` before writing `poker_series`.
+- **Borgata SingleTwoColumn series & weekday punctuation (2026-12-02):**
+  between 2026-11-23 and 2026-11-26 Borgata moved its active multi-day series
+  (`December Deep Stack Week`, Dec 7-12) into a `SingleTwoColumn` block linking
+  `assets.contentstack.io/.../mgm-borgata-casino-poker-deepstack_combine.pdf`
+  (`Day 1A: Mon, Dec 7`, comma after weekday) while leaving the upcoming
+  `Winter Poker Open` showcase card without a schedule PDF link yet.
+  `scripts/tour_stealth_scraper.py` now parses both `showcase-item-N` cards and
+  `SingleTwoColumn` multi-day series blocks via semantic `h2` +
+  `data-testid="single-two-column-primary-cta"` markers (never generated CSS
+  classes), accepts optional weekday punctuation (`Mon, Dec 7`), and strictly
+  certifies every stop's year and boundary dates from the linked Contentstack
+  PDF while leaving unlinked showcase cards unguessed with an explicit
+  diagnostic. Hardened by
+  `test_borgata_single_two_column_series_weekday_certified_and_unlinked_showcase_not_guessed`
+  and `test_borgata_single_two_column_rejects_conflicting_years_and_missing_boundary_dates`
+  in `scripts/test_tour_stealth_scraper.py`.
 
 ## Collector hosting: Mac Studio vs. Hetzner assessment (2026-12-01)
 
