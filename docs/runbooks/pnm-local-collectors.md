@@ -159,3 +159,45 @@ still be no older than the newest `pnm_` migration.
 4. Verify the live result (database read-back, the public API, the next
    collector cycle), then record the reasoning in the commit, the migration
    header and this runbook.
+
+## State regulator cross-check & non-US / dedup guards (2026-12-01)
+
+- **State regulator cross-check (on-demand, read-only):** run
+  `python3 scripts/pnm_state_regulator_crosscheck.py` to compare the directory
+  snapshot against official California CGCC (`ActiveGEGE`) and California DOJ/OAG
+  (`cardroomlist`) registries. Any listed room whose regulator status says
+  `Not Operating` or `No Gaming Activities` is flagged with exit code 1. Never
+  run it on a schedule.
+- **Paris, France / non-US slug guard:** PokerAtlas's `regions/texas` page can
+  surface Paris, France clubs (homonym with Paris, TX). All three verified
+  Paris, France slugs (`club-montmartre-paris`, `imperial-club-paris`,
+  `paris-club-elysees`) plus regions `paris` and `france` are quarantined in
+  `scripts/scraper_data_truth.py`.
+- **PokerAtlas non-recurring empty schedule copy:** rooms displaying
+  `"Although <room> does not have a daily (recurring) tournament schedule..."`
+  (including verified-page initials such as `WTCH` for West Texas Card House)
+  now confirm empty recurring schedules cleanly instead of falling into
+  `empty_marker_text_unrecognized` / `scrape_status = 'error'`.
+- **Series cross-source deduplication:** when `pokeratlas_html` writes a
+  complete verified flight schedule for a series, `retirable_series_event_ids`
+  retires superseded lower-priority `cardplayer` (`scraped_inferred`) fallback
+  rows for the same `series_uid` so fallback summaries never duplicate flights
+  (2026-12-01, Borgata December Deep Stack Series). `build_series_parent_record`
+  also HTML-unescapes `series_name` before writing `poker_series`.
+
+## Collector hosting: Mac Studio vs. Hetzner assessment (2026-12-01)
+
+The four PNM collectors remain on the owner's Mac Studio under LaunchAgents
+backed by SSD2 Archives. Verified infrastructure constraints:
+
+1. Club Arena's Hetzner hosts (`ca-engine` / `ca-backup`) are strictly isolated
+   production game-engine servers and must never host browser scrapers.
+2. `openclaw-dispatcher` (Hetzner server `127861894`) is deployed exclusively
+   through `.github/workflows/deploy-openclaw.yml` (`Runtime provisioning is
+   separate; publication never installs on Hetzner`) and operates from a
+   datacenter IP without residential-egress Playwright provisioning for
+   Cloudflare-protected PokerAtlas pages.
+3. Moving collectors off the Mac requires a dedicated non-engine host with
+   provisioned Playwright/Chromium runtime and verified egress (or a licensed
+   data API); until then, keep all four runtimes on SSD2 Archives with the
+   `ExitTimeOut = 30`, supervisor-watch, and 90-second lock handover guards.

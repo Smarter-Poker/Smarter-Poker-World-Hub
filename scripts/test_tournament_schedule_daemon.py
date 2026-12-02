@@ -1572,6 +1572,39 @@ class ConfirmedEmptyMarkerTests(unittest.TestCase):
         self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The Dunes"),
                          (False, "empty_marker_names_another_room"))
 
+    def test_no_daily_recurring_schedule_marker_confirms_empty_including_initials(self):
+        # PokerAtlas' second explicit empty-schedule copy ("Although <room> does
+        # not have a daily (recurring) tournament schedule, it does host some
+        # tournaments.") used to log empty_marker_text_unrecognized and leave
+        # rooms like Moneymaker Social Club and West Texas Card House ("WTCH")
+        # stuck in scrape_status = 'error' when the calendar was empty.
+        page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin does not currently run any poker tournaments.",
+            "Although Moneymaker does not have a daily (recurring) tournament schedule, "
+            "it does host some tournaments. See the \"Upcoming Tournaments\" list on this page.",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Moneymaker Social Club"),
+            (True, "matched_no_recurring"),
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Other Room Casino"),
+            (False, "empty_marker_names_another_room"),
+        )
+        wtch_page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin does not currently run any poker tournaments.",
+            "Although WTCH does not have a daily (recurring) tournament schedule, "
+            "it does host some tournaments.",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(wtch_page, "West Texas Card House"),
+            (True, "matched_no_recurring"),
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(wtch_page, "Lodge Poker Club"),
+            (False, "empty_marker_names_another_room"),
+        )
+
     def test_marker_outside_the_schedule_section_does_not_count(self):
         page = LODGE_EMPTY_PAGE.replace(
             '<p class="no-tournaments">', '<p class="schedule-note">', 1,

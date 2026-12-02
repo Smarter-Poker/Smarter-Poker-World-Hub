@@ -79,7 +79,7 @@
  */
 
 /** Listed rooms on the snapshot date (the directory's own total). */
-export const VERIFIED_LISTED_VENUES = 534;
+export const VERIFIED_LISTED_VENUES = 525;
 
 /** Date (UTC) the snapshot was read. */
 export const VENUE_COUNT_VERIFIED_AT = '2026-12-01';
@@ -116,7 +116,7 @@ export const VENUE_COUNT_LABEL = `${VENUE_COUNT}+`;
  *
  *   SELECT count(*) FROM l WHERE last_verified_at IS NOT NULL;  -- 69
  */
-export const VERIFIED_VENUE_COUNT = 153;
+export const VERIFIED_VENUE_COUNT = 148;
 
 /**
  * Listed rooms per US state (two-letter code).
@@ -129,10 +129,10 @@ export const VERIFIED_VENUE_COUNT = 153;
  * Every listed row has country = 'US'.
  */
 export const LISTED_VENUES_BY_STATE = Object.freeze({
-  AR: 1, AZ: 7, CA: 70, CO: 7, CT: 2, DE: 3, FL: 31, GA: 1, IA: 5, IL: 13,
+  AR: 1, AZ: 7, CA: 66, CO: 7, CT: 2, DE: 3, FL: 31, GA: 1, IA: 5, IL: 13,
   IN: 8, KS: 2, KY: 7, LA: 9, MA: 2, MD: 5, ME: 1, MI: 27, MN: 9, MO: 5,
-  MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 11, NJ: 5, NM: 4, NV: 36, NY: 6,
-  OH: 15, OK: 10, OR: 22, PA: 11, RI: 1, SD: 6, TX: 94, VA: 5, WA: 40, WI: 5,
+  MS: 8, MT: 26, NC: 5, ND: 4, NE: 1, NH: 11, NJ: 3, NM: 4, NV: 36, NY: 6,
+  OH: 15, OK: 10, OR: 22, PA: 11, RI: 1, SD: 6, TX: 92, VA: 5, WA: 39, WI: 5,
   WV: 3, WY: 1,
 });
 
@@ -179,10 +179,10 @@ export function listedVenueLabel(stateCode, byState = LISTED_VENUES_BY_STATE) {
  * Big O, Stud and bomb pots are too thin or absent to state a count, and no
  * venue column records bad beat jackpots, so none of those carries a number.
  */
-export const VENUES_SPREADING_NLH = 421;
-export const VENUES_SPREADING_PLO = 174;
-export const VENUES_SPREADING_LIMIT_OR_MIXED = 96;
-export const VENUES_SPREADING_MIXED = 37;
+export const VENUES_SPREADING_NLH = 417;
+export const VENUES_SPREADING_PLO = 173;
+export const VENUES_SPREADING_LIMIT_OR_MIXED = 95;
+export const VENUES_SPREADING_MIXED = 36;
 
 /** The games_offered tags each per-game count matches (shared with venueStats). */
 export const GAME_COUNT_TAGS = Object.freeze({

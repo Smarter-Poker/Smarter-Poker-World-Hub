@@ -75,19 +75,24 @@ NON_US_POKERATLAS_REGION_SLUGS = frozenset({
     "bc-interior",
     "calgary-s-alberta",
     "caribbean",
+    "france",
     "montreal-area",
+    "paris",
     "saskatchewan",
     "toronto-ontario",
     "vancouver",
 })
 
-# Cross-border directory pages can list nearby Canadian rooms inside an
-# otherwise US region. These two legacy rows have been individually verified
-# non-US and must stay quarantined until the map persists detail-page country.
+# Cross-border or homonym directory pages (e.g., Paris, France clubs returned
+# under the Texas region because of Paris, TX) can slip non-US rooms into an
+# otherwise US region. Keep every individually verified non-US slug quarantined
+# until the map persists detail-page country.
 NON_US_POKERATLAS_VENUE_SLUGS = frozenset({
     "caesars-windsor",
     "casino-niagara-niagara-falls",
     "club-montmartre-paris",
+    "imperial-club-paris",
+    "paris-club-elysees",
 })
 
 # PokerAtlas publishes this room-shaped page to demonstrate its TableCaptain
