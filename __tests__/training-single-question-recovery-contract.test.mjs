@@ -205,6 +205,16 @@ function loadHandler(captured, {
       __esModule: true,
       default: [{ id: 'cash-001' }],
     },
+    '../../../src/lib/training/drillPackSigner.mjs': {
+      verifyDrillPackToken: () => ({ ok: false, reason: 'not_used' }),
+    },
+    '../../../src/lib/training/pioV31Spot.mjs': {
+      readPioV31Spot: () => ({ ok: false, reason: 'not_used' }),
+    },
+    '../../../src/lib/training/pioV31Question.mjs': {
+      buildPioV31Question: () => ({ ok: false, reason: 'not_used' }),
+      pioV31ReachedHoldings: () => [],
+    },
   };
 
   const source = fs.readFileSync(path.join(ROOT, 'pages/api/training/get-question.js'), 'utf8');

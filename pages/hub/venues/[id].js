@@ -47,6 +47,7 @@ import { addVenueFavorite, removeVenueFavorite } from '../../../src/services/pok
 import { formatGameType } from '../../../src/utils/pokerFormatters';
 import { openNativeMaps as openNativeMapsUtil, buildVenueAddress, getMapProviderName } from '../../../src/utils/openNativeMaps';
 import dynamic from 'next/dynamic';
+const PreSessionWarmupCard = dynamic(() => import('../../../src/components/training/PreSessionWarmupCard'), { ssr: false });
 import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
@@ -4278,6 +4279,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 if (access?.permissions?.can_edit_games !== true) setShowScheduleEditor(false);
               }} />
             )}
+
+            <div style={{ margin: '18px 0' }}>
+              <PreSessionWarmupCard contextLabel="Warm Up For Tonight's Room" compact />
+            </div>
 
             <VenueMobileActionBar
               venue={venue}

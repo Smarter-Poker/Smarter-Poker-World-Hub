@@ -126,12 +126,17 @@ function verifyExplicitPreflopLine(node, state) {
     };
   }
 
-  if (['srp', 'straddle_srp'].includes(pl.pot_type) && Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0) {
+  if (['srp', 'straddle_srp', 'straddle'].includes(pl.pot_type)
+    && ((Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0)
+      || (Number.isSafeInteger(pl.straddle_chips) && pl.straddle_chips > 0 && pl.straddle_chips % cpb === 0))) {
     const opener = pl.opener;
     const caller = pl.caller;
-    const straddler = pl.straddle_seat || pl.straddler;
+    const straddler = pl.straddle_seat || pl.straddler || caller;
     const openChips = pl.open_chips;
-    const straddleChips = pl.straddle_bb * cpb;
+    const straddleBb = Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0
+      ? pl.straddle_bb
+      : Math.trunc(pl.straddle_chips / cpb);
+    const straddleChips = straddleBb * cpb;
     if (typeof opener !== 'string' || typeof caller !== 'string' || typeof straddler !== 'string'
       || opener === caller || !inHand.has(opener) || !inHand.has(caller)
       || positions[aggressor] !== opener) return null;
@@ -147,7 +152,7 @@ function verifyExplicitPreflopLine(node, state) {
       threeBettor: null,
       threeBetChips: null,
       caller,
-      straddleBb: pl.straddle_bb,
+      straddleBb,
       straddler,
       finalPreflopChips: openChips,
       deadChips,

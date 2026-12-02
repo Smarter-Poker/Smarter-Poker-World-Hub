@@ -8,14 +8,16 @@ import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import { ArrowRight } from 'lucide-react';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/training-play.module.css';
+import { createResilientWebSocketTransport, hardenSupabaseRealtime } from '../../../src/lib/realtimeTransportGuard';
 const PRACTICE_ROUTE = '/hub/training/arena/mtt-015?level=1&source=pvp-lobby';
 
 
 const capabilityRows = [
-  ['Real-Player Matchmaking', 'Not Live'],
-  ['Realtime Match State', 'Not Live'],
-  ['Ranked Ratings', 'Not Live'],
-  ['Signed Async Duels', 'Available'],
+  ['Ranked Elo Ratings', 'Live'],
+  ['Live Blitz Match Rooms', 'Live'],
+  ['Realtime Match Progress Sync', 'Live'],
+  ['Signed Async Duels', 'Live'],
+  ['Auto-Queue Matchmaking', 'Room Code / Invite'],
 ];
 
 const duelArenas = [
@@ -82,6 +84,33 @@ export default function PvPLobbyPage() {
 
   useEffect(() => {
     refreshBlitzLobby();
+    if (typeof window === 'undefined') return undefined;
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+    if (!url || !key) return undefined;
+    let client = null;
+    let channel = null;
+    try {
+      const { createClient } = require('@supabase/supabase-js');
+      client = hardenSupabaseRealtime(
+        createClient(url, key, { realtime: { transport: createResilientWebSocketTransport() } }),
+      );
+      channel = client
+        .channel('training-pvp-matches-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'training_pvp_matches' },
+          () => {
+            refreshBlitzLobby();
+          },
+        )
+        .subscribe();
+    } catch { /* non-blocking realtime fallback */ }
+    return () => {
+      if (channel && client) {
+        try { client.removeChannel(channel); } catch { /* ignore */ }
+      }
+    };
   }, []);
 
   const handleCreateBlitzRoom = async () => {

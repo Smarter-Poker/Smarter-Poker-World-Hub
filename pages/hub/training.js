@@ -847,6 +847,30 @@ export default function TrainingPage() {
               />
             </section>
 
+            <section className="sd-panel sp-training-section" aria-labelledby="pro-labs-h" data-pro-labs-discovery="true">
+              <div className="sp-section-head">
+                <h2 id="pro-labs-h" className="sp-section-title">Pro Solver Labs &amp; Diagnostic</h2>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <a
+                  href="/hub/training/spot-lab"
+                  className="sp-cta sp-cta-secondary"
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
+                >
+                  <strong>Pro Spot &amp; Range Lab</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>Node-Lock Diffs, Texture Aggregates &amp; 52-Card Runout Matrix</span>
+                </a>
+                <a
+                  href="/hub/training/diagnostic"
+                  className="sp-cta sp-cta-secondary"
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
+                >
+                  <strong>5-Minute GTO Diagnostic</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>Measure BB/100 Leak Index &amp; Launch Your 14-Day Study Plan</span>
+                </a>
+              </div>
+            </section>
+
             <HubPageSummary page="training" />
 
           </main>

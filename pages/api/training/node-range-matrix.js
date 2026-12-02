@@ -145,6 +145,8 @@ export default async function handler(req, res) {
         suitSwingPct: analysis.suitSwingPct,
         rangeAdvantage: analysis.rangeAdvantage,
         equityBuckets: analysis.equityBuckets,
+        actionEvSummary: analysis.actionEvSummary || [],
+        bluffCatcherBoundary: analysis.bluffCatcherBoundary || null,
         bullets: analysis.bullets,
       },
     };

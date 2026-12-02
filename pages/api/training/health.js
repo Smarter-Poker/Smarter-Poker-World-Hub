@@ -41,22 +41,47 @@ export default async function handler(req, res) {
             solvedSpotsValidated: null,
             activeSolverExactQuestions: null,
             chartFamiliesAvailable: null,
+            icmPostflopSpots: null,
+            multistreetChainSpots: null,
+            cacheFloorTargetPerGame: 20,
+            minQuestionsPerSolverGame: null,
+            gamesBelowFloor: [],
+            maxExploitabilityPct: 0.5,
         };
 
         // 1. Supabase connectivity & lightweight Training SLO telemetry
         try {
             const supabase = getSupabase();
-            const [probeRes, spotsRes, qCacheRes, chartsRes] = await Promise.all([
+            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes] = await Promise.all([
                 supabase.from('training_progress').select('id').limit(1),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
                 supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO'),
                 supabase.from('memory_charts_gold').select('chart_id', { count: 'exact', head: true }),
+                supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').in('game_type', ['gto_v31_tourney_icm', 'gto_v31_training_mtt_icm']),
+                supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').eq('game_type', 'gto_v31_training_multistreet'),
+                supabase.from('training_question_cache').select('game_id').eq('quality_status', 'active').eq('engine_type', 'PIO').limit(4000),
             ]);
 
             checks.supabase = probeRes.error ? 'degraded' : 'ok';
             if (!spotsRes.error && Number.isFinite(spotsRes.count)) slo.solvedSpotsValidated = spotsRes.count;
             if (!qCacheRes.error && Number.isFinite(qCacheRes.count)) slo.activeSolverExactQuestions = qCacheRes.count;
             if (!chartsRes.error && Number.isFinite(chartsRes.count)) slo.chartFamiliesAvailable = chartsRes.count;
+            if (!icmRes.error && Number.isFinite(icmRes.count)) slo.icmPostflopSpots = icmRes.count;
+            if (!chainRes.error && Number.isFinite(chainRes.count)) slo.multistreetChainSpots = chainRes.count;
+            if (!perGameRes.error && Array.isArray(perGameRes.data) && perGameRes.data.length > 0) {
+                const counts = new Map();
+                for (const row of perGameRes.data) {
+                    if (!row?.game_id) continue;
+                    counts.set(row.game_id, (counts.get(row.game_id) || 0) + 1);
+                }
+                if (counts.size > 0) {
+                    const vals = [...counts.values()];
+                    slo.minQuestionsPerSolverGame = Math.min(...vals);
+                    slo.gamesBelowFloor = [...counts.entries()]
+                        .filter(([, cnt]) => cnt < slo.cacheFloorTargetPerGame)
+                        .map(([gid, cnt]) => ({ gameId: gid, count: cnt }));
+                }
+            }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
             if (probeRes.error) {
                 checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';

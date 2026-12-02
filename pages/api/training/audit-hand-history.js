@@ -9,6 +9,7 @@ import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTr
 import { parseStakesToBlinds } from '../../../src/lib/training/clubArenaTableParity.js';
 import { evaluateTrainingSpotWithHorseBrain } from '../../../src/lib/training/horseBrainTrainingAdapter.js';
 import { persistImportedSavedHands } from '../../../src/lib/personal-assistant/importedSavedHands.mjs';
+import { matchClubHandToSolverNode } from '../../../src/lib/training/wave9Logic.mjs';
 
 const HOLE_CARD_COUNT_BY_VARIANT = Object.freeze({
   nlh: 2,
@@ -740,6 +741,47 @@ export default async function handler(req, res) {
     });
 
     const rankedSyncedHands = rankImportedHandsByEvLeak(syncedHands);
+
+    // Match each Club Arena / imported hand to its closest validated PioSOLVER 3.8.0 node
+    let solverCandidates = [];
+    try {
+      const { data: spotRows } = await getSupabase()
+        .from('solved_spots_gold')
+        .select('id, scenario_hash, stack_depth, street, strategy_matrix_v2')
+        .eq('quality_status', 'validated')
+        .in('game_type', ['gto_v31_training_multistreet', 'gto_v31_training_cash_live', 'gto_v31_training_cash_raked', 'gto_v31_cash'])
+        .limit(80);
+      if (Array.isArray(spotRows)) {
+        solverCandidates = spotRows
+          .map((r) => {
+            const node = r?.strategy_matrix_v2?.nodes?.[0];
+            const ctx = node?.node_context;
+            const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '');
+            const boardArr = [];
+            for (let i = 0; i + 1 < boardRaw.length; i += 2) boardArr.push(boardRaw.slice(i, i + 2));
+            return {
+              id: r.id,
+              scenarioHash: r.scenario_hash,
+              street: r.street || ctx?.street || 'flop',
+              stackDepth: Number(r.stack_depth || ctx?.depth_bucket || 100),
+              heroPosition: ctx?.hero_position || null,
+              villainPosition: ctx?.opponent_position || null,
+              textureClass: ctx?.texture_class || null,
+              board: boardArr,
+            };
+          })
+          .filter((c) => c.id && c.board.length >= 3);
+      }
+    } catch (_) {
+      solverCandidates = [];
+    }
+
+    for (const h of rankedSyncedHands) {
+      if (solverCandidates.length > 0 && String(h.variant || 'nlh') === 'nlh') {
+        h.matchedSolverNode = matchClubHandToSolverNode(h, solverCandidates);
+      }
+    }
+
     const rankedById = new Map(rankedSyncedHands.map((h) => [String(h.id), h]));
     for (const analysis of result.analyses || []) {
       const ranked = rankedById.get(String(analysis.handId));
@@ -748,6 +790,7 @@ export default async function handler(req, res) {
         analysis.leakPriorityRank = ranked.leakPriorityRank;
         analysis.recommendedAction = ranked.recommendedAction;
         analysis.brainSource = ranked.brainSource;
+        if (ranked.matchedSolverNode) analysis.matchedSolverNode = ranked.matchedSolverNode;
       }
     }
 

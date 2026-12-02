@@ -841,6 +841,17 @@ export default function useGTOTrainer(
       if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
         params.set('format', String(trainerConfig.format).toLowerCase());
       }
+      if (typeof window !== 'undefined' && window.location?.search) {
+        const sp = new URLSearchParams(window.location.search);
+        const qArtifactId = sp.get('artifactId');
+        const qHolding = sp.get('holding');
+        const qMode = sp.get('mode');
+        const qPack = sp.get('pack');
+        if (qArtifactId && Number(handOrdinalOverride || 1) === 1) params.set('artifactId', qArtifactId);
+        if (qHolding && Number(handOrdinalOverride || 1) === 1) params.set('holding', qHolding);
+        if (qMode) params.set('mode', qMode);
+        if (qPack) params.set('pack', qPack);
+      }
 
       const response = await trainingFetch(`/api/training/get-question?${params}`);
       if (!isTrainingLeaseActive(requestLease)) return null;

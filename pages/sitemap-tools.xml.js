@@ -25,6 +25,18 @@ const EXTRA_TOOL_ROUTES = [
     changefreq: 'weekly',
     lastmod: TOOL_MATCHUPS_AS_OF,
   },
+  {
+    path: '/hub/training/spot-lab',
+    priority: '0.9',
+    changefreq: 'weekly',
+    lastmod: TOOL_MATCHUPS_AS_OF,
+  },
+  {
+    path: '/hub/training/diagnostic',
+    priority: '0.9',
+    changefreq: 'weekly',
+    lastmod: TOOL_MATCHUPS_AS_OF,
+  },
 ].filter((entry) => !TOOLS_PAGES.some((existing) => existing.path === entry.path));
 
 export const TOOLS_SITEMAP_URLS = [

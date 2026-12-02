@@ -6,27 +6,39 @@
  *   2. Audited Board-Texture & Runout Aggregate Explorer (/api/training/texture-aggregate)
  *   3. Interactive "Paint The Range" & "Find The Indifferent Combo" Drill (/api/training/node-range-matrix)
  */
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { authedFetch } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 
 const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 
+const RUNOUT_CLASS_LABELS = {
+  overcard: 'Overcard Turn',
+  flush_completing: 'Flush Completing',
+  board_pairing: 'Board Pairing',
+  straight_completing: 'Straight Completing',
+  brick: 'Low Brick',
+};
+
 const TEXTURE_FAMILIES = [
   { id: 'gto_v31_training_cash', label: '6-Max 100BB Cash' },
   { id: 'gto_v31_training_cash_raked', label: 'Raked Cash Tiers' },
   { id: 'gto_v31_training_cash_live', label: 'Live Casino 200BB' },
-  { id: 'gto_v31_training_mtt', label: 'MTT Squeeze & ICM' },
+  { id: 'gto_v31_training_mtt_icm', label: 'MTT ICM Postflop' },
+  { id: 'gto_v31_training_mtt', label: 'MTT Squeeze & Stop-Go' },
   { id: 'gto_v31_training_spin', label: '3-Max Spins' },
   { id: 'gto_v31_training_multistreet', label: 'Multi-Street Chains' },
 ];
 
 export default function SpotLabPage() {
   useTrainingBus('spot-lab');
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('nodelock');
   const [nodelockData, setNodelockData] = useState(null);
   const [selectedProfileId, setSelectedProfileId] = useState(null);
@@ -35,6 +47,35 @@ export default function SpotLabPage() {
   const [paintMatrix, setPaintMatrix] = useState(null);
   const [paintedCells, setPaintedCells] = useState({});
   const [paintGraded, setPaintGraded] = useState(null);
+  const [runoutFlop, setRunoutFlop] = useState('');
+  const [runoutData, setRunoutData] = useState(null);
+  const [flipBusy, setFlipBusy] = useState(false);
+
+  const loadMatrixByArtifactId = useCallback((artId) => {
+    if (!artId) return;
+    authedFetch(`/api/training/node-range-matrix?artifactId=${encodeURIComponent(artId)}`)
+      .then((mr) => (mr.ok ? mr.json() : null))
+      .then((mJson) => {
+        if (mJson?.success && mJson.matrix) {
+          setPaintMatrix(mJson);
+          setPaintedCells({});
+          setPaintGraded(null);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const qArt = typeof router.query.artifactId === 'string' ? router.query.artifactId.trim() : '';
+    const qTab = typeof router.query.tab === 'string' ? router.query.tab.trim().toLowerCase() : '';
+    if (qArt) {
+      setActiveTab('paint');
+      loadMatrixByArtifactId(qArt);
+    } else if (['nodelock', 'aggregate', 'paint', 'runouts'].includes(qTab)) {
+      setActiveTab(qTab);
+    }
+  }, [router.isReady, router.query.artifactId, router.query.tab, loadMatrixByArtifactId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,18 +85,45 @@ export default function SpotLabPage() {
         if (json?.success) {
           setNodelockData(json);
           if (json.profiles?.[0]) setSelectedProfileId(json.profiles[0].profileId);
+          const hasDeepLink = typeof router.query.artifactId === 'string' && router.query.artifactId.trim().length > 0;
           const firstArt = json.profiles?.[0]?.samples?.[0]?.eqArtifactId || json.profiles?.[0]?.samples?.[0]?.artifactId;
-          if (firstArt) {
-            authedFetch(`/api/training/node-range-matrix?artifactId=${encodeURIComponent(firstArt)}`)
-              .then((mr) => (mr.ok ? mr.json() : null))
-              .then((mJson) => { if (mJson?.success && mJson.matrix) setPaintMatrix(mJson); })
-              .catch(() => {});
+          if (!hasDeepLink && firstArt) {
+            loadMatrixByArtifactId(firstArt);
           }
         }
       })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [loadMatrixByArtifactId, router.query.artifactId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const q = runoutFlop ? `&flop=${encodeURIComponent(runoutFlop)}` : '';
+    authedFetch(`/api/training/node-chain?mode=runouts${q}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success) {
+          setRunoutData(json);
+          if (!runoutFlop && json.flop) setRunoutFlop(json.flop);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [runoutFlop]);
+
+  const handleFlipSeat = async () => {
+    const currentId = paintMatrix?.artifactId;
+    if (!currentId) return;
+    setFlipBusy(true);
+    try {
+      const res = await authedFetch(`/api/training/node-chain?mode=flip&artifactId=${encodeURIComponent(currentId)}`);
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.target?.artifactId) {
+        loadMatrixByArtifactId(json.target.artifactId);
+      }
+    } catch { /* ignore */ }
+    setFlipBusy(false);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,6 +195,7 @@ export default function SpotLabPage() {
               { id: 'nodelock', label: 'Node-Lock Exploit Diff' },
               { id: 'aggregate', label: 'Texture & Runout Aggregate' },
               { id: 'paint', label: 'Paint The Range Drill' },
+              { id: 'runouts', label: '52-Card Runout Shift Matrix' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -291,6 +360,9 @@ export default function SpotLabPage() {
                     <button type="button" className="sd-button" onClick={() => { setPaintedCells({}); setPaintGraded(null); }}>
                       Clear Grid
                     </button>
+                    <button type="button" className="sd-button" disabled={flipBusy} onClick={handleFlipSeat} data-flip-seat-button="true">
+                      {flipBusy ? 'Flipping Seat...' : 'Flip Seat (Play As Villain)'}
+                    </button>
                     {paintGraded && (
                       <strong className={at.ice}>
                         Range Construction Accuracy: {paintGraded.accuracyPct}% ({paintGraded.matched}/{paintGraded.total} Classes For {paintGraded.targetAction})
@@ -306,6 +378,92 @@ export default function SpotLabPage() {
                     </div>
                   )}
                 </>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'runouts' && (
+            <section className={`sd-panel ${at.panel}`} data-runout-shift-matrix="true">
+              <h2 className={at.sectionTitle}>52-Card Turn &amp; River Runout Shift Matrix</h2>
+              <p className={at.small}>
+                Inspect How PioSOLVER 3.8.0 Shifts Aggression Frequencies Across All 49 Remaining Turn Cards Grouped By Strategic Runout Class. Click Any Card To Load Its Solved Node In The Range Matrix.
+              </p>
+              {runoutData?.availableFlops?.length > 0 && (
+                <div className={at.segmented} role="group" aria-label="Solved Flop Trees">
+                  {runoutData.availableFlops.slice(0, 8).map((fl) => (
+                    <button
+                      key={fl}
+                      type="button"
+                      className="sd-button"
+                      aria-pressed={runoutFlop === fl}
+                      onClick={() => setRunoutFlop(fl)}
+                    >
+                      {fl.slice(0, 2)} {fl.slice(2, 4)} {fl.slice(4, 6)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {runoutData?.runoutClasses && Object.keys(runoutData.runoutClasses).length > 0 && (
+                <div className={at.list}>
+                  {Object.values(runoutData.runoutClasses).map((rc) => (
+                    <div key={rc.runoutClass} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <div>
+                        <strong>{RUNOUT_CLASS_LABELS[rc.runoutClass] || rc.runoutClass}</strong>{' '}
+                        <span className={at.small}>({countLabel(rc.nodes, 'Node')} · Sample {rc.sampleCard})</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <span className={at.ice}>Bet {rc.avgBetPct}% · Check {rc.avgCheckPct}%</span>
+                        <button
+                          type="button"
+                          className="sd-button"
+                          onClick={() => {
+                            loadMatrixByArtifactId(rc.sampleArtifactId);
+                            setActiveTab('paint');
+                          }}
+                        >
+                          Inspect Matrix
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {Array.isArray(runoutData?.cards) && runoutData.cards.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(74px, 1fr))', gap: 6 }}>
+                  {runoutData.cards.map((c) => {
+                    const bet = Number(c.avgBetPct ?? 50);
+                    const bg = bet >= 55
+                      ? 'rgba(14, 165, 233, 0.42)'
+                      : bet <= 35
+                        ? 'rgba(34, 197, 94, 0.35)'
+                        : 'rgba(30, 41, 59, 0.85)';
+                    return (
+                      <button
+                        key={c.card}
+                        type="button"
+                        onClick={() => {
+                          if (c.sampleArtifactId) {
+                            loadMatrixByArtifactId(c.sampleArtifactId);
+                            setActiveTab('paint');
+                          }
+                        }}
+                        style={{
+                          background: bg,
+                          border: c.isExactSolvedCard ? '2px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.28)',
+                          borderRadius: 6,
+                          padding: '6px 4px',
+                          color: '#f8fafc',
+                          fontSize: 12,
+                          cursor: c.sampleArtifactId ? 'pointer' : 'default',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700 }}>{c.card}</div>
+                        <div style={{ fontSize: 12, color: '#cbd5e1' }}>{c.avgBetPct !== null ? `${Math.round(c.avgBetPct)}%` : '--'}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </section>
           )}

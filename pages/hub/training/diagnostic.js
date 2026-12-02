@@ -11,8 +11,22 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import { formatCoachDossierCsv, formatCoachDossierJson } from '../../../src/lib/training/wave9Logic.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
+
+function downloadDossierFile(filename, mime, content) {
+  if (typeof window === 'undefined') return;
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 export default function DiagnosticPage() {
   useTrainingBus('diagnostic');
@@ -82,6 +96,48 @@ export default function DiagnosticPage() {
                     {lp.evLossBbPer100 !== null ? `-${lp.evLossBbPer100} bb/100` : 'Play Solver Spots'}
                   </strong>
                 </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} data-diagnostic-dossier-export="true">
+                <button
+                  type="button"
+                  className="sd-button"
+                  onClick={() => {
+                    const rows = (lp.byPosition || []).map((row) => ({
+                      gameId: 'diagnostic',
+                      heroPosition: row.key,
+                      street: 'aggregate',
+                      correct: Number(row.accuracyPct || 0) >= 80,
+                      evLossBb: Number(row.evLossBbPer100 || 0) / 100,
+                    }));
+                    downloadDossierFile('smarter-poker-diagnostic-dossier.csv', 'text/csv;charset=utf-8', formatCoachDossierCsv({ gameId: 'diagnostic', hands: rows }));
+                  }}
+                >
+                  Export Coach Dossier (CSV)
+                </button>
+                <button
+                  type="button"
+                  className="sd-button"
+                  onClick={() => {
+                    downloadDossierFile(
+                      'smarter-poker-diagnostic-dossier.json',
+                      'application/json;charset=utf-8',
+                      formatCoachDossierJson({
+                        gameId: 'diagnostic',
+                        gameTitle: 'GTO Diagnostic & Leak Index',
+                        hands: (lp.byPosition || []).map((row) => ({
+                          heroPosition: row.key,
+                          hands: row.hands,
+                          accuracyPct: row.accuracyPct,
+                          evLossBbPer100: row.evLossBbPer100,
+                          correct: Number(row.accuracyPct || 0) >= 80,
+                        })),
+                      }),
+                    );
+                  }}
+                >
+                  Export Coach Dossier (JSON)
+                </button>
               </div>
 
               {lp.byPosition?.length > 0 && (

@@ -21,6 +21,7 @@ import {
   resolveCustomTrainingLaunch,
 } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
 import { encodeSharedDrillPack } from '../../../src/lib/training/trainingPresets.mjs';
+import { authedFetch } from '../../../src/lib/authUtils';
 
 
 
@@ -303,19 +304,48 @@ export default function DrillBuilderPage() {
   );
 
   const copySharedDrillPackLink = async () => {
-    const baseHref = buildCustomTrainingArenaHref(
-      {
-        format,
-        variant,
-        positions: selectedPositions,
-        streets: selectedStreets,
-        stackDepth,
-      },
-      'shared-drill-pack',
-    );
-    const sep = baseHref.includes('?') ? '&' : '?';
-    const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
-    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
+    let fullUrl = '';
+    try {
+      const res = await authedFetch('/api/training/drill-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: drillName.trim() || `${variant.toUpperCase()} ${format.toUpperCase()} Study Pack`,
+          gameId: resolveCustomTrainingLaunch({
+            format,
+            variant,
+            positions: selectedPositions,
+            streets: selectedStreets,
+            stackDepth,
+          })?.gameId || 'cash-002',
+          street: selectedStreets[0] || 'all',
+          position: selectedPositions[0] || 'all',
+          stackDepth,
+          handCount: 12,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.arenaHref) {
+        fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${json.arenaHref}` : json.shareUrl;
+      }
+    } catch (_) {
+      /* fallback to deterministic client link below */
+    }
+    if (!fullUrl) {
+      const baseHref = buildCustomTrainingArenaHref(
+        {
+          format,
+          variant,
+          positions: selectedPositions,
+          streets: selectedStreets,
+          stackDepth,
+        },
+        'shared-drill-pack',
+      );
+      const sep = baseHref.includes('?') ? '&' : '?';
+      const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
+      fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
+    }
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullUrl);
