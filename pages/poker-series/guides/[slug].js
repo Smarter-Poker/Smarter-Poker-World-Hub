@@ -35,7 +35,14 @@ export async function getStaticProps({ params }) {
   const guide = getSeriesGuideBySlug(params?.slug);
   if (!guide) return { notFound: true };
 
-  const peerGuides = SERIES_GUIDES.filter((g) => g.slug !== guide.slug).slice(0, 6);
+  const peerGuides = SERIES_GUIDES.filter((g) => g.slug !== guide.slug)
+    .slice(0, 6)
+    .map(({ slug, cityState, name, mainEventBuyIn }) => ({
+      slug,
+      cityState,
+      name,
+      mainEventBuyIn,
+    }));
 
   return {
     props: {

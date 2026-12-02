@@ -1227,6 +1227,7 @@ import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
+import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

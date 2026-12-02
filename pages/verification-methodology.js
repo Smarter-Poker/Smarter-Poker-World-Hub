@@ -20,6 +20,7 @@ import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlock
 import { currentVenueStats } from '../src/lib/venueClaims.mjs';
 import { useVenueStats, withPageVenueStats } from '../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, renderWithLiveVenueStats } from '../src/lib/server/venueStats.mjs';
+import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SITE_URL = 'https://smarter.poker';
 const CANONICAL_PATH = '/verification-methodology';
@@ -82,6 +83,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return { props: { venueStats: await getVenueStatsProps() } };
 }
 

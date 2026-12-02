@@ -28,6 +28,7 @@ import {
   authorPath,
   renderAuthorDetailMarkdown,
 } from '../../src/content/authors';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function AuthorDetailPage({ author, allAuthors = [] }) {
   if (!author) return null;
@@ -291,6 +292,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       author,

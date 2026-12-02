@@ -27,6 +27,7 @@ import {
   tournamentStagePath,
   renderTournamentStagesIndexMarkdown,
 } from '../../../src/content/learn/tournamentStages';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const INDEX_FAQS = [
   {
@@ -332,6 +333,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

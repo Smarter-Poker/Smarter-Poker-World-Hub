@@ -14,6 +14,7 @@ import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
+import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
   const acceptHeader = String(req?.headers?.accept || '');
@@ -32,6 +33,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 
