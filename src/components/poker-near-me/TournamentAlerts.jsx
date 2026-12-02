@@ -383,7 +383,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                             ))}
                         </div>
                         {!userLocation && (
-                            <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#94a3b8' }}>
+                            <p className="ta-no-matches__hint">
                                 Enable Location To Filter Alert Matches By Distance.
                             </p>
                         )}
@@ -415,7 +415,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                         <div key={i} className="ta-match-card">
                             <div className="ta-match-header">
                                 {t.venue_id ? (
-                                    <a href={`/hub/venues/${encodeURIComponent(String(t.venue_id))}`} className="ta-match-name" style={{ textDecoration: 'none', color: 'inherit' }}>
+                                    <a href={`/hub/venues/${encodeURIComponent(String(t.venue_id))}`} className="ta-match-name">
                                         {t.name || t.tournament_name || 'Tournament'}
                                     </a>
                                 ) : (
@@ -423,7 +423,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                                 )}
                                 {t.buy_in > 0 && <span className="ta-match-buyin">${t.buy_in}</span>}
                             </div>
-                            <div className="ta-match-details" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                            <div className="ta-match-details">
                                 <span>
                                     {t.venue_name && <span>{t.venue_name}</span>}
                                     {t.game_type && <span> · {t.game_type}</span>}
@@ -433,7 +433,7 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                                 {t.venue_id && /^\d+$/.test(String(t.venue_id)) && (
                                     <a
                                         href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
-                                        style={{ fontSize: '12px', fontWeight: 600, color: '#38bdf8', textDecoration: 'none' }}
+                                        className="ta-chip small"
                                     >
                                         Calendar (ICS)
                                     </a>

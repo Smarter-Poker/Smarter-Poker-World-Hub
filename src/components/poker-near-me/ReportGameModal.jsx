@@ -348,7 +348,7 @@ export default function ReportGameModal({
             const token = (await getFreshAccessToken()) || '';
             if (!token) {
                 setError('Please Sign In To Report A Live Game.');
-                setSubmitting(false);
+                setLoading(false);
                 return;
             }
 

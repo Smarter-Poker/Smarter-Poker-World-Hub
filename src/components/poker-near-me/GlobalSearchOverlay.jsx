@@ -936,7 +936,9 @@ export default function GlobalSearchOverlay({
   const handleSubmit = useCallback(async (e, overrideQuery) => {
     e?.preventDefault?.();
     const submittedRaw = (overrideQuery ?? localQuery).trim();
-    const nicknameResolved = resolveNicknameQuery(submittedRaw);
+    const nicknameResolved = typeof resolveNicknameQuery === 'function'
+      ? resolveNicknameQuery(submittedRaw)
+      : { resolved: submittedRaw };
     const rawQuery = nicknameResolved.resolved || submittedRaw;
     if (!rawQuery && !savedSearchRef.current) return;
     if (savedSearchRef.current?.invalid) { setSearchError(true); setIsLoading(false); return; }
@@ -1430,7 +1432,7 @@ export default function GlobalSearchOverlay({
               {!localQuery.trim() && (
                 <div className="gso-section" data-testid="gso-quick-filter-chips">
                   <SectionHeader icon="search" label="Quick Filters" count={6} />
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '4px 0 6px' }}>
+                  <div className="gso-well-list" role="listbox" aria-label="Quick Filters">
                     {[
                       'PLO Cash Games',
                       'Tournaments Under $150',
@@ -1442,20 +1444,10 @@ export default function GlobalSearchOverlay({
                       <button
                         key={chip}
                         type="button"
+                        className="gso-city-btn"
                         onClick={() => handleSuggestionClick(chip)}
-                        style={{
-                          minHeight: '36px',
-                          padding: '6px 12px',
-                          borderRadius: '999px',
-                          border: '1px solid rgba(56, 189, 248, 0.3)',
-                          background: 'rgba(15, 23, 42, 0.72)',
-                          color: '#e2e8f0',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
                       >
-                        {chip}
+                        <span className="gso-well-row__text">{chip}</span>
                       </button>
                     ))}
                   </div>
