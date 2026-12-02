@@ -215,3 +215,20 @@ test('8. On-demand live SEO canary script validates all 10 production invariants
   assert.equal(report.ok, true, JSON.stringify(report.results));
   assert.equal(report.passed, 10);
 });
+
+test('9. Serverless IndexNow fallback matches public/<key>.txt and Markdown detail renderers resolve alias slugs', async () => {
+  const { getIndexNowKey, VERIFIED_INDEXNOW_KEY } = await import('../src/lib/seo/indexingService.mjs');
+  const keyFilePath = path.join(ROOT, 'public', `${VERIFIED_INDEXNOW_KEY}.txt`);
+  assert.equal(fs.existsSync(keyFilePath), true, 'public/<VERIFIED_INDEXNOW_KEY>.txt must exist on disk');
+  assert.equal(fs.readFileSync(keyFilePath, 'utf8').trim(), VERIFIED_INDEXNOW_KEY);
+  assert.equal(getIndexNowKey('/nonexistent-serverless-root'), VERIFIED_INDEXNOW_KEY);
+
+  const {
+    renderRuleDetailMarkdown,
+    renderGameVariantMarkdown,
+    renderMarketGuideCityMarkdown,
+  } = await import('../src/lib/seo/markdownIngestion.mjs');
+  assert.match(renderRuleDetailMarkdown('texas-holdem') || '', /Official Poker Floor Ruling/);
+  assert.match(renderGameVariantMarkdown('pot-limit-omaha') || '', /Pot-Limit Omaha/);
+  assert.match(renderMarketGuideCityMarkdown('las-vegas') || '', /Las Vegas/);
+});
