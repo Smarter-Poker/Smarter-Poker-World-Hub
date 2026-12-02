@@ -13,6 +13,7 @@ import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { busEmit } from '../../../src/engine/EventBus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import {
     ACHIEVEMENT_CONTRACT,
@@ -199,7 +200,9 @@ export default function TriviaAchievements() {
             }
             return () => { cancelled = true; };
         }
-        setIsLoading(true);
+        if (!hasAuthoritativeRead.current) {
+            setIsLoading(true);
+        }
         setLoadError('');
         async function load() {
             try {
@@ -283,6 +286,11 @@ export default function TriviaAchievements() {
             setItems((current) => current.map((item) => item.id === achievementId ? authoritative : item));
             setClaimState((state) => ({ ...state, [achievementId]: authoritative.state === 'error' ? 'error' : 'complete' }));
             setClaimError((state) => ({ ...state, [achievementId]: authoritative.state === 'error' ? ERROR_COPY[authoritative.errorCode] || 'The Award Was Not Settled.' : '' }));
+            if (hasSettledReceipt(authoritative) && authoritative.settledDiamonds > 0) {
+                try {
+                    busEmit.diamondsEarned(authoritative.settledDiamonds, 'Trivia Achievement');
+                } catch (_err) { /* best effort bus emit */ }
+            }
         } catch (error) {
             if (!isCurrent()) return;
             console.warn('[TriviaAchievements] Claim Failed:', error?.message || error);

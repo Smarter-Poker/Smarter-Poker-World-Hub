@@ -75,11 +75,88 @@ export function sanitizeQuestionForClient(question) {
  * Return the minimum passing percentage for a given assessment type.
  */
 export function passThresholdFor(assessmentType) {
-  if (assessmentType === 'course_quiz') return ACADEMY_PROVENANCE.coursePassPct;
+  if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
+    return ACADEMY_PROVENANCE.coursePassPct;
+  }
   if (assessmentType === 'phase_exam') return ACADEMY_PROVENANCE.examPassPct;
   if (assessmentType === 'capstone') return ACADEMY_PROVENANCE.capstonePassPct;
   if (assessmentType === 'warmup') return 70;
   return 0; // placement always completes and routes the learner
+}
+
+function makePrng(seed) {
+  if (seed === undefined || seed === null) {
+    return () => crypto.randomBytes(4).readUInt32BE(0) / 0x100000000;
+  }
+  let h = 2166136261 >>> 0;
+  const str = String(seed);
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function fisherYates(items, rand) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+/**
+ * Shuffle question order and each question's option order for a fresh attempt,
+ * preserving every questionId and optionId for blind server grading.
+ */
+export function shuffleAssessmentForAttempt(questions, seed = null) {
+  if (!Array.isArray(questions) || questions.length === 0) return [];
+  const rand = makePrng(seed);
+  const shuffledQuestions = fisherYates(questions, rand);
+  return shuffledQuestions.map((q) => ({
+    ...q,
+    options: Array.isArray(q.options) ? fisherYates(q.options, rand) : [],
+  }));
+}
+
+/**
+ * Pick 5 balanced questions (one per lesson when available) from a 10-question
+ * course bank for the Rapid Course Test-Out.
+ */
+export function selectCourseTestoutQuestions(courseQuestions, seed = null) {
+  if (!Array.isArray(courseQuestions) || courseQuestions.length === 0) return [];
+  const rand = makePrng(seed);
+  const byLesson = new Map();
+  for (const q of courseQuestions) {
+    const key = q.reviewLessonId || q.id;
+    if (!byLesson.has(key)) byLesson.set(key, []);
+    byLesson.get(key).push(q);
+  }
+  const picked = [];
+  for (const group of byLesson.values()) {
+    const chosen = group[Math.floor(rand() * group.length)];
+    if (chosen) picked.push(chosen);
+    if (picked.length >= 5) break;
+  }
+  if (picked.length < 5) {
+    const pickedIds = new Set(picked.map((q) => q.id));
+    for (const q of fisherYates(courseQuestions, rand)) {
+      if (!pickedIds.has(q.id)) {
+        picked.push(q);
+        pickedIds.add(q.id);
+      }
+      if (picked.length >= 5) break;
+    }
+  }
+  return shuffleAssessmentForAttempt(picked.slice(0, 5), seed);
 }
 
 /**
@@ -529,4 +606,373 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
       'Explain pot odds and the Rule of 4 and 2',
     ],
   };
+}
+
+function formatConceptLabel(tag) {
+  return String(tag || 'fundamentals')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((w) => {
+      if (/^(tda|bb|sb|utg|btn|co|hj|ev|spr|icm|plo|mtt|cbet|3bet|gto)$/i.test(w)) {
+        return w.toUpperCase();
+      }
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    })
+    .join(' ');
+}
+
+function labIdForConceptTag(tag, courseLabId) {
+  if (courseLabId) return courseLabId;
+  const s = String(tag || '').toLowerCase();
+  if (/kicker|rank|flush|straight|showdown|counterfeit|wheel/.test(s)) return 'showdown-judge';
+  if (/position|button|utg|blind|order|seat/.test(s)) return 'position-radar';
+  if (/pot_odd|outs|equity|rule_of|math|draw/.test(s)) return 'pot-odds-outs';
+  if (/chip|stack|sizing|bet_size/.test(s)) return 'chip-stack-speed';
+  if (/one_chip|string|floor|etiquette|tda|muck|verbal/.test(s)) return 'floor-ruling';
+  if (/range|open|preflop|limp|dominat/.test(s)) return 'hand-matrix';
+  if (/flop|turn|river|texture|cbet|multiway/.test(s)) return 'board-texture';
+  return 'felt-lab';
+}
+
+/**
+ * Aggregate Top 3 weakest beginner concept tags from the learner's Mistake Vault
+ * and assessment history, paired with direct remedial lesson & lab deep links.
+ */
+export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] } = {}) {
+  const byTag = new Map();
+
+  for (const row of reviewQueueRows || []) {
+    const tag = String(row.concept_tag || '').trim();
+    if (!tag) continue;
+    const isMastered = Boolean(row.mastered_at);
+    const weight = isMastered ? 0 : Math.max(1, Number(row.miss_count || 1));
+    if (weight <= 0) continue;
+    const prev = byTag.get(tag) || {
+      conceptTag: tag,
+      missCount: 0,
+      activeVaultCount: 0,
+      reviewLessonId: row.review_lesson_id || null,
+    };
+    prev.missCount += weight;
+    prev.activeVaultCount += 1;
+    if (!prev.reviewLessonId && row.review_lesson_id) {
+      prev.reviewLessonId = row.review_lesson_id;
+    }
+    byTag.set(tag, prev);
+  }
+
+  if (byTag.size < 3 && Array.isArray(attempts)) {
+    for (const att of attempts) {
+      if (att.passed || !att.target_id) continue;
+      const key = `target_${att.target_id}`;
+      if (byTag.has(key)) continue;
+      const score = Number(att.score_pct || 0);
+      if (score >= 80) continue;
+      const meta = ALL_LESSONS.find((l) => l.courseId === att.target_id || l.phaseId === att.target_id);
+      if (!meta) continue;
+      const tag = `${meta.courseId}_review`;
+      const prev = byTag.get(tag) || {
+        conceptTag: tag,
+        missCount: 0,
+        activeVaultCount: 0,
+        reviewLessonId: meta.id,
+      };
+      prev.missCount += Math.max(1, Number(att.total_count || 1) - Number(att.correct_count || 0));
+      byTag.set(tag, prev);
+    }
+  }
+
+  return Array.from(byTag.values())
+    .sort((a, b) => b.missCount - a.missCount || b.activeVaultCount - a.activeVaultCount)
+    .slice(0, 3)
+    .map((entry, idx) => {
+      const lessonMeta = entry.reviewLessonId ? getLessonMetaById(entry.reviewLessonId) : null;
+      const courseHref = lessonMeta
+        ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
+        : '/hub/training/academy/phase-1/course-1-1';
+      const labId = labIdForConceptTag(entry.conceptTag, lessonMeta?.labId);
+      const labHref = lessonMeta
+        ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?tab=lab`
+        : '/hub/training/academy/phase-5/course-5-4?tab=lab';
+      return {
+        rank: idx + 1,
+        conceptTag: entry.conceptTag,
+        label: lessonMeta ? `${formatConceptLabel(entry.conceptTag)}` : formatConceptLabel(entry.conceptTag),
+        missCount: entry.missCount,
+        activeVaultCount: entry.activeVaultCount,
+        reviewLessonId: lessonMeta?.id || entry.reviewLessonId || null,
+        reviewLessonTitle: lessonMeta?.title || 'Review Core Concept',
+        courseNumber: lessonMeta?.courseNumber || null,
+        courseHref,
+        labId,
+        labHref,
+      };
+    });
+}
+
+/**
+ * Summarize completed Interactive Lab & Felt Lab runs into personal-best records
+ * and Tier 1-5 clearance state.
+ */
+export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
+  const bestByLab = {};
+  const clearedTiers = new Set();
+
+  for (const run of labRuns || []) {
+    const labId = String(run.lab_id || '').trim();
+    if (!labId) continue;
+    const acc = Number(run.accuracy_pct || 0);
+    const total = Number(run.total_count || 0);
+    const streak = Number(run.best_streak || 0);
+    const tier = run.tier != null ? Number(run.tier) : null;
+
+    const prev = bestByLab[labId];
+    if (
+      !prev ||
+      acc > prev.bestAccuracyPct ||
+      streak > prev.bestStreak ||
+      (tier != null && tier > (prev.highestTier || 0))
+    ) {
+      bestByLab[labId] = {
+        labId,
+        runsCount: (prev?.runsCount || 0) + 1,
+        bestAccuracyPct: Math.max(prev?.bestAccuracyPct || 0, acc),
+        bestStreak: Math.max(prev?.bestStreak || 0, streak),
+        highestTier: Math.max(prev?.highestTier || 0, tier || 0),
+        lastPlayedAt: prev?.lastPlayedAt || run.created_at || null,
+      };
+    } else {
+      prev.runsCount += 1;
+    }
+
+    if (labId === 'felt-lab' && tier >= 1 && tier <= 5 && total >= 10 && acc >= 80) {
+      clearedTiers.add(tier);
+    }
+  }
+
+  const hasChampionMilestone = (milestones || []).some(
+    (m) => m.badge_slug === 'felt-lab-champion' || m.milestone_key === 'academy_felt_lab_champion'
+  );
+
+  return {
+    totalLabRuns: Array.isArray(labRuns) ? labRuns.length : 0,
+    bestByLab,
+    feltLabTiersCleared: [...clearedTiers].sort((a, b) => a - b),
+    feltLabChampion: hasChampionMilestone || clearedTiers.has(5),
+  };
+}
+
+/**
+ * Personalized Days 31-60 Post-Graduation Intermediate Training Schedule
+ * tailored to the graduate's chosen goal track, pointing strictly to verified
+ * Smarter.Poker Training Library games and tools.
+ */
+export function buildDays31To60Roadmap(goalTrack = 'live_cash') {
+  const track = String(goalTrack || 'live_cash');
+
+  const trackBlueprints = {
+    live_cash: {
+      trackTitle: 'Live 1/2 & 1/3 Cash Game Transition',
+      summary: 'Move From Zero-To-Hero Fundamentals Into Confident 100bb Live Cash Execution.',
+      weeks: [
+        {
+          week: 5,
+          days: 'Days 31-37',
+          title: 'Preflop Discipline & Isolation Raises',
+          focus: 'Punish Multiway Limpers In Position And Defend Your Big Blind Profitably.',
+          gameId: 'cash-001',
+          gameLabel: 'BTN Open & Isolation Drills',
+          toolHref: '/tools/iso-calculator',
+          toolLabel: 'Iso-Raise Calculator',
+          dailyGoal: '15 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 6,
+          days: 'Days 38-44',
+          title: 'Flop C-Betting & Multiway Survival',
+          focus: 'Separate High-Frequency Dry Flops From Check-Heavy Wet Multiway Boards.',
+          gameId: 'cash-002',
+          gameLabel: 'Flop C-Bet Fundamentals',
+          toolHref: '/tools/board-texture-analyzer',
+          toolLabel: 'Board Texture Analyzer',
+          dailyGoal: '15 Hands/Day + 1 Felt Lab Tier 4 Run',
+        },
+        {
+          week: 7,
+          days: 'Days 45-51',
+          title: 'Big Blind Defense & 3-Bet Pots',
+          focus: 'Stop Over-Folding To Button Opens And Navigate Smaller SPR 3-Bet Pots.',
+          gameId: 'cash-003',
+          gameLabel: 'Big Blind Defense Trainer',
+          toolHref: '/tools/3bet-calculator',
+          toolLabel: '3-Bet Sizing Calculator',
+          dailyGoal: '20 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 8,
+          days: 'Days 52-60',
+          title: 'River Value Betting & Session Logging',
+          focus: 'Extract Thin Value From Calling Stations And Log Every Live Session.',
+          gameId: 'cash-012',
+          gameLabel: 'River Value & Bluff-Catching',
+          toolHref: '/hub/training/session-notes',
+          toolLabel: 'Session Notes Journal',
+          dailyGoal: '20 Hands/Day + Clear Felt Lab Tier 5',
+        },
+      ],
+    },
+    home_game: {
+      trackTitle: 'Home Game & Friendly Cash Mastery',
+      summary: 'Beat Loose, Splashy Home Games With Tight-Aggressive Value And Clean Hosting.',
+      weeks: [
+        {
+          week: 5,
+          days: 'Days 31-37',
+          title: 'Crushing Multiway Limped Pots',
+          focus: 'Size Up Isolation Raises And Protect Top Pair Against Sticky Callers.',
+          gameId: 'cash-006',
+          gameLabel: 'Position Play Mastery',
+          toolHref: '/tools/home-game-kit',
+          toolLabel: 'Home Game Kit & Chip Planner',
+          dailyGoal: '15 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 6,
+          days: 'Days 38-44',
+          title: 'Value Betting Thick & Avoiding Hero Bluffs',
+          focus: 'Print Chips With Big Hands Instead Of Running Fancy Bluffs Into Calling Stations.',
+          gameId: 'cash-002',
+          gameLabel: 'Flop C-Bet Value Drills',
+          toolHref: '/tools/pot-odds-calculator',
+          toolLabel: 'Pot Odds Calculator',
+          dailyGoal: '15 Hands/Day + 10 Chip Stack Speed Reps',
+        },
+        {
+          week: 7,
+          days: 'Days 45-51',
+          title: 'Deep-Stack Turn & River Control',
+          focus: 'Keep Medium Hands In Small Pots And Build Big Pots With Sets And Flushes.',
+          gameId: 'cash-024',
+          gameLabel: 'Turn Decision Blueprint',
+          toolHref: '/tools/spr-calculator',
+          toolLabel: 'SPR Strategy Calculator',
+          dailyGoal: '15 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 8,
+          days: 'Days 52-60',
+          title: 'Run & Win Your Own Home Game',
+          focus: 'Manage Blinds, Payouts, And Side Pots Like A Seasoned Tournament Director.',
+          gameId: 'cash-012',
+          gameLabel: 'River Showdown Decisions',
+          toolHref: '/tools/home-game-director',
+          toolLabel: 'Home Game Director',
+          dailyGoal: '20 Hands/Day + Clear Felt Lab Tier 5',
+        },
+      ],
+    },
+    online_cash: {
+      trackTitle: 'Online Micro-Stakes 6-Max Grinder',
+      summary: 'Sharpen Tight 6-Max Ranges, Fast Pot-Odds Math, And Structured Study Sessions.',
+      weeks: [
+        {
+          week: 5,
+          days: 'Days 31-37',
+          title: '6-Max Opening & Position Discipline',
+          focus: 'Lock In Clean UTG-Through-BTN Opening Charts Without Hesitation.',
+          gameId: 'cash-001',
+          gameLabel: 'BTN Preflop Trainer',
+          toolHref: '/tools/preflop-ranges',
+          toolLabel: 'Preflop Range Charts',
+          dailyGoal: '20 Hands/Day At 82% Accuracy',
+        },
+        {
+          week: 6,
+          days: 'Days 38-44',
+          title: '3-Betting & Facing 3-Bets',
+          focus: 'Build Linear Value 3-Bets And Stop Cold-Calling Dominated Offsuit Broadways.',
+          gameId: 'cash-007',
+          gameLabel: '3-Bet Pot Trainer',
+          toolHref: '/tools/3bet-calculator',
+          toolLabel: '3-Bet Sizing Calculator',
+          dailyGoal: '20 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 7,
+          days: 'Days 45-51',
+          title: 'Flop & Turn Continuation Strategy',
+          focus: 'Identify High-Equity Turn Barrels And Discipline Checks On Bad Runouts.',
+          gameId: 'cash-024',
+          gameLabel: 'Turn Barrel Trainer',
+          toolHref: '/tools/variance-calculator',
+          toolLabel: 'Variance Simulator',
+          dailyGoal: '20 Hands/Day + Review Mistake Vault',
+        },
+        {
+          week: 8,
+          days: 'Days 52-60',
+          title: 'River Bluff-Catching & Leak Review',
+          focus: 'Use Blockers And Pot Odds To Make Calm River Calls And Disciplined Folds.',
+          gameId: 'cash-012',
+          gameLabel: 'River Decision Mastery',
+          toolHref: '/hub/training/study-plan',
+          toolLabel: 'Weekly Study Plan Generator',
+          dailyGoal: '25 Hands/Day + Clear Felt Lab Tier 5',
+        },
+      ],
+    },
+    mtt: {
+      trackTitle: 'Multi-Table Tournament (MTT) Transition',
+      summary: 'Master Short-Stack Push/Fold, Ante Theft, Bubble ICM, And Deep Run Patience.',
+      weeks: [
+        {
+          week: 5,
+          days: 'Days 31-37',
+          title: '10bb-20bb Push/Fold Mastery',
+          focus: 'Stop Blinding Out Short-Stacked With Verified Nash Push/Fold Thresholds.',
+          gameId: 'mtt-001',
+          gameLabel: 'MTT Push/Fold Trainer',
+          toolHref: '/tools/push-fold-calculator',
+          toolLabel: 'Push/Fold Calculator',
+          dailyGoal: '20 Hands/Day At 85% Accuracy',
+        },
+        {
+          week: 6,
+          days: 'Days 38-44',
+          title: 'Ante Theft & Late-Position Pressure',
+          focus: 'Attack Tight Stacks When Antes Enter Play To Keep Your Stack Healthy.',
+          gameId: 'mtt-011',
+          gameLabel: 'MTT Ante Theft Trainer',
+          toolHref: '/tools/m-ratio-calculator',
+          toolLabel: 'M-Ratio Calculator',
+          dailyGoal: '20 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 7,
+          days: 'Days 45-51',
+          title: 'Bounty & Bubble ICM Awareness',
+          focus: 'Adjust Calling Ranges Around Pay Jumps And Progressive Knockout Bounties.',
+          gameId: 'mtt-005',
+          gameLabel: 'PKO Bounty Hunter Trainer',
+          toolHref: '/tools/icm-calculator',
+          toolLabel: 'ICM Payout Calculator',
+          dailyGoal: '20 Hands/Day At 80% Accuracy',
+        },
+        {
+          week: 8,
+          days: 'Days 52-60',
+          title: 'Final Table Aggression & Endurance',
+          focus: 'Apply Pressure In Key River Spots While Protecting Your Tournament Life.',
+          gameId: 'mtt-024',
+          gameLabel: 'Tournament Bluffing & Pressure',
+          toolHref: '/tools/mtt-grind-planner',
+          toolLabel: 'MTT Session Planner',
+          dailyGoal: '25 Hands/Day + Clear Felt Lab Tier 5',
+        },
+      ],
+    },
+  };
+
+  return trackBlueprints[track] || trackBlueprints.live_cash;
 }

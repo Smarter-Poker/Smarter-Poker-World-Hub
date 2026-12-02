@@ -6475,7 +6475,7 @@ export function getAssessmentQuestions(assessmentType, targetId) {
   if (assessmentType === 'placement') {
     return PLACEMENT_QUESTIONS;
   }
-  if (assessmentType === 'course_quiz') {
+  if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
     return (targetId && COURSE_QUIZ_BANKS[targetId]) || null;
   }
   if (assessmentType === 'phase_exam') {

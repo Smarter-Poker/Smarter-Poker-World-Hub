@@ -228,6 +228,7 @@ export default function TriviaStudyDeck() {
         if (!resolved?.id) {
             setUserId(null);
             setItems([]);
+            setMasteredIds([]);
             setCategoryCounts({});
             setTotalMissed(0);
             setSrsState({});
@@ -236,7 +237,10 @@ export default function TriviaStudyDeck() {
             setIsLoading(false);
             return () => { stopped = true; };
         }
-        setUserId(resolved.id);
+        setUserId((prev) => {
+            if (prev !== resolved.id) setMasteredIds([]);
+            return resolved.id;
+        });
         setSrsState(loadStudySrsState(resolved.id));
         setRevengeState(loadRevengeQueueState(resolved.id));
         loadDeck(categoryFilter, cancelled);
@@ -304,9 +308,19 @@ export default function TriviaStudyDeck() {
         if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
-        if (studyMode === 'mastered') return deckPartition.mastered;
+        if (studyMode === 'mastered') {
+            const seen = new Set(deckPartition.mastered.map((card) => card.questionId));
+            const merged = [...deckPartition.mastered];
+            for (const item of items) {
+                if (!seen.has(item.questionId) && isRevengeGraduated(revengeState[item.questionId])) {
+                    seen.add(item.questionId);
+                    merged.push(item);
+                }
+            }
+            return merged;
+        }
         return items;
-    }, [deckPartition, items, revengeQueueItems, studyMode]);
+    }, [deckPartition, items, revengeQueueItems, revengeState, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {

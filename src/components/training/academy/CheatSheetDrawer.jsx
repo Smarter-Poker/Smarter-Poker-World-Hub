@@ -1,23 +1,44 @@
 /**
  * CheatSheetDrawer.jsx
- * ═══════════════════════════════════════════════════════════════════════════
+ * ===========================================================================
  * Pocket Reference Drawer accessible during Academy lessons & labs (hidden
  * during graded Boss Exams):
  *   1. Hand Rankings Ladder (Royal Flush -> High Card)
  *   2. 6-Max & 9-Max Seat Positions & Preflop/Postflop Order
- *   3. Live Computed Rule-of-4-and-2 & Pot Odds Cheat Table (pokerMath.js)
+ *   3. Live Computed Rule-Of-4-And-2 & Pot Odds Cheat Table (pokerMath.js)
  *   4. Top 10 Live Casino & Home-Game Etiquette Laws
- * ═══════════════════════════════════════════════════════════════════════════
+ *   5. My Saved Notes (sp_academy_bookmarks_v1 from localStorage)
+ *   6. Live Break Companion (Compact Ladder, 4 Magic Numbers, Top 5 TDA, Who Wins?)
+ *   7. Host A Home Game (Dealing Mechanics, Chip Splits, Home Game Tool Links)
+ *   + Print Pocket Reference with clean @media print CSS
+ * ===========================================================================
  */
 
-import React, { useState } from 'react';
-import { X, BookMarked, Layers, Compass, Calculator, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Bookmark,
+  BookMarked,
+  Calculator,
+  Compass,
+  ExternalLink,
+  Home,
+  Layers,
+  Printer,
+  ShieldAlert,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
 import {
   hitByRiver,
   hitOnRiver,
   pct,
   requiredEquity,
 } from '../../../lib/learn/pokerMath';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 
 const HAND_LADDER = [
   { rank: 1, name: 'Royal Flush', example: 'A♠ K♠ Q♠ J♠ T♠', note: 'Highest possible hand; unbeatable.' },
@@ -39,6 +60,13 @@ const POT_ODDS_ROWS = [
   { label: '2/3 Pot Bet', bet: 66.67, pot: 100 },
   { label: 'Full Pot Bet', bet: 100, pot: 100 },
   { label: '1.5x Overbet', bet: 150, pot: 100 },
+];
+
+const MAGIC_FOUR_NUMBERS = [
+  { label: '1/3 Pot Bet', pctText: '20%', note: 'Need 1 In 5 Wins' },
+  { label: '1/2 Pot Bet', pctText: '25%', note: 'Need 1 In 4 Wins' },
+  { label: '2/3 Pot Bet', pctText: '29%', note: 'Need 2 In 7 Wins' },
+  { label: 'Full Pot Bet', pctText: '33%', note: 'Need 1 In 3 Wins' },
 ];
 
 const OUTS_ROWS = [
@@ -64,20 +92,162 @@ const ETIQUETTE_LAWS = [
   'When In Doubt, Call Floor: Stay calm and ask the dealer to call the Floor Director for any rule dispute.',
 ];
 
+const TOP_FIVE_TDA = [
+  { title: '1. Verbal Is Binding', detail: 'In-turn words ("Call", "Raise", "All-In") lock your action immediately.' },
+  { title: '2. One-Chip Rule', detail: 'One silent oversized chip facing a bet is always a Call - announce "Raise" first.' },
+  { title: '3. No String Bets', detail: 'Declare your total verbally OR push all chips in one single forward motion.' },
+  { title: '4. Protect Your Cards', detail: 'Keep a card protector or chip on your hand; mucked cards are dead.' },
+  { title: '5. One Player To A Hand', detail: 'Never coach, react to the board, or discuss folded cards during live action.' },
+];
+
+const TRICKY_SHOWDOWNS = [
+  {
+    id: 'flush-vs-straight',
+    label: 'Flush Vs Straight',
+    verdict: 'Flush Wins (#5 Beats #6)',
+    explanation: 'Any 5-card Flush always beats any Straight, even an Ace-high Broadway Straight.',
+  },
+  {
+    id: 'two-pair-kicker',
+    label: 'Two Pair Kicker',
+    verdict: 'Best 5th Card Kicker Wins',
+    explanation: 'Holdem uses the best 5 cards. If both players share the same Two Pair (e.g. A-A-T-T), the highest 5th card breaks the tie - or splits if the board holds the highest 5th card.',
+  },
+  {
+    id: 'wheel-straight',
+    label: 'Wheel Straight (A-5)',
+    verdict: '6-High Straight Beats Wheel (A-2-3-4-5)',
+    explanation: 'In A-2-3-4-5, the Ace plays low as a 1, making it a 5-high Straight - the lowest possible Straight.',
+  },
+  {
+    id: 'full-house-trips',
+    label: 'Full House Tiebreak',
+    verdict: 'Higher Three-Of-A-Kind Wins First',
+    explanation: 'K-K-K-2-2 beats Q-Q-Q-A-A every time. The pair only matters if both players hold the exact same trips.',
+  },
+];
+
+const BOOKMARK_TYPE_LABELS = {
+  takeaway: 'Key Takeaway',
+  trap: 'Beginner Trap',
+  proTip: 'Winning Habit',
+};
+
+const PRINT_CSS = `
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .sp-cheat-sheet-panel,
+  .sp-cheat-sheet-panel * {
+    visibility: visible !important;
+  }
+  .sp-cheat-sheet-backdrop {
+    position: static !important;
+    background: #FFFFFF !important;
+  }
+  .sp-cheat-sheet-panel {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+  .sp-cheat-sheet-panel * {
+    color: #0F172A !important;
+    border-color: #CBD5E1 !important;
+    background: transparent !important;
+  }
+  .sp-no-print {
+    display: none !important;
+  }
+}
+`;
+
+function loadBookmarksFromStorage() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [tab, setTab] = useState('rankings');
+  const [bookmarks, setBookmarks] = useState([]);
+  const [handARank, setHandARank] = useState(5);
+  const [handBRank, setHandBRank] = useState(6);
+  const [activeTrickyId, setActiveTrickyId] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    setBookmarks(loadBookmarksFromStorage());
+    const sync = () => setBookmarks(loadBookmarksFromStorage());
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('sp-academy-bookmarks-updated', sync);
+    window.addEventListener('storage', sync);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('sp-academy-bookmarks-updated', sync);
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  function handleDeleteBookmark(id) {
+    const next = bookmarks.filter((item) => item.id !== id);
+    setBookmarks(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+        window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
+      } catch {}
+    }
+  }
+
+  function handlePrintReference() {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  }
 
   const tabs = [
     { id: 'rankings', label: 'Rankings', Icon: Layers },
     { id: 'positions', label: 'Positions', Icon: Compass },
     { id: 'math', label: 'Math', Icon: Calculator },
     { id: 'etiquette', label: 'Live Rules', Icon: ShieldAlert },
+    { id: 'saved', label: 'My Saved Notes', Icon: Bookmark },
+    { id: 'liveBreak', label: 'Live Break Companion', Icon: Zap },
+    { id: 'homeGame', label: 'Host A Home Game', Icon: Home },
   ];
+
+  const handAObj = HAND_LADDER.find((h) => h.rank === handARank) || HAND_LADDER[4];
+  const handBObj = HAND_LADDER.find((h) => h.rank === handBRank) || HAND_LADDER[5];
+  const trickySpot = TRICKY_SHOWDOWNS.find((t) => t.id === activeTrickyId) || null;
+
+  let whoWinsVerdict = '';
+  if (handAObj.rank < handBObj.rank) {
+    whoWinsVerdict = `Hand A (${handAObj.name} #${handAObj.rank}) Beats Hand B (${handBObj.name} #${handBObj.rank}).`;
+  } else if (handBObj.rank < handAObj.rank) {
+    whoWinsVerdict = `Hand B (${handBObj.name} #${handBObj.rank}) Beats Hand A (${handAObj.name} #${handAObj.rank}).`;
+  } else {
+    whoWinsVerdict = `Same Category (${handAObj.name}): Highest Card / Kicker Breaks The Tie, Otherwise Split Pot (Suits Never Break Ties).`;
+  }
 
   return (
     <div
+      className="sp-cheat-sheet-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="Poker Pocket Cheat Sheet"
@@ -90,13 +260,18 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         justifyContent: 'flex-end',
       }}
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose?.();
+      }}
     >
+      <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
+
       <div
+        className="sp-cheat-sheet-panel"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         style={{
-          width: 'min(520px, 100vw)',
+          width: 'min(560px, 100vw)',
           height: '100%',
           background: '#0B1220',
           borderLeft: '1px solid rgba(0, 212, 255, 0.25)',
@@ -107,44 +282,69 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       >
         <div
           style={{
-            padding: '16px 18px',
+            padding: '14px 18px',
             borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 8,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
             <strong style={{ fontSize: 16 }}>Pocket Reference Cheat Sheet</strong>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Pocket Reference"
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              borderRadius: 10,
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              background: 'rgba(255,255,255,0.04)',
-              color: '#E2E8F0',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <div className="sp-no-print" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              onClick={handlePrintReference}
+              style={{
+                minHeight: 40,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(0, 212, 255, 0.35)',
+                background: 'rgba(0, 212, 255, 0.12)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span>Print Pocket Reference</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Pocket Reference"
+              style={{
+                minWidth: 40,
+                minHeight: 40,
+                borderRadius: 6,
+                border: '1px solid rgba(148, 163, 184, 0.25)',
+                background: 'rgba(255,255,255,0.04)',
+                color: '#E2E8F0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div
+          className="sp-no-print"
           role="tablist"
-          aria-label="Cheat sheet sections"
+          aria-label="Cheat Sheet Sections"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            display: 'flex',
+            flexWrap: 'wrap',
             gap: 6,
             padding: '10px 14px',
             borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
@@ -160,14 +360,15 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 aria-selected={active}
                 onClick={() => setTab(id)}
                 style={{
-                  minHeight: 44,
-                  borderRadius: 10,
+                  minHeight: 38,
+                  padding: '6px 10px',
+                  borderRadius: 6,
                   border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
                   background: active ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255,255,255,0.03)',
                   color: active ? '#00D4FF' : '#CBD5E1',
                   fontSize: 12,
                   fontWeight: 700,
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 5,
@@ -176,6 +377,20 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               >
                 <Icon size={14} aria-hidden="true" />
                 <span>{label}</span>
+                {id === 'saved' && bookmarks.length > 0 && (
+                  <span
+                    style={{
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      background: 'rgba(74, 222, 128, 0.2)',
+                      color: '#86EFAC',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    {bookmarks.length}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -192,7 +407,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   key={h.rank}
                   style={{
                     padding: '10px 12px',
-                    borderRadius: 10,
+                    borderRadius: 8,
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid rgba(148,163,184,0.14)',
                   }}
@@ -211,7 +426,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
           {tab === 'positions' && (
             <div style={{ display: 'grid', gap: 12 }}>
-              <div style={{ padding: 12, borderRadius: 10, background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)' }}>
+              <div style={{ padding: 12, borderRadius: 8, background: 'rgba(0,212,255,0.08)', border: '1px solid rgba(0,212,255,0.25)' }}>
                 <strong style={{ fontSize: 13, color: '#00D4FF' }}>Action Order Shift (Crucial!)</strong>
                 <p style={{ margin: '6px 0 0', fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
                   <strong>Preflop:</strong> Starts Immediately Left Of The Big Blind (<strong>UTG</strong>) And Ends With The Big Blind.<br />
@@ -219,18 +434,18 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 </p>
               </div>
               {[
-                { seat: 'UTG (Under The Gun)', open: 'about 15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
-                { seat: 'HJ / MP (Hijack / Middle)', open: 'about 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
-                { seat: 'CO (Cutoff)', open: 'about 28%', note: 'Second-best seat. Only the Button has position on you.' },
-                { seat: 'BTN (Dealer Button)', open: 'about 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
-                { seat: 'SB (Small Blind)', open: 'Raise or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
+                { seat: 'UTG (Under The Gun)', open: 'About 15%', note: 'First to act preflop. Play tightest - premiums, strong pairs & top broadways.' },
+                { seat: 'HJ / MP (Hijack / Middle)', open: 'About 20-24%', note: 'Add suited broadways, medium pairs & top suited connectors.' },
+                { seat: 'CO (Cutoff)', open: 'About 28%', note: 'Second-best seat. Only the Button has position on you.' },
+                { seat: 'BTN (Dealer Button)', open: 'About 42%+', note: 'Most profitable seat at the table - acts LAST on Flop, Turn & River.' },
+                { seat: 'SB (Small Blind)', open: 'Raise Or Fold', note: 'Worst postflop seat (acts first every street). Avoid weak limping.' },
                 { seat: 'BB (Big Blind)', open: 'Defend Wide', note: 'Already invested 1BB and closes preflop action - good pot odds to defend.' },
               ].map((row) => (
                 <div
                   key={row.seat}
                   style={{
                     padding: '10px 12px',
-                    borderRadius: 10,
+                    borderRadius: 8,
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid rgba(148,163,184,0.14)',
                   }}
@@ -280,8 +495,8 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.2)', textAlign: 'left', color: '#94A3B8' }}>
                       <th style={{ padding: '6px 4px' }}>Draw</th>
                       <th style={{ padding: '6px 4px', textAlign: 'right' }}>Outs</th>
-                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Flop (×4 / Exact)</th>
-                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Turn (×2 / Exact)</th>
+                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Flop (X4 / Exact)</th>
+                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Turn (X2 / Exact)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -311,6 +526,397 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 </li>
               ))}
             </ol>
+          )}
+
+          {tab === 'saved' && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 14, color: '#00D4FF' }}>My Saved Study Sheet</strong>
+                <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                  {countLabel(bookmarks.length, 'Saved Note')}
+                </span>
+              </div>
+
+              {bookmarks.length === 0 ? (
+                <div
+                  style={{
+                    padding: 18,
+                    borderRadius: 8,
+                    background: '#06101F',
+                    border: '1px solid rgba(56, 189, 248, 0.25)',
+                    display: 'grid',
+                    gap: 8,
+                    fontSize: 13,
+                    color: '#CBD5E1',
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <strong style={{ color: '#F8FAFC' }}>No Saved Notes Yet</strong>
+                  <span>
+                    Open Any Academy Lesson And Tap <strong>Save To My Study Sheet</strong> On A Key Takeaways, Beginner Trap, Or Winning Habit Card To Pin It Right Here For Fast Pre-Session Review.
+                  </span>
+                </div>
+              ) : (
+                bookmarks.map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      padding: 12,
+                      borderRadius: 8,
+                      background: '#06101F',
+                      border: '1px solid rgba(148, 163, 184, 0.2)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ display: 'grid', gap: 4 }}>
+                        <span
+                          style={{
+                            width: 'fit-content',
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            background:
+                              item.type === 'trap'
+                                ? 'rgba(96, 165, 250, 0.16)'
+                                : item.type === 'proTip'
+                                  ? 'rgba(74, 222, 128, 0.16)'
+                                  : 'rgba(0, 212, 255, 0.16)',
+                            color:
+                              item.type === 'trap'
+                                ? '#BAE6FD'
+                                : item.type === 'proTip'
+                                  ? '#86EFAC'
+                                  : '#00D4FF',
+                            fontSize: 12,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {BOOKMARK_TYPE_LABELS[item.type] || 'Study Note'}
+                        </span>
+                        <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{item.headline}</strong>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="sp-no-print"
+                        onClick={() => handleDeleteBookmark(item.id)}
+                        aria-label={`Delete saved note from ${item.headline}`}
+                        style={{
+                          minHeight: 34,
+                          padding: '0 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(248, 113, 113, 0.35)',
+                          background: 'rgba(248, 113, 113, 0.12)',
+                          color: '#FCA5A5',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                    <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{item.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'liveBreak' && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              {/* (d) 3-Second Who Wins Quick Checker */}
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.34)',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  3-Second Who Wins? Quick Checker
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>
+                    <span>Hand A</span>
+                    <select
+                      value={handARank}
+                      onChange={(e) => {
+                        setHandARank(Number(e.target.value));
+                        setActiveTrickyId(null);
+                      }}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 8px',
+                        borderRadius: 6,
+                        background: '#040D18',
+                        border: '1px solid rgba(0, 212, 255, 0.35)',
+                        color: '#F8FAFC',
+                        fontSize: 13,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {HAND_LADDER.map((h) => (
+                        <option key={`a-${h.rank}`} value={h.rank}>
+                          #{h.rank} {h.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>
+                    <span>Hand B</span>
+                    <select
+                      value={handBRank}
+                      onChange={(e) => {
+                        setHandBRank(Number(e.target.value));
+                        setActiveTrickyId(null);
+                      }}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 8px',
+                        borderRadius: 6,
+                        background: '#040D18',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        color: '#F8FAFC',
+                        fontSize: 13,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {HAND_LADDER.map((h) => (
+                        <option key={`b-${h.rank}`} value={h.rank}>
+                          #{h.rank} {h.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {TRICKY_SHOWDOWNS.map((spot) => {
+                    const selected = activeTrickyId === spot.id;
+                    return (
+                      <button
+                        key={spot.id}
+                        type="button"
+                        onClick={() => setActiveTrickyId(selected ? null : spot.id)}
+                        style={{
+                          minHeight: 34,
+                          padding: '4px 10px',
+                          borderRadius: 6,
+                          border: selected ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.25)',
+                          background: selected ? 'rgba(74, 222, 128, 0.16)' : '#0B1220',
+                          color: selected ? '#86EFAC' : '#BAE6FD',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {spot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    padding: 10,
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.12)',
+                    border: '1px solid rgba(74, 222, 128, 0.35)',
+                    fontSize: 13,
+                    color: '#E2E8F0',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {trickySpot ? (
+                    <>
+                      <strong style={{ color: '#86EFAC', display: 'block' }}>{trickySpot.verdict}</strong>
+                      <span>{trickySpot.explanation}</span>
+                    </>
+                  ) : (
+                    <strong style={{ color: '#86EFAC' }}>{whoWinsVerdict}</strong>
+                  )}
+                </div>
+              </div>
+
+              {/* (b) The 4 Magic Pot-Odds Numbers */}
+              <div style={{ display: 'grid', gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 14, color: '#00D4FF' }}>The 4 Magic Pot-Odds Numbers</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                  {MAGIC_FOUR_NUMBERS.map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        padding: 10,
+                        borderRadius: 6,
+                        background: '#06101F',
+                        border: '1px solid rgba(0, 212, 255, 0.25)',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{item.label}</div>
+                      <strong style={{ fontSize: 20, color: '#4ADE80' }}>{item.pctText}</strong>
+                      <div style={{ fontSize: 12, color: '#CBD5E1' }}>{item.note}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* (c) Top 5 TDA Rules */}
+              <div style={{ display: 'grid', gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 14, color: '#38BDF8' }}>Top 5 Live TDA Rules</h3>
+                {TOP_FIVE_TDA.map((rule) => (
+                  <div
+                    key={rule.title}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 6,
+                      background: '#06101F',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                      fontSize: 12.5,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong style={{ color: '#F8FAFC' }}>{rule.title}:</strong>{' '}
+                    <span style={{ color: '#CBD5E1' }}>{rule.detail}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* (a) Compact 10-Hand Rankings Ladder */}
+              <div style={{ display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 14, color: '#00D4FF' }}>Compact 10-Hand Rankings Ladder</h3>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  {HAND_LADDER.map((h) => (
+                    <div
+                      key={`compact-${h.rank}`}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid rgba(148,163,184,0.14)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <strong style={{ color: '#F8FAFC' }}>
+                        #{h.rank} {h.name}
+                      </strong>
+                      <code style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>{h.example}</code>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'homeGame' && (
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.28)',
+                  display: 'grid',
+                  gap: 8,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 15, color: '#00D4FF' }}>Step-By-Step Dealing Mechanics</h3>
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>
+                  <li><strong>Button &amp; Blinds:</strong> Move The Dealer Button Clockwise One Seat After Every Hand. Small Blind Sits Immediately Left Of The Button; Big Blind Sits Left Of Small Blind.</li>
+                  <li><strong>Deal One Card At A Time:</strong> Start With The Small Blind And Deal Clockwise Until Every Active Player Holds 2 Face-Down Hole Cards.</li>
+                  <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Place The Top Card Face Down Into The Muck (Burn Card) So Nobody Can Mark The Next Community Card.</li>
+                  <li><strong>Clean Side Pots:</strong> When A Short-Stacked Player Goes All-In, Cap The Main Pot At Their Stack Multiplied By Callers. Place All Extra Bets From Deeper Players Into A Separate Side Pot That Only Deeper Callers Can Win.</li>
+                </ol>
+              </div>
+
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 15, color: '#38BDF8' }}>Recommended Play-Credit Chip Distributions</h3>
+                <div style={{ display: 'grid', gap: 8, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.16)' }}>
+                    <strong style={{ color: '#F8FAFC', display: 'block', marginBottom: 4 }}>
+                      Cash-Style Home Game (100BB Starting Stack)
+                    </strong>
+                    <span>
+                      Blinds 1 / 2 Play-Credits: Give Each Seat 15x White (1), 12x Red (5), And 1x Green (25) For A Clean 100-Unit Starting Stack With Minimal Change-Making.
+                    </span>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.16)' }}>
+                    <strong style={{ color: '#F8FAFC', display: 'block', marginBottom: 4 }}>
+                      Tournament Home Game (10,000 Starting Stack)
+                    </strong>
+                    <span>
+                      Starting Blinds 25 / 50 (15-Min Levels): Give Each Seat 12x Green (25), 12x Black (100), 7x Blue (500), And 5x Slate-Cyan (1,000) For 10,000 Total Starting Chips. Color Up 25s After Level 4.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                <Link
+                  href="/tools/home-game-director"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>Open Home Game Director (Blind Clock &amp; Timer)</span>
+                  <ExternalLink size={15} aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/tools/home-game-kit"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#BAE6FD',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>Open Home Game Kit (Chip Calculator &amp; Rules)</span>
+                  <ExternalLink size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
           )}
         </div>
       </div>
