@@ -1,25 +1,57 @@
-import React, { useEffect, useState } from 'react';
-import { authedFetch, getAccessToken } from '../../lib/authUtils';
-import { statementAmount } from './AccountingStatementCard';
-export default function InvoicePaymentStatus({ invoiceId, theme: C }) {
-    const [result, setResult] = useState(null);
-    const [error, setError] = useState(false);
-    const [retry, setRetry] = useState(0);
+import React, { useEffect, useRef, useState } from 'react';
+import { PayableInvoiceView } from './AccountingInvoiceCard';
+import { submitMarkPaid } from '../../lib/invoiceDisplay.mjs';
+import { receivablesRequest } from './invoiceReceivablesClient';
+
+const BLANK = { title: 'Invoice', details: [], receipts: [], payer_name: null, payee_name: null };
+
+// The live payable invoice card. The message supplies a fallback row (what the
+// message itself carries); the receivables status call supplies the current
+// row: who owes whom, paid, remaining, receipts and whether this viewer may
+// mark it paid. Marking paid records the payment only; no chips move.
+export default function InvoicePaymentStatus({ invoiceId, fallback = null, theme: C, variant = 'overview', fullWidth = false, notice = false, content = '' }) {
+    const [live, setLive] = useState(null);
+    const [state, setState] = useState('loading');
+    const [reload, setReload] = useState(0);
+    const pending = useRef(new Map());
+    const quiet = useRef(false);
     useEffect(() => {
-        if (!invoiceId) return;
-        let active = true; setResult(null); setError(false);
-        authedFetch('/api/messenger/receivables', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` }, body: JSON.stringify({ action: 'status', invoiceId }) })
-            .then(async response => { const data = await response.json(); if (!response.ok || !data.success) throw new Error('Unavailable'); if (active) setResult(data); })
-            .catch(() => { if (active) setError(true); });
+        if (!invoiceId) return undefined;
+        let active = true;
+        if (!quiet.current) setState('loading');
+        quiet.current = false;
+        receivablesRequest({ action: 'status', invoiceId })
+            .then(({ ok, data }) => {
+                if (!ok || !data?.success) throw new Error('Unavailable');
+                if (!active) return;
+                if (!data.payable) { setLive(null); setState('not_payable'); return; }
+                setLive(data.invoice && typeof data.invoice === 'object' ? data.invoice
+                    : { ...BLANK, ...(fallback || {}), owed: data.owed ?? fallback?.owed ?? null, paid: data.paid ?? null, remaining: data.remaining ?? null, status: data.status ?? null });
+                setState('ready');
+            })
+            .catch(() => { if (active) setState('error'); });
         return () => { active = false; };
-    }, [invoiceId, retry]);
-    if (!invoiceId) return null;
-    if (error) return <p role="status" style={{ fontSize: 12 }}>Current Payment Status Unavailable. <button onClick={() => setRetry(n => n + 1)} style={{ color: C.blue }}>Retry</button></p>;
-    if (!result) return <p style={{ color: C.textSec, fontSize: 12 }}>Loading Current Payment Status...</p>;
-    if (!result.payable) return null;
-    return <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 12, marginTop: 12, fontSize: 13 }}>
-        <strong>{result.status === 'partial' ? 'Partially paid' : result.status === 'paid' ? 'Paid' : result.status === 'cancelled' ? 'Cancelled' : result.status === 'disputed' ? 'Disputed' : 'Unpaid'}</strong>
-        <p>Paid {statementAmount(result.paid)} · Remaining {statementAmount(result.remaining)} Chips</p>
-        <button type="button" onClick={() => setRetry(n => n + 1)} style={{ color: C.blue, fontSize: 12 }}>Refresh Payment Status</button>
-    </div>;
+    }, [invoiceId, reload]);
+    if (!invoiceId) return fallback ? <PayableInvoiceView row={fallback} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content} /> : null;
+    const row = live || fallback || (state === 'loading' || state === 'error' ? BLANK : null);
+    if (!row) return null;
+    const refresh = () => setReload(n => n + 1);
+    const markPaid = async () => {
+        try {
+            await submitMarkPaid([row], { send: receivablesRequest, pending: pending.current });
+        } catch (failure) {
+            // 409: someone else marked it or it changed. Show the new state.
+            if (failure?.kind === 'conflict') { quiet.current = true; refresh(); }
+            throw failure;
+        }
+        // Show the recorded state at once, then read the receipt back.
+        setLive(current => {
+            const base = current || row;
+            return { ...base, status: 'paid', paid: Math.round(((Number(base.paid) || 0) + (Number(base.remaining) || 0)) * 100) / 100, remaining: 0, can_mark_paid: false };
+        });
+        quiet.current = true; refresh();
+    };
+    return <PayableInvoiceView row={row} theme={C} variant={variant} fullWidth={fullWidth} notice={notice} content={content}
+        live={state === 'loading' || state === 'error' ? { state, retry: refresh } : null}
+        onMarkPaid={state === 'ready' && live ? markPaid : null} />;
 }
