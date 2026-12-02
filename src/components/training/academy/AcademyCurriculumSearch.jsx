@@ -1,0 +1,441 @@
+/**
+ * AcademyCurriculumSearch.jsx
+ * ===========================================================================
+ * Zero-latency instant search bar spanning ALL 100 Academy Lessons, ALL 20
+ * Courses, and ALL 120 Lingo Terms with quick-filter suggestion chips and
+ * 1-tap inline results.
+ * ===========================================================================
+ */
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  BookOpen,
+  Compass,
+  GraduationCap,
+  Search,
+  X,
+} from 'lucide-react';
+import {
+  ALL_COURSES,
+  ALL_LESSONS,
+} from '../../../content/academy/curriculum';
+import { ACADEMY_LINGO } from '../../../content/academy/lingo';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const QUICK_CHIPS = Object.freeze([
+  'Pot Odds',
+  'Position',
+  'String Bet',
+  'Kickers',
+  'PLO',
+]);
+
+const GROUP_CAP = 6;
+
+export default function AcademyCurriculumSearch() {
+  const [query, setQuery] = useState('');
+  const trimmed = query.trim();
+  const normalized = trimmed.toLowerCase();
+  const isSearching = normalized.length >= 2;
+
+  const results = useMemo(() => {
+    if (!isSearching) {
+      return {
+        lessons: [],
+        totalLessons: 0,
+        courses: [],
+        totalCourses: 0,
+        lingo: [],
+        totalLingo: 0,
+      };
+    }
+
+    const matchedLessons = ALL_LESSONS.filter((l) => {
+      const hay = `${l.title} ${l.courseTitle} ${l.courseNumber} day ${l.day} ${l.id}`.toLowerCase();
+      return hay.includes(normalized);
+    });
+
+    const matchedCourses = ALL_COURSES.filter((c) => {
+      const hay = `${c.title} ${c.labTitle || ''} course ${c.number} ${c.id}`.toLowerCase();
+      return hay.includes(normalized);
+    });
+
+    const matchedLingo = ACADEMY_LINGO.filter((t) => {
+      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug}`.toLowerCase();
+      return hay.includes(normalized);
+    });
+
+    return {
+      lessons: matchedLessons.slice(0, GROUP_CAP),
+      totalLessons: matchedLessons.length,
+      courses: matchedCourses.slice(0, GROUP_CAP),
+      totalCourses: matchedCourses.length,
+      lingo: matchedLingo.slice(0, GROUP_CAP),
+      totalLingo: matchedLingo.length,
+    };
+  }, [isSearching, normalized]);
+
+  const totalMatches = results.totalLessons + results.totalCourses + results.totalLingo;
+
+  return (
+    <section
+      aria-label="Search Academy Curriculum And Lingo"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: 'rgba(11, 18, 32, 0.88)',
+        border: '1px solid rgba(56, 189, 248, 0.28)',
+        display: 'grid',
+        gap: 12,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 7,
+            fontSize: 13.5,
+            fontWeight: 800,
+            color: '#F8FAFC',
+          }}
+        >
+          <Search size={15} color="#00D4FF" aria-hidden="true" />
+          <span>Instant Curriculum &amp; Lingo Search</span>
+        </div>
+
+        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+          100 Lessons · 20 Courses · 120 Lingo Terms
+        </span>
+      </div>
+
+      {/* Compact Search Input */}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: 1 }}>
+          <Search
+            size={15}
+            color="#94A3B8"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+            }}
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search 100 Lessons, 20 Courses And 120 Lingo Terms"
+            placeholder="Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)..."
+            style={{
+              width: '100%',
+              minHeight: 42,
+              padding: '0 12px 0 36px',
+              borderRadius: 6,
+              background: '#040D18',
+              border: '1px solid rgba(0, 212, 255, 0.35)',
+              color: '#F8FAFC',
+              fontSize: 13,
+              fontWeight: 600,
+              outline: 'none',
+              boxSizing: 'border-box',
+            }}
+          />
+        </div>
+
+        {query.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Clear Search Query"
+            style={{
+              minHeight: 42,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(148, 163, 184, 0.3)',
+              background: '#06101F',
+              color: '#E2E8F0',
+              fontSize: 12.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              flexShrink: 0,
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+            <span>Clear</span>
+          </button>
+        )}
+      </div>
+
+      {/* Quick-Filter Suggestion Chips */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+        <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Try:</span>
+        {QUICK_CHIPS.map((chip) => {
+          const active = normalized === chip.toLowerCase();
+          return (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => setQuery(active ? '' : chip)}
+              aria-pressed={active}
+              style={{
+                minHeight: 32,
+                padding: '4px 10px',
+                borderRadius: 6,
+                border: active
+                  ? '1px solid #00D4FF'
+                  : '1px solid rgba(56, 189, 248, 0.28)',
+                background: active ? 'rgba(0, 212, 255, 0.16)' : '#06101F',
+                color: active ? '#00D4FF' : '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {chip}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Inline Instant Results */}
+      {isSearching && (
+        <div
+          role="region"
+          aria-live="polite"
+          aria-label="Curriculum Search Results"
+          style={{
+            paddingTop: 10,
+            borderTop: '1px solid rgba(148, 163, 184, 0.16)',
+            display: 'grid',
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: '#BAE6FD' }}>
+              {countLabel(totalMatches, 'Match', 'Matches')} For &ldquo;{trimmed}&rdquo;
+            </span>
+            <span style={{ fontSize: 12, color: '#94A3B8' }}>
+              Showing Up To {GROUP_CAP} Per Group
+            </span>
+          </div>
+
+          {totalMatches === 0 ? (
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 6,
+                background: '#06101F',
+                border: '1px solid rgba(148, 163, 184, 0.2)',
+                fontSize: 13,
+                color: '#CBD5E1',
+              }}
+            >
+              No Lessons, Courses, Or Lingo Terms Matched &ldquo;{trimmed}&rdquo;. Try Pot Odds, Position, String Bet, Kickers, Or PLO.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 14 }}>
+              {/* Matching Lessons */}
+              {results.lessons.length > 0 && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#00D4FF',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    <GraduationCap size={14} aria-hidden="true" />
+                    <span>
+                      Lessons ({results.lessons.length} Of {results.totalLessons})
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    {results.lessons.map((lesson) => (
+                      <Link
+                        key={lesson.id}
+                        href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 6,
+                          background: '#06101F',
+                          border: '1px solid rgba(0, 212, 255, 0.24)',
+                          textDecoration: 'none',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ display: 'grid', gap: 3 }}>
+                          <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>
+                            Day {lesson.day} · Course {lesson.courseNumber}
+                          </span>
+                          <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.35 }}>
+                            {lesson.title}
+                          </strong>
+                        </div>
+                        <ArrowRight size={14} color="#00D4FF" aria-hidden="true" style={{ flexShrink: 0 }} />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Matching Courses */}
+              {results.courses.length > 0 && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#4ADE80',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    <Compass size={14} aria-hidden="true" />
+                    <span>
+                      Courses ({results.courses.length} Of {results.totalCourses})
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    {results.courses.map((course) => (
+                      <Link
+                        key={course.id}
+                        href={`/hub/training/academy/${course.phaseId}/${course.id}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 6,
+                          background: '#06101F',
+                          border: '1px solid rgba(74, 222, 128, 0.28)',
+                          textDecoration: 'none',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ display: 'grid', gap: 3 }}>
+                          <span style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>
+                            Course {course.number} · Day {course.days.join('-')}
+                          </span>
+                          <strong style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.35 }}>
+                            {course.title}
+                          </strong>
+                          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                            Lab: {course.labTitle}
+                          </span>
+                        </div>
+                        <ArrowRight size={14} color="#4ADE80" aria-hidden="true" style={{ flexShrink: 0 }} />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Matching Lingo Definitions */}
+              {results.lingo.length > 0 && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#60A5FA',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    <BookOpen size={14} aria-hidden="true" />
+                    <span>
+                      Lingo Terms ({results.lingo.length} Of {results.totalLingo})
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    {results.lingo.map((item) => (
+                      <div
+                        key={item.slug}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 6,
+                          background: '#06101F',
+                          border: '1px solid rgba(96, 165, 250, 0.28)',
+                          display: 'grid',
+                          gap: 4,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>{item.term}</strong>
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              background: 'rgba(96, 165, 250, 0.14)',
+                              color: '#BAE6FD',
+                              fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {item.category}
+                          </span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                          {item.shortDef}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
