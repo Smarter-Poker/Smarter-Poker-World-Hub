@@ -234,6 +234,10 @@ const GlobalNotificationPrompt = dynamic(
   () => import('../src/components/ui/GlobalNotificationPrompt'),
   { ssr: false, loading: () => null }
 );
+const WorldHubVisitTracker = dynamic(() => import('../src/world/WorldHubVisitTracker'), {
+  ssr: false,
+  loading: () => null,
+});
 const PWAInstallPrompt = dynamic(() => import('../src/components/ui/PWAInstallPrompt'), {
   ssr: false,
   loading: () => null,
@@ -1297,6 +1301,7 @@ export default function App({ Component, pageProps }) {
             <ThemeProvider>
               <UnreadProvider>
                 <AvatarProvider automaticPlayerWrites={automaticPlayerWrites}>
+                  <WorldHubVisitTracker />
                   <ExternalLinkProvider>
                     <PushProvider>
                       <TrainingSettingsProvider>

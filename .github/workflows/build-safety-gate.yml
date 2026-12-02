@@ -1698,6 +1698,11 @@ jobs:
             __tests__/every-title-fits-a-result-and-every-page-says-what-it-is.law.test.mjs \
             __tests__/the-hub-product-pages-say-what-they-are.law.test.mjs \
             __tests__/hub-without-webgl.test.mjs \
+            __tests__/poker-arena-is-always-first.law.test.mjs \
+            __tests__/owner-only-hub-cards.test.mjs \
+            __tests__/world-hub-connection-hardening.test.mjs \
+            __tests__/world-hub-recent-cards.test.mjs \
+            tests/world-hub-recent-visits.test.mjs \
             __tests__/the-community-pages-say-what-they-are.law.test.mjs \
             __tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs \
             __tests__/the-commander-pages-say-what-they-are.law.test.mjs \

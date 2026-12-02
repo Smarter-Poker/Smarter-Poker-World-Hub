@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+import ts from 'typescript';
+import React from 'react';
+import TestRenderer from 'react-test-renderer';
+
+const file = new URL('../src/world/RecentWorldCards.jsx', import.meta.url);
+const source = readFileSync(file, 'utf8');
+const compiled = ts.transpileModule(source, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+}).outputText;
+const module = { exports: {} };
+const nodeRequire = createRequire(file);
+vm.runInNewContext(compiled, {
+    module, exports: module.exports,
+    require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key }) : nodeRequire(path),
+});
+const { RecentWorldCards } = module.exports;
+
+test('the recent row displays four complete original cards in supplied order and opens the chosen world', () => {
+    const cards = [
+        ['personal-assistant', 'Personal Assistant'], ['news', 'Breaking News'],
+        ['poker-near-me', 'Poker Near Me'], ['video-library', 'Video Library'],
+    ].map(([id, label]) => ({ id, label, imageUrl: `/cards/${id}.webp?v=approved-v5-20261201` }));
+    const selected = [];
+    const renderer = TestRenderer.create(React.createElement(RecentWorldCards, {
+        cards, onOrbSelect: (id) => selected.push(id),
+    }));
+    const buttons = renderer.root.findAllByType('button');
+    assert.equal(buttons.length, 4);
+    assert.equal(renderer.root.findByType('nav').props['aria-labelledby'], 'hub-recent-worlds-heading');
+    assert.equal(renderer.root.findByType('h2').children.join(''), 'Recently Visited');
+    for (const [index, button] of buttons.entries()) {
+        const card = cards[index];
+        assert.equal(button.props['data-world-id'], card.id);
+        assert.equal(button.props['aria-label'], `Open ${card.label}`);
+        const image = button.findByType('img');
+        assert.equal(image.props.src, card.imageUrl);
+        assert.equal(image.props.width / image.props.height, 2 / 3);
+        button.props.onClick();
+    }
+    assert.deepEqual(selected, cards.map((card) => card.id));
+    renderer.unmount();
+});
+
+test('the main carousel reserves the fixed recent row and keeps full artwork proportions', () => {
+    const css = readFileSync(new URL('../src/world/WorldHubLayout.module.css', import.meta.url), 'utf8');
+    assert.match(css, /\.carouselStage\s*\{[^}]*top: calc\(var\(--sp-header-height/);
+    assert.match(css, /\.carouselStage\s*\{[^}]*bottom: calc\(var\(--hub-recent-bottom\)/);
+    assert.match(css, /\.recentRail\s*\{[^}]*position: fixed;[^}]*bottom: var\(--hub-recent-bottom\)/);
+    assert.match(css, /\.recentCards\s*\{[^}]*display: flex/);
+    assert.match(css, /\.recentImage\s*\{[^}]*aspect-ratio: 2 \/ 3;[^}]*object-fit: contain/);
+    assert.match(css, /env\(safe-area-inset-bottom, 0px\)/);
+    const hub = readFileSync(new URL('../src/world/WorldHub.tsx', import.meta.url), 'utf8');
+    assert.match(hub, /useRecentWorldVisits\(recentWorldIds\)/);
+    assert.match(hub, /<RecentWorldCards cards=\{recentCards\} onOrbSelect=\{handleOrbSelect\}/);
+    assert.doesNotMatch(hub, /recordCardVisit\(orbId\)/);
+});

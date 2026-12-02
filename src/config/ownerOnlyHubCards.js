@@ -31,3 +31,8 @@ export function isHubCardOwner(userId) {
 export function getOwnerOnlyHiddenCardIds(userId) {
     return isHubCardOwner(userId) ? [] : [...OWNER_ONLY_HUB_CARD_IDS];
 }
+
+/** December 2: Personal Assistant is an explicit default in everyone's recent row. */
+export function getRecentWorldHiddenCardIds(userId) {
+    return getOwnerOnlyHiddenCardIds(userId).filter((id) => id !== 'personal-assistant');
+}

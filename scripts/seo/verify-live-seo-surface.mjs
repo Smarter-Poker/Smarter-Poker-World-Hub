@@ -145,7 +145,7 @@ export async function runLiveSeoCanary({
       html.includes('"reviewedBy"') &&
       html.includes(expectedDesk) &&
       html.includes('application/rss+xml') &&
-      html.includes('hreflang="en"') &&
+      /hreflang=["']en["']/i.test(html) &&
       html.includes('data-testid="citation-editorial-desk-bar"');
     if (!ok) pagesAllOk = false;
     pageDetails.push(`${p}:ok=${ok}`);
