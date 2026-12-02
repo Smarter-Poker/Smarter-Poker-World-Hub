@@ -2,6 +2,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import {
+    areTriviaTournamentsReleased,
+    rejectUnavailableTriviaTournament,
+} from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHANNELS = new Set(['in_app_push', 'email', 'web_push']);
@@ -24,7 +28,11 @@ export default async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') {
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
-    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return undefined;
+    if (!areTriviaTournamentsReleased(process.env)) {
+        return rejectUnavailableTriviaTournament(res);
+    }
+    const limit = req.method === 'GET' ? LIMITS.read : LIMITS.write;
+    if (!applyRateLimit(req, res, { ...limit, scope: 'trivia-nightly-reminder' })) return undefined;
 
     let client;
     try {
@@ -34,12 +42,13 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
-    }
-
+    let user = null;
     try {
+        const authResult = await getServerUserWithFallback(req, client);
+        user = authResult?.user || null;
+        if (authResult?.error || !user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
         if (req.method === 'GET') {
             const rawTournamentId = typeof req.query?.tournamentId === 'string' ? req.query.tournamentId.trim() : '';
             if (rawTournamentId && !UUID_RE.test(rawTournamentId)) {
@@ -89,7 +98,7 @@ export default async function handler(req, res) {
         }
         return res.status(200).json(data);
     } catch (error) {
-        try { reportApiError(error, { route: 'trivia/nightly-reminder', userId: user.id }); } catch (_) {}
+        try { reportApiError(error, { route: 'trivia/nightly-reminder', userId: user?.id || null }); } catch (_) {}
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
 }

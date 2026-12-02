@@ -18,6 +18,7 @@ export default function NightlyReminderButton({
     const [loading, setLoading] = useState(false);
     const [pending, setPending] = useState(false);
     const [statusNote, setStatusNote] = useState('');
+    const [statusIsError, setStatusIsError] = useState(false);
     const [pushSupported, setPushSupported] = useState(false);
     const [pushPermission, setPushPermission] = useState('unsupported');
     const [devicePushSubscribed, setDevicePushSubscribed] = useState(false);
@@ -32,6 +33,9 @@ export default function NightlyReminderButton({
 
     const loadStatus = useCallback(async (signal) => {
         const requestId = ++requestIdRef.current;
+        setStatusNote('');
+        setStatusIsError(false);
+        setPushErrorNote('');
         if (!signedIn) {
             setOptedIn(false);
             setLoading(false);
@@ -103,6 +107,7 @@ export default function NightlyReminderButton({
         if (entered || pending) return;
         setPending(true);
         setStatusNote('');
+        setStatusIsError(false);
         setPushErrorNote('');
         try {
             const response = await authedFetch('/api/trivia/nightly-reminder', {
@@ -119,10 +124,12 @@ export default function NightlyReminderButton({
             }
             const nextState = Boolean(payload.optedIn);
             setOptedIn(nextState);
+            setStatusIsError(false);
             setStatusNote(nextState
                 ? 'Push Alert Set For 7:57 PM CT, 3 Minutes Before The Start.'
                 : 'Nightly Alert Turned Off.');
         } catch {
+            setStatusIsError(true);
             setStatusNote('Could Not Update Nightly Alert Right Now.');
         } finally {
             setPending(false);
@@ -184,7 +191,11 @@ export default function NightlyReminderButton({
                 onClick={handleToggle}
             />
             {effectiveStatusNote ? (
-                <p className={`trivia-console-copy ${effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted'}`} role="status" style={{ margin: 0 }}>
+                <p
+                    className={`trivia-console-copy ${statusIsError ? 'tc-ink--red' : (effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted')}`}
+                    role={statusIsError ? 'alert' : 'status'}
+                    style={{ margin: 0 }}
+                >
                     {effectiveStatusNote}
                 </p>
             ) : null}

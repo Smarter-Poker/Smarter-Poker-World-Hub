@@ -24,6 +24,13 @@ export const TOURNAMENT_TABS = Object.freeze([
     { id: 'history', label: 'History' },
 ]);
 
+const VALID_TOURNAMENT_TAB_IDS = new Set(TOURNAMENT_TABS.map(tab => tab.id));
+
+export function resolveTournamentTabParam(rawTab) {
+    const normalized = typeof rawTab === 'string' ? rawTab.trim().toLowerCase() : '';
+    return VALID_TOURNAMENT_TAB_IDS.has(normalized) ? normalized : null;
+}
+
 const ACTIVE_STATES = new Set(['held', 'live', 'settling']);
 
 /**
@@ -156,6 +163,7 @@ const RETRYABLE_ENTRY_ERRORS = new Set([
 
 export function tournamentEntryDialogAction(code) {
     if (code === 'insufficient_diamonds') return 'diamonds';
+    if (code === 'first_nightly_free_not_eligible') return 'refresh';
     return RETRYABLE_ENTRY_ERRORS.has(code) ? 'retry' : 'close';
 }
 
@@ -205,7 +213,7 @@ export function tournamentViewState({ tournament, myRun, receipt, session, nowMs
         return tournament.viewer?.entered || myRun?.entered ? 'refund' : 'cancelled';
     }
     if (myRun?.entrant?.status === 'champion') return receipt?.payout ? 'paid' : 'champion';
-    if (myRun?.entrant?.status === 'eliminated') return 'eliminated';
+    if (myRun?.entrant?.status === 'eliminated') return Number(receipt?.payout?.amount) > 0 ? 'paid' : 'eliminated';
     if (session?.status === 'open') return 'playing';
     if (myRun?.current?.phase === 'playing') return 'play';
     if (myRun?.current?.phase === 'countdown') return 'countdown';

@@ -68,27 +68,40 @@ export async function runNightlyAction(action, req, res, sb) {
                 : typeof input?.action === 'string'
                     ? input.action.trim().toLowerCase()
                     : '';
-            const state = projected?.tournament?.state
-                || projected?.session?.status
-                || (action === 'enter' ? 'entered' : playAction || 'play_updated');
-            const eventName = state === 'settled'
-                ? 'settlement_update'
-                : action === 'enter'
-                    ? 'tournament_update'
-                    : playAction === 'finish'
-                        ? 'round_update'
-                        : 'bracket_update';
-            await emitTriviaRealtimeBroadcast({
-                channel: `trivia:tournament:${tournamentId}`,
-                event: eventName,
-                payload: {
-                    type: 'state_change',
-                    entityId: tournamentId,
-                    tournamentId,
-                    state,
-                    action,
-                },
-            });
+            // Only emit realtime broadcasts on actual shared state mutations
+            // (new entry, round finish, seat completion, matchup resolution, or
+            // tournament settlement). Read-only view/open/question calls and
+            // mid-round individual answers never mutate shared bracket state and
+            // previously caused a broadcast storm plus unnecessary answer latency.
+            const shouldBroadcast = action === 'enter'
+                || playAction === 'finish'
+                || projected?.seat_finished === true
+                || projected?.matchup_resolved === true
+                || projected?.tournament?.state === 'settled';
+            if (shouldBroadcast) {
+                const state = projected?.tournament?.state
+                    || (projected?.seat_finished === true ? 'seat_finished' : null)
+                    || projected?.session?.status
+                    || (action === 'enter' ? 'entered' : playAction || 'play_updated');
+                const eventName = state === 'settled'
+                    ? 'settlement_update'
+                    : action === 'enter'
+                        ? 'tournament_update'
+                        : (playAction === 'finish' || projected?.seat_finished === true)
+                            ? 'round_update'
+                            : 'bracket_update';
+                await emitTriviaRealtimeBroadcast({
+                    channel: `trivia:tournament:${tournamentId}`,
+                    event: eventName,
+                    payload: {
+                        type: 'state_change',
+                        entityId: tournamentId,
+                        tournamentId,
+                        state,
+                        action,
+                    },
+                });
+            }
         }
     }
     return res.status(200).json(projected);

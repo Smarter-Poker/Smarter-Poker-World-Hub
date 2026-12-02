@@ -46,6 +46,7 @@ import {
     mergeOpenedQuestion,
     msUntilRoundOpens,
     nextLockedPosition,
+    resolveTournamentTabParam,
     shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
@@ -223,8 +224,11 @@ function TournamentPageExperience({ user, authLoading }) {
     const [nowMs, setNowMs] = useState(Date.now());
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [reviewSessionId, setReviewSessionId] = useState('');
+    const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
 
     const bracketTouchedRef = useRef(false);
+    const fieldRequestedForIdRef = useRef(null);
+    const resultsSettledReloadedForIdRef = useRef(null);
     const desktopDefaultAppliedRef = useRef(false);
     const autoResumeRef = useRef(new Set());
     const timeoutSentRef = useRef(null);
@@ -250,21 +254,11 @@ function TournamentPageExperience({ user, authLoading }) {
         const tabParam = typeof router.query?.tab === 'string' ? router.query.tab.trim().toLowerCase() : '';
         const clubCodeParam = typeof router.query?.clubCode === 'string' ? router.query.clubCode.trim() : '';
         const challengeParam = typeof router.query?.challenge === 'string' ? router.query.challenge.trim() : '';
-        if (tabParam === 'club-nights' || clubCodeParam) {
-            desktopDefaultAppliedRef.current = true;
-            setActiveTab('club-nights');
-            return;
-        }
-        if (challengeParam) {
-            desktopDefaultAppliedRef.current = true;
-            setActiveTab('challenges');
-            return;
-        }
-        if (
-            !desktopDefaultAppliedRef.current
-            && typeof window !== 'undefined'
-            && window.matchMedia('(min-width: 900px)').matches
-        ) {
+        if (tabParam === 'club-nights' || clubCodeParam) { desktopDefaultAppliedRef.current = true; setActiveTab('club-nights'); return; }
+        if (challengeParam) { desktopDefaultAppliedRef.current = true; setActiveTab('challenges'); return; }
+        const resolvedTab = resolveTournamentTabParam(tabParam);
+        if (resolvedTab) { desktopDefaultAppliedRef.current = true; setActiveTab(resolvedTab); return; }
+        if (!desktopDefaultAppliedRef.current && typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches) {
             desktopDefaultAppliedRef.current = true;
             setActiveTab('bracket');
         }
@@ -363,6 +357,8 @@ function TournamentPageExperience({ user, authLoading }) {
             receipt: '',
         }));
         bracketTouchedRef.current = false;
+        fieldRequestedForIdRef.current = null;
+        resultsSettledReloadedForIdRef.current = null;
         autoResumeRef.current.clear();
         timeoutSentRef.current = null;
         answerNonceRef.current.clear();
@@ -415,6 +411,7 @@ function TournamentPageExperience({ user, authLoading }) {
         anchorClock(payload);
         const requestedId = typeof router.query?.tournamentId === 'string' ? router.query.tournamentId : null;
         const selected = chooseTournamentInstance(payload.instances, requestedId);
+        setViewingHistoricalId(null);
         beginTournamentContext(selected?.tournamentId || null);
         setTournament(selected);
         if (!selected) setPageState('ready');
@@ -546,14 +543,17 @@ function TournamentPageExperience({ user, authLoading }) {
         }
     }, [online, summary?.currentRound, summary?.field?.rounds, tournament?.currentRound, tournament?.format?.rounds, tournament?.state, tournamentId]);
 
-    const loadField = useCallback(async (offset = 0, signal) => {
+    const loadField = useCallback(async (offset = 0, signal, overrides = null) => {
         if (!tournamentId || !online) return;
         const id = tournamentId;
+        const effectiveQuery = typeof overrides?.query === 'string' ? overrides.query.trim() : fieldQuery.trim();
+        const effectiveKind = typeof overrides?.kind === 'string' ? overrides.kind : fieldKind;
         const requestLease = requestAuthorityRef.current.begin('field');
+        fieldRequestedForIdRef.current = id;
         setLaneLoading('field', true);
         setLaneError('field', '');
         try {
-            const payload = await nightlyRequest('field', { params: { tournamentId: id, offset, limit: FIELD_PAGE_SIZE, q: fieldQuery.trim(), kind: fieldKind }, signal });
+            const payload = await nightlyRequest('field', { params: { tournamentId: id, offset, limit: FIELD_PAGE_SIZE, q: effectiveQuery, kind: effectiveKind }, signal });
             if (tournamentIdRef.current !== id || !requestAuthorityRef.current.isCurrent(requestLease)) return;
             setField(payload);
         } catch (error) {
@@ -652,6 +652,7 @@ function TournamentPageExperience({ user, authLoading }) {
             ]);
             if (!requestAuthorityRef.current.isCurrent(requestLease)) return;
             beginTournamentContext(historicalTournamentId, { skipCoreLoad: true });
+            setViewingHistoricalId(historicalTournamentId);
             anchorClock(summaryPayload);
             setSummary(summaryPayload);
             setTournament(summaryPayload.tournament || null);
@@ -731,20 +732,33 @@ function TournamentPageExperience({ user, authLoading }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        if (activeTab === 'field' && !field) void loadField(0, controller.signal);
+        if (activeTab === 'field' && !field && fieldRequestedForIdRef.current !== tournamentId) {
+            void loadField(0, controller.signal);
+        }
         if (activeTab === 'results' && !results) void loadResults(0, controller.signal);
-        if (activeTab === 'receipt' && signedIn && !receipt) void loadReceipt(controller.signal);
         if (activeTab === 'history' && signedIn && !history) void loadHistory(0, controller.signal);
         return () => controller.abort();
-    }, [activeTab, field, history, loadField, loadHistory, loadReceipt, loadResults, receipt, results, signedIn]);
+    }, [activeTab, field, history, loadField, loadHistory, loadResults, results, signedIn, tournamentId]);
 
     useEffect(() => {
-        if (!signedIn || !myRun?.entered) return undefined;
-        if (!['settled', 'settling', 'cancelled'].includes(tournament?.state) && activeTab !== 'receipt') return undefined;
+        if (!tournamentId || tournament?.state !== 'settled') return undefined;
+        if (resultsSettledReloadedForIdRef.current === tournamentId) return undefined;
+        if (activeTab !== 'results' && results === null) return undefined;
+        resultsSettledReloadedForIdRef.current = tournamentId;
+        const controller = new AbortController();
+        void loadResults(0, controller.signal);
+        return () => controller.abort();
+    }, [activeTab, loadResults, results, tournament?.state, tournamentId]);
+
+    useEffect(() => {
+        if (!signedIn || !tournamentId) return undefined;
+        const needsReceipt = (activeTab === 'receipt' && !receipt)
+            || (myRun?.entered && ['settled', 'settling', 'cancelled'].includes(tournament?.state));
+        if (!needsReceipt) return undefined;
         const controller = new AbortController();
         void loadReceipt(controller.signal);
         return () => controller.abort();
-    }, [activeTab, loadReceipt, myRun?.entered, signedIn, tournament?.state]);
+    }, [activeTab, loadReceipt, myRun?.entered, receipt, signedIn, tournament?.state, tournamentId]);
 
     const activeRun = Boolean(myRun?.current);
     const activeEvent = ['held', 'live', 'settling'].includes(tournament?.state);
@@ -967,7 +981,10 @@ function TournamentPageExperience({ user, authLoading }) {
     const enterTournament = useCallback(async () => {
         if (!tournamentId || pending) return;
         if (!signedIn) {
-            void router.push(`/auth/login?redirect=${encodeURIComponent(PAGE_PATH)}`);
+            const target = typeof router.asPath === 'string' && router.asPath.startsWith(PAGE_PATH)
+                ? router.asPath
+                : PAGE_PATH;
+            void router.push(`/auth/login?redirect=${encodeURIComponent(target)}`);
             return;
         }
         const actionLease = beginTournamentAction();
@@ -990,17 +1007,22 @@ function TournamentPageExperience({ user, authLoading }) {
             if (!canAdoptTournamentAction(actionLease)) return;
             await loadReceipt();
             if (canAdoptTournamentAction(actionLease)) {
+                if (field !== null) void loadField(field?.offset || 0);
                 const narrowViewport = typeof window === 'undefined' || window.innerWidth < 900;
                 setActiveTab(narrowViewport ? 'run' : 'bracket');
             }
         } catch (error) {
             if (canAdoptTournamentAction(actionLease)) {
-                setDialogError({ code: error?.code || 'internal_error', message: displayError(error) });
+                const code = error?.code || 'internal_error';
+                setDialogError({ code, message: displayError(error) });
+                if (code === 'participant_already_entered' || code === 'first_nightly_free_not_eligible') {
+                    void loadCore(actionLease.tournamentId, { quiet: true });
+                }
             }
         } finally {
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
-    }, [beginTournamentAction, canAdoptTournamentAction, loadCore, loadReceipt, pending, router, signedIn, tournamentId]);
+    }, [beginTournamentAction, canAdoptTournamentAction, field, loadCore, loadField, loadReceipt, pending, router, signedIn, tournamentId]);
 
     const refreshSession = useCallback(async () => {
         if (!tournamentId || pending) return;
@@ -1113,8 +1135,15 @@ function TournamentPageExperience({ user, authLoading }) {
     useEffect(() => {
         if (!activeQuestion?.id || questionSeconds !== 0 || pending || timeoutSentRef.current === activeQuestion.id) return;
         timeoutSentRef.current = activeQuestion.id;
+        // Never overwrite an unresolved answer attempt (which already owns this
+        // question's clientNonce) with a synthetic skip. Read authoritative server
+        // state instead so an already-recorded choice is preserved.
+        if (selectedAnswer !== null || Boolean(playError)) {
+            void refreshSession();
+            return;
+        }
         void submitAnswer(-1);
-    }, [activeQuestion?.id, pending, questionSeconds, submitAnswer]);
+    }, [activeQuestion?.id, pending, playError, questionSeconds, refreshSession, selectedAnswer, submitAnswer]);
     useEffect(() => {
         setSelectedAnswer(null);
         timeoutSentRef.current = null;
@@ -1161,11 +1190,29 @@ function TournamentPageExperience({ user, authLoading }) {
         ? { label: 'Get Diamonds', onClick: () => router.push('/hub/diamond-store') }
         : entryDialogAction === 'retry'
             ? { label: 'Retry Entry', onClick: () => { setDialogError(null); void enterTournament(); } }
-            : undefined;
+            : entryDialogAction === 'refresh'
+                ? { label: 'Refresh Entry Terms', onClick: () => { setDialogError(null); void loadCore(tournamentId, { quiet: true }); } }
+                : undefined;
 
     function renderCenterPane() {
         if (activeTab === 'field') {
-            return <TournamentFieldList field={field} loading={loading.field} error={errors.field} query={fieldQuery} kind={fieldKind} onQuery={setFieldQuery} onKind={setFieldKind} onSearch={() => loadField(0)} onPage={offset => loadField(offset)} onRetry={() => loadField(field?.offset || 0)} />;
+            return (
+                <TournamentFieldList
+                    field={field}
+                    loading={loading.field}
+                    error={errors.field}
+                    query={fieldQuery}
+                    kind={fieldKind}
+                    onQuery={setFieldQuery}
+                    onKind={(nextKind) => {
+                        setFieldKind(nextKind);
+                        void loadField(0, undefined, { kind: nextKind });
+                    }}
+                    onSearch={() => loadField(0)}
+                    onPage={offset => loadField(offset)}
+                    onRetry={() => loadField(field?.offset || 0)}
+                />
+            );
         }
         if (activeTab === 'results') {
             return <TournamentResults results={results} summary={summary} loading={loading.results} error={errors.results} onPage={offset => loadResults(offset)} onRetry={() => loadResults(results?.offset || 0)} />;
@@ -1180,7 +1227,21 @@ function TournamentPageExperience({ user, authLoading }) {
             return <ClubTriviaNightsPanel signedIn={signedIn} onSignIn={signIn} />;
         }
         if (activeTab === 'receipt') {
-            return <TournamentReceipt receipt={receipt} loading={loading.receipt} error={errors.receipt} signedIn={signedIn} onSignIn={signIn} onRetry={() => loadReceipt()} />;
+            return (
+                <TournamentReceipt
+                    receipt={receipt}
+                    loading={loading.receipt}
+                    error={errors.receipt}
+                    signedIn={signedIn}
+                    onSignIn={signIn}
+                    onRetry={() => loadReceipt()}
+                    onReturnCurrent={viewingHistoricalId ? () => {
+                        setViewingHistoricalId(null);
+                        setActiveTab('run');
+                        void bootstrap();
+                    } : null}
+                />
+            );
         }
         if (activeTab === 'history') {
             return <TournamentHistory history={history} loading={loading.history} error={errors.history} signedIn={signedIn} pending={pending === 'history-receipt'} onSignIn={signIn} onOpenReceipt={openHistoricalReceipt} onPage={offset => loadHistory(offset)} onRetry={() => loadHistory(history?.offset || 0)} />;
