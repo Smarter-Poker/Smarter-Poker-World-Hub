@@ -937,6 +937,18 @@
       "sha256": "3c44a9446c40cd0d442a8d3f2470d137e03b6b7397f9dd0959ad9e54d708d495",
       "installedVersion": "20261202075500",
       "installedName": "training_nash_charts_pko_late_multiway"
+    },
+    {
+      "path": "supabase/migrations/20261202173000_training_wave7_indexes_pvp_and_queue.sql",
+      "sha256": "23c8e363121f7d715c6ba1084447893dc47c2f743483431b8f6a84ca6e3b23bf",
+      "installedVersion": "20261202173000",
+      "installedName": "training_wave7_indexes_pvp_and_queue"
+    },
+    {
+      "path": "supabase/migrations/20261202182500_training_wave7_explicit_table_grants.sql",
+      "sha256": "968abb47c8f2c7bdb5c96a393c388f38d1da00c37f17d5ec54e4cd6116a8b299",
+      "installedVersion": "20261202182500",
+      "installedName": "training_wave7_explicit_table_grants"
     }
   ]
 }

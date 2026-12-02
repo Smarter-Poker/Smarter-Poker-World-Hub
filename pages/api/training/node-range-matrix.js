@@ -76,14 +76,14 @@ export default async function handler(req, res) {
 
     const cacheKey = `${artifactId || scenarioHash}|${holding ? holding.join('') : ''}`;
     if (responseCache.has(cacheKey)) {
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).json(responseCache.get(cacheKey));
     }
 
     const supabase = getSupabase();
     let query = supabase
       .from('solved_spots_gold')
-      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')
+      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, source_artifact_checksum, quality_status, audited_at')
       .eq('quality_status', 'validated')
       .limit(1);
 
@@ -116,6 +116,18 @@ export default async function handler(req, res) {
       scenarioHash: row.scenario_hash,
       solverVersion: row.solver_version,
       machineId: row.machine_id,
+      auditedAt: row.audited_at || null,
+      sourceArtifactChecksum: row.source_artifact_checksum || null,
+      provenance: {
+        ...analysis.provenance,
+        artifactId: row.id,
+        scenarioHash: row.scenario_hash,
+        solverVersion: row.solver_version,
+        machineId: row.machine_id,
+        auditedAt: row.audited_at || null,
+        sourceArtifactChecksum: row.source_artifact_checksum || null,
+        gameType: row.game_type,
+      },
       matrix: analysis.matrix,
       why: {
         holding: analysis.holding,
@@ -131,12 +143,14 @@ export default async function handler(req, res) {
         topValueBlockedPct: analysis.topValueBlockedPct,
         totalBlockedPct: analysis.totalBlockedPct,
         suitSwingPct: analysis.suitSwingPct,
+        rangeAdvantage: analysis.rangeAdvantage,
+        equityBuckets: analysis.equityBuckets,
         bullets: analysis.bullets,
       },
     };
 
     setBoundedCache(cacheKey, payload);
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

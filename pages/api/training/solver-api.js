@@ -232,6 +232,7 @@ export default async function handler(req, res) {
                   status: 'solved',
                   source: 'training_solver_artifact_catalog',
                   matchQuality: 'exact_root_node',
+                  artifactId: exact.row.id || null,
                   scenarioHash: exact.row.scenario_hash,
                   message: 'Aggregated frequencies from one identity-validated, provenance-audited root decision.',
                   solution: {

@@ -11,6 +11,7 @@ import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
+import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
 import s from '../../../src/styles/training/training-play.module.css';
 // BUG FIX (TRAIN-TPP-A11Y-1): SVG icons replacing the bare back-arrow +
 // strategy-tip lightbulb. Strict build-safety rules from PR #362/#365/#369
@@ -233,6 +234,7 @@ export default function TournamentPrepPlanner() {
                   </div>
                 </div>
               </section>
+              <PreSessionWarmupCard contextLabel="Tournament Pre-Session Warmup" compact />
             </div>
 
             {/* RIGHT COLUMN: Analysis Display */}

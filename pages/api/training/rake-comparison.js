@@ -97,7 +97,7 @@ export default async function handler(req, res) {
 
   try {
     if (_cachedPayload && Date.now() - _cachedAt < CACHE_TTL_MS) {
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).json(_cachedPayload);
     }
 
@@ -108,7 +108,7 @@ export default async function handler(req, res) {
         .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')
         .eq('game_type', 'gto_v31_training_cash_raked')
         .eq('quality_status', 'validated')
-        .limit(220),
+        .limit(500),
       supabase
         .from('solved_spots_gold')
         .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')
@@ -124,11 +124,24 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Rake solver database temporarily unavailable' });
     }
 
-    const rakedSummary = summarizeRole(rakedRes.data || []);
+    const allRakedRows = rakedRes.data || [];
+    const tierBuckets = {
+      mid: { id: 'mid', label: 'Online Mid-Stakes 5% Rake (2 BB Cap · NL50/NL100)', percent: 5, capBb: 2, rows: [] },
+      micro: { id: 'micro', label: 'Online Micro-Stakes 5% Rake (4 BB Cap · NL10/NL25)', percent: 5, capBb: 4, rows: [] },
+      high: { id: 'high', label: 'Online High-Stakes 2.5% Rake (1 BB Cap · NL500+)', percent: 2.5, capBb: 1, rows: [] },
+    };
+    for (const r of allRakedRows) {
+      const h = String(r.scenario_hash || '');
+      if (h.includes('cash_raked_5pct_4bb')) tierBuckets.micro.rows.push(r);
+      else if (h.includes('cash_raked_25pct_1bb')) tierBuckets.high.rows.push(r);
+      else tierBuckets.mid.rows.push(r);
+    }
+
+    const rakedSummary = summarizeRole(tierBuckets.mid.rows.length > 0 ? tierBuckets.mid.rows : allRakedRows);
     const zeroSummary = summarizeRole(zeroRes.data || []);
 
     const zeroByRole = new Map(zeroSummary.byRole.map((r) => [r.role, r]));
-    const comparisons = rakedSummary.byRole.map((raked) => {
+    const buildComparisons = (summary) => summary.byRole.map((raked) => {
       const zero = zeroByRole.get(raked.role) || null;
       return {
         role: raked.role,
@@ -156,6 +169,18 @@ export default async function handler(req, res) {
       };
     });
 
+    const comparisons = buildComparisons(rakedSummary);
+    const tiers = Object.values(tierBuckets)
+      .filter((t) => t.rows.length > 0)
+      .map((t) => ({
+        id: t.id,
+        label: t.label,
+        percent: t.percent,
+        capBb: t.capBb,
+        nodesAnalyzed: t.rows.length,
+        comparisons: buildComparisons(summarizeRole(t.rows)),
+      }));
+
     const payload = {
       success: true,
       authority: 'SOLVER_EXACT',
@@ -164,17 +189,19 @@ export default async function handler(req, res) {
         label: 'Online 5% Rake (2 BB Cap)',
         percent: 5,
         capBb: 2,
-        dataset: 'training-wave5-pio380-20261202',
-        rakedNodesAnalyzed: (rakedRes.data || []).length,
+        dataset: 'training-wave5-wave8-pio380-20261202',
+        rakedNodesAnalyzed: tierBuckets.mid.rows.length || allRakedRows.length,
+        totalRakedNodesAcrossTiers: allRakedRows.length,
         zeroRakeNodesAnalyzed: (zeroRes.data || []).length,
       },
+      tiers,
       comparisons,
       boardSamples: rakedSummary.boardSamples,
     };
 
     _cachedPayload = payload;
     _cachedAt = Date.now();
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

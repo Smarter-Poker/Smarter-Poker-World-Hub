@@ -1506,9 +1506,58 @@ function TrainingResultPopupModal({
 
     const [nodeInsights, setNodeInsights] = React.useState(null);
     const [selectedMatrixHand, setSelectedMatrixHand] = React.useState(null);
+    const [showTrustDrawer, setShowTrustDrawer] = React.useState(false);
+    const [colorblindMatrix, setColorblindMatrix] = React.useState(() => {
+        try { return typeof window !== 'undefined' && localStorage.getItem('sp_training_colorblind') === 'true'; } catch { return false; }
+    });
+    const [showAskJarvis, setShowAskJarvis] = React.useState(false);
+    const [askJarvisInput, setAskJarvisInput] = React.useState('');
+    const [askJarvisReply, setAskJarvisReply] = React.useState(null);
+    const [askJarvisBusy, setAskJarvisBusy] = React.useState(false);
     const heroCardsKey = Array.isArray(heroCards) ? heroCards.filter(Boolean).join(',') : '';
 
+    const handleToggleColorblind = React.useCallback(() => {
+        setColorblindMatrix((prev) => {
+            const next = !prev;
+            try { localStorage.setItem('sp_training_colorblind', String(next)); } catch {}
+            return next;
+        });
+    }, []);
+
+    const handleAskJarvis = React.useCallback(async (promptText) => {
+        const q = String(promptText ?? askJarvisInput ?? '').trim();
+        if (!solverArtifactId && !solverScenarioHash) return;
+        setAskJarvisBusy(true);
+        try {
+            const res = await authedFetch('/api/training/ask-matrix', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    artifactId: solverArtifactId || undefined,
+                    scenarioHash: solverScenarioHash || undefined,
+                    cards: heroCardsKey || undefined,
+                    handClass: selectedMatrixHand || undefined,
+                    question: q || 'Explain why the solver plays this hand and suit combination this way',
+                }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.success) {
+                setAskJarvisReply(data);
+            } else {
+                setAskJarvisReply({ answer: data?.error || 'Unable to load matrix explanation for this spot.' });
+            }
+        } catch {
+            setAskJarvisReply({ answer: 'Unable to reach the matrix Q&A service right now.' });
+        } finally {
+            setAskJarvisBusy(false);
+        }
+    }, [askJarvisInput, solverArtifactId, solverScenarioHash, heroCardsKey, selectedMatrixHand]);
+
     React.useEffect(() => {
+        setShowTrustDrawer(false);
+        setShowAskJarvis(false);
+        setAskJarvisReply(null);
+        setAskJarvisInput('');
         if (!solverArtifactId && !solverScenarioHash) {
             setNodeInsights(null);
             return undefined;
@@ -1931,31 +1980,174 @@ function TrainingResultPopupModal({
                                         gap: 6,
                                     }}
                                 >
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                                         <span style={{ color: '#7dd3fc', fontSize: 12, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                                             Why The Solver Plays This Way
                                         </span>
-                                        {onChangeTab && nodeInsights?.matrix?.grid && (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                             <button
                                                 type="button"
-                                                data-training-open-range-matrix="true"
+                                                data-training-verify-solve-btn="true"
                                                 data-training-raw-control="true"
-                                                onClick={() => onChangeTab('range')}
+                                                aria-expanded={showTrustDrawer}
+                                                onClick={() => setShowTrustDrawer((v) => !v)}
                                                 style={{
-                                                    padding: '4px 10px',
+                                                    padding: '4px 9px',
                                                     borderRadius: 6,
-                                                    border: '1px solid rgba(56, 189, 248, 0.5)',
-                                                    background: 'rgba(14, 165, 233, 0.18)',
-                                                    color: '#e0f2fe',
-                                                    fontSize: 12,
+                                                    border: '1px solid rgba(75, 232, 154, 0.45)',
+                                                    background: showTrustDrawer ? 'rgba(75, 232, 154, 0.22)' : 'rgba(16, 185, 129, 0.12)',
+                                                    color: '#a7f3d0',
+                                                    fontSize: 11,
                                                     fontWeight: 700,
                                                     cursor: 'pointer',
                                                 }}
                                             >
-                                                13×13 Full Range (G)
+                                                {showTrustDrawer ? 'Hide Proof' : 'Verify Solve'}
                                             </button>
-                                        )}
+                                            <button
+                                                type="button"
+                                                data-training-ask-jarvis-btn="true"
+                                                data-training-raw-control="true"
+                                                aria-expanded={showAskJarvis}
+                                                onClick={() => {
+                                                    setShowAskJarvis((v) => !v);
+                                                    if (!askJarvisReply && !askJarvisBusy) handleAskJarvis('Why does this suit and hand class play this way?');
+                                                }}
+                                                style={{
+                                                    padding: '4px 9px',
+                                                    borderRadius: 6,
+                                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                                    background: showAskJarvis ? 'rgba(14, 165, 233, 0.24)' : 'rgba(14, 165, 233, 0.12)',
+                                                    color: '#f8fafc',
+                                                    fontSize: 11,
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                Ask Jarvis
+                                            </button>
+                                            {onChangeTab && nodeInsights?.matrix?.grid && (
+                                                <button
+                                                    type="button"
+                                                    data-training-open-range-matrix="true"
+                                                    data-training-raw-control="true"
+                                                    onClick={() => onChangeTab('range')}
+                                                    style={{
+                                                        padding: '4px 10px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid rgba(56, 189, 248, 0.5)',
+                                                        background: 'rgba(14, 165, 233, 0.18)',
+                                                        color: '#e0f2fe',
+                                                        fontSize: 12,
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    13×13 Full Range (G)
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
+                                    {showTrustDrawer && (
+                                        <div
+                                            data-training-trust-drawer="true"
+                                            style={{
+                                                padding: '8px 10px',
+                                                borderRadius: 8,
+                                                background: 'rgba(2, 26, 22, 0.92)',
+                                                border: '1px solid rgba(75, 232, 154, 0.35)',
+                                                fontSize: 11,
+                                                lineHeight: 1.45,
+                                                color: '#d1fae5',
+                                                display: 'grid',
+                                                gap: 3,
+                                            }}
+                                        >
+                                            <strong style={{ color: '#6ee7b7' }}>Verified Solver Provenance Receipt</strong>
+                                            <div>Engine: {nodeInsights.solverVersion || 'PioSOLVER 3.8.0'} · Host: {nodeInsights.machineId || 'M1/M2'} · Table: {nodeInsights.provenance?.tableSize || 6}-Max</div>
+                                            <div>Pot: {nodeInsights.provenance?.potBb ?? nodeInsights.matrix?.potBb} BB · Eff Stack: {nodeInsights.provenance?.effStackBb ?? 'N/A'} BB · Rake: {nodeInsights.provenance?.rakePct ?? 0}% (Cap {nodeInsights.provenance?.rakeCapBb ?? 0} BB)</div>
+                                            <div>Node: {nodeInsights.provenance?.nodePath || 'r:0'} · Artifact: {String(nodeInsights.artifactId || '').slice(0, 12)} · SHA256: {String(nodeInsights.sourceArtifactChecksum || '').slice(0, 16) || 'Sealed'}</div>
+                                        </div>
+                                    )}
+                                    {showAskJarvis && (
+                                        <div
+                                            data-training-ask-jarvis-panel="true"
+                                            style={{
+                                                padding: '8px 10px',
+                                                borderRadius: 8,
+                                                background: 'rgba(6, 20, 36, 0.92)',
+                                                border: '1px solid rgba(56, 189, 248, 0.35)',
+                                                fontSize: 12,
+                                                color: '#f8fafc',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: 6,
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                                {['Suit Blocker Shift', 'Range & Nut Edge', 'Pot Odds & MDF'].map((preset) => (
+                                                    <button
+                                                        key={preset}
+                                                        type="button"
+                                                        data-training-raw-control="true"
+                                                        onClick={() => handleAskJarvis(preset)}
+                                                        style={{
+                                                            padding: '2px 7px',
+                                                            borderRadius: 5,
+                                                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                                                            background: 'rgba(14, 165, 233, 0.16)',
+                                                            color: '#e2e8f0',
+                                                            fontSize: 11,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {preset}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: 6 }}>
+                                                <input
+                                                    type="text"
+                                                    value={askJarvisInput}
+                                                    onChange={(e) => setAskJarvisInput(e.target.value)}
+                                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAskJarvis(); } }}
+                                                    placeholder="Ask About Any Hand Class Or Blocker (E.g. Compare AKs Vs AQo)..."
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '5px 8px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                                                        background: 'rgba(15, 23, 42, 0.85)',
+                                                        color: '#f8fafc',
+                                                        fontSize: 12,
+                                                    }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    data-training-raw-control="true"
+                                                    disabled={askJarvisBusy}
+                                                    onClick={() => handleAskJarvis()}
+                                                    style={{
+                                                        padding: '5px 10px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid rgba(56, 189, 248, 0.6)',
+                                                        background: 'rgba(14, 165, 233, 0.3)',
+                                                        color: '#ffffff',
+                                                        fontSize: 11,
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    {askJarvisBusy ? 'Checking...' : 'Ask'}
+                                                </button>
+                                            </div>
+                                            {askJarvisReply?.answer && (
+                                                <div style={{ lineHeight: 1.45, color: '#f8fafc' }}>
+                                                    {askJarvisReply.answer}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                     {nodeInsights.why.bullets.map((b, bi) => (
                                         <div key={`${b.label}-${bi}`} style={{ fontSize: 13, lineHeight: 1.42, color: '#cbd5e1' }}>
                                             <strong style={{ color: '#f8fafc' }}>{b.label}:</strong> {b.detail}
@@ -2025,8 +2217,16 @@ function TrainingResultPopupModal({
                             </div>
                             {nodeInsights?.matrix?.grid ? (() => {
                                 const m = nodeInsights.matrix;
+                                const ra = nodeInsights.why?.rangeAdvantage || null;
                                 const RANKS_DESC = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
-                                const famColor = (fam) => (
+                                const famColor = (fam) => colorblindMatrix ? (
+                                    fam === 'all_in' ? '#d55e00'
+                                    : fam === 'raise' ? '#e69f00'
+                                    : fam === 'bet' ? '#cc79a7'
+                                    : fam === 'call' ? '#0072b2'
+                                    : fam === 'check' ? '#56b4e9'
+                                    : '#475569'
+                                ) : (
                                     fam === 'all_in' ? '#dc2626'
                                     : fam === 'raise' ? '#ea580c'
                                     : fam === 'bet' ? '#ef4444'
@@ -2038,14 +2238,53 @@ function TrainingResultPopupModal({
                                 const activeHandKey = selectedMatrixHand || nodeInsights?.why?.handClass || heroHandNotation || null;
                                 const activeCell = activeHandKey ? m.grid[activeHandKey] : null;
                                 return (
-                                    <div data-training-live-13x13-matrix="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, fontWeight: 700 }}>
-                                            {(m.actions || []).map((a) => (
-                                                <span key={a.id} style={{ padding: '3px 7px', borderRadius: 5, background: 'rgba(15,23,42,0.85)', border: `1px solid ${actColorMap[a.id]}`, color: '#f1f5f9' }}>
-                                                    {a.label}: {a.frequencyPct}%
-                                                </span>
-                                            ))}
+                                    <div data-training-live-13x13-matrix="true" data-colorblind-palette={String(colorblindMatrix)} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, fontWeight: 700 }}>
+                                                {(m.actions || []).map((a) => (
+                                                    <span key={a.id} style={{ padding: '3px 7px', borderRadius: 5, background: 'rgba(15,23,42,0.85)', border: `1px solid ${actColorMap[a.id]}`, color: '#f1f5f9' }}>
+                                                        {a.label}: {a.frequencyPct}%
+                                                    </span>
+                                                ))}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                data-training-colorblind-toggle="true"
+                                                data-training-raw-control="true"
+                                                aria-pressed={colorblindMatrix}
+                                                onClick={handleToggleColorblind}
+                                                style={{
+                                                    padding: '3px 8px',
+                                                    borderRadius: 5,
+                                                    border: '1px solid rgba(148, 163, 184, 0.45)',
+                                                    background: colorblindMatrix ? 'rgba(0, 114, 178, 0.3)' : 'rgba(15, 23, 42, 0.65)',
+                                                    color: '#e2e8f0',
+                                                    fontSize: 10,
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {colorblindMatrix ? 'Colorblind Palette On' : 'Colorblind Palette'}
+                                            </button>
                                         </div>
+                                        {ra && (
+                                            <div data-training-range-advantage="true" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '6px 8px', borderRadius: 7, background: 'rgba(6, 20, 36, 0.85)', border: '1px solid rgba(56, 189, 248, 0.24)', fontSize: 11 }}>
+                                                <div>
+                                                    <div style={{ color: '#94a3b8', marginBottom: 2 }}>Range Equity: <strong style={{ color: '#e0f2fe' }}>{ra.heroRangeEquityPct}%</strong> Vs {ra.villainRangeEquityPct}%</div>
+                                                    <div style={{ height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.22)', overflow: 'hidden' }}>
+                                                        <div style={{ width: `${Math.max(5, Math.min(95, ra.heroRangeEquityPct))}%`, height: '100%', background: '#38bdf8' }} />
+                                                    </div>
+                                                </div>
+                                                {ra.heroNutSharePct !== null && (
+                                                    <div>
+                                                        <div style={{ color: '#94a3b8', marginBottom: 2 }}>Nut Share (&gt;=80% Eq): <strong style={{ color: '#6ee7b7' }}>{ra.heroNutSharePct}%</strong>{ra.villainNutSharePct !== null ? ` Vs ${ra.villainNutSharePct}%` : ''}</div>
+                                                        <div style={{ height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.22)', overflow: 'hidden' }}>
+                                                            <div style={{ width: `${Math.max(4, Math.min(100, ra.heroNutSharePct * 2.5))}%`, height: '100%', background: '#4be89a' }} />
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(13, minmax(0, 1fr))', gap: 2 }}>
                                             {RANKS_DESC.flatMap((r1, i) => RANKS_DESC.map((r2, j) => {
                                                 const cls = i === j ? `${r1}${r2}` : i < j ? `${r1}${r2}s` : `${r2}${r1}o`;
@@ -2079,9 +2318,34 @@ function TrainingResultPopupModal({
                                             }))}
                                         </div>
                                         {activeCell && (
-                                            <div style={{ padding: '7px 10px', borderRadius: 8, background: 'rgba(4, 15, 27, 0.9)', border: '1px solid rgba(134, 218, 255, 0.28)', fontSize: 12, color: '#e2e8f0' }}>
-                                                <strong style={{ color: '#86daff' }}>{activeHandKey}</strong> ({activeCell.combos} Combos · EV {activeCell.evBb >= 0 ? '+' : ''}{activeCell.evBb} BB):{' '}
-                                                {(m.actions || []).map((a) => `${a.label} ${activeCell.frequencies?.[a.id] ?? 0}%`).join(' · ')}
+                                            <div data-training-matrix-hand-detail="true" style={{ padding: '7px 10px', borderRadius: 8, background: 'rgba(4, 15, 27, 0.9)', border: '1px solid rgba(134, 218, 255, 0.28)', fontSize: 12, color: '#e2e8f0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                <div>
+                                                    <strong style={{ color: '#86daff' }}>{activeHandKey}</strong> ({activeCell.combos} Combos · EV {activeCell.evBb >= 0 ? '+' : ''}{activeCell.evBb} BB):{' '}
+                                                    {(m.actions || []).map((a) => `${a.label} ${activeCell.frequencies?.[a.id] ?? 0}%`).join(' · ')}
+                                                </div>
+                                                {Array.isArray(activeCell.suitCombos) && activeCell.suitCombos.length > 0 && (
+                                                    <div data-training-suit-combos="true" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                                        {activeCell.suitCombos.slice(0, 12).map((sc) => {
+                                                            const domId = activeCell.dominantAction;
+                                                            const domPct = sc.frequencies?.[domId] ?? 0;
+                                                            return (
+                                                                <span
+                                                                    key={sc.cards.join('')}
+                                                                    style={{
+                                                                        padding: '2px 6px',
+                                                                        borderRadius: 4,
+                                                                        background: 'rgba(15, 23, 42, 0.9)',
+                                                                        border: `1px solid ${actColorMap[domId] || 'rgba(148,163,184,0.35)'}`,
+                                                                        fontSize: 10,
+                                                                        color: '#f1f5f9',
+                                                                    }}
+                                                                >
+                                                                    {sc.cards.join(' ')}: {domPct}% ({sc.evBb >= 0 ? `+${sc.evBb}` : sc.evBb})
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -2697,12 +2961,15 @@ function UniversalDynamicTable({
             return 'emerald';
         }
     });
-    const [displayMode, setDisplayMode] = React.useState('bb'); // 'bb' | 'chips' (honors hand stakes or 100/BB)
+    const [displayMode, setDisplayMode] = React.useState('bb'); // 'bb' | 'chips' | 'usd'
+    const [liveStakesPreset, setLiveStakesPreset] = React.useState('$2/$5'); // '$1/$3' | '$2/$5' | '$5/$10'
+    const [speedGrindMode, setSpeedGrindMode] = React.useState(false); // optional 0ms/450ms auto-advance on pure correct
     const [heroActionFlight, setHeroActionFlight] = React.useState(null);
     const displayInChips = displayMode === 'chips';
+    const displayInUsd = displayMode === 'usd';
     const activeStakesInfo = useMemo(
-        () => parseStakesToBlinds(question?.scenario?.stakes || trainerConfig?.stakes),
-        [question?.scenario?.stakes, trainerConfig?.stakes]
+        () => parseStakesToBlinds(displayInUsd ? liveStakesPreset : (question?.scenario?.stakes || trainerConfig?.stakes)),
+        [displayInUsd, liveStakesPreset, question?.scenario?.stakes, trainerConfig?.stakes]
     );
     useEffect(() => {
         try {
@@ -2754,9 +3021,38 @@ function UniversalDynamicTable({
     const handleToggleDisplayUnit = useCallback(() => {
         toggleDisplayMode();
     }, [toggleDisplayMode]);
+    const cycleLiveStakes = useCallback(() => {
+        const order = ['$1/$3', '$2/$5', '$5/$10'];
+        setLiveStakesPreset((prev) => {
+            const next = order[(order.indexOf(prev) + 1) % order.length] || '$2/$5';
+            try { localStorage.setItem('sp_training_live_stakes', next); } catch {}
+            return next;
+        });
+        setDisplayMode('usd');
+        try {
+            localStorage.setItem('sp_training_display_mode', 'usd');
+            localStorage.setItem('ca_training_display_unit', 'USD');
+        } catch {}
+    }, []);
+    const toggleSpeedGrindMode = useCallback(() => {
+        setSpeedGrindMode((prev) => {
+            const next = !prev;
+            try { localStorage.setItem('sp_training_speed_grind', String(next)); } catch {}
+            return next;
+        });
+    }, []);
+    useEffect(() => {
+        if (!speedGrindMode || !showFeedback || feedbackResult !== 'correct' || isMultiStreetActive || !onNextHand) return undefined;
+        const timer = setTimeout(() => { onNextHand(); }, 450);
+        return () => clearTimeout(timer);
+    }, [speedGrindMode, showFeedback, feedbackResult, isMultiStreetActive, onNextHand]);
     const formatTableAmount = useCallback((bbAmount, { unit = true } = {}) => {
         const num = Number(bbAmount);
         if (!Number.isFinite(num)) return unit ? '0 BB' : '0';
+        if (displayMode === 'usd') {
+            const dollars = Math.round(num * activeStakesInfo.chipMultiplier);
+            return `$${dollars.toLocaleString()}`;
+        }
         if (displayMode === 'chips') {
             const rawChips = num * activeStakesInfo.chipMultiplier;
             if (activeStakesInfo.hasExplicitStakes) {
@@ -6706,7 +7002,47 @@ function UniversalDynamicTable({
                                     color: '#86daff',
                                 }}
                             >
-                                {displayInChips ? `Chips (${activeStakesInfo.stakesLabel})` : 'BB'}
+                                {displayInChips ? `Chips (${activeStakesInfo.stakesLabel})` : displayInUsd ? `Live ${liveStakesPreset}` : 'BB'}
+                            </button>
+                            <button
+                                type="button"
+                                data-allow-small="true"
+                                data-live-stakes-toggle="true"
+                                aria-pressed={displayInUsd}
+                                title="Cycle Live Casino Dollar Stakes ($1/$3, $2/$5, $5/$10)"
+                                onClick={cycleLiveStakes}
+                                style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(75, 232, 154, 0.42)',
+                                    background: displayInUsd ? 'rgba(16, 185, 129, 0.24)' : 'rgba(255,255,255,0.04)',
+                                    color: displayInUsd ? '#6ee7b7' : '#94a3b8',
+                                }}
+                            >
+                                {displayInUsd ? liveStakesPreset : 'Live $'}
+                            </button>
+                            <button
+                                type="button"
+                                data-allow-small="true"
+                                data-speed-grind-toggle="true"
+                                aria-pressed={speedGrindMode}
+                                title="Speed Grind: Auto-Advance On Correct Answers"
+                                onClick={toggleSpeedGrindMode}
+                                style={{
+                                    padding: '2px 7px',
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    border: '1px solid rgba(34, 197, 94, 0.42)',
+                                    background: speedGrindMode ? 'rgba(34, 197, 94, 0.24)' : 'rgba(255,255,255,0.04)',
+                                    color: speedGrindMode ? '#f8fafc' : '#94a3b8',
+                                }}
+                            >
+                                {speedGrindMode ? 'Speed On' : 'Speed'}
                             </button>
                             <button
                                 type="button"

@@ -17,7 +17,7 @@ import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createBoundedTrainingFetch } from '../../../src/lib/training/boundedTrainingFetch';
-import { evaluateTrainingSpotWithHorseBrain, buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
+import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import at from '../../../src/styles/training/analysis-tools.module.css';
@@ -289,6 +289,10 @@ export default function CustomSolvePage() {
 
   // Results state
   const [result, setResult] = useState(null);
+  const [solverMatrix, setSolverMatrix] = useState(null);
+  const [preflopGrid, setPreflopGrid] = useState(null);
+  const [queueStatus, setQueueStatus] = useState(null);
+  const [queueLoading, setQueueLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const selectedBoard = useMemo(() => boardCards.filter(Boolean), [boardCards]);
@@ -302,45 +306,56 @@ export default function CustomSolvePage() {
     return 'flop';
   }, [selectedBoardCount]);
 
-  const effectiveBrainBoard = useMemo(() => {
-    if (selectedBoardCount >= 5) return selectedBoard.slice(0, 5);
-    if (selectedBoardCount === 4) return selectedBoard.slice(0, 4);
-    if (selectedBoardCount === 3) return selectedBoard.slice(0, 3);
-    return ['Qc', '8d', '3c'];
-  }, [selectedBoard, selectedBoardCount]);
-
-
+  // Real audited/reference hand-class matrix (zero heuristic horseBrain scoring).
   const heatmapCells = useMemo(() => {
     const handList = HEATMAP_HAND_CLASSES_BY_VARIANT[activeVariant] || HEATMAP_HAND_CLASSES_BY_VARIANT.nlh;
-    return handList.map((handEntry) => {
-      const cellEval = evaluateTrainingSpotWithHorseBrain({
-        variant: activeVariant,
-        street: effectiveBrainStreet,
-        heroCards: handEntry.cards,
-        boardCards: effectiveBrainBoard,
-        heroPosition: heroPos,
-        villainPosition: heroPos === villainPos ? (heroPos === 'BB' ? 'BTN' : 'BB') : villainPos,
-        pot: 6.5,
-        toCall: 0,
-        effectiveStackBb: stackDepth,
+    if (solverMatrix?.grid) {
+      const actionLabelById = Object.fromEntries((solverMatrix.actions || []).map((a) => [a.id, a.label]));
+      return handList
+        .filter((h) => solverMatrix.grid[h.label])
+        .map((handEntry) => {
+          const cell = solverMatrix.grid[handEntry.label];
+          const bestId = cell.dominantAction || '';
+          return {
+            label: handEntry.label,
+            cards: handEntry.cards,
+            recommendedAction: actionLabelById[bestId] || bestId,
+            recommendedId: bestId,
+            frequencyPct: Math.round(Number(cell.frequencies?.[bestId] || 0)),
+            evBb: Number(cell.evBb || 0),
+            combos: cell.combos || 0,
+          };
+        });
+    }
+    if (preflopGrid) {
+      return handList.map((handEntry) => {
+        const entry = preflopGrid[handEntry.label] || null;
+        if (!entry) {
+          return {
+            label: handEntry.label,
+            cards: handEntry.cards,
+            recommendedAction: 'Fold',
+            recommendedId: 'fold',
+            frequencyPct: 100,
+            evBb: null,
+            combos: null,
+          };
+        }
+        const sorted = Object.entries(entry).sort((a, b) => Number(b[1]) - Number(a[1]));
+        const [topAction, topFreq] = sorted[0] || ['Fold', 100];
+        return {
+          label: handEntry.label,
+          cards: handEntry.cards,
+          recommendedAction: topAction,
+          recommendedId: /raise|bet/i.test(topAction) ? 'r' : 'fold',
+          frequencyPct: Math.round(Number(topFreq) || 0),
+          evBb: null,
+          combos: null,
+        };
       });
-      const bestOptionId = cellEval.correctAnswer;
-      const topFreq = Number(cellEval.gtoFrequencies?.[bestOptionId] || 0);
-      const topEv = Number(cellEval.actionEVs?.[bestOptionId] || 0);
-      return {
-        label: handEntry.label,
-        cards: handEntry.cards,
-        recommendedAction: cellEval.correctAnswerText,
-        recommendedId: bestOptionId,
-        frequencyPct: topFreq,
-        evBb: topEv,
-        handScore: cellEval.handScore,
-        category: cellEval.madeHandCategory,
-        frequencies: cellEval.gtoFrequencies || {},
-        options: cellEval.options || [],
-      };
-    });
-  }, [activeVariant, effectiveBrainStreet, effectiveBrainBoard, heroPos, villainPos, stackDepth]);
+    }
+    return [];
+  }, [activeVariant, solverMatrix, preflopGrid]);
 
   const arenaLaunchHref = useMemo(
     () =>
@@ -400,6 +415,8 @@ export default function CustomSolvePage() {
               (comboWeightedTotals[actionName] || 0) + ((Number(frequency) || 0) * combos);
           });
         });
+        setSolverMatrix(null);
+        setPreflopGrid(data.range.gridData || null);
         setResult({
           source: data.range.source,
           isEstimate: true,
@@ -413,6 +430,9 @@ export default function CustomSolvePage() {
           rangePercent: data.range.stats?.rfiPct || 0,
         });
       } else {
+        setPreflopGrid(null);
+        setSolverMatrix(null);
+        setQueueStatus(null);
         const res = await trainingFetch('/api/training/solver-api', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -434,6 +454,14 @@ export default function CustomSolvePage() {
         if (!res.ok || !hasExactSolverResult) {
           throw new Error(data?.error || 'No audited exact solver result is available for this decision.');
         }
+        if (data?.artifactId || data?.scenarioHash) {
+          const mq = data.artifactId
+            ? `artifactId=${encodeURIComponent(data.artifactId)}`
+            : `scenarioHash=${encodeURIComponent(data.scenarioHash)}`;
+          const mRes = await trainingFetch(`/api/training/node-range-matrix?${mq}`).catch(() => null);
+          const mJson = mRes && mRes.ok ? await mRes.json().catch(() => null) : null;
+          if (mJson?.success && mJson?.matrix?.grid) setSolverMatrix(mJson.matrix);
+        }
         setResult({
           source: data.source,
           isEstimate: false,
@@ -454,6 +482,34 @@ export default function CustomSolvePage() {
 
     setLoading(false);
   }, [heroPos, villainPos, stackDepth, boardCards]);
+
+  const handleQueueCustomSolve = useCallback(async () => {
+    if (selectedBoard.length < 3) return;
+    setQueueLoading(true);
+    setQueueStatus(null);
+    try {
+      const res = await trainingFetch('/api/training/custom-solve-queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          heroPosition: heroPos,
+          villainPosition: villainPos,
+          stackDepth,
+          potType: 'srp',
+          boardCards: selectedBoard,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setQueueStatus({ ok: false, text: json?.error || 'Sign In Required To Queue An On-Demand PioSOLVER 3.8.0 Solve.' });
+      } else {
+        setQueueStatus({ ok: true, text: 'Queued For M1/M2 PioSOLVER 3.8.0 Processing And Global Catalog Archival.' });
+      }
+    } catch (_err) {
+      setQueueStatus({ ok: false, text: 'Unable To Submit Custom Solve Request Right Now.' });
+    }
+    setQueueLoading(false);
+  }, [heroPos, villainPos, stackDepth, selectedBoard]);
 
   return (
     <>
@@ -589,52 +645,80 @@ export default function CustomSolvePage() {
             />
           )}
 
-          {/* Hand-Class Action Frequency Matrix / Heatmap */}
-          <section data-custom-solve-heatmap="true" className={`sd-panel ${at.panel}`} aria-labelledby="cs-heatmap-title">
+          {/* Hand-Class Action Frequency Matrix / Heatmap (Strictly Solver Or Reference Backed) */}
+          <section data-custom-solve-heatmap="true" data-zero-heuristic-heatmap="true" className={`sd-panel ${at.panel}`} aria-labelledby="cs-heatmap-title">
             <div>
               <h2 id="cs-heatmap-title" className={at.sectionTitle}>
                 Hand-Class Action Frequency Matrix &amp; Heatmap
               </h2>
               <p className={at.small}>
-                Live Horse Brain Action Frequencies On [{effectiveBrainBoard.join(' ')}] At {stackDepth}BB ({activeVariant.toUpperCase()})
+                {solverMatrix
+                  ? `Audited PioSOLVER 3.8.0 Matrix On [${selectedBoard.join(' ')}] At ${stackDepth}BB`
+                  : preflopGrid
+                    ? `Authored 6-Max 100BB First-In Preflop Reference For ${heroPos}`
+                    : 'Run A Query Above To Load Audited PioSOLVER 3.8.0 Or 100BB Preflop Reference Frequencies. No Heuristic Approximation Is Shown.'}
               </p>
             </div>
-            <button
-              type="button"
-              className="sd-button sd-primary"
-              data-lock-spot-drill-cta="true"
-              onClick={() => router.push(arenaLaunchHref)}
-            >
-              Lock Spot &amp; Drill 10 Hands On Club Arena Felt →
-            </button>
-
-            <div className={cs.heatLegend} aria-hidden>
-              <span><i className={cs.heatSwatch} style={{ background: 'rgba(239, 68, 68, 0.6)' }} />Bet / Raise Lines</span>
-              <span><i className={cs.heatSwatch} style={{ background: 'rgba(16, 185, 129, 0.6)' }} />Check / Call Lines</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <button
+                type="button"
+                className="sd-button sd-primary"
+                data-lock-spot-drill-cta="true"
+                onClick={() => router.push(arenaLaunchHref)}
+              >
+                Lock Spot &amp; Drill 10 Hands On Club Arena Felt →
+              </button>
+              {selectedBoard.length >= 3 && !solverMatrix && (
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-queue-custom-solve="true"
+                  disabled={queueLoading}
+                  onClick={handleQueueCustomSolve}
+                >
+                  {queueLoading ? 'Queueing Solve...' : 'Queue On-Demand M1/M2 PioSOLVER 3.8.0 Solve'}
+                </button>
+              )}
             </div>
+            {queueStatus && (
+              <p className={at.small} data-queue-status={queueStatus.ok ? 'ok' : 'error'}>
+                {queueStatus.text}
+              </p>
+            )}
 
-            <div className={cs.heatGrid}>
-              {heatmapCells.map((cell) => {
-                const isAggressive = /^b|^r|allin/i.test(String(cell.recommendedId || ''));
-                return (
-                  <div
-                    key={cell.label}
-                    data-heatmap-hand-cell={cell.label}
-                    className={cs.heatCell}
-                    data-tone={isAggressive ? 'aggressive' : 'passive'}
-                  >
-                    <div className={cs.heatTop}>
-                      <span>{cell.label}</span>
-                      <span>{cell.frequencyPct}%</span>
-                    </div>
-                    <div className={cs.heatAction}>{cell.recommendedAction}</div>
-                    <div className={cs.heatMeta}>
-                      Score {cell.handScore}/100 · EV {cell.evBb >= 0 ? `+${cell.evBb}` : cell.evBb} BB
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {heatmapCells.length > 0 && (
+              <>
+                <div className={cs.heatLegend} aria-hidden>
+                  <span><i className={cs.heatSwatch} style={{ background: 'rgba(239, 68, 68, 0.6)' }} />Bet / Raise Lines</span>
+                  <span><i className={cs.heatSwatch} style={{ background: 'rgba(16, 185, 129, 0.6)' }} />Check / Call Lines</span>
+                </div>
+
+                <div className={cs.heatGrid}>
+                  {heatmapCells.map((cell) => {
+                    const isAggressive = /^b|^r|allin/i.test(String(cell.recommendedId || ''));
+                    return (
+                      <div
+                        key={cell.label}
+                        data-heatmap-hand-cell={cell.label}
+                        className={cs.heatCell}
+                        data-tone={isAggressive ? 'aggressive' : 'passive'}
+                      >
+                        <div className={cs.heatTop}>
+                          <span>{cell.label}</span>
+                          <span>{cell.frequencyPct}%</span>
+                        </div>
+                        <div className={cs.heatAction}>{cell.recommendedAction}</div>
+                        <div className={cs.heatMeta}>
+                          {cell.evBb !== null
+                            ? `EV ${cell.evBb >= 0 ? `+${cell.evBb}` : cell.evBb} BB · ${cell.combos} Combos`
+                            : '100BB Preflop Reference'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </section>
         </div>
       </div>

@@ -29,6 +29,7 @@ const LedgerTimeline = lazySection(() => import('../LedgerTimeline'));
 const LocationAnalytics = lazySection(() => import('../LocationAnalytics'));
 const ReceiptScanner = lazySection(() => import('../ReceiptScanner'));
 const StakeAffordability = dynamic(() => import('../StakeAffordability'), { ssr: false });
+const PreSessionWarmupCard = dynamic(() => import('../../training/PreSessionWarmupCard'), { ssr: false });
 const VarianceCalculator = lazySection(() => import('../VarianceCalculator'));
 
 function StatCard({ title, value, change, suffix, isRisk, isLoading, onClick, tutorialId, displayEUR = false }) {
@@ -569,6 +570,12 @@ export default function DashboardSection({
       {userId && !(isLoading && !hasLoadedOnce) && (
         <HubErrorBoundary name="Stake Affordability">
           <StakeAffordability userId={userId} bankroll={stats ? stats.totalBankroll : null} displayEUR={preferences.currencyEUR} refreshKey={refreshTrigger} />
+        </HubErrorBoundary>
+      )}
+
+      {userId && !(isLoading && !hasLoadedOnce) && (
+        <HubErrorBoundary name="Pre-Session Warmup">
+          <PreSessionWarmupCard contextLabel="Bankroll Pre-Session GTO Warmup" />
         </HubErrorBoundary>
       )}
 
