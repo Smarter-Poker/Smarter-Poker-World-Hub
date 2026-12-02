@@ -359,3 +359,240 @@ export function buildPostNightlyScorecard(scheduleData, poolHealthData = null) {
         alerts,
     };
 }
+
+
+const TREASURY_PREFLIGHT_MIN = 60000;
+const STALE_FACT_AGE_DAYS = 365;
+const MUTABLE_FACT_RE = /\b(all[- ]time money|most wsop bracelets|current(?:ly)? (?:leads|holds|world|champion)|reigning|record holder|as of 20\d{2}|newest|latest wsop)\b/i;
+
+/**
+ * Evaluates the 7:45 PM CT Nightly Pre-Flight Readiness checklist (4 hard gates):
+ * 1. Next scheduled Nightly is priced at 100 Diamonds.
+ * 2. Eligible question pool satisfies the 256-player bracket threshold.
+ * 3. Mint Trivia treasury balance >= 60,000 Diamonds and ledger reports healthy.
+ * 4. Push outbox has zero stale pending alerts and dispatch ran recently.
+ */
+export function evaluateNightlyPreflight({ scorecard, ledgerHealthData, pushOutbox }) {
+    const nextFee = scorecard?.nextScheduled?.entryFee ?? null;
+    const priceOk = nextFee === 100;
+
+    const poolReady = scorecard?.poolHealth?.tournament256Ready === true;
+    const eligiblePool = scorecard?.poolHealth?.eligiblePool ?? null;
+
+    const metrics = ledgerHealthData?.metrics || ledgerHealthData || {};
+    const rawBalance = metrics?.treasury_balance ?? metrics?.treasuryBalance;
+    const treasuryBalance = Number.isFinite(Number(rawBalance)) ? Number(rawBalance) : null;
+    const treasuryFloor = Number.isFinite(Number(metrics?.treasury_floor ?? metrics?.treasuryFloor))
+        ? Number(metrics?.treasury_floor ?? metrics?.treasuryFloor)
+        : 25000;
+    const ledgerHealthy = ledgerHealthData?.healthy !== false;
+    const treasuryOk = treasuryBalance !== null && treasuryBalance >= TREASURY_PREFLIGHT_MIN && ledgerHealthy;
+
+    const stalePending = Number(pushOutbox?.stalePending) || 0;
+    const hasDispatchRun = Boolean(pushOutbox?.lastDispatchRun?.finishedAt || pushOutbox?.lastDispatchRun?.startedAt);
+    const pushOk = stalePending === 0 && (hasDispatchRun || (Number(pushOutbox?.failed) || 0) === 0);
+
+    const checks = [
+        {
+            id: 'nightly_price_100',
+            label: 'Nightly Entry Priced At 100 Diamonds',
+            passed: priceOk,
+            detail: nextFee !== null ? `Next Event Fee: ${nextFee} Diamonds` : 'No Upcoming Nightly Found',
+        },
+        {
+            id: 'pool_256_ready',
+            label: '256-Player Eligible Question Pool',
+            passed: poolReady,
+            detail: eligiblePool !== null ? `${eligiblePool.toLocaleString()} Eligible Questions` : 'Pool Health Unavailable',
+        },
+        {
+            id: 'treasury_healthy',
+            label: 'Mint Trivia Treasury >= 60,000 Diamonds',
+            passed: treasuryOk,
+            detail: treasuryBalance !== null
+                ? `Balance ${treasuryBalance.toLocaleString()} Diamonds (1v1 Floor ${treasuryFloor.toLocaleString()})`
+                : 'Treasury Balance Unavailable',
+        },
+        {
+            id: 'push_dispatch_live',
+            label: 'Push Outbox Dispatch Healthy',
+            passed: pushOk,
+            detail: stalePending > 0
+                ? `${stalePending} Stale Pending Push Alerts`
+                : hasDispatchRun
+                    ? `Last Dispatch Sent ${pushOutbox.lastDispatchRun.sent || 0}`
+                    : 'Zero Failed Or Stale Trivia Pushes',
+        },
+    ];
+
+    const passCount = checks.filter((c) => c.passed).length;
+    return {
+        ready: passCount === checks.length,
+        passCount,
+        totalChecks: checks.length,
+        treasuryBalance,
+        treasuryFloor,
+        checks,
+    };
+}
+
+/**
+ * Forecasts per-category "Days Until Exhaustion" against the 90-day supply target.
+ */
+export function buildCategoryBurnRateForecast(
+    categoryDepthRows,
+    { dailyBurnRate = 20, targetDays = 90 } = {},
+) {
+    const safeRows = Array.isArray(categoryDepthRows) ? categoryDepthRows : [];
+    const burn = Math.max(1, Number(dailyBurnRate) || 20);
+    const targetCount = burn * Math.max(1, Number(targetDays) || 90);
+
+    const categories = safeRows
+        .filter((row) => row && row.category)
+        .map((row) => {
+            const eligibleCount = Math.max(0, Number(row.eligible_count ?? row.usable ?? row.total_questions ?? 0) || 0);
+            const daysUntilExhaustion = Math.floor(eligibleCount / burn);
+            const shortfall = Math.max(0, targetCount - eligibleCount);
+            const status = daysUntilExhaustion < 60
+                ? 'critical'
+                : daysUntilExhaustion < targetDays
+                    ? 'warning'
+                    : 'healthy';
+            return {
+                category: String(row.category),
+                eligibleCount,
+                daysUntilExhaustion,
+                targetCount,
+                shortfall,
+                status,
+            };
+        })
+        .sort((a, b) => a.daysUntilExhaustion - b.daysUntilExhaustion || a.category.localeCompare(b.category));
+
+    return {
+        dailyBurnRate: burn,
+        targetDays,
+        targetCount,
+        criticalCount: categories.filter((c) => c.status === 'critical').length,
+        warningCount: categories.filter((c) => c.status === 'warning').length,
+        categories,
+    };
+}
+
+/**
+ * Normalizes trivia_integrity_review_queue_v1 output into a review-only
+ * Fair Play summary (human-reviewed only, never auto-banning).
+ */
+export function summarizeFairPlayQueue(integrityQueueData) {
+    const summary = integrityQueueData?.summary || {};
+    const sessions = Array.isArray(integrityQueueData?.flagged_sessions)
+        ? integrityQueueData.flagged_sessions
+        : [];
+    const users = Array.isArray(integrityQueueData?.user_aggregates)
+        ? integrityQueueData.user_aggregates
+        : [];
+
+    return {
+        totalSignals: Number(summary.total_signals) || 0,
+        flaggedSignals: Number(summary.flagged_signals) || 0,
+        highRiskSignals: Number(summary.high_risk_signals) || 0,
+        flaggedSessions: sessions.slice(0, 10).map((row) => ({
+            sessionId: row.session_id || row.id || null,
+            displayName: row.display_name || 'Player',
+            mode: row.mode || 'unknown',
+            riskScore: Number(row.risk_score) || 0,
+            riskFlags: Array.isArray(row.risk_flags) ? row.risk_flags : [],
+            accuracyPct: Number.isFinite(Number(row.accuracy_pct)) ? Number(row.accuracy_pct) : null,
+            avgAnswerMs: Number.isFinite(Number(row.avg_answer_ms)) ? Math.round(Number(row.avg_answer_ms)) : null,
+            tabBlurCount: Number(row.tab_blur_count) || 0,
+            createdAt: row.created_at || null,
+        })),
+        repeatAccounts: users.slice(0, 8).map((row) => ({
+            displayName: row.display_name || 'Player',
+            flaggedSessions: Number(row.flagged_sessions) || 0,
+            highRiskSessions: Number(row.high_risk_sessions) || 0,
+            maxRiskScore: Number(row.max_risk_score) || 0,
+        })),
+    };
+}
+
+function normalizePromptTokens(text) {
+    return String(text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((word) => word.length > 2);
+}
+
+/**
+ * Audits sampled live questions for:
+ * 1. Annual staleness (time-sensitive mutable poker facts > 365 days old)
+ * 2. Near-duplicate wording collisions (normalized prompt match or Jaccard >= 0.85)
+ */
+export function detectStaleAndDuplicateQuestions(questionRows, nowMs = Date.now()) {
+    const safeRows = Array.isArray(questionRows) ? questionRows : [];
+    const staleThresholdMs = STALE_FACT_AGE_DAYS * 24 * 60 * 60 * 1000;
+    const staleItems = [];
+    const prepared = [];
+
+    for (const row of safeRows) {
+        if (!row?.id || typeof row.question !== 'string') continue;
+        const createdMs = safeIsoMs(row.created_at);
+        const ageDays = Number.isFinite(createdMs) ? Math.max(0, Math.floor((nowMs - createdMs) / 86400000)) : 0;
+        if (Number.isFinite(createdMs) && nowMs - createdMs > staleThresholdMs && MUTABLE_FACT_RE.test(row.question)) {
+            staleItems.push({
+                questionId: row.id,
+                category: row.category || null,
+                ageDays,
+                questionPreview: row.question.slice(0, 140),
+            });
+        }
+        const tokens = normalizePromptTokens(row.question);
+        if (tokens.length >= 4) {
+            prepared.push({
+                id: row.id,
+                category: row.category || null,
+                preview: row.question.slice(0, 120),
+                normalized: tokens.join(' '),
+                tokenSet: new Set(tokens),
+            });
+        }
+    }
+
+    const nearDuplicates = [];
+    const seenPairs = new Set();
+    const scanCap = Math.min(prepared.length, 250);
+    for (let i = 0; i < scanCap && nearDuplicates.length < 15; i += 1) {
+        const a = prepared[i];
+        for (let j = i + 1; j < scanCap && nearDuplicates.length < 15; j += 1) {
+            const b = prepared[j];
+            if (Math.abs(a.tokenSet.size - b.tokenSet.size) > 4) continue;
+            let intersection = 0;
+            for (const tok of a.tokenSet) {
+                if (b.tokenSet.has(tok)) intersection += 1;
+            }
+            const union = a.tokenSet.size + b.tokenSet.size - intersection;
+            const similarity = union > 0 ? intersection / union : 0;
+            if (similarity >= 0.85) {
+                const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+                if (seenPairs.has(key)) continue;
+                seenPairs.add(key);
+                nearDuplicates.push({
+                    questionIdA: a.id,
+                    questionIdB: b.id,
+                    similarityPct: Math.round(similarity * 100),
+                    previewA: a.preview,
+                    previewB: b.preview,
+                });
+            }
+        }
+    }
+
+    return {
+        scannedCount: safeRows.length,
+        staleCount: staleItems.length,
+        nearDuplicateCount: nearDuplicates.length,
+        staleItems: staleItems.slice(0, 15),
+        nearDuplicates,
+    };
+}

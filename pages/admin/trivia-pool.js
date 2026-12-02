@@ -1816,6 +1816,161 @@ export default function TriviaPoolDashboard({
                                         </table>
                                     )}
                                 </div>
+
+                                {watchdogData.preflight ? (
+                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                7:45 PM CT Nightly Pre-Flight Readiness
+                                            </span>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.preflight.ready ? '#4ade80' : '#ef4444' }}>
+                                                {watchdogData.preflight.ready
+                                                    ? `All ${watchdogData.preflight.totalChecks} Gates Passed`
+                                                    : `${watchdogData.preflight.passCount} Of ${watchdogData.preflight.totalChecks} Gates Passed`}
+                                            </span>
+                                        </div>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <tbody>
+                                                {(watchdogData.preflight.checks || []).map((chk) => (
+                                                    <tr key={chk.id} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{chk.label}</td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: chk.passed ? '#4ade80' : '#ef4444' }}>
+                                                            {chk.passed ? 'Ready' : 'Action Needed'}
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>{chk.detail}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.burnRateForecast?.categories?.length > 0 ? (
+                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                            90-Day Category Burn-Rate Forecast ({watchdogData.burnRateForecast.dailyBurnRate} Questions Per Day)
+                                        </div>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <thead>
+                                                <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Category</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Eligible</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Days Of Runway</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>90-Day Shortfall</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {watchdogData.burnRateForecast.categories.map((cat) => (
+                                                    <tr key={cat.category} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{PRETTY[cat.category] || cat.category}</td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#f2f7ff' }}>{cat.eligibleCount.toLocaleString()}</td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: cat.status === 'critical' ? '#ef4444' : cat.status === 'warning' ? '#86daff' : '#4ade80' }}>
+                                                            {cat.daysUntilExhaustion} Days
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: cat.shortfall > 0 ? '#fecaca' : '#bdd0e2' }}>
+                                                            {cat.shortfall > 0 ? `${cat.shortfall.toLocaleString()} Needed` : 'Target Met'}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.fairPlayQueue ? (
+                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Fair Play Review Queue (Human-Reviewed Only)
+                                            </span>
+                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                                Signals {watchdogData.fairPlayQueue.totalSignals} | Flagged {watchdogData.fairPlayQueue.flaggedSignals} | High Risk {watchdogData.fairPlayQueue.highRiskSignals}
+                                            </span>
+                                        </div>
+                                        {(watchdogData.fairPlayQueue.flaggedSessions || []).length === 0 ? (
+                                            <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                                Zero Flagged Fair Play Integrity Signals In The Review Queue.
+                                            </div>
+                                        ) : (
+                                            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                                <thead>
+                                                    <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Player</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Mode</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Risk</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Signals</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {watchdogData.fairPlayQueue.flaggedSessions.map((sess, idx) => (
+                                                        <tr key={sess.sessionId || idx} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                            <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{sess.displayName}</td>
+                                                            <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>{sess.mode}</td>
+                                                            <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: sess.riskScore >= 70 ? '#ef4444' : '#86daff' }}>
+                                                                {sess.riskScore}/100
+                                                            </td>
+                                                            <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                                {(sess.riskFlags || []).join(', ') || 'Telemetry Review'}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        )}
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.freshnessAudit ? (
+                                    <div className={consoleStyles.tableWell} data-ops-freshness="true" tabIndex={0} role="region" aria-label="Annual Staleness And Near-Duplicate Audit">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Annual Staleness And Near-Duplicate Audit
+                                            </span>
+                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                                Scanned {watchdogData.freshnessAudit.scannedCount} | Stale Facts {watchdogData.freshnessAudit.staleCount} | Near Duplicates {watchdogData.freshnessAudit.nearDuplicateCount}
+                                            </span>
+                                        </div>
+                                        {(watchdogData.freshnessAudit.staleItems || []).length === 0 && (watchdogData.freshnessAudit.nearDuplicates || []).length === 0 ? (
+                                            <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                                No Aged Mutable Facts Or Near-Duplicate Prompts Detected In The Current Audit Sample.
+                                            </div>
+                                        ) : (
+                                            <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                                {(watchdogData.freshnessAudit.staleItems || []).map((item) => (
+                                                    <div key={item.questionId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(134, 218, 255, 0.25)' }}>
+                                                        <div style={{ fontSize: 12, color: '#f2f7ff' }}>
+                                                            <div>{item.questionPreview}</div>
+                                                            <div style={{ color: '#bdd0e2', marginTop: 2 }}>
+                                                                Age {item.ageDays} Days | {PRETTY[item.category] || item.category || 'History'}
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={actionBusy}
+                                                            onClick={() => runBatchCurate({
+                                                                questionIds: [item.questionId],
+                                                                action: 'quarantine',
+                                                                reason: `Annual Staleness Audit (${item.ageDays} Days Old Mutable Fact)`,
+                                                            })}
+                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                        >
+                                                            Quarantine
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                                {(watchdogData.freshnessAudit.nearDuplicates || []).map((pair) => (
+                                                    <div key={`${pair.questionIdA}-${pair.questionIdB}`} style={{ padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(239, 68, 68, 0.35)', fontSize: 12, color: '#bdd0e2' }}>
+                                                        <div style={{ fontWeight: 700, color: '#fecaca', marginBottom: 4 }}>
+                                                            Near Duplicate Pair ({pair.similarityPct}% Similarity)
+                                                        </div>
+                                                        <div>A: {pair.previewA}</div>
+                                                        <div>B: {pair.previewB}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : null}
                             </div>
                         ) : null}
                     </section>

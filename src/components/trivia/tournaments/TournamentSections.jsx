@@ -204,7 +204,25 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
             {showReminders && (onReminder || reminderSlot) ? (
                 <div className="tt-actions">
                     {reminderSlot}
-                    {onReminder ? <TriviaGlassAction label="Add Calendar Reminder" onClick={onReminder} /> : null}
+                    {onReminder ? <TriviaGlassAction label="Add Event To Calendar" onClick={onReminder} /> : null}
+                    <a
+                        href="/api/trivia/nightly-calendar.ics"
+                        data-nightly-calendar-feed="true"
+                        className="tc-word tc-ink--blue"
+                        style={{
+                            minHeight: '44px',
+                            padding: '8px 12px',
+                            border: '1px solid #445e77',
+                            borderRadius: '8px',
+                            background: '#050607',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            textDecoration: 'none',
+                            fontSize: '0.84rem',
+                        }}
+                    >
+                        Subscribe 8 PM CT Daily (ICS)
+                    </a>
                 </div>
             ) : null}
             <details className="tt-rules">
@@ -464,6 +482,7 @@ export function TournamentMyRun({
     myBracketFocus = null,
     onJumpToMyMatch = null,
     onReviewSession = null,
+    onWatchFinalTable = null,
 }) {
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
     const action = registrationAction(tournament, myRun, nowMs);
@@ -550,6 +569,15 @@ export function TournamentMyRun({
                     {viewState === 'waiting' ? <p className="tt-run__notice tc-ink--blue">Your Seat Is Recorded. The Server Is Waiting For The Opponent Or Round Decision.</p> : null}
                     {viewState === 'settling' ? <p className="tt-run__notice tc-ink--blue">The Result Is Locked While The Settlement Receipt Is Prepared.</p> : null}
                     {viewState === 'refund' ? <p className="tt-run__notice tc-ink--red">This Event Was Cancelled. Every Stored Entry Is Refunded Through The Original Tournament Ledger.</p> : null}
+                    {viewState === 'eliminated' && typeof onWatchFinalTable === 'function' ? (
+                        <div className="tt-actions" style={{ marginTop: '10px' }} data-watch-final-table="true">
+                            <TriviaGlassAction
+                                label="Watch Final Table"
+                                ink="blue"
+                                onClick={onWatchFinalTable}
+                            />
+                        </div>
+                    ) : null}
                     {postRoundRecap ? (
                         <PostRoundRecapCard
                             recap={postRoundRecap}
@@ -869,7 +897,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
     );
 }
 
-export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null }) {
+export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, syncing = false, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null }) {
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
     return (
@@ -894,6 +922,15 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 ) : null}
                 {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} compact /> : null}
             </div>
+            {syncing ? (
+                <div data-answer-syncing="true" role="status" aria-live="polite">
+                    <TournamentStateBanner
+                        title="Syncing Answer With Server"
+                        message="Holding Your Idempotent Answer Record Through A Brief Network Blip. Do Not Refresh."
+                        tone="blue"
+                    />
+                </div>
+            ) : null}
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
             <h2
                 id="tt-question-title"
@@ -903,7 +940,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
             >
                 <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
             </h2>
-            <div className="tt-options" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+            <div className="tt-options" data-thumb-zone="true" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
                 {/* TRAIN-WIRE-TRIVIA-ANSWER-OPTION-3: shared accessible option primitive, driven only by the authoritative tournament answer state. */}
                 {(question?.options || []).map((option, index) => (
                     <TriviaAnswerOption

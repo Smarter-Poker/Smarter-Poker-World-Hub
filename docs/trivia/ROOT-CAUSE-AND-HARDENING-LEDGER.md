@@ -144,3 +144,16 @@ Owner standing rule. After finishing a set of fixes:
 - **B4 & B5 — Playwright Mobile/Desktop Trivia Smoke Spec & 8 PM CT Load Benchmark CLI (`e2e/trivia-wave-b-smoke.spec.ts`, `playwright.config.ts`, `scripts/trivia/benchmark-round-open-load.mjs`):**
   * Permanent fix: Isolated `trivia-wave-b-smoke` Playwright project verifying `390x844` and `1440x900` viewports across 6 Trivia routes, plus a read-only allowlisted burst latency benchmark tool.
   * Gates: `__tests__/trivia-wave-b-ops-rivalries-seo-20261201.test.mjs` (registered in `__tests__/_test-guards-exist.test.mjs`).
+
+
+### Wave C Master Roadmap Hardening (2026-12-02)
+- **C1 — SEO Quiz Library (10 Topics), Sitemaps, Recurring 8 PM CT `.ics` Feed, Dynamic OG & Lobby Slimming:**
+  * Expanded `src/lib/trivia/publicQuizTopics.mjs` to 10 verified 5-question topics (`<= 44` char raw titles, `>= 110` char descriptions, zero em-dashes), wired dynamically into both `pages/sitemap.xml.js` and `src/lib/seo/sitemapBuilders.mjs`.
+  * Added rate-limited RFC 5545 recurring 8 PM CT iCalendar feed `pages/api/trivia/nightly-calendar.ics.js` (`TZID=America/Chicago`, `RRULE:FREQ=DAILY`, `TRIGGER:-PT3M` 3-minute alarm) + `calendarUrl` discovery on `/hub/trivia/tournaments`.
+  * Added topic-specific 1200x630 PNG OG images on `/hub/trivia/quiz/[topic]`, lazy-loaded secondary drawers/cards on `/hub/trivia/index.js` via `next/dynamic(..., { ssr: false })`, and added an SSR `"Free Topic Poker Quizzes"` discovery strip (`data-trivia-public-quiz-strip`).
+- **C2 — Nightly First-Timer Walkthrough, Spectator Final Table Jump, Pre-8-PM Auth Warmup, Flaky-Cell Idempotent Retry & Self-Service Player Ledger:**
+  * Added account-scoped dismissible 3-step `"How Nightly Works"` card, `"Watch Final Table"` button when eliminated, proactive 5-minute pre-start `supabase.auth.refreshSession()` warmup, bounded automatic idempotent answer retry (`data-answer-syncing`) on transient network/503 blips, and `data-thumb-zone="true"` on Nightly answer options.
+  * Added `src/lib/trivia/playerLedgerModel.mjs` + `"Nightly Career And My Trivia Ledger"` panel (`data-trivia-player-ledger`) with copyable summary on `/hub/trivia/stats` backed by existing `/api/trivia/nightly/history`, `/api/trivia/pvp/history`, and `/api/trivia/pvp/ratings`.
+- **C3 — 7:45 PM CT Nightly Pre-Flight Readiness, 90-Day Category Burn-Rate Forecast, Fair Play Review Queue & Annual Staleness/Near-Duplicate Audit:**
+  * Extended `src/lib/trivia/opsWatchdogModel.mjs`, `pages/api/admin/trivia-ops-watchdog.js`, and `/admin/trivia-pool` (`Ops Watchdog` tab) using existing authoritative RPCs (`trivia_ledger_health_v1`, `trivia_integrity_review_queue_v1`, `trivia_question_calibration_report_v1`) with zero DB migrations and human-reviewed-only Fair Play workflow.
+  * Gates: `__tests__/trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs` (registered in `__tests__/_test-guards-exist.test.mjs`).

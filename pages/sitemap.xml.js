@@ -10,6 +10,7 @@ import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../src/lib/poker-near-me/sitemap
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms';
 import { isTriviaPvpReleased } from '../src/lib/trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../src/lib/trivia/tournamentReleaseControl.mjs';
+import { listPublicQuizTopics } from '../src/lib/trivia/publicQuizTopics.mjs';
 import {
   canonicalSeriesRouteId,
   isServableSeriesParentEvidence,
@@ -350,6 +351,11 @@ const staticPages = [
   // either feature puts it back in the sitemap with no second edit here
   // and no chance of the two disagreeing (AEO phase 3, 2026-09-18).
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
+  ...listPublicQuizTopics().map((topic) => ({
+    path: `/hub/trivia/quiz/${topic.slug}`,
+    priority: '0.75',
+    changefreq: 'monthly',
+  })),
 
   // A ROUTE THAT ONLY REDIRECTS IS NOT A PAGE (AEO phase 3, 2026-09-17).
   // /hub/training/analyzer is getServerSideProps returning a 307 to the

@@ -224,7 +224,9 @@ function TournamentPageExperience({ user, authLoading }) {
     const [session, setSession] = useState(null);
     const [activeQuestion, setActiveQuestion] = useState(null);
     const [selectedAnswer, setSelectedAnswer] = useState(null);
+    const [answerSyncing, setAnswerSyncing] = useState(false);
     const [playError, setPlayError] = useState('');
+    const [walkthroughDismissed, setWalkthroughDismissed] = useState(true);
     const [clockAnchor, setClockAnchor] = useState({ serverTime: null, receivedAt: null });
     const [nowMs, setNowMs] = useState(Date.now());
     const [shareCardOpen, setShareCardOpen] = useState(false);
@@ -237,6 +239,7 @@ function TournamentPageExperience({ user, authLoading }) {
     const resultsSettledReloadedForIdRef = useRef(null);
     const desktopDefaultAppliedRef = useRef(false);
     const autoResumeRef = useRef(new Set());
+    const authWarmupRef = useRef(new Set());
     const timeoutSentRef = useRef(null);
     const answerNonceRef = useRef(new Map());
     const tournamentIdRef = useRef(null);
@@ -930,6 +933,7 @@ function TournamentPageExperience({ user, authLoading }) {
             setPlayError(displayError(error));
             return 'retry';
         } finally {
+            setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
     }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
@@ -984,6 +988,48 @@ function TournamentPageExperience({ user, authLoading }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [countdownOpensAt, loadCore, tournamentId]);
 
+    // Pre-8-PM silent auth token warmup: proactively refresh the session JWT
+    // once per tournament within 5 minutes of start/round-open via authUtils
+    // so Round 1 never stalls on an expired access token at 8:00:00 PM CT.
+    useEffect(() => {
+        if (!signedIn || !tournamentId) return undefined;
+        const targetIso = countdownOpensAt || tournament?.startsAt || null;
+        if (!targetIso) return undefined;
+        const targetMs = Date.parse(targetIso);
+        if (!Number.isFinite(targetMs)) return undefined;
+        const remainingMs = targetMs - nowMs;
+        if (remainingMs <= 0 || remainingMs > 5 * 60 * 1000) return undefined;
+        const warmupKey = `${tournamentId}:${targetIso}`;
+        if (authWarmupRef.current.has(warmupKey)) return undefined;
+        authWarmupRef.current.add(warmupKey);
+        void import('../../../src/lib/authUtils')
+            .then(({ getFreshAccessToken }) => getFreshAccessToken?.())
+            .catch(() => { /* non-blocking warmup */ });
+        return undefined;
+    }, [countdownOpensAt, nowMs, signedIn, tournament?.startsAt, tournamentId]);
+
+    // One-time account-scoped "How Nightly Works" walkthrough dismissal state.
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const storageKey = `sp:trivia:nightly:walkthrough:${user?.id || 'guest'}`;
+        try {
+            setWalkthroughDismissed(window.localStorage.getItem(storageKey) === '1');
+        } catch (_err) {
+            setWalkthroughDismissed(false);
+        }
+    }, [user?.id]);
+
+    const dismissWalkthrough = useCallback(() => {
+        setWalkthroughDismissed(true);
+        if (typeof window === 'undefined') return;
+        const storageKey = `sp:trivia:nightly:walkthrough:${user?.id || 'guest'}`;
+        try {
+            window.localStorage.setItem(storageKey, '1');
+        } catch (_err) {
+            // Storage unavailable; local state stays dismissed for this session.
+        }
+    }, [user?.id]);
+
     const enterTournament = useCallback(async () => {
         if (!tournamentId || pending) return;
         if (!signedIn) {
@@ -1026,6 +1072,7 @@ function TournamentPageExperience({ user, authLoading }) {
                 }
             }
         } finally {
+            setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
     }, [beginTournamentAction, canAdoptTournamentAction, field, loadCore, loadField, loadReceipt, pending, router, signedIn, tournamentId]);
@@ -1055,6 +1102,7 @@ function TournamentPageExperience({ user, authLoading }) {
             setActiveQuestion(null);
             await loadCore(actionLease.tournamentId, { quiet: true });
         } finally {
+            setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
     }, [beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
@@ -1073,16 +1121,39 @@ function TournamentPageExperience({ user, authLoading }) {
             answerNonceRef.current.set(attemptKey, nonce);
         }
         try {
-            const payload = await nightlyRequest('play', {
-                method: 'POST',
-                body: {
-                    tournamentId: actionLease.tournamentId,
-                    action: 'answer',
-                    questionId,
-                    displayIndex,
-                    clientNonce: nonce,
-                },
-            });
+            let payload = null;
+            const retryDelays = [650, 1300];
+            for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+                try {
+                    payload = await nightlyRequest('play', {
+                        method: 'POST',
+                        body: {
+                            tournamentId: actionLease.tournamentId,
+                            action: 'answer',
+                            questionId,
+                            displayIndex,
+                            clientNonce: nonce,
+                        },
+                    });
+                    break;
+                } catch (err) {
+                    const transient = Boolean(
+                        err?.retryable
+                        || err?.code === 'retryable_conflict'
+                        || err?.code === 'network_error'
+                        || err?.status === 503
+                        || err?.status === 502
+                        || err?.status === 504,
+                    );
+                    if (!transient || attempt >= retryDelays.length || !canAdoptTournamentAction(actionLease)) {
+                        throw err;
+                    }
+                    setAnswerSyncing(true);
+                    await new Promise((resolve) => window.setTimeout(resolve, retryDelays[attempt]));
+                    if (!canAdoptTournamentAction(actionLease)) return;
+                }
+            }
+            setAnswerSyncing(false);
             if (!canAdoptTournamentAction(actionLease)) return;
             setSelectedAnswer(null);
             if (payload.seat_finished) {
@@ -1104,6 +1175,7 @@ function TournamentPageExperience({ user, authLoading }) {
                 setSelectedAnswer(null);
             }
         } finally {
+            setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
     }, [activeQuestion, beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
@@ -1133,6 +1205,7 @@ function TournamentPageExperience({ user, authLoading }) {
         } catch (error) {
             if (canAdoptTournamentAction(actionLease)) setPlayError(displayError(error));
         } finally {
+            setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
     }, [beginTournamentAction, canAdoptTournamentAction, loadCore, pending, tournamentId]);
@@ -1330,6 +1403,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     title="Nightly Trivia Tournament"
                     description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, Disclosed Smarter Horses, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
+                    calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
                 />
                 <HubPageSummarySchema page="trivia-tournaments" />
                 <div className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
@@ -1394,6 +1468,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     secondsLeft={questionSeconds}
                                     selected={selectedAnswer}
                                     pending={Boolean(pending)}
+                                    syncing={answerSyncing}
                                     error={playError}
                                     onAnswer={submitAnswer}
                                     onSkip={() => submitAnswer(-1)}
@@ -1442,6 +1517,48 @@ function TournamentPageExperience({ user, authLoading }) {
                                             : { label: 'Refresh From Server', onClick: () => loadCore(tournamentId, { quiet: true }) }}
                                     />
                                 ) : null}
+                                {!walkthroughDismissed ? (
+                                    <section
+                                        data-nightly-walkthrough="true"
+                                        aria-label="How Nightly Trivia Works"
+                                        style={{
+                                            marginBottom: '12px',
+                                            padding: '12px 14px',
+                                            border: '1px solid #86daff',
+                                            borderRadius: '8px',
+                                            background: '#0a1829',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '8px',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                            <strong style={{ color: '#f2f7ff', fontSize: '0.92rem' }}>How Nightly Trivia Works (3 Steps)</strong>
+                                            <button
+                                                type="button"
+                                                onClick={dismissWalkthrough}
+                                                style={{
+                                                    minHeight: '44px',
+                                                    padding: '6px 12px',
+                                                    border: '1px solid #445e77',
+                                                    borderRadius: '6px',
+                                                    background: '#050607',
+                                                    color: '#86daff',
+                                                    fontSize: '0.82rem',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                Got It
+                                            </button>
+                                        </div>
+                                        <ol style={{ margin: 0, paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.85rem', lineHeight: 1.45 }}>
+                                            <li>Enter Before 7:55 PM CT (First Nightly Free For New Accounts, Then 100 Diamonds).</li>
+                                            <li>Stay On This Page At 8:00 PM CT: Each 5-Minute Round Opens Automatically And Sends A Push Alert.</li>
+                                            <li>Top 8 Split The Prize Pool; Tied Scores Are Decided By Faster Total Answer Time.</li>
+                                        </ol>
+                                    </section>
+                                ) : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab}>
                                     <TournamentEventLedger
                                         tournament={tournament}
@@ -1476,6 +1593,15 @@ function TournamentPageExperience({ user, authLoading }) {
                                         myBracketFocus={myBracketFocus}
                                         onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
                                         onReviewSession={setReviewSessionId}
+                                        onWatchFinalTable={() => {
+                                            const finalRound = Number(
+                                                summary?.field?.rounds
+                                                || tournament?.format?.rounds
+                                                || (tournament?.bracketCapacity ? Math.round(Math.log2(tournament.bracketCapacity)) : 8),
+                                            ) || 8;
+                                            selectRound(finalRound);
+                                            setActiveTab('bracket');
+                                        }}
                                     />
                                 </div>
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (
