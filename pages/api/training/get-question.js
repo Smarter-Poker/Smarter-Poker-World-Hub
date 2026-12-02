@@ -750,10 +750,10 @@ export default async function handler(req, res) {
               const [leakAnsRes, sm2Res] = await Promise.all([
                 getSupabase()
                   .from('training_answers')
-                  .select('street, position, ev_loss')
+                  .select('street, hero_position, ev_loss')
                   .eq('user_id', userId)
                   .eq('is_correct', false)
-                  .order('created_at', { ascending: false })
+                  .order('answered_at', { ascending: false })
                   .limit(60),
                 getSupabase()
                   .from('training_tool_records')
@@ -766,7 +766,7 @@ export default async function handler(req, res) {
               const sm2Rows = Array.isArray(sm2Res?.data) ? sm2Res.data : [];
               if (roll < 0.40 && leakRows.length > 0) {
                 const topLeakStreet = leakRows.find((r) => r.street)?.street?.toLowerCase();
-                const topLeakPos = leakRows.find((r) => r.position)?.position?.toUpperCase();
+                const topLeakPos = leakRows.find((r) => r.hero_position)?.hero_position?.toUpperCase();
                 const leakMatched = eligibleCached.filter((row) => {
                   const sc = row.question_data?.scenario || {};
                   return (topLeakStreet && String(sc.street || '').toLowerCase() === topLeakStreet)
