@@ -203,12 +203,22 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     for v in plo_venues:
         for g in (v.get("games") or []):
             fam = ((g.get("canonical") or {}).get("family") or "").upper()
-            if fam and fam not in ("PLO", "PLO8", "BIG_O", "LIMIT_OMAHA"):
+            if fam not in ("PLO", "PLO8", "BIG_O", "LIMIT_OMAHA"):
                 non_plo_leaks += 1
     record("live_tables_plo_filter", status_plo == 200 and len(plo_venues) <= 5 and non_plo_leaks == 0, {
         "status": status_plo,
         "venues": len(plo_venues),
         "non_plo_leaks": non_plo_leaks,
+    })
+
+    # 8. Public scraper-health liveness (must never leak private/batch/alert fields)
+    status_sh, _, body_sh = fetch_fn(f"{base}/api/poker/scraper-health")
+    sh_text = json.dumps(body_sh).lower() if isinstance(body_sh, dict) else ""
+    sh_clean = not any(tok in sh_text for tok in ("batch", "alert_history", "directory_hygiene", "catalog_collectors"))
+    record("scraper_health_public", status_sh in (200, 503) and isinstance(body_sh, dict) and "scrapers" in body_sh and sh_clean, {
+        "status": status_sh,
+        "overall": body_sh.get("status") if isinstance(body_sh, dict) else None,
+        "public_sanitized": sh_clean,
     })
 
     failed = [c for c in checks if not c["ok"]]

@@ -9,7 +9,8 @@ export default function VenueActivityTrendsChart({ venueId, venueName }) {
   const [data, setData] = useState(null);
 
   useEffect(() => {
-    if (!venueId) return;
+    setData(null);
+    if (!venueId || !/^\d+$/.test(String(venueId).trim())) return;
     let cancelled = false;
     fetch(`/api/poker/peak-activity?venue_id=${encodeURIComponent(venueId)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -27,7 +28,10 @@ export default function VenueActivityTrendsChart({ venueId, venueName }) {
     return null;
   }
 
-  const maxTables = Math.max(...data.peak_hours.map((h) => Number(h.avg_tables) || 0), 1);
+  const orderedHours = [...data.peak_hours.slice(0, 6)].sort(
+    (a, b) => (Number(a?.hour) || 0) - (Number(b?.hour) || 0),
+  );
+  const maxTables = Math.max(...orderedHours.map((h) => Number(h.avg_tables) || 0), 1);
   const peakDays = Array.isArray(data.peak_days) ? data.peak_days.slice(0, 4) : [];
 
   return (
@@ -45,7 +49,7 @@ export default function VenueActivityTrendsChart({ venueId, venueName }) {
       </div>
 
       <div className="pnm-trends-bars">
-        {data.peak_hours.slice(0, 6).map((slot) => {
+        {orderedHours.map((slot) => {
           const pct = Math.max(12, Math.round(((Number(slot.avg_tables) || 0) / maxTables) * 100));
           return (
             <div key={slot.hour} className="pnm-trends-bar-row">

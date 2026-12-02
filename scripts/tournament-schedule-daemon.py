@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
+from zoneinfo import ZoneInfo
 """
 tournament-schedule-daemon.py — Daily Venue Tournament Schedule Daemon
 ====================================================================
@@ -720,7 +721,9 @@ def extract_guaranteed_amount(text: str, buy_in: int | None = None) -> int | Non
     """Extract a guaranteed prize-pool amount without leaking across HTML into buy-in fields."""
     if not text:
         return None
-    plain = re.sub(r'<[^>]+>', ' ', str(text))
+    # Replace tags with ' | ' boundary separators so adjacent elements like
+    # <span class="buy-in">$150</span><span>Guaranteed</span> never fuse into "$150 Guaranteed".
+    plain = re.sub(r'<[^>]+>', ' | ', str(text))
     plain = re.sub(r'\s+', ' ', plain).strip()
     if not plain:
         return None

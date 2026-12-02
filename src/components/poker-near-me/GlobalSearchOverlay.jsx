@@ -132,12 +132,26 @@ function timeWindowRange(timeWindow) {
       const start = addDays(today, 7 - today.getDay());
       return { start, end: addDays(start, 7) };
     }
-    case 'this_weekend': {
+    case 'this_weekend':
+    case 'weekend': {
       const start = today.getDay() === 0 ? today : addDays(today, (6 - today.getDay() + 7) % 7);
       return { start, end: addDays(start, today.getDay() === 0 ? 1 : 2) };
     }
     case 'next_month': {
       return { start: new Date(now.getFullYear(), now.getMonth() + 1, 1), end: new Date(now.getFullYear(), now.getMonth() + 2, 1) };
+    }
+    case 'sunday':
+    case 'monday':
+    case 'tuesday':
+    case 'wednesday':
+    case 'thursday':
+    case 'friday':
+    case 'saturday': {
+      const weekdayOrder = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+      const targetDay = weekdayOrder.indexOf(timeWindow);
+      const delta = (targetDay - today.getDay() + 7) % 7;
+      const start = addDays(today, delta);
+      return { start, end: addDays(start, 1) };
     }
     default: return null;
   }
@@ -328,7 +342,15 @@ const TIME_WINDOW_LABELS = {
   this_week: 'This Week',
   next_week: 'Next Week',
   this_weekend: 'This Weekend',
+  weekend: 'This Weekend',
   next_month: 'Next Month',
+  sunday: 'Sunday',
+  monday: 'Monday',
+  tuesday: 'Tuesday',
+  wednesday: 'Wednesday',
+  thursday: 'Thursday',
+  friday: 'Friday',
+  saturday: 'Saturday',
 };
 
 // Series date range, built on the file's existing local-date parser.
@@ -966,15 +988,37 @@ export default function GlobalSearchOverlay({
       ? parseSmartDiscoveryQuery(submittedRaw)
       : null;
     if (smartParsed) {
-      if (!intent.stateCode && smartParsed.stateCode) intent.stateCode = smartParsed.stateCode;
-      if (!intent.gameType && smartParsed.gameFamily) intent.gameType = smartParsed.gameFamily;
-      if (!intent.timeWindow && smartParsed.dayIntent) {
-        intent.timeWindow = smartParsed.dayIntent === 'tonight' ? 'today' : smartParsed.dayIntent.toLowerCase();
+      if (!intent.stateCode && smartParsed.stateCode) {
+        intent.stateCode = smartParsed.stateCode;
+        intent.isNaturalLanguage = true;
       }
-      if (!intent.tournament && smartParsed.tournamentIntent) intent.tournament = true;
-      if (!intent.maxBuyin && smartParsed.maxBuyin) intent.maxBuyin = smartParsed.maxBuyin;
+      if (!intent.gameType && smartParsed.gameFamily) {
+        const gf = String(smartParsed.gameFamily).toUpperCase();
+        intent.gameType = gf === 'MIXED' ? 'Mixed' : gf === 'BIG_O' ? 'PLO' : gf;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.timeWindow && smartParsed.dayIntent) {
+        const dayKey = String(smartParsed.dayIntent).toLowerCase();
+        intent.timeWindow = dayKey === 'tonight'
+          ? 'today'
+          : dayKey === 'weekend'
+            ? 'this_weekend'
+            : dayKey;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.tournament && smartParsed.tournamentIntent) {
+        intent.tournament = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.buyIn && Number.isFinite(Number(smartParsed.maxBuyin)) && Number(smartParsed.maxBuyin) > 0) {
+        intent.buyIn = { minBuyIn: null, maxBuyIn: Number(smartParsed.maxBuyin) };
+        intent.isNaturalLanguage = true;
+      }
     }
-    const saved = savedSearchRef.current?.query === rawQuery ? savedSearchRef.current : null;
+    const saved = (
+      savedSearchRef.current?.query === submittedRaw
+      || savedSearchRef.current?.query === rawQuery
+    ) ? savedSearchRef.current : null;
     if (saved) {
       const filters = saved.filters;
       if (filters.state || saved.location?.state) intent.stateCode = filters.state || saved.location.state;
@@ -1193,7 +1237,8 @@ export default function GlobalSearchOverlay({
     // A search that found nothing is coverage demand: record it with a coarse
     // place only (named state, or the page's "City, ST" label).
     const tourCount = ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range)).length : 0;
-    if (venueCount + seriesCount + tourCount + dailyCount === 0) {
+    const totalMatches = venueCount + seriesCount + tourCount + dailyCount;
+    if (totalMatches === 0) {
       setLastNoResultKind(intent.tournament ? 'tournament' : 'cash');
       const place = splitPlaceLabel(locationLabel);
       recordSearchGap({
@@ -1210,6 +1255,21 @@ export default function GlobalSearchOverlay({
         city: intent.stateCode && intent.stateCode !== place.state ? (saved?.location?.city || '') : (saved?.location?.city || place.city),
         state: intent.stateCode || saved?.location?.state || place.state,
       });
+    }
+
+    // Fire anonymized search analytics telemetry (server scrubs any PII)
+    if (rawQuery && typeof fetch === 'function') {
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_type: totalMatches === 0 ? 'zero_results' : 'search_executed',
+          surface: 'global_search',
+          query_bucket: rawQuery.slice(0, 64),
+          state_code: intent.stateCode || null,
+          result_count: totalMatches,
+        }),
+      }).catch(() => {});
     }
 
     // Save to recents
@@ -1448,10 +1508,10 @@ export default function GlobalSearchOverlay({
                     {[
                       'PLO Cash Games',
                       'Tournaments Under $150',
-                      'GTD $10K+',
+                      'Daily Tournaments Today',
                       'Las Vegas',
-                      'Texas Card Clubs',
-                      'Open 24 Hours',
+                      'Texas Poker Rooms',
+                      'Florida Poker Rooms',
                     ].map((chip) => (
                       <button
                         key={chip}

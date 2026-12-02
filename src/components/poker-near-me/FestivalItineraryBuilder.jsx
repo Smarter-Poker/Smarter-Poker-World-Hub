@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildItineraryIcs,
   detectItineraryConflicts,
@@ -18,6 +18,7 @@ export default function FestivalItineraryBuilder({
   events = [],
   selectedIds = [],
   currency = null,
+  surface = 'series_detail',
   onClear,
 }) {
   const selectedEvents = useMemo(() => {
@@ -44,21 +45,47 @@ export default function FestivalItineraryBuilder({
   );
 
   const [shareCopied, setShareCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
 
   const handleCopyCrewShareLink = () => {
-    if (!selectedEvents.length || typeof window === 'undefined' || !navigator.clipboard) return;
+    if (!selectedEvents.length || typeof window === 'undefined') return;
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('itinerary', selectedIds.map(String).slice(0, 40).join(','));
-      navigator.clipboard.writeText(url.toString()).then(() => {
+      const shareText = url.toString();
+      const onCopied = () => {
         setShareCopied(true);
         fetch('/api/poker/search-telemetry', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ event_type: 'itinerary_shared', surface: 'series_detail', result_count: selectedEvents.length }),
+          body: JSON.stringify({ event_type: 'itinerary_shared', surface, result_count: selectedEvents.length }),
         }).catch(() => {});
-        setTimeout(() => setShareCopied(false), 2500);
-      }).catch(() => {});
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setShareCopied(false), 2500);
+      };
+      const fallbackCopy = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = shareText;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) onCopied();
+        } catch { /* non-fatal */ }
+      };
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(shareText).then(onCopied).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
     } catch { /* non-fatal */ }
   };
 

@@ -75,7 +75,11 @@ class PnmLiveCanaryTests(unittest.TestCase):
                 if "/api/poker/series" in url:
                     return 200, {}, {"data": [{"series_name": f"Series {i}"} for i in range(80)]}
                 if "/api/poker/live-tables" in url:
-                    return 200, {}, {"venues": [{"slug": f"v-{i}"} for i in range(100)]}
+                    if "game=PLO" in url:
+                        return 200, {}, {"venues": [{"venue_id": i + 1, "games": [{"game": "1/2 PLO", "canonical": {"family": "PLO"}}]} for i in range(5)]}
+                    return 200, {}, {"venues": [{"venue_id": i + 1, "slug": f"v-{i}"} for i in range(100)]}
+                if "/api/poker/scraper-health" in url:
+                    return 200, {}, {"status": "healthy", "checked_at": "2026-12-02T00:00:00Z", "scrapers": {"pokeratlas": {"status": "healthy", "minutes_ago": 5}}}
                 return 404, {}, {}
             return _fetch
 

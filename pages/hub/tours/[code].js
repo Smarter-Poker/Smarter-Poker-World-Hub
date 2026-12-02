@@ -588,10 +588,18 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   useEffect(() => {
     if (typeof window === 'undefined' || !code) return;
     try {
+      const urlItinerary = new URLSearchParams(window.location.search).get('itinerary');
+      if (urlItinerary) {
+        const parsed = urlItinerary.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40);
+        if (parsed.length > 0) {
+          setTourItineraryIds(parsed);
+          return;
+        }
+      }
       const saved = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:tour:${code}`) || '[]');
       if (Array.isArray(saved)) setTourItineraryIds(saved.map(String));
     } catch { /* ignore */ }
-  }, [code]);
+  }, [code, router.asPath]);
   function toggleTourPlanEvent(evtId) {
     const key = String(evtId);
     setTourItineraryIds((prev) => {
@@ -609,6 +617,11 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     try {
       if (typeof window !== 'undefined' && code) {
         window.localStorage.removeItem(`sp_pnm_itinerary_v1:tour:${code}`);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('itinerary')) {
+          url.searchParams.delete('itinerary');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
       }
     } catch { /* ignore */ }
   }
@@ -948,15 +961,18 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       </div>
                     )}
 
-                    {filtered.length > 0 && (
-                      <>
+                    {srcEvents.length > 0 && (
                       <FestivalItineraryBuilder
                         title={tour?.tour_name || code || 'Poker Tour'}
-                        events={filtered}
+                        events={srcEvents}
                         selectedIds={tourItineraryIds}
-                        currency={inferCurrencyForEvent(tour || filtered[0] || {})}
+                        currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
+                        surface="tour_detail"
                         onClear={clearTourPlan}
                       />
+                    )}
+                    {filtered.length > 0 && (
+                      <>
                       <div className="sp-event-table-wrap">
                         {/* Column Headers */}
                         <div className="sp-event-header-row">
