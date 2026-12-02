@@ -16,9 +16,13 @@ import { requireAdminSecret } from '../../../src/lib/trivia/adminAuth';
 import {
     ACTIVE_TRIVIA_CRONS,
     TRIVIA_PUSH_EVENTS,
+    buildCategoryBurnRateForecast,
     buildPostNightlyScorecard,
     detectEmpiricalOutliers,
+    detectStaleAndDuplicateQuestions,
     evaluateCronWatchdog,
+    evaluateNightlyPreflight,
+    summarizeFairPlayQueue,
     summarizePushOutboxHealth,
 } from '../../../src/lib/trivia/opsWatchdogModel.mjs';
 
@@ -96,6 +100,10 @@ export default async function handler(req, res) {
             answerStatsRes,
             scheduleRes,
             poolHealthRes,
+            ledgerHealthRes,
+            integrityQueueRes,
+            calibrationRes,
+            mutableQuestionsRes,
         ] = await Promise.all([
             // in-list: bounded 4 active Trivia cron names
             supabase
@@ -125,6 +133,16 @@ export default async function handler(req, res) {
                 .limit(400),
             supabase.rpc('trivia_tournament_schedule_v1', { p_user_id: null, p_days: 7 }),
             supabase.rpc('trivia_question_health_v1', { p_record: false }),
+            supabase.rpc('trivia_ledger_health_v1'),
+            supabase.rpc('trivia_integrity_review_queue_v1', { p_limit: 25 }),
+            supabase.rpc('trivia_question_calibration_report_v1', { p_min_shown: 15, p_limit: 50 }),
+            supabase
+                .from('trivia_questions')
+                .select('id, category, question, created_at')
+                .in('category', ['poker_history', 'player_profiles', 'tournament_facts'])
+                .gte('quality_score', 6)
+                .order('created_at', { ascending: true })
+                .limit(250),
         ]);
 
         const answerRows = Array.isArray(answerStatsRes?.data) ? answerStatsRes.data : [];
@@ -147,14 +165,31 @@ export default async function handler(req, res) {
         const pushOutbox = summarizePushOutboxHealth(outboxRes?.data || [], dispatchRunsRes?.data || [], nowMs);
         const empiricalOutliers = detectEmpiricalOutliers(answerRows, questionLookup, { minAnswers, limit: 25 });
         const nightlyScorecard = buildPostNightlyScorecard(scheduleRes?.data || null, poolHealthRes?.data || null);
+        const preflight = evaluateNightlyPreflight({
+            scorecard: nightlyScorecard,
+            ledgerHealthData: ledgerHealthRes?.data || null,
+            pushOutbox,
+        });
+        const burnRateForecast = buildCategoryBurnRateForecast(
+            calibrationRes?.data?.category_depth || [],
+        );
+        const fairPlayQueue = summarizeFairPlayQueue(integrityQueueRes?.data || null);
+        const freshnessAudit = detectStaleAndDuplicateQuestions(
+            mutableQuestionsRes?.data || [],
+            nowMs,
+        );
 
         return res.status(200).json({
             success: true,
             generatedAt: new Date(nowMs).toISOString(),
+            preflight,
             crons,
             pushOutbox,
             empiricalOutliers,
             nightlyScorecard,
+            burnRateForecast,
+            fairPlayQueue,
+            freshnessAudit,
         });
     } catch (error) {
         try { reportApiError(error, req); } catch (_reportErr) { /* best effort */ }

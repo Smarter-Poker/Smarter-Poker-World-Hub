@@ -7,6 +7,7 @@ const TRIVIA_SMOKE_ROUTES = [
   '/hub/trivia/study',
   '/hub/trivia/stats',
   '/hub/trivia/quiz/icm-bubble-basics',
+  '/hub/trivia/quiz/pot-odds-and-equity',
 ];
 
 const VIEWPORTS = [

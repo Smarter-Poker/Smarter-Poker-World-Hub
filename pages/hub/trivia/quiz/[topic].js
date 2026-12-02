@@ -67,12 +67,15 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
     );
     const allAnswered = answeredCount === topic.questions.length;
 
+    const ogImageUrl = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+QUIZ&title=${encodeURIComponent(topic.title)}&subtitle=${encodeURIComponent('Free 5-Question Interactive Preview')}`;
+
     return (
         <>
             <SEOHead
                 title={topic.title}
                 description={topic.description}
                 canonical={`/hub/trivia/quiz/${topic.slug}`}
+                ogImage={ogImageUrl}
                 jsonLd={quizJsonLd}
             />
             <UniversalHeader pageDepth={2} />
