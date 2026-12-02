@@ -6,7 +6,7 @@
 import { parseStopDates } from '../../utils/tourGeoUtils.js';
 import { freeBuyIcsEvents, retiredFreerollIcsEvents, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
 
-function cleanIcsText(str) {
+export function cleanIcsText(str) {
   if (!str) return '';
   return String(str)
     .replace(/\\/g, '\\\\')

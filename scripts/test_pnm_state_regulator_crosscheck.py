@@ -101,6 +101,31 @@ class StateRegulatorCrossCheckTests(unittest.TestCase):
         self.assertEqual(result["operating_matches"], 1)
         self.assertEqual(result["flagged_non_operating"], [])
 
+    def test_multistate_adapter_registry_and_csv_table_parsers(self):
+        defaults = reg.select_adapters()
+        self.assertEqual({a["regulator"] for a in defaults}, {"CA_CGCC", "CA_OAG"})
+        fl_adapters = reg.select_adapters(states=["FL"])
+        self.assertEqual([a["regulator"] for a in fl_adapters], ["FL_DBPR"])
+        self.assertGreaterEqual(len(reg.REGULATOR_ADAPTERS), 12)
+
+        html_sample = """
+        <table>
+          <tr><th>Facility</th><th>City</th><th>Status</th></tr>
+          <tr><td>bestbet Jacksonville</td><td>Jacksonville</td><td>Active</td></tr>
+          <tr><td>Closed Kennel Club</td><td>Tampa</td><td>License Surrendered</td></tr>
+        </table>
+        """
+        parsed = reg.parse_generic_regulator_table_html(html_sample, state="FL", regulator="FL_DBPR", name_col=0, status_col=2)
+        self.assertEqual(len(parsed), 2)
+        self.assertTrue(parsed[0]["operating"])
+        self.assertFalse(parsed[1]["operating"])
+
+        csv_sample = "Facility,License #,Status\nBellagio,NV-001,Active\nTropicana,NV-002,Closed\n"
+        csv_rows = reg.parse_csv_regulator_roster(csv_sample, state="NV", regulator="NV_NGCB")
+        self.assertEqual(len(csv_rows), 2)
+        self.assertTrue(csv_rows[0]["operating"])
+        self.assertFalse(csv_rows[1]["operating"])
+
 
 if __name__ == "__main__":
     unittest.main()

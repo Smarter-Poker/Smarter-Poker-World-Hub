@@ -734,6 +734,22 @@ export default function BankrollManagerPage() {
         // the sheet shut. Leave the address, or the footer's Log button points
         // at the URL already showing and does nothing the second time.
         if (!opened) clearActionView('log-session');
+        else {
+          const qVenueName = Array.isArray(router.query.venue_name) ? router.query.venue_name[0] : router.query.venue_name;
+          const qBuyin = Array.isArray(router.query.buyin) ? router.query.buyin[0] : router.query.buyin;
+          const qCategory = Array.isArray(router.query.category) ? router.query.category[0] : router.query.category;
+          const qDesc = Array.isArray(router.query.description) ? router.query.description[0] : router.query.description;
+          if (qVenueName || qBuyin || qDesc) {
+            const parsedBuyin = qBuyin != null && Number.isFinite(Number(qBuyin)) && Number(qBuyin) > 0 ? Number(qBuyin) : null;
+            setDefaultReceiptData({
+              vendor: qVenueName ? String(qVenueName).trim().slice(0, 120) : '',
+              amount: parsedBuyin,
+              description: qDesc ? String(qDesc).trim().slice(0, 160) : '',
+            });
+            if (qCategory === 'tournament') setDefaultReceiptCategory('tournament');
+            else if (qCategory === 'cash') setDefaultReceiptCategory('cash_game');
+          }
+        }
       });
       return;
     }
