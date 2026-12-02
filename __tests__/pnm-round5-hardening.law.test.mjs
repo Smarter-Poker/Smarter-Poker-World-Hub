@@ -166,7 +166,7 @@ test('Round 5 UI surfaces, embed widget, compare page, and PWA catalog caching a
   assert.match(searchOverlay, /parseSmartDiscoveryQuery/);
 
   const embedPage = read('pages/embed/poker-venue/[slug].js');
-  assert.match(embedPage, /frame-ancestors \*/);
+  assert.doesNotMatch(embedPage, /frame-ancestors \*/);
   assert.match(embedPage, /Powered By Smarter\.Poker/);
 
   const comparePage = read('pages/hub/poker-near-me/compare.js');
@@ -175,4 +175,6 @@ test('Round 5 UI surfaces, embed widget, compare page, and PWA catalog caching a
 
   const nextCfg = read('next.config.js');
   assert.match(nextCfg, /pnm-offline-catalog/);
+  assert.match(nextCfg, /source:\s*'\/embed\/:path\*'/);
+  assert.match(nextCfg, /frame-ancestors 'self' https: http:/);
 });

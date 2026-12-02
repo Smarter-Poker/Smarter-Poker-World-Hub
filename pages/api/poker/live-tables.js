@@ -185,11 +185,31 @@ export default async function handler(req, res) {
     const bboxParam = safeParam(req.query.bbox);
     const compactParam = safeParam(req.query.compact);
     const parsedState = stateParam ? resolveStateAbbrev(stateParam) : null;
-    const parsedBbox = parseBoundingBox(bboxParam);
-    const compactMode = compactParam === '1' || compactParam === 'true';
-    const parsedLimit = limitParam !== undefined && limitParam !== ''
-      ? Math.max(1, Math.min(500, parseInt(limitParam, 10) || 0))
+    if (stateParam !== undefined && String(stateParam).trim() !== '' && !parsedState) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(400).json({ error: 'Invalid state parameter' });
+    }
+    const parsedBbox = bboxParam !== undefined && String(bboxParam).trim() !== ''
+      ? parseBoundingBox(String(bboxParam).trim())
       : null;
+    if (bboxParam !== undefined && String(bboxParam).trim() !== '' && !parsedBbox) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(400).json({ error: 'Invalid bbox parameter (expected west,south,east,north)' });
+    }
+    if (venueIdParam !== undefined && String(venueIdParam).trim() !== '' && !/^\d+$/.test(String(venueIdParam).trim())) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(400).json({ error: 'Invalid venue_id parameter (must be numeric)' });
+    }
+    let parsedLimit = null;
+    if (limitParam !== undefined && String(limitParam).trim() !== '') {
+      const rawLim = String(limitParam).trim();
+      if (!/^\d+$/.test(rawLim) || parseInt(rawLim, 10) < 1) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(400).json({ error: 'Invalid limit parameter (must be positive integer)' });
+      }
+      parsedLimit = Math.min(500, parseInt(rawLim, 10));
+    }
+    const compactMode = compactParam === '1' || compactParam === 'true';
     const targetVenueMeta = venueIdParam && /^\d+$/.test(String(venueIdParam).trim())
       ? VENUE_META_BY_ID.get(String(venueIdParam).trim()) || null
       : null;
@@ -766,7 +786,23 @@ export default async function handler(req, res) {
       outputVenues = outputVenues
         .map((v) => {
           const matchedGames = (v.games || []).filter((g) => matchesCanonicalGameFilter(g.canonical || g.game || '', { family: wantGame }));
-          return matchedGames.length > 0 ? { ...v, games: matchedGames } : null;
+          if (matchedGames.length === 0) return null;
+          const observedTables = matchedGames.reduce((sum, g) => sum + (!g.is_simulated && g.live_count_known && Number(g.tables_running) > 0 ? Number(g.tables_running) : 0), 0);
+          const simulatedTables = matchedGames.reduce((sum, g) => sum + (g.is_simulated && g.live_count_known && Number(g.tables_running) > 0 ? Number(g.tables_running) : 0), 0);
+          const anyKnown = matchedGames.some((g) => g.live_count_known);
+          const scopedMode = observedTables > 0
+            ? (simulatedTables > 0 ? 'mixed' : 'live')
+            : (simulatedTables > 0 ? 'estimated' : (anyKnown ? v.data_mode : 'catalog'));
+          return {
+            ...v,
+            games: matchedGames,
+            tables_running_observed: observedTables,
+            tables_running_simulated: simulatedTables,
+            tables_running_total: anyKnown ? (observedTables + simulatedTables) : null,
+            live_count_known: anyKnown,
+            is_simulated: anyKnown && observedTables === 0 && simulatedTables > 0,
+            data_mode: scopedMode,
+          };
         })
         .filter(Boolean);
     }
@@ -777,7 +813,10 @@ export default async function handler(req, res) {
     if (compactMode) {
       outputVenues = outputVenues.map((v) => {
         const gamesList = Array.isArray(v.games) ? v.games : [];
-        const totalWaiting = gamesList.reduce((acc, g) => acc + (Number(g.players_waiting) || 0), 0);
+        const knownLive = Boolean(v.live_count_known);
+        const totalWaiting = knownLive
+          ? gamesList.reduce((acc, g) => acc + (Number(g.players_waiting) || 0), 0)
+          : null;
         return {
           venue_id: v.venue_id ?? null,
           venue_slug: v.venue_slug || null,
@@ -787,7 +826,9 @@ export default async function handler(req, res) {
           city: v.city || null,
           latitude: v.latitude ?? null,
           longitude: v.longitude ?? null,
-          tables_running_total: v.tables_running_total ?? 0,
+          live_count_known: knownLive,
+          is_simulated: Boolean(v.is_simulated),
+          tables_running_total: knownLive ? (v.tables_running_total ?? 0) : null,
           players_waiting_total: totalWaiting,
           games_count: gamesList.length,
           top_games: gamesList.slice(0, 4).map((g) => (g.canonical?.canonicalLabel || g.game)),

@@ -2737,8 +2737,8 @@ export default function PokerNearMeLobby() {
                   </button>
                 ))}
               </div>
-              {/* Travel Mode & Saved Home Market Bar */}
-              {(activePod === 'nearme' || activePod === 'search' || activePod === 'livegames' || activePod === 'daily') && (
+              {/* Travel Mode & Saved Home Market Bar (location-aware discovery pods only) */}
+              {(activePod === 'nearme' || activePod === 'search' || activePod === 'livegames') && (
                 <HomeMarketBar
                   currentLocation={userLocation}
                   currentCity={locationCity}
@@ -2746,12 +2746,27 @@ export default function PokerNearMeLobby() {
                   onSelectMarket={(preset) => {
                     if (!preset || !Number.isFinite(Number(preset.lat)) || !Number.isFinite(Number(preset.lng))) return;
                     const loc = { lat: Number(preset.lat), lng: Number(preset.lng) };
+                    const rad = preset.radius || 50;
+                    setPodSearchVenues(null);
                     setUserLocation(loc);
                     setGpsActive(true);
                     setSortBy('distance');
-                    if (preset.city) setLocationCity(preset.city);
-                    if (preset.state) setLocationState(preset.state);
-                    const rad = preset.radius || 50;
+                    setLocationCity(preset.city || '');
+                    setLocationState(preset.state || '');
+                    setFilters((prev) => ({
+                      ...prev,
+                      svState: 'all',
+                      nmState: 'all',
+                      svSearched: true,
+                      nmSearched: true,
+                      nmRadius: String(rad),
+                    }));
+                    persistSharedGpsLocation(loc);
+                    try {
+                      if (preset.city) localStorage.setItem('pnm_last_city', preset.city);
+                      if (preset.state) localStorage.setItem('pnm_last_state', preset.state);
+                    } catch { /* non-fatal */ }
+                    showLocationSuccessToast({ city: preset.city || preset.label || '', state: preset.state || '' });
                     const hubUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${rad}`;
                     cachedFetch(hubUrl).then(data => applyWideVenueFetch(hubUrl, data))
                       .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));

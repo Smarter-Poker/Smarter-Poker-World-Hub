@@ -60,7 +60,8 @@ export function parseSmartDiscoveryQuery(rawQuery) {
   }
 
   let minGuaranteed = null;
-  const gtdMatch = lower.match(/\b\$?(\d+(?:\.\d+)?)\s*(k|m)?\s*\+?\s*(?:gtd|guaranteed)\b/i);
+  const gtdMatch = lower.match(/\b\$?(\d+(?:\.\d+)?)\s*(k|m)?\s*\+?\s*(?:gtd|guaranteed)\b/i)
+    || lower.match(/\b(?:gtd|guaranteed)\s*\$?(\d+(?:\.\d+)?)\s*(k|m)?\+?\b/i);
   if (gtdMatch) {
     const mult = gtdMatch[2]?.toLowerCase() === 'm' ? 1_000_000 : gtdMatch[2]?.toLowerCase() === 'k' ? 1_000 : 1;
     minGuaranteed = Math.round(parseFloat(gtdMatch[1]) * mult);

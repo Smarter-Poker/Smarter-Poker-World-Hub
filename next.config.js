@@ -1421,6 +1421,21 @@ const nextConfig = {
           },
         ],
       },
+      // Embeddable Poker Near Me venue widgets (/embed/poker-venue/[slug]) allow
+      // cross-origin iframe framing while retaining hardened CSP directives.
+      {
+        source: '/embed/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: enforcedCsp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:"),
+          },
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: `${csp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:")}; ${reportingDirectives}`,
+          },
+        ],
+      },
     ];
   },
 
