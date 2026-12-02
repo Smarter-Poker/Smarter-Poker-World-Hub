@@ -64,6 +64,14 @@ function PvpEloHeaderBadge({ rating, loading, realtimeActive = false, realtimeCo
                 <span className={`trivia-pvp-elo-badge tc-ink--${tierInk}`}>{rating.tier}</span>
                 {' '}
                 <strong className="trivia-pvp-elo-banner__score">{formatExactElo(rating.elo)} Elo</strong>
+                {Number.isInteger(rating.rank) && rating.rank > 0 ? (
+                    <>
+                        {' '}
+                        <span className="trivia-pvp-elo-banner__detail" data-elo-rank={rating.rank}>
+                            Rank #{formatExactCount(rating.rank)}
+                        </span>
+                    </>
+                ) : null}
                 {' '}
                 <span className="trivia-pvp-elo-banner__detail">Peak {formatExactElo(rating.peakElo)}</span>
                 {' '}

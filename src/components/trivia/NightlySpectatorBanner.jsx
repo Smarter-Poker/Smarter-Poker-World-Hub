@@ -247,17 +247,25 @@ export default function NightlySpectatorBanner({
 
     const stageLabel = tournament.state === 'settled'
         ? 'Championship Settled'
-        : totalRounds > 0 && currentRound >= finalRound
-            ? 'Championship Final Live'
-            : totalRounds > 1 && currentRound === semiRound
-                ? 'Semifinals Live'
-                : `Round ${currentRound} Live`;
+        : tournament.state === 'held'
+            ? 'Field Locked - Starting Soon'
+            : tournament.state === 'settling'
+                ? 'Finalizing Results'
+                : totalRounds > 0 && currentRound >= finalRound
+                    ? 'Championship Final Live'
+                    : totalRounds > 1 && currentRound === semiRound
+                        ? 'Semifinals Live'
+                        : `Round ${currentRound} Live`;
 
     const reasonText = tournament.state === 'settled'
         ? 'Tonight Is Settled. Review The Championship Final Matchup And Official Winner Below.'
-        : myRun?.entrant?.status === 'eliminated'
-            ? 'Your Run Has Finished. Watch The Remaining Contenders Battle Through Semifinals And Finals.'
-            : 'Registration Has Locked For Tonight. Follow The Live Semifinals And Championship Bracket In Real Time.';
+        : tournament.state === 'held'
+            ? 'Registration Is Locked And Pairings Are Finalizing. Round 1 Opens Shortly.'
+            : tournament.state === 'settling'
+                ? 'All Rounds Are Complete. Official Standings And Diamond Payouts Are Being Finalized.'
+                : myRun?.entrant?.status === 'eliminated'
+                    ? 'Your Run Has Finished. Watch The Remaining Contenders Battle Through Semifinals And Finals.'
+                    : 'Registration Has Locked For Tonight. Follow The Live Semifinals And Championship Bracket In Real Time.';
 
     const roundsMeta = Array.isArray(summary?.rounds) ? summary.rounds : [];
     const deadlineByRound = new Map();

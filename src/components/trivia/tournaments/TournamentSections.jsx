@@ -138,6 +138,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
     const closesIn = secondsUntil(tournament.registrationClosesAt, nowMs);
     const transition = Array.isArray(format.transitionSeconds) ? format.transitionSeconds.filter(Number.isFinite) : [];
     const rulesState = tournamentViewState({ tournament, nowMs });
+    const showReminders = !['settled', 'cancelled'].includes(tournament.state);
     return (
         <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
             <h2 id="tt-ledger-title" className="tc-label">Event Ledger</h2>
@@ -166,7 +167,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
             <p className="tt-warmup">
                 <a className="tc-word" href="/hub/trivia/daily" data-testid="nightly-warmup-daily">Warm Up With The Daily</a>
             </p>
-            {(onReminder || reminderSlot) ? (
+            {showReminders && (onReminder || reminderSlot) ? (
                 <div className="tt-actions">
                     {reminderSlot}
                     {onReminder ? <TriviaGlassAction label="Add Calendar Reminder" onClick={onReminder} /> : null}
@@ -330,7 +331,7 @@ export function TournamentBracketViewport({ bracket, summary, myRun, loading, er
                     <ol className="tt-bracket-list">
                         {items.map(matchup => (
                             <li key={matchup.matchupId} className="tt-matchup" data-current-path={pathIds.has(matchup.matchupId) ? 'true' : 'false'}>
-                                <span className="tt-matchup__slot">Match {exactDiamonds(matchup.slot)}</span>
+                                <span className="tt-matchup__slot">Match {exactDiamonds(Number.isFinite(Number(matchup.slot)) ? Number(matchup.slot) + 1 : 1)}</span>
                                 <Seat seat={matchup.seats?.[0]} winnerEntrantId={matchup.winnerEntrantId} />
                                 <span className="tt-matchup__versus">{matchup.isBye ? 'Bye' : 'Vs'}</span>
                                 <Seat seat={matchup.seats?.[1]} winnerEntrantId={matchup.winnerEntrantId} />
@@ -396,7 +397,14 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
             {summary?.result?.champion ? <p className="tt-champion tc-ink--blue">Champion: {participantLabel(summary.result.champion)}</p> : null}
             {loading ? <TournamentStateBanner title="Loading Results" tone="muted" /> : null}
             {error ? <TournamentStateBanner title="Results Unavailable" message={error} tone="red" role="alert" action={{ label: 'Retry Results', onClick: onRetry }} /> : null}
-            {!loading && !error && (results?.items || []).length === 0 ? <TournamentStateBanner title="Results Not Final" message="Official Standings Post From The Settlement Engine." tone="muted" /> : null}
+            {!loading && !error && (results?.items || []).length === 0 ? (
+                <TournamentStateBanner
+                    title="Results Not Final"
+                    message="Official Standings Post From The Settlement Engine."
+                    tone="muted"
+                    action={onRetry ? { label: 'Refresh Results', onClick: onRetry } : undefined}
+                />
+            ) : null}
             {!loading && !error && (results?.items || []).length > 0 ? (
                 <ol className="tt-results-list" start={offset + 1}>
                     {results.items.map(item => <li key={`${item.rank}-${item.displayName}`}><strong>#{exactDiamonds(item.rank)}</strong><span className={item.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}>{participantLabel(item)}</span><span>{exactDiamonds(item.score)} Correct</span><span className="tc-ink--green">{exactDiamonds(item.payout)} Diamonds</span></li>)}
@@ -407,10 +415,13 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
     );
 }
 
-export function TournamentReceipt({ receipt, loading, error, signedIn, onSignIn, onRetry }) {
+export function TournamentReceipt({ receipt, loading, error, signedIn, onSignIn, onRetry, onReturnCurrent = null }) {
     return (
         <section className="tt-receipt tt-section" aria-labelledby="tt-receipt-title">
-            <h2 id="tt-receipt-title" className="tc-label">Transaction Receipt</h2>
+            <div className="tt-section-head">
+                <h2 id="tt-receipt-title" className="tc-label">Transaction Receipt</h2>
+                {onReturnCurrent ? <TriviaGlassAction label="Return To Current Nightly" ink="blue" onClick={onReturnCurrent} /> : null}
+            </div>
             {!signedIn ? <TournamentStateBanner title="Sign In For Your Receipt" action={{ label: 'Sign In', onClick: onSignIn }} /> : null}
             {signedIn && loading ? <TournamentStateBanner title="Loading Receipt" tone="muted" /> : null}
             {signedIn && error ? <TournamentStateBanner title="Receipt Unavailable" message={error} tone="red" role="alert" action={{ label: 'Retry Receipt', onClick: onRetry }} /> : null}

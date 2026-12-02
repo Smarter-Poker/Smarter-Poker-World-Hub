@@ -274,16 +274,24 @@ async function handler(req, res) {
                   `for a ${daily.questionCount}-question roster.`);
         }
 
-        const healthy = below.length === 0 && survivalReport.meetsGuarantee && daily.servable;
+        const phase3 = await runPhase3Health(supabase);
+        const phase3Healthy = !phase3?.error && phase3?.healthy !== false;
+        if (!phase3Healthy) {
+            actions.push(phase3?.error
+                ? `Phase 3 engine health check failed: ${phase3.error}`
+                : 'Phase 3 engine health check reported unhealthy status.');
+        }
+
+        const poolHealthy = below.length === 0 && survivalReport.meetsGuarantee && daily.servable;
+        const healthy = poolHealthy && phase3Healthy;
 
         if (!healthy) {
             console.warn(
                 `[TriviaPoolGuard] UNHEALTHY - ${below.length} categories below the ` +
-                `${NO_REPEAT_WINDOW_DAYS}-day floor, total shortfall ${totalShortfall} usable questions.`
+                `${NO_REPEAT_WINDOW_DAYS}-day floor, total shortfall ${totalShortfall} usable questions` +
+                `${phase3Healthy ? '' : ', phase3 unhealthy'}.`
             );
         }
-
-        const phase3 = await runPhase3Health(supabase);
 
         return res.status(200).json({
             phase3,

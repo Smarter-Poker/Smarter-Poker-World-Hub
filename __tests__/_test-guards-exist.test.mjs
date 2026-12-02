@@ -1178,6 +1178,9 @@ import './trivia-nightly-acquisition.test.mjs';
 // Nightly free, Web Push TTLs for reminder/round-live/invites, entered-player
 // device-push CTA, and v3-aware daily cron health.
 import './trivia-nightly-hardening-20261201.test.mjs';
+// 2026-12-01: Wave 1 forensic sweep - Nightly broadcast/results/timeout/slot/ITM/reminder/spectator,
+// 1v1 PvP decision/rematch/challenge/release-gate/rank/timestamps, serverless seen-history, cron health.
+import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';

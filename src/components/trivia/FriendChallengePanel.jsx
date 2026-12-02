@@ -3,7 +3,14 @@ import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
 import { VALID_CHALLENGE_STAKES } from '../../lib/trivia/socialGrowthHelpers.mjs';
-import { DIAMOND_STORE_ROUTE, friendChallengeAcceptError } from './friendChallengeCopy.mjs';
+import {
+    DIAMOND_STORE_ROUTE,
+    friendChallengeAcceptError,
+    friendChallengeCreateError,
+} from './friendChallengeCopy.mjs';
+
+const CHALLENGE_CODE_RE = /^[A-Z0-9]{6,16}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function FriendChallengePanel({
     signedIn = false,
@@ -27,12 +34,16 @@ export default function FriendChallengePanel({
     // current error, so any later message drops the link on its own.
     const [storeLinkError, setStoreLinkError] = useState('');
 
-    const codeFromQuery = typeof router.query?.challenge === 'string'
+    const rawCodeFromQuery = typeof router.query?.challenge === 'string'
         ? router.query.challenge.trim().toUpperCase()
         : String(initialCode || '').trim().toUpperCase();
+    const codeFromQuery = CHALLENGE_CODE_RE.test(rawCodeFromQuery) ? rawCodeFromQuery : '';
 
     const loadIncoming = useCallback(async (code) => {
-        if (!code) return;
+        if (!code || !CHALLENGE_CODE_RE.test(code)) {
+            setIncoming(null);
+            return;
+        }
         try {
             const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET' });
             const payload = await response.json().catch(() => ({}));
@@ -71,8 +82,12 @@ export default function FriendChallengePanel({
     }, [signedIn]);
 
     useEffect(() => {
-        if (codeFromQuery) void loadIncoming(codeFromQuery);
-    }, [codeFromQuery, loadIncoming]);
+        if (!codeFromQuery) {
+            setIncoming(null);
+            return;
+        }
+        void loadIncoming(codeFromQuery);
+    }, [codeFromQuery, loadIncoming, signedIn]);
 
     useEffect(() => {
         void loadMyChallenges();
@@ -138,23 +153,34 @@ export default function FriendChallengePanel({
         }
         setBusy('create');
         setError('');
+        setStoreLinkError('');
         setNotice('');
         try {
+            const rawOpponentId = typeof rematchDraft?.opponentId === 'string' ? rematchDraft.opponentId.trim() : '';
+            const challengedUserId = UUID_RE.test(rawOpponentId) ? rawOpponentId : undefined;
             const response = await authedFetch('/api/trivia/challenges', {
                 method: 'POST',
-                body: JSON.stringify({ action: 'create', stakeAmount: stake, expiresMinutes: 30 }),
+                body: JSON.stringify({
+                    action: 'create',
+                    stakeAmount: stake,
+                    expiresMinutes: 30,
+                    ...(challengedUserId ? { challengedUserId } : {}),
+                }),
             });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload?.success !== true) {
-                throw new Error(payload?.error || 'Could Not Create Challenge.');
+                throw new Error(payload?.error || 'challenge_create_failed');
             }
             setCreated(payload.challenge);
+            if (typeof onClearRematchDraft === 'function' && rematchDraft) {
+                onClearRematchDraft();
+            }
             setNotice(`Duel Invite ${payload.challenge.challengeCode} Created For ${payload.challenge.stakeAmount} Diamonds.`);
             void loadMyChallenges();
         } catch (err) {
-            setError(err?.message === 'too_many_open_challenges'
-                ? 'You Already Have 5 Open Challenges. Cancel One Before Creating Another.'
-                : 'Could Not Create Friend Challenge Right Now.');
+            const refusal = friendChallengeCreateError(err?.message || '');
+            setError(refusal.message);
+            setStoreLinkError(refusal.offerDiamondStore ? refusal.message : '');
         } finally {
             setBusy('');
         }
