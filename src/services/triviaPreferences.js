@@ -9,6 +9,7 @@ const CAS_VERSION = 1;
 
 export const DEFAULT_TRIVIA_PREFERENCES = Object.freeze({
     soundEffects: true,
+    shotClockTicks: true,
     timerEnabled: true,
     hintsEnabled: false,
     autoAdvanceOnCorrect: false,
@@ -22,7 +23,7 @@ export const DEFAULT_TRIVIA_PREFERENCES = Object.freeze({
 });
 
 const BOOLEAN_KEYS = Object.freeze([
-    'soundEffects', 'timerEnabled', 'hintsEnabled', 'autoAdvanceOnCorrect', 'haptics', 'screenShake',
+    'soundEffects', 'shotClockTicks', 'timerEnabled', 'hintsEnabled', 'autoAdvanceOnCorrect', 'haptics', 'screenShake',
     'reducedMotion', 'highContrast', 'largerText',
 ]);
 const DIFFICULTIES = new Set(['easy', 'medium', 'hard']);

@@ -534,9 +534,12 @@ jobs:
       # failures cannot skip or delay the scoped Phase 11 certification.
       - name: Trivia Phase 11 mobile p75 performance budgets
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
+        run: |
+          npx playwright test e2e/trivia-wave-b-smoke.spec.ts --project=trivia-wave-b-smoke --workers=2
+          npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
         env:
           CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       # Later Playwright invocations clear these shared output directories.

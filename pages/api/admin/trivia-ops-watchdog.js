@@ -23,6 +23,7 @@ import {
     evaluateCronWatchdog,
     evaluateNightlyPreflight,
     summarizeFairPlayQueue,
+    summarizeHorseRealismAndFunnel,
     summarizePushOutboxHealth,
 } from '../../../src/lib/trivia/opsWatchdogModel.mjs';
 
@@ -86,6 +87,8 @@ export default async function handler(req, res) {
 
         const nowMs = Date.now();
         const dayAgoIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+        const sevenDaysAgoIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const sevenDaysAgoDate = sevenDaysAgoIso.slice(0, 10);
         const minAnswersRaw = Number.parseInt(String(req.query?.minAnswers ?? '30'), 10);
         const minAnswers = Number.isFinite(minAnswersRaw) && minAnswersRaw >= 5
             ? Math.min(500, minAnswersRaw)
@@ -104,6 +107,10 @@ export default async function handler(req, res) {
             integrityQueueRes,
             calibrationRes,
             mutableQuestionsRes,
+            pvpRatingsRes,
+            pvpMatches7dRes,
+            dailyScores7dRes,
+            nightlyEntrants7dRes,
         ] = await Promise.all([
             // in-list: bounded 4 active Trivia cron names
             supabase
@@ -143,6 +150,29 @@ export default async function handler(req, res) {
                 .gte('quality_score', 6)
                 .order('created_at', { ascending: true })
                 .limit(250),
+            supabase
+                .from('trivia_pvp_ratings')
+                .select('user_id, elo, games_played, wins, losses, ties')
+                .order('elo', { ascending: false })
+                .limit(50),
+            supabase
+                .from('trivia_pvp_matches')
+                .select('id, player1_id, player2_id, winner_id, status, created_at')
+                .gte('created_at', sevenDaysAgoIso)
+                .order('created_at', { ascending: false })
+                .limit(400),
+            supabase
+                .from('trivia_scores')
+                .select('user_id, play_date')
+                .eq('mode', 'daily')
+                .eq('server_verified', true)
+                .gte('play_date', sevenDaysAgoDate)
+                .limit(1000),
+            supabase
+                .from('trivia_tournament_entrants')
+                .select('participant_id, participant_kind, entry_state, entered_at')
+                .gte('entered_at', sevenDaysAgoIso)
+                .limit(1000),
         ]);
 
         const answerRows = Array.isArray(answerStatsRes?.data) ? answerStatsRes.data : [];
@@ -158,6 +188,30 @@ export default async function handler(req, res) {
                 .in('id', outlierIds.slice(0, 25));
             for (const q of Array.isArray(qRows) ? qRows : []) {
                 questionLookup.set(q.id, q);
+            }
+        }
+
+        const pvpRatingsRows = Array.isArray(pvpRatingsRes?.data) ? pvpRatingsRes.data : [];
+        const pvpMatchRows = Array.isArray(pvpMatches7dRes?.data) ? pvpMatches7dRes.data : [];
+        const profileIdsSet = new Set();
+        for (const r of pvpRatingsRows) {
+            if (r?.user_id) profileIdsSet.add(r.user_id);
+        }
+        for (const m of pvpMatchRows) {
+            if (m?.player1_id) profileIdsSet.add(m.player1_id);
+            if (m?.player2_id) profileIdsSet.add(m.player2_id);
+        }
+        const profileIds = Array.from(profileIdsSet).slice(0, 200);
+        const profileMap = new Map();
+        for (let offset = 0; offset < profileIds.length; offset += 50) {
+            const batch = profileIds.slice(offset, offset + 50);
+            // in-list: bounded 50 user ids per batch from PvP ratings and 7d matches
+            const { data: profRows } = await supabase
+                .from('profiles')
+                .select('id, is_horse')
+                .in('id', batch);
+            for (const p of Array.isArray(profRows) ? profRows : []) {
+                profileMap.set(p.id, p);
             }
         }
 
@@ -178,6 +232,13 @@ export default async function handler(req, res) {
             mutableQuestionsRes?.data || [],
             nowMs,
         );
+        const horseAndFunnel = summarizeHorseRealismAndFunnel({
+            pvpRatings: pvpRatingsRows,
+            profileMap,
+            pvpMatches7d: pvpMatchRows,
+            dailyScores7d: dailyScores7dRes?.data || [],
+            nightlyEntrants7d: nightlyEntrants7dRes?.data || [],
+        });
 
         return res.status(200).json({
             success: true,
@@ -190,6 +251,7 @@ export default async function handler(req, res) {
             burnRateForecast,
             fairPlayQueue,
             freshnessAudit,
+            horseAndFunnel,
         });
     } catch (error) {
         try { reportApiError(error, req); } catch (_reportErr) { /* best effort */ }
