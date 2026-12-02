@@ -720,6 +720,432 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
             },
         ],
     },
+    'river-bluff-catching': {
+        slug: 'river-bluff-catching',
+        title: 'River Bluff Catching Quiz',
+        heading: 'River Bluff Catching Quiz',
+        eyebrow: 'River GTO Strategy Preview',
+        description: 'Sharpen Your River Bluff Catching Decisions With Minimum Defense Frequency, Blocker Selection, Overbet Polarity, And Value Threshold Math In Five Verified Questions.',
+        educationalLevel: 'Advanced',
+        relatedTrainingHref: '/hub/training/spot-lab',
+        questions: [
+            {
+                id: 'rbc-q1',
+                question: 'Against a pot-sized river bet, what raw equity (win frequency) does a pure bluff catcher need to break even on a call?',
+                options: [
+                    '33.3% (1 to 2 pot odds)',
+                    '50.0% (1 to 1 pot odds)',
+                    '25.0% (1 to 3 pot odds)',
+                    '40.0% (2 to 3 pot odds)',
+                ],
+                correctIndex: 0,
+                explanation: 'Calling 1 pot into a final pot of 3 pots requires winning 1 divided by 3, or exactly 33.3% of the time, to break even.',
+            },
+            {
+                id: 'rbc-q2',
+                question: 'Why is holding the Ace of the missed flush suit often a poor bluff catcher on a brick river after a polarized triple barrel?',
+                options: [
+                    'It blocks the opponent most natural missed flush-draw bluffs while unblocking their value hands',
+                    'An Ace high card always loses to bottom pair on river runouts',
+                    'Suited Aces cannot be used to call overbets in GTO play',
+                    'Missed flush draws never fire a third barrel on blank rivers',
+                ],
+                correctIndex: 0,
+                explanation: 'Good river bluff catchers unblock the villain missed draws (bluffs) and block their thin value combos; holding the Ace of a missed flush does the opposite.',
+            },
+            {
+                id: 'rbc-q3',
+                question: 'If a river bettor uses a polarized 2x pot overbet, what theoretical bluff-to-value ratio makes the defender indifferent with pure bluff catchers?',
+                options: [
+                    '40% bluffs and 60% value (2 bluffs for every 3 value combos)',
+                    '50% bluffs and 50% value (1 bluff for every 1 value combo)',
+                    '25% bluffs and 75% value (1 bluff for every 3 value combos)',
+                    '10% bluffs and 90% value (1 bluff for every 9 value combos)',
+                ],
+                correctIndex: 0,
+                explanation: 'Optimal bluff frequency equals bet divided by (pot plus 2 times bet): 2 divided by (1 plus 4) equals 40% bluffs and 60% value.',
+            },
+            {
+                id: 'rbc-q4',
+                question: 'When a live low-stakes player check-raises all-in on a paired river where few natural draws exist, how should an exploitative defender adjust versus pure GTO MDF?',
+                options: [
+                    'Over-fold marginal bluff catchers because the population chronically under-bluffs river check-raises',
+                    'Call down wider than MDF to punish their small bet size',
+                    'Never fold top pair regardless of board texture or player pool tendencies',
+                    'Raise back with middle pair to balance your checking range',
+                ],
+                correctIndex: 0,
+                explanation: 'Minimum defense frequency only prevents exploitation by a balanced opponent; when a pool severely under-bluffs a river line, folding all pure bluff catchers prints EV.',
+            },
+            {
+                id: 'rbc-q5',
+                question: 'Which river card property makes a pair the best candidate to call down against a triple barrel on a four-to-a-straight board?',
+                options: [
+                    'Blocking the nut straight cards while unblocking busted flush draws',
+                    'Holding two cards that both match the missed flush suit on the flop',
+                    'Having the lowest possible kicker so you lose less when beat',
+                    'Always calling with pocket pairs below the board regardless of blockers',
+                ],
+                correctIndex: 0,
+                explanation: 'Removing opponent straight combos directly reduces their value density while leaving their busted draws intact in their betting range.',
+            },
+        ],
+    },
+    'turn-barrel-and-pot-control': {
+        slug: 'turn-barrel-and-pot-control',
+        title: 'Turn Barrel And Pot Control Quiz',
+        heading: 'Turn Barrel And Pot Control Quiz',
+        eyebrow: 'Turn Strategy Preview',
+        description: 'Master Turn Continuation Betting, Overbet Polarity, Equity Shifting Runouts, And Medium-Strength Pot Control With Five Verified Strategy Questions.',
+        educationalLevel: 'Intermediate',
+        relatedTrainingHref: '/hub/training/spot-lab',
+        questions: [
+            {
+                id: 'tb-q1',
+                question: 'After c-betting a dry King-high flop as the in-position preflop raiser, which turn card most strongly favors an aggressive polar turn overbet?',
+                options: [
+                    'A brick low card that preserves the preflop raiser nut and overpair advantage',
+                    'A card that completes both the front-door flush and open-ended straight draws simultaneously',
+                    'A card that pairs the lowest board card and improves the big blind calling range most',
+                    'Any Ace when the preflop raiser folded all Aces preflop',
+                ],
+                correctIndex: 0,
+                explanation: 'Brick turns keep the in-position aggressor nut advantage intact while capping the out-of-position caller, unlocking high-EV polar turn overbets.',
+            },
+            {
+                id: 'tb-q2',
+                question: 'When holding a medium-strength hand like top pair weak kicker on a wet turn in position, why is checking back often higher EV than firing a second barrel?',
+                options: [
+                    'It controls pot size, protects against check-raises that force you off equity, and induces river bluffs',
+                    'Checking the turn guarantees you automatically win the pot at showdown',
+                    'Top pair weak kicker can never win three streets against any opponent',
+                    'Checking back prevents the opponent from ever betting the river',
+                ],
+                correctIndex: 0,
+                explanation: 'Checking back medium-strength hands keeps the opponent weaker range in, avoids bloating the pot against stronger top pairs, and protects your turn check-back range.',
+            },
+            {
+                id: 'tb-q3',
+                question: 'What happens to the out-of-position big blind turn leading (donk betting) frequency when the turn card dramatically shifts range equity toward the caller?',
+                options: [
+                    'The big blind gains legitimate solver-approved turn leads because their range now holds more two pairs, straights, or flushes',
+                    'The big blind must still check 100% of hands on every possible turn card',
+                    'Turn leading is only allowed in Limit Holdem and never in No-Limit Holdem',
+                    'The preflop raiser always retains 100% range advantage regardless of the turn card',
+                ],
+                correctIndex: 0,
+                explanation: 'When a middle-connected or board-pairing turn hits the big blind flop calling range heavily, solvers introduce high-frequency turn probes to deny free cards and build the pot.',
+            },
+            {
+                id: 'tb-q4',
+                question: 'Why do high-equity combo draws (flush draw plus straight draw) make ideal turn semi-bluff barrels?',
+                options: [
+                    'They combine immediate fold equity with roughly 25% to 35% river equity even when called',
+                    'They force the opponent to fold pocket Aces 100% of the time',
+                    'Draws cannot improve on the river if you check the turn',
+                    'Combo draws win at showdown unimproved against top pair',
+                ],
+                correctIndex: 0,
+                explanation: 'Semi-bluffing strong draws profits both when the opponent folds right now and when you spike one of 12 to 15 clean outs on the river.',
+            },
+            {
+                id: 'tb-q5',
+                question: 'Why is a small 33% pot turn bet generally less common in GTO play than a 33% pot flop c-bet?',
+                options: [
+                    'Ranges are narrower and more defined on the turn, so betting ranges become more polarized and favor larger sizes',
+                    'Casino rules prohibit betting less than half pot on fourth street',
+                    'Players have fewer chips left so pot odds disappear completely on the turn',
+                    'Turn cards never change hand equities after the flop',
+                ],
+                correctIndex: 0,
+                explanation: 'By the turn, the weakest air has folded on the flop; extracting value from condensed calling ranges and pressuring equity requires larger, more polarized sizing.',
+            },
+        ],
+    },
+    'multiway-pots-and-equity': {
+        slug: 'multiway-pots-and-equity',
+        title: 'Multiway Pots And Equity Quiz',
+        heading: 'Multiway Pots And Equity Quiz',
+        eyebrow: 'Multiway Strategy Preview',
+        description: 'Learn How Three-Way And Four-Way Pots Transform C-Bet Frequencies, Minimum Defense Burden, Nutted Draw Value, And Implied Odds In Five Verified Questions.',
+        educationalLevel: 'Intermediate',
+        relatedTrainingHref: '/hub/training/multiway-preflop',
+        questions: [
+            {
+                id: 'mw-q1',
+                question: 'Compared to a heads-up pot on the same flop texture, how should the preflop aggressor adjust flop c-bet frequency in a 4-way multiway pot?',
+                options: [
+                    'C-bet far less often and mostly with strong value hands and nutted draws, checking much more of your range',
+                    'Range c-bet 100% of hands for 33% pot because the pot is larger',
+                    'Bluff more frequently with pure air since three players will fold together',
+                    'Bet the exact same frequency as heads-up because pot odds are identical',
+                ],
+                correctIndex: 0,
+                explanation: 'With three opponents seeing the flop, someone connects far more often, shrinking fold equity and forcing the aggressor to play tighter and more linear.',
+            },
+            {
+                id: 'mw-q2',
+                question: 'In a 3-way pot, how is the defensive burden against a flop bet shared between the two defenders?',
+                options: [
+                    'It is split across both defenders, so each individual player defends significantly tighter than heads-up MDF',
+                    'Each defender must individually satisfy full heads-up MDF to stay unexploitable',
+                    'Only the big blind is responsible for defending in multiway pots',
+                    'Neither player should ever fold any pair in a multiway pot',
+                ],
+                correctIndex: 0,
+                explanation: 'Because two players act behind or alongside each other, defending tighter individually still stops the bettor from profiting with any two cards.',
+            },
+            {
+                id: 'mw-q3',
+                question: 'Which hand class loses the most relative value when a pot goes 4-way instead of heads-up?',
+                options: [
+                    'Offsuit big-card hands like KJo or ATo that make vulnerable single top pairs with poor nut potential',
+                    'Suited Aces like A5s that can make the nut flush',
+                    'Small pocket pairs that can flop disguised sets and win massive stacks',
+                    'Suited connectors that can flop nut straights and combo draws',
+                ],
+                correctIndex: 0,
+                explanation: 'One-pair offsuit broadways suffer reverse implied odds multiway, whereas hands capable of making sets, nut flushes, and nut straights thrive.',
+            },
+            {
+                id: 'mw-q4',
+                question: 'Why is chasing a low non-nut flush draw (like 6-high flush draw) significantly more dangerous in a 4-way pot than heads-up?',
+                options: [
+                    'Higher reverse implied odds because another player is much more likely to hold a higher flush draw',
+                    'Low flushes lose to two pair in multiway pots',
+                    'You receive worse pot odds when more players put money in',
+                    'Suited cards have lower mathematical probability of hitting a flush multiway',
+                ],
+                correctIndex: 0,
+                explanation: 'Even when you hit your 6-high flush, losing a big pot to a K-high or A-high flush occurs much more frequently against three opponents than against one.',
+            },
+            {
+                id: 'mw-q5',
+                question: 'When you flop top set on a coordinated two-tone board in a 4-way pot, what is typically the primary strategic goal?',
+                options: [
+                    'Bet for strong value and protection right away rather than slow-playing into free draw cards',
+                    'Always check to trap because three players will surely bluff into you',
+                    'Min-bet 1 big blind to keep all three draws cheaply in the pot',
+                    'Fold if a flush card lands on the turn regardless of price',
+                ],
+                correctIndex: 0,
+                explanation: 'Multiway opponents hold many draws and single pairs willing to pay now; fast-playing builds the pot while charging equity before action-killing turn cards arrive.',
+            },
+        ],
+    },
+    'live-poker-tells-and-table-selection': {
+        slug: 'live-poker-tells-and-table-selection',
+        title: 'Live Tells And Table Selection Quiz',
+        heading: 'Live Tells And Table Selection Quiz',
+        eyebrow: 'Live Cash Edge Preview',
+        description: 'Build Real Live Poker Room Edge With Table Selection, Seat Positioning, Reliable Physical Tells, And Speech-Play Discipline Across Five Verified Questions.',
+        educationalLevel: 'Beginner',
+        relatedTrainingHref: '/hub/training/academy',
+        questions: [
+            {
+                id: 'lt-q1',
+                question: 'In a live No-Limit cash game, where is the single highest-EV seat relative to a loose, aggressive recreational player with a deep stack?',
+                options: [
+                    'Directly to their immediate left so you act in position after them on every postflop street',
+                    'Directly to their immediate right so you act before them every hand',
+                    'Directly across the table so you can watch their chips better',
+                    'Seat position relative to specific players has no impact on cash winrate',
+                ],
+                correctIndex: 0,
+                explanation: 'Sitting directly on the left of a loose-aggressive deep stack gives you position over their wide range on nearly every hand, maximizing isolation and value extraction.',
+            },
+            {
+                id: 'lt-q2',
+                question: 'When an inexperienced live player suddenly glances down at their own chip stack immediately after the flop lands, what does that classic tell usually indicate?',
+                options: [
+                    'Genuine hand strength and preparation to bet or call because they connected with the board',
+                    'A complete miss and an imminent pure bluff',
+                    'They are about to fold out of turn',
+                    'They forgot how many big blinds the game plays',
+                ],
+                correctIndex: 0,
+                explanation: 'An involuntary quick glance at chips right after seeing the flop is a classic subconscious readiness cue indicating interest in building the pot.',
+            },
+            {
+                id: 'lt-q3',
+                question: 'What is the most reliable principle behind Mike Caro classic "strong means weak, weak means strong" live poker tell framework?',
+                options: [
+                    'Players consciously acting exaggeratedly relaxed, uninterested, or theatrical often want the opposite reaction from you',
+                    'Every player who shakes while betting is always bluffing',
+                    'Physical tells are 100% infallible and should override math and ranges',
+                    'Talking at the table is forbidden in all live cash games',
+                ],
+                correctIndex: 0,
+                explanation: 'Actors trying to look casual or weak often hold monsters hoping for a call, whereas tense, overly aggressive posturing can mask vulnerability; always weigh tells alongside ranges.',
+            },
+            {
+                id: 'lt-q4',
+                question: 'Why is table selection considered one of the largest winrate levers in live cash poker?',
+                options: [
+                    'Winrate depends on the skill gap between you and your specific table, not just your absolute skill level',
+                    'Tough tables pay higher rakeback automatically in every poker room',
+                    'Asking for a table change is prohibited in live poker rooms',
+                    'All live $1/$3 tables have identical player pools and winrates',
+                ],
+                correctIndex: 0,
+                explanation: 'Even a strong player makes far more bb/100 at a loose, passive table with deep stacks than grinding against seven tight regulars for the exact same rake.',
+            },
+            {
+                id: 'lt-q5',
+                question: 'When a recreational opponent makes an unusually fast, snap check-back on a draw-heavy flop, what does that timing tell most often represent?',
+                options: [
+                    'A capped medium-strength hand or weak draw that did not require complex sizing thought',
+                    'Always a slow-played top set planning a river overbet',
+                    'Guaranteed pocket Aces every single time',
+                    'Timing tells provide zero information in live or online poker',
+                ],
+                correctIndex: 0,
+                explanation: 'Instant checks usually come from auto-pilot medium/weak hands that did not contemplate betting, whereas monsters or big draws typically pause to weigh sizing.',
+            },
+        ],
+    },
+    'rake-winrate-and-bb100-math': {
+        slug: 'rake-winrate-and-bb100-math',
+        title: 'Rake And Winrate Math Quiz',
+        heading: 'Rake And Winrate Math Quiz',
+        eyebrow: 'Poker Economics Preview',
+        description: 'Calculate Exact Hourly Winrates, Rake Drag In BB Per 100, Preflop Sizing Adjustments Under High Rake, And Straddle Dynamics In Five Verified Questions.',
+        educationalLevel: 'Intermediate',
+        relatedTrainingHref: '/hub/training/custom-rake',
+        questions: [
+            {
+                id: 'rw-q1',
+                question: 'If you play 30 hands per hour in a live $2/$5 No-Limit Holdem game and average $45/hour profit, what is your approximate winrate in bb/100?',
+                options: [
+                    '30 bb/100 (9 big blinds per hour across 30 hands)',
+                    '9 bb/100 (equal to big blinds per hour)',
+                    '45 bb/100 (equal to dollars per hour)',
+                    '15 bb/100 (half of hands per hour)',
+                ],
+                correctIndex: 0,
+                explanation: '$45/hour at $5 BB equals 9 BB/hour; scaling 30 hands up to 100 hands multiplies 9 by (100/30) to yield 30 bb/100.',
+            },
+            {
+                id: 'rw-q2',
+                question: 'How should your preflop flat-calling range in the Cutoff or Button change in a high-rake game (such as 10% up to $7 plus $2 promo drop) versus a low-rake game?',
+                options: [
+                    'Flat-call much tighter and adopt a more 3-bet-or-fold strategy to win pots preflop under no flop, no drop',
+                    'Flat-call wider with speculative suited trash to see more cheap flops',
+                    'Never 3-bet preflop so the pot stays small on the flop',
+                    'Play the exact same solver ranges built for zero-rake tournaments',
+                ],
+                correctIndex: 0,
+                explanation: 'High flop rake severely punishes marginal cold-calls that realize thin EV postflop; 3-betting aggressively captures un-raked preflop pots and denies equity.',
+            },
+            {
+                id: 'rw-q3',
+                question: 'Why does a mandatory or frequent UTG straddle effectively cut stack depth in half for the table?',
+                options: [
+                    'Doubling the live big blind halves everyone stack-to-blind ratio and accelerates all-in commitment thresholds',
+                    'The dealer removes half the chips from each player stack during straddled pots',
+                    'Straddles double the rake cap automatically in every casino',
+                    'Straddles only affect the small blind and leave deep stacks unchanged',
+                ],
+                correctIndex: 0,
+                explanation: 'A $1,000 stack is 200bb at $2/$5, but drops to 100bb when a $10 straddle is on, shifting preflop 3-bet and commitment math immediately.',
+            },
+            {
+                id: 'rw-q4',
+                question: 'In a time-raked live cash game (for example $7 per half-hour per seat) versus a pot-raked game, how does optimal preflop play shift?',
+                options: [
+                    'Marginal flat-calls and limped pots become more playable because seeing a flop incurs zero incremental pot rake',
+                    'You must fold twice as many hands preflop to save on time collection',
+                    'Time rake takes 10% out of every pot over $100',
+                    'Time-raked games eliminate variance completely',
+                ],
+                correctIndex: 0,
+                explanation: 'Time collection is a fixed sunk cost per hour regardless of pots played, removing the flop-drop tax on marginal speculative calls.',
+            },
+            {
+                id: 'rw-q5',
+                question: 'If a $1/$2 cash game takes an average of $6 per flopped pot across 25 flopped hands per hour at a 9-handed table, roughly how much total money leaves the table every hour?',
+                options: [
+                    '$150 per hour ($16.67 per seat per hour on average)',
+                    '$25 per hour ($2.78 per seat per hour)',
+                    '$54 per hour ($6 per seat per hour)',
+                    '$6 per hour across the entire table',
+                ],
+                correctIndex: 0,
+                explanation: '25 pots multiplied by $6 equals $150/hour removed from the table; beating heavy low-stakes rake requires strong game selection and disciplined preflop aggression.',
+            },
+        ],
+    },
+    'pko-bounty-and-satellite-strategy': {
+        slug: 'pko-bounty-and-satellite-strategy',
+        title: 'PKO Bounty And Satellite Quiz',
+        heading: 'PKO Bounty And Satellite Quiz',
+        eyebrow: 'Special MTT Formats Preview',
+        description: 'Decode Progressive Knockout Bounty Conversions, Covering Stack Leverage, And Winner-Take-Equal Satellite Bubble Folds In Five Verified Tournament Questions.',
+        educationalLevel: 'Advanced',
+        relatedTrainingHref: '/hub/training/tournament-prep',
+        questions: [
+            {
+                id: 'pko-q1',
+                question: 'In a standard 50/50 Progressive Knockout (PKO) tournament where half the buy-in goes to bounties, roughly how many starting chips is a starting bounty worth at the start of the event?',
+                options: [
+                    'About 25% to 33% of a starting stack in chip-equivalent value',
+                    'Exactly 100% of a starting stack in cash value',
+                    'Zero chips until the final table begins',
+                    'Three full starting stacks on level one',
+                ],
+                correctIndex: 0,
+                explanation: 'Winning a starting bounty pays half immediately in cash (25% of a buy-in) and puts half on your own head (worth a fraction of face value), making a starting bounty roughly 25% to 33% of a starting stack.',
+            },
+            {
+                id: 'pko-q2',
+                question: 'In a flat-payout satellite tournament where the top 10 finishers all win the exact same $1,000 seat, what is the extreme ICM rule when 11 players remain and you hold a comfortable 3rd-place stack?',
+                options: [
+                    'Fold even premium hands like Pocket Aces against the chip leader all-in if folding virtually locks up a seat',
+                    'Always snap-call Pocket Aces because Aces are an 80% favorite in chip EV',
+                    'Shove every hand to try to finish in 1st place for a bonus prize',
+                    'Call identically to a regular MTT because 11th place pays almost as much as 10th',
+                ],
+                correctIndex: 0,
+                explanation: 'In a flat satellite, 1st place and 10th place win the exact same seat; risking a ~99% seat lock for an 80% coin flip or 82% edge destroys real tournament dollar equity.',
+            },
+            {
+                id: 'pko-q3',
+                question: 'When a short stack with a huge accumulated bounty shoves all-in during a PKO tournament and you cover them, how should your calling range adjust?',
+                options: [
+                    'Widen dramatically because the direct cash bounty adds extra effective chips into the pot for you',
+                    'Tighten up to avoid putting their bounty on your own head',
+                    'Call only with hands that would be profitable without the bounty',
+                    'Wait until the short stack busts to someone else before calling wide',
+                ],
+                correctIndex: 0,
+                explanation: 'Adding the bounty chip equivalent into the pot drastically lowers the equity threshold required for a covering stack to call profitably.',
+            },
+            {
+                id: 'pko-q4',
+                question: 'In a PKO tournament, why must you play MORE cautiously against stacks that cover YOU when you have accumulated a large bounty on your own head?',
+                options: [
+                    'Covering stacks have massive financial incentive to call your bluffs light and isolate you aggressively',
+                    'You lose your bounty automatically if you fold to a 3-bet',
+                    'Large bounties prevent you from winning the main prize pool',
+                    'Covering players cannot win bounties after late registration closes',
+                ],
+                correctIndex: 0,
+                explanation: 'A large head bounty shrinks your fold equity against covering players because they get juicy pot odds to call off wide for your cash bounty.',
+            },
+            {
+                id: 'pko-q5',
+                question: 'What is the main strategic error players make near a satellite bubble when they hold a locked-up medium-big stack?',
+                options: [
+                    'Clashing in unnecessary pots with covering stacks instead of letting desperate micro stacks blind out first',
+                    'Folding weak offsuit hands from early position',
+                    'Tracking the smallest stacks at other tables before calling all-in',
+                    'Preserving chips so they never risk busting on the stone bubble',
+                ],
+                correctIndex: 0,
+                explanation: 'Survival is everything on a satellite bubble; avoiding collisions with covering stacks while micro stacks face forced all-ins maximizes seat probability.',
+            },
+        ],
+    },
 });
 
 export function getPublicQuizTopic(slug) {
@@ -731,4 +1157,61 @@ export function getPublicQuizTopic(slug) {
 
 export function listPublicQuizTopics() {
     return Object.values(PUBLIC_QUIZ_TOPICS);
+}
+
+export function formatQuizTopicMarkdown(topic) {
+    if (!topic) return '';
+    const lines = [
+        `# ${topic.heading}`,
+        '',
+        `- **URL:** https://smarter.poker/hub/trivia/quiz/${topic.slug}`,
+        `- **Level:** ${topic.educationalLevel || 'Intermediate'}`,
+        `- **Format:** Free 5-Question Interactive Poker Quiz (Zero Sign-In Required)`,
+        `- **Related Tool:** https://smarter.poker${topic.relatedTrainingHref || '/hub/trivia'}`,
+        '',
+        topic.description,
+        '',
+        '## Questions & Verified Explanations',
+        '',
+    ];
+    for (let i = 0; i < (topic.questions || []).length; i += 1) {
+        const q = topic.questions[i];
+        lines.push(`### ${i + 1}. ${q.question}`);
+        lines.push('');
+        (q.options || []).forEach((opt, optIdx) => {
+            const letter = String.fromCharCode(65 + optIdx);
+            const marker = optIdx === q.correctIndex ? ' **(Correct)**' : '';
+            lines.push(`- **${letter}.** ${opt}${marker}`);
+        });
+        lines.push('');
+        lines.push(`> **Explanation:** ${q.explanation}`);
+        lines.push('');
+    }
+    lines.push('---');
+    lines.push('Play Free Daily Poker Trivia: https://smarter.poker/hub/trivia/daily?ref=trivia_seo_quiz');
+    lines.push('Enter The 8 PM CT Nightly Trivia Tournament: https://smarter.poker/hub/trivia/tournaments?ref=trivia_seo_quiz');
+    lines.push('Browse All Free Poker Quizzes: https://smarter.poker/hub/trivia/quiz');
+    return `${lines.join('\n')}\n`;
+}
+
+export function formatQuizLibraryMarkdown(topics = listPublicQuizTopics()) {
+    const lines = [
+        '# Smarter.Poker Free Interactive Poker Quizzes Library',
+        '',
+        `- **URL:** https://smarter.poker/hub/trivia/quiz`,
+        `- **Total Topics:** ${topics.length} Verified 5-Question Interactive Quizzes`,
+        '',
+        '## Quiz Topics',
+        '',
+    ];
+    for (const topic of topics) {
+        lines.push(`- **${topic.heading}** (${topic.educationalLevel || 'Intermediate'}) | https://smarter.poker/hub/trivia/quiz/${topic.slug}`);
+        lines.push(`  - ${topic.description}`);
+    }
+    lines.push('');
+    lines.push('## Play Live Poker Trivia');
+    lines.push('- Free Daily Poker Trivia: https://smarter.poker/hub/trivia/daily?ref=trivia_seo_quiz');
+    lines.push('- 8 PM CT Nightly Trivia Tournament: https://smarter.poker/hub/trivia/tournaments?ref=trivia_seo_quiz');
+    lines.push('- 1v1 PvP Poker Trivia: https://smarter.poker/hub/trivia/pvp?ref=trivia_seo_quiz');
+    return `${lines.join('\n')}\n`;
 }

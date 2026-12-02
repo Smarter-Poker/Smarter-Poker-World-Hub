@@ -4,8 +4,12 @@
  * Cycles through: History → Rules → Pro → History → ...
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -40,8 +44,18 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { orderDealerChoiceQuestions, projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
@@ -765,6 +779,7 @@ export default function MixedModePage() {
                     title="Mixed Trivia - All Categories"
                     description="Mixed Poker Trivia On Smarter.Poker: enter a server-verified Dealer's Choice rotation across seven poker disciplines with category breakdowns and a verified receipt."
                     canonical="/hub/trivia/mixed"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=MIXED+MODE&title=Mixed+Poker+Trivia&subtitle=Dealer%27s+Choice+Rotation+Across+Seven+Disciplines"
                 />
                 <HubPageSummarySchema page="trivia-mixed" />
 
@@ -1108,6 +1123,7 @@ export default function MixedModePage() {
                         </TriviaConsole>
                     </main>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

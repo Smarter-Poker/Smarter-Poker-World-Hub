@@ -17,6 +17,15 @@ import {
   getIndexNowKey,
   INDEXNOW_ENDPOINTS,
 } from '../../src/lib/seo/indexNowPing.mjs';
+import { listPublicQuizTopics } from '../../src/lib/trivia/publicQuizTopics.mjs';
+
+const TRIVIA_INDEXNOW_PATHS = [
+  '/hub/trivia',
+  '/hub/trivia/tournaments',
+  '/hub/trivia/pvp',
+  '/hub/trivia/quiz',
+  ...listPublicQuizTopics().map((topic) => `/hub/trivia/quiz/${topic.slug}`),
+];
 
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/',
@@ -44,6 +53,7 @@ export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/hub/daily-tournaments',
   '/hub/news',
   '/hub/video-library',
+  ...TRIVIA_INDEXNOW_PATHS,
   '/search',
   '/sitemap',
   '/feed.xml',

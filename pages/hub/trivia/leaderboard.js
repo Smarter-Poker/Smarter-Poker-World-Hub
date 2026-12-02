@@ -459,6 +459,7 @@ export default function TriviaLeaderboard() {
                     title="Trivia Leaderboard - Comparable Rankings"
                     description="Compare Verified Poker Trivia Scores By Mode, Follow Your Rank, Or Review Official Nightly Tournament Results Across Comparable Boards."
                     canonical="/hub/trivia/leaderboard"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=LEADERBOARD&title=Poker+Trivia+Leaderboard&subtitle=Verified+Solo+Rankings+%7C+1v1+Elo+%7C+Monthly+Championship"
                 />
                 <HubPageSummarySchema page="trivia-leaderboard" />
                 <PageTransition>

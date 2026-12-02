@@ -13,29 +13,63 @@ import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
+    formatQuizTopicMarkdown,
     getPublicQuizTopic,
     listPublicQuizTopics,
 } from '../../../../src/lib/trivia/publicQuizTopics.mjs';
 
-export async function getServerSideProps({ params, res }) {
+export async function getServerSideProps({ params, query, req, res }) {
     const topic = getPublicQuizTopic(params?.topic);
     if (!topic) {
         return { notFound: true };
     }
-    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: false });
-    const otherTopics = listPublicQuizTopics()
-        .filter((entry) => entry.slug !== topic.slug)
-        .map((entry) => ({ slug: entry.slug, title: entry.title }));
+
+    const acceptHeader = String(req?.headers?.accept || '');
+    const isMarkdown =
+        acceptHeader.includes('text/markdown') ||
+        query?.format === 'md' ||
+        String(req?.url || '').includes('format=md');
+    if (isMarkdown) {
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+        res.setHeader('Vary', 'Accept');
+        res.write(formatQuizTopicMarkdown(topic));
+        res.end();
+        return { props: {} };
+    }
+
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    const allTopics = listPublicQuizTopics();
+    const currentIdx = allTopics.findIndex((entry) => entry.slug === topic.slug);
+    const orderedOthers = [
+        ...allTopics.slice(currentIdx + 1),
+        ...allTopics.slice(0, Math.max(0, currentIdx)),
+    ];
+    const nextTopics = orderedOthers.slice(0, 3).map((entry) => ({
+        slug: entry.slug,
+        title: entry.title,
+        eyebrow: entry.eyebrow,
+        educationalLevel: entry.educationalLevel || 'Intermediate',
+    }));
+    const otherTopics = orderedOthers.map((entry) => ({ slug: entry.slug, title: entry.title }));
+    const rawTarget = Number.parseInt(String(query?.targetScore ?? ''), 10);
+    const targetScore = Number.isInteger(rawTarget) && rawTarget >= 1 && rawTarget <= topic.questions.length
+        ? rawTarget
+        : null;
+
     return {
         props: {
             topic,
+            nextTopics,
             otherTopics,
+            targetScore,
         },
     };
 }
 
-export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
+export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], otherTopics = [], targetScore = null }) {
     const [answers, setAnswers] = useState({});
+    const [shareMessage, setShareMessage] = useState('');
 
     if (!topic) return null;
 
@@ -56,6 +90,7 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
         trail: [
             ['Hub', '/hub'],
             ['Poker Trivia', '/hub/trivia'],
+            ['Free Poker Quizzes', '/hub/trivia/quiz'],
             [topic.heading, `/hub/trivia/quiz/${topic.slug}`],
         ],
     });
@@ -67,7 +102,33 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
     );
     const allAnswered = answeredCount === topic.questions.length;
 
-    const ogImageUrl = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+QUIZ&title=${encodeURIComponent(topic.title)}&subtitle=${encodeURIComponent('Free 5-Question Interactive Preview')}`;
+    const ogTitle = targetScore !== null
+        ? `Can You Beat ${targetScore}/${topic.questions.length} On ${topic.title}?`
+        : topic.title;
+    const ogSubtitle = targetScore !== null
+        ? 'Friend Score Challenge | Free 5-Question Poker Quiz'
+        : 'Free 5-Question Interactive Preview';
+    const ogImageUrl = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+QUIZ&title=${encodeURIComponent(ogTitle)}&subtitle=${encodeURIComponent(ogSubtitle)}`;
+
+    const handleChallengeFriend = async () => {
+        const shareUrl = `https://smarter.poker/hub/trivia/quiz/${topic.slug}?targetScore=${correctCount}&ref=trivia_seo_quiz`;
+        const text = `I Scored ${correctCount}/${topic.questions.length} On The ${topic.title} On Smarter.Poker. Can You Beat It? ${shareUrl}`;
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({ title: topic.title, text, url: shareUrl });
+                setShareMessage('Challenge Shared!');
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setShareMessage('Challenge Link Copied!');
+                return;
+            }
+        } catch (_err) {
+            // Fall through to gentle status hint
+        }
+        setShareMessage('Copy URL From Address Bar To Challenge A Friend');
+    };
 
     return (
         <>
@@ -114,6 +175,22 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                         <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{topic.eyebrow}</div>
                         <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2, color: '#f2f7ff' }}>{topic.heading}</h1>
                         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#bdd0e2' }}>{topic.description}</p>
+                        {targetScore !== null ? (
+                            <div
+                                data-quiz-target-challenge="true"
+                                style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    background: '#050607',
+                                    border: '1px solid #86daff',
+                                    color: '#f2f7ff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                }}
+                            >
+                                Friend Score Challenge: Beat {targetScore} / {topic.questions.length} On This Quiz!
+                            </div>
+                        ) : null}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: '#86daff' }}>
                             <span>Free Interactive Preview (5 Questions)</span>
                             <span>|</span>
@@ -310,8 +387,88 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                             >
                                 Open Trivia Lobby
                             </Link>
+                            {allAnswered ? (
+                                <button
+                                    type="button"
+                                    data-quiz-challenge-friend="true"
+                                    onClick={handleChallengeFriend}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '10px 16px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #4ade80',
+                                        color: '#4ade80',
+                                        fontWeight: 700,
+                                        fontSize: 14,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {shareMessage || `Challenge A Friend To Beat ${correctCount}/${topic.questions.length}`}
+                                </button>
+                            ) : null}
+                            {topic.relatedTrainingHref ? (
+                                <Link
+                                    href={topic.relatedTrainingHref}
+                                    prefetch={false}
+                                    data-quiz-related-tool="true"
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '10px 16px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontWeight: 700,
+                                        fontSize: 14,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Practice With Interactive Tool
+                                </Link>
+                            ) : null}
                         </div>
                     </section>
+
+                    {nextTopics.length > 0 ? (
+                        <section
+                            aria-label="Continue With Next Quiz"
+                            data-quiz-next-recommended="true"
+                            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                        >
+                            <h2 style={{ margin: 0, fontSize: 18, color: '#f2f7ff' }}>Continue With Next Quiz</h2>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                                {nextTopics.map((entry) => (
+                                    <Link
+                                        key={entry.slug}
+                                        href={`/hub/trivia/quiz/${entry.slug}`}
+                                        prefetch={false}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '14px 16px',
+                                            borderRadius: 10,
+                                            background: '#0a1829',
+                                            border: '1px solid #86daff',
+                                            color: '#f2f7ff',
+                                            textDecoration: 'none',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 6,
+                                        }}
+                                    >
+                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#86daff' }}>
+                                            {entry.educationalLevel} | 5 Questions
+                                        </span>
+                                        <span style={{ fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
+                                            {entry.title}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
 
                     {otherTopics.length > 0 ? (
                         <section aria-label="More Poker Quizzes" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -321,6 +478,7 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                                     <Link
                                         key={entry.slug}
                                         href={`/hub/trivia/quiz/${entry.slug}`}
+                                        prefetch={false}
                                         style={{
                                             minHeight: 44,
                                             padding: '10px 14px',

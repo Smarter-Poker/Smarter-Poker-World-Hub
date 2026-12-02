@@ -47,6 +47,7 @@ function parseCategory(raw) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
 
@@ -72,11 +73,13 @@ export default async function handler(req, res) {
     const limit = parseLimit(req.query?.limit);
 
     try {
+        const rpcStartedAt = Date.now();
         const { data, error } = await client.rpc('trivia_missed_questions_study_v1', {
             p_user_id: user.id,
             p_category: parsedCategory.value,
             p_limit: limit,
         });
+        const rpcMs = Date.now() - rpcStartedAt;
 
         if (error) {
             try { reportApiError(error, { route: '/api/trivia/study-misses', userId: user.id }); } catch (_) {}
@@ -111,6 +114,7 @@ export default async function handler(req, res) {
             };
         });
 
+        res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${Date.now() - startedAt}`);
         return res.status(200).json({
             success: true,
             totalMissed: Number(data.total_missed) || 0,

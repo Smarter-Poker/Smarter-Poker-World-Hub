@@ -11,8 +11,12 @@
  * correct answer - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -59,8 +63,18 @@ import {
     isPersistedEndlessHighScoreProjection,
     isTerminalEndlessHighScoreProjection,
 } from '../../../src/lib/trivia/highScoreProjectionPolicy.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
@@ -1427,7 +1441,7 @@ export default function EndlessModePage() {
         return (
             <TriviaErrorBoundary pageName="Endless Mode">
                 <>
-                    <SEOHead title="Endless Trivia - Keep The Streak Alive" description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt." canonical="/hub/trivia/endless" />
+                    <SEOHead title="Endless Trivia - Keep The Streak Alive" description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt." canonical="/hub/trivia/endless" ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ENDLESS+MODE&title=Endless+Poker+Trivia&subtitle=Three-Miss+Streak+Challenge+%7C+Server-Verified+Runs" />
                     <HubPageSummarySchema page="trivia-endless" />
                     <div className="smarterdesign trivia-challenge-page trivia-challenge-page--endless" data-trivia-family="challenge" data-trivia-surface="endless" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
@@ -1454,6 +1468,7 @@ export default function EndlessModePage() {
                     title="Endless Trivia - Keep The Streak Alive"
                     description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt."
                     canonical="/hub/trivia/endless"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ENDLESS+MODE&title=Endless+Poker+Trivia&subtitle=Three-Miss+Streak+Challenge+%7C+Server-Verified+Runs"
                 />
                 <HubPageSummarySchema page="trivia-endless" />
 
@@ -1906,6 +1921,7 @@ export default function EndlessModePage() {
                         </main>
                     </PageTransition>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

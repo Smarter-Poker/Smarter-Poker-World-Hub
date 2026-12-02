@@ -243,7 +243,7 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     assert.equal(opts.timeoutMs, 8000);
     assert.throws(() => parsePreflightArgs(['--base=javascript:alert(1)']));
     const specs = buildPreflightSpecs('https://smarter.poker');
-    assert.equal(specs.length, 8);
+    assert.equal(specs.length, 10);
 
     const mockFetch = async (url) => {
         if (url.includes('/api/health')) {
@@ -273,6 +273,18 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
                 headers: { 'content-type': 'text/calendar; charset=utf-8' },
             });
         }
+        if (url.includes('/api/og/tool-card')) {
+            return new Response('PNG', {
+                status: 200,
+                headers: { 'content-type': 'image/png' },
+            });
+        }
+        if (url.endsWith('/sitemap.xml')) {
+            return new Response('<urlset><loc>https://smarter.poker/hub/trivia/quiz</loc><loc>https://smarter.poker/hub/trivia/quiz/icm-bubble-basics</loc></urlset>', {
+                status: 200,
+                headers: { 'content-type': 'application/xml' },
+            });
+        }
         if (url.endsWith('/hub/trivia/quiz')) {
             return new Response('<html><script type="application/ld+json">{"@type":"CollectionPage","ItemList":true}</script></html>', { status: 200 });
         }
@@ -283,5 +295,5 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     };
     const report = await runPreflightChecks({ base: 'https://smarter.poker', fetchImpl: mockFetch });
     assert.equal(report.ok, true);
-    assert.equal(report.passedCount, 8);
+    assert.equal(report.passedCount, 10);
 });

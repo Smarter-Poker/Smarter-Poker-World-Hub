@@ -9,6 +9,7 @@ const TRIVIA_SMOKE_ROUTES = [
   '/hub/trivia/quiz',
   '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/trivia/quiz/pot-odds-and-equity',
+  '/hub/trivia/quiz/river-bluff-catching',
 ];
 
 const VIEWPORTS = [
@@ -81,6 +82,19 @@ for (const viewport of VIEWPORTS) {
 
       const tournResp = await page.goto('/hub/trivia/tournaments?round=2&tab=bracket', { waitUntil: 'domcontentloaded' });
       expect(tournResp?.status()).toBe(200);
+    });
+
+    test('public quiz score challenge banner, next-quiz cards, and ?format=md mirror work cleanly', async ({ page, request }) => {
+      const challengeResp = await page.goto('/hub/trivia/quiz/river-bluff-catching?targetScore=4', { waitUntil: 'domcontentloaded' });
+      expect(challengeResp?.status()).toBe(200);
+      await expect(page.locator('[data-quiz-target-challenge="true"]')).toContainText('4 / 5');
+      await expect(page.locator('[data-quiz-next-recommended="true"]')).toBeVisible();
+
+      const mdResp = await request.get('/hub/trivia/quiz/river-bluff-catching?format=md');
+      expect(mdResp.status()).toBe(200);
+      expect(mdResp.headers()['content-type'] || '').toContain('text/markdown');
+      const mdBody = await mdResp.text();
+      expect(mdBody).toContain('# River Bluff Catching Quiz');
     });
   });
 }

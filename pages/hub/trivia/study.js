@@ -10,6 +10,7 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
+import TriviaKeyboardShortcutsModal from '../../../src/components/trivia/TriviaKeyboardShortcutsModal';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
@@ -703,6 +704,7 @@ export default function TriviaStudyDeck() {
                     title="Study Your Misses - Personal Trivia Review Deck"
                     description="Review Your Missed Poker Trivia Questions With Explanations And Direct World Hub Training Links."
                     canonical="/hub/trivia/study"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=STUDY+DECK&title=Study+Your+Poker+Trivia+Misses&subtitle=Spaced+Repetition+Deck+%7C+5Q+Nightly+Warmup+Sprint"
                     noindex
                 />
                 <PageTransition>
@@ -1004,6 +1006,14 @@ export default function TriviaStudyDeck() {
                                                     onClick={() => handleExportDeck('csv')}
                                                 >
                                                     <span>Export CSV</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-study-print-sheet="true"
+                                                    className="sd-button study-session-bar__toggle"
+                                                    onClick={() => { if (typeof window !== 'undefined') window.print(); }}
+                                                >
+                                                    <span>Print Study Sheet</span>
                                                 </button>
                                                 <button
                                                     type="button"
@@ -1648,7 +1658,23 @@ export default function TriviaStudyDeck() {
                             transform: none;
                         }
                     }
+                    @media print {
+                        :global(header),
+                        :global(nav),
+                        :global(footer),
+                        .study-mode-tabs,
+                        .study-filter-group,
+                        .study-session-bar,
+                        .study-nav {
+                            display: none !important;
+                        }
+                        .trivia-progress-page--study {
+                            background: #ffffff !important;
+                            color: #000000 !important;
+                        }
+                    }
                 `}</style>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

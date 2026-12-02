@@ -1490,6 +1490,33 @@ function TournamentPageExperience({ user, authLoading }) {
         return () => cancelIdle(handle);
     }, [activeQuestion, myRun?.entered]);
 
+    // Live browser tab caption so desktop players in background tabs never miss 8 PM CT lock or round start.
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        const baseTitle = 'Nightly Trivia Tournament | Smarter.Poker';
+        if (activeQuestion && session?.roundNumber) {
+            document.title = `Round ${session.roundNumber} Live | Nightly Trivia`;
+        } else if (viewState === 'settling') {
+            document.title = 'Settling Round | Nightly Trivia';
+        } else if (viewState === 'champion') {
+            document.title = 'Champion! | Nightly Trivia';
+        } else if (tournament?.startsAt && ['registration', 'scheduled'].includes(tournament.state)) {
+            const diffSec = Math.max(0, Math.floor((Date.parse(tournament.startsAt) - nowMs) / 1000));
+            if (diffSec > 0 && diffSec <= 3600) {
+                const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
+                const ss = String(diffSec % 60).padStart(2, '0');
+                document.title = `(${mm}:${ss}) Nightly Trivia | Smarter.Poker`;
+            } else {
+                document.title = baseTitle;
+            }
+        } else {
+            document.title = baseTitle;
+        }
+        return () => {
+            document.title = baseTitle;
+        };
+    }, [activeQuestion, nowMs, session?.roundNumber, tournament?.startsAt, tournament?.state, viewState]);
+
     const sharedRoundNum = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;
     const isSharedInvite = router.query?.ref === 'trivia_invite';
     const dynamicOgTitle = Number.isInteger(sharedRoundNum) && sharedRoundNum >= 1 && sharedRoundNum <= 9

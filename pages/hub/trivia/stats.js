@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { getTrainingSpotForCategory } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import { supabase } from '../../../src/lib/supabase';
 import { getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
@@ -124,6 +126,7 @@ function CategoryRow({ row }) {
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : null;
     const label = CATEGORY_META[row?.category]
         || toTitleCase(String(row?.category || 'Unknown').replaceAll('_', ' '));
+    const trainingSpot = getTrainingSpotForCategory(row?.category);
     return (
         <li
             className="tc-row trivia-progress-category"
@@ -131,9 +134,28 @@ function CategoryRow({ row }) {
             aria-label={`${label}: ${correct} Of ${total} Correct${accuracy === null ? '' : `, ${accuracy}% Accuracy`}`}
         >
             <span className="tc-row__label">{label}</span>
-            <span className="tc-row__value">
+            <span className="tc-row__value" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <span className="tc-ink--green">{accuracy === null ? 'Not Available' : `${accuracy}%`}</span>
                 <small>{formatTriviaDisplayNumber(correct)} / {formatTriviaDisplayNumber(total)}</small>
+                {trainingSpot?.href ? (
+                    <Link
+                        href={trainingSpot.href}
+                        prefetch={false}
+                        data-stats-training-link={row?.category}
+                        style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: '#86daff',
+                            textDecoration: 'none',
+                            padding: '4px 8px',
+                            borderRadius: 6,
+                            border: '1px solid #445e77',
+                            background: '#050607',
+                        }}
+                    >
+                        {`Train: ${trainingSpot.label}`}
+                    </Link>
+                ) : null}
             </span>
         </li>
     );
@@ -426,6 +448,7 @@ export default function TriviaStats() {
                     title="Trivia Stats - Your Performance"
                     description="View Your Verified Poker Trivia Performance, Accuracy, Activity, And Category Mastery."
                     canonical="/hub/trivia/stats"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=PLAYER+STATS&title=My+Poker+Trivia+Stats&subtitle=Category+Mastery+%7C+30-Day+Streak+Calendar+%7C+Diamond+Ledger"
                     noindex
                 />
                 <PageTransition>
