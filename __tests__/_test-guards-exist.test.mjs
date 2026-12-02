@@ -947,6 +947,8 @@ import './digest-figures-carry-separators.test.mjs';
 import './news-header-title-first.test.mjs';
 // 2026-11-28: News video cards wear one frame, the thin chrome rim.
 import './news-video-cards-wear-one-frame.test.mjs';
+// 2026-12-02: portrait and native covers letterbox, and the Videos tab shows no view counts.
+import './news-video-card-portrait-contain.test.mjs';
 // GSC Series 4 And Series 5 Technical SEO Test Guards
 import './gsc-series4-phase1.test.mjs';
 import './gsc-series4-phase2.test.mjs';

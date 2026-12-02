@@ -1,10 +1,32 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import SPImage from '../common/SPImage';
-import { formatViews, FALLBACK_IMAGES, safeText, CardErrorBoundary } from './NewsBox';
+import { FALLBACK_IMAGES, safeText, CardErrorBoundary } from './NewsBox';
 import { newsImageUrl } from '../../lib/security/imageHosts.js';
 
+/**
+ * Vertical or native reels must letterbox inside the fixed 16:9 thumbnail
+ * box so the whole frame stays visible. Landscape YouTube thumbs keep cover.
+ */
+export function shouldContainVideoThumbnail(video, naturalSize) {
+    if (video?.playback_type === 'native') return true;
+    const width = Number(naturalSize?.width);
+    const height = Number(naturalSize?.height);
+    return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > width;
+}
+
 function VideoCardBody({ video, onClick }) {
+    const thumbnailUrl = newsImageUrl(video?.thumbnail_url) || FALLBACK_IMAGES.news;
+    const [detectedPortrait, setDetectedPortrait] = useState(false);
+    const contain = shouldContainVideoThumbnail(
+        video,
+        detectedPortrait ? { width: 9, height: 16 } : null,
+    );
+
+    useEffect(() => {
+        setDetectedPortrait(false);
+    }, [thumbnailUrl]);
+
     if (!video) return null;
 
     const openVideo = () => {
@@ -19,7 +41,12 @@ function VideoCardBody({ video, onClick }) {
     const title = safeText(video.title);
     const channel = safeText(video.channel) || 'Smarter.Poker';
     const duration = safeText(video.duration);
-    const thumbnailUrl = newsImageUrl(video.thumbnail_url) || FALLBACK_IMAGES.news;
+
+    const noteThumbSize = (event) => {
+        const img = event?.currentTarget || event?.target;
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
+        setDetectedPortrait(img.naturalHeight > img.naturalWidth);
+    };
 
     // ACCESSIBILITY NOTE: this card contains NO nested interactive elements —
     // the play button is a decorative aria-hidden div. A div with role="button"
@@ -42,12 +69,25 @@ function VideoCardBody({ video, onClick }) {
                 }
             }}
         >
-            <div className="video-thumbnail" style={{ position: 'relative' }}>
+            <div className={contain ? 'video-thumbnail video-thumbnail--contain' : 'video-thumbnail'} style={{ position: 'relative' }}>
+                {contain && (
+                    <span className="video-thumbnail__blur" aria-hidden="true">
+                        <SPImage
+                            src={thumbnailUrl}
+                            alt=""
+                            fill
+                            objectFit="cover"
+                        />
+                    </span>
+                )}
                 <SPImage
                     src={thumbnailUrl}
                     alt={title || 'Poker video'}
                     fill
-                    style={{ objectFit: 'cover' }}
+                    className="video-thumb-foreground"
+                    objectFit={contain ? 'contain' : 'cover'}
+                    style={{ objectFit: contain ? 'contain' : 'cover' }}
+                    onLoad={noteThumbSize}
                     onError={(e) => {
                         const img = e?.currentTarget || e?.target;
                         if (img && !img.dataset.fb) {
@@ -65,7 +105,6 @@ function VideoCardBody({ video, onClick }) {
                 <h4>{title}</h4>
                 <div className="video-meta">
                     <span className="channel">{channel}</span>
-                    <span>{formatViews(video.views || 0)} Views</span>
                 </div>
             </div>
 
@@ -103,6 +142,7 @@ function VideoCardBody({ video, onClick }) {
                     height: 180px;
                     overflow: hidden;
                     border-radius: 0;
+                    background: #000;
                 }
 
                 .video-thumbnail :global(img) {
@@ -112,14 +152,42 @@ function VideoCardBody({ video, onClick }) {
                     transition: transform 0.3s;
                 }
 
+                .video-thumbnail--contain :global(img.video-thumb-foreground) {
+                    object-fit: contain;
+                    z-index: 1;
+                }
+
+                .video-thumbnail__blur {
+                    position: absolute;
+                    inset: 0;
+                    overflow: hidden;
+                    pointer-events: none;
+                    z-index: 0;
+                }
+
+                .video-thumbnail__blur :global(img) {
+                    object-fit: cover;
+                    transform: scale(1.3);
+                    filter: blur(18px) brightness(0.45) saturate(1.1);
+                }
+
                 .video-card:hover .video-thumbnail :global(img) {
                     transform: scale(1.05);
+                }
+
+                .video-card:hover .video-thumbnail__blur :global(img) {
+                    transform: scale(1.35);
+                }
+
+                .video-card:hover .video-thumbnail--contain :global(img.video-thumb-foreground) {
+                    transform: none;
                 }
 
                 .video-duration {
                     position: absolute;
                     bottom: 8px;
                     right: 8px;
+                    z-index: 2;
                     padding: 3px 6px;
                     background: rgba(0, 0, 0, 0.85);
                     border-radius: 4px;
@@ -132,6 +200,7 @@ function VideoCardBody({ video, onClick }) {
                     position: absolute;
                     top: 50%;
                     left: 50%;
+                    z-index: 2;
                     transform: translate(-50%, -50%);
                     width: 50px;
                     height: 50px;
@@ -190,7 +259,7 @@ const COMPARED_VIDEO_FIELDS = [
     'thumbnail_url',
     'duration',
     'channel',
-    'views'
+    'playback_type'
 ];
 
 export function areVideoCardPropsEqual(prev, next) {
