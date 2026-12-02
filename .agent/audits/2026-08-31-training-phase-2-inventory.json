@@ -172558,6 +172558,7 @@
           "__tests__/gsc-series2-phase6.test.mjs",
           "__tests__/phase21-dataset-schema.test.mjs",
           "__tests__/the-summary-carries-the-schema.law.test.mjs",
+          "__tests__/trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs",
           "src/components/seo/HubPageSummary.js"
         ]
       },
@@ -188258,6 +188259,7 @@
           "__tests__/gsc-series2-phase6.test.mjs",
           "__tests__/phase21-dataset-schema.test.mjs",
           "__tests__/the-summary-carries-the-schema.law.test.mjs",
+          "__tests__/trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs",
           "src/components/seo/HubPageSummary.js"
         ]
       },
