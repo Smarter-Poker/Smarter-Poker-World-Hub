@@ -1653,6 +1653,8 @@ jobs:
             __tests__/phase6-content-dispatch.test.mjs \
             __tests__/native-push-fcm.test.mjs \
             __tests__/login-bridge-probe-relay.test.mjs \
+            scripts/ci/test-world-hub-schema-contract.mjs \
+            scripts/ci/test-migration-column-safety.mjs \
             __tests__/revenuecat-webhook.test.mjs \
             __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
             __tests__/native-app-cors.test.mjs \
