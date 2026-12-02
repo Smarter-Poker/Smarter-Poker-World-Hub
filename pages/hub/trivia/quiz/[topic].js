@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -74,6 +75,7 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                 canonical={`/hub/trivia/quiz/${topic.slug}`}
                 jsonLd={quizJsonLd}
             />
+            <UniversalHeader pageDepth={2} />
             <main
                 data-public-quiz-topic={topic.slug}
                 style={{

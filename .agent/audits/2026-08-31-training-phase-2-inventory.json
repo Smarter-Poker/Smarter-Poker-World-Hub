@@ -4966,7 +4966,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5043,7 +5042,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5122,7 +5120,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5185,7 +5182,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5261,7 +5257,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5339,7 +5334,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5397,7 +5391,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5461,7 +5454,6 @@
             "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
             "__tests__/every-lesson-answers-first.law.test.mjs",
             "__tests__/freeroll-prizes-are-chips.test.mjs",
-            "__tests__/global-header-approved.test.mjs",
             "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
             "__tests__/horse-poker-gto-policy.test.mjs",
             "__tests__/indexnow-submit.test.mjs",
@@ -5512,7 +5504,6 @@
         "__tests__/every-hub-product-page-carries-its-schema.law.test.mjs",
         "__tests__/every-lesson-answers-first.law.test.mjs",
         "__tests__/freeroll-prizes-are-chips.test.mjs",
-        "__tests__/global-header-approved.test.mjs",
         "__tests__/gsc-audit-remediation-20261126.law.test.mjs",
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/indexnow-submit.test.mjs",
@@ -161277,11 +161268,12 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-series2-phase6.test.mjs"
+          "__tests__/gsc-series2-phase6.test.mjs",
+          "pages/hub/trivia/quiz/[topic].js"
         ]
       },
       {
@@ -176077,11 +176069,12 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
-          "__tests__/gsc-series2-phase6.test.mjs"
+          "__tests__/gsc-series2-phase6.test.mjs",
+          "pages/hub/trivia/quiz/[topic].js"
         ]
       },
       {
