@@ -194,13 +194,7 @@ const ACADEMY_COMMAND_CSS = `
   outline-offset: 2px;
 }
 .sp-wall-tracker-print-only {
-  position: fixed;
-  left: -9999px;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  pointer-events: none;
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .sp-academy-main,
@@ -220,7 +214,8 @@ const ACADEMY_COMMAND_CSS = `
     visibility: visible !important;
   }
   body.sp-print-wall-tracker .sp-wall-tracker-print-only {
-    position: fixed !important;
+    display: block !important;
+    position: absolute !important;
     inset: 16px !important;
     left: 16px !important;
     top: 16px !important;
