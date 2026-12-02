@@ -330,6 +330,7 @@ const READ_DEFAULTS = [
     column: 'trivia_preferences',
     defaults: {
       soundEffects: true,
+      shotClockTicks: true,
       timerEnabled: true,
       hintsEnabled: false,
       autoAdvanceOnCorrect: false,

@@ -434,6 +434,7 @@ export function buildSpoilerFreeShareGrid({
     correct = 0,
     total = 0,
     streak = 0,
+    ref = 'trivia_share',
     baseUrl = 'https://smarter.poker',
 } = {}) {
     const raw = String(grid || '').trim().toUpperCase();
@@ -448,7 +449,8 @@ export function buildSpoilerFreeShareGrid({
         rows.push(symbols.slice(idx, idx + 5).join(''));
     }
     const cleanMode = typeof mode === 'string' && /^[a-z0-9-]+$/i.test(mode.trim()) ? mode.trim().toLowerCase() : 'daily';
-    const challengeUrl = `${baseUrl}/hub/trivia/${cleanMode}?targetScore=${safeCorrect}`;
+    const cleanRef = typeof ref === 'string' && /^[a-z0-9_-]{1,32}$/i.test(ref.trim()) ? ref.trim() : '';
+    const challengeUrl = `${baseUrl}/hub/trivia/${cleanMode}?targetScore=${safeCorrect}${cleanRef ? `&ref=${encodeURIComponent(cleanRef)}` : ''}`;
     const header = [
         `Smarter.Poker ${modeTitle || 'Poker Trivia'}`,
         safeTotal > 0 ? `${safeCorrect}/${safeTotal}` : null,
@@ -459,4 +461,118 @@ export function buildSpoilerFreeShareGrid({
         ...(rows.length > 0 ? rows : []),
         `Beat My Score: ${challengeUrl}`,
     ].join('\n');
+}
+
+/**
+ * Combines account-level trivia_category_mastery rows and settled missed items
+ * to rank categories by coaching priority (lowest accuracy + highest miss load).
+ * Pure, deterministic, zero side effects.
+ */
+export function computeCategoryWeaknessWeights(masteryRows = [], missedItems = []) {
+    const statsByCat = new Map();
+
+    const ensure = (rawCat) => {
+        const key = typeof rawCat === 'string' ? rawCat.trim().toLowerCase() : '';
+        if (!key) return null;
+        if (!statsByCat.has(key)) {
+            statsByCat.set(key, {
+                category: key,
+                label: TRAINING_SPOT_MAP[key]?.categoryLabel || key.replace(/_/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase()),
+                totalAnswered: 0,
+                correctCount: 0,
+                missCount: 0,
+                missedItemCount: 0,
+            });
+        }
+        return statsByCat.get(key);
+    };
+
+    for (const row of Array.isArray(masteryRows) ? masteryRows : []) {
+        if (!row || typeof row !== 'object') continue;
+        const entry = ensure(row.category);
+        if (!entry) continue;
+        const total = Math.max(0, Math.floor(Number(row.total_answered) || 0));
+        const correct = Math.min(total, Math.max(0, Math.floor(Number(row.correct_count) || 0)));
+        entry.totalAnswered += total;
+        entry.correctCount += correct;
+    }
+
+    for (const item of Array.isArray(missedItems) ? missedItems : []) {
+        if (!item || typeof item !== 'object') continue;
+        const entry = ensure(item.category);
+        if (!entry) continue;
+        entry.missCount += Math.max(1, Math.floor(Number(item.missCount) || 1));
+        entry.missedItemCount += 1;
+    }
+
+    const ranked = [];
+    for (const entry of statsByCat.values()) {
+        const accuracyPct = entry.totalAnswered > 0
+            ? Math.round((entry.correctCount / entry.totalAnswered) * 100)
+            : null;
+        const sampleWeight = entry.totalAnswered > 0 ? Math.min(1, entry.totalAnswered / 10) : 0;
+        const accuracyGapScore = accuracyPct === null ? 0 : (100 - accuracyPct) * sampleWeight;
+        const missLoadScore = entry.missCount * 8 + entry.missedItemCount * 4;
+        const weaknessScore = Number((accuracyGapScore + missLoadScore).toFixed(2));
+        ranked.push({
+            ...entry,
+            accuracyPct,
+            weaknessScore,
+        });
+    }
+
+    ranked.sort((a, b) => (
+        b.weaknessScore - a.weaknessScore
+        || b.missCount - a.missCount
+        || a.category.localeCompare(b.category)
+    ));
+    return ranked;
+}
+
+/**
+ * Builds a zero-reward Weak-Spot Smart Practice deck weighted by
+ * trivia_category_mastery accuracy gaps + Leitner due status + miss density.
+ */
+export function buildWeakSpotSmartPracticeDeck(
+    items,
+    masteryRows = [],
+    srsState = {},
+    limit = 10,
+    nowMs = Date.now(),
+) {
+    const safeLimit = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : 10;
+    const validItems = (Array.isArray(items) ? items : []).filter(isDrillableStudyItem);
+    const weights = computeCategoryWeaknessWeights(masteryRows, validItems);
+    if (safeLimit === 0 || validItems.length === 0) {
+        return { questions: [], topWeakCategories: weights.slice(0, 3) };
+    }
+
+    const weightMap = new Map(weights.map((entry) => [entry.category, entry.weaknessScore]));
+    const safeState = sanitizeStudySrsState(srsState);
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+
+    const ordered = validItems.slice().sort((a, b) => {
+        const aDue = isItemDueForReview(a, safeState, now) ? 0 : 1;
+        const bDue = isItemDueForReview(b, safeState, now) ? 0 : 1;
+        if (aDue !== bDue) return aDue - bDue;
+
+        const aWeight = weightMap.get(String(a.category || '').trim().toLowerCase()) || 0;
+        const bWeight = weightMap.get(String(b.category || '').trim().toLowerCase()) || 0;
+        if (aWeight !== bWeight) return bWeight - aWeight;
+
+        const aBox = normalizeSrsEntry(safeState[a.questionId])?.box ?? LEITNER_MIN_BOX;
+        const bBox = normalizeSrsEntry(safeState[b.questionId])?.box ?? LEITNER_MIN_BOX;
+        if (aBox !== bBox) return aBox - bBox;
+
+        const aMiss = Number(a.missCount) || 1;
+        const bMiss = Number(b.missCount) || 1;
+        if (aMiss !== bMiss) return bMiss - aMiss;
+
+        return String(a.questionId || '').localeCompare(String(b.questionId || ''));
+    });
+
+    return {
+        questions: ordered.slice(0, safeLimit),
+        topWeakCategories: weights.slice(0, 3),
+    };
 }
