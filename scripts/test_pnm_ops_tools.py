@@ -1,0 +1,94 @@
+import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pnm_website_health_check as health
+import pnm_live_canary as canary
+
+
+class PnmWebsiteHealthCheckTests(unittest.TestCase):
+    def test_classifies_http_statuses_and_parked_domains(self):
+        self.assertEqual(health.classify_website_response("", None)["health"], "missing")
+        self.assertEqual(health.classify_website_response("popspoker.com", None)["reason"], "invalid_scheme")
+        self.assertEqual(health.classify_website_response("https://example.com", 200, body_snippet="<html>Poker Room</html>")["health"], "ok")
+        self.assertEqual(health.classify_website_response("https://example.com", 403)["health"], "warning")
+        self.assertEqual(health.classify_website_response("https://example.com", 404)["health"], "broken")
+        self.assertEqual(health.classify_website_response("https://example.com", 500)["health"], "broken")
+        self.assertEqual(
+            health.classify_website_response("https://example.com", 200, body_snippet="This domain is for sale")["reason"],
+            "parked_or_closed_copy",
+        )
+        self.assertEqual(
+            health.classify_website_response("https://example.com", None, error="SSL: CERTIFICATE_VERIFY_FAILED")["reason"],
+            "tls_error",
+        )
+
+    def test_audit_snapshot_websites_summarizes_counts(self):
+        venues = [
+            {"id": 1, "name": "Room A", "city": "Vegas", "state": "NV", "website": "https://ok.example"},
+            {"id": 2, "name": "Room B", "city": "Austin", "state": "TX", "website": "https://dead.example"},
+            {"id": 3, "name": "Room C", "city": "Miami", "state": "FL", "website": None},
+        ]
+
+        def fake_probe(url):
+            if "dead" in url:
+                return health.classify_website_response(url, 404)
+            return health.classify_website_response(url, 200)
+
+        report = health.audit_snapshot_websites(venues, probe_fn=fake_probe, max_workers=2)
+        self.assertEqual(report["total_venues"], 3)
+        self.assertEqual(report["checked_urls"], 2)
+        self.assertEqual(report["missing_urls"], 1)
+        self.assertEqual(report["ok_count"], 1)
+        self.assertEqual(report["broken_count"], 1)
+        self.assertEqual(report["broken"][0]["venue_id"], 2)
+
+
+class PnmLiveCanaryTests(unittest.TestCase):
+    def test_evaluate_canary_passes_on_healthy_responses_and_fails_on_leaks(self):
+        good_venues = [
+            {"id": i, "slug": f"room-{i}", "timezone": "America/Chicago", "latitude": 30.0, "longitude": -97.0, "website": "https://example.com"}
+            for i in range(520)
+        ]
+
+        def make_fetcher(leak_scraped=False, degrade_daily=False):
+            def _fetch(url):
+                if url.endswith("/api/health"):
+                    return 200, {}, {"status": "ok", "commitSha": "abc123", "checks": {"db": {"status": "ok"}}}
+                if url.endswith("snapshot.json"):
+                    return 200, {}, {"venues": good_venues}
+                if "/api/poker/venues?id=" in url:
+                    data = {"id": 1828, "name": "Lodge", "schedule_freshness": {"status": "current"}}
+                    if leak_scraped:
+                        data["schedule_last_scraped_at"] = "2026-12-02T00:00:00Z"
+                    return 200, {}, {"success": True, "data": data}
+                if "/api/poker/checkins" in url:
+                    return 200, {}, {"success": True, "checkins": [{"id": 1, "user_name": "Alice"}]}
+                if "/api/poker/follow" in url:
+                    return 401, {}, {"success": False}
+                if "/api/poker/daily-tournaments" in url:
+                    return 200, {"cache-control": "public, s-maxage=120"}, {
+                        "tournaments": [{"id": i} for i in range(200)],
+                        "meta": {"degraded": degrade_daily},
+                    }
+                if "/api/poker/series" in url:
+                    return 200, {}, {"data": [{"series_name": f"Series {i}"} for i in range(80)]}
+                if "/api/poker/live-tables" in url:
+                    return 200, {}, {"venues": [{"slug": f"v-{i}"} for i in range(100)]}
+                return 404, {}, {}
+            return _fetch
+
+        ok_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher())
+        self.assertTrue(ok_report["ok"])
+        self.assertEqual(ok_report["failed"], 0)
+
+        leak_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(leak_scraped=True))
+        self.assertFalse(leak_report["ok"])
+
+        degraded_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(degrade_daily=True))
+        self.assertFalse(degraded_report["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

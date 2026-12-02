@@ -192,7 +192,7 @@ export default function FavoritesTabPanel({
                 <span className="results-count">{favVenues.length} Saved {favVenues.length !== 1 ? 'Venues' : 'Venue'}</span>
                 {favVenues.length >= 2 && (
                     <a
-                        href="/hub/poker-near-me/lobby?pod=compare"
+                        href={`/hub/poker-near-me/lobby?pod=compare&compareIds=${encodeURIComponent(favVenues.slice(0, 3).map(v => v.id).join(','))}`}
                         className="pnm-console-cta"
                         style={{ textDecoration: 'none', fontSize: 12, padding: '6px 12px' }}
                     >

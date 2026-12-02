@@ -585,6 +585,8 @@ Disallow: /*?*page=
 Sitemap: https://smarter.poker/sitemap_index.xml
 Sitemap: https://smarter.poker/sitemap.xml
 Sitemap: https://smarter.poker/sitemap-core.xml
+Sitemap: https://smarter.poker/sitemap-tools.xml
+Sitemap: https://smarter.poker/sitemap-authority.xml
 Sitemap: https://smarter.poker/sitemap-venues.xml
 Sitemap: https://smarter.poker/sitemap-tournaments.xml
 Sitemap: https://smarter.poker/sitemap-series.xml

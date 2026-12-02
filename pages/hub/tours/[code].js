@@ -1105,6 +1105,29 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                   );
                 })}
               </div>
+              {(() => {
+                const pastStops = (allStops || []).filter((st) => st.timing === 'past');
+                if (pastStops.length === 0) return null;
+                return (
+                  <div className="tour-past-editions" style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(148,163,184,0.2)' }}>
+                    <h3 className="section-title" style={{ fontSize: '15px', marginBottom: '10px' }}>Past Editions ({pastStops.length})</h3>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+                      {pastStops.slice(0, 12).map((ps, pIdx) => (
+                        <li key={'past-' + pIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontSize: '13px', color: 'rgba(226,232,240,0.82)' }}>
+                          <span>
+                            <strong>{ps.stop_name || ps.name}</strong>
+                            {ps.stop_city || ps.stop_state ? ` (${[ps.stop_city, ps.stop_state].filter(Boolean).join(', ')})` : ''}
+                          </span>
+                          <span>
+                            {formatDateRange(ps.stop_start_date, ps.stop_end_date) || ps.dates || 'Completed'}
+                            {ps.events?.length > 0 ? ` · ${ps.events.length} Events` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
             </PokerNearMePanelShell>
             )}
 

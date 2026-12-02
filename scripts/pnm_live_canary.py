@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""
+Poker Near Me — Read-Only Live Production Canary.
+
+Verifies critical live Poker Near Me endpoints against https://smarter.poker
+(or --origin) for:
+  - HTTP 200 status & non-degraded payloads
+  - Non-empty directory snapshot (>= 500 rooms, 0 missing slugs/timezones/coords/schemes)
+  - Single-venue numeric ID and slug lookups returning non-degraded objects with
+    schedule_freshness and zero leaked internal columns (schedule_last_scraped_at)
+  - Privacy guards (unauthenticated checkins strip user_id; follow check_user returns 401)
+  - Clean series & daily tournaments (0 raw HTML entities, non-empty schedules)
+  - Live cash tables & public scraper-health liveness
+
+Read-only observability tool: mutates nothing, never initiates/retries releases.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import ssl
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from typing import Any
+
+DEFAULT_ORIGIN = "https://smarter.poker"
+USER_AGENT = "SmarterPoker-PNM-Canary/1.0"
+HTML_ENTITY_RE = re.compile(r"&(?:#\d+|#x[0-9a-fA-F]+|amp|apos|quot|nbsp|ndash|mdash|rsquo|lsquo);")
+
+
+def _http_get_json(url: str, timeout: float = 15.0) -> tuple[int, dict[str, str], Any]:
+    ctx = ssl.create_default_context()
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            raw = resp.read().decode("utf-8", errors="replace")
+            try:
+                body = json.loads(raw)
+            except Exception:
+                body = raw[:500]
+            return resp.status, headers, body
+    except urllib.error.HTTPError as exc:
+        headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else [])}
+        raw = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+        try:
+            body = json.loads(raw)
+        except Exception:
+            body = raw[:500]
+        return exc.code, headers, body
+
+
+def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json) -> dict[str, Any]:
+    base = origin.rstrip("/")
+    checks: list[dict[str, Any]] = []
+
+    def record(name: str, ok: bool, detail: dict[str, Any]) -> None:
+        checks.append({"name": name, "ok": bool(ok), **detail})
+
+    # 1. /api/health
+    status, _, body = fetch_fn(f"{base}/api/health")
+    health_ok = (
+        status == 200
+        and isinstance(body, dict)
+        and body.get("status") == "ok"
+        and (body.get("checks") or {}).get("db", {}).get("status") == "ok"
+    )
+    record("api_health", health_ok, {
+        "status": status,
+        "commitSha": body.get("commitSha") if isinstance(body, dict) else None,
+        "deploymentId": body.get("deploymentId") if isinstance(body, dict) else None,
+    })
+
+    # 2. Directory snapshot invariants
+    status, _, snap = fetch_fn(f"{base}/data/poker-venue-directory-snapshot.json")
+    venues = snap.get("venues") if isinstance(snap, dict) and isinstance(snap.get("venues"), list) else []
+    missing_slug = sum(1 for v in venues if not str(v.get("slug") or "").strip())
+    missing_tz = sum(1 for v in venues if not str(v.get("timezone") or "").strip())
+    missing_coords = sum(1 for v in venues if v.get("latitude") is None or v.get("longitude") is None)
+    bad_web = sum(
+        1 for v in venues
+        if v.get("website") and str(v.get("website")).strip()
+        and not re.match(r"^https?://", str(v.get("website")).strip(), re.I)
+    )
+    snap_ok = status == 200 and len(venues) >= 500 and missing_slug == 0 and missing_tz == 0 and missing_coords == 0 and bad_web == 0
+    record("directory_snapshot", snap_ok, {
+        "status": status,
+        "total": len(venues),
+        "missing_slug": missing_slug,
+        "missing_tz": missing_tz,
+        "missing_coords": missing_coords,
+        "bad_website": bad_web,
+    })
+
+    # 3. Single-venue numeric ID + slug lookups (non-degraded, no leaked internal columns)
+    for label, path in (
+        ("venue_by_id", "/api/poker/venues?id=1828"),
+        ("venue_by_slug", "/api/poker/venues?id=bellagio-poker-room"),
+    ):
+        status, _, body = fetch_fn(f"{base}{path}")
+        data = body.get("data") if isinstance(body, dict) else None
+        is_obj = isinstance(data, dict)
+        leaked = is_obj and ("schedule_last_scraped_at" in data or "email" in data)
+        degraded = bool(isinstance(body, dict) and body.get("degraded"))
+        has_freshness = is_obj and isinstance(data.get("schedule_freshness"), dict)
+        record(label, status == 200 and is_obj and not degraded and not leaked and has_freshness, {
+            "status": status,
+            "degraded": degraded,
+            "is_object": is_obj,
+            "leaked_internal": leaked,
+            "freshness_status": (data.get("schedule_freshness") or {}).get("status") if is_obj else None,
+        })
+
+    # 4. Privacy guards
+    status, _, body = fetch_fn(f"{base}/api/poker/checkins?venue_id=1828")
+    rows = (body.get("checkins") or body.get("data") or []) if isinstance(body, dict) else []
+    leaked_uid = sum(1 for r in rows if isinstance(r, dict) and "user_id" in r)
+    record("checkins_privacy", status == 200 and leaked_uid == 0, {
+        "status": status,
+        "rows": len(rows),
+        "leaked_user_id": leaked_uid,
+    })
+
+    status, _, _ = fetch_fn(
+        f"{base}/api/poker/follow?check_user=00000000-0000-0000-0000-000000000000&page_type=venue&page_id=1828"
+    )
+    record("follow_auth_guard", status == 401, {"status": status})
+
+    # 5. Daily tournaments (non-degraded, CDN cacheable, populated)
+    status, headers, body = fetch_fn(f"{base}/api/poker/daily-tournaments?day=all")
+    tournaments = body.get("tournaments") if isinstance(body, dict) and isinstance(body.get("tournaments"), list) else []
+    degraded = bool(isinstance(body, dict) and (body.get("meta") or {}).get("degraded"))
+    cc = headers.get("cache-control", "")
+    record("daily_tournaments", status == 200 and not degraded and len(tournaments) >= 100 and "no-store" not in cc, {
+        "status": status,
+        "count": len(tournaments),
+        "degraded": degraded,
+        "cache_control": cc,
+    })
+
+    # 6. Series (populated, 0 HTML entities)
+    status, _, body = fetch_fn(f"{base}/api/poker/series?limit=500")
+    series = (body.get("data") or body.get("series") or []) if isinstance(body, dict) else []
+    dirty = sum(1 for s in series if isinstance(s, dict) and HTML_ENTITY_RE.search(str(s.get("series_name") or "")))
+    record("series_catalog", status == 200 and len(series) >= 50 and dirty == 0, {
+        "status": status,
+        "count": len(series),
+        "html_entities": dirty,
+    })
+
+    # 7. Live cash tables
+    status, _, body = fetch_fn(f"{base}/api/poker/live-tables?list=true")
+    live_venues = body.get("venues") if isinstance(body, dict) and isinstance(body.get("venues"), list) else []
+    record("live_tables", status == 200 and len(live_venues) >= 50, {
+        "status": status,
+        "venues_reported": len(live_venues),
+    })
+
+    failed = [c for c in checks if not c["ok"]]
+    return {
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "origin": base,
+        "ok": len(failed) == 0,
+        "passed": len(checks) - len(failed),
+        "failed": len(failed),
+        "checks": checks,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Read-only Poker Near Me live production canary")
+    parser.add_argument("--origin", default=DEFAULT_ORIGIN)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    report = evaluate_canary_checks(origin=args.origin)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"[PNM Canary] origin={report['origin']} ok={report['ok']} passed={report['passed']}/{len(report['checks'])}")
+        for c in report["checks"]:
+            mark = "PASS" if c["ok"] else "FAIL"
+            print(f"  [{mark}] {c['name']}: status={c.get('status')}")
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,195 @@
+/**
+ * API: GET /api/poker/calendar-feed
+ *
+ * Live subscribable RFC 5545 (.ics) poker tournament calendar feed for:
+ *   - A single venue:     /api/poker/calendar-feed?venue_id=1828
+ *   - A trip / watchlist: /api/poker/calendar-feed?venue_ids=1828,2499&start=2026-12-01&end=2026-12-15
+ *
+ * Apple Calendar, Google Calendar, and Outlook can subscribe directly to this
+ * URL so schedule updates stay automatically synchronized.
+ */
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
+import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+
+let _sb = null;
+function getSupabase() {
+  if (!_sb) {
+    _sb = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    );
+  }
+  return _sb;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_VENUE_IDS = 12;
+const MAX_EVENTS = 120;
+
+function formatIcsLocalDateTime(isoDate, minutesOfDay) {
+  const ymd = String(isoDate).replace(/-/g, '');
+  const hh = String(Math.floor(minutesOfDay / 60) % 24).padStart(2, '0');
+  const mm = String(minutesOfDay % 60).padStart(2, '0');
+  return `${ymd}T${hh}${mm}00`;
+}
+
+function addMinutesToYmd(isoDate, startMinutes, deltaMinutes) {
+  const total = startMinutes + deltaMinutes;
+  const dayOverflow = Math.floor(total / 1440);
+  const rem = ((total % 1440) + 1440) % 1440;
+  if (dayOverflow === 0) return formatIcsLocalDateTime(isoDate, rem);
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + dayOverflow));
+  const nextYmd = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+  const hh = String(Math.floor(rem / 60)).padStart(2, '0');
+  const mm = String(rem % 60).padStart(2, '0');
+  return `${nextYmd}T${hh}${mm}00`;
+}
+
+export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments, generatedAt = new Date() }) {
+  const dtstamp = generatedAt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Smarter.Poker//Poker Near Me Calendar Feed//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${cleanIcsText(calendarName || 'Smarter.Poker Schedule')}`,
+    'X-WR-CALDESC:Live poker tournament schedule from Smarter.Poker Poker Near Me',
+    'REFRESH-INTERVAL;VALUE=DURATION:PT6H',
+    'X-PUBLISHED-TTL:PT6H',
+  ];
+
+  const rows = (tournaments || []).slice(0, MAX_EVENTS);
+  for (const t of rows) {
+    const eventDate = t.event_date ? String(t.event_date).slice(0, 10) : null;
+    if (!eventDate || !ISO_DATE_RE.test(eventDate)) continue;
+    const venue = venuesById.get(Number(t.venue_id)) || {};
+    const tz = venue.timezone || 'America/Chicago';
+    const startMin = parseTimeToMinutes(t.start_time);
+    const titleParts = [
+      t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : null,
+      t.tournament_name || t.game_type || 'Daily Tournament',
+      t.guaranteed ? `($${Number(t.guaranteed).toLocaleString()} GTD)` : null,
+    ].filter(Boolean);
+    const summary = `${venue.name || t.venue_name || 'Poker Room'} - ${titleParts.join(' ')}`;
+    const location = [venue.name || t.venue_name, venue.address, venue.city, venue.state].filter(Boolean).join(', ');
+    const descParts = [
+      venue.name ? `Room: ${venue.name}` : null,
+      t.buy_in ? `Buy-In: $${Number(t.buy_in).toLocaleString()}` : null,
+      t.guaranteed ? `Guaranteed: $${Number(t.guaranteed).toLocaleString()}` : null,
+      t.starting_stack ? `Starting Stack: ${t.starting_stack}` : null,
+      t.blind_levels ? `Blinds: ${t.blind_levels}` : null,
+      `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
+    ].filter(Boolean);
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:pnm-vdt-${t.id || `${t.venue_id}-${eventDate}-${startMin ?? 0}`}@smarter.poker`);
+    lines.push(`DTSTAMP:${dtstamp}`);
+    if (startMin != null) {
+      lines.push(`DTSTART;TZID=${tz}:${formatIcsLocalDateTime(eventDate, startMin)}`);
+      lines.push(`DTEND;TZID=${tz}:${addMinutesToYmd(eventDate, startMin, 240)}`);
+    } else {
+      const ymd = eventDate.replace(/-/g, '');
+      lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+    }
+    lines.push(`SUMMARY:${cleanIcsText(summary)}`);
+    if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
+    lines.push(`DESCRIPTION:${cleanIcsText(descParts.join('\n'))}`);
+    if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  if (!applyRateLimit(req, res, { max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' })) {
+    return;
+  }
+
+  const rawVenueId = Array.isArray(req.query.venue_id) ? req.query.venue_id[0] : req.query.venue_id;
+  const rawVenueIds = Array.isArray(req.query.venue_ids) ? req.query.venue_ids[0] : req.query.venue_ids;
+  const rawStart = Array.isArray(req.query.start) ? req.query.start[0] : req.query.start;
+  const rawEnd = Array.isArray(req.query.end) ? req.query.end[0] : req.query.end;
+
+  const idTokens = [
+    ...(rawVenueId ? [String(rawVenueId)] : []),
+    ...(rawVenueIds ? String(rawVenueIds).split(',') : []),
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (idTokens.length === 0 || idTokens.length > MAX_VENUE_IDS || idTokens.some((t) => !/^\d{1,9}$/.test(t))) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
+      success: false,
+      error: `Provide 1 to ${MAX_VENUE_IDS} numeric venue_id or venue_ids values`,
+    });
+  }
+  if (rawStart && !ISO_DATE_RE.test(String(rawStart).trim())) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({ success: false, error: 'start must be YYYY-MM-DD' });
+  }
+  if (rawEnd && !ISO_DATE_RE.test(String(rawEnd).trim())) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({ success: false, error: 'end must be YYYY-MM-DD' });
+  }
+
+  const venueIds = [...new Set(idTokens.map((t) => Number.parseInt(t, 10)))].filter((n) => n > 0).slice(0, MAX_VENUE_IDS);
+  try {
+    const sb = getSupabase();
+    const { data: venues, error: vErr } = await sb
+      .from('poker_venues')
+      .select('id, name, address, city, state, timezone, is_active, is_suppressed')
+      .in('id', venueIds.slice(0, MAX_VENUE_IDS));
+    if (vErr) throw vErr;
+
+    const activeVenues = (venues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
+    if (activeVenues.length === 0) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(404).json({ success: false, error: 'No active venues found' });
+    }
+    const venuesById = new Map(activeVenues.map((v) => [Number(v.id), v]));
+    const activeIds = activeVenues.map((v) => Number(v.id));
+
+    const { rows, error: tErr } = await readVenueTournamentRows(sb, activeIds);
+    if (tErr) throw tErr;
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const startBound = rawStart ? String(rawStart).trim() : todayIso;
+    const endBound = rawEnd ? String(rawEnd).trim() : null;
+
+    const qualified = qualifyVenueTournamentRows(rows || []).filter((t) => {
+      const d = t.event_date ? String(t.event_date).slice(0, 10) : null;
+      if (!d) return false;
+      if (d < startBound) return false;
+      if (endBound && d > endBound) return false;
+      return true;
+    });
+
+    qualified.sort((a, b) => String(a.event_date || '').localeCompare(String(b.event_date || '')) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
+
+    const calName = activeVenues.length === 1
+      ? `${activeVenues[0].name} Poker Schedule`
+      : `Smarter.Poker Trip Schedule (${activeVenues.length} Rooms)`;
+    const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: qualified });
+
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-schedule.ics"');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
+    return res.status(200).send(ics);
+  } catch (err) {
+    console.warn('[calendar-feed] Error:', err?.message || err);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(503).json({ success: false, error: 'Calendar feed temporarily unavailable' });
+  }
+}

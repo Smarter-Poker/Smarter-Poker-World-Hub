@@ -8,6 +8,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { resolveEditorialDeskByPath } from '../../lib/seo/authorityLinkGraph.mjs';
 // The solved-spot engine (~90KB of source) is loaded on demand. It only
 // produces a result for a URL that carries a spot in its query string; for a
 // bare URL, which is every server render and most visits, every tool key
@@ -57,6 +59,7 @@ export default function CitationBacklinkBox({
   const sharePermalink = liveQuerySuffix && !canonicalUrl.includes('?')
     ? `${canonicalUrl}${liveQuerySuffix}`
     : canonicalUrl;
+  const editorialDesk = resolveEditorialDeskByPath(canonicalUrl);
 
   const solvedSpotKey = slug || badgeType;
   useEffect(() => {
@@ -375,6 +378,35 @@ export default function CitationBacklinkBox({
             </div>
           );
         })}
+      </div>
+      <div
+        data-testid="citation-editorial-desk-bar"
+        style={{
+          marginTop: 14,
+          paddingTop: 12,
+          borderTop: '1px solid #1e3a5f',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          fontSize: 12.5,
+        }}
+      >
+        <span style={{ color: '#94a3b8' }}>
+          Audited By{' '}
+          <Link href={editorialDesk.href} style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>
+            {editorialDesk.name}
+          </Link>
+        </span>
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 14 }}>
+          <Link href="/compare/decision-matrix" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+            20-Scenario Poker Decision Matrix
+          </Link>
+          <Link href="/authors" style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}>
+            Editorial Audit Desks
+          </Link>
+        </span>
       </div>
     </section>
   );
