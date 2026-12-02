@@ -60,7 +60,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, leaders: [], truncated });
         }
 
-        // Group by user (skip anon / non-UUID so profiles.in('id', ...) never hits 22P02)
+        // Group by user (skip anon / non-UUID so profile lookup by id never hits 22P02)
         const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const userMap = {};
         for (const c of checkins) {

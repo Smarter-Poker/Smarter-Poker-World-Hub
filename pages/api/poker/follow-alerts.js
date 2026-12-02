@@ -110,7 +110,7 @@ export default async function handler(req, res) {
         ? sb.from('poker_venues').select('id, name, city, state, is_active, is_suppressed, canonical_venue_id').in('id', venueIds.slice(0, MAX_IDS))
         : Promise.resolve({ data: [], error: null }),
       dbSeriesIds.length
-        ? sb.from('poker_series').select('id, series_name, city, state, start_date, end_date, is_suppressed').in('id', dbSeriesIds)
+        ? sb.from('poker_series').select('id, series_name, city, state, start_date, end_date, is_suppressed').in('id', dbSeriesIds.slice(0, MAX_IDS))
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (venueRead.error) throw venueRead.error;

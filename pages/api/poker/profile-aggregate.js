@@ -284,10 +284,10 @@ export default async function handler(req, res) {
             const pokerSeriesDbIds = pokerSeriesRouteIds.map(id => fromPokerSeriesRouteId(id)).filter(Boolean);
             const [legacyRes, pokerRes] = await Promise.all([
                 legacySeriesIds.length > 0
-                    ? getSupabase().from('tournament_series').select('id, name, city, state').in('id', legacySeriesIds)
+                    ? getSupabase().from('tournament_series').select('id, name, city, state').in('id', legacySeriesIds.slice(0, 100))
                     : Promise.resolve({ data: [] }),
                 pokerSeriesDbIds.length > 0
-                    ? getSupabase().from('poker_series').select('id, series_name, city, state').in('id', pokerSeriesDbIds)
+                    ? getSupabase().from('poker_series').select('id, series_name, city, state').in('id', pokerSeriesDbIds.slice(0, 100))
                     : Promise.resolve({ data: [] }),
             ]);
             (legacyRes.data || []).forEach(r => { detailsById.series[String(r.id)] = r; });
