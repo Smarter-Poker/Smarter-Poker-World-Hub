@@ -29,19 +29,36 @@ function getSupabase() {
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20; // 20k rows ceiling — enough for the ranking window
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function fetchProfileMap(userIds) {
+    const validIds = [...new Set((userIds || []).filter((id) => UUID_RE.test(String(id || ''))))];
+    if (validIds.length === 0) return {};
+    const { data: profiles } = await getSupabase()
+        .from('profiles')
+        .select('id, username, display_name, avatar_url')
+        .in('id', validIds)
+        .limit(100);
+    const profileMap = {};
+    (profiles || []).forEach(p => { profileMap[p.id] = p; });
+    return profileMap;
+}
+
 async function fetchAllRows(buildQuery) {
     let rows = [];
+    let hadError = false;
     for (let page = 0; page < MAX_PAGES; page++) {
         const { data, error } = await buildQuery().range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
         if (error) {
             console.warn('[leaderboards] paged fetch error:', error.message);
+            hadError = true;
             break;
         }
         if (!data || data.length === 0) break;
         rows = rows.concat(data);
         if (data.length < PAGE_SIZE) break;
     }
-    return rows;
+    return { rows, hadError };
 }
 
 export default async function handler(req, res) {
@@ -61,16 +78,12 @@ export default async function handler(req, res) {
           return res.status(500).json({ error: 'Server configuration error' });
       }
 
-      // This handler pages through up to 60k rows across three tables and
-      // aggregates in JS; without a cache header every single visitor re-ran
-      // the whole scan.
-      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-
       const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
       const type = safeQ(req.query.type) || 'overall';
       const period = safeQ(req.query.period) || 'all';
       const limitRaw = safeQ(req.query.limit) || '25';
-      const maxLimit = Math.min(parseInt(limitRaw) || 25, 100);
+      const parsedMaxLimit = parseInt(limitRaw, 10);
+      const maxLimit = Math.min(Math.max(Number.isFinite(parsedMaxLimit) && parsedMaxLimit > 0 ? parsedMaxLimit : 25, 1), 100);
 
       // Calculate date filter
       let dateFilter = null;
@@ -83,12 +96,13 @@ export default async function handler(req, res) {
       
       // Vercel Edge Caching: Serve stale while revalidating in the background.
       // Limits database hits to 1 per minute max across all users.
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
 
       try {
           // Keyed by user_id. The merge used to be `leaders.find(...)` inside a
           // forEach over every distinct user — O(n^2) on the aggregate path.
           const leaderMap = new Map();
+          let anyFetchError = false;
           const bumpLeader = (id, field, count, weight) => {
               let entry = leaderMap.get(id);
               if (!entry) {
@@ -100,7 +114,7 @@ export default async function handler(req, res) {
           };
 
           if (type === 'checkins' || type === 'overall') {
-              const checkins = await fetchAllRows(() => {
+              const { rows: checkins, hadError } = await fetchAllRows(() => {
                   let q = getSupabase()
                       .from('venue_checkins')
                       .select('user_id, created_at')
@@ -108,22 +122,19 @@ export default async function handler(req, res) {
                   if (dateFilter) q = q.gte('created_at', dateFilter);
                   return q;
               });
+              if (hadError) anyFetchError = true;
 
               const counts = {};
               (checkins || []).forEach(c => {
-                  counts[c.user_id] = (counts[c.user_id] || 0) + 1;
+                  if (UUID_RE.test(String(c.user_id || ''))) {
+                      counts[c.user_id] = (counts[c.user_id] || 0) + 1;
+                  }
               });
 
               if (type === 'checkins') {
+                  if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
                   const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const userIds = sorted.map(([id]) => id);
-                  const { data: profiles } = await getSupabase()
-                      .from('profiles')
-                      .select('id, username, display_name, avatar_url')
-                      .in('id', userIds)
-                          .limit(100);
-                  const profileMap = {};
-                  (profiles || []).forEach(p => { profileMap[p.id] = p; });
+                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
 
                   return res.status(200).json({
                       type: 'checkins',
@@ -142,7 +153,7 @@ export default async function handler(req, res) {
           }
 
           if (type === 'reviews' || type === 'overall') {
-              const reviews = await fetchAllRows(() => {
+              const { rows: reviews, hadError } = await fetchAllRows(() => {
                   let q = getSupabase()
                       .from('venue_reviews')
                       .select('user_id, created_at')
@@ -150,22 +161,19 @@ export default async function handler(req, res) {
                   if (dateFilter) q = q.gte('created_at', dateFilter);
                   return q;
               });
+              if (hadError) anyFetchError = true;
 
               const counts = {};
               (reviews || []).forEach(r => {
-                  counts[r.user_id] = (counts[r.user_id] || 0) + 1;
+                  if (UUID_RE.test(String(r.user_id || ''))) {
+                      counts[r.user_id] = (counts[r.user_id] || 0) + 1;
+                  }
               });
 
               if (type === 'reviews') {
+                  if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
                   const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const userIds = sorted.map(([id]) => id);
-                  const { data: profiles } = await getSupabase()
-                      .from('profiles')
-                      .select('id, username, display_name, avatar_url')
-                      .in('id', userIds)
-                          .limit(100);
-                  const profileMap = {};
-                  (profiles || []).forEach(p => { profileMap[p.id] = p; });
+                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
 
                   return res.status(200).json({
                       type: 'reviews',
@@ -183,16 +191,10 @@ export default async function handler(req, res) {
           }
 
           if (type === 'activity' || type === 'overall') {
-              const posts = await fetchAllRows(() => {
+              const { rows: posts, hadError } = await fetchAllRows(() => {
                   let q = getSupabase()
                       .from('social_posts')
                       .select('author_id, created_at')
-                      // Deleted and non-public posts used to count toward a public
-                      // ranking, which made the board farmable: post, delete,
-                      // repeat, and keep the credit with no visible content.
-                      // `not.is.true` also matches NULL (the legacy default).
-                      // NULL visibility is treated as public, matching
-                      // migrations/20260422_fix_like_count_drift_and_trigger.sql.
                       .not('is_deleted', 'is', true)
                       .not('is_flagged', 'is', true)
                       .or('visibility.is.null,visibility.eq.public')
@@ -200,22 +202,17 @@ export default async function handler(req, res) {
                   if (dateFilter) q = q.gte('created_at', dateFilter);
                   return q;
               });
+              if (hadError) anyFetchError = true;
 
               const counts = {};
               (posts || []).forEach(p => {
-                  if (p.author_id) counts[p.author_id] = (counts[p.author_id] || 0) + 1;
+                  if (UUID_RE.test(String(p.author_id || ''))) counts[p.author_id] = (counts[p.author_id] || 0) + 1;
               });
 
               if (type === 'activity') {
+                  if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
                   const sorted = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).slice(0, maxLimit);
-                  const userIds = sorted.map(([id]) => id);
-                  const { data: profiles } = await getSupabase()
-                      .from('profiles')
-                      .select('id, username, display_name, avatar_url')
-                      .in('id', userIds)
-                          .limit(100);
-                  const profileMap = {};
-                  (profiles || []).forEach(p => { profileMap[p.id] = p; });
+                  const profileMap = await fetchProfileMap(sorted.map(([id]) => id));
 
                   return res.status(200).json({
                       type: 'activity',
@@ -233,17 +230,11 @@ export default async function handler(req, res) {
           }
 
           // Overall - return combined scores
+          if (anyFetchError) res.setHeader('Cache-Control', 'private, no-store');
           const leaders = Array.from(leaderMap.values());
           leaders.sort((a, b) => b.score - a.score);
           const topLeaders = leaders.slice(0, maxLimit);
-          const userIds = topLeaders.map(l => l.user_id);
-          const { data: profiles } = await getSupabase()
-              .from('profiles')
-              .select('id, username, display_name, avatar_url')
-              .in('id', userIds)
-                  .limit(100);
-          const profileMap = {};
-          (profiles || []).forEach(p => { profileMap[p.id] = p; });
+          const profileMap = await fetchProfileMap(topLeaders.map(l => l.user_id));
 
           return res.status(200).json({
               type: 'overall',

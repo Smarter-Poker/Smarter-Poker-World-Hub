@@ -186,6 +186,13 @@ async function handler(req, res) {
         return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
+
+      // Include platform CST business day in the cache key so midnight rollover
+      // never serves yesterday's calendar window from process memory.
+      const cacheDayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+      const routeCacheKey = `${cacheDayKey}:${JSON.stringify(req.query)}`;
+
       // CDN cache: Dynamic real-time capability override
       if (req.query._rt) {
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
@@ -193,16 +200,13 @@ async function handler(req, res) {
         res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
         
         // Memory Cache Check
-        const cacheKey = JSON.stringify(req.query);
-        if (routeCache.has(cacheKey)) {
-          const cached = routeCache.get(cacheKey);
+        if (routeCache.has(routeCacheKey)) {
+          const cached = routeCache.get(routeCacheKey);
           if (Date.now() - cached.time < CACHE_TTL_MS) {
             return res.status(200).json(cached.data);
           }
         }
       }
-
-      if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     let {
       day,
@@ -437,8 +441,10 @@ async function handler(req, res) {
             .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
             .or('is_suppressed.is.null,is_suppressed.eq.false')
             .order('id', { ascending: true });
-          if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin));
-          if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin));
+          const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+          const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+          if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+          if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
           if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
           if (search) {
             const s = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
@@ -677,8 +683,10 @@ async function handler(req, res) {
             .not('start_date', 'is', null)
             .order('id', { ascending: true });
           if (safeState) query = query.ilike('stop_state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
-          if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin));
-          if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin));
+          const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+          const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+          if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+          if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
           if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
           if (search) {
             const ts = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
@@ -771,7 +779,7 @@ async function handler(req, res) {
                      profile_photo_url, is_private, is_active, last_activity_at, created_at,
                      visibility_override_until )`)
           .eq('format', 'tournament')
-          .in('status', ['scheduled', 'confirmed'])
+          .in('status', ['scheduled', 'confirmed', 'in_progress'])
           .gte('scheduled_date', rangeStartKey)
           .lte('scheduled_date', rangeEndKey)
           .eq('group.is_private', false)
@@ -815,8 +823,16 @@ async function handler(req, res) {
             } else if (hasExplicitRadius && (publicGeo.lat == null || publicGeo.lng == null)) {
               continue;
             }
-            if (minBuyin && !(hg.buyin_min >= parseInt(minBuyin))) continue;
-            if (maxBuyin && hg.buyin_min != null && hg.buyin_min > parseInt(maxBuyin)) continue;
+            const parsedHgMin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+            const parsedHgMax = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+            if (Number.isFinite(parsedHgMin) && !(hg.buyin_min >= parsedHgMin)) continue;
+            if (Number.isFinite(parsedHgMax) && hg.buyin_min != null && hg.buyin_min > parsedHgMax) continue;
+            const hgNormGame = normalizeGameType(hg.game_type);
+            if (safeGameType && safeGameType !== 'all' && !String(hgNormGame || '').toLowerCase().includes(safeGameType.toLowerCase())) continue;
+            if (search) {
+              const hs = String(search).trim().toLowerCase();
+              if (hs && !homeEventName.toLowerCase().includes(hs) && !homeVenueName.toLowerCase().includes(hs) && !String(g.city || '').toLowerCase().includes(hs)) continue;
+            }
 
             homeEvents.push({
               source: 'home_game',
@@ -992,8 +1008,7 @@ async function handler(req, res) {
 
     // Store in node-memory cache if not explicitly avoiding it
     if (!req.query._rt && !isDegraded) {
-      const cacheKey = JSON.stringify(req.query);
-      routeCache.set(cacheKey, { time: Date.now(), data: responsePayload });
+      routeCache.set(routeCacheKey, { time: Date.now(), data: responsePayload });
       
       // Cleanup cache if it grows too large (prevent memory leak)
       if (routeCache.size > 200) {

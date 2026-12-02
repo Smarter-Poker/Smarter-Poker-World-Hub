@@ -119,7 +119,12 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
         }
       }
       for (const t of followed) {
-        if (t.kind === 'venue' && t.following && !rooms.has(String(t.id)) && sameCity(String(t.place || '').split(',')[0], checked.city)) {
+        const placeParts = String(t.place || '').split(',').map((part) => part.trim());
+        const placeCity = placeParts[0] || '';
+        const placeState = (placeParts[1] || '').toUpperCase();
+        if (t.kind === 'venue' && t.following && !rooms.has(String(t.id))
+          && sameCity(placeCity, checked.city)
+          && (!placeState || placeState === checked.state)) {
           rooms.set(String(t.id), { id: String(t.id), name: t.name, followed: true });
         }
       }

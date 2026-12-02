@@ -530,6 +530,25 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         }
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    const rollbackTourFollow = () => {
+      setIsFollowed(prevState);
+      setFollowerCount(prevCount);
+      try {
+        const tourCode = String(code);
+        const followed = JSON.parse(localStorage.getItem('followed-tours') || '[]');
+        const rolled = prevState
+          ? (followed.includes(tourCode) ? followed : [...followed, tourCode])
+          : followed.filter(t => t !== tourCode);
+        localStorage.setItem('followed-tours', JSON.stringify(rolled));
+      } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    };
+    if (!fetchHeaders['Authorization']) {
+      rollbackTourFollow();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sp:open-quick-signup', { detail: { source: 'tour_follow' } }));
+      }
+      return;
+    }
     fetch('/api/poker/follow', {
       method: 'POST',
       headers: fetchHeaders,
@@ -542,23 +561,15 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     .then(r => r.json())
     .then(data => {
       if (!data.success && data.error !== undefined) {
-        // API rejected — rollback UI to previous state
-        setIsFollowed(prevState);
-        setFollowerCount(prevCount);
-        // Rollback localStorage
-        try {
-          const tourCode = String(code);
-          const followed = JSON.parse(localStorage.getItem('followed-tours') || '[]');
-          const rolled = prevState
-            ? (followed.includes(tourCode) ? followed : [...followed, tourCode])
-            : followed.filter(t => t !== tourCode);
-          localStorage.setItem('followed-tours', JSON.stringify(rolled));
-        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+        rollbackTourFollow();
+      } else {
+        try { busEmit.socialFollowChanged(code, 'tour-detail', { added: newState }); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
       }
     })
-    .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
-    // Emit EventBus event for cross-page reactivity
-    try { busEmit.socialFollowChanged(code, 'tour-detail', { added: newState }); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    .catch(e => {
+      console.warn('[App] Handled promise rejection:', e?.message || e);
+      rollbackTourFollow();
+    });
   }
 
   function getAnonymousUserId() {
@@ -976,7 +987,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       </div>
                     )}
                     {srcEvents.length > 0 && srcEvents[0]?.data_quality === 'pending' && (
-                      <p className="sp-data-note"><PokerNearMeConsoleIcon name="alert" className="tour-inline-icon" />Showing Registry Data - Live Schedule Scrape Pending</p>
+                      <p className="sp-data-note"><PokerNearMeConsoleIcon name="alert" className="tour-inline-icon" />Preliminary Tour Dates - Full Event Schedule Pending</p>
                     )}
                   </>
                 );

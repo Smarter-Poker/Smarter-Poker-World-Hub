@@ -122,9 +122,9 @@ export default function DailyTournamentsTabPanel({
             return true;
         });
     }
-    if (dtMinBuyin) filtered = filtered.filter(t => (t.buy_in || 0) >= Number(dtMinBuyin));
-    if (dtMaxBuyin) filtered = filtered.filter(t => (t.buy_in || 0) <= Number(dtMaxBuyin));
-    if (dtMinGtd) filtered = filtered.filter(t => (t.guaranteed || 0) >= Number(dtMinGtd));
+    if (dtMinBuyin) filtered = filtered.filter(t => Number(t.buy_in) >= Number(dtMinBuyin));
+    if (dtMaxBuyin) filtered = filtered.filter(t => Number(t.buy_in) > 0 && Number(t.buy_in) <= Number(dtMaxBuyin));
+    if (dtMinGtd) filtered = filtered.filter(t => Number(t.guaranteed) >= Number(dtMinGtd));
 
     // Sort
     if (dtSort === 'buyin') filtered = [...filtered].sort((a, b) => (a.buy_in || 0) - (b.buy_in || 0));
@@ -220,7 +220,13 @@ export default function DailyTournamentsTabPanel({
                                 <span className="time-badge">{t.start_time}</span>
                                 <span className="badge game-type">{formatGameType(t.game_type)}</span>
                             </div>
-                            <h4>{t.venue_name}</h4>
+                            <h4>
+                                {t.venue_id ? (
+                                    <a href={`/hub/venues/${encodeURIComponent(t.venue_id)}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                                        {t.venue_name}
+                                    </a>
+                                ) : t.venue_name}
+                            </h4>
                             {(t.city || t.state) && <p className="card-location">{[t.city, t.state].filter(Boolean).join(', ')}</p>}
                             <div className="card-tags">
                                 <span className="tag buyin">{formatBuyIn(t.buy_in)}</span>
@@ -232,8 +238,8 @@ export default function DailyTournamentsTabPanel({
                             )}
                             <div className="card-footer">
                                 {t.venueType && t.venueType !== 'Unknown' && <span className="venue-type">{t.venueType.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>}
-                                {t.pokerAtlasUrl && (
-                                    <a href={t.pokerAtlasUrl} target="_blank" rel="noopener noreferrer" className="action-btn primary pnm-console-cta pnm-console-cta--primary">
+                                {t.pokerAtlasUrl && /^https?:\/\//i.test(String(t.pokerAtlasUrl).trim()) && (
+                                    <a href={String(t.pokerAtlasUrl).trim()} target="_blank" rel="noopener noreferrer" className="action-btn primary pnm-console-cta pnm-console-cta--primary">
                                         Info
                                     </a>
                                 )}

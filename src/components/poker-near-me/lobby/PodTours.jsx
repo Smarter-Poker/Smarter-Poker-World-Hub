@@ -27,10 +27,13 @@ export default function PodTours({
     });
   }
   if (tourState !== 'all') {
+    const stateRe = new RegExp(`\\b${tourState.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
     filteredTours = filteredTours.filter(t => {
-      if ((t.headquarters || '').includes(tourState) || (t.state === tourState)) return true;
+      if (String(t.state || '').toUpperCase() === tourState.toUpperCase()) return true;
+      if (stateRe.test(String(t.headquarters || ''))) return true;
+      if (Array.isArray(t.regions) && t.regions.some(r => stateRe.test(String(r || '')))) return true;
       const allStops = [...(t.upcoming_series || []), ...(t.stops_2026 || []), ...(t.series_2026 || [])];
-      return allStops.some(s => (s.location || s.state || '').includes(tourState));
+      return allStops.some(s => String(s.state || '').toUpperCase() === tourState.toUpperCase() || stateRe.test(String(s.location || '')));
     });
   }
   
@@ -77,15 +80,18 @@ export default function PodTours({
 
       {filteredTours.length > 0 ? (
         <LobbyPodCardList>
-          {filteredTours.map((t, i) => (
-            <TourCard
-              key={t.tour_code || t.id || `tour-${i}`}
-              tour={t}
-              isFavorited={!!favorites['tour-' + (t.id || t.tour_code)]}
-              onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(t.id || t.tour_code, t, 'tour'); }}
-              onNavigate={(path) => router.push(path)}
-            />
-          ))}
+          {filteredTours.map((t, i) => {
+            const tourKey = t.tour_code || t.id;
+            return (
+              <TourCard
+                key={tourKey || `tour-${i}`}
+                tour={t}
+                isFavorited={!!(favorites['tour-' + tourKey] || favorites['tour-' + t.id])}
+                onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(tourKey, t, 'tour'); }}
+                onNavigate={(path) => router.push(path)}
+              />
+            );
+          })}
         </LobbyPodCardList>
       ) : null}
 

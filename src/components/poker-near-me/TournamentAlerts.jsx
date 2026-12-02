@@ -123,19 +123,27 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     return true;
 }
 
+const DEFAULT_ALERT_PREFS = {
+    enabled: false,
+    gameTypes: [],
+    minBuyin: '',
+    maxBuyin: '',
+    distanceMi: 50,
+    days: [],
+    pushEnabled: false,
+};
+
 export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
-    const [prefs, setPrefs] = useState(() => {
-        const saved = typeof window !== 'undefined' ? loadPrefs() : null;
-        return saved || {
-            enabled: false,
-            gameTypes: [],
-            minBuyin: '',
-            maxBuyin: '',
-            distanceMi: 50,
-            days: [],
-            pushEnabled: false,
-        };
-    });
+    // Initialize identically on server and client to avoid SSR hydration mismatches,
+    // then load saved device preferences and sync from the server after mount.
+    const [prefs, setPrefs] = useState(DEFAULT_ALERT_PREFS);
+    const hydratedPrefsRef = useRef(false);
+
+    useEffect(() => {
+        const saved = loadPrefs();
+        if (saved) setPrefs(prev => ({ ...prev, ...saved }));
+        hydratedPrefsRef.current = true;
+    }, []);
 
     const [matches, setMatches] = useState([]);
     const [showSetup, setShowSetup] = useState(false);

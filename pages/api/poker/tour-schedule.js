@@ -47,11 +47,15 @@ const decodeTourEventPayload = (event) => {
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
 
+let _supabase = null;
 function getSupabase() {
-    return createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    );
+    if (!_supabase) {
+        _supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        );
+    }
+    return _supabase;
 }
 
 
@@ -498,6 +502,7 @@ export default async function handler(req, res) {
         ...classified.future.map(s => ({ ...s, stop_type: s.stop_type || 'future' })),
         ...classified.past.map(s => ({ ...s, stop_type: 'past' })),
       ];
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
       return res.status(200).json({
         success: true,
         tour_code,
@@ -511,6 +516,7 @@ export default async function handler(req, res) {
     }
 
     // Default: return flat list with classification metadata
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.status(200).json({
       success: true,
       tour_code,

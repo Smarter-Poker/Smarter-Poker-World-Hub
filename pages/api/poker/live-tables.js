@@ -621,7 +621,7 @@ export default async function handler(req, res) {
         : totalSimulatedTables;
     const totalPlayersWaiting = dataMode === 'catalog'
       ? null
-      : totalLiveTables > 0
+      : (totalLiveTables > 0 || liveWaiting > 0)
         ? liveWaiting + simulatedWaiting
         : simulatedWaiting;
 

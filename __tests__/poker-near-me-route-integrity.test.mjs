@@ -203,7 +203,7 @@ test('series results, Home Games calendar privacy, and empty source reads fail c
   assert.match(resultsApi, /\.eq\('series_id', databaseSeriesId\)/);
 
   assert.match(calendarApi, /publicDistanceToGroup\(/);
-  assert.match(calendarApi, /\.in\('status', \['scheduled', 'confirmed'\]\)/);
+  assert.match(calendarApi, /\.in\('status', \['scheduled', 'confirmed', 'in_progress'\]\)/);
   const homeCalendarPath = calendarApi.slice(
     calendarApi.indexOf('SOURCE 4: Home Games'),
     calendarApi.indexOf('let allEvents ='),

@@ -122,17 +122,13 @@ export default function MapTabPanel({
                                         <span>Radius</span>
                                         <select
                                             aria-label="Map search radius"
-                                            value={filters.radius}
-                                            onChange={e => setFilters(p => ({ ...p, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) }))}
+                                            value={Math.min(Number(filters.radius) || 100, 150)}
+                                            onChange={e => setFilters(p => ({ ...p, radius: Math.min(Number(e.target.value) || 100, 150) }))}
                                         >
                                             <option value={25}>25 Mi</option>
                                             <option value={50}>50 Mi</option>
                                             <option value={100}>100 Mi</option>
                                             <option value={150}>150 Mi</option>
-                                            <option value={200}>200 Mi</option>
-                                            <option value={250}>250 Mi</option>
-                                            <option value={500}>500 Mi</option>
-                                            <option value="Any">Any</option>
                                         </select>
                                     </label>
                                     {requestGpsLocation && (

@@ -7,6 +7,7 @@
  */
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { getServerUserWithFallback } = require('../../../src/lib/serverAuth');
 
@@ -58,17 +59,36 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!applyRateLimit(req, res, LIMITS.ai || LIMITS.write)) return;
 
-    // Auth
-    const { user, error: authError } = await getServerUserWithFallback(req, res);
+    // Auth — pass the Supabase client (not res!) so fallback JWT verification works.
+    const supabase = getSupabase();
+    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
     if (authError || !user) {
         return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const { imageBase64, imageUrl } = req.body;
+    const { imageBase64, imageUrl } = req.body || {};
 
     if (!imageBase64 && !imageUrl) {
         return res.status(400).json({ error: 'Image required (imageBase64 or imageUrl)' });
+    }
+
+    if (imageUrl && !imageBase64) {
+        let parsedImageUrl;
+        try {
+            parsedImageUrl = new URL(String(imageUrl));
+        } catch {
+            return res.status(400).json({ error: 'Invalid imageUrl' });
+        }
+        const host = parsedImageUrl.hostname.toLowerCase();
+        const isPrivateHost = host === 'localhost' || host === '127.0.0.1' || host === '::1'
+            || host.startsWith('10.') || host.startsWith('192.168.') || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+            || host === '169.254.169.254' || host.endsWith('.internal') || host.endsWith('.local');
+        if (parsedImageUrl.protocol !== 'https:' || isPrivateHost) {
+            return res.status(400).json({ error: 'imageUrl must be a public https URL' });
+        }
     }
 
     // The shared client reads XAI_API_KEY; without it every call would 401.
@@ -79,7 +99,6 @@ export default async function handler(req, res) {
     // ═══════════════════════════════════════════════════════════════
     // MONETIZATION: AI Hand Scanner is a VIP-only feature
     // ═══════════════════════════════════════════════════════════════
-    const supabase = getSupabase();
     const { data: profile } = await supabase.from('profiles').select('diamonds, is_vip, vip_tier, vip_expires_at').eq('id', user.id).maybeSingle();
     if (!profile) return res.status(401).json({ error: 'Profile not found' });
 
@@ -161,7 +180,7 @@ export default async function handler(req, res) {
   } catch (err) {
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
-      return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });
+      return res.status(500).json({ error: 'Internal server error' });
     }
   }
 }

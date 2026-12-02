@@ -205,14 +205,16 @@ export default function VenuesTabPanel({
                         if (venue.venue_type === 'tour_stop' || venue.venue_type === 'series' || venue.venue_type === 'poker_tour') {
                             // RichTourCard fetches live data to match the exact card on /hub/tours/[code]
                             // including LIVE NOW banner, upcoming stops list, real-time buy-ins, etc.
+                            const favKind = venue.venue_type === 'series' ? 'series' : 'tour';
+                            const favKeyId = favKind === 'tour' ? (venue.tour_code || venue.id) : venue.id;
                             return (
                                 <div key={venue.id || `tour-${i}`} id={`tour-card-${venue.tour_code || i}`}
                                     className={'venue-card-wrapper' + (isHighlighted ? ' venue-card-highlighted' : '')}
                                 >
                                     <RichTourCard
                                         venue={venue}
-                                        isFavorited={isFavorited('venue', venue.id)}
-                                        onFavorite={(e) => toggleFavorite('venue', venue.id, e, venue)}
+                                        isFavorited={isFavorited(favKind, favKeyId)}
+                                        onFavorite={(e) => toggleFavorite(favKind, favKeyId, e, venue)}
                                         onNavigate={openVenueModal}
                                     />
                                 </div>

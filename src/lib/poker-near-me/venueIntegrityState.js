@@ -1,7 +1,7 @@
 import { venueIdentityKey } from './venueIntegrity.js';
 import { assessVenueLocation } from './venueIntegrityServer.js';
 
-const SOURCE_FIELDS = 'id,name,venue_type,address,city,state,latitude,longitude,lat,lng,phone,website,profile_photo_url,cover_photo_url,logo_url,location_integrity_revision,data_quality,scrape_status,last_scraped_at,last_scraped,is_active,is_suppressed';
+const SOURCE_FIELDS = 'id,name,venue_type,address,city,state,country,latitude,longitude,lat,lng,phone,website,profile_photo_url,cover_photo_url,logo_url,location_integrity_revision,data_quality,scrape_status,last_scraped_at,last_scraped,is_active,is_suppressed,canonical_venue_id';
 const PRIORITY = Object.freeze({ conflict: 0, missing: 1, duplicate: 2, unverified: 3, incomplete: 4, stale: 5 });
 
 function missingFields(venue) {
@@ -25,7 +25,7 @@ export function buildVenueIntegrityStateRows(venues = [], now = Date.now()) {
   const source = (Array.isArray(venues) ? venues : []).filter((venue) => venue?.id != null);
   const duplicateGroups = new Map();
   for (const venue of source) {
-    const active = venue.is_active !== false && venue.is_suppressed !== true;
+    const active = venue.is_active !== false && venue.is_suppressed !== true && venue.canonical_venue_id == null;
     if (!active || ['series', 'tour', 'home_game'].includes(venue.venue_type)) continue;
     const key = venueIdentityKey(venue);
     if (!key?.startsWith('place:')) continue;

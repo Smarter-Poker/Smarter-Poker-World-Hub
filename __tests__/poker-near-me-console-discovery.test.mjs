@@ -217,7 +217,8 @@ test('the live games feed controls print on plates and keep their handlers', () 
 
 test('the daily tournaments card action is a painted plate', () => {
   assert.match(dailyTab, /className="action-btn primary pnm-console-cta pnm-console-cta--primary"/);
-  assert.match(dailyTab, /href=\{t\.pokerAtlasUrl\}/, 'the outbound link is preserved');
+  assert.match(dailyTab, /\^https\?:\\\/\\\/\/i\.test\(String\(t\.pokerAtlasUrl\)\.trim\(\)\)/, 'outbound link enforces http/https scheme');
+  assert.match(dailyTab, /href=\{String\(t\.pokerAtlasUrl\)\.trim\(\)\}/, 'the outbound link is preserved');
   assert.match(dailyTab, /rel="noopener noreferrer"/);
 });
 

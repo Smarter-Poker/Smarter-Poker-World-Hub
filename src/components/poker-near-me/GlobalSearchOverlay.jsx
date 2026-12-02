@@ -205,9 +205,11 @@ async function collectSearchVenuePages(first, url, readPage, isCurrent) {
   let page = first;
   for (let offset = 0; offset < 10000; offset += 200) {
     if (!isCurrent()) return null;
-    const values = page?.data || page?.venues || (Array.isArray(page) ? page : null);
-    if (page?.success === false || page?.degraded === true || !Array.isArray(values)) throw new Error('Venue Search Unavailable');
+    const commercial = page?.data || page?.venues || (Array.isArray(page) ? page : null);
+    if (page?.success === false || page?.degraded === true || !Array.isArray(commercial)) throw new Error('Venue Search Unavailable');
     if (first?.paging_source && page?.paging_source !== first.paging_source) throw new Error('Venue Search Source Changed');
+    const homeGroups = Array.isArray(page?.home_groups) ? page.home_groups : [];
+    const values = homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial;
     let added = 0;
     for (const value of values) {
       const key = value?.id == null ? value : String(value.id);

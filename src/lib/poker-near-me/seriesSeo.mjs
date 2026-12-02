@@ -33,8 +33,31 @@ import { isSyntheticTestSeries } from './seriesRouteIdentity.mjs';
 
 const TIMEOUT_MS = 10000;
 
+const ALLOWED_SSR_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?smarter\.poker|[a-z0-9-]+-smarter-poker\.vercel\.app|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
+
+function isAllowedSsrHost(host) {
+  if (!host || typeof host !== 'string') return false;
+  const trimmed = host.split(',')[0].trim();
+  if (!trimmed) return false;
+  if (ALLOWED_SSR_HOST_RE.test(trimmed)) return true;
+  const vercelHost = String(process.env.VERCEL_URL || '').replace(/^https?:\/\//i, '').trim();
+  return Boolean(vercelHost && trimmed.toLowerCase() === vercelHost.toLowerCase());
+}
+
+export function isAllowedSsrOrigin(origin) {
+  if (!origin || typeof origin !== 'string') return false;
+  if (process.env.SITE_ORIGIN && origin === process.env.SITE_ORIGIN) return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return isAllowedSsrHost(parsed.host);
+  } catch {
+    return false;
+  }
+}
+
 /** Build request headers for internal SSR loopback calls. */
-export function buildSsrHeaders(req) {
+export function buildSsrHeaders(req, { includeInternalSecret = true } = {}) {
   const headers = { accept: 'application/json', 'User-Agent': 'sp-ssr' };
   const clientIp = req?.headers?.['x-real-ip'] || req?.headers?.['x-forwarded-for'];
   if (clientIp) {
@@ -42,7 +65,7 @@ export function buildSsrHeaders(req) {
     headers['x-real-ip'] = ip;
     headers['x-forwarded-for'] = ip;
   }
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = includeInternalSecret ? process.env.SUPABASE_SERVICE_ROLE_KEY : null;
   if (key) {
     headers['x-sp-internal-ssr'] = Buffer.from(key.slice(0, 32)).toString('base64');
   }
@@ -52,10 +75,12 @@ export function buildSsrHeaders(req) {
 /** Absolute origin for a same-origin API call from getServerSideProps. */
 export function originFrom(req) {
   if (process.env.SITE_ORIGIN) return process.env.SITE_ORIGIN;
-  const host = req?.headers?.['x-forwarded-host'] || req?.headers?.host;
-  if (!host) return 'https://smarter.poker';
-  const proto = req?.headers?.['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https');
-  return `${proto}://${host}`;
+  const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').split(',')[0].trim();
+  if (!isAllowedSsrHost(rawHost)) return 'https://smarter.poker';
+  const isLocal = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i.test(rawHost);
+  const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const proto = isLocal ? (rawProto === 'https' ? 'https' : 'http') : 'https';
+  return `${proto}://${rawHost}`;
 }
 
 /** Props must be JSON: every field is a string, a number, or null (never undefined). */
@@ -182,12 +207,13 @@ export function isPublicSeries(v) {
  */
 export async function fetchSeries(id, origin) {
   if (!/^[A-Za-z0-9_:-]{1,64}$/.test(String(id ?? ''))) return { series: null, status: 'not-found' };
+  const safeOrigin = isAllowedSsrOrigin(origin) ? origin : 'https://smarter.poker';
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${origin}/api/poker/series?id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`${safeOrigin}/api/poker/series?id=${encodeURIComponent(id)}`, {
       signal: ctrl.signal,
-      headers: buildSsrHeaders(),
+      headers: buildSsrHeaders(undefined, { includeInternalSecret: isAllowedSsrOrigin(safeOrigin) }),
     });
     let data = null;
     try {

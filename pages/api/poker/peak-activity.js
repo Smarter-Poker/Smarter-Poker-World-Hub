@@ -223,6 +223,7 @@ export default async function handler(req, res) {
     }
     
     if (error) {
+      res.setHeader('Cache-Control', 'private, no-store');
       // Handle missing table gracefully
       if (error.code === '42P01' || error.code === '42703') {
         console.warn('Peak activity: table not ready yet:', error.message);

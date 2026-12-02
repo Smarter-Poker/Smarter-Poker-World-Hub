@@ -38,7 +38,7 @@ import {
 } from '../../../src/components/poker-near-me/mapPresentation';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { claimReward } from '../../../src/lib/claimReward';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -1240,24 +1240,32 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     };
   }, [venue?.id, venue?.name, venue?.bravo_slug, venue?.pokeratlas_slug]);
 
-  // Fetch waitlist data for board display
-  var fetchWaitlist = async function () {
-    try {
-      var wlRes = await fetch('/api/commander/waitlist/venue/' + id);
-      if (!wlRes.ok) throw new Error(`Request failed (${wlRes.status})`);
-      var wlJson = await wlRes.json();
-      if (wlJson.success && wlJson.data && wlJson.data.waitlists) {
-        setWaitlistData(wlJson.data.waitlists);
-      }
-    } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-  };
-
+  // Fetch waitlist data for board display (Commander-enabled venues only; paused while tab is hidden)
   useEffect(function () {
-    if (!id) return;
+    if (!id || !venue?.commander_enabled) return;
+    var controller = null;
+    var fetchWaitlist = async function () {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (controller) controller.abort();
+      controller = new AbortController();
+      try {
+        var wlRes = await fetch('/api/commander/waitlist/venue/' + id, { signal: controller.signal });
+        if (!wlRes.ok) return;
+        var wlJson = await wlRes.json();
+        if (wlJson.success && wlJson.data && wlJson.data.waitlists) {
+          setWaitlistData(wlJson.data.waitlists);
+        }
+      } catch (e) {
+        if (e?.name !== 'AbortError') console.warn('[App] Handled exception:', e?.message || e);
+      }
+    };
     fetchWaitlist();
     var wlInterval = setInterval(fetchWaitlist, 30000);
-    return function () { clearInterval(wlInterval); };
-  }, [id]);
+    return function () {
+      clearInterval(wlInterval);
+      if (controller) controller.abort();
+    };
+  }, [id, venue?.commander_enabled]);
 
   // Fetch check-ins
   var fetchCheckins = async function () {
@@ -1511,6 +1519,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     } else if (action === 'review') {
       sectionId = 'reviews-section';
       setShowReviewForm(true);
+      setReviewOpenRequest(function (n) { return n + 1; });
+      setQuietWidgets(function (prev) { return prev && prev.reviews ? { ...prev, reviews: null } : prev; });
     } else if (tab === 'tournaments') {
       sectionId = 'tournaments-section';
     }
@@ -1968,11 +1978,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   var handleReportGame = async function (e) {
     e.preventDefault();
     if (!reportForm.stakes.trim()) return;
+    var reportToken = getAccessToken();
+    if (!reportToken) {
+      setReportError('Sign In To Report A Live Game.');
+      openQuickSignup({ source: 'venue_report_game' });
+      return;
+    }
     setReportSubmitting(true);
+    setReportError('');
     try {
       var res = await fetch('/api/poker/live-games', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + reportToken,
+        },
         body: JSON.stringify({
           venue_id: id,
           game_type: reportForm.game_type,
@@ -1980,22 +2000,27 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           table_count: parseInt(reportForm.table_count) || 1,
           wait_time: reportForm.wait_time ? parseInt(reportForm.wait_time) : null,
           notes: reportForm.notes || null,
-          user_id: getAnonymousUserId(),
         }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      var json = await res.json();
-      if (json.success) {
+      var json = null;
+      try { json = await res.json(); } catch (_parseErr) { json = null; }
+      if (res.status === 401) {
+        setReportError('Please Sign In Again To Report A Live Game.');
+        openQuickSignup({ source: 'venue_report_game' });
+        return;
+      }
+      if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
+      if (json && json.success) {
         setShowReportGame(false);
         setReportError('');
         setReportForm({ game_type: 'NL Holdem', stakes: '', table_count: 1, wait_time: '', notes: '' });
         await fetchLiveGames();
       } else {
-        setReportError(json?.error || 'That game could not be reported. Please try again.');
+        setReportError(json?.error || 'That Game Could Not Be Reported. Please Try Again.');
       }
     } catch (err) {
       console.warn('[App] Handled exception:', err?.message || err);
-      setReportError('That game could not be reported. Check your connection and try again.');
+      setReportError(err?.message || 'That Game Could Not Be Reported. Please Try Again.');
     }
     finally { setReportSubmitting(false); }
   };
@@ -2112,82 +2137,49 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     } catch (err) {
       console.warn('[App] Handled exception:', err?.message || err);
-      setCheckinError(err?.message || 'Check-in failed');
+      // Roll back optimistic checked-in state so failed check-ins are never shown as succeeded
+      setHasCheckedIn(false);
+      setCheckinConfirm(false);
+      setCheckinError(err?.message || 'Check-In Failed');
+    } finally {
+      setCheckinSubmitting(false);
     }
-  };
-
-  var handleSubmitReview = async function (e) {
-    e.preventDefault();
-    if (!reviewForm.rating || !reviewForm.review_text.trim()) return;
-    setReviewSubmitting(true);
-    try {
-      var res = await fetch('/api/poker/reviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          venue_id: id,
-          rating: reviewForm.rating,
-          reviewer_name: reviewForm.reviewer_name.trim() || 'Anonymous',
-          review_text: reviewForm.review_text.trim(),
-          user_id: getAnonymousUserId(),
-        }),
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      var json = await res.json();
-      if (json.success) {
-        setShowReviewForm(false);
-        setReviewForm({ rating: 0, reviewer_name: '', review_text: '' });
-        await fetchReviews();
-        try { bus?.emit?.('venue:review', { venueId: id, rating: reviewForm.rating }); } catch (e) { console.warn('[App] Handled exception:', e); }
-
-        // Award venue review diamonds (geo-fenced, fire-and-forget)
-        // Only for authenticated users — anonymous reviews still save but don't earn diamonds
-        var authUser = getAuthUser();
-        if (authUser && authUser.id && navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition(
-            function (position) {
-              claimReward('/api/rewards/venue-review', {
-                userId: authUser.id,
-                venueId: id,
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude
-              }, 'Venue Review (GPS Verified)');
-            },
-            function () {
-              // GPS denied — review saved, no diamonds. Silent fail.
-            },
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-          );
-        }
-      }
-    } catch (err) { console.warn('[App] Handled exception:', err?.message || err); }
-    finally { setReviewSubmitting(false); }
   };
 
   var handlePostActivity = async function (e) {
     e.preventDefault();
     if (!postContent.trim()) return;
+    var postToken = getAccessToken();
+    if (!postToken) {
+      openQuickSignup({ source: 'venue_post_activity' });
+      return;
+    }
     setPostSubmitting(true);
     try {
       var res = await fetch('/api/poker/activity', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + postToken,
+        },
         body: JSON.stringify({
           page_type: 'venue',
           page_id: id,
           activity_type: 'update',
           content: postContent.trim(),
-          user_id: getAnonymousUserId(),
         }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      var json = await res.json();
-      if (json.success) {
+      var json = null;
+      try { json = await res.json(); } catch (_parseErr) { json = null; }
+      if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
+      if (json && json.success) {
         setShowPostForm(false);
         setPostContent('');
         await fetchActivities();
       }
-    } catch (err) { console.warn('[App] Handled exception:', err?.message || err); }
+    } catch (err) {
+      console.warn('[App] Handled exception:', err?.message || err);
+    }
     finally { setPostSubmitting(false); }
   };
 
@@ -2302,6 +2294,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 300);
   };
+  var authUserForRole = getAuthUser();
+  var canPostOfficialUpdate = Boolean(
+    authUserForRole && (
+      authUserForRole.role === 'admin' ||
+      authUserForRole.user_metadata?.role === 'admin' ||
+      authUserForRole.app_metadata?.role === 'admin'
+    )
+  );
   var quietRows = [
     liveGamesQuiet && {
       key: 'liveGames', label: 'Live Games', note: 'No Live Game Reports Yet',
@@ -2312,7 +2312,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       action: { label: 'Check In', onClick: function () { setShowCheckinForm(true); openQuietSection('checkins-section'); } },
     },
     quietWidgets.bestTime === true && {
-      key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Check-Ins Yet',
+      key: 'bestTime', label: 'Best Time To Go', note: 'Not Enough Activity Data Yet',
     },
     popularTimesQuiet && {
       key: 'popularTimes', label: 'Popular Times', note: 'Not Enough Check-Ins Yet',
@@ -2325,7 +2325,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     },
     activityQuiet && {
       key: 'activity', label: 'Activity Feed', note: 'No Updates Yet',
-      action: { label: 'Post Update', onClick: function () { setShowPostForm(true); openQuietSection('activity-section'); } },
+      action: canPostOfficialUpdate
+        ? { label: 'Post Update', onClick: function () { setShowPostForm(true); openQuietSection('activity-section'); } }
+        : null,
     },
   ].filter(Boolean);
 
@@ -3679,7 +3681,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           color: '#00D4FF', zIndex: 4 - i, position: 'relative'
                         }}>
                           {p.avatar_url
-                            ? <img src={p.avatar_url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ? <img src={p.avatar_url} alt="" loading="lazy" onError={function (e) { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : (p.full_name || p.user_name || 'A').charAt(0).toUpperCase()
                           }
                         </div>
@@ -3826,7 +3828,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           fontSize: 12, fontWeight: 800, color: idx < 3 ? '#000' : '#fff', flexShrink: 0
                         }}>{idx + 1}</div>
                         {leader.avatar_url ? (
-                          <img src={leader.avatar_url} alt="" loading="lazy" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                          <img src={leader.avatar_url} alt="" loading="lazy" onError={function (e) { e.currentTarget.style.display = 'none'; }} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
                         ) : (
                           <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>
                             {(leader.full_name || leader.user_name || '?').charAt(0).toUpperCase()}
@@ -3935,12 +3937,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </svg>
                   Activity Feed
                 </h2>
-                <button
-                  className="section-action-btn"
-                  onClick={function () { setShowPostForm(!showPostForm); }}
-                >
-                  {showPostForm ? 'Cancel' : 'Post Update'}
-                </button>
+                {canPostOfficialUpdate && (
+                  <button
+                    className="section-action-btn"
+                    onClick={function () { setShowPostForm(!showPostForm); }}
+                  >
+                    {showPostForm ? 'Cancel' : 'Post Update'}
+                  </button>
+                )}
               </div>
 
               {/* Post Form */}

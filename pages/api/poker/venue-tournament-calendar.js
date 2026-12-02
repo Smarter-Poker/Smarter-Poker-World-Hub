@@ -95,12 +95,16 @@ async function handler(req, res) {
         const sb = getSupabase();
 
         // ── 1. Fetch venue info ─────────────────────────────────────────────
-        const { data: venue } = await sb
+        const { data: venue, error: venueError } = await sb
             .from('poker_venues')
             .select('id,name,state,city,timezone,has_tournaments,schedule_scrape_url,schedule_last_scraped_at,is_active,is_suppressed,canonical_venue_id,venue_type')
             .eq('id', venueId)
             .maybeSingle();
 
+        if (venueError) {
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(503).json({ success: false, error: 'Venue schedule temporarily unavailable' });
+        }
         if (!venue) return res.status(404).json({ success: false, error: 'Venue not found' });
         // A room that is closed, suppressed, retired into a canonical row or
         // excluded has no schedule to publish, whatever rows it left behind.
@@ -134,10 +138,12 @@ async function handler(req, res) {
 
         if (error) {
             console.warn('[venue-tournament-calendar] DB error:', error);
-            // [W7 FIX] Return 200 with empty fallback — never 500 (breaks Promise.all callers)
+            res.setHeader('Cache-Control', 'private, no-store');
+            // [W7 FIX] Return 200 with empty fallback — never 500 (breaks Promise.all callers),
+            // and never publicly cache degraded fallback responses or leak raw DB error strings.
             return res.status(200).json({
                 success: false,
-                error: error.message,
+                error: 'Tournament schedule temporarily unavailable',
                 has_data: false,
                 stats: { total_records: 0, recurring_entries: 0, dated_events: 0, active_days: 0 },
                 weekly_schedule: {},

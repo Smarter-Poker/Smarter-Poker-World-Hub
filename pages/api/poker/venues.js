@@ -19,7 +19,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
 import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
-import directorySnapshotData from '../../../data/poker-venue-directory-snapshot.json';
+const directorySnapshotData = allVenuesData;
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 // Home-group coordinate privacy. See src/lib/home-games/geoPrivacy.js —
 // a home group's lat/lng is a person's home address and must never be
@@ -347,8 +347,8 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
 
     // Filter: search — name / city / state
     if (search && typeof search === 'string' && search.trim().length > 0) {
-        const s = search.trim().replace(/[%_\\]/g, (c) => '\\' + c);
-        q = q.or(`name.ilike.%${s}%,city.ilike.%${s}%,state.ilike.%${s}%`);
+        const s = search.trim().slice(0, 120).replace(/[()'"`,;]/g, '').replace(/[%_\\]/g, (c) => '\\' + c).trim();
+        if (s) q = q.or(`name.ilike.%${s}%,city.ilike.%${s}%,state.ilike.%${s}%`);
     }
 
     q = q.order('member_count', { ascending: false }).limit(500);
@@ -836,8 +836,10 @@ export default async function handler(req, res) {
           }
 
 
-          const maxResults = Math.min(parseInt(limit, 10) || 1000, 1000);
-          const offset = parseInt(req.query.offset, 10) || 0;
+          const parsedLimit = parseInt(limit, 10);
+          const maxResults = Math.min(Math.max(Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 1000, 1), 1000);
+          const parsedOffset = parseInt(req.query.offset, 10);
+          const offset = Math.max(Number.isFinite(parsedOffset) ? parsedOffset : 0, 0);
           // Merge 'type' and 'venue_type' so both ?type=casino and ?venue_type=casino work
           const effectiveType = type || venue_type || null;
           if (!id && (!effectiveType || ['home_game', 'home_games'].includes(effectiveType))) {
@@ -974,18 +976,20 @@ export default async function handler(req, res) {
                       }];
                   }
               } else if (!isNaN(numericId) && numericId >= 1) {
-                  // Numeric ID: standard lookup
+                  // Numeric ID: standard lookup (include schedule_last_scraped_at internally
+                  // for describeVenueScheduleFreshness; projectPublicVenueRow strips it before output).
+                  const SINGLE_VENUE_SELECT = `${PUBLIC_VENUE_SELECT},schedule_last_scraped_at`;
                   try {
                       const { data, error } = await sb.from('poker_venues')
-                          .select(PUBLIC_VENUE_SELECT)
+                          .select(SINGLE_VENUE_SELECT)
                           .eq('id', numericId)
                           .maybeSingle();
 
                       if (!error && data) {
-                          // Bug #6 Fix: reject suppressed venues even on direct ID lookup
+                          // Reject retired/inactive and suppressed venues even on direct ID lookup
                           if (data.canonical_venue_id != null) {
                               const { data: canonical, error: canonicalError } = await sb.from('poker_venues')
-                                  .select(PUBLIC_VENUE_SELECT)
+                                  .select(SINGLE_VENUE_SELECT)
                                   .eq('id', data.canonical_venue_id)
                                   .eq('is_active', true)
                                   .maybeSingle();
@@ -994,7 +998,7 @@ export default async function handler(req, res) {
                               } else {
                                   return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Canonical venue not found' } });
                               }
-                          } else if (data.is_suppressed) {
+                          } else if (data.is_suppressed || data.is_active === false) {
                               return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Venue not found' } });
                           } else {
                               venues = [data];
@@ -1178,9 +1182,9 @@ export default async function handler(req, res) {
                       const cityStateMatch = rawTrimmed.match(/^([^,]+),\s*(.+)$/);
 
                       if (cityStateMatch) {
-                          // Each part is sanitized individually (safe for PostgREST with individual filters)
-                          const cityPart = cityStateMatch[1].trim().replace(/[()'\";\s]/g, '');
-                          const statePart = cityStateMatch[2].trim().replace(/[()'\";\s]/g, '');
+                          // Each part is sanitized individually while preserving spaces for multi-word cities/states ("San Antonio", "New Jersey")
+                          const cityPart = cityStateMatch[1].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
+                          const statePart = cityStateMatch[2].trim().replace(/[()'\";%_\\]/g, '').replace(/\s+/g, ' ').trim();
                           const stateAbbrev = resolveStateAbbrev(statePart);
                           // [GEOFENCE FIX] When we have effective coordinates (from real GPS OR auto-geocoded
                           // from city name), skip the state filter entirely — let the bounding box + distance
@@ -1189,17 +1193,17 @@ export default async function handler(req, res) {
                               // GPS or auto-geocoded: bounding box already applied above. No state restriction.
                               // If it's truly a city search, don't restrict by city name either (bounding box handles it)
                           } else {
-                              q = q.ilike('city', `%${cityPart}%`);
+                              if (cityPart) q = q.ilike('city', `%${cityPart}%`);
                               if (stateAbbrev) q = q.ilike('state', stateAbbrev);
-                              else q = q.ilike('state', `%${statePart}%`);
+                              else if (statePart) q = q.ilike('state', `%${statePart}%`);
                           }
                       } else {
                           // Not a "City, State" pattern — sanitize fully and do generic text search
-                          const sanitizedSearch = rawTrimmed.replace(/[()'\",.;]/g, '');
+                          const sanitizedSearch = rawTrimmed.replace(/[()'\",.;%_\\]/g, '').trim();
                           const searchStateAbbrev = resolveStateAbbrev(sanitizedSearch);
                           if (searchStateAbbrev) {
                               q = q.ilike('state', searchStateAbbrev);
-                          } else {
+                          } else if (sanitizedSearch) {
                               q = q.or(`name.ilike.%${sanitizedSearch}%,city.ilike.%${sanitizedSearch}%,address.ilike.%${sanitizedSearch}%,state.ilike.%${sanitizedSearch}%`);
                           }
                       }
@@ -1660,7 +1664,8 @@ export default async function handler(req, res) {
                                               }
                                               if (Array.isArray(hg.settings.tournaments) && hg.settings.tournaments.length > 0) {
                                                   finalHasTourneys = true;
-                                                  const todayDow = new Date().getDay();
+                                                  const localTodayStr = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+                                                  const todayDow = new Date(localTodayStr).getDay();
                                                   const dowMap = { sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6 };
                                                   hg.settings.tournaments.forEach((t, i) => {
                                                       // Prefer tournament-specific day(s), fall back to group's typical_day
@@ -1682,7 +1687,7 @@ export default async function handler(req, res) {
                                                           id: 'hg-t-' + i,
                                                           tournament_name: t.name || t.tournament_name || 'Bounty Tournament',
                                                           buy_in: t.buy_in || 0,
-                                                          start_time: t.scheduled_time || t.time || '00:00:00',
+                                                          start_time: t.scheduled_time || t.time || null,
                                                           _tournament_day: tDay || null,
                                                           _is_today: isToday,
                                                           _days_away: daysAway,
@@ -1920,8 +1925,12 @@ export default async function handler(req, res) {
               // ("12345678-9abc-...") parses to 12345678, which would have run
               // all three int4 queries against an unrelated venue and grafted
               // that venue's tournaments/news/schedule onto the home game page.
-              const idStr = String(id).trim();
-              const numericVenueId = /^\d+$/.test(idStr) ? parseInt(idStr, 10) : NaN;
+              // Use the resolved canonical venue.id (not raw req.query.id) so slug
+              // lookups and canonical_venue_id redirects fetch the real room's
+              // tournaments, news, and game schedule, while UUID home-group IDs
+              // still stay skipped because /^\d+$/ rejects UUIDs and hg_* ids.
+              const resolvedIdStr = String(venue?.id ?? '').trim();
+              const numericVenueId = /^\d+$/.test(resolvedIdStr) ? parseInt(resolvedIdStr, 10) : NaN;
               const hasNumericVenueId = !isNaN(numericVenueId) && numericVenueId >= 1;
 
               if (!hasNumericVenueId) {
@@ -1930,6 +1939,7 @@ export default async function handler(req, res) {
                   venue.schedule_unavailable = venue.daily_tournaments.length === 0;
                   if (!venue.venue_news) venue.venue_news = [];
                   if (venue.game_schedule === undefined) venue.game_schedule = null;
+                  venue = projectPublicVenueRow(venue);
                   return res.status(200).json({
                       success: true,
                       data: redactPublicVenue(venue),
@@ -2017,6 +2027,7 @@ export default async function handler(req, res) {
                   venue.game_schedule = null;
               }
 
+              venue = projectPublicVenueRow(venue);
               return res.status(200).json({
                   success: true,
                   data: redactPublicVenue(venue),
@@ -2204,7 +2215,7 @@ export default async function handler(req, res) {
                           };
                           
                           // Collect ALL tournaments for today (not just the first)
-                          const todayTours = hasTours.filter(t => t.day_of_week.toLowerCase() === todayStr);
+                          const todayTours = hasTours.filter(t => String(t.day_of_week || '').toLowerCase() === todayStr);
                           if (todayTours.length > 0) {
                               v.is_today = true;
                               v.next_event = null;
@@ -2235,7 +2246,7 @@ export default async function handler(req, res) {
                               for (let i = 1; i <= 7; i++) {
                                   const nextIdx = (todayIdx + i) % 7;
                                   const nextDayStr = DAYS[nextIdx];
-                                  const nextDayTours = hasTours.filter(t => t.day_of_week.toLowerCase() === nextDayStr);
+                                  const nextDayTours = hasTours.filter(t => String(t.day_of_week || '').toLowerCase() === nextDayStr);
                                   if (nextDayTours.length > 0) {
                                       const nextTour = nextDayTours[0];
                                       v.next_event = {

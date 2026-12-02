@@ -51,7 +51,7 @@ test('daily producer preserves authoritative venue zones through the actual enri
   const api = fs.readFileSync(new URL('../pages/api/poker/daily-tournaments.js', import.meta.url), 'utf8');
   // The room's address and ZIP ride along for event structured data, through
   // the public-venue privacy rule (PNM search visibility, 2026-12-01).
-  assert.match(api, /\.select\('id, state, city, timezone, address, zip, source, data_quality'\)/);
+  assert.match(api, /\.select\('id, state, city, timezone, address, zip, source, data_quality, logo_url, profile_photo_url'\)/);
   assert.match(api, /dbVenueInfoById\.set\(Number\(v\.id\), redactPublicVenue\(v\)\)/);
   const start = api.indexOf('tournaments = clusteredTournaments.map(t => {');
   const end = api.indexOf('}).filter(Boolean);', start) + '}).filter(Boolean);'.length;
@@ -613,7 +613,7 @@ test('daily location dependencies fail closed or disable caching', () => {
   assert.match(dailyApi, /State venue lookup unavailable/);
   assert.match(dailyApi, /const \{ data: pvRows, error: pvError \}/);
   assert.match(dailyApi, /if \(pvError\) throw pvError/);
-  assert.match(dailyApi, /sourceWarnings\.length > 0/);
+  assert.match(dailyApi, /hasDegradedWarning/);
   assert.match(dailyApi, /private, no-store/);
   assert.match(dailyApi, /if \(isSpecificDay && targetDateStr\)/);
   assert.match(dailyApi, /matchesHomeGameTournamentFilters/);

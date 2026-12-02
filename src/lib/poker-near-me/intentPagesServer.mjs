@@ -25,12 +25,20 @@ const READ_TIMEOUT_MS = 4000;
 const INVENTORY_TTL_MS = 10 * 60 * 1000;
 let inventoryCache = null;
 
+const ALLOWED_INTENT_HOST_RE = /^(?:(?:[a-z0-9-]+\.)?smarter\.poker|[a-z0-9-]+-smarter-poker\.vercel\.app|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
+
 export function requestOrigin(req) {
-  const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim();
-  const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').trim().split(',')[0];
+  if (process.env.SITE_ORIGIN) return process.env.SITE_ORIGIN;
+  const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').split(',')[0].trim();
+  const vercelHost = String(process.env.VERCEL_URL || '').replace(/^https?:\/\//i, '').trim();
+  const allowed = Boolean(
+    rawHost && (ALLOWED_INTENT_HOST_RE.test(rawHost) || (vercelHost && rawHost.toLowerCase() === vercelHost.toLowerCase()))
+  );
+  if (!allowed) return 'https://smarter.poker';
   const isLocal = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/i.test(rawHost);
-  const proto = rawProto === 'http' || isLocal ? 'http' : 'https';
-  return rawHost && /^[a-z0-9.:-]+$/i.test(rawHost) ? `${proto}://${rawHost}` : 'https://smarter.poker';
+  const rawProto = String(req?.headers?.['x-forwarded-proto'] || '').trim().split(',')[0].toLowerCase();
+  const proto = isLocal ? (rawProto === 'https' ? 'https' : 'http') : 'https';
+  return `${proto}://${rawHost}`;
 }
 
 /** Today and the six days after it, in the platform zone. */

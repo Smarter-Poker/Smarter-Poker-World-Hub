@@ -339,6 +339,7 @@ export default async function handler(req, res) {
     const HISTORY_CHUNK = 10;
     const HISTORY_PAGE_SIZE = 1000;
     const HISTORY_MAX_PAGES = 5; // 5,000 rows per chunk of 10 venues
+    let anyChunkFailed = false;
     for (let i = 0; i < venueNamesArray.length; i += HISTORY_CHUNK) {
       const batch = venueNamesArray.slice(i, i + HISTORY_CHUNK);
       let chunkFailed = false;
@@ -373,6 +374,7 @@ export default async function handler(req, res) {
           }
           console.warn('venue-predictions-batch: history query error:', error.message);
           chunkFailed = true;
+          anyChunkFailed = true;
           break;
         }
         if (!data || data.length === 0) break;
@@ -409,8 +411,8 @@ export default async function handler(req, res) {
       }
     });
 
-    // Cache aggressively — this data updates slowly
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    // Cache aggressively when complete; never pin partial/errored batch responses.
+    res.setHeader('Cache-Control', anyChunkFailed ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600');
     return res.status(200).json({
       success: true,
       predictions,

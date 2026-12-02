@@ -436,7 +436,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now()) {
   const today = `${part('year')}-${part('month')}-${part('day')}`;
   return (rows || []).flatMap(row => {
     const name = decodeScrapedTournamentText(row?.tournament_name);
-    if (!name || !['scraped_verified', 'scraped_inferred'].includes(row?.data_quality)
+    if (!name || !['scraped_verified', 'scraped_inferred', 'manual_research'].includes(row?.data_quality)
       || row?.is_active === false || row?.is_suppressed === true
       || !isServableDailyTournamentRow(row, nowMs)
       || !isServableDailyTournamentStartTime(row, nowMs)) return [];
@@ -473,13 +473,29 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
 
 /** Complete, stably ordered profile/preview source read, never a partial success. */
 export async function readVenueTournamentRows(client, venueIds, options) {
-  const ids = Array.isArray(venueIds) ? venueIds : [venueIds];
-  const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
-    .select('*').in('venue_id', ids).eq('is_active', true)
-    .in('data_quality', ['scraped_verified', 'scraped_inferred'])
-    .or('is_suppressed.is.null,is_suppressed.eq.false')
-    .order('id', { ascending: true }), options);
-  return result.error || result.truncated ? { ...result, rows: [] } : result;
+  const ids = (Array.isArray(venueIds) ? venueIds : [venueIds]).filter((v) => v != null && v !== '');
+  if (ids.length === 0) return { rows: [], error: null, truncated: false };
+  const CHUNK_SIZE = 150;
+  if (ids.length <= CHUNK_SIZE) {
+    const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
+      .select('*').in('venue_id', ids).eq('is_active', true)
+      .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+      .or('is_suppressed.is.null,is_suppressed.eq.false')
+      .order('id', { ascending: true }), options);
+    return result.error || result.truncated ? { ...result, rows: [] } : result;
+  }
+  const allRows = [];
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
+      .select('*').in('venue_id', chunk).eq('is_active', true)
+      .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+      .or('is_suppressed.is.null,is_suppressed.eq.false')
+      .order('id', { ascending: true }), options);
+    if (result.error || result.truncated) return { ...result, rows: [] };
+    allRows.push(...(result.rows || []));
+  }
+  return { rows: allRows, error: null, truncated: false };
 }
 
 /**

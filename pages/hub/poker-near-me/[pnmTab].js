@@ -4409,14 +4409,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             requestGpsLocation();
           }}
           onManualEntry={() => {
-            // Focus the search input for manual city entry
+            setShowLocationModal(false);
             setTimeout(() => {
-              const searchEl = document.querySelector('.sidebar-search-input');
+              const searchEl = document.querySelector('input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i], input[placeholder*="City" i]');
               if (searchEl) {
                 searchEl.focus();
                 searchEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else if (typeof setShowGlobalSearch === 'function') {
+                setShowGlobalSearch(true);
               }
-            }, 200);
+            }, 150);
           }}
         />
       </HubPageShell>

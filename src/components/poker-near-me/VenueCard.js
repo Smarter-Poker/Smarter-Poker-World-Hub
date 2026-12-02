@@ -654,7 +654,7 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
             {venue.venue_type === 'home_game' && venue.host_display_name && (
                 <div className="vc3-host">
                     {safeImageUrl(venue.host_avatar_url) ? (
-                        <img src={safeImageUrl(venue.host_avatar_url)} alt="" className="vc3-host-avatar" loading="lazy" />
+                        <img src={safeImageUrl(venue.host_avatar_url)} alt="" className="vc3-host-avatar" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     ) : (
                         <div className="vc3-host-avatar vc3-host-avatar-fallback">
                             <PokerNearMeConsoleIcon name="home" className="pnm-console-card__avatar-icon" />
