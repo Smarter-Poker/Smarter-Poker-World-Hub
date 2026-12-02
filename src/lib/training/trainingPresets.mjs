@@ -588,7 +588,7 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
     };
   } else if (gameId === 'cash-005') {
     basePreset = TRAINING_PRESETS.plo4_pot_limit_cash;
-  } else if (['mtt-001', 'mtt-008', 'mtt-009', 'mtt-016'].includes(gameId)) {
+  } else if (['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016'].includes(gameId)) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;

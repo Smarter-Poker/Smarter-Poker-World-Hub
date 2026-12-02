@@ -84,7 +84,9 @@ function staticAudit() {
   // 2026-11-29: mtt-008, spins-004 and spins-007 moved from solver families
   // that have no admitted rows to the computed push/fold charts.
   // 2026-12-01: mtt-009 (Resteal Wars) moved to the computed re-jam charts.
-  if (counts.PioSOLVER !== 80 || counts.ICMIZER !== 6 || counts.SCENARIO !== 21) {
+  // 2026-12-02: mtt-005 (PKO Bounty Hunter) and mtt-011 (Ante Theft) moved to
+  // computed PKO / late-position BBA push/fold charts.
+  if (counts.PioSOLVER !== 78 || counts.ICMIZER !== 8 || counts.SCENARIO !== 21) {
     failures.push(`Unexpected engine split: ${JSON.stringify(counts)}.`);
   }
 

@@ -92,7 +92,10 @@ export class PIOQueryService {
             'mtt-002': { id: 'mtt-002', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // ICM Pressure
             'mtt-003': { id: 'mtt-003', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Bubble Play
             'mtt-004': { id: 'mtt-004', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Final Table
-            'mtt-005': { id: 'mtt-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // PKO Game
+            // PKO Bounty Hunter: 6-handed, 1 BB ante, equal stacks, +0.25x
+            // starting stack immediate cash bounty per knockout, 6 to 12 BB
+            // (scripts/nash-pushfold/solver_pko.py).
+            'mtt-005': { id: 'mtt-005', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 6, chartMaxStack: 12, chartGameType: 'Tournament_6max_pko_bba' }, // PKO Game
             'mtt-006': { id: 'mtt-006', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 20 }, // Satellite
             'mtt-007': { id: 'mtt-007', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 100 }, // Deep Stack MTT
             'mtt-008': { id: 'mtt-008', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 13 }, // Short Stack
@@ -100,7 +103,9 @@ export class PIOQueryService {
             // ante, 12 to 25 BB (scripts/nash-pushfold/solver_resteal.py).
             'mtt-009': { id: 'mtt-009', sourceOfTruth: 'ICMIZER', pioStackDepth: 20, chartMinStack: 12, chartMaxStack: 25, chartNodes: ['facing_raise'] }, // Resteal
             'mtt-010': { id: 'mtt-010', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 40 }, // Ante Play
-            'mtt-011': { id: 'mtt-011', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Pay Jump
+            // Ante Theft: 9-handed 1 BB BBA late-position first-in steals
+            // (CO, BTN, SB at 8 to 13 BB; audited Tournament_9max_bba + Tournament_bba).
+            'mtt-011': { id: 'mtt-011', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 8, chartMaxStack: 13, chartNodes: ['first_in'], chartPositions: ['CO', 'BTN', 'SB'] }, // Ante Theft
             'mtt-012': { id: 'mtt-012', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 80 }, // Big-Blind Defense
             'mtt-013': { id: 'mtt-013', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Chipleader
             'mtt-014': { id: 'mtt-014', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_3max_chipev', pioStackDepth: 20 }, // 3-Max Blitz
