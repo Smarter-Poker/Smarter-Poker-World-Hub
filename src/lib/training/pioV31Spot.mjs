@@ -170,10 +170,73 @@ function verifyExplicitPreflopLine(node, state) {
       openChips: cpb,
       threeBettor: null,
       threeBetChips: null,
+      fourBettor: null,
+      fourBetChips: null,
       caller: checker,
       straddleBb: 0,
       straddler: null,
+      anteChips: 0,
       finalPreflopChips: cpb,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === '4bet') {
+    const {
+      opener,
+      open_chips: openChips,
+      three_bettor: threeBettor,
+      three_bet_chips: threeBetChips,
+      four_bettor: fourBettor,
+      four_bet_chips: fourBetChips,
+      caller,
+    } = pl;
+    if (typeof opener !== 'string' || typeof threeBettor !== 'string'
+      || typeof fourBettor !== 'string' || typeof caller !== 'string'
+      || opener !== fourBettor || threeBettor !== caller || opener === threeBettor
+      || !inHand.has(fourBettor) || !inHand.has(caller)) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || !Number.isSafeInteger(fourBetChips)
+      || openChips <= cpb || threeBetChips <= openChips || fourBetChips <= threeBetChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0);
+    if (state.root_pot_chips !== 2 * fourBetChips + deadChips) return null;
+    return {
+      potType: '4bet',
+      opener,
+      openChips,
+      threeBettor,
+      threeBetChips,
+      fourBettor,
+      fourBetChips,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips: 0,
+      finalPreflopChips: fourBetChips,
+      deadChips,
+    };
+  }
+
+  if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips) && pl.ante_chips > 0) {
+    const { opener, open_chips: openChips, caller, ante_chips: anteChips } = pl;
+    if (typeof opener !== 'string' || typeof caller !== 'string' || opener === caller
+      || !inHand.has(opener) || !inHand.has(caller)) return null;
+    if (!Number.isSafeInteger(openChips) || openChips <= cpb) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0) + anteChips;
+    if (state.root_pot_chips !== 2 * openChips + deadChips) return null;
+    return {
+      potType: 'srp',
+      opener,
+      openChips,
+      threeBettor: null,
+      threeBetChips: null,
+      fourBettor: null,
+      fourBetChips: null,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      anteChips,
+      finalPreflopChips: openChips,
       deadChips,
     };
   }
@@ -305,6 +368,10 @@ export function readPioV31Spot(row) {
       tableSize: state.table_size ?? null,
       potType: context.pot_type ?? null,
       wave2Family: context.wave2_family ?? null,
+      wave5Family: context.wave5_family ?? null,
+      nodelockProfile: context.nodelock_profile ?? null,
+      nodelockSummary: context.nodelock_summary ?? null,
+      rake: Array.isArray(state.utility?.rake) ? state.utility.rake.map(Number) : [0, 0],
       explicitPreflop,
       heroPosition: positions[actor],
       villainPosition: positions[1 - actor],

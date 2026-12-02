@@ -778,7 +778,7 @@ export default function useGTOTrainer(
   const fetchSingleQuestion = useCallback(async (
     levelOverride = null,
     handOrdinalOverride = questionNumber,
-    { throwOnError = false } = {},
+    { throwOnError = false, prefetchOnly = false } = {},
   ) => {
     if (!gameId) {
       const missingGameError = new Error('A Training game is required to load a signed hand.');
@@ -790,8 +790,24 @@ export default function useGTOTrainer(
     const requestLease = captureTrainingLease();
     const requestSessionId = requestLease.sessionId;
     if (!isTrainingLeaseActive(requestLease) || trainingSessionId !== requestSessionId) return null;
-    setLoading(true);
-    if (!throwOnError) setError(null);
+    const targetOrdinal = Math.max(1, Number(handOrdinalOverride) || 1);
+    if (!prefetchOnly) {
+      const pendingPrefetch = singleQuestionPrefetchRef.current;
+      if (pendingPrefetch?.handOrdinal === targetOrdinal && String(pendingPrefetch.sessionId) === String(requestSessionId)) {
+        singleQuestionPrefetchRef.current = null;
+        try {
+          const prefetched = await pendingPrefetch.promise;
+          if (prefetched?.prefetchedQuestion && isTrainingLeaseActive(requestLease)) {
+            const activatedQuestion = activateNewTrainingQuestion(prefetched.prefetchedQuestion);
+            setEffectiveQuestionsPerLevel(prefetched.signedTargetHands);
+            setShowFeedback(false);
+            return activatedQuestion;
+          }
+        } catch { /* fall through to live single-question fetch */ }
+      }
+      setLoading(true);
+      if (!throwOnError) setError(null);
+    }
 
     try {
       const params = new URLSearchParams({
@@ -869,11 +885,15 @@ export default function useGTOTrainer(
         familyKey: createDeliveryFamilyKey(gameId, effectiveLevel, trainerConfig),
         used: false,
       };
+      if (prefetchOnly) {
+        return { prefetchedQuestion: selected[0], signedTargetHands };
+      }
       const activatedQuestion = activateNewTrainingQuestion(selected[0]);
       setEffectiveQuestionsPerLevel(signedTargetHands);
       setShowFeedback(false);
       return activatedQuestion;
     } catch (err) {
+      if (prefetchOnly) return null;
       if (!isTrainingLeaseActive(requestLease)) return null;
       if (RECOVERABLE_ATTEMPT_START_CODES.has(err?.code)) {
         recoverTerminalAttempt(err, effectiveLevel, requestLease);
@@ -884,7 +904,7 @@ export default function useGTOTrainer(
       if (throwOnError) throw err;
       return null;
     } finally {
-      if (isTrainingLeaseActive(requestLease)) setLoading(false);
+      if (!prefetchOnly && isTrainingLeaseActive(requestLease)) setLoading(false);
     }
   }, [activateNewTrainingQuestion, captureTrainingLease, engineType, gameId, isTrainingLeaseActive, questionNumber, recoverTerminalAttempt, selectedLevel, trainerConfig, trainingSessionId]);
 
@@ -1785,6 +1805,9 @@ export default function useGTOTrainer(
         bettingStructure: trainerConfig?.bettingStructure || publicQuestion?.bettingStructure || scenario?.bettingStructure || null,
         format: trainerConfig?.format || publicQuestion?.format || scenario?.format || null,
         timeSpentMs: Math.max(50, Date.now() - (questionActivatedAtRef.current || Date.now())),
+        ...(Number.isFinite(Number(meta?.decisionMs)) && Number(meta.decisionMs) > 0
+          ? { decisionTimeMs: Math.max(50, Math.round(Number(meta.decisionMs))) }
+          : {}),
       };
       const submissionLease = captureTrainingLease();
       if (
@@ -2567,6 +2590,22 @@ export default function useGTOTrainer(
         void Promise.resolve(prefetchNextLevel()).catch((prefetchError) => {
           console.warn('[GTOTrainer] Background prefetch failed (non-critical):', prefetchError?.message || prefetchError);
         });
+      }
+      // Single-question mode: opportunistically prefetch hand N+1 while the
+      // player reviews feedback so tapping Next feels instantaneous.
+      if (!preloadComplete && questionNumber < effectiveQuestionsPerLevel) {
+        const nextOrd = questionNumber + 1;
+        if (singleQuestionPrefetchRef.current?.handOrdinal !== nextOrd) {
+          const prefetchLease = captureTrainingLease();
+          const prefetchPromise = Promise.resolve(
+            fetchSingleQuestion(selectedLevel, nextOrd, { throwOnError: false, prefetchOnly: true })
+          ).catch(() => null);
+          singleQuestionPrefetchRef.current = {
+            handOrdinal: nextOrd,
+            sessionId: prefetchLease.sessionId,
+            promise: prefetchPromise,
+          };
+        }
       }
 
       // ═══ PHASE 14: Track weak spots + record with spot metadata ═══
