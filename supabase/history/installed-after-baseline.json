@@ -885,16 +885,22 @@
       "installedName": "training_nash_charts_resteal_wars"
     },
     {
-      "installedName": "pnm_venue_slug_trigger",
-      "installedVersion": "20261202015500",
       "path": "supabase/migrations/20261202015500_pnm_venue_slug_trigger.sql",
-      "sha256": "28dc1669ad52cf97b43aebc9c0c5cd0a1bd8330d80bdd246343848469c489ae0"
+      "sha256": "28dc1669ad52cf97b43aebc9c0c5cd0a1bd8330d80bdd246343848469c489ae0",
+      "installedVersion": "20261202015500",
+      "installedName": "pnm_venue_slug_trigger"
     },
     {
-      "installedName": "pnm_directory_truth_borgata_and_closed_rooms",
-      "installedVersion": "20261202015600",
       "path": "supabase/migrations/20261202015600_pnm_directory_truth_borgata_and_closed_rooms.sql",
-      "sha256": "8fc8a7b667a730c410c787c2df4e3a7c1d2fae440cf159a86e91381be95419b3"
+      "sha256": "8fc8a7b667a730c410c787c2df4e3a7c1d2fae440cf159a86e91381be95419b3",
+      "installedVersion": "20261202015600",
+      "installedName": "pnm_directory_truth_borgata_and_closed_rooms"
+    },
+    {
+      "path": "supabase/migrations/20261202020000_training_icm_ev_grade_parity.sql",
+      "sha256": "d740a0ef22dbf7449090cf707dbca960bb5a031755e2e6646434406b7bfc8617",
+      "installedVersion": "20261202020000",
+      "installedName": "training_icm_ev_grade_parity"
     }
   ]
 }

@@ -442,9 +442,11 @@ function explanationMatchesScenario(text, scenario) {
     }
 
     // 2. HAND CHECK — only when scenario provides a hand notation.
+    // Match genuine poker hand tokens only — never numeric percentages (e.g. "95%", "53%"),
+    // decimals ("8.68"), or plain chip/BB counts ("22 BB") which share digits [2-9].
     const scenarioHand = String(scenario.heroHand || '').toUpperCase();
     if (/^[2-9TJQKA]{2}[OS]?$/.test(scenarioHand)) {
-        const handsInText = text.match(/\b[2-9TJQKA]{2}[oOsS]?\b/g) || [];
+        const handsInText = (text.match(/(?<![.\d+-])\b(?:[AKQJT][2-9TJQKA][oOsS]?|[2-9]{2}[oOsS])\b(?![.\d%])/g) || []);
         if (handsInText.length > 0) {
             const r1 = scenarioHand[0];
             const r2 = scenarioHand[1];

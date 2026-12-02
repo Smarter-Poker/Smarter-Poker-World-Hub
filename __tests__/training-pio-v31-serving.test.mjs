@@ -751,3 +751,31 @@ test('Wave 2 explicit 3-bet and 2 BB straddle preflop lines seal cleanly and fai
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, 'blocked_preflop_line_not_reconstructible');
 });
+
+test('UniversalDynamicTable explanationMatchesScenario does not reject solver explanations containing percentages like 95% or 53%', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/components/training/games/UniversalDynamicTable.jsx', import.meta.url), 'utf8');
+  const match = src.match(/function explanationMatchesScenario\(text, scenario\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'explanationMatchesScenario must exist in UniversalDynamicTable.jsx');
+  const explanationMatchesScenario = new Function('text', 'scenario', `${match[0]}\nreturn explanationMatchesScenario(text, scenario);`);
+  const solverExpl = 'PioSOLVER strategy for Qc 7s at this exact node: Bet 8.68 BB (95% Pot) 100% (EV +8.73 BB), Check 0% (EV +2.10 BB), Bet 4.84 BB (53% Pot) 0% (EV +7.10 BB). Against the opponent\'s solved range here, Qc 7s has 91% showdown equity.';
+  assert.equal(
+    explanationMatchesScenario(solverExpl, { heroHand: 'Q7o', board: 'Ks 9d 7c 4h 2s' }),
+    true,
+    'Percentages like 95%, 53%, 91% must never be mistaken for offsuit/pair hand tokens',
+  );
+  // Genuine wrong-hand leakage (e.g. explaining AKo on a Q7o hand) must still be caught.
+  assert.equal(
+    explanationMatchesScenario('With AKo on this river you should check back.', { heroHand: 'Q7o', board: 'Ks 9d 7c 4h 2s' }),
+    false,
+  );
+});
+
+test('Postgres ICM EV grading parity migration supports tournamentUtilityEv in both grading functions', async () => {
+  const fs = await import('node:fs');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261202020000_training_icm_ev_grade_parity.sql', import.meta.url), 'utf8');
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_training_cache_grade/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_training_grade_delivered_policy_v1/);
+  const matches = sql.match(/tournamentUtilityEv,measuredByAction/g) || [];
+  assert.ok(matches.length >= 2, 'Both Postgres grading functions must recognize tournamentUtilityEv.measuredByAction');
+});
