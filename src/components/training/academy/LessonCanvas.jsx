@@ -21,10 +21,12 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowRight,
   Bookmark,
   BookmarkCheck,
   BookOpen,
   CheckCircle2,
+  Compass,
   ExternalLink,
   Eye,
   HelpCircle,
@@ -35,10 +37,16 @@ import {
   Square,
   Trash2,
   Volume2,
+  Wallet,
 } from 'lucide-react';
 import Card from '../Card';
 import Chip from '../Chip';
-import { ACADEMY_LINGO, getLingoBySlug } from '../../../content/academy/lingo';
+import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
+import {
+  getLessonFontScale,
+  getSuitPalette,
+  useAcademyPrefs,
+} from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
@@ -118,9 +126,9 @@ function escapeRegexChars(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function buildInlineLingoMatcher() {
+function buildInlineLingoMatcher(lingoList = []) {
   const phraseMap = new Map();
-  for (const item of ACADEMY_LINGO) {
+  for (const item of lingoList) {
     if (!item?.term || !item?.slug) continue;
     const base = item.term.replace(/\s*\([^)]*\)/g, '').trim();
     const candidates = base.includes('/') || base.includes('&') ? [] : [base];
@@ -139,10 +147,26 @@ function buildInlineLingoMatcher() {
   return { phraseMap, regex: new RegExp(pattern, 'gi') };
 }
 
-const INLINE_LINGO_MATCHER = buildInlineLingoMatcher();
+let cachedLingoModule = null;
+let cachedLingoMatcher = null;
+let lingoLoadPromise = null;
 
-function tokenizeParagraphWithLingo(text, maxMatches = 3) {
-  if (typeof text !== 'string' || !text || !INLINE_LINGO_MATCHER.regex) {
+function loadAcademyLingoLazy() {
+  if (cachedLingoModule) return Promise.resolve(cachedLingoModule);
+  if (!lingoLoadPromise) {
+    lingoLoadPromise = import('../../../content/academy/lingo')
+      .then((mod) => {
+        cachedLingoModule = mod;
+        cachedLingoMatcher = buildInlineLingoMatcher(mod?.ACADEMY_LINGO || []);
+        return mod;
+      })
+      .catch(() => null);
+  }
+  return lingoLoadPromise;
+}
+
+function tokenizeParagraphWithLingo(text, matcher, maxMatches = 3) {
+  if (typeof text !== 'string' || !text || !matcher?.regex) {
     return [{ type: 'text', value: text || '' }];
   }
   const tokens = [];
@@ -150,11 +174,11 @@ function tokenizeParagraphWithLingo(text, maxMatches = 3) {
   let lastIndex = 0;
   let matchCount = 0;
 
-  INLINE_LINGO_MATCHER.regex.lastIndex = 0;
-  let match = INLINE_LINGO_MATCHER.regex.exec(text);
+  matcher.regex.lastIndex = 0;
+  let match = matcher.regex.exec(text);
   while (match && matchCount < maxMatches) {
     const matchedText = match[0];
-    const item = INLINE_LINGO_MATCHER.phraseMap.get(matchedText.toLowerCase());
+    const item = matcher.phraseMap.get(matchedText.toLowerCase());
     if (item && !seenSlugs.has(item.slug)) {
       if (match.index > lastIndex) {
         tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
@@ -164,13 +188,101 @@ function tokenizeParagraphWithLingo(text, maxMatches = 3) {
       lastIndex = match.index + matchedText.length;
       matchCount += 1;
     }
-    match = INLINE_LINGO_MATCHER.regex.exec(text);
+    match = matcher.regex.exec(text);
   }
 
   if (lastIndex < text.length) {
     tokens.push({ type: 'text', value: text.slice(lastIndex) });
   }
   return tokens.length > 0 ? tokens : [{ type: 'text', value: text }];
+}
+
+const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
+const SUIT_ARIA_NAMES = Object.freeze({
+  '♠': 'Spades',
+  '♥': 'Hearts',
+  '♦': 'Diamonds',
+  '♣': 'Clubs',
+});
+const DECK_PREVIEW_SUITS = ['♠', '♥', '♦', '♣'];
+const FONT_SIZE_OPTIONS = [
+  { id: 'sm', label: 'A-', ariaLabel: 'Small Lesson Text Size' },
+  { id: 'md', label: 'A', ariaLabel: 'Default Lesson Text Size' },
+  { id: 'lg', label: 'A+', ariaLabel: 'Large Lesson Text Size' },
+];
+
+function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
+  if (typeof text !== 'string' || !text) return text;
+  if (!/[♠♥♦♣]/.test(text)) return text;
+
+  const nodes = [];
+  let lastIndex = 0;
+  let partIdx = 0;
+  INLINE_CARD_REGEX.lastIndex = 0;
+  let match = INLINE_CARD_REGEX.exec(text);
+
+  while (match) {
+    if (match.index > lastIndex) {
+      nodes.push(
+        <React.Fragment key={`${keyPrefix}-t-${partIdx}`}>
+          {text.slice(lastIndex, match.index)}
+        </React.Fragment>
+      );
+      partIdx += 1;
+    }
+    const rank = match[1];
+    const suit = match[2];
+    const palette = getSuitPalette(suit, fourColorDeck, false);
+    const rankWord = rank === 'T' ? '10' : rank;
+    nodes.push(
+      <span
+        key={`${keyPrefix}-c-${partIdx}`}
+        aria-label={`${rankWord} of ${SUIT_ARIA_NAMES[suit] || 'Suit'}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 1,
+          padding: '0 5px',
+          margin: '0 1px',
+          borderRadius: 4,
+          background: palette.bg,
+          border: `1px solid ${palette.border}`,
+          color: palette.fg,
+          fontWeight: 800,
+          fontSize: '0.92em',
+          lineHeight: 1.25,
+          fontVariantNumeric: 'tabular-nums',
+          verticalAlign: 'baseline',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span>{rank}</span>
+        <span aria-hidden="true">{palette.symbol}</span>
+      </span>
+    );
+    partIdx += 1;
+    lastIndex = match.index + match[0].length;
+    match = INLINE_CARD_REGEX.exec(text);
+  }
+
+  if (nodes.length === 0) return text;
+  if (lastIndex < text.length) {
+    nodes.push(
+      <React.Fragment key={`${keyPrefix}-t-end`}>
+        {text.slice(lastIndex)}
+      </React.Fragment>
+    );
+  }
+  return nodes;
+}
+
+function deriveCourseIdFromLessonId(lessonId) {
+  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
+  const parts = lessonId.split('-');
+  if (parts.length >= 3 && parts[1] && parts[2]) {
+    return `course-${parts[1]}-${parts[2]}`;
+  }
+  return '';
 }
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
@@ -284,8 +396,17 @@ function buildTableHighlightProps(tableHighlight) {
   };
 }
 
-export default function LessonCanvas({ lesson }) {
+export default function LessonCanvas({ lesson, course = null }) {
   const { success, error: hapticError } = useHaptics();
+  const [prefs, updatePrefs] = useAcademyPrefs();
+  const [lingoState, setLingoState] = useState(() =>
+    cachedLingoModule
+      ? {
+          matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
+          getLingoBySlug: cachedLingoModule.getLingoBySlug || null,
+        }
+      : { matcher: { phraseMap: new Map(), regex: null }, getLingoBySlug: null }
+  );
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
   const [inlineLingoPopover, setInlineLingoPopover] = useState(null);
@@ -299,8 +420,32 @@ export default function LessonCanvas({ lesson }) {
   const [readingComfort, setReadingComfort] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    if (cachedLingoModule) return undefined;
+    loadAcademyLingoLazy().then((mod) => {
+      if (!active || !mod) return;
+      setLingoState({
+        matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
+        getLingoBySlug: mod.getLingoBySlug || null,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
-    setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
+    try {
+      setSpeechSupported(
+        typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          Boolean(window.speechSynthesis) &&
+          typeof window.SpeechSynthesisUtterance !== 'undefined'
+      );
+    } catch {
+      setSpeechSupported(false);
+    }
     setBookmarks(readBookmarksSafe());
     setLessonNotes(readLessonNotesSafe());
     if (typeof window !== 'undefined') {
@@ -352,29 +497,51 @@ export default function LessonCanvas({ lesson }) {
     const currentLid = String(lesson?.id || '');
     const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
     setNoteDraft(existing?.text || '');
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
         window.speechSynthesis.cancel();
-      } catch {}
-    }
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {}
       }
+    } catch {}
+    return () => {
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
     };
   }, [lesson?.id, lesson?.headline]);
 
   if (!lesson) return null;
 
   const lessonId = String(lesson.id || '');
+  const effectiveCourseId = course?.id || deriveCourseIdFromLessonId(lessonId);
+  const fourColorDeck = Boolean(prefs.fourColorDeck);
+  const fontScale = getLessonFontScale(prefs.fontSize);
   const fontBump = readingComfort ? 2.5 : 0;
-  const bodyLineHeight = readingComfort ? 1.75 : 1.65;
+  const fontOffset = (fontScale.body - 15) + fontBump;
+  const bodyLineHeight = readingComfort ? Math.max(1.75, fontScale.lineHeight) : fontScale.lineHeight;
   const primaryTextColor = readingComfort ? '#FFFFFF' : '#E2E8F0';
   const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
   const cardSurfaceBg = readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.72)';
   const bannerSurfaceBg = readingComfort ? '#040D18' : 'rgba(0, 212, 255, 0.08)';
+
+  function handleToggleFourColorDeck() {
+    const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck });
+    persistAcademyStudyNotes({
+      prefs: nextPrefs,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
+
+  function handleSelectFontSize(nextSize) {
+    const nextPrefs = updatePrefs({ fontSize: nextSize });
+    persistAcademyStudyNotes({
+      prefs: nextPrefs,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
+  }
 
   function handleToggleReadingComfort() {
     setReadingComfort((prev) => {
@@ -441,8 +608,12 @@ export default function LessonCanvas({ lesson }) {
 
   function startSpeechWithRate(rateValue) {
     if (!speechSupported || typeof window === 'undefined') return;
-    const synth = window.speechSynthesis;
     try {
+      const synth = window.speechSynthesis;
+      if (!synth) {
+        setSpeaking(false);
+        return;
+      }
       synth.cancel();
       const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
       utterance.rate = rateValue;
@@ -457,10 +628,9 @@ export default function LessonCanvas({ lesson }) {
 
   function handleToggleSpeech() {
     if (!speechSupported || typeof window === 'undefined') return;
-    const synth = window.speechSynthesis;
     if (speaking) {
       try {
-        synth.cancel();
+        window.speechSynthesis?.cancel();
       } catch {}
       setSpeaking(false);
       return;
@@ -531,17 +701,23 @@ export default function LessonCanvas({ lesson }) {
     }
   }
 
-  const lingoItems = (lesson.lingoSlugs || [])
-    .map((slug) => getLingoBySlug(slug))
-    .filter(Boolean);
+  const lingoItems = lingoState.getLingoBySlug
+    ? (lesson.lingoSlugs || [])
+        .map((slug) => lingoState.getLingoBySlug(slug))
+        .filter(Boolean)
+    : [];
 
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
+  const showBankrollBridge =
+    effectiveCourseId === 'course-5-2' || effectiveCourseId === 'course-5-3';
+  const showLiveRoomsBridge =
+    effectiveCourseId === 'course-2-3' || effectiveCourseId === 'course-2-4';
 
   return (
     <article style={{ display: 'grid', gap: 18 }}>
-      {/* Answer-First Summary Banner + Hands-Free Audio Narrator + Reading Comfort Toggle */}
+      {/* Answer-First Summary Banner + 4-Color Deck + Text Size + Hands-Free Audio Narrator */}
       <div
         style={{
           padding: '16px 18px',
@@ -555,7 +731,79 @@ export default function LessonCanvas({ lesson }) {
             Core Takeaway · About {lesson.durationMin || 4} Min Read
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <div
+            role="toolbar"
+            aria-label="Lesson Reading And Audio Controls"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
+          >
+            {/* 1-Tap 2-Color / 4-Color Deck Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleFourColorDeck}
+              aria-pressed={fourColorDeck}
+              aria-label={fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'}
+              style={{
+                minHeight: 38,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: fourColorDeck ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+                background: fourColorDeck ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                color: fourColorDeck ? '#FFFFFF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 13 }}>
+                {DECK_PREVIEW_SUITS.map((suit) => {
+                  const pal = getSuitPalette(suit, fourColorDeck, false);
+                  return (
+                    <span key={suit} style={{ color: pal.fg, fontWeight: 900 }}>
+                      {pal.symbol}
+                    </span>
+                  );
+                })}
+              </span>
+              <span>{fourColorDeck ? '4-Color Deck' : '2-Color Deck'}</span>
+            </button>
+
+            {/* Reading Font Size A- / A / A+ */}
+            <div
+              role="group"
+              aria-label="Lesson Text Size"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+            >
+              {FONT_SIZE_OPTIONS.map((opt) => {
+                const active = prefs.fontSize === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectFontSize(opt.id)}
+                    aria-pressed={active}
+                    aria-label={opt.ariaLabel}
+                    style={{
+                      minHeight: 38,
+                      minWidth: 34,
+                      padding: '0 8px',
+                      borderRadius: 6,
+                      border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: active ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                      color: active ? '#00D4FF' : '#CBD5E1',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={handleToggleReadingComfort}
@@ -576,7 +824,7 @@ export default function LessonCanvas({ lesson }) {
               }}
             >
               <Eye size={14} aria-hidden="true" />
-              <span>{readingComfort ? 'Large / High-Contrast On' : 'Large / High-Contrast'}</span>
+              <span>{readingComfort ? 'High-Contrast On' : 'High-Contrast'}</span>
             </button>
 
             {speechSupported && (
@@ -641,7 +889,9 @@ export default function LessonCanvas({ lesson }) {
         <h2 style={{ margin: '0 0 8px', fontSize: readingComfort ? 'clamp(22px, 2.8vw, 27px)' : 'clamp(19px, 2.5vw, 24px)', fontWeight: 800, color: '#FFFFFF' }}>
           {lesson.headline}
         </h2>
-        <p style={{ margin: 0, fontSize: 15 + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>{lesson.summary}</p>
+        <p style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary')}
+        </p>
       </div>
 
       {/* Rich Lesson Sections */}
@@ -657,18 +907,22 @@ export default function LessonCanvas({ lesson }) {
             gap: 12,
           }}
         >
-          <h3 style={{ margin: 0, fontSize: 17 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
+          <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 
           {(section.paragraphs || []).map((para, pIdx) => {
             const paraKey = `${idx}-${pIdx}`;
-            const tokens = tokenizeParagraphWithLingo(para, 3);
+            const tokens = tokenizeParagraphWithLingo(para, lingoState.matcher, 3);
             const activePop = inlineLingoPopover?.paraKey === paraKey ? inlineLingoPopover.item : null;
             return (
               <div key={pIdx} style={{ display: 'grid', gap: 6 }}>
-                <p style={{ margin: 0, fontSize: 14.5 + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                <p style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
                   {tokens.map((tok, tIdx) => {
                     if (tok.type !== 'lingo') {
-                      return <React.Fragment key={tIdx}>{tok.value}</React.Fragment>;
+                      return (
+                        <React.Fragment key={tIdx}>
+                          {renderTextWithCardPills(tok.value, fourColorDeck, `${paraKey}-${tIdx}`)}
+                        </React.Fragment>
+                      );
                     }
                     const isOpen = activePop?.slug === tok.item.slug;
                     return (
@@ -714,7 +968,7 @@ export default function LessonCanvas({ lesson }) {
                       borderRadius: 6,
                       background: '#040D18',
                       border: '1px solid rgba(0, 212, 255, 0.35)',
-                      fontSize: 13 + fontBump,
+                      fontSize: 13 + fontOffset,
                       lineHeight: bodyLineHeight,
                       display: 'grid',
                       gap: 5,
@@ -744,8 +998,8 @@ export default function LessonCanvas({ lesson }) {
                     </div>
                     <div style={{ color: primaryTextColor }}>{activePop.shortDef}</div>
                     {activePop.example && (
-                      <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontBump }}>
-                        <em>Example:</em> {activePop.example}
+                      <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontOffset }}>
+                        <em>Example:</em> {renderTextWithCardPills(activePop.example, fourColorDeck, `pop-${activePop.slug}`)}
                       </div>
                     )}
                     {activePop.glossarySlug && (
@@ -765,9 +1019,9 @@ export default function LessonCanvas({ lesson }) {
           })}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: 14 + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
               {section.bullets.map((b, bIdx) => (
-                <li key={bIdx}>{b}</li>
+                <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`)}</li>
               ))}
             </ul>
           )}
@@ -789,8 +1043,8 @@ export default function LessonCanvas({ lesson }) {
               <CardRow codes={section.cards.board} label="Community Board" />
               <CardRow codes={section.cards.villain} label="Opponent Hand" />
               {section.cards.caption && (
-                <div style={{ flex: '1 1 220px', fontSize: 13 + fontBump, color: readingComfort ? '#FFFFFF' : '#94A3B8', lineHeight: bodyLineHeight }}>
-                  {section.cards.caption}
+                <div style={{ flex: '1 1 220px', fontSize: 13 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8', lineHeight: bodyLineHeight }}>
+                  {renderTextWithCardPills(section.cards.caption, fourColorDeck, `cap-${idx}`)}
                 </div>
               )}
             </div>
@@ -812,7 +1066,7 @@ export default function LessonCanvas({ lesson }) {
               {section.chips.map((c, cIdx) => (
                 <div key={cIdx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Chip denomination={c.denomination} size="medium" animate={false} />
-                  <div style={{ fontSize: 12.5 + fontBump }}>
+                  <div style={{ fontSize: 12.5 + fontOffset }}>
                     <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
                     {c.count != null && <span style={{ color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>X {countLabel(c.count, 'Chip')}</span>}
                   </div>
@@ -822,7 +1076,9 @@ export default function LessonCanvas({ lesson }) {
           )}
 
           {section.tableHighlight && (
-            <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
+            <AcademyWidgetErrorBoundary label="Interactive Poker Table Diagram">
+              <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
+            </AcademyWidgetErrorBoundary>
           )}
 
           {section.mathBox && (
@@ -834,15 +1090,23 @@ export default function LessonCanvas({ lesson }) {
                 border: '1px solid rgba(74, 222, 128, 0.35)',
                 display: 'grid',
                 gap: 6,
-                fontSize: 13.5 + fontBump,
+                fontSize: 13.5 + fontOffset,
                 lineHeight: bodyLineHeight,
               }}
             >
               <strong style={{ color: '#4ADE80' }}>{section.mathBox.formula}</strong>
-              {section.mathBox.inputs && <div style={{ color: secondaryTextColor }}>{section.mathBox.inputs}</div>}
-              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>{section.mathBox.result}</div>
+              {section.mathBox.inputs && (
+                <div style={{ color: secondaryTextColor }}>
+                  {renderTextWithCardPills(section.mathBox.inputs, fourColorDeck, `math-in-${idx}`)}
+                </div>
+              )}
+              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>
+                {renderTextWithCardPills(section.mathBox.result, fourColorDeck, `math-res-${idx}`)}
+              </div>
               {section.mathBox.ruleOf4And2 && (
-                <div style={{ fontSize: 12.5 + fontBump, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>{section.mathBox.ruleOf4And2}</div>
+                <div style={{ fontSize: 12.5 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>
+                  {renderTextWithCardPills(section.mathBox.ruleOf4And2, fourColorDeck, `math-r42-${idx}`)}
+                </div>
               )}
             </div>
           )}
@@ -850,23 +1114,196 @@ export default function LessonCanvas({ lesson }) {
       ))}
 
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId.startsWith('lesson-1-1-') && <InlineDeckAndChipsExplorer />}
-      {lessonId.startsWith('lesson-1-2-') && <InlineHandRankingsExplorer />}
-      {lessonId.startsWith('lesson-1-3-') && <InlineBetSizingSimulator />}
-      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && <InlinePositionRangeHeatStrip />}
-      {lessonId.startsWith('lesson-2-1-') && <InlineTableTalkTranslator />}
-      {lessonId.startsWith('lesson-2-2-') && <InlineVerbalActionSimulator />}
-      {lessonId.startsWith('lesson-2-3-') && <InlineEtiquetteMeter />}
-      {lessonId.startsWith('lesson-2-4-') && <InlineFirstCasinoWalkthrough />}
-      {lessonId.startsWith('lesson-3-1-') && <InlineMatchupVisualizer />}
-      {lessonId.startsWith('lesson-3-3-') && <InlineFacingRaiseMatrix />}
-      {lessonId.startsWith('lesson-3-4-') && <InlinePotOddsSandbox />}
-      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && <InlineBoardTextureClassifier />}
-      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && <InlineTurnRiverDecisionTree />}
-      {lessonId.startsWith('lesson-5-1-') && <InlineExploitAndPloWidget variant="exploit" />}
-      {lessonId.startsWith('lesson-5-2-') && <InlineTiltResetTimer />}
-      {lessonId.startsWith('lesson-5-3-') && <InlineVarianceSimulator />}
-      {lessonId.startsWith('lesson-5-4-') && <InlineExploitAndPloWidget variant="plo" />}
+      {lessonId.startsWith('lesson-1-1-') && (
+        <AcademyWidgetErrorBoundary label="Deck And Chips Explorer">
+          <InlineDeckAndChipsExplorer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-1-2-') && (
+        <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
+          <InlineHandRankingsExplorer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-1-3-') && (
+        <AcademyWidgetErrorBoundary label="Bet Sizing Simulator">
+          <InlineBetSizingSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && (
+        <AcademyWidgetErrorBoundary label="Position Range Heat Strip">
+          <InlinePositionRangeHeatStrip />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-1-') && (
+        <AcademyWidgetErrorBoundary label="Table Talk Translator">
+          <InlineTableTalkTranslator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-2-') && (
+        <AcademyWidgetErrorBoundary label="Verbal Action Simulator">
+          <InlineVerbalActionSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-3-') && (
+        <AcademyWidgetErrorBoundary label="Etiquette Meter">
+          <InlineEtiquetteMeter />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-2-4-') && (
+        <AcademyWidgetErrorBoundary label="First Casino Walkthrough">
+          <InlineFirstCasinoWalkthrough />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-1-') && (
+        <AcademyWidgetErrorBoundary label="Hand Matchup Visualizer">
+          <InlineMatchupVisualizer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-3-') && (
+        <AcademyWidgetErrorBoundary label="Facing Raise Matrix">
+          <InlineFacingRaiseMatrix />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-3-4-') && (
+        <AcademyWidgetErrorBoundary label="Pot Odds Sandbox">
+          <InlinePotOddsSandbox />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && (
+        <AcademyWidgetErrorBoundary label="Board Texture Classifier">
+          <InlineBoardTextureClassifier />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && (
+        <AcademyWidgetErrorBoundary label="Turn And River Decision Tree">
+          <InlineTurnRiverDecisionTree />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-1-') && (
+        <AcademyWidgetErrorBoundary label="Player Exploit Sandbox">
+          <InlineExploitAndPloWidget variant="exploit" />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-2-') && (
+        <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
+          <InlineTiltResetTimer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-3-') && (
+        <AcademyWidgetErrorBoundary label="Variance Simulator">
+          <InlineVarianceSimulator />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-4-') && (
+        <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
+          <InlineExploitAndPloWidget variant="plo" />
+        </AcademyWidgetErrorBoundary>
+      )}
+
+      {/* Contextual Smarter.Poker Ecosystem Graduation Bridges */}
+      {showBankrollBridge && (
+        <aside
+          aria-label="Smarter.Poker Bankroll Manager Bridge"
+          style={{
+            padding: '16px 18px',
+            borderRadius: 8,
+            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
+            border: '1px solid rgba(0, 212, 255, 0.42)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
+            <Wallet size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <div style={{ display: 'grid', gap: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                Smarter.Poker Ecosystem Bridge
+              </div>
+              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
+                Put This Lesson Into Action: Open Smarter.Poker Bankroll Manager
+              </div>
+              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+                Track Session Buy-Ins, Stop-Loss Rules, And Long-Term Variance In Your Free Personal Bankroll Log.
+              </div>
+            </div>
+          </div>
+          <Link
+            href="/hub/bankroll-manager"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 6,
+              background: '#00D4FF',
+              color: '#06101F',
+              fontSize: 13,
+              fontWeight: 900,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>Open Bankroll Manager</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </aside>
+      )}
+
+      {showLiveRoomsBridge && (
+        <aside
+          aria-label="Smarter.Poker Poker Near Me Bridge"
+          style={{
+            padding: '16px 18px',
+            borderRadius: 8,
+            background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
+            border: '1px solid rgba(74, 222, 128, 0.42)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
+            <Compass size={20} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <div style={{ display: 'grid', gap: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                Live Cardroom Graduation Bridge
+              </div>
+              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
+                Ready For Your First Live Room? Browse Listed Poker Rooms Near You
+              </div>
+              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+                Explore Listed Cardrooms, Live Stakes, And Active Waitlists Before Stepping Onto The Felt.
+              </div>
+            </div>
+          </div>
+          <Link
+            href="/hub/poker-near-me/lobby"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 6,
+              background: '#4ADE80',
+              color: '#06101F',
+              fontSize: 13,
+              fontWeight: 900,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>Browse Poker Near Me</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </aside>
+      )}
 
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
@@ -875,11 +1312,11 @@ export default function LessonCanvas({ lesson }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
               <Sparkles size={14} aria-hidden="true" /> MYTH-BUSTER
             </div>
-            <div style={{ fontSize: 13 + fontBump, color: primaryTextColor, lineHeight: bodyLineHeight, marginBottom: 6 }}>
-              <strong>Myth:</strong> &ldquo;{lesson.mythBuster.myth}&rdquo;
+            <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight, marginBottom: 6 }}>
+              <strong>Myth:</strong> &ldquo;{renderTextWithCardPills(lesson.mythBuster.myth, fourColorDeck, 'myth')}&rdquo;
             </div>
-            <div style={{ fontSize: 13 + fontBump, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-              <strong>Truth:</strong> {lesson.mythBuster.truth}
+            <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+              <strong>Truth:</strong> {renderTextWithCardPills(lesson.mythBuster.truth, fourColorDeck, 'truth')}
             </div>
           </div>
         )}
@@ -890,7 +1327,9 @@ export default function LessonCanvas({ lesson }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
                 <AlertTriangle size={14} aria-hidden="true" /> BEGINNER TRAP
               </div>
-              <div style={{ fontSize: 13 + fontBump, color: primaryTextColor, lineHeight: bodyLineHeight }}>{lesson.beginnerTrap}</div>
+              <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
+                {renderTextWithCardPills(lesson.beginnerTrap, fourColorDeck, 'trap')}
+              </div>
             </div>
             <div>
               <button
@@ -925,7 +1364,9 @@ export default function LessonCanvas({ lesson }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', marginBottom: 6 }}>
                 <Lightbulb size={14} aria-hidden="true" /> WINNING HABIT
               </div>
-              <div style={{ fontSize: 13 + fontBump, color: primaryTextColor, lineHeight: bodyLineHeight }}>{lesson.proTip}</div>
+              <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
+                {renderTextWithCardPills(lesson.proTip, fourColorDeck, 'protip')}
+              </div>
             </div>
             <div>
               <button
@@ -992,9 +1433,9 @@ export default function LessonCanvas({ lesson }) {
               <span>{takeawaySaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
             </button>
           </div>
-          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
             {lesson.keyTakeaways.map((k, idx) => (
-              <li key={idx}>{k}</li>
+              <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`)}</li>
             ))}
           </ul>
         </div>
@@ -1032,12 +1473,12 @@ export default function LessonCanvas({ lesson }) {
             })}
           </div>
           {activeLingo && (
-            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontBump, lineHeight: bodyLineHeight }}>
+            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}>
               <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
               <span style={{ color: primaryTextColor }}>{activeLingo.shortDef}</span>
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
-                  <em>Example:</em> {activeLingo.example}
+                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`)}
                 </div>
               )}
               {activeLingo.glossarySlug && (
@@ -1061,8 +1502,8 @@ export default function LessonCanvas({ lesson }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
             <HelpCircle size={15} aria-hidden="true" /> QUICK SELF-CHECK (UNGRADED)
           </div>
-          <p style={{ margin: '0 0 10px', fontSize: 14 + fontBump, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
-            {lesson.quickCheck.prompt}
+          <p style={{ margin: '0 0 10px', fontSize: 14 + fontOffset, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
+            {renderTextWithCardPills(lesson.quickCheck.prompt, fourColorDeck, 'qc-prompt')}
           </p>
           <div style={{ display: 'grid', gap: 8 }}>
             {(lesson.quickCheck.options || []).map((opt, idx) => {
@@ -1090,21 +1531,21 @@ export default function LessonCanvas({ lesson }) {
                     border,
                     background: bg,
                     color: '#FFFFFF',
-                    fontSize: 13.5 + fontBump,
+                    fontSize: 13.5 + fontOffset,
                     lineHeight: bodyLineHeight,
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
                 >
-                  {opt}
+                  {renderTextWithCardPills(opt, fourColorDeck, `qc-opt-${idx}`)}
                 </button>
               );
             })}
           </div>
           {selectedQuickIdx !== null && (
-            <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'rgba(74, 222, 128, 0.08)', fontSize: 13 + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'rgba(74, 222, 128, 0.08)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              <span>{lesson.quickCheck.feedback}</span>
+              <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb')}</span>
             </div>
           )}
         </div>
@@ -1150,7 +1591,7 @@ export default function LessonCanvas({ lesson }) {
           )}
         </div>
 
-        <label htmlFor={`sp-lesson-note-${lessonId}`} style={{ fontSize: 13 + fontBump, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+        <label htmlFor={`sp-lesson-note-${lessonId}`} style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
           Summarize Your Main Lesson Rule In 1 Clear Sentence So It Shows Up Inside Your Pocket Cheat Sheet Notes.
         </label>
 
@@ -1172,7 +1613,7 @@ export default function LessonCanvas({ lesson }) {
             background: '#040D18',
             border: '1px solid rgba(56, 189, 248, 0.32)',
             color: '#F8FAFC',
-            fontSize: 13.5 + fontBump,
+            fontSize: 13.5 + fontOffset,
             lineHeight: 1.5,
             fontFamily: 'inherit',
             resize: 'vertical',
