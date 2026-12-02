@@ -1708,7 +1708,7 @@ export default function AcademyDailyHandCard() {
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
             <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
                 Your Hand ({hand.heroSeat})
               </span>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -1719,7 +1719,7 @@ export default function AcademyDailyHandCard() {
             </div>
 
             <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
                 Community Board ({activeStreet.name})
               </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -1758,7 +1758,7 @@ export default function AcademyDailyHandCard() {
               textAlign: 'right',
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
               Current Pot
             </div>
             <strong style={{ fontSize: 15, fontWeight: 900, color: '#4ADE80' }}>
@@ -1924,7 +1924,7 @@ export default function AcademyDailyHandCard() {
               border: '1px solid rgba(148, 163, 184, 0.2)',
               fontSize: 12.5,
               color: '#CBD5E1',
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              fontVariantNumeric: 'tabular-nums',
               wordBreak: 'break-word',
             }}
           >

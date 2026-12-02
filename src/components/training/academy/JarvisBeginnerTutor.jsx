@@ -597,7 +597,7 @@ export default function JarvisBeginnerTutor({
                           justifyContent: 'space-between',
                           gap: 8,
                           marginBottom: 6,
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: 800,
                         }}
                       >
@@ -618,7 +618,7 @@ export default function JarvisBeginnerTutor({
                           {isJarvis && m.domain && (
                             <span
                               style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 700,
                                 padding: '1px 6px',
                                 borderRadius: 4,

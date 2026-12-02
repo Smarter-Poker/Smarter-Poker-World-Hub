@@ -728,7 +728,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     {flipped ? (
                       <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
                         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)' }}>
-                          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
                             Plain-English Definition
                           </div>
                           <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: '#F1F5F9' }}>
@@ -738,7 +738,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
 
                         {activeCard.example && (
                           <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148,163,184,0.2)' }}>
-                            <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginBottom: 4 }}>
+                            <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginBottom: 4 }}>
                               At-The-Table Example
                             </div>
                             <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1', fontStyle: 'italic' }}>
@@ -748,7 +748,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                         )}
 
                         <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
-                          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase', marginBottom: 4 }}>
                             Why It Matters
                           </div>
                           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#E2E8F0' }}>
@@ -878,7 +878,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                           {isMastered && (
                             <span
                               style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 800,
                                 color: '#86EFAC',
                                 background: 'rgba(74, 222, 128, 0.14)',

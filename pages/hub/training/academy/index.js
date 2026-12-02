@@ -1252,7 +1252,7 @@ export default function PokerAcademyCommandCenter() {
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#38BDF8' }}>STEP 1 · 1 MIN WARM-UP</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>STEP 1 · 1 MIN WARM-UP</span>
                   <strong style={{ fontSize: 13.5 }}>
                     {authUser?.id && dueWarmupCount > 0
                       ? `Clear ${countLabel(dueWarmupCount, 'Due Mistake Vault Spot')}`
@@ -1274,7 +1274,7 @@ export default function PokerAcademyCommandCenter() {
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#38BDF8' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
                     STEP 2 · 2 MIN WEAKEST PILLAR ({weakestPillar.scorePct}%)
                   </span>
                   <strong style={{ fontSize: 13.5 }}>{weakestPillar.label}</strong>
@@ -1296,7 +1296,7 @@ export default function PokerAcademyCommandCenter() {
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4ADE80' }}>STEP 3 · 2 MIN MICRO-LESSON</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>STEP 3 · 2 MIN MICRO-LESSON</span>
                   <strong style={{ fontSize: 13.5 }}>{nextLesson.title}</strong>
                   <span style={{ fontSize: 12, color: '#94A3B8' }}>Advance Your 30-Day Journey Streak</span>
                 </Link>

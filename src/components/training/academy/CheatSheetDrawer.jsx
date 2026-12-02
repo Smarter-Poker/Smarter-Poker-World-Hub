@@ -211,7 +211,7 @@ function formatCardFaceRank(code) {
 function SuitAwareHand({ text, fourColor }) {
   const tokens = String(text || '').split(/\s+/).filter(Boolean);
   return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, fontWeight: 800 }}>
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5, fontVariantNumeric: 'tabular-nums', fontSize: 12, fontWeight: 800 }}>
       {tokens.map((tok, idx) => {
         const suitChar = tok.slice(-1);
         const rankPart = tok.slice(0, -1);
@@ -739,11 +739,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: '0.02em' }}>
               Smarter.Poker Zero-To-Hero Poker Academy
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
               Pocket Poker Cheat Card · Fold &amp; Keep At Your Home Game Or Study Desk
             </div>
           </div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
             Smarter.Poker/Hub/Training/Academy
           </div>
         </div>
@@ -753,11 +753,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
               Hand Rankings (10 To 1 Ladder)
             </h4>
-            <div style={{ display: 'grid', gap: 3, fontSize: 11 }}>
+            <div style={{ display: 'grid', gap: 3, fontSize: 12 }}>
               {[...HAND_LADDER].reverse().map((h) => (
                 <div key={`print-rank-${h.rank}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, borderBottom: '1px dotted #CBD5E1', paddingBottom: 2 }}>
                   <strong>#{h.rank} {h.name}</strong>
-                  <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{h.example}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{h.example}</span>
                 </div>
               ))}
             </div>
@@ -768,7 +768,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
                 Rule Of 2 &amp; 4 (Flop X4 / Turn X2)
               </h4>
-              <div style={{ display: 'grid', gap: 2, fontSize: 11 }}>
+              <div style={{ display: 'grid', gap: 2, fontSize: 12 }}>
                 {OUTS_ROWS.map((r) => (
                   <div key={`print-outs-${r.draw}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                     <span>{r.draw} ({r.outs} Outs)</span>
@@ -782,7 +782,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
                 Key Pot Odds (Break-Even Equity)
               </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 11 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 12 }}>
                 {POT_ODDS_ROWS.map((r) => (
                   <div key={`print-pot-${r.label}`} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dotted #CBD5E1', paddingBottom: 2 }}>
                     <span>{r.label}</span>
@@ -796,7 +796,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
                 Starting Hand Tiers
               </h4>
-              <div style={{ display: 'grid', gap: 3, fontSize: 10.5 }}>
+              <div style={{ display: 'grid', gap: 3, fontSize: 12 }}>
                 {STARTING_HAND_TIERS.map((t) => (
                   <div key={t.tier}>
                     <strong>{t.tier}:</strong> {t.hands} ({t.play})
@@ -807,7 +807,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           </div>
         </div>
 
-        <div style={{ marginTop: 12, paddingTop: 6, borderTop: '1px solid #94A3B8', fontSize: 10, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
+        <div style={{ marginTop: 12, paddingTop: 6, borderTop: '1px solid #94A3B8', fontSize: 12, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
           <span>Suits Never Break Ties · Best 5-Card Hand Always Wins</span>
           <span>Smarter.Poker Zero-To-Hero Poker Academy · Free Play-Credit Education</span>
         </div>
@@ -1156,7 +1156,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong style={{ fontSize: 13, color: '#F8FAFC' }}>Player A (2 Cards)</strong>
                       {showdownResult?.winner === 'A' && (
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
                           WINNER
                         </span>
                       )}
@@ -1192,7 +1192,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <strong style={{ fontSize: 13, color: '#F8FAFC' }}>Player B (2 Cards)</strong>
                       {showdownResult?.winner === 'B' && (
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', background: 'rgba(74,222,128,0.16)', padding: '2px 6px', borderRadius: 4 }}>
                           WINNER
                         </span>
                       )}
@@ -1322,7 +1322,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                           }}
                         >
                           <span>{palette.symbol}</span>
-                          <span style={{ fontSize: 11.5 }}>{suitNames[s]}</span>
+                          <span style={{ fontSize: 12 }}>{suitNames[s]}</span>
                         </button>
                       );
                     })}

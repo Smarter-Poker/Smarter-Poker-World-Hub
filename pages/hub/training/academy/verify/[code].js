@@ -303,7 +303,7 @@ export default function VerifyAcademyCertificatePage({
                       Share &amp; Export Verified Credential
                     </strong>
                   </div>
-                  <span style={{ fontSize: 12, color: '#94A3B8', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>
                     {code}
                   </span>
                 </div>
