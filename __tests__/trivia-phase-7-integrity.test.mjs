@@ -81,8 +81,11 @@ test('pool and economy audits match live contracts', () => {
     assert.match(migration, /missing_exact_references_30d/);
     assert.match(legacyReferenceRepair, /legacy_pvp_refund_incident_20260823_/);
     assert.match(legacyReferenceRepair, /refusing legacy reference repair/);
-    assert.match(generationCron, /The audit can demote a just-tagged question/);
-    assert.match(generationCron, /final depth refresh failed/);
+    // Legacy double-tagging of trivia_questions.daily_date was retired on
+    // 2026-12-01; generate-trivia now checks v3 Daily servability once and
+    // scores summary.ok from Phase V refill health + v3 Daily servability.
+    assert.match(generationCron, /checkV3DailyRoster\(supabase, todayCST\)/);
+    assert.match(generationCron, /summary\.ok = refillOk && v3DailyOk/);
 });
 
 test('the uncalled legacy /api/trivia/daily route is retired and cannot report stats or questions', () => {
