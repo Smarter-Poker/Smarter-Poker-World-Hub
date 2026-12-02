@@ -283,16 +283,15 @@ const PRINT_CSS = `
   display: none;
 }
 @media print {
-  body * {
-    visibility: hidden !important;
+  body > *:not(.sp-cheat-sheet-backdrop) {
+    display: none !important;
   }
   .sp-cheat-sheet-backdrop {
     position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
     background: #FFFFFF !important;
-  }
-  .sp-cheat-sheet-panel,
-  .sp-cheat-sheet-panel * {
-    visibility: visible !important;
+    display: block !important;
   }
   .sp-cheat-sheet-panel {
     position: static !important;
@@ -311,20 +310,16 @@ const PRINT_CSS = `
   .sp-no-print {
     display: none !important;
   }
-  body.sp-print-pocket-card * {
-    visibility: hidden !important;
+  body.sp-print-pocket-card > *:not(.sp-cheat-sheet-backdrop) {
+    display: none !important;
   }
   body.sp-print-pocket-card .sp-cheat-sheet-panel {
     display: none !important;
   }
-  body.sp-print-pocket-card .sp-pocket-card-print-only,
-  body.sp-print-pocket-card .sp-pocket-card-print-only * {
-    visibility: visible !important;
-  }
   body.sp-print-pocket-card .sp-pocket-card-print-only {
     display: block !important;
-    position: absolute !important;
-    inset: 16px !important;
+    position: static !important;
+    margin: 16px !important;
     background: #FFFFFF !important;
     color: #0F172A !important;
     border: 2px solid #0F172A !important;
@@ -386,6 +381,32 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [showdownBoard, setShowdownBoard] = useState(SHOWDOWN_PRESETS[0].board);
   const [activeShowdownSlot, setActiveShowdownSlot] = useState({ group: 'playerA', index: 0 });
   const printCleanupRef = useRef(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    previousFocusRef.current =
+      typeof document !== 'undefined' ? document.activeElement : null;
+    let rafId = null;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      rafId = window.requestAnimationFrame(() => {
+        dialogRef.current?.focus?.({ preventScroll: true });
+      });
+    } else {
+      dialogRef.current?.focus?.({ preventScroll: true });
+    }
+    return () => {
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -410,7 +431,21 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       setLessonNotes(loadLessonNotesFromStorage());
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        onClose?.();
+        return;
+      }
+      const target = e.target;
+      const tag = String(target?.tagName || '').toUpperCase();
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
     };
     window.addEventListener('sp-academy-bookmarks-updated', sync);
     window.addEventListener('storage', sync);
@@ -499,11 +534,13 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       return;
     }
     const availableSuit = SUITS.find((s) => !otherUsedCards.has(`${nextRank}${s}`));
-    setSlotCode(activeShowdownSlot, availableSuit ? `${nextRank}${availableSuit}` : preferred);
+    if (!availableSuit) return;
+    setSlotCode(activeShowdownSlot, `${nextRank}${availableSuit}`);
   }
 
   function handleSelectSuit(nextSuit) {
     const preferred = `${activeRank}${nextSuit}`;
+    if (otherUsedCards.has(preferred)) return;
     setSlotCode(activeShowdownSlot, preferred);
   }
 
@@ -565,7 +602,6 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       // Ignore DOM class errors in restricted runtimes
     }
     let cleaned = false;
-    let fallbackTimer = null;
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -575,10 +611,6 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       try {
         window.removeEventListener('afterprint', cleanup);
       } catch {}
-      if (fallbackTimer !== null) {
-        window.clearTimeout(fallbackTimer);
-        fallbackTimer = null;
-      }
       if (printCleanupRef.current === cleanup) {
         printCleanupRef.current = null;
       }
@@ -587,7 +619,6 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     try {
       window.addEventListener('afterprint', cleanup, { once: true });
     } catch {}
-    fallbackTimer = window.setTimeout(cleanup, 4000);
     if (typeof window.print === 'function') {
       try {
         window.print();
@@ -702,12 +733,53 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     { id: 'C', label: 'Player C', stack: safeC },
   ].sort((a, b) => a.stack - b.stack);
   const [shortPotPlayer, midPotPlayer, deepPotPlayer] = sortedPotPlayers;
+  const activePotPlayers = sortedPotPlayers.filter((p) => p.stack > 0);
+  const inactivePotPlayers = sortedPotPlayers.filter((p) => p.stack === 0);
   const minStack = shortPotPlayer.stack;
   const midStack = midPotPlayer.stack;
   const maxStack = deepPotPlayer.stack;
-  const mainPot = minStack * 3;
-  const sidePot1 = (midStack - minStack) * 2;
-  const uncalledReturned = maxStack - midStack;
+  let mainPot = 0;
+  let sidePot1 = 0;
+  let uncalledReturned = 0;
+  let mainPotDetail = 'No Active Stacks Entered (All 0)';
+  let sidePotDetail = 'No Side Pot Required';
+  let uncalledDetail = '0 Uncalled Chips';
+
+  if (activePotPlayers.length === 3) {
+    mainPot = minStack * 3;
+    sidePot1 = (midStack - minStack) * 2;
+    uncalledReturned = maxStack - midStack;
+    mainPotDetail = `Eligible: All 3 Players (${shortPotPlayer.label}, ${midPotPlayer.label}, ${deepPotPlayer.label}) - ${minStack} X 3`;
+    sidePotDetail =
+      sidePot1 > 0
+        ? `Eligible: Top 2 Stacks (${midPotPlayer.label}, ${deepPotPlayer.label}) - (${midStack} - ${minStack}) X 2`
+        : `No Side Pot Needed (${shortPotPlayer.label} And ${midPotPlayer.label} Match At ${minStack})`;
+    uncalledDetail =
+      uncalledReturned > 0
+        ? `Returned To Deepest Stack (${deepPotPlayer.label}) - ${maxStack} - ${midStack}`
+        : `Returned To Deepest Stack (${deepPotPlayer.label}) - 0 Uncalled`;
+  } else if (activePotPlayers.length === 2) {
+    const [activeShort, activeDeep] = activePotPlayers;
+    const satOutLabel = inactivePotPlayers[0]?.label || 'Short Stack';
+    mainPot = activeShort.stack * 2;
+    sidePot1 = 0;
+    uncalledReturned = activeDeep.stack - activeShort.stack;
+    mainPotDetail = `Eligible: 2 Active Players (${activeShort.label}, ${activeDeep.label}) - ${activeShort.stack} X 2 (${satOutLabel} Has 0 Stack / Folded)`;
+    sidePotDetail = `No Side Pot With 2 Active Players (${satOutLabel} Not In Pot)`;
+    uncalledDetail =
+      uncalledReturned > 0
+        ? `Returned To Deeper Stack (${activeDeep.label}) - ${activeDeep.stack} - ${activeShort.stack}`
+        : `Returned To Deeper Stack (${activeDeep.label}) - 0 Uncalled`;
+  } else if (activePotPlayers.length === 1) {
+    const [onlyActive] = activePotPlayers;
+    mainPot = 0;
+    sidePot1 = 0;
+    uncalledReturned = onlyActive.stack;
+    mainPotDetail = `No Contested Main Pot (Only ${onlyActive.label} Has Chips Committed)`;
+    sidePotDetail = 'No Side Pot With 1 Active Stack';
+    uncalledDetail = `Full Stack Returned Uncalled To ${onlyActive.label} (${onlyActive.stack} Play Credits)`;
+  }
+
   const totalCommitted = safeA + safeB + safeC;
   const totalAccounted = mainPot + sidePot1 + uncalledReturned;
   const isPotConserved = totalAccounted === totalCommitted;
@@ -715,9 +787,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const drawerNode = (
     <div
       className="sp-cheat-sheet-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Poker Pocket Cheat Sheet"
+      role="presentation"
       style={{
         position: 'fixed',
         inset: 0,
@@ -817,9 +887,13 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       </div>
 
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cheat-sheet-drawer-title"
+        tabIndex={-1}
         className="sp-cheat-sheet-panel"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
         style={{
           width: 'min(560px, 100vw)',
           height: '100%',
@@ -828,6 +902,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           display: 'flex',
           flexDirection: 'column',
           color: '#F1F5F9',
+          outline: 'none',
         }}
       >
         <div
@@ -843,7 +918,9 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
-            <strong style={{ fontSize: 16 }}>Pocket Reference Cheat Sheet</strong>
+            <strong id="cheat-sheet-drawer-title" style={{ fontSize: 16 }}>
+              Pocket Reference Cheat Sheet
+            </strong>
           </div>
           <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
             <button
@@ -1268,12 +1345,15 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                     {RANK_OPTIONS.map((r) => {
                       const isCurRank = activeRank === r;
+                      const allSuitsUsed = SUITS.every((s) => otherUsedCards.has(`${r}${s}`));
                       return (
                         <button
                           key={`pick-r-${r}`}
                           type="button"
+                          disabled={allSuitsUsed}
                           aria-pressed={isCurRank}
                           onClick={() => handleSelectRank(r)}
+                          title={allSuitsUsed ? `All 4 ${r === 'T' ? '10' : r} Cards Are Already Dealt` : undefined}
                           style={{
                             minWidth: 34,
                             minHeight: 34,
@@ -1285,7 +1365,8 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                             color: isCurRank ? '#FFFFFF' : '#CBD5E1',
                             fontSize: 12.5,
                             fontWeight: 800,
-                            cursor: 'pointer',
+                            opacity: allSuitsUsed ? 0.4 : 1,
+                            cursor: allSuitsUsed ? 'not-allowed' : 'pointer',
                           }}
                         >
                           {r === 'T' ? '10' : r}
@@ -1304,8 +1385,14 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                         <button
                           key={`pick-s-${s}`}
                           type="button"
+                          disabled={isUsedElsewhere}
                           aria-pressed={isCurSuit}
                           onClick={() => handleSelectSuit(s)}
+                          title={
+                            isUsedElsewhere
+                              ? `${activeRank === 'T' ? '10' : activeRank} Of ${suitNames[s]} Is Already Dealt`
+                              : undefined
+                          }
                           style={{
                             minHeight: 38,
                             borderRadius: 6,
@@ -1316,8 +1403,8 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                             color: palette.fg,
                             fontSize: 13,
                             fontWeight: 800,
-                            cursor: 'pointer',
-                            opacity: isUsedElsewhere ? 0.55 : 1,
+                            cursor: isUsedElsewhere ? 'not-allowed' : 'pointer',
+                            opacity: isUsedElsewhere ? 0.4 : 1,
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -2266,7 +2353,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                       </strong>
                     </div>
                     <div style={{ fontSize: 12, color: '#CBD5E1' }}>
-                      Eligible: All 3 Players ({shortPotPlayer.label}, {midPotPlayer.label}, {deepPotPlayer.label}) - {minStack} X 3
+                      {mainPotDetail}
                     </div>
                   </div>
 
@@ -2287,7 +2374,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                       </strong>
                     </div>
                     <div style={{ fontSize: 12, color: '#CBD5E1' }}>
-                      Eligible: Top 2 Stacks ({midPotPlayer.label}, {deepPotPlayer.label}) - ({midStack} - {minStack}) X 2
+                      {sidePotDetail}
                     </div>
                   </div>
 
@@ -2308,9 +2395,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                       </strong>
                     </div>
                     <div style={{ fontSize: 12, color: '#CBD5E1' }}>
-                      {uncalledReturned > 0
-                        ? `Returned To Deepest Stack (${deepPotPlayer.label}) - ${maxStack} - ${midStack}`
-                        : `Returned To Deepest Stack (${deepPotPlayer.label}) - 0 Uncalled`}
+                      {uncalledDetail}
                     </div>
                   </div>
                 </div>

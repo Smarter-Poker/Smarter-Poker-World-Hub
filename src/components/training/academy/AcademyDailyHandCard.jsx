@@ -1475,6 +1475,7 @@ export default function AcademyDailyHandCard() {
   const [picks, setPicks] = useState([null, null, null]);
   const [isReplay, setIsReplay] = useState(false);
   const [copiedGrid, setCopiedGrid] = useState(false);
+  const [copyNotice, setCopyNotice] = useState('');
 
   const hand = DAILY_HANDS[dayCtx.handIndex] || DAILY_HANDS[0];
 
@@ -1544,6 +1545,7 @@ export default function AcademyDailyHandCard() {
     setPicks([null, null, null]);
     setStreetIdx(0);
     setCopiedGrid(false);
+    setCopyNotice('');
   }
 
   const shareGridText = useMemo(() => {
@@ -1552,13 +1554,38 @@ export default function AcademyDailyHandCard() {
   }, [dayCtx.puzzleNumber, dayCtx.dateKey, optimalCount, streetResults]);
 
   async function handleCopyShareGrid() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(shareGridText);
+    let didCopy = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareGridText);
+        didCopy = true;
+      } catch {
+        didCopy = false;
+      }
+    }
+    if (!didCopy && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareGridText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        didCopy = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        didCopy = false;
+      }
+    }
+    if (didCopy) {
       setCopiedGrid(true);
+      setCopyNotice('');
       setTimeout(() => setCopiedGrid(false), 2600);
-    } catch {
+    } else {
       setCopiedGrid(false);
+      setCopyNotice('Copy Failed - Select Result Grid Manually');
+      setTimeout(() => setCopyNotice(''), 4000);
     }
   }
 
@@ -1976,6 +2003,11 @@ export default function AcademyDailyHandCard() {
               <span>Practice Replay</span>
             </button>
           </div>
+          {copyNotice && (
+            <div role="status" style={{ fontSize: 12.5, fontWeight: 700, color: '#FCA5A5' }}>
+              {copyNotice}
+            </div>
+          )}
         </div>
       )}
     </section>

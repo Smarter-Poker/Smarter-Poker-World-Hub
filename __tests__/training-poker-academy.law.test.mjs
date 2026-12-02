@@ -1008,3 +1008,326 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
     assert.ok(zMatch && Number(zMatch[1]) > 10050, `${modalFile} zIndex must exceed UniversalHeader (10050)`);
   }
 });
+
+test('Forensic Hardening #1: 100% lingo slug resolution across all 100 lessons, labId propagation & FIVE_PILLARS parity', async () => {
+  const { ALL_LESSONS, FIVE_PILLARS } = await import(
+    pathToFileURL(path.join(ROOT, 'src/content/academy/curriculum.js')).href
+  );
+  const { ACADEMY_LINGO, getLingoBySlug } = await import(
+    pathToFileURL(path.join(ROOT, 'src/content/academy/lingo.js')).href
+  );
+  const { buildCoachingDossierMarkdown } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/academyPrefs.js')).href
+  );
+  // 1. Every single lingoSlug across all 100 lessons must resolve in getLingoBySlug
+  let totalSlugRefs = 0;
+  const unresolved = [];
+  for (const meta of ALL_LESSONS) {
+    assert.ok('labId' in meta, `ALL_LESSONS entry ${meta.id} must carry labId from parent course`);
+    const body = ALL_LESSON_CONTENT[meta.id] || getLessonContent(meta.id);
+    const slugs = Array.isArray(body?.lingoSlugs) ? body.lingoSlugs : [];
+    for (const slug of slugs) {
+      totalSlugRefs += 1;
+      if (!getLingoBySlug(slug)) {
+        unresolved.push(`${meta.id}:${slug}`);
+      }
+    }
+  }
+  assert.ok(totalSlugRefs >= 400, `Expected >=400 lesson lingo slug references, got ${totalSlugRefs}`);
+  assert.deepEqual(unresolved, [], `Every lesson lingoSlug must resolve in lingo.js (unresolved: ${unresolved.join(', ')})`);
+  assert.ok(ACADEMY_LINGO.length >= 140, `Expected >=140 Academy lingo entries, got ${ACADEMY_LINGO.length}`);
+
+  // 2. FIVE_PILLARS real keys used in Coaching Dossier & index.js weakestPillar (never legacy math/preflop/strategy)
+  const expectedPillarIds = FIVE_PILLARS.map((p) => p.id);
+  assert.deepEqual(expectedPillarIds, ['rules', 'etiquette', 'preflop_math', 'postflop', 'winning_mindset']);
+  const dossier = buildCoachingDossierMarkdown({
+    progress: {
+      overallMasteryPct: 62,
+      completedLessons: ['lesson-1-1-1'],
+      streakDays: 4,
+      currentDay: 11,
+      pillarScores: {
+        rules: 90,
+        etiquette: 85,
+        preflop_math: 55,
+        postflop: 40,
+        winning_mindset: 75,
+      },
+      beginnerLeakRadar: [
+        { courseTitle: 'Pot Odds & Outs', missCount: 3, reviewLessonTitle: 'Rule Of 2 And 4' },
+      ],
+    },
+    bookmarks: [{ id: 'lesson-1-1-1', headline: 'Hand Rankings Ladder', type: 'keyRule' }],
+    notes: [{ id: 'lesson-1-1-1', lessonId: 'lesson-1-1-1', headline: 'Deck Basics', text: 'Always check suits' }],
+  });
+  assert.match(dossier, /90%/);
+  assert.match(dossier, /85%/);
+  assert.match(dossier, /55%/);
+  assert.match(dossier, /40%/);
+  assert.match(dossier, /75%/);
+  assert.match(dossier, /Rule Of 2 And 4/);
+  assert.match(dossier, /3 miss/i);
+  assert.match(dossier, /Hand Rankings Ladder/);
+  assert.match(dossier, /Always check suits/);
+
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /preflop_math/);
+  assert.match(academyIndex, /winning_mindset/);
+});
+
+test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding, userId-scoped offlineCache, partial guest sync & API safety', async () => {
+  const { buildStudyScheduleIcs, syncGuestProgressToAccount } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/academyPrefs.js')).href
+  );
+  const {
+    loadAcademyProgressCache,
+    saveAcademyProgressCache,
+    clearAcademyProgressCache,
+  } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/offlineCache.js')).href
+  );
+  const { computeBeginnerLeakRadar } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/academyEngine.server.js')).href
+  );
+
+  // 1. Jarvis 3 follow-up directives produce distinct specialized responses with zero em/en dashes
+  const exHand = buildBeginnerAnswer({ question: 'Show me an example hand for: pot odds and flush draws', currentPhase: 3 });
+  const quizMe = buildBeginnerAnswer({ question: 'Quiz me on this concept: pot odds and flush draws', currentPhase: 3 });
+  const oneSent = buildBeginnerAnswer({ question: 'Explain in 1 sentence: pot odds and flush draws', currentPhase: 3 });
+  assert.notEqual(exHand.reply, quizMe.reply, 'Example Hand and Quiz Me follow-ups must produce distinct answers');
+  assert.notEqual(exHand.reply, oneSent.reply, 'Example Hand and 1-Sentence follow-ups must produce distinct answers');
+  assert.notEqual(quizMe.reply, oneSent.reply, 'Quiz Me and 1-Sentence follow-ups must produce distinct answers');
+  assert.doesNotMatch(exHand.reply, /[—–]/, 'Jarvis example-hand reply must not contain em/en dashes');
+  assert.doesNotMatch(quizMe.reply, /[—–]/, 'Jarvis quiz-me reply must not contain em/en dashes');
+  assert.doesNotMatch(oneSent.reply, /[—–]/, 'Jarvis 1-sentence reply must not contain em/en dashes');
+
+  // 2. computeBeginnerLeakRadar deduplicates repeated course misses and never points to locked phase-5/course-5-4?tab=lab
+  const leaks = computeBeginnerLeakRadar({
+    reviewQueueRows: [
+      { question_id: 'q1', concept_tag: 'deck_basics', review_lesson_id: 'lesson-1-1-1', miss_count: 3, mastered_at: null },
+    ],
+    attempts: [
+      { target_id: 'course-1-1', passed: false, score_pct: 50, assessment_type: 'course_quiz' },
+      { target_id: 'course-1-1', passed: false, score_pct: 55, assessment_type: 'course_quiz' },
+    ],
+  });
+  assert.ok(leaks.length >= 1, 'computeBeginnerLeakRadar must produce at least 1 leak entry');
+  const c11ReviewLeaks = leaks.filter((l) => l.reviewLessonId === 'lesson-1-1-1');
+  assert.equal(c11ReviewLeaks.length, 1, 'computeBeginnerLeakRadar must deduplicate entries for the same course');
+  for (const leak of leaks) {
+    assert.ok(
+      !String(leak.labHref || '').includes('phase-5/course-5-4?tab=lab'),
+      'computeBeginnerLeakRadar must never fall back to locked Phase 5 Course 5-4 lab'
+    );
+  }
+
+  // 3. buildStudyScheduleIcs preserves hour: 0, floors fractional days, handles invalid startDate & folds lines <=75 octets
+  const midnightIcs = buildStudyScheduleIcs({ hour: 0, minute: 15, durationMinutes: 20, days: 14.9, startDate: 'not-a-date' });
+  assert.match(midnightIcs, /T001500/, 'hour: 0 must stay midnight (T001500), never fallback to 20:00');
+  assert.match(midnightIcs, /COUNT=14/, 'fractional days must be floored cleanly');
+  assert.ok(midnightIcs.endsWith('\r\n'), 'ICS file must end with CRLF');
+  for (const line of midnightIcs.split('\r\n')) {
+    assert.ok(Buffer.byteLength(line, 'utf8') <= 75, `RFC 5545 line exceeds 75 octets: ${line}`);
+  }
+
+  // 4. offlineCache strictly isolates per userId and discards legacy unscoped payloads
+  const store = new Map();
+  const prevWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  };
+  try {
+    saveAcademyProgressCache({ overallMasteryPct: 80 }, 'user-A');
+    assert.equal(loadAcademyProgressCache('user-A')?.overallMasteryPct, 80);
+    assert.equal(loadAcademyProgressCache('user-B'), null, 'User B must never read User A cached progress');
+    assert.equal(loadAcademyProgressCache(null), null, 'Signed-out guest must never read cached user progress');
+    clearAcademyProgressCache();
+    assert.equal(loadAcademyProgressCache('user-A'), null, 'clearAcademyProgressCache must wipe stored snapshot');
+
+    // 5. syncGuestProgressToAccount keeps unsynced lessons on HTTP failure
+    store.set('sp_academy_guest_progress_v1', JSON.stringify({
+      previewedLessons: ['lesson-1-1-1', 'lesson-1-1-2'],
+      feltLabHandsPlayed: 1,
+      heroHookCompleted: true,
+    }));
+    const syncRes = await syncGuestProgressToAccount({
+      authedFetchFn: async (_url, opts) => {
+        const body = JSON.parse(opts.body);
+        return { ok: body.lessonId === 'lesson-1-1-1' };
+      },
+      completedLessons: [],
+    });
+    assert.equal(syncRes.syncedLessons, 1);
+    assert.equal(syncRes.failedLessonsCount, 1);
+    const remaining = JSON.parse(store.get('sp_academy_guest_progress_v1') || '{}');
+    assert.deepEqual(remaining.previewedLessons, ['lesson-1-1-2'], 'Failed lessons must stay queued for retry');
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+
+  // 6. Server API root-cause contract guards
+  const ogSrc = read('pages/api/og/academy-certificate.js');
+  assert.match(ogSrc, /rawScoreParam !== null/, 'OG certificate must check null/empty score param before Number()');
+  assert.match(ogSrc, /Verified Pass/);
+
+  const labRunSrc = read('pages/api/training/academy/lab-run.js');
+  assert.match(labRunSrc, /parseIntBound/, 'lab-run must guard numeric inputs with finite bounds (no NaN SQL 500)');
+  assert.match(labRunSrc, /16384|16 \* 1024/, 'lab-run must cap metadata size at 16KB');
+  assert.match(labRunSrc, /ignoreDuplicates:\s*true/, 'lab-run milestone write must use ignoreDuplicates: true');
+
+  const gradeSrc = read('pages/api/training/academy/grade.js');
+  assert.match(gradeSrc, /ignoreDuplicates:\s*true/, 'grade.js milestone write must use ignoreDuplicates: true');
+  assert.match(gradeSrc, /23505/, 'grade.js must retry certificate_code unique collisions (23505)');
+  assert.match(gradeSrc, /course_testout/, 'grade.js must advance progression on course_testout');
+
+  const progressSrc = read('pages/api/training/academy/progress.js');
+  assert.match(progressSrc, /neq\(['"]assessment_type['"],\s*['"]warmup['"]\)/, 'progress.js must fetch non-warmup attempts separately so warmups never evict exams');
+
+  const tutorSrc = read('pages/api/training/academy/tutor.js');
+  assert.match(tutorSrc, /try\s*\{[\s\S]*catch/, 'tutor.js must wrap handler in try/catch');
+});
+
+test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards & Personal Assistant prefill handoff', () => {
+  // 1. Course player fixes
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(coursePlayer, /handleLabComplete/, 'Course player must use dedicated handleLabComplete (not lesson-complete)');
+  assert.match(coursePlayer, /\/api\/training\/academy\/lab-run/, 'Course player lab completion must persist via /api/training/academy/lab-run');
+  assert.match(coursePlayer, /Interactive Lab Preview Mode/, 'Course player must allow locked-phase ?tab=lab preview');
+  assert.match(coursePlayer, /syncGuestProgressToAccount/, 'Course player must sync guest progress on sign-in');
+  assert.match(coursePlayer, /clearAcademyProgressCache/, 'Course player must clear progress cache on sign-out');
+
+  // 2. Exam runner fixes
+  const examSrc = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examSrc, /queryMode|mode === ['"]testout['"]/, 'Exam runner must support ?mode=testout query param');
+  assert.match(examSrc, /BUTTON/, 'Exam runner Focus-Mode Enter handler must not hijack focused BUTTON controls');
+  assert.match(examSrc, /!resolved/, 'Exam runner must handle invalid examId cleanly instead of spinning forever');
+
+  // 3. Command center fixes
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.doesNotMatch(academyIndex, /phase-5\/course-5-4\?tab=lab/, 'Academy index must never link Mastery Strip to locked Phase 5 Course 5-4 lab');
+  assert.match(academyIndex, /handleCloseDuel/, 'Academy index must clear ?duel=/?challenge= query params on close');
+  assert.match(academyIndex, /bestScoresByTarget/, 'Academy index must pass bestScoresByTarget to Attempt History');
+  assert.match(academyIndex, /Phase 5 Boss Exam/, 'Wall Tracker must include Phase 5 Boss Exam');
+
+  // 4. Verify page fixes
+  const verifySrc = read('pages/hub/training/academy/verify/[code].js');
+  assert.match(verifySrc, /track=/, 'Verify page diploma URL must include track parameter');
+
+  // 5. Felt Lab -> Personal Assistant Review cross-hub prefill contract (producer + consumer)
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  const paReview = read('pages/hub/personal-assistant/review.js');
+  assert.match(feltLab, /sp_pa_prefill_hand_v1/, 'Felt Lab must write sp_pa_prefill_hand_v1');
+  assert.match(paReview, /sp_pa_prefill_hand_v1/, 'Personal Assistant review page must consume sp_pa_prefill_hand_v1');
+  assert.match(paReview, /removeItem\(['"]sp_pa_prefill_hand_v1['"]|removeItem\(ACADEMY_PREFILL/, 'Personal Assistant review must clear one-shot sp_pa_prefill_hand_v1 key');
+  assert.match(paReview, /Imported From Poker Academy Felt Lab/, 'Personal Assistant review must render imported Felt Lab hand banner');
+
+  // 6. No raw <a href="/hub/training/academy"> links in Training Glossary or Skill Tree
+  for (const rel of ['pages/hub/training/glossary.js', 'pages/hub/training/skill-tree.js']) {
+    assert.doesNotMatch(read(rel), /<a\s+[^>]*href=['"]\/hub\/training\/academy/, `${rel} must use Next.js <Link> for Academy routes`);
+  }
+});
+
+test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, LessonCanvas widget alignment & dashboard cards', () => {
+  // 1. All 3 portaled modals have Escape listener, ARIA dialog semantics & focus restoration
+  for (const rel of [
+    'src/components/training/academy/PlacementQuizModal.jsx',
+    'src/components/training/academy/CheatSheetDrawer.jsx',
+    'src/components/training/academy/LingoEncyclopediaModal.jsx',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /addEventListener\(['"]keydown['"]/, `${rel} must register window keydown listener for Escape`);
+    assert.match(src, /role="dialog"/, `${rel} must declare role="dialog"`);
+    assert.match(src, /aria-modal="true"/, `${rel} must declare aria-modal="true"`);
+    assert.match(src, /previousFocusRef/, `${rel} must capture and restore trigger focus on close`);
+  }
+
+  // 2. CheatSheetDrawer print isolation, duplicate card disabling & keyboard modifier guard
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /sp-cheat-sheet-backdrop/, 'CheatSheetDrawer must isolate print output via sp-cheat-sheet-backdrop');
+  assert.match(cheatSheet, /afterprint/, 'CheatSheetDrawer must clean up print class via afterprint');
+  assert.match(cheatSheet, /isUsedElsewhere/, 'CheatSheetDrawer Showdown picker must disable already-used cards');
+  assert.match(cheatSheet, /e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey/, 'CheatSheetDrawer keydown must ignore modifier shortcuts');
+
+  // 3. LessonCanvas course/lesson alignment, speech sequence guard & note deletion sync
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.match(canvas, /lesson-5-3-4[\s\S]*InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to lesson-5-3-4 (Tilt & Stop-Losses)');
+  assert.match(canvas, /lesson-5-4-5[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-5-4-5');
+  assert.match(canvas, /lesson-2-3-5[\s\S]*\/hub\/club-arena|\/hub\/club-arena[\s\S]*lesson-2-3-5/, 'lesson-2-3-5 must bridge to Club Arena');
+  assert.match(canvas, /speechSeqRef/, 'LessonCanvas must guard Web Speech speed toggle with speechSeqRef');
+
+  // 4. Dashboard card fixes
+  assert.match(read('src/components/training/academy/AcademyDailyMissionBar.jsx'), /#daily-hand-of-the-day/);
+  assert.match(read('src/components/training/academy/AcademyHubBanner.jsx'), /Open Graduation Hub/);
+  assert.doesNotMatch(read('src/components/training/academy/BeginnerLeakRadarCard.jsx'), /phase-5\/course-5-4\?tab=lab/);
+  assert.match(read('src/components/training/academy/ThirtyDayCalendarStrip.jsx'), /['"]phase-5['"]/);
+});
+
+test('Forensic Hardening #5: Audio integrity, evaluator guards, Felt Lab poker math, curated lab persistence, Duel & Hero Hook', async () => {
+  // 1. ZERO invalid trainingSounds.play('wrong') calls anywhere in Academy files
+  const academyFiles = [
+    ...walkFiles(path.join(ROOT, 'pages/hub/training/academy')),
+    ...walkFiles(path.join(ROOT, 'src/components/training/academy')),
+  ];
+  for (const abs of academyFiles) {
+    const rel = path.relative(ROOT, abs);
+    assert.doesNotMatch(
+      fs.readFileSync(abs, 'utf8'),
+      /trainingSounds\.play\(\s*['"]wrong['"]/,
+      `${rel} must never call invalid sound key 'wrong' (use 'incorrect')`
+    );
+  }
+  const soundSrc = read('src/utils/trainingSounds.js');
+  assert.match(soundSrc, /play\(soundName\)[\s\S]{0,200}if\s*\(!this\.initialized\)\s*\{\s*this\.init\(\);/, 'trainingSounds.play() must auto-init on first click');
+
+  // 2. Executable showdownEvaluator strict input & duplicate guards
+  const { evaluateFiveCards, evaluateBestHand, resolveShowdown } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/showdownEvaluator.js')).href
+  );
+  assert.throws(() => evaluateFiveCards(['As', 'Ks', 'Qs', 'Js']), /5/, 'evaluateFiveCards must reject <5 cards');
+  assert.throws(() => evaluateFiveCards(['As', 'As', 'Qs', 'Js', 'Ts']), /duplicate/i, 'evaluateFiveCards must reject duplicate cards');
+  assert.throws(() => evaluateBestHand(['As', 'Ks', 'Qs', 'Js', 'Ts', 'As']), /duplicate/i, 'evaluateBestHand must reject duplicate cards');
+
+  // 3. Executable Felt Lab hands h3, h5, h9 poker truth verification
+  const h3Check = resolveShowdown(['Ac', 'Jd'], ['8h', '6h'], ['Js', '7c', '2d', '5s', '3c']);
+  assert.equal(h3Check.winner, 'A', 'Felt Lab h3 Hero AcJd must beat Villain 8h6h on Js 7c 2d 5s 3c');
+  const h9Check = resolveShowdown(['Qh', 'Jh'], ['7c', '8c'], ['Kd', '7s', '4c', '2d', '6s']);
+  assert.equal(h9Check.winner, 'B', 'Felt Lab h9 Villain 7c8c (Pair of 7s) must beat Hero QhJh air on Kd 7s 4c 2d 6s');
+
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /id:\s*'h3'[\s\S]{0,600}\{\s*rank:\s*'3',\s*suit:\s*'c'\s*\}/, 'Felt Lab h3 river must be 3c (never 9c giving Villain a straight)');
+  assert.match(feltLab, /id:\s*'h5'[\s\S]{0,400}\{\s*rank:\s*'Q',\s*suit:\s*'d'\s*\},\s*\{\s*rank:\s*'9',\s*suit:\s*'c'\s*\}/, 'Felt Lab h5 Hero must hold Qd 9c (true 4-out gutshot on Kh Js 4d)');
+  assert.match(feltLab, /foldedOnStreet/, 'Felt Lab must track foldedOnStreet to prevent leaking un-dealt cards');
+  assert.doesNotMatch(feltLab, /trainingSounds\.setEnabled\(/, 'Felt Lab must never mutate global trainingSounds.setEnabled singleton');
+
+  // 4. Curated mode persistence & sound wiring across all hardened labs
+  for (const rel of [
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/labs/ShowdownJudgeLab.jsx',
+    'src/components/training/academy/labs/PotOddsOutsLab.jsx',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist completions to /api/training/academy/lab-run`);
+    assert.match(src, /mode:\s*['"]curated['"]/, `${rel} must persist curated mode runs`);
+  }
+  const boardLabSrc = read('src/components/training/academy/labs/BoardTextureActionLab.jsx');
+  assert.match(boardLabSrc, /\/api\/training\/academy\/lab-run/, 'BoardTextureActionLab must persist completions to /api/training/academy/lab-run');
+  assert.match(boardLabSrc, /bestStreak/, 'BoardTextureActionLab must track consecutive bestStreak outside state updaters');
+  assert.match(read('src/components/training/academy/labs/ShowdownJudgeLab.jsx'), /All 25 Hands/, 'ShowdownJudgeLab must have all 25 curated puzzles matching curriculum.js');
+  assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /trainingSounds/, 'PotOddsOutsLab must wire soundEnabled audio cues');
+  assert.match(read('src/components/training/academy/labs/BoardTextureActionLab.jsx'), /trainingSounds/, 'BoardTextureActionLab must wire soundEnabled audio cues');
+  assert.match(read('src/components/training/academy/labs/ChipStackSpeedLab.jsx'), /e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey/, 'ChipStackSpeedLab must guard keyboard modifier combos');
+  assert.match(read('src/components/training/academy/labs/FloorRulingLab.jsx'), /isVerbalLocked/, 'FloorRulingLab must lock verbal rehearsal when timer reaches 0');
+  assert.match(read('src/components/training/academy/labs/HandMatrixTierLab.jsx'), /Button-Only Open/, 'HandMatrixTierLab must give seat-accurate feedback on CO/SB');
+
+  // 5. Friend Duel & Hero Hook anti-regression
+  const duelSrc = read('src/components/training/academy/ChallengeFriendDuelCard.jsx');
+  assert.match(duelSrc, /useAcademyPrefs/, 'ChallengeFriendDuelCard must honor 4-color deck preference');
+  assert.match(duelSrc, /challengerTotal/, 'ChallengeFriendDuelCard must normalize head-to-head comparison across any total');
+  const heroHookSrc = read('src/components/training/academy/AcademyHeroInstantHook.jsx');
+  assert.match(heroHookSrc, /if\s*\(selectedId !== null\)\s*return;/, 'AcademyHeroInstantHook must block changing answer after reveal without clicking Retry');
+});

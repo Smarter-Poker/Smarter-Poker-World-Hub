@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { FIVE_PILLARS } from '../../content/academy/curriculum.js';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
 export const ACADEMY_GUEST_PROGRESS_KEY = 'sp_academy_guest_progress_v1';
@@ -284,11 +285,13 @@ export async function syncGuestProgressToAccount({
 } = {}) {
   const guest = loadGuestProgress();
   if (!hasGuestProgress(guest) || typeof authedFetchFn !== 'function') {
-    return { syncedLessons: 0, hadGuestData: false };
+    return { syncedLessons: 0, failedLessonsCount: 0, hadGuestData: false };
   }
   const doneSet = new Set(Array.isArray(completedLessons) ? completedLessons : []);
   const pendingLessons = guest.previewedLessons.filter((id) => !doneSet.has(id));
+  const failedLessons = [];
   let syncedLessons = 0;
+
   for (const lessonId of pendingLessons) {
     try {
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
@@ -296,14 +299,29 @@ export async function syncGuestProgressToAccount({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lessonId, timeSpentSeconds: 90 }),
       });
-      if (res?.ok) syncedLessons += 1;
+      if (res?.ok) {
+        syncedLessons += 1;
+      } else {
+        failedLessons.push(lessonId);
+      }
     } catch {
-      // Leave unsynced items safely; never throw on boot.
+      failedLessons.push(lessonId);
     }
   }
-  clearGuestProgress();
+
+  if (failedLessons.length === 0) {
+    clearGuestProgress();
+  } else {
+    // Preserve only unsynced lessons for next retry; drop lessons already synced or completed
+    saveGuestProgress({
+      ...guest,
+      previewedLessons: failedLessons,
+    });
+  }
+
   return {
     syncedLessons,
+    failedLessonsCount: failedLessons.length,
     hadGuestData: true,
     heroHookCompleted: guest.heroHookCompleted,
     feltLabHandsPlayed: guest.feltLabHandsPlayed,
@@ -330,6 +348,14 @@ export function loadLastVisited() {
 
 export function saveLastVisited(entry = {}) {
   if (!entry?.phaseId || !entry?.courseId) return null;
+  const rawVisitedAt = entry.visitedAt;
+  const preservedTs =
+    rawVisitedAt !== null &&
+    rawVisitedAt !== undefined &&
+    Number.isFinite(Number(rawVisitedAt)) &&
+    Number(rawVisitedAt) > 0
+      ? Number(rawVisitedAt)
+      : Date.now();
   const payload = {
     phaseId: String(entry.phaseId),
     courseId: String(entry.courseId),
@@ -337,7 +363,7 @@ export function saveLastVisited(entry = {}) {
     lessonTitle: entry.lessonTitle ? String(entry.lessonTitle) : '',
     courseTitle: entry.courseTitle ? String(entry.courseTitle) : '',
     tab: entry.tab === 'lab' ? 'lab' : 'lesson',
-    visitedAt: Date.now(),
+    visitedAt: preservedTs,
   };
   safeSetItem(ACADEMY_LAST_VISITED_KEY, JSON.stringify(payload));
   return payload;
@@ -363,6 +389,27 @@ function formatIcsLocalDateTime(dateObj) {
   ].join('');
 }
 
+function foldIcsLine(line) {
+  const maxOctets = 75;
+  const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  const byteLen = (str) => (encoder ? encoder.encode(str).length : str.length);
+  if (byteLen(line) <= maxOctets) return line;
+  const chunks = [];
+  let current = '';
+  let limit = maxOctets;
+  for (const ch of line) {
+    if (byteLen(current + ch) > limit && current.length > 0) {
+      chunks.push(current);
+      current = ch;
+      limit = maxOctets - 1;
+    } else {
+      current += ch;
+    }
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks.join('\r\n ');
+}
+
 export function buildStudyScheduleIcs({
   hour = 20,
   minute = 0,
@@ -370,14 +417,34 @@ export function buildStudyScheduleIcs({
   days = 30,
   startDate = null,
 } = {}) {
-  const safeHour = Math.min(23, Math.max(0, Number(hour) || 20));
-  const safeMinute = Math.min(59, Math.max(0, Number(minute) || 0));
-  const safeDuration = Math.min(90, Math.max(5, Number(durationMinutes) || 15));
-  const safeDays = Math.min(60, Math.max(7, Number(days) || 30));
+  const safeHour =
+    typeof hour === 'number' && Number.isFinite(hour)
+      ? Math.max(0, Math.min(23, Math.floor(hour)))
+      : hour !== null && hour !== undefined && String(hour).trim() !== '' && Number.isFinite(Number(hour))
+        ? Math.max(0, Math.min(23, Math.floor(Number(hour))))
+        : 20;
+  const safeMinute =
+    typeof minute === 'number' && Number.isFinite(minute)
+      ? Math.max(0, Math.min(59, Math.floor(minute)))
+      : minute !== null && minute !== undefined && String(minute).trim() !== '' && Number.isFinite(Number(minute))
+        ? Math.max(0, Math.min(59, Math.floor(Number(minute))))
+        : 0;
+  const rawDuration = Number(durationMinutes);
+  const safeDuration =
+    Number.isFinite(rawDuration) && rawDuration > 0
+      ? Math.min(90, Math.max(5, Math.floor(rawDuration)))
+      : 15;
+  const rawDays = Number(days);
+  const safeDays =
+    Number.isFinite(rawDays) && rawDays > 0
+      ? Math.max(1, Math.min(60, Math.floor(rawDays)))
+      : 30;
 
-  const start = startDate ? new Date(startDate) : new Date();
+  const parsedStart = startDate ? new Date(startDate) : new Date();
+  const hasValidStartDate = Boolean(startDate) && !Number.isNaN(parsedStart.getTime());
+  const start = hasValidStartDate ? parsedStart : new Date();
   start.setHours(safeHour, safeMinute, 0, 0);
-  if (!startDate && start.getTime() < Date.now()) {
+  if (!hasValidStartDate && start.getTime() < Date.now()) {
     start.setDate(start.getDate() + 1);
   }
   const end = new Date(start.getTime() + safeDuration * 60 * 1000);
@@ -409,7 +476,7 @@ export function buildStudyScheduleIcs({
     'END:VEVENT',
     'END:VCALENDAR',
   ];
-  return lines.join('\r\n');
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
 
 export function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
@@ -446,13 +513,31 @@ export function buildCoachingDossierMarkdown({
   recommendedDrills = [],
 } = {}) {
   const generatedAt = new Date().toISOString().slice(0, 10);
-  const overallPct = Number(progress?.overallMasteryPct || 0);
+  const overallPct = Number(
+    progress?.overallMasteryPct ?? progress?.summary?.overallCompletionPct ?? 0
+  );
   const completedCount = Array.isArray(progress?.completedLessons)
     ? progress.completedLessons.length
-    : 0;
-  const streak = Number(progress?.streakDays || 0);
-  const pillars = progress?.pillarScores || {};
-  const leakTopics = Array.isArray(progress?.leakRadar) ? progress.leakRadar : [];
+    : Array.isArray(progress?.completedLessonIds)
+      ? progress.completedLessonIds.length
+      : Number(progress?.summary?.completedLessonsCount || 0);
+  const streak = Number(progress?.streakDays ?? progress?.enrollment?.streakDays ?? 0);
+  const currentDay = Number(progress?.currentDay ?? progress?.enrollment?.currentDay ?? 1);
+  const pillarMap = progress?.pillarScores && typeof progress.pillarScores === 'object'
+    ? progress.pillarScores
+    : {};
+  const pillarList = Array.isArray(progress?.pillars) ? progress.pillars : [];
+  const leakTopics = Array.isArray(progress?.leakRadar)
+    ? progress.leakRadar
+    : Array.isArray(progress?.beginnerLeakRadar)
+      ? progress.beginnerLeakRadar
+      : [];
+
+  const pillarLines = FIVE_PILLARS.map((pillar) => {
+    const fromArray = pillarList.find((p) => p?.id === pillar.id)?.scorePct;
+    const score = Number(pillarMap[pillar.id] ?? fromArray ?? 0);
+    return `- ${pillar.name}: ${Math.round(Number.isFinite(score) ? score : 0)}%`;
+  });
 
   const lines = [
     '# Smarter.Poker Zero-to-Hero Poker Academy - Personal Coaching Dossier',
@@ -463,23 +548,30 @@ export function buildCoachingDossierMarkdown({
     `- Overall Mastery: ${overallPct}%`,
     `- Lessons Completed: ${completedCount} / 100`,
     `- Current Study Streak: ${streak} Day${streak === 1 ? '' : 's'}`,
-    `- Study Day: Day ${Number(progress?.currentDay || 1)} of 30`,
+    `- Study Day: Day ${currentDay} of 30`,
     '',
     '## 5-Pillar Readiness Breakdown',
-    `- Rules & Mechanics: ${Number(pillars.rules || 0)}%`,
-    `- Math & Pot Odds: ${Number(pillars.math || 0)}%`,
-    `- Preflop Ranges: ${Number(pillars.preflop || 0)}%`,
-    `- Postflop & Sizing: ${Number(pillars.postflop || 0)}%`,
-    `- Strategy & Mental Game: ${Number(pillars.strategy || 0)}%`,
+    ...pillarLines,
     '',
   ];
 
   if (leakTopics.length > 0) {
     lines.push('## Priority Leaks To Fix Next');
     for (const item of leakTopics.slice(0, 5)) {
-      const label = item?.label || item?.topic || item?.pillar || 'Core Concept';
-      const acc = item?.accuracy != null ? `${Math.round(Number(item.accuracy))}%` : 'Review';
-      lines.push(`- ${label} (Accuracy: ${acc})`);
+      const label = item?.label || item?.topic || item?.courseTitle || item?.pillar || 'Core Concept';
+      const details = [];
+      if (item?.missCount != null && Number.isFinite(Number(item.missCount))) {
+        const misses = Math.max(0, Math.floor(Number(item.missCount)));
+        details.push(`${misses} ${misses === 1 ? 'Miss' : 'Misses'}`);
+      }
+      if (item?.reviewLessonTitle) {
+        details.push(`Review: ${item.reviewLessonTitle}`);
+      }
+      if (item?.courseTitle && item.courseTitle !== label) {
+        details.push(`Course: ${item.courseTitle}`);
+      }
+      const suffix = details.length > 0 ? ` (${details.join(' | ')})` : '';
+      lines.push(`- ${label}${suffix}`);
     }
     lines.push('');
   }
@@ -495,7 +587,15 @@ export function buildCoachingDossierMarkdown({
   if (Array.isArray(notes) && notes.length > 0) {
     lines.push('## Personal Lesson Takeaways');
     for (const n of notes.slice(0, 25)) {
-      lines.push(`- [${n.courseTitle || n.id}] ${n.lessonTitle || ''}: ${n.text || n.note || ''}`);
+      if (!n || typeof n !== 'object') continue;
+      const heading = n.headline || n.lessonTitle || n.courseTitle || n.lessonId || n.id || 'Academy Lesson';
+      const body = n.text || n.note || '';
+      const savedTs = Number(n.savedAt || 0);
+      const savedDate =
+        savedTs > 0 && Number.isFinite(savedTs)
+          ? ` (${new Date(savedTs).toISOString().slice(0, 10)})`
+          : '';
+      lines.push(`- [${heading}]${savedDate}: ${body}`);
     }
     lines.push('');
   }
@@ -503,7 +603,12 @@ export function buildCoachingDossierMarkdown({
   if (Array.isArray(bookmarks) && bookmarks.length > 0) {
     lines.push('## Bookmarked Lessons For Review');
     for (const b of bookmarks.slice(0, 25)) {
-      lines.push(`- ${b.lessonTitle || b.title || b.id}${b.courseTitle ? ` (${b.courseTitle})` : ''}`);
+      if (!b || typeof b !== 'object') continue;
+      const title = b.headline || b.lessonTitle || b.title || b.lessonId || b.id || 'Academy Lesson';
+      const typeTag = b.type ? `[${String(b.type).toUpperCase()}] ` : '';
+      const courseTag = b.courseTitle ? ` (${b.courseTitle})` : '';
+      const snippet = b.text ? ` - ${b.text}` : '';
+      lines.push(`- ${typeTag}${title}${courseTag}${snippet}`);
     }
     lines.push('');
   }

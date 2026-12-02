@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Card from '../../Card';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { trainingSounds } from '../../../../utils/trainingSounds';
 
 const VALID_MODES = new Set(['texture', 'cbet', 'exploit', 'multiway']);
 
@@ -614,7 +615,7 @@ const MULTIWAY_SPOTS = [
   },
 ];
 
-export default function BoardTextureActionLab({ initialMode = 'texture', onComplete }) {
+export default function BoardTextureActionLab({ initialMode = 'texture', onComplete, soundEnabled = true }) {
   const safeInitial = VALID_MODES.has(initialMode) ? initialMode : 'texture';
   const [activeTab, setActiveTab] = useState(safeInitial);
 
@@ -642,39 +643,62 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
   // Global completion tracking across all 4 tabs
   const [completedSpotIds, setCompletedSpotIds] = useState(() => new Set());
   const [correctTotal, setCorrectTotal] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const [completionFired, setCompletionFired] = useState(false);
   const persistedRunRef = useRef(false);
 
   const recordSpotCompletion = (spotId, isCorrect, modeTag) => {
-    setCompletedSpotIds((prev) => {
-      if (prev.has(spotId)) return prev;
-      const next = new Set(prev);
-      next.add(spotId);
-      const nextCorrect = isCorrect ? correctTotal + 1 : correctTotal;
-      if (isCorrect) {
-        setCorrectTotal(nextCorrect);
+    if (soundEnabled) {
+      try {
+        trainingSounds.play(isCorrect ? 'correct' : 'incorrect');
+      } catch {
+        // Ignore audio errors
       }
-      if (next.size >= 5 && !completionFired) {
-        setCompletionFired(true);
-        onComplete?.();
-      }
-      if (next.size >= 5 && !persistedRunRef.current && getAccessToken()) {
+    }
+
+    if (completedSpotIds.has(spotId)) return;
+
+    const nextSet = new Set(completedSpotIds);
+    nextSet.add(spotId);
+    const nextCorrect = isCorrect ? correctTotal + 1 : correctTotal;
+    const nextStreak = isCorrect ? streak + 1 : 0;
+    const nextBestStreak = Math.max(bestStreak, nextStreak);
+
+    setCompletedSpotIds(nextSet);
+    setCorrectTotal(nextCorrect);
+    setStreak(nextStreak);
+    setBestStreak(nextBestStreak);
+
+    if (nextSet.size >= 5 && !completionFired) {
+      setCompletionFired(true);
+      const shouldPersist = !persistedRunRef.current && Boolean(getAccessToken());
+      if (shouldPersist) {
         persistedRunRef.current = true;
-        authedFetch('/api/training/academy/lab-run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            labId: 'board-texture',
-            mode: modeTag || activeTab,
-            correctCount: nextCorrect,
-            totalCount: next.size,
-            accuracyPct: Math.round((nextCorrect / next.size) * 100),
-            bestStreak: nextCorrect,
-          }),
-        }).catch(() => {});
       }
-      return next;
-    });
+      (async () => {
+        try {
+          if (shouldPersist) {
+            await authedFetch('/api/training/academy/lab-run', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                labId: 'board-texture',
+                mode: modeTag || activeTab,
+                correctCount: nextCorrect,
+                totalCount: nextSet.size,
+                accuracyPct: Math.round((nextCorrect / nextSet.size) * 100),
+                bestStreak: nextBestStreak,
+              }),
+            });
+          }
+        } catch {
+          // Preserve completion callback even on network errors
+        } finally {
+          onComplete?.();
+        }
+      })();
+    }
   };
 
   // Current items

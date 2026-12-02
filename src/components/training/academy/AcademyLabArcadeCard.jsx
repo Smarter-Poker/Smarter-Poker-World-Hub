@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Flame,
   Gamepad2,
+  Lock,
   Play,
   Target,
   Trophy,
@@ -24,6 +25,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'showdown-judge',
     number: 1,
+    phaseNumber: 1,
     phaseLabel: 'Phase 1 · Course 1.2',
     title: 'Showdown Judge & Endless Live Deck',
     description: 'Read 5-Card Showdowns, Kickers, Counterfeited Two-Pair & Split Pots.',
@@ -32,6 +34,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'table-flow',
     number: 2,
+    phaseNumber: 1,
     phaseLabel: 'Phase 1 · Course 1.3',
     title: 'Table Flow & Action Order',
     description: 'Step Through Blinds, 4 Streets, Effective Stacks & Legal Raise Order.',
@@ -40,6 +43,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'position-radar',
     number: 3,
+    phaseNumber: 1,
     phaseLabel: 'Phase 1 · Course 1.4',
     title: 'Position Radar 6-Max/9-Max',
     description: 'Pinpoint Every Table Seat And Master Preflop Vs Postflop Action Shifts.',
@@ -48,6 +52,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'chip-stack-speed',
     number: 4,
+    phaseNumber: 1,
     phaseLabel: 'Phase 1 · Course 1.1',
     title: 'Casino Chip Stack Speed Drill',
     description: 'Count Mixed Chip Stacks And Convert Into Big Blinds Under Time Pressure.',
@@ -56,6 +61,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'lingo-decoder',
     number: 5,
+    phaseNumber: 2,
     phaseLabel: 'Phase 2 · Course 2.1',
     title: '120-Term Lingo Decoder',
     description: 'Decode Hand Shorthand, Street Actions & Live Table Vocabulary Fast.',
@@ -64,6 +70,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'floor-ruling',
     number: 6,
+    phaseNumber: 2,
     phaseLabel: 'Phase 2 · Course 2.2',
     title: 'TDA Floor Rulings & Verbal Rehearsal',
     description: 'Drill One-Chip Rules, String Bets, Verbal Declarations & Card Protection.',
@@ -72,6 +79,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'hand-matrix',
     number: 7,
+    phaseNumber: 3,
     phaseLabel: 'Phase 3 · Course 3.1',
     title: '169-Hand Preflop Matrix',
     description: 'Build Disciplined Starting Hand Ranges Across Every 6-Max Seat.',
@@ -80,6 +88,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'pot-odds-outs',
     number: 8,
+    phaseNumber: 3,
     phaseLabel: 'Phase 3 · Course 3.4',
     title: 'Pot Odds & Outs Math Lab',
     description: 'Calculate Break-Even Equity, Draw Outs & Rule Of 4 And 2 In Live Spots.',
@@ -88,6 +97,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'board-texture',
     number: 9,
+    phaseNumber: 4,
     phaseLabel: 'Phase 4 · Course 4.1',
     title: 'Board Texture & Multiway Survival',
     description: 'Separate Dry C-Bet Boards From Wet Multiway Traps And Turn Barrels.',
@@ -96,6 +106,7 @@ const ARCADE_LABS = Object.freeze([
   {
     id: 'felt-lab',
     number: 10,
+    phaseNumber: 1,
     phaseLabel: 'All Phases · Tiers 1-5',
     title: 'The Felt Lab (Tiers 1-5 Practice Table)',
     description: 'Play Guided 6-Max Hands From Level 1 Training Wheels To Graduation Tier 5.',
@@ -103,7 +114,8 @@ const ARCADE_LABS = Object.freeze([
   },
 ]);
 
-export default function AcademyLabArcadeCard({ labSummary = null }) {
+export default function AcademyLabArcadeCard({ labSummary = null, highestUnlockedPhase = 1 }) {
+  const safeUnlockedPhase = Math.max(1, Number(highestUnlockedPhase) || 1);
   const bestByLab = labSummary?.bestByLab || {};
   const totalRuns = Number(labSummary?.totalLabRuns || 0);
   const loggedLabsCount = ARCADE_LABS.filter(
@@ -205,6 +217,7 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
           const bestAcc = Number(record?.bestAccuracyPct || 0);
           const bestStreak = Number(record?.bestStreak || 0);
           const highestTier = Number(record?.highestTier || 0);
+          const isLocked = lab.id !== 'felt-lab' && lab.phaseNumber > safeUnlockedPhase;
 
           return (
             <div
@@ -215,7 +228,10 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
                 background: '#06101F',
                 border: hasPlayed
                   ? '1px solid rgba(74, 222, 128, 0.34)'
-                  : '1px solid rgba(148, 163, 184, 0.2)',
+                  : isLocked
+                    ? '1px solid rgba(148, 163, 184, 0.16)'
+                    : '1px solid rgba(148, 163, 184, 0.2)',
+                opacity: isLocked ? 0.8 : 1,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -235,7 +251,7 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
                     style={{
                       fontSize: 12,
                       fontWeight: 800,
-                      color: '#38BDF8',
+                      color: isLocked ? '#94A3B8' : '#38BDF8',
                     }}
                   >
                     #{lab.number} · {lab.phaseLabel}
@@ -256,6 +272,23 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
                     >
                       <CheckCircle2 size={12} aria-hidden="true" />
                       <span>{bestAcc}% Best</span>
+                    </span>
+                  ) : isLocked ? (
+                    <span
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: 'rgba(148, 163, 184, 0.14)',
+                        color: '#CBD5E1',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Lock size={12} aria-hidden="true" />
+                      <span>Unlocks Phase {lab.phaseNumber}</span>
                     </span>
                   ) : (
                     <span
@@ -350,11 +383,17 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
                     minHeight: 40,
                     padding: '0 12px',
                     borderRadius: 6,
-                    background: hasPlayed ? 'rgba(0, 212, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
-                    border: hasPlayed
-                      ? '1px solid rgba(0, 212, 255, 0.4)'
-                      : '1px solid rgba(56, 189, 248, 0.35)',
-                    color: '#E2E8F0',
+                    background: isLocked
+                      ? 'rgba(148, 163, 184, 0.12)'
+                      : hasPlayed
+                        ? 'rgba(0, 212, 255, 0.14)'
+                        : 'rgba(56, 189, 248, 0.14)',
+                    border: isLocked
+                      ? '1px solid rgba(148, 163, 184, 0.28)'
+                      : hasPlayed
+                        ? '1px solid rgba(0, 212, 255, 0.4)'
+                        : '1px solid rgba(56, 189, 248, 0.35)',
+                    color: isLocked ? '#CBD5E1' : '#E2E8F0',
                     fontSize: 13,
                     fontWeight: 800,
                     textDecoration: 'none',
@@ -364,9 +403,19 @@ export default function AcademyLabArcadeCard({ labSummary = null }) {
                     gap: 6,
                   }}
                 >
-                  <Play size={13} color="#00D4FF" aria-hidden="true" />
-                  <span>{hasPlayed ? 'Play Again' : 'Launch Lab'}</span>
-                  <ArrowRight size={13} color="#00D4FF" aria-hidden="true" />
+                  {isLocked ? (
+                    <Lock size={13} color="#94A3B8" aria-hidden="true" />
+                  ) : (
+                    <Play size={13} color="#00D4FF" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isLocked
+                      ? `Preview Phase ${lab.phaseNumber} Lab`
+                      : hasPlayed
+                        ? 'Play Again'
+                        : 'Launch Lab'}
+                  </span>
+                  <ArrowRight size={13} color={isLocked ? '#94A3B8' : '#00D4FF'} aria-hidden="true" />
                 </Link>
               </div>
             </div>

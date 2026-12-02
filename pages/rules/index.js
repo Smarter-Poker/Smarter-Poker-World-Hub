@@ -308,7 +308,7 @@ export default function PokerRulesIndexPage() {
         <AcademyPublicEntryBanner
           title="Practice Real Casino TDA Rulings & Verbal Action Rehearsal"
           subtitle="Rehearse One-Chip Calls, String-Bet Boundaries, Showdown Order, And Binding Verbal Declarations Before Sitting At A Live Table."
-          ctaHref="/hub/training/academy/phase-2/course-2-2"
+          ctaHref="/hub/training/academy/phase-2/course-2-2?tab=lab"
           ctaLabel="Drill TDA Floor Rulings"
         />
 

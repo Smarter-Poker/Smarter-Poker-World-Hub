@@ -15,6 +15,7 @@ import {
   ClipboardCheck,
   Compass,
   Gauge,
+  Lock,
   MapPin,
   ShieldCheck,
 } from 'lucide-react';
@@ -101,10 +102,16 @@ export default function AcademyLiveReadinessCard({
   labSummary = null,
   summary = null,
   enrollment = null,
+  highestUnlockedPhase = null,
   onOpenCheatSheet,
   onOpenWalkthrough = null,
 }) {
   const [selectedFormatId, setSelectedFormatId] = useState('cash-1-2');
+  const effectiveUnlockedPhase = Math.max(
+    1,
+    Number(highestUnlockedPhase ?? enrollment?.highestUnlockedPhase) || 1
+  );
+  const isPhase2Unlocked = effectiveUnlockedPhase >= 2;
 
   const metrics = useMemo(() => {
     const validPillars = Array.isArray(pillars) ? pillars : [];
@@ -524,26 +531,50 @@ export default function AcademyLiveReadinessCard({
               <span>Open Live Break Companion</span>
             </button>
 
-            <Link
-              href="/hub/training/academy/phase-2/course-2-4"
-              style={{
-                minHeight: 42,
-                padding: '0 14px',
-                borderRadius: 6,
-                border: '1px solid rgba(74, 222, 128, 0.38)',
-                background: 'rgba(74, 222, 128, 0.14)',
-                color: '#86EFAC',
-                fontSize: 12.5,
-                fontWeight: 800,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <ClipboardCheck size={14} color="#4ADE80" aria-hidden="true" />
-              <span>First Session Checklist</span>
-            </Link>
+            {isPhase2Unlocked ? (
+              <Link
+                href="/hub/training/academy/phase-2/course-2-4"
+                style={{
+                  minHeight: 42,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(74, 222, 128, 0.38)',
+                  background: 'rgba(74, 222, 128, 0.14)',
+                  color: '#86EFAC',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <ClipboardCheck size={14} color="#4ADE80" aria-hidden="true" />
+                <span>First Session Checklist</span>
+              </Link>
+            ) : (
+              <Link
+                href="/hub/training/academy/exam/phase-1"
+                title="Pass Phase 1 Boss Exam To Unlock Course 2.4 First Session Checklist"
+                style={{
+                  minHeight: 42,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(148, 163, 184, 0.34)',
+                  background: 'rgba(148, 163, 184, 0.12)',
+                  color: '#CBD5E1',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Lock size={14} color="#94A3B8" aria-hidden="true" />
+                <span>First Session Checklist (Unlocks Phase 2)</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>

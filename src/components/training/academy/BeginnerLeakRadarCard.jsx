@@ -102,7 +102,7 @@ export default function BeginnerLeakRadarCard({ leaks = [] }) {
           {topLeaks.map((leak, idx) => {
             const rankNum = leak.rank || idx + 1;
             const courseHref = leak.courseHref || '/hub/training/academy/phase-1/course-1-1';
-            const labHref = leak.labHref || '/hub/training/academy/phase-5/course-5-4?tab=lab';
+            const labHref = leak.labHref || leak.practiceHref || '/hub/training/academy/felt-lab';
             return (
               <div
                 key={leak.conceptTag || `leak-${rankNum}`}

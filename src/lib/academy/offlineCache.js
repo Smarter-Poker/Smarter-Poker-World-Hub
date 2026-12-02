@@ -17,15 +17,24 @@ function hasStorage() {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 }
 
+function normalizeUserId(userId) {
+  if (typeof userId !== 'string') return null;
+  const trimmed = userId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /**
- * Persist the latest server-verified Academy progress snapshot for offline study.
+ * Persist the latest server-verified Academy progress snapshot for offline study,
+ * strictly scoped to the authenticated userId.
  */
-export function saveAcademyProgressCache(snapshot) {
-  if (!hasStorage() || !snapshot || typeof snapshot !== 'object') return false;
+export function saveAcademyProgressCache(snapshot, userId = null) {
+  const uid = normalizeUserId(userId ?? snapshot?.userId ?? snapshot?.enrollment?.userId);
+  if (!hasStorage() || !uid || !snapshot || typeof snapshot !== 'object') return false;
   try {
     const payload = {
-      cachedAt: new Date().toISOString(),
-      snapshot,
+      userId: uid,
+      savedAt: new Date().toISOString(),
+      data: snapshot,
     };
     window.localStorage.setItem(PROGRESS_CACHE_KEY, JSON.stringify(payload));
     return true;
@@ -35,21 +44,35 @@ export function saveAcademyProgressCache(snapshot) {
 }
 
 /**
- * Load the last cached Academy progress snapshot, or null if absent/invalid.
+ * Load the last cached Academy progress snapshot for the exact userId,
+ * or null if absent, unscoped, invalid, or belonging to a different user.
  */
-export function loadAcademyProgressCache() {
-  if (!hasStorage()) return null;
+export function loadAcademyProgressCache(userId = null) {
+  const uid = normalizeUserId(userId);
+  if (!hasStorage() || !uid) return null;
   try {
     const raw = window.localStorage.getItem(PROGRESS_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      if (parsed.snapshot && typeof parsed.snapshot === 'object') {
-        return parsed.snapshot;
-      }
-      if (parsed.enrollment || parsed.summary) {
-        return parsed;
-      }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const cachedUserId = normalizeUserId(parsed.userId);
+    if (!cachedUserId) {
+      // Discard legacy unscoped cache entries so they never leak across accounts
+      try {
+        window.localStorage.removeItem(PROGRESS_CACHE_KEY);
+      } catch {}
+      return null;
+    }
+    if (cachedUserId !== uid) {
+      return null;
+    }
+    if (parsed.data && typeof parsed.data === 'object') {
+      return parsed.data;
+    }
+    if (parsed.snapshot && typeof parsed.snapshot === 'object') {
+      return parsed.snapshot;
     }
     return null;
   } catch {
@@ -58,30 +81,57 @@ export function loadAcademyProgressCache() {
 }
 
 /**
- * Read all pending offline lesson completion entries waiting for sync.
+ * Immediately wipe the cached Academy progress snapshot (e.g. on sign-out).
  */
-export function getOfflineCompletionQueue() {
-  if (!hasStorage()) return [];
+export function clearAcademyProgressCache() {
+  if (!hasStorage()) return false;
+  try {
+    window.localStorage.removeItem(PROGRESS_CACHE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read all pending offline lesson completion entries waiting for sync for userId.
+ */
+export function getOfflineCompletionQueue(userId = null) {
+  const uid = normalizeUserId(userId);
+  if (!hasStorage() || !uid) return [];
   try {
     const raw = window.localStorage.getItem(OFFLINE_QUEUE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed)) {
+      // Discard legacy unscoped queue arrays so completions never replay onto a different account
+      try {
+        window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
+      } catch {}
+      return [];
+    }
+    if (!parsed || typeof parsed !== 'object') return [];
+    const cachedUserId = normalizeUserId(parsed.userId);
+    if (!cachedUserId || cachedUserId !== uid || !Array.isArray(parsed.items)) {
+      return [];
+    }
+    return parsed.items;
   } catch {
     return [];
   }
 }
 
 /**
- * Enqueue a lesson completion while offline, deduplicating by lessonId.
+ * Enqueue a lesson completion while offline, scoped to userId and deduplicated by lessonId.
  */
-export function queueOfflineLessonCompletion(payload) {
-  if (!hasStorage() || !payload || typeof payload.lessonId !== 'string' || !payload.lessonId.trim()) {
+export function queueOfflineLessonCompletion(payload, userId = null) {
+  const uid = normalizeUserId(userId ?? payload?.userId);
+  if (!hasStorage() || !uid || !payload || typeof payload.lessonId !== 'string' || !payload.lessonId.trim()) {
     return [];
   }
   const lessonId = payload.lessonId.trim();
   const labCompleted = Boolean(payload.labCompleted);
-  const existing = getOfflineCompletionQueue();
+  const existing = getOfflineCompletionQueue(uid);
   const idx = existing.findIndex((item) => item && item.lessonId === lessonId);
   const nextEntry = {
     lessonId,
@@ -95,7 +145,14 @@ export function queueOfflineLessonCompletion(payload) {
       : [...existing, nextEntry];
 
   try {
-    window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(nextQueue));
+    window.localStorage.setItem(
+      OFFLINE_QUEUE_KEY,
+      JSON.stringify({
+        userId: uid,
+        savedAt: new Date().toISOString(),
+        items: nextQueue,
+      })
+    );
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -117,14 +174,15 @@ export function clearOfflineCompletionQueue() {
 
 /**
  * Replay queued offline lesson completions to POST /api/training/academy/lesson-complete
- * using the provided authenticated fetch function.
+ * using the provided authenticated fetch function, scoped strictly to userId.
  */
-export async function flushOfflineCompletionQueue(authedFetchFn) {
-  if (!hasStorage() || typeof authedFetchFn !== 'function') {
+export async function flushOfflineCompletionQueue(authedFetchFn, userId = null) {
+  const uid = normalizeUserId(userId);
+  if (!hasStorage() || typeof authedFetchFn !== 'function' || !uid) {
     return { flushedCount: 0, remainingCount: 0, lastProgress: null };
   }
 
-  const queue = getOfflineCompletionQueue();
+  const queue = getOfflineCompletionQueue(uid);
   if (queue.length === 0) {
     return { flushedCount: 0, remainingCount: 0, lastProgress: null };
   }
@@ -156,7 +214,7 @@ export async function flushOfflineCompletionQueue(authedFetchFn) {
         if (data?.success) {
           flushedCount += 1;
           lastProgress = data;
-          saveAcademyProgressCache(data);
+          saveAcademyProgressCache(data, uid);
         } else {
           remaining.push(item);
         }
@@ -175,7 +233,14 @@ export async function flushOfflineCompletionQueue(authedFetchFn) {
     if (remaining.length === 0) {
       window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
     } else {
-      window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+      window.localStorage.setItem(
+        OFFLINE_QUEUE_KEY,
+        JSON.stringify({
+          userId: uid,
+          savedAt: new Date().toISOString(),
+          items: remaining,
+        })
+      );
     }
   } catch {
     // Ignore storage quota errors cleanly

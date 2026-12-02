@@ -145,14 +145,22 @@ export default function VerifyAcademyCertificatePage({
   ssrChecked = false,
 }) {
   const router = useRouter();
-  const code =
-    initialCode ||
-    (typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '');
+  const routeCode =
+    typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '';
+  const code = routeCode || initialCode;
 
   const [loading, setLoading] = useState(!ssrChecked);
   const [certificate, setCertificate] = useState(initialCertificate);
   const [error, setError] = useState(initialError);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Sync SSR props cleanly on client-side navigation between /verify/CODE1 and /verify/CODE2
+  useEffect(() => {
+    setCertificate(initialCertificate);
+    setError(initialError);
+    setLoading(!ssrChecked);
+    setCopiedLink(false);
+  }, [initialCode, router.query.code, initialCertificate, initialError, ssrChecked]);
 
   useEffect(() => {
     if (ssrChecked || !router.isReady || !code) return;
@@ -166,11 +174,11 @@ export default function VerifyAcademyCertificatePage({
         if (data?.success && data.verified && data.certificate) {
           setCertificate(data.certificate);
         } else {
-          setError(data?.error || 'Certificate could not be verified.');
+          setError(data?.error || 'Certificate Could Not Be Verified.');
         }
       })
       .catch(() => {
-        if (active) setError('Unable to verify certificate right now.');
+        if (active) setError('Unable To Verify Certificate Right Now.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -184,16 +192,29 @@ export default function VerifyAcademyCertificatePage({
   const parsedGradDate = certificate?.graduatedAt ? new Date(certificate.graduatedAt) : null;
   const isValidGradDate = Boolean(parsedGradDate && !Number.isNaN(parsedGradDate.getTime()));
   const issuedDate = isValidGradDate ? parsedGradDate.toISOString().slice(0, 10) : '';
+  const diplomaTrack =
+    certificate?.track ||
+    (certificate?.goalTrack ? certificate.goalTrack.replace(/_/g, ' ') : '') ||
+    'Zero-To-Hero Poker Academy';
+  const diplomaScore =
+    certificate?.capstoneScorePct ?? certificate?.scorePct ?? null;
 
   const ogParams = new URLSearchParams();
   if (code) ogParams.set('code', code);
   if (certificate?.recipientName) ogParams.set('name', certificate.recipientName);
   if (issuedDate) ogParams.set('date', issuedDate);
-  if (certificate?.goalTrack) ogParams.set('track', certificate.goalTrack.replace(/_/g, ' '));
+  if (diplomaTrack) ogParams.set('track', diplomaTrack);
+  if (diplomaScore != null && Number.isFinite(Number(diplomaScore))) {
+    ogParams.set('score', String(Math.round(Number(diplomaScore))));
+  }
   const ogImageUrl = `/api/og/academy-certificate?${ogParams.toString()}`;
 
   const canonicalVerifyUrl = `https://smarter.poker/hub/training/academy/verify/${code}`;
-  const downloadDiplomaUrl = `/api/og/academy-certificate?code=${encodeURIComponent(code)}&name=${encodeURIComponent(recipientName)}&date=${encodeURIComponent(issuedDate)}`;
+  const downloadScoreParam =
+    diplomaScore != null && Number.isFinite(Number(diplomaScore))
+      ? `&score=${encodeURIComponent(Math.round(Number(diplomaScore)))}`
+      : '';
+  const downloadDiplomaUrl = `/api/og/academy-certificate?code=${encodeURIComponent(code)}&name=${encodeURIComponent(recipientName)}&date=${encodeURIComponent(issuedDate)}&track=${encodeURIComponent(diplomaTrack)}${downloadScoreParam}`;
   const shareText = `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
   const shareToXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalVerifyUrl)}`;
   const linkedInDateSuffix = isValidGradDate

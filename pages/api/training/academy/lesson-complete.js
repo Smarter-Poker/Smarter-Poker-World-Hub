@@ -51,8 +51,9 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    const lessonId = typeof req.body?.lessonId === 'string' ? req.body.lessonId.trim() : '';
-    const labCompleted = Boolean(req.body?.labCompleted);
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const lessonId = typeof body.lessonId === 'string' ? body.lessonId.trim() : '';
+    const labCompleted = Boolean(body.labCompleted);
     const meta = getLessonMetaById(lessonId);
     if (!meta) {
       return res.status(400).json({ success: false, error: 'Unknown lessonId' });
@@ -96,12 +97,13 @@ export default async function handler(req, res) {
 
     const nowIso = new Date().toISOString();
 
-    const { data: existingLesson } = await supabase
+    const { data: existingLesson, error: existingLessonErr } = await supabase
       .from('academy_lesson_progress')
       .select('lab_completed')
       .eq('user_id', user.id)
       .eq('lesson_id', meta.id)
       .maybeSingle();
+    if (existingLessonErr) throw existingLessonErr;
 
     const { error: upsertLessonErr } = await supabase
       .from('academy_lesson_progress')

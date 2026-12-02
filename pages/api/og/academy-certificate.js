@@ -58,8 +58,8 @@ const MILESTONE_META = {
 function cleanText(raw, maxLen, fallback) {
   const cleaned = String(raw ?? '')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/[\u0000-\u001F\u007F\u2013\u2014]/g, ' ')
-    .replace(/[^\w\s.%:+\-\/()'&]/g, '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u2013\u2014]/g, ' ')
+    .replace(/[^\w\s.,?!&:·%+\-\/()'#~]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
@@ -329,10 +329,14 @@ export default async function handler(req) {
     const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Player');
     const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Milestone');
     const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
-    const rawScore = Number(url.searchParams.get('score'));
-    const scoreLabel = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 100
-      ? `${Math.round(rawScore)}% Score`
-      : null;
+    const rawScoreParam = url.searchParams.get('score');
+    const parsedScore =
+      rawScoreParam !== null && rawScoreParam.trim() !== '' ? Number(rawScoreParam) : NaN;
+    const scorePct =
+      Number.isFinite(parsedScore) && parsedScore >= 0 && parsedScore <= 100
+        ? Math.round(parsedScore)
+        : null;
+    const scoreLabel = scorePct !== null ? `${scorePct}% Score` : null;
 
     const headerTitle = milestone ? milestone.title : 'ZERO-TO-HERO POKER DIPLOMA';
     const statusBadge = milestone ? milestone.badge : 'SERVER-VERIFIED GRADUATE';

@@ -113,11 +113,13 @@ function resolveConceptBreakdown(graded) {
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
 }
 
-function resolveAssessmentKind(examId) {
+function resolveAssessmentKind(examId, mode = '') {
   if (!examId) return null;
   if (examId === 'capstone') return { type: 'capstone', targetId: 'capstone' };
   if (/^phase-[1-5]$/.test(examId)) return { type: 'phase_exam', targetId: examId };
-  if (/^course-[1-5]-[1-4]$/.test(examId)) return { type: 'course_quiz', targetId: examId };
+  if (/^course-[1-5]-[1-4]$/.test(examId)) {
+    return { type: mode === 'testout' ? 'course_testout' : 'course_quiz', targetId: examId };
+  }
   const testoutMatch = /^testout-(course-[1-5]-[1-4])$/.exec(examId);
   if (testoutMatch) return { type: 'course_testout', targetId: testoutMatch[1] };
   return null;
@@ -176,7 +178,8 @@ function QuestionVisual({ visual }) {
 export default function AcademyExamPage() {
   const router = useRouter();
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
-  const resolved = resolveAssessmentKind(examId);
+  const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
+  const resolved = resolveAssessmentKind(examId, queryMode);
 
   const { tap, success, error: hapticError } = useHaptics();
   const [authUser, setAuthUser] = useState(null);
@@ -202,24 +205,38 @@ export default function AcademyExamPage() {
   }, []);
 
   useEffect(() => {
-    if (!router.isReady || !resolved) return;
-    const user = getAuthUser();
-    if (!user?.id || !getAccessToken()) {
-      setNeedsSignIn(true);
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    setNeedsSignIn(false);
-    setLoading(true);
-    setError(null);
+    if (!router.isReady) return undefined;
+
+    // Clear all exam state on every client-side examId/mode transition
+    setAssessment(null);
     setGradedPayload(null);
+    setCertificate(null);
     setAnswers({});
     setFlaggedIds(new Set());
     setElapsedSec(0);
     setFocusIdx(0);
     setReviewFilter('all');
     setJarvisCoachState(null);
+    setError(null);
+
+    if (!resolved) {
+      setNeedsSignIn(false);
+      setLoading(false);
+      setError('This Exam Could Not Be Found. Please Return To The Poker Academy Command Center.');
+      return undefined;
+    }
+
+    const user = getAuthUser();
+    setAuthUser(user);
+    if (!user?.id || !getAccessToken()) {
+      setNeedsSignIn(true);
+      setLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setNeedsSignIn(false);
+    setLoading(true);
 
     authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
       .then(async (res) => {
@@ -232,13 +249,18 @@ export default function AcademyExamPage() {
       .then((data) => {
         if (!active || !data) return;
         if (data?.success) {
-          setAssessment(data);
+          if (!Array.isArray(data.questions) || data.questions.length === 0) {
+            setAssessment(null);
+            setError('No Questions Are Currently Available For This Assessment. Please Return To The Poker Academy Command Center.');
+          } else {
+            setAssessment(data);
+          }
         } else {
-          setError(data?.error || 'Unable to load assessment.');
+          setError(data?.error || 'Unable To Load Assessment.');
         }
       })
       .catch(() => {
-        if (active) setError('Network error loading assessment.');
+        if (active) setError('Network Error Loading Assessment.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -247,7 +269,7 @@ export default function AcademyExamPage() {
     return () => {
       active = false;
     };
-  }, [router.isReady, examId]);
+  }, [router.isReady, examId, queryMode]);
 
   const questions = assessment?.questions || [];
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
@@ -374,7 +396,11 @@ export default function AcademyExamPage() {
         e.preventDefault();
         setFocusIdx((i) => Math.max(0, i - 1));
       } else if (e.key === 'Enter') {
-        if (e.target && e.target.tagName === 'A') return;
+        const activeTag =
+          (typeof document !== 'undefined' && document.activeElement?.tagName) || '';
+        const targetTag = e.target?.tagName || '';
+        const interactiveTags = ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'];
+        if (interactiveTags.includes(activeTag) || interactiveTags.includes(targetTag)) return;
         e.preventDefault();
         if (focusIdx < questions.length - 1) {
           tap();
@@ -495,8 +521,83 @@ export default function AcademyExamPage() {
           )}
 
           {error && !needsSignIn && (
-            <div style={{ padding: 16, borderRadius: 8, background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.38)', color: '#FCA5A5' }}>
-              {error}
+            <div
+              role="alert"
+              style={{
+                padding: 20,
+                borderRadius: 8,
+                background: 'rgba(248, 113, 113, 0.14)',
+                border: '1px solid rgba(248, 113, 113, 0.38)',
+                color: '#FCA5A5',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
+              <div>
+                <Link
+                  href="/hub/training/academy"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <ArrowLeft size={15} aria-hidden="true" />
+                  <span>Back To Academy</span>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {!loading && !error && !needsSignIn && !gradedPayload && assessment && questions.length === 0 && (
+            <div
+              role="status"
+              style={{
+                padding: 20,
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.85)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+                color: '#CBD5E1',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}>
+                No Questions Available For This Assessment
+              </div>
+              <p style={{ margin: 0, fontSize: 13.5, color: '#94A3B8' }}>
+                This Assessment Currently Has No Active Questions Loaded. Return To The Poker Academy Command Center To Select Another Quiz Or Boss Exam.
+              </p>
+              <div>
+                <Link
+                  href="/hub/training/academy"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <ArrowLeft size={15} aria-hidden="true" />
+                  <span>Back To Academy</span>
+                </Link>
+              </div>
             </div>
           )}
 
@@ -797,7 +898,7 @@ export default function AcademyExamPage() {
                   aria-label="Jarvis Missed Question Coach"
                   style={{
                     padding: 16,
-                    borderRadius: 10,
+                    borderRadius: 8,
                     background: 'rgba(6, 16, 31, 0.94)',
                     border: '1px solid rgba(0, 212, 255, 0.45)',
                     display: 'grid',
