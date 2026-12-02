@@ -11,7 +11,13 @@ import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
 import { buildVenueIndex, cleanScrapedCity } from '../../../src/lib/poker-near-me/cityFromScrape';
 import { currentOrUpcomingSeriesFilter } from '../../../src/lib/poker-near-me/seriesWindow.mjs';
 import { latestSeriesDataTimestamp } from '../../../src/lib/poker-near-me/seriesDirectory.mjs';
-import { parseSeriesVenueId, seriesBelongsToVenue } from '../../../src/lib/poker-near-me/seriesVenueMatch.mjs';
+import {
+  normalizeForMatch,
+  normalizeVenueName,
+  parseSeriesVenueId,
+  resolveVenueName,
+  seriesBelongsToVenue,
+} from '../../../src/lib/poker-near-me/seriesVenueMatch.mjs';
 import wsopEvents from '../../../data/wsop-2026-events.json';
 import wptEvents from '../../../data/wpt-2026-events.json';
 import wsopCEvents from '../../../data/wsopc-2026-events.json';
@@ -191,10 +197,27 @@ const TOUR_EVENT_DATA = {
 // Build venue name → ID and ID → venue lookups for cross-linking
 const venuesList = Array.isArray(allVenuesData) ? allVenuesData : allVenuesData.venues || [];
 const venueNameLookup = {};
+const venueNormLookup = new Map();
+const venueCoreLookup = new Map();
+const venueCoreCounts = new Map();
 const venueByIdLookup = new Map();
 venuesList.forEach(v => {
   if (v.id != null) venueByIdLookup.set(String(v.id), v);
-  if (v.name && v.id) venueNameLookup[v.name.toLowerCase()] = v.id;
+  if (v.name && v.id) {
+    venueNameLookup[v.name.toLowerCase()] = v.id;
+    for (const nm of [normalizeForMatch(v.name), normalizeForMatch(resolveVenueName(v.name))]) {
+      if (nm && !venueNormLookup.has(nm)) venueNormLookup.set(nm, v.id);
+    }
+    const core = normalizeVenueName(v.name);
+    if (core) venueCoreCounts.set(core, (venueCoreCounts.get(core) || 0) + 1);
+  }
+});
+venuesList.forEach(v => {
+  if (!v.name || !v.id) return;
+  const core = normalizeVenueName(v.name);
+  if (core && venueCoreCounts.get(core) === 1 && !venueCoreLookup.has(core)) {
+    venueCoreLookup.set(core, v.id);
+  }
 });
 
 function lookupVenueById(venueId) {
@@ -204,8 +227,16 @@ function lookupVenueById(venueId) {
 
 function findVenueId(venueName) {
   if (!venueName) return null;
-  const lower = venueName.toLowerCase();
+  const raw = String(venueName).trim();
+  if (!raw || raw.toLowerCase() === 'unknown') return null;
+  const lower = raw.toLowerCase();
   if (venueNameLookup[lower]) return venueNameLookup[lower];
+  const norm = normalizeForMatch(raw);
+  if (norm && venueNormLookup.has(norm)) return venueNormLookup.get(norm);
+  const aliasNorm = normalizeForMatch(resolveVenueName(raw));
+  if (aliasNorm && venueNormLookup.has(aliasNorm)) return venueNormLookup.get(aliasNorm);
+  const core = normalizeVenueName(raw);
+  if (core && venueCoreLookup.has(core)) return venueCoreLookup.get(core);
   for (const [name, id] of Object.entries(venueNameLookup || {})) {
     if (lower.indexOf(name) !== -1 || name.indexOf(lower) !== -1) return id;
   }
@@ -400,7 +431,20 @@ async function handler(req, res) {
               }
               return res.status(404).json({ success: false, error: 'Series not found' });
             }
-            singleSeries = { ...ts, source_table: 'tournament_series' };
+            singleSeries = {
+              ...ts,
+              name: ts.name || ts.series_name || '',
+              series_name: ts.series_name || ts.name || '',
+              source_table: 'tournament_series',
+            };
+            if (singleSeries.venue_id == null) {
+              const matchedId = findVenueId(singleSeries.venue_name || singleSeries.venue);
+              if (matchedId != null) singleSeries.venue_id = matchedId;
+            }
+            if (!singleSeries.venue_slug && singleSeries.venue_id != null) {
+              const lv = lookupVenueById(singleSeries.venue_id);
+              if (lv?.slug) singleSeries.venue_slug = lv.slug;
+            }
 
             // The two historical parent tables overlap. Reconcile metadata only
             // from a newer poker_series observation of the exact same source;
@@ -453,6 +497,7 @@ async function handler(req, res) {
                 source_table: 'poker_series',
                 source_id: ps.id,
                 name: ps.series_name || ps.name,
+                series_name: ps.series_name || ps.name,
                 short_name: ps.tour,
                 series_uid: ps.series_uid,
                 tour: ps.tour,
@@ -756,11 +801,22 @@ async function handler(req, res) {
           if (uid && !uidMap.has(uid)) uidMap.set(uid, newEntry);
         }
 
-        // Hydrate venue_slug on tournament_series rows too when venue_id is known
+        // Hydrate series_name, venue_id, and venue_slug across all merged rows
+        // (including legacy tournament_series rows that stored only `name`).
         for (const entry of mergedMap.values()) {
+          if (!entry.series_name && entry.name) entry.series_name = entry.name;
+          if (!entry.name && entry.series_name) entry.name = entry.series_name;
+          if (entry.venue_id == null) {
+            const matchedId = findVenueId(entry.venue_name || entry.venue);
+            if (matchedId != null) entry.venue_id = matchedId;
+          }
           if (!entry.venue_slug && entry.venue_id != null) {
             const lv = lookupVenueById(entry.venue_id);
             if (lv?.slug) entry.venue_slug = lv.slug;
+            if ((!entry.venue_name || String(entry.venue_name).toLowerCase() === 'unknown') && lv?.name) {
+              entry.venue_name = lv.name;
+              entry.venue = lv.name;
+            }
           }
         }
 

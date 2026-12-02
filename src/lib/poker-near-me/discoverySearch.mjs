@@ -134,9 +134,10 @@ export function datesBetween(startIso, endIso, max = 14) {
 
 /* ─── Daily tournaments ─────────────────────────────────────────────────── */
 
-/** /api/poker/daily-tournaments groups rows by time slot; flatten them. */
+/** /api/poker/daily-tournaments returns flat `tournaments` (or legacy `byTimeSlot`). */
 export function flattenDailyTournamentPayload(payload) {
   if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.tournaments)) return payload.tournaments;
   const slots = payload?.byTimeSlot;
   if (!slots || typeof slots !== 'object') return [];
   const seen = new Set();

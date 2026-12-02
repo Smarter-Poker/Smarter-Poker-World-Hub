@@ -3,7 +3,7 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 213.**
+**Total applicable physical routes: 214.**
 
 ## Coverage summary
 
@@ -20,7 +20,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | Bankroll Manager | 3 | `footer-bankroll-manager-v2.png` | PASS | PASS |
 | Toke Tracker | 5 | `footer-toke-tracker-v2.png` | PASS | PASS |
 | Preflop Charts | 10 | `footer-preflop-charts-v2.png` | PASS | PASS |
-| Poker Near Me | 21 | `footer-poker-near-me-v2.png` | PASS | PASS |
+| Poker Near Me | 22 | `footer-poker-near-me-v2.png` | PASS | PASS |
 | Marketplace | 10 | `footer-marketplace-v2.png` | PASS | PASS |
 
 ## Complete route inventory
@@ -218,6 +218,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/home-games/near-me` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/[pnmTab]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
+| `/hub/poker-near-me/compare` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in/[state]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |
 | `/hub/poker-near-me/in/[state]/[city]` | Poker Near Me | App-shell legacy/generic footer | `footer-poker-near-me-v2.png` | PASS | PASS |

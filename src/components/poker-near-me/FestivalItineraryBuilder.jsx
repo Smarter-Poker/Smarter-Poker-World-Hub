@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   buildItineraryIcs,
   detectItineraryConflicts,
@@ -42,6 +42,25 @@ export default function FestivalItineraryBuilder({
     () => detectItineraryConflicts(selectedEvents),
     [selectedEvents],
   );
+
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const handleCopyCrewShareLink = () => {
+    if (!selectedEvents.length || typeof window === 'undefined' || !navigator.clipboard) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('itinerary', selectedIds.map(String).slice(0, 40).join(','));
+      navigator.clipboard.writeText(url.toString()).then(() => {
+        setShareCopied(true);
+        fetch('/api/poker/search-telemetry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event_type: 'itinerary_shared', surface: 'series_detail', result_count: selectedEvents.length }),
+        }).catch(() => {});
+        setTimeout(() => setShareCopied(false), 2500);
+      }).catch(() => {});
+    } catch { /* non-fatal */ }
+  };
 
   const handleDownloadIcs = () => {
     if (!selectedEvents.length || typeof window === 'undefined') return;
@@ -119,6 +138,23 @@ export default function FestivalItineraryBuilder({
           )}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={handleCopyCrewShareLink}
+            style={{
+              minHeight: '36px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(2, 132, 199, 0.18)',
+              color: '#7dd3fc',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {shareCopied ? 'Crew Link Copied' : 'Copy Crew Share Link'}
+          </button>
           <button
             type="button"
             onClick={handleDownloadIcs}

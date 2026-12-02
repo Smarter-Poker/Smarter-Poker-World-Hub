@@ -12,7 +12,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { resolveNicknameQuery } from '../../lib/poker-near-me/smartSearch.mjs';
+import { resolveNicknameQuery, parseSmartDiscoveryQuery } from '../../lib/poker-near-me/smartSearch.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -960,8 +960,20 @@ export default function GlobalSearchOverlay({
     setCitySuggestions([]);
     setDetailItem(null);
 
-    // Parse for natural language intent
+    // Parse for natural language intent (enriched by smartSearch corridor/day/game parser)
     const intent = parseNaturalLanguageQuery(rawQuery);
+    const smartParsed = typeof parseSmartDiscoveryQuery === 'function'
+      ? parseSmartDiscoveryQuery(submittedRaw)
+      : null;
+    if (smartParsed) {
+      if (!intent.stateCode && smartParsed.stateCode) intent.stateCode = smartParsed.stateCode;
+      if (!intent.gameType && smartParsed.gameFamily) intent.gameType = smartParsed.gameFamily;
+      if (!intent.timeWindow && smartParsed.dayIntent) {
+        intent.timeWindow = smartParsed.dayIntent === 'tonight' ? 'today' : smartParsed.dayIntent.toLowerCase();
+      }
+      if (!intent.tournament && smartParsed.tournamentIntent) intent.tournament = true;
+      if (!intent.maxBuyin && smartParsed.maxBuyin) intent.maxBuyin = smartParsed.maxBuyin;
+    }
     const saved = savedSearchRef.current?.query === rawQuery ? savedSearchRef.current : null;
     if (saved) {
       const filters = saved.filters;

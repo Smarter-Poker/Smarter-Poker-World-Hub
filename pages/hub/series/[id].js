@@ -799,6 +799,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   useEffect(() => {
     if (typeof window === 'undefined' || !id) return;
     try {
+      const urlItinerary = new URLSearchParams(window.location.search).get('itinerary');
+      if (urlItinerary) {
+        const parsed = urlItinerary.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40);
+        if (parsed.length > 0) {
+          setItineraryIds(parsed);
+          return;
+        }
+      }
       const stored = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:series:${id}`) || '[]');
       if (Array.isArray(stored)) setItineraryIds(stored.map(String));
     } catch { /* ignore */ }
