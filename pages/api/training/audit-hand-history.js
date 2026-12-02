@@ -769,6 +769,35 @@ export default async function handler(req, res) {
           .upsert(toolRecords, { onConflict: 'user_id,tool_id,record_key' });
         if (saveToReviewQueue && syncWrite?.error) throw new Error('Imported Hand Record Write Failed');
       }
+      // 1-Click Closed Loop: bridge top leaked Club Arena / imported hands into SM-2 Leak Review Queue
+      const leakedHands = rankedSyncedHands
+        .filter((h) => Number(h.estimatedEvLossBb || 0) >= 0.4 || req.body?.queueTopLeaks === true)
+        .slice(0, 5);
+      if (leakedHands.length > 0) {
+        const leakBridgeRows = leakedHands.map((h) => ({
+          user_id: user.id,
+          tool_id: 'sm2-leak-queue-bridge',
+          record_type: 'leak',
+          record_key: `hand:${String(h.id).slice(0, 96)}`,
+          data: {
+            handId: h.id,
+            source: h.source || evidenceScope || 'imported',
+            gameId: h.recommendedGameId || 'cash-002',
+            heroCards: h.heroCards || [],
+            boardCards: h.boardCards || [],
+            heroPosition: h.heroPosition || 'BTN',
+            street: h.street || 'flop',
+            estimatedEvLossBb: Number(h.estimatedEvLossBb || 0),
+            recommendedAction: h.recommendedAction || null,
+            arenaHref: h.arenaHref || '/hub/training/arena/cash-002',
+            queuedAt: nowIso,
+          },
+          updated_at: nowIso,
+        }));
+        await getSupabase()
+          .from('training_tool_records')
+          .upsert(leakBridgeRows, { onConflict: 'user_id,tool_id,record_key' });
+      }
       if (saveToReviewQueue) {
         reviewQueue = await persistImportedSavedHands(getSupabase(), { userId: user.id, hands, evidenceScope });
       }

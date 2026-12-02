@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 import { ArrowRight } from 'lucide-react';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -61,6 +62,71 @@ export default function PvPLobbyPage() {
   const [scoreboard, setScoreboard] = useState(null);
   const [loadingScoreboard, setLoadingScoreboard] = useState(false);
   const [duelError, setDuelError] = useState('');
+  const [blitzState, setBlitzState] = useState({ openRooms: [], leaderboard: [], viewerRating: null });
+  const [blitzBusy, setBlitzBusy] = useState(false);
+  const [blitzMsg, setBlitzMsg] = useState('');
+
+  const refreshBlitzLobby = async () => {
+    try {
+      const res = await authedFetch('/api/training/pvp-match');
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setBlitzState({
+          openRooms: json.openRooms || [],
+          leaderboard: json.leaderboard || [],
+          viewerRating: json.viewerRating || null,
+        });
+      }
+    } catch { /* non-blocking refresh */ }
+  };
+
+  useEffect(() => {
+    refreshBlitzLobby();
+  }, []);
+
+  const handleCreateBlitzRoom = async () => {
+    setBlitzBusy(true);
+    setBlitzMsg('');
+    try {
+      const res = await authedFetch('/api/training/pvp-match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', gameId: selectedGameId || 'mtt-015', handCount: 10, shotClockSec: 15 }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setBlitzMsg(json?.error || 'Sign In Required To Host A Ranked Blitz Room.');
+      } else {
+        setBlitzMsg(`Blitz Room ${json.match.match_code} Opened For ${json.match.game_id}.`);
+        await refreshBlitzLobby();
+      }
+    } catch {
+      setBlitzMsg('Unable To Create Blitz Room Right Now.');
+    }
+    setBlitzBusy(false);
+  };
+
+  const handleJoinBlitzRoom = async (matchCode) => {
+    setBlitzBusy(true);
+    setBlitzMsg('');
+    try {
+      const res = await authedFetch('/api/training/pvp-match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join', matchCode }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setBlitzMsg(json?.error || 'Could Not Join Blitz Room.');
+      } else {
+        setBlitzMsg(`Joined Blitz Room ${matchCode}. Launching Arena...`);
+        router.push(`/hub/training/arena/${json.match.game_id}?level=1&source=pvp-blitz&matchCode=${encodeURIComponent(matchCode)}`);
+      }
+    } catch {
+      setBlitzMsg('Unable To Join Blitz Room Right Now.');
+    }
+    setBlitzBusy(false);
+  };
 
 
 
@@ -444,6 +510,56 @@ export default function PvPLobbyPage() {
                 ) : null}
               </div>
             ) : null}
+          </section>
+
+          {/* GTO Blitz Match Rooms & Ranked Elo Leaderboard */}
+          <section className={`sd-panel ${s.panel}`} data-pvp-blitz-rooms="true" aria-label="GTO Blitz Rooms And Ranked Elo">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h2 className="sd-section-title">GTO Blitz Match Rooms &amp; Ranked Elo</h2>
+                <p className={s.copy}>
+                  {blitzState.viewerRating
+                    ? `Your Blitz Elo: ${blitzState.viewerRating.elo_rating} (${blitzState.viewerRating.wins}W-${blitzState.viewerRating.losses}L)`
+                    : 'Host Or Join A 10-Hand 15-Second Shot-Clock Match Room Backed By Ranked Elo.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="sd-button sd-primary"
+                disabled={blitzBusy}
+                onClick={handleCreateBlitzRoom}
+              >
+                {blitzBusy ? 'Opening...' : 'Host Ranked Blitz Room'}
+              </button>
+            </div>
+            {blitzMsg && <p className={s.copy}>{blitzMsg}</p>}
+            {blitzState.openRooms.length > 0 && (
+              <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                {blitzState.openRooms.map((rm) => (
+                  <div key={rm.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(134,218,255,0.22)' }}>
+                    <span>
+                      <strong>{rm.match_code}</strong> · {rm.game_id} · {countLabel(rm.hand_count, 'Hand')} · {rm.shot_clock_sec}s Clock
+                    </span>
+                    <button type="button" className="sd-button" disabled={blitzBusy} onClick={() => handleJoinBlitzRoom(rm.match_code)}>
+                      Join Match
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {blitzState.leaderboard.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <strong style={{ fontSize: 13 }}>Top Ranked GTO Blitz Players</strong>
+                <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+                  {blitzState.leaderboard.slice(0, 5).map((row, idx) => (
+                    <div key={row.user_id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.5)' }}>
+                      <span>#{idx + 1} · Player {String(row.user_id).slice(0, 8)}</span>
+                      <strong>{row.elo_rating} Elo ({row.wins}W-{row.losses}L)</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </main>
       </div>

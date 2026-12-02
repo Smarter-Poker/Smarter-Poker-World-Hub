@@ -154,6 +154,45 @@ export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
       }),
     }),
   }),
+  // Training Wave 8 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // Multi-stakes raked cash tiers, Live Casino 200 BB deep 5x & straddle pots,
+  // Live Casino exploitative node-locks (Calling Station, OMC Nit, Splashy Whale),
+  // and linked Flop->Turn->River multi-street chains.
+  'training-wave8-pio380-20261202': Object.freeze({
+    label: 'Wave 8',
+    families: Object.freeze({
+      gto_v31_training_nodelock: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'nodelock_wave5',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
+      gto_v31_training_cash_live: Object.freeze({
+        tableSizes: Object.freeze([9]),
+        format: 'cash',
+        catalogFormat: 'cash_live_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+        allowRake: true,
+      }),
+      gto_v31_training_cash_raked: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'cash_raked_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+        allowRake: true,
+      }),
+      gto_v31_training_multistreet: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'multistreet_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
+    }),
+  }),
 });
 
 /** The serving rule for one row's dataset and family, or null. */

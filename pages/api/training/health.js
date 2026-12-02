@@ -36,21 +36,35 @@ export default async function handler(req, res) {
 
         const start = Date.now();
         const checks = {};
+        const slo = {
+            catalogGames: 107,
+            solvedSpotsValidated: null,
+            activeSolverExactQuestions: null,
+            chartFamiliesAvailable: null,
+        };
 
-        // 1. Supabase connectivity check (lightweight query)
+        // 1. Supabase connectivity & lightweight Training SLO telemetry
         try {
-            const { error } = await getSupabase()
-                .from('training_progress')
-                .select('id')
-                .limit(1);
+            const supabase = getSupabase();
+            const [probeRes, spotsRes, qCacheRes, chartsRes] = await Promise.all([
+                supabase.from('training_progress').select('id').limit(1),
+                supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
+                supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO'),
+                supabase.from('memory_charts_gold').select('chart_id', { count: 'exact', head: true }),
+            ]);
 
-            checks.supabase = error ? 'degraded' : 'ok';
-            if (error) {
+            checks.supabase = probeRes.error ? 'degraded' : 'ok';
+            if (!spotsRes.error && Number.isFinite(spotsRes.count)) slo.solvedSpotsValidated = spotsRes.count;
+            if (!qCacheRes.error && Number.isFinite(qCacheRes.count)) slo.activeSolverExactQuestions = qCacheRes.count;
+            if (!chartsRes.error && Number.isFinite(chartsRes.count)) slo.chartFamiliesAvailable = chartsRes.count;
+            checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
+            if (probeRes.error) {
                 checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
-                console.warn('[TrainingHealth] Database probe failed:', error.code || error.message || error);
+                console.warn('[TrainingHealth] Database probe failed:', probeRes.error.code || probeRes.error.message || probeRes.error);
             }
         } catch (err) {
             checks.supabase = 'down';
+            checks.solverStore = 'down';
             checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
             console.warn('[TrainingHealth] Database probe threw:', err?.message || err);
         }
@@ -62,8 +76,9 @@ export default async function handler(req, res) {
             status: overallStatus,
             latencyMs,
             checks,
+            slo,
             timestamp: new Date().toISOString(),
-            version: '1.0.0',
+            version: '2.0.0',
         });
 
     } catch (err) {

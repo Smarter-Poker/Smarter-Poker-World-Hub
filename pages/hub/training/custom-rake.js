@@ -8,11 +8,12 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-8 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-TOKENS-BATCH6-3 — hex sweep batch 6: extended palette literals routed
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { authedFetch } from '../../../src/lib/authUtils';
 
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -148,8 +149,18 @@ export default function CustomRakePage() {
   const [customCap, setCustomCap] = useState(3.0);
   const [customBigBlind, setCustomBigBlind] = useState(1.0);
   const [stackDepth, setStackDepth] = useState(100);
+  const [liveRakeTiers, setLiveRakeTiers] = useState(null);
 
   useTrainingBus('custom-rake');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    authedFetch('/api/training/rake-comparison', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => { if (json?.success) setLiveRakeTiers(json); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   const rakePct = preset.id === 'custom' ? customPct : preset.pct;
   const rakeCap = preset.id === 'custom' ? customCap : preset.cap;
@@ -265,6 +276,40 @@ export default function CustomRakePage() {
               </div>
             ))}
           </div>
+
+          {/* Live Multi-Stakes PioSOLVER 3.8.0 Rake Benchmark */}
+          {liveRakeTiers?.tiers?.length > 0 && (
+            <section
+              className={`sd-panel ${at.panel}`}
+              data-custom-rake-live-solver="true"
+              aria-labelledby="cr-solver-tiers-title"
+            >
+              <h2 id="cr-solver-tiers-title" className={at.sectionTitle}>
+                Live PioSOLVER 3.8.0 Multi-Stakes Rake Benchmark
+              </h2>
+              <p className={at.small}>
+                Measured Directly From {liveRakeTiers.rakeStructure?.totalRakedNodesAcrossTiers || liveRakeTiers.rakeStructure?.rakedNodesAnalyzed} Raked And {liveRakeTiers.rakeStructure?.zeroRakeNodesAnalyzed} Zero-Rake Validated Nodes.
+              </p>
+              <div className={at.list}>
+                {liveRakeTiers.tiers.map((tier) => {
+                  const cbet = tier.comparisons?.find((c) => c.role === 'cbet');
+                  const def = tier.comparisons?.find((c) => c.role === 'facing_bet');
+                  return (
+                    <div key={tier.id} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
+                      <div className={at.barHead} style={{ margin: 0 }}>
+                        <span>{tier.label}</span>
+                        <strong className={at.ice}>{tier.nodesAnalyzed} Nodes</strong>
+                      </div>
+                      <span className={at.small}>
+                        {cbet ? `C-Bet ${cbet.raked.betPct}% (${cbet.deltaBetPct >= 0 ? `+${cbet.deltaBetPct}` : cbet.deltaBetPct}% Vs 0% Rake)` : 'Pending'}
+                        {def ? ` · Defense Fold ${def.raked.foldPct}% (${def.deltaFoldPct >= 0 ? `+${def.deltaFoldPct}` : def.deltaFoldPct}% Vs 0% Rake)` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Strategy Adjustments */}
           <section className={`sd-panel ${at.panel}`} aria-labelledby="cr-prompts-title">
