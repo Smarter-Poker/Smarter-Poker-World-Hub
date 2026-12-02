@@ -499,6 +499,25 @@ commander_cases = [
         'commander_schema_drift',
     ),
     (
+        # Exact Commander 500 wire shape with plural failure_codes (full JSON)
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["some check"],"failure_codes":["commander_tenant_isolation"]}',
+        'commander_tenant_isolation',
+    ),
+    (
+        # Truncated 120-char response body with plural failure_codes
+        'HTTP 500 {"ok":false,"failed":1,"failure_codes":["commander_settings_write"],"failed_checks":["truncated',
+        'commander_settings_write',
+    ),
+    (
+        # /api/health & service-role failures map to commander_health
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["/api/health responds 200 (status=503)"]}',
+        'commander_health',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["service-role key is accepted by Supabase"]}',
+        'commander_health',
+    ),
+    (
         # Complete JSON where warnings mention "settings" but failed_checks is system-info
         'HTTP 500 {"ok":false,"failed":1,"failed_checks":["system-info reports healthy database"],"warnings":[{"name":"settings"}]}',
         'commander_system_info',
