@@ -807,6 +807,12 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 <meta key="og-title" property="og:title" content="Poker Tours Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Browse traveling poker tours, upcoming stops, and tournament circuits in one national directory." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-tours" />
+                <meta key="og-image" property="og:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Poker+Tours+Directory&subtitle=Browse+WSOP%2C+WPT%2C+MSPT%2C+RGPS+And+Major+Poker+Circuits&statLabel=POKER+TOURS&statValue=2026+CIRCUITS" />
+                <meta key="og-image-type" property="og:image:type" content="image/png" />
+                <meta key="og-image-width" property="og:image:width" content="1200" />
+                <meta key="og-image-height" property="og:image:height" content="630" />
+                <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
+                <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Poker+Tours+Directory&subtitle=Browse+WSOP%2C+WPT%2C+MSPT%2C+RGPS+And+Major+Poker+Circuits&statLabel=POKER+TOURS&statValue=2026+CIRCUITS" />
             
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     "@context": "https://schema.org",
@@ -2215,6 +2221,51 @@ function withBuildTimeout(promise, label) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+function sanitizeTourStopForSsr(stop) {
+    if (!stop || typeof stop !== 'object') return stop;
+    const {
+        source_url: _su,
+        scrape_timestamp: _st,
+        data_quality: _dq,
+        schedule_source: _ss,
+        short_name: _sn,
+        ...rest
+    } = stop;
+    const out = {};
+    for (const [k, v] of Object.entries(rest)) {
+        if (v !== null && v !== undefined && v !== '') out[k] = v;
+    }
+    return out;
+}
+
+function sanitizeTourForSsr(tour) {
+    if (!tour || typeof tour !== 'object') return tour;
+    const {
+        scrape_method: _sm,
+        scrape_selectors: _sc,
+        requires_auth: _ra,
+        refresh_interval_days: _ri,
+        last_checked_at: _lc,
+        next_check_at: _nc,
+        last_successful_scrape: _ls,
+        scrape_status: _ss,
+        error_count: _ec,
+        last_error: _le,
+        created_at: _ca,
+        updated_at: _ua,
+        alternate_urls: _au,
+        ...rest
+    } = tour;
+    const out = {};
+    for (const [k, v] of Object.entries(rest)) {
+        if (v !== null && v !== undefined && v !== '') out[k] = v;
+    }
+    if (Array.isArray(out.stops_2026)) out.stops_2026 = out.stops_2026.map(sanitizeTourStopForSsr);
+    if (Array.isArray(out.series_2026)) out.series_2026 = out.series_2026.map(sanitizeTourStopForSsr);
+    if (Array.isArray(out.upcoming_series)) out.upcoming_series = out.upcoming_series.map(sanitizeTourStopForSsr);
+    return out;
+}
+
 export async function getStaticProps() {
     try {
         const [data, house] = await Promise.all([
@@ -2223,7 +2274,10 @@ export async function getStaticProps() {
         ]);
 
         return {
-            props: { initialTours: data || [], houseSeries: house || [] },
+            props: {
+                initialTours: Array.isArray(data) ? data.map(sanitizeTourForSsr) : [],
+                houseSeries: Array.isArray(house) ? house.map(sanitizeTourForSsr) : [],
+            },
             revalidate: 3600, // 60 second Edge caching
         };
     } catch (e) {

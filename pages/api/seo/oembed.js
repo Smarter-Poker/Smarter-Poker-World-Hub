@@ -760,7 +760,7 @@ export default function handler(req, res) {
   }
 
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
 
   if (String(mode || '').toLowerCase() === 'catalog' || !url) {
     recordSeoTelemetryEvent({

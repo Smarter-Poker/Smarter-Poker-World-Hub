@@ -376,7 +376,7 @@ export default async function handler(req, res) {
   // Every room count in the feed states one live read (snapshot fallback), as /api/ai/facts does.
   const body = await renderWithLiveVenueStats(() => JSON.stringify(buildResearchJsonFeed()));
   res.setHeader('Content-Type', 'application/feed+json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   return res.status(200).send(body);
 }

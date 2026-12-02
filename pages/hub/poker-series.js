@@ -792,6 +792,12 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <meta key="og-title" property="og:title" content="Poker Series Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Live and upcoming poker series tracked in real-time. Find your next big tournament." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-series" />
+                <meta key="og-image" property="og:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Live+Poker+Series+Directory&subtitle=Live+And+Upcoming+Multi-Event+Poker+Tournament+Series+Across+North+America&statLabel=LIVE+SERIES&statValue=2026+SCHEDULE" />
+                <meta key="og-image-type" property="og:image:type" content="image/png" />
+                <meta key="og-image-width" property="og:image:width" content="1200" />
+                <meta key="og-image-height" property="og:image:height" content="630" />
+                <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
+                <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/api/og/tool-card?tool=series&title=Live+Poker+Series+Directory&subtitle=Live+And+Upcoming+Multi-Event+Poker+Tournament+Series+Across+North+America&statLabel=LIVE+SERIES&statValue=2026+SCHEDULE" />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd(directorySchema) }} />
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd({
                     '@context': 'https://schema.org',

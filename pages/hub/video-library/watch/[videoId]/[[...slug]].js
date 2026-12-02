@@ -215,6 +215,7 @@ export async function getServerSideProps({ req, query, params, res }) {
             res.end();
             return { props: {} };
         }
+        res.setHeader('Vary', 'Accept');
         res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
         const indexable = isIndexableWatchVideo(video);
         return {
