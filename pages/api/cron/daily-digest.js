@@ -13,14 +13,17 @@
  *      each gets the email through Resend, and the run is recorded in
  *      public.sp_daily_digest_runs (one row per day, so a retry never sends twice).
  *
- * Schedule (vercel.json): 12:00, 12:20, 12:40, 13:00, 13:20, 13:40 UTC. Only the
- * firings that land in the 7 AM Central hour act, so daylight saving cannot
- * move the send; the later firings in that hour are retries that the run log
- * turns into no-ops once the email is out.
+ * Schedule (vercel.json): 0,20,40 0-5,12-23 * * * UTC, covering 7:00 AM through
+ * 11:59 PM Central across both CST and CDT. Firings before 7:00 AM Central skip
+ * without touching the database; from 7:00 AM Central onward, fn_sp_digest_claim
+ * makes every tick after the first successful send an idempotent no-op while
+ * allowing automatic same-day recovery if a provider outage spans the 7 AM hour.
  *
  * Manual use (CRON_SECRET): ?day=YYYY-MM-DD runs a past day, &force=1 re-sends
  * a day already sent, &dry=1 returns the rendered HTML without sending.
- * The 8:15 AM watchdog (fn_sp_digest_watchdog) pages if no send is recorded.
+ * The 8:15 AM watchdog (fn_sp_digest_watchdog) pages if no send is recorded;
+ * once a late catch-up send records status='sent', the database trigger resolves
+ * sp-digest-missing:<day> automatically.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -28,6 +31,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { assembleDigest, loadDigestData, renderDigest } from '../../../src/lib/dailyDigest/assemble.mjs';
 import { adminRecipients, sendEmail } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { shouldSkipDailyDigest } from '../../../src/lib/dailyDigest/schedule.mjs';
 import { notify } from '../../../src/lib/notify';
 
 export const config = { maxDuration: 300 };
@@ -69,8 +73,9 @@ async function handler(req, res) {
     const force = req.query?.force === '1';
     const dry = req.query?.dry === '1';
 
-    if (!manualDay && now.hour !== 7) {
-        return res.status(200).json({ ok: true, skipped: true, reason: `not 7 AM Central (hour ${now.hour})` });
+    const skipReason = shouldSkipDailyDigest({ hour: now.hour, manualDay });
+    if (skipReason) {
+        return res.status(200).json({ ok: true, skipped: true, reason: skipReason });
     }
     const day = manualDay || previousDay(now.date);
 
