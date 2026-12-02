@@ -52,13 +52,9 @@ export class PIOQueryService {
             'cash-005': { id: 'cash-005', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Bluff Catcher
             'cash-006': { id: 'cash-006', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Position Power
             'cash-007': { id: 'cash-007', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // 3-Bet Pots
-            // Subject-match sweep 2026-08-14: titled "4-Bet Wars -- Pre-flop
-            // escalation" in TRAINING_LIBRARY and declared spotTypes ['4bet']
-            // in GameScenarioMap, yet its cache is 250 postflop rows and it
-            // served 0 preflop questions -- the same defect class as cash-001.
-            // pioStreet routes it to the preflop generator; pioSpotTypes pins
-            // the generator's pool to the game's actual subject.
-            'cash-008': { id: 'cash-008', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100, pioStreet: 'preflop', pioSpotTypes: ['4bet'] }, // 4-Bet Wars
+            // Wave 5 PioSOLVER 3.8.0 (training-wave5-pio380-20261202): 6-Max 100 BB
+            // 4-Bet Pots (156 solved postflop nodes, 600 active SOLVER_EXACT rows).
+            'cash-008': { id: 'cash-008', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // 4-Bet Wars
             'cash-009': { id: 'cash-009', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 200 }, // Deep Stack
             'cash-010': { id: 'cash-010', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 40 }, // 40BB Short Stack
             'cash-011': { id: 'cash-011', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Donk Defense
@@ -114,7 +110,10 @@ export class PIOQueryService {
             'mtt-017': { id: 'mtt-017', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 20 }, // BB Defense
             'mtt-018': { id: 'mtt-018', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 40 }, // BTN Warfare
             'mtt-019': { id: 'mtt-019', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Middle Stack
-            'mtt-020': { id: 'mtt-020', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_chipev', pioStackDepth: 80 }, // Late Reg
+            // Multi-way Bounty (Wave 6): 6-handed, 1 BB ante, equal stacks,
+            // +0.50x starting stack accumulated late-stage cash bounty per KO,
+            // 6 to 15 BB (scripts/nash-pushfold/solver_pko.py).
+            'mtt-020': { id: 'mtt-020', sourceOfTruth: 'ICMIZER', pioStackDepth: 10, chartMinStack: 6, chartMaxStack: 15, chartGameType: 'Tournament_6max_pko_late_bba' }, // Multi-way Bounty
             'mtt-021': { id: 'mtt-021', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_chipev', pioStackDepth: 100 }, // All-In EV
             'mtt-022': { id: 'mtt-022', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_6max_icm', pioStackDepth: 40 }, // Multi-Entry
             'mtt-023': { id: 'mtt-023', sourceOfTruth: 'PioSOLVER', pioGameType: 'mtt_9max_icm', pioStackDepth: 60 }, // Day 2 Play

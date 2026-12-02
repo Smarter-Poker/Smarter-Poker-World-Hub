@@ -112,10 +112,11 @@ export default async function handler(req, res) {
       supabase
         .from('solved_spots_gold')
         .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')
-        .eq('game_type', 'gto_v31_cash')
+        .eq('game_type', 'gto_v31_training_cash')
         .eq('quality_status', 'validated')
         .eq('stack_depth', 100)
-        .limit(120),
+        .like('scenario_hash', 'v31:training-wave2-pio380-20261201:overbet100_btn_bb_%')
+        .limit(220),
     ]);
 
     if (rakedRes.error) {

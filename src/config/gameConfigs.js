@@ -32,7 +32,7 @@ export const GAME_CONFIGS = {
     'mtt-017': { players: 9, format: '9-Max Tournament', stackDepth: '15-40BB', gameType: 'tournament', engine: 'PIO' }, // BB defense
     'mtt-018': { players: 9, format: '9-Max Tournament', stackDepth: '15-40BB', gameType: 'tournament', engine: 'PIO' }, // BTN warfare
     'mtt-019': { players: 9, format: '9-Max Tournament', stackDepth: '8-15BB', gameType: 'tournament', engine: 'PIO' }, // Stop & go
-    'mtt-020': { players: 9, format: '9-Max PKO', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Multi-way bounty
+    'mtt-020': { players: 6, format: '6-Max PKO', stackDepth: '6-15BB', gameType: 'tournament', engine: 'CHART' }, // Multi-way bounty
     'mtt-021': { players: 9, format: '9-Max Tournament', stackDepth: '15-30BB', gameType: 'tournament', engine: 'PIO' }, // Check-shove
     'mtt-022': { players: 9, format: '9-Max Tournament', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Clock management
     'mtt-023': { players: 9, format: '9-Max Tournament', stackDepth: '30-60BB', gameType: 'tournament', engine: 'PIO' }, // Late reg

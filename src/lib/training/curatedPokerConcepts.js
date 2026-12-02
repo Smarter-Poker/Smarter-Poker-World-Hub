@@ -11,6 +11,7 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
+import { buildComboCountingDrill, buildLateRegIcmDrill } from './deterministicMathGames.mjs';
 
 const FACTS = {
   rfi: {
@@ -383,6 +384,14 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
+    // Exact analytical math drills for adv-013 (Combo Counting) and mtt-023
+    // (Registration Edge) when running standard NLH without a fixed-limit override.
+    const exactMathDrill = !isPloVariant && !isFixedLimit && gIdLower === 'adv-013'
+      ? buildComboCountingDrill(index, level)
+      : !isPloVariant && !isFixedLimit && gIdLower === 'mtt-023'
+        ? buildLateRegIcmDrill(index, level)
+        : null;
+
     // The horse brain plays hands; it does not know the solved answer to
     // one. It used to supply the answer key here whenever a session named
     // its variant, which is how a 20 BB button raise with AJo was marked
@@ -390,13 +399,20 @@ export function generateCuratedPokerConceptBatch({
     // solver row or a computed chart. Without one, this bank asks the concept
     // question, whose answer is a definition and is true.
     const useBrainActionChoices = false;
-    const fallbackAnswer = fact[field];
-    const fallbackChoices = rotateOptions(
-      [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
-    );
+    const fallbackAnswer = exactMathDrill ? exactMathDrill.correctAnswerText : fact[field];
+    const fallbackChoices = exactMathDrill
+      ? { options: exactMathDrill.options, correctAnswer: exactMathDrill.correctAnswer }
+      : rotateOptions(
+          [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
+        );
     const finalOptions = useBrainActionChoices ? brainEval.options : fallbackChoices.options;
     const finalCorrectAnswer = useBrainActionChoices ? brainEval.correctAnswer : fallbackChoices.correctAnswer;
     const finalAnswerText = useBrainActionChoices ? brainEval.correctAnswerText : fallbackAnswer;
+    const effectiveHeroCards = exactMathDrill?.heroCards || heroCards;
+    const effectiveBoardCards = exactMathDrill?.boardCards || boardCards;
+    const effectiveStreet = exactMathDrill?.street || street;
+    const effectiveHeroPos = exactMathDrill?.heroPosition || heroPosition;
+    const effectiveVillainPos = exactMathDrill?.villainPosition || villainPosition;
 
     const variantSuffix = hasExplicitVariant ? `_${effectiveVariant}` : '';
     const structSuffix = isFixedLimit ? '_fl' : '';
@@ -425,23 +441,27 @@ export function generateCuratedPokerConceptBatch({
       source: 'CURATED_SCENARIO',
       dataQuality: 'CURATED',
       evidenceDisclosure: 'Expert-authored poker concept; no solver-exact frequency or EV is claimed.',
-      question: useBrainActionChoices
-        ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
-        : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
+      question: exactMathDrill
+        ? exactMathDrill.question
+        : useBrainActionChoices
+          ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
+          : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
       scenario: {
         isConceptQuestion: true,
         isActionDrill: Boolean(useBrainActionChoices),
-        street,
+        street: effectiveStreet,
         variant: effectiveVariant,
-        holeCardCount: heroCards.length,
+        holeCardCount: effectiveHeroCards.length,
         bettingStructure: resolvedBettingStructure,
-        board: boardCards.join(''),
-        boardCards,
+        board: effectiveBoardCards.join(''),
+        boardCards: effectiveBoardCards,
         action: fact.sequence,
-        context: `${variantTitle} · Concept calibration for ${fact.label}.`,
+        context: exactMathDrill
+          ? `${variantTitle} · Exact Analytical Math Drill.`
+          : `${variantTitle} · Concept calibration for ${fact.label}.`,
         description: fact.definition,
-        heroPosition,
-        villainPosition,
+        heroPosition: effectiveHeroPos,
+        villainPosition: effectiveVillainPos,
         heroStack: stackDepth,
         villainStack: stackDepth,
         stackDepth,
@@ -449,6 +469,7 @@ export function generateCuratedPokerConceptBatch({
         toCall: toCallBb,
         gameType: family,
         spotType: topic,
+        ...(exactMathDrill?.exactMetrics ? { exactMathMetrics: exactMathDrill.exactMetrics } : {}),
         ...(brainEval?.ok
           ? {
               brainEvaluation: brainEval.brainEvaluation,
@@ -483,14 +504,16 @@ export function generateCuratedPokerConceptBatch({
             }
           : {}),
       },
-      heroCards,
-      boardCards,
+      heroCards: effectiveHeroCards,
+      boardCards: effectiveBoardCards,
       options: finalOptions,
       correctAnswer: finalCorrectAnswer,
       correctAnswerText: finalAnswerText,
-      explanation: useBrainActionChoices
-        ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
-        : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
+      explanation: exactMathDrill
+        ? exactMathDrill.explanation
+        : useBrainActionChoices
+          ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
+          : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
       ...(useBrainActionChoices ? { structuredExplanation: brainEval.structuredExplanation } : {}),
       level,
     });

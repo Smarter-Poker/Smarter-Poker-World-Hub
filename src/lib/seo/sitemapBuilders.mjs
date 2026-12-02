@@ -17,6 +17,7 @@ import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.j
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
 import { areTriviaTournamentsReleased } from '../trivia/tournamentReleaseControl.mjs';
+import { listPublicQuizTopics } from '../trivia/publicQuizTopics.mjs';
 import {
   canonicalSeriesRouteId,
   isServableSeriesParentEvidence,
@@ -333,6 +334,11 @@ export const STATIC_PAGES = [
   { path: '/hub/trivia/time-attack', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/mixed', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
+  ...listPublicQuizTopics().map((topic) => ({
+    path: `/hub/trivia/quiz/${topic.slug}`,
+    priority: '0.75',
+    changefreq: 'monthly',
+  })),
 
   // Hub — Training sub-pages
   { path: '/hub/training/challenges', priority: '0.6', changefreq: 'daily' },

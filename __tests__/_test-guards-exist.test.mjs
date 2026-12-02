@@ -1193,6 +1193,7 @@ import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
+import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';

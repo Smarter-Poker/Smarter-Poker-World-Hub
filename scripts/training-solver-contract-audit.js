@@ -86,7 +86,7 @@ function staticAudit() {
   // 2026-12-01: mtt-009 (Resteal Wars) moved to the computed re-jam charts.
   // 2026-12-02: mtt-005 (PKO Bounty Hunter) and mtt-011 (Ante Theft) moved to
   // computed PKO / late-position BBA push/fold charts.
-  if (counts.PioSOLVER !== 78 || counts.ICMIZER !== 8 || counts.SCENARIO !== 21) {
+  if (counts.PioSOLVER !== 77 || counts.ICMIZER !== 9 || counts.SCENARIO !== 21) {
     failures.push(`Unexpected engine split: ${JSON.stringify(counts)}.`);
   }
 

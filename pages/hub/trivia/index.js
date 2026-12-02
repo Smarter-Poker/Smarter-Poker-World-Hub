@@ -5,6 +5,8 @@
 
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { supabase } from '../../../src/lib/supabase';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
@@ -15,10 +17,21 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
 import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
-import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
-import GuestSampleQuizCard from '../../../src/components/trivia/GuestSampleQuizCard';
-import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
+import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
+
+const NightlyCountdownBanner = dynamic(
+    () => import('../../../src/components/trivia/NightlyCountdownBanner'),
+    { ssr: false },
+);
+const GuestSampleQuizCard = dynamic(
+    () => import('../../../src/components/trivia/GuestSampleQuizCard'),
+    { ssr: false },
+);
+const HamburgerMenu = dynamic(
+    () => import('../../../src/components/ui/HamburgerMenu'),
+    { ssr: false },
+);
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
@@ -495,6 +508,52 @@ export default function TriviaHubPage({ modeAvailability }) {
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
                     {!authLoading && !userId ? <GuestSampleQuizCard /> : null}
+                    <section
+                        data-trivia-public-quiz-strip="true"
+                        aria-label="Free Poker Quizzes"
+                        style={{
+                            marginTop: 18,
+                            padding: '16px 18px',
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #445e77',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+                            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
+                                Free Topic Poker Quizzes
+                            </h2>
+                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                Zero Sign-In Required | Instant Explanations
+                            </span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {listPublicQuizTopics().map((topic) => (
+                                <Link
+                                    key={topic.slug}
+                                    href={`/hub/trivia/quiz/${topic.slug}`}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    {topic.title}
+                                </Link>
+                            ))}
+                        </div>
+                    </section>
                     <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>

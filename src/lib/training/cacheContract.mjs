@@ -17,6 +17,7 @@ export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze([
   'Tournament_3max_bba',
   'Tournament_6max_bba',
   'Tournament_6max_pko_bba',
+  'Tournament_6max_pko_late_bba',
   'Tournament_9max_bba',
 ]);
 
