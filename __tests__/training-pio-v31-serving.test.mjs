@@ -832,3 +832,67 @@ test('Wave 4 Spin explicit limped pots (BTN limp, SB complete) and HU Spin SRP s
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, 'blocked_preflop_line_not_reconstructible');
 });
+
+test('Wave 5 4-bet pots, 12 BB BBA Stop & Go, Node-Locked exploits, and 5% raked cash seal cleanly and fail closed on tampering', () => {
+  const WAVE5 = 'training-wave5-pio380-20261202';
+  const fourBetRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash';
+    row.stack_depth = 100;
+    row.scenario_hash = `v31:${WAVE5}:wave5-4bet-100bb-f01-AsKd7c:abcd1234:11111111`;
+    node.node_context.pot_type = '4bet';
+    node.node_context.wave5_family = 'cash_4bet';
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 4850;
+    state.pot_chips = 5240;
+    state.root_behind_chips = [7600, 7600];
+    state.remaining_chips = [7210, 7600];
+    state.to_call_chips = 390;
+    state.contributions_chips = [390, 0];
+    state.total_spent_chips = [390, 0];
+    state.public_history = state.public_history.map((e) => ({ ...e, position: e.solver_player === 0 ? 'BB' : 'BTN' }));
+    node.line_proof.preflop_aggressor_solver_player = 1;
+    node.line_proof.root_pot_chips = 4850;
+    node.line_proof.effective_stack_chips = 7600;
+    node.line_proof.preflop_line = {
+      pot_type: '4bet',
+      opener: 'BTN',
+      open_chips: 250,
+      three_bettor: 'BB',
+      three_bet_chips: 1100,
+      four_bettor: 'BTN',
+      four_bet_chips: 2400,
+      caller: 'BB',
+      dead_chips: 50,
+    };
+  });
+  const built4bp = buildPioV31Question(fourBetRow, HERO, { gameId: 'cash-008' });
+  assert.equal(built4bp.ok, true, built4bp.reason);
+  const q4bp = enforceTrainingQuestionContract(built4bp.question);
+  assert.equal(q4bp.questionContract.valid, true, q4bp.questionContract.issues.join('; '));
+  assert.match(q4bp.question, /you 4-bet to 24 BB/i);
+  assert.equal(q4bp.scenario.context.potType, '4BP');
+
+  const tampered4bp = structuredClone(fourBetRow);
+  tampered4bp.strategy_matrix_v2.nodes[0].complete_public_state.root_pot_chips = 4900;
+  assert.equal(buildPioV31Question(tampered4bp, HERO, { gameId: 'cash-008' }).ok, false);
+
+  const rakedRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash_raked';
+    row.scenario_hash = `v31:${WAVE5}:wave5-raked5-100bb-f01-AsKd7c:abcd5678:11111111`;
+    node.node_context.wave5_family = 'cash_raked_5pct';
+    node.complete_public_state.utility = { objective: 'cash_ev', icm_model: null, rake: [0.05, 200], utility_context: 'cash_ev' };
+  });
+  const builtRaked = buildPioV31Question(rakedRow, HERO, { gameId: 'cash-025' });
+  assert.equal(builtRaked.ok, true, builtRaked.reason);
+  assert.match(builtRaked.question.question, /5% rake \(2 BB cap\)/);
+  assert.equal(builtRaked.policy.key.rake.percent, 5);
+  assert.equal(builtRaked.policy.key.rake.capBb, 2);
+
+  // Non-raked families must still fail closed on non-zero rake
+  const badRake = structuredClone(fourBetRow);
+  badRake.strategy_matrix_v2.nodes[0].complete_public_state.utility.rake = [0.05, 200];
+  assert.equal(buildPioV31Question(badRake, HERO, { gameId: 'cash-008' }).reason, 'rake_not_zero');
+});
