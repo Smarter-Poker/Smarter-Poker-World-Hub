@@ -947,6 +947,8 @@ import './digest-figures-carry-separators.test.mjs';
 import './news-header-title-first.test.mjs';
 // 2026-11-28: News video cards wear one frame, the thin chrome rim.
 import './news-video-cards-wear-one-frame.test.mjs';
+// 2026-12-02: portrait and native covers letterbox, and the Videos tab shows no view counts.
+import './news-video-card-portrait-contain.test.mjs';
 // GSC Series 4 And Series 5 Technical SEO Test Guards
 import './gsc-series4-phase1.test.mjs';
 import './gsc-series4-phase2.test.mjs';
@@ -1225,6 +1227,7 @@ import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 // 2026-12-01: every workflow behind a required check runs on merge_group, so
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
+import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
 import './pnm-round4-hardening.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {

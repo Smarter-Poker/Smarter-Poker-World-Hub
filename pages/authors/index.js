@@ -30,6 +30,7 @@ import {
 } from '../../src/content/authors';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 function AuthorsIndexPage() {
   // This page's room-count read (its venueStats prop, venueStatsContext).
@@ -283,6 +284,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: { venueStats: await getVenueStatsProps() } };
 }
 

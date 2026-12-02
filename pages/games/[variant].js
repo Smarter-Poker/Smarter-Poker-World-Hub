@@ -41,7 +41,7 @@ export async function getStaticProps({ params }) {
 
   const peerVariants = POKER_VARIANTS.filter(
     (v) => v.category === variant.category && v.slug !== variant.slug
-  );
+  ).map(({ slug, name, holeCards }) => ({ slug, name, holeCards }));
 
   return {
     props: {

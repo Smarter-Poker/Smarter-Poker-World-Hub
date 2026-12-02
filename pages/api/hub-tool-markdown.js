@@ -12,6 +12,8 @@ import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
+import { getToolHandMatchup } from '../../src/content/tools/handMatchups.js';
+import { computeMatchupMathInsights } from '../../src/lib/seo/matchupMathInsights.mjs';
 import {
   PLAYER_ARCHETYPES,
   findPlayerArchetype,
@@ -1600,6 +1602,43 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   if (cleanPath.startsWith('/learn/matchups/')) {
     const slug = cleanPath.slice('/learn/matchups/'.length);
     return renderMatchupDetailMarkdown(slug);
+  }
+  if (cleanPath.startsWith('/tools/odds/')) {
+    const slug = cleanPath.slice('/tools/odds/'.length).replace(/\.md$/i, '');
+    const matchup = getToolHandMatchup(slug);
+    if (!matchup) return null;
+    const math = computeMatchupMathInsights(matchup);
+    const lines = [
+      `# ${matchup.handA} Vs ${matchup.handB} Preflop Poker Odds (${matchup.gameLabel})`,
+      '',
+      `- **Canonical URL:** https://smarter.poker/tools/odds/${matchup.slug}`,
+      `- **Category:** ${matchup.category || matchup.gameLabel}`,
+      `- **Audited By:** Smarter.Poker Quantitative Solver Desk (https://smarter.poker/authors/quantitative-solver-desk)`,
+      '',
+      '## Exact Preflop Equity Breakdown',
+      '',
+      `| Hand | Outright Win | Split Pot | Total Equity |`,
+      `| --- | --- | --- | --- |`,
+      `| ${matchup.handAName} (${matchup.handA}) | ${Number(matchup.winA).toFixed(2)}% | ${Number(matchup.tie).toFixed(2)}% | ${Number(matchup.equityA).toFixed(2)}% |`,
+      `| ${matchup.handBName} (${matchup.handB}) | ${Number(matchup.winB).toFixed(2)}% | ${Number(matchup.tie).toFixed(2)}% | ${Number(matchup.equityB).toFixed(2)}% |`,
+      '',
+      '## All-In Pot Odds, EV And Variance Benchmarks',
+      '',
+      `- **Underdog Break-Even Pot Odds Ratio:** ${math.underdogBreakevenOddsRatio}:1`,
+      `- **Underdog Max Call Sizing (% Of Pot):** ${math.underdogMaxCallPctOfPot}%`,
+      `- **Favorite Expected Value Per 100bb All-In:** +${math.favoriteEvPer100bb} bb`,
+      `- **Favorite Win/Loss Edge Ratio:** ${math.edgeMultiplier}x`,
+      `- **Single-Trial Std Dev (100bb Pot):** ${math.stdDevPer100bbAllIn} bb`,
+      `- **100-Trial Standard Deviation:** ${math.stdDev100TrialsBb} bb`,
+      '',
+      '## Related Smarter.Poker Tools',
+      '',
+      '- Full Multiway Poker Odds Calculator: https://smarter.poker/tools/poker-odds-calculator',
+      '- Pot Odds & MDF Calculator: https://smarter.poker/tools/pot-odds-calculator',
+      '- Poker Decision & Recommendation Matrix: https://smarter.poker/compare/decision-matrix',
+      '',
+    ];
+    return lines.join('\n');
   }
   if (cleanPath === '/poker-series/guides') {
     return renderSeriesGuidesIndexMarkdown();

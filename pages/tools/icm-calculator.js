@@ -9,6 +9,7 @@
 import ICMCalculatorPage from '../hub/training/icm-calculator';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -56,6 +57,10 @@ export default function ICMCalculatorLander() {
                         variant="calculator-pro"
                         context="tools-icm-calculator"
                         redirectPath="/tools/icm-calculator"
+                    />
+                    <CitationBacklinkBox
+                        title="Tournament ICM Calculator"
+                        canonicalPath="/tools/icm-calculator"
                     />
                 </div>
             </section>
