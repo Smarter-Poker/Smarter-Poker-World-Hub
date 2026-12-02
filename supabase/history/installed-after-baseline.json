@@ -913,6 +913,18 @@
       "sha256": "9a9324d88ef5d34e66938e1a2f7992128b738ea826ae10d060590ae73d244691",
       "installedVersion": "20261202030000",
       "installedName": "training_poker_academy_phase4_telemetry"
+    },
+    {
+      "path": "supabase/migrations/20261202042000_pnm_wave3_data_truth_tz_entities_coords.sql",
+      "sha256": "d206d37f83eb24b77f2889ab9794f27a15c5ebff6b8f73a473d3fe0b33e79dcf",
+      "installedVersion": "20261202042000",
+      "installedName": "pnm_wave3_data_truth_tz_entities_coords"
+    },
+    {
+      "path": "supabase/migrations/20261202042100_pnm_follow_alerts_series_route_offset.sql",
+      "sha256": "b3463855f4225625bb4a1080bcf6575b6000f8381237642ebbb4ad3c1ad86e30",
+      "installedVersion": "20261202042100",
+      "installedName": "pnm_follow_alerts_series_route_offset"
     }
   ]
 }
