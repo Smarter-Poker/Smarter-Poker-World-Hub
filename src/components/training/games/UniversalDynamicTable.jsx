@@ -2080,7 +2080,7 @@ function TrainingResultPopupModal({
                                         </div>
                                         {activeCell && (
                                             <div style={{ padding: '7px 10px', borderRadius: 8, background: 'rgba(4, 15, 27, 0.9)', border: '1px solid rgba(134, 218, 255, 0.28)', fontSize: 12, color: '#e2e8f0' }}>
-                                                <strong style={{ color: '#86daff' }}>{activeHandKey}</strong> ({activeCell.combos} combos · EV {activeCell.evBb >= 0 ? '+' : ''}{activeCell.evBb} BB):{' '}
+                                                <strong style={{ color: '#86daff' }}>{activeHandKey}</strong> ({activeCell.combos} Combos · EV {activeCell.evBb >= 0 ? '+' : ''}{activeCell.evBb} BB):{' '}
                                                 {(m.actions || []).map((a) => `${a.label} ${activeCell.frequencies?.[a.id] ?? 0}%`).join(' · ')}
                                             </div>
                                         )}

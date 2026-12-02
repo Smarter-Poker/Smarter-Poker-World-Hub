@@ -495,10 +495,10 @@ export default function PreflopCharts() {
               ))}
             </div>
             {auditedChartsLoading ? (
-              <p className={at.copy}>Loading audited Nash charts from memory_charts_gold…</p>
+              <p className={at.copy}>Loading Audited Nash Charts From Live Database…</p>
             ) : (
               <p className={at.copy}>
-                {auditedCharts.length} verified Nash equilibrium charts loaded for{' '}
+                {auditedCharts.length} Verified Nash Equilibrium Charts Loaded For{' '}
                 <strong>{auditedChartFamily}</strong> ({[...new Set(auditedCharts.map((c) => `${c.stack_depth}BB`))].slice(0, 8).join(', ')}).
               </p>
             )}

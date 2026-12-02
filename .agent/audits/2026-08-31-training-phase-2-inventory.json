@@ -48167,7 +48167,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 293,
+          "line": 292,
           "handler": "() => setSelectedPosition(p)",
           "destination": null,
           "type": "button",
@@ -48177,7 +48177,7 @@
         {
           "element": "button",
           "name": "%",
-          "line": 358,
+          "line": 357,
           "handler": "() => setSelectedPosition(pos)",
           "destination": null,
           "type": "button",
@@ -110575,11 +110575,11 @@
       "effectRef": "pages/hub/training/qre-explorer.js"
     },
     {
-      "id": "pages/hub/training/rake-solutions.js:293:1",
+      "id": "pages/hub/training/rake-solutions.js:292:1",
       "file": "pages/hub/training/rake-solutions.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 293,
+      "line": 292,
       "handler": "() => setSelectedPosition(p)",
       "destination": null,
       "type": "button",
@@ -110588,11 +110588,11 @@
       "effectRef": "pages/hub/training/rake-solutions.js"
     },
     {
-      "id": "pages/hub/training/rake-solutions.js:358:2",
+      "id": "pages/hub/training/rake-solutions.js:357:2",
       "file": "pages/hub/training/rake-solutions.js",
       "element": "button",
       "name": "%",
-      "line": 358,
+      "line": 357,
       "handler": "() => setSelectedPosition(pos)",
       "destination": null,
       "type": "button",

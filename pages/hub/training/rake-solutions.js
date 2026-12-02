@@ -187,7 +187,7 @@ export default function RakeSolutionsPage() {
         <div className={at.page}>
           {isLoading && !liveRakeData && (
             <section className={`sd-panel ${at.panel}`} aria-busy="true">
-              <div className={at.small}>Loading verified PioSOLVER 5% rake vs. zero-rake comparison…</div>
+              <div className={at.small}>Loading Verified PioSOLVER 5% Rake Vs. Zero-Rake Comparison…</div>
             </section>
           )}
           {liveRakeData?.comparisons?.length > 0 && (
@@ -197,12 +197,11 @@ export default function RakeSolutionsPage() {
               aria-labelledby="rs-live-solver-title"
             >
               <h2 id="rs-live-solver-title" className={at.sectionTitle}>
-                Verified PioSOLVER 3.8.0: {liveRakeData.rakeStructure?.label || '5% Rake (2 BB Cap)'} vs. Zero Rake
+                Verified PioSOLVER 3.8.0: {liveRakeData.rakeStructure?.label || '5% Rake (2 BB Cap)'} Vs. Zero Rake
               </h2>
               <p className={at.small} style={{ marginBottom: 10 }}>
-                Measured across {liveRakeData.rakeStructure?.rakedNodesAnalyzed || 0} raked nodes and{' '}
-                {liveRakeData.rakeStructure?.zeroRakeNodesAnalyzed || 0} zero-rake 6-Max 100 BB nodes from{' '}
-                <code>solved_spots_gold</code>.
+                Measured Across {liveRakeData.rakeStructure?.rakedNodesAnalyzed || 0} Raked Nodes And{' '}
+                {liveRakeData.rakeStructure?.zeroRakeNodesAnalyzed || 0} Zero-Rake 6-Max 100 BB Solver Nodes.
               </p>
               <div style={{ display: 'grid', gap: 8 }}>
                 {liveRakeData.comparisons.map((row) => (
@@ -221,7 +220,7 @@ export default function RakeSolutionsPage() {
                   >
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 13 }}>{row.label}</div>
-                      <div className={at.small}>{row.rakedSpots} raked solver nodes</div>
+                      <div className={at.small}>{row.rakedSpots} Raked Solver Nodes</div>
                     </div>
                     <div style={{ display: 'flex', gap: 14, fontSize: 12, fontWeight: 700 }}>
                       <span>Raked Bet: {row.raked.betPct}%</span>
