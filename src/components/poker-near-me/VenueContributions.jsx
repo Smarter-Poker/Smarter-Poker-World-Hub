@@ -276,7 +276,7 @@ export function VenueScheduleEditor({ venueId, schedule, onChanged }) {
   const blocked = writer.busy || Boolean(writer.pending);
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
   return <div className={styles.form}>
-    <p className={styles.copy}>Publish A Sourced Recurring Schedule. These Entries Do Not Claim That A Table Is Currently Running. Times Use The Venue&apos;s Local Clock; An Earlier End Time Means The Following Day.</p>
+    <p className={styles.copy}>Publish A Sourced Recurring Schedule. These Entries Do Not Claim That A Table Is Currently Running. Times Use The Local Venue Clock; An Earlier End Time Means The Following Day.</p>
     <ContributionWriteState writer={writer} />
     <ContributionField label="Schedule Source URL"><input className={styles.control} required type="url" maxLength={1000} value={form.source_url} onChange={(event) => setField('source_url', event.target.value)} /></ContributionField>
     <p className={styles.copy}>For Older Entries Without A Recorded Source, Provide A Source Above Before Removing Them.</p>
