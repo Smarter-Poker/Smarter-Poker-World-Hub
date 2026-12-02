@@ -713,8 +713,8 @@ export default function DailyChallengePage() {
                               const evVal = typeof feedback?.evLoss === 'number' && Number.isFinite(feedback.evLoss)
                                 ? `-${Math.abs(feedback.evLoss).toFixed(2)} BB EV`
                                 : (resultIsCorrect ? '0.00 BB EV' : 'Mistake');
-                              const emoji = resultIsCorrect ? '🟩' : '🟥';
-                              const shareText = `${emoji} Smarter.Poker Daily GTO #${dailyId || 'Today'} | ${evVal} | Streak ${currentStreak || 1} | https://smarter.poker/hub/training/daily-challenge`;
+                              const badge = resultIsCorrect ? '[GTO PASS]' : '[REVIEW]';
+                              const shareText = `${badge} Smarter.Poker Daily GTO #${dailyId || 'Today'} | ${evVal} | Streak ${currentStreak || 1} | https://smarter.poker/hub/training/daily-challenge`;
                               if (typeof navigator !== 'undefined' && navigator.share) {
                                 navigator.share({ title: 'Smarter.Poker Daily GTO', text: shareText }).catch(() => {});
                               } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {

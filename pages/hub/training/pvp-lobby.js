@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 import { ArrowRight } from 'lucide-react';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -537,7 +538,7 @@ export default function PvPLobbyPage() {
                 {blitzState.openRooms.map((rm) => (
                   <div key={rm.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(134,218,255,0.22)' }}>
                     <span>
-                      <strong>{rm.match_code}</strong> · {rm.game_id} · {rm.hand_count} Hands · {rm.shot_clock_sec}s Clock
+                      <strong>{rm.match_code}</strong> · {rm.game_id} · {countLabel(rm.hand_count, 'Hand')} · {rm.shot_clock_sec}s Clock
                     </span>
                     <button type="button" className="sd-button" disabled={blitzBusy} onClick={() => handleJoinBlitzRoom(rm.match_code)}>
                       Join Match

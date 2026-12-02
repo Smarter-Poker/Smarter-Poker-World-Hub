@@ -436,7 +436,7 @@ for (const game of PUSHFOLD_GAMES) {
 // three), the table is drawn at the table size the spot was solved at, the
 // prompt states the whole line, and the graded result explains the solver's
 // strategy for the hand. Answering writes ordinary training progress only.
-const BASE_SOLVER_GAMES = [
+const SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
   { gameId: 'cash-007', tableSizes: [6] },
   { gameId: 'cash-008', tableSizes: [6] },
@@ -454,16 +454,16 @@ const BASE_SOLVER_GAMES = [
 const ALL_CATALOG_IDS: string[] = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
   ? (fs.readFileSync(path.resolve(__dirname, '../src/lib/training/pioV31GameIds.mjs'), 'utf8').match(/'([a-z]+-\d+)'/g) || []).map((s) => s.slice(1, -1))
   : [];
-const SOLVER_GAMES = ALL_CATALOG_IDS.length > 0
-  ? ALL_CATALOG_IDS.map((gameId) => BASE_SOLVER_GAMES.find((g) => g.gameId === gameId) || { gameId, tableSizes: [2, 3, 6, 9] })
-  : BASE_SOLVER_GAMES;
+const ACTIVE_SOLVER_GAMES = ALL_CATALOG_IDS.length > 0
+  ? ALL_CATALOG_IDS.map((gameId) => SOLVER_GAMES.find((g) => g.gameId === gameId) || { gameId, tableSizes: [2, 3, 6, 9] })
+  : SOLVER_GAMES;
 // The answer button appends its key hint and chip amount to the label
 // ("Check2", "Call 7.5 BB17.5 BB"), and grouped difficulty mode renders
 // sizing-band labels ("Medium Bet · 41-80% Pot", "Large Bet · 81-100% Pot",
 // "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
 const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
-for (const game of SOLVER_GAMES) {
+for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
     const guard = await guardPage(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;

@@ -116,7 +116,11 @@ export default function SpotLabPage() {
         canonical="/hub/training/spot-lab"
       />
       <div className={at.shell}>
-        <TrainingPageHead slug="training-spot-lab" note="PioSOLVER 3.8.0 Node-Lock Diffs, Texture Aggregates, And Range Painting" />
+        <TrainingPageHead
+          slug="training-spot-trainer"
+          title="Pro Spot & Range Lab"
+          note="PioSOLVER 3.8.0 Node-Lock Diffs, Texture Aggregates, And Range Painting"
+        />
         <div className={at.page} data-spot-lab="true">
           <div className={at.segmented} role="tablist" aria-label="Spot Lab Modes">
             {[
@@ -267,7 +271,7 @@ export default function SpotLabPage() {
                           style={{
                             padding: '5px 0',
                             borderRadius: 3,
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: 700,
                             border: painted ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
                             background: painted ? 'rgba(239, 68, 68, 0.78)' : inRange ? 'rgba(15, 23, 42, 0.8)' : 'rgba(15, 23, 42, 0.25)',

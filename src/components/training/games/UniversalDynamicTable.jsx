@@ -2016,8 +2016,8 @@ function TrainingResultPopupModal({
                                                 style={{
                                                     padding: '4px 9px',
                                                     borderRadius: 6,
-                                                    border: '1px solid rgba(192, 132, 252, 0.45)',
-                                                    background: showAskJarvis ? 'rgba(168, 85, 247, 0.24)' : 'rgba(168, 85, 247, 0.12)',
+                                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                                    background: showAskJarvis ? 'rgba(14, 165, 233, 0.24)' : 'rgba(14, 165, 233, 0.12)',
                                                     color: '#f8fafc',
                                                     fontSize: 11,
                                                     fontWeight: 700,
@@ -2075,8 +2075,8 @@ function TrainingResultPopupModal({
                                             style={{
                                                 padding: '8px 10px',
                                                 borderRadius: 8,
-                                                background: 'rgba(22, 10, 42, 0.9)',
-                                                border: '1px solid rgba(192, 132, 252, 0.35)',
+                                                background: 'rgba(6, 20, 36, 0.92)',
+                                                border: '1px solid rgba(56, 189, 248, 0.35)',
                                                 fontSize: 12,
                                                 color: '#f8fafc',
                                                 display: 'flex',
@@ -2094,8 +2094,8 @@ function TrainingResultPopupModal({
                                                         style={{
                                                             padding: '2px 7px',
                                                             borderRadius: 5,
-                                                            border: '1px solid rgba(192, 132, 252, 0.4)',
-                                                            background: 'rgba(168, 85, 247, 0.16)',
+                                                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                                                            background: 'rgba(14, 165, 233, 0.16)',
                                                             color: '#e2e8f0',
                                                             fontSize: 11,
                                                             cursor: 'pointer',
@@ -2116,7 +2116,7 @@ function TrainingResultPopupModal({
                                                         flex: 1,
                                                         padding: '5px 8px',
                                                         borderRadius: 6,
-                                                        border: '1px solid rgba(192, 132, 252, 0.4)',
+                                                        border: '1px solid rgba(56, 189, 248, 0.4)',
                                                         background: 'rgba(15, 23, 42, 0.85)',
                                                         color: '#f8fafc',
                                                         fontSize: 12,
@@ -2130,8 +2130,8 @@ function TrainingResultPopupModal({
                                                     style={{
                                                         padding: '5px 10px',
                                                         borderRadius: 6,
-                                                        border: '1px solid rgba(192, 132, 252, 0.6)',
-                                                        background: 'rgba(168, 85, 247, 0.3)',
+                                                        border: '1px solid rgba(56, 189, 248, 0.6)',
+                                                        background: 'rgba(14, 165, 233, 0.3)',
                                                         color: '#ffffff',
                                                         fontSize: 11,
                                                         fontWeight: 700,
@@ -7037,8 +7037,8 @@ function UniversalDynamicTable({
                                     fontSize: 11,
                                     fontWeight: 700,
                                     cursor: 'pointer',
-                                    border: '1px solid rgba(251, 191, 36, 0.42)',
-                                    background: speedGrindMode ? 'rgba(245, 158, 11, 0.24)' : 'rgba(255,255,255,0.04)',
+                                    border: '1px solid rgba(34, 197, 94, 0.42)',
+                                    background: speedGrindMode ? 'rgba(34, 197, 94, 0.24)' : 'rgba(255,255,255,0.04)',
                                     color: speedGrindMode ? '#f8fafc' : '#94a3b8',
                                 }}
                             >

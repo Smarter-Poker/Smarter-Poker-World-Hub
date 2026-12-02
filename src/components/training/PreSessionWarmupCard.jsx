@@ -39,7 +39,7 @@ export default function PreSessionWarmupCard({ contextLabel = 'Pre-Session GTO W
       data-pre-session-warmup="true"
       style={{
         padding: compact ? '12px 14px' : '16px 18px',
-        borderRadius: 12,
+        borderRadius: 8,
         background: 'rgba(6, 20, 36, 0.88)',
         border: '1px solid rgba(56, 189, 248, 0.32)',
         display: 'flex',
@@ -49,7 +49,7 @@ export default function PreSessionWarmupCard({ contextLabel = 'Pre-Session GTO W
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', color: '#7dd3fc', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', color: '#7dd3fc', textTransform: 'uppercase' }}>
             {contextLabel}
           </div>
           <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 2 }}>
@@ -92,7 +92,7 @@ export default function PreSessionWarmupCard({ contextLabel = 'Pre-Session GTO W
             }}
           >
             <strong style={{ fontSize: 12, color: '#f8fafc' }}>{item.label}</strong>
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>{item.detail}</span>
+            <span style={{ fontSize: 12, color: '#94a3b8' }}>{item.detail}</span>
           </Link>
         ))}
       </div>

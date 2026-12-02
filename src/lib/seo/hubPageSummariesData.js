@@ -940,6 +940,26 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Position Mastery Heatmap', href: '/hub/training/position-mastery', text: 'Check Your Seat-By-Seat Accuracy Across The Table.' },
     ],
   },
+  'training-diagnostic': {
+    heading: 'About The GTO Skill Diagnostic And 14-Day Study Plan',
+    lead:
+      'The GTO Skill Diagnostic Calibrates Your Game Across Five Core Solver Pillars Using Audited PioSOLVER And Converged Nash Spots, Computes A Real BB/100 Leak Index By Position And Street From Your Verified Training History, And Generates A Focused 14-Day Study Plan. Free Skill Assessment.',
+    links: [
+      { name: 'GTO Training Hub', href: '/hub/training', text: 'Launch Verified Solver And Nash Training Games.' },
+      { name: 'GTO Spot Lab', href: '/hub/training/spot-lab', text: 'Inspect Node-Locked Exploits, Board Texture Aggregates, And Range Painting.' },
+      { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Review Measured Positional And Street Accuracy.' },
+    ],
+  },
+  'training-spot-lab': {
+    heading: 'About The GTO Spot Lab, Node-Lock Diff, And Texture Aggregate',
+    lead:
+      'The GTO Spot Lab Compares Audited PioSOLVER 3.8.0 Baseline Frequencies Against Five Exploitative Node-Locked Pool Archetypes, Aggregates C-Bet And Check Strategies Across Dry, Wet, Monotone, And Paired Textures, And Includes An Interactive 13x13 Range Painting Drill. Free Solver Study Lab.',
+    links: [
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Browse Validated PioSOLVER Postflop Matrices.' },
+      { name: 'Custom Solve Studio', href: '/hub/training/custom-solve', text: 'Inspect Audited Matrices Or Queue On-Demand PioSOLVER 3.8.0 Solves.' },
+      { name: 'GTO Training Hub', href: '/hub/training', text: 'Return To Server-Graded Training Drills.' },
+    ],
+  },
   'training-spot-trainer': {
     heading: 'About The Answer-Revealed Solver Spot Study Utility',
     lead:

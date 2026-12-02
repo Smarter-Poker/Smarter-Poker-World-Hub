@@ -10,6 +10,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { authedFetch } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 
@@ -38,7 +39,11 @@ export default function DiagnosticPage() {
         canonical="/hub/training/diagnostic"
       />
       <div className={at.shell}>
-        <TrainingPageHead slug="training-diagnostic" note="Real BB/100 EV-Loss Handicap & Personalized 14-Day Study Plan" />
+        <TrainingPageHead
+          slug="training-weakness-scanner"
+          title="GTO Diagnostic & Leak Index"
+          note="Real BB/100 EV-Loss Handicap & Personalized 14-Day Study Plan"
+        />
         <div className={at.page} data-training-diagnostic="true">
           <section className={`sd-panel ${at.panel}`}>
             <h2 className={at.sectionTitle}>5-Pillar Calibration Gauntlet</h2>
@@ -86,7 +91,7 @@ export default function DiagnosticPage() {
                     {lp.byPosition.map((row) => (
                       <div key={row.key} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
                         <div className={at.barHead} style={{ margin: 0 }}>
-                          <strong>{row.key} ({row.hands} Hands)</strong>
+                          <strong>{row.key} ({countLabel(row.hands, 'Hand')})</strong>
                           <span className={at.ice}>
                             {row.accuracyPct}% Accuracy{row.evLossBbPer100 !== null ? ` · -${row.evLossBbPer100} bb/100` : ''}
                           </span>
