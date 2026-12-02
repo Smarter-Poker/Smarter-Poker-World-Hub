@@ -966,6 +966,7 @@ import './pnm-collectors-follow-the-directory.law.test.mjs';
 import './pnm-venue-names-keep-their-casing.test.mjs';
 import './pnm-snapshot-refreshes-at-build.test.mjs';
 import './pnm-all-venues-json-is-retired.law.test.mjs';
+import './pnm-listed-rooms-have-slugs-and-clean-series.law.test.mjs';
 // AEO Phases 20-26: discovery hub Markdown, Dataset, FAQ/Speakable, calculator, location, venue and tour fact sheets.
 import './phase20-discovery-hub-markdown.test.mjs';
 import './phase21-dataset-schema.test.mjs';
