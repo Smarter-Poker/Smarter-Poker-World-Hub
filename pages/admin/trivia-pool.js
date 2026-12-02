@@ -324,6 +324,8 @@ export default function TriviaPoolDashboard({
     const [queueMode, setQueueMode] = useState('review_queue');
     const [queueCategory, setQueueCategory] = useState('all');
     const [thinCategoriesFirst, setThinCategoriesFirst] = useState(true);
+    const [mobileCompactOnly, setMobileCompactOnly] = useState(false);
+    const [opsSnapshotCopied, setOpsSnapshotCopied] = useState(false);
     const [minShown, setMinShown] = useState(initialCalibration?.minShown || 15);
     const [poolByCat, setPoolByCat] = useState(() => byCat || null);
     const [poolSources] = useState(() => (Array.isArray(sources) ? sources : null));
@@ -1137,6 +1139,20 @@ export default function TriviaPoolDashboard({
                                 >
                                     Thin Categories First
                                 </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={mobileCompactOnly}
+                                    data-mobile-compact-filter="true"
+                                    onClick={() => setMobileCompactOnly((prev) => !prev)}
+                                    style={{
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        border: mobileCompactOnly ? '1px solid #4ade80' : '1px solid rgba(255,255,255,0.22)',
+                                        background: mobileCompactOnly ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: mobileCompactOnly ? '#bbf7d0' : '#bdd0e2',
+                                    }}
+                                >
+                                    Mobile-Compact Only
+                                </button>
                                 <select
                                     aria-label="Filter Curation Category"
                                     value={queueCategory}
@@ -1391,7 +1407,10 @@ export default function TriviaPoolDashboard({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {queueItems.map((item, idx) => {
+                                        {(mobileCompactOnly
+                                            ? queueItems.filter((item) => item?.mobileReadability?.compact !== false)
+                                            : queueItems
+                                        ).map((item, idx) => {
                                             const isFocused = idx === safeFocusedIndex;
                                             const auditPass = isQualityAuditPass(item.qualityAudit);
                                             const auditScore = item.qualityAudit ? Number(item.qualityAudit.score ?? 0) : null;
@@ -1495,6 +1514,27 @@ export default function TriviaPoolDashboard({
                                                         ) : (
                                                             <span style={{ fontSize: 12, color: '#bdd0e2' }}>Pending Check</span>
                                                         )}
+                                                        {item.mobileReadability ? (
+                                                            <div style={{ marginTop: 6 }}>
+                                                                <span
+                                                                    data-mobile-readability-badge="true"
+                                                                    style={{
+                                                                        display: 'inline-block',
+                                                                        padding: '2px 8px',
+                                                                        borderRadius: 999,
+                                                                        background: item.mobileReadability.compact ? 'rgba(74, 222, 128, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                                                        border: item.mobileReadability.compact ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
+                                                                        color: item.mobileReadability.compact ? '#bbf7d0' : '#fecaca',
+                                                                        fontSize: 12,
+                                                                        fontWeight: 600,
+                                                                    }}
+                                                                >
+                                                                    {item.mobileReadability.compact
+                                                                        ? 'Mobile Ready'
+                                                                        : `Verbose (${item.mobileReadability.questionLength}c)`}
+                                                                </span>
+                                                            </div>
+                                                        ) : null}
                                                     </td>
                                                     <td style={{ padding: '10px 10px', fontSize: 13, lineHeight: 1.45 }}>
                                                         <div>{item.question}</div>
@@ -1683,6 +1723,50 @@ export default function TriviaPoolDashboard({
                                     <span style={{ fontSize: 12, color: '#bdd0e2' }}>
                                         Updated {new Date(watchdogData.generatedAt).toLocaleTimeString()}
                                     </span>
+                                ) : null}
+                                {watchdogData ? (
+                                    <button
+                                        type="button"
+                                        data-copy-ops-snapshot="true"
+                                        onClick={async () => {
+                                            const snapshot = {
+                                                generatedAt: watchdogData.generatedAt || new Date().toISOString(),
+                                                preflightReady: Boolean(watchdogData.preflight?.ready),
+                                                preflightPassed: `${watchdogData.preflight?.passCount ?? 0}/${watchdogData.preflight?.totalChecks ?? 0}`,
+                                                cronStatus: watchdogData.crons?.status || 'unknown',
+                                                push24h: {
+                                                    sent: watchdogData.pushOutbox?.sent || 0,
+                                                    pending: watchdogData.pushOutbox?.pending || 0,
+                                                    failed: watchdogData.pushOutbox?.failed || 0,
+                                                },
+                                                burnRateCritical: watchdogData.burnRateForecast?.criticalCount || 0,
+                                                horseRealism: watchdogData.horseAndFunnel?.horseRealism || null,
+                                                funnel7d: watchdogData.horseAndFunnel?.funnel7d || null,
+                                            };
+                                            try {
+                                                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                    await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+                                                    setOpsSnapshotCopied(true);
+                                                    window.setTimeout(() => setOpsSnapshotCopied(false), 2400);
+                                                }
+                                            } catch (_err) {
+                                                setOpsSnapshotCopied(false);
+                                            }
+                                        }}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '8px 14px',
+                                            borderRadius: 6,
+                                            fontSize: 12,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            background: '#050607',
+                                            color: opsSnapshotCopied ? '#4ade80' : '#f2f7ff',
+                                            border: opsSnapshotCopied ? '1px solid #4ade80' : '1px solid #445e77',
+                                        }}
+                                    >
+                                        {opsSnapshotCopied ? 'Ops Snapshot Copied' : 'Copy Ops Snapshot'}
+                                    </button>
                                 ) : null}
                                 <button
                                     type="button"
@@ -2054,12 +2138,38 @@ export default function TriviaPoolDashboard({
                                                     </div>
                                                 ))}
                                                 {(watchdogData.freshnessAudit.nearDuplicates || []).map((pair) => (
-                                                    <div key={`${pair.questionIdA}-${pair.questionIdB}`} style={{ padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(239, 68, 68, 0.35)', fontSize: 12, color: '#bdd0e2' }}>
-                                                        <div style={{ fontWeight: 700, color: '#fecaca', marginBottom: 4 }}>
+                                                    <div key={`${pair.questionIdA}-${pair.questionIdB}`} style={{ padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(239, 68, 68, 0.35)', fontSize: 12, color: '#bdd0e2', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                        <div style={{ fontWeight: 700, color: '#fecaca' }}>
                                                             Near Duplicate Pair ({pair.similarityPct}% Similarity)
                                                         </div>
                                                         <div>A: {pair.previewA}</div>
                                                         <div>B: {pair.previewB}</div>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }} data-quarantine-duplicate="true">
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [pair.questionIdA],
+                                                                    action: 'quarantine',
+                                                                    reason: `Near Duplicate Cleanup (${pair.similarityPct}% Match With ${String(pair.questionIdB).slice(0, 8)})`,
+                                                                })}
+                                                                style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                            >
+                                                                Quarantine A (Keep B)
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [pair.questionIdB],
+                                                                    action: 'quarantine',
+                                                                    reason: `Near Duplicate Cleanup (${pair.similarityPct}% Match With ${String(pair.questionIdA).slice(0, 8)})`,
+                                                                })}
+                                                                style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                            >
+                                                                Quarantine B (Keep A)
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 ))}
                                             </div>

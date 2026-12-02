@@ -12425,8 +12425,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "empty": {
@@ -12441,8 +12440,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "error": {
@@ -12454,8 +12452,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "retry": {
@@ -12466,8 +12463,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "success": {
@@ -12478,8 +12474,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "stale": {
@@ -12496,8 +12491,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "offline": {
@@ -12508,8 +12502,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "authExpiry": {
@@ -12523,14 +12516,12 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         }
       },
       "existingTests": [
-        "__tests__/bottom-nav-clearance.test.mjs",
-        "__tests__/global-header-approved.test.mjs"
+        "__tests__/bottom-nav-clearance.test.mjs"
       ],
       "uncoveredStates": []
     },
@@ -28583,8 +28574,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "empty": {
@@ -28599,8 +28589,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "error": {
@@ -28612,8 +28601,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "retry": {
@@ -28624,8 +28612,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "success": {
@@ -28636,8 +28623,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "stale": {
@@ -28654,8 +28640,7 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "offline": {
@@ -28666,8 +28651,7 @@
             "src/data/trainingImageHeaders.js"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         },
         "authExpiry": {
@@ -28681,14 +28665,12 @@
             "src/lib/venueCount.mjs"
           ],
           "tests": [
-            "__tests__/bottom-nav-clearance.test.mjs",
-            "__tests__/global-header-approved.test.mjs"
+            "__tests__/bottom-nav-clearance.test.mjs"
           ]
         }
       },
       "existingTests": [
-        "__tests__/bottom-nav-clearance.test.mjs",
-        "__tests__/global-header-approved.test.mjs"
+        "__tests__/bottom-nav-clearance.test.mjs"
       ],
       "uncoveredStates": []
     },
@@ -172569,6 +172551,7 @@
           "__tests__/gsc-series2-phase6.test.mjs",
           "__tests__/phase21-dataset-schema.test.mjs",
           "__tests__/the-summary-carries-the-schema.law.test.mjs",
+          "__tests__/trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs",
           "src/components/seo/HubPageSummary.js"
         ]
       },
@@ -188269,6 +188252,7 @@
           "__tests__/gsc-series2-phase6.test.mjs",
           "__tests__/phase21-dataset-schema.test.mjs",
           "__tests__/the-summary-carries-the-schema.law.test.mjs",
+          "__tests__/trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs",
           "src/components/seo/HubPageSummary.js"
         ]
       },

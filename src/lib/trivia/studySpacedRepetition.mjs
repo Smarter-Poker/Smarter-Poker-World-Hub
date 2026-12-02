@@ -576,3 +576,62 @@ export function buildWeakSpotSmartPracticeDeck(
         topWeakCategories: weights.slice(0, 3),
     };
 }
+
+const NIGHTLY_WARMUP_CATEGORIES = new Set([
+    'icm_chip_ev',
+    'mtt_situations',
+    'gto_scenarios',
+    'cash_game_situations',
+]);
+
+/**
+ * Selects a crisp 5-question Pre-Nightly Warmup Sprint prioritizing high-value
+ * strategy misses (ICM, MTT, GTO, Cash) before the 8 PM CT tournament.
+ */
+export function buildNightlyWarmupSprintDeck(items, srsState = {}, limit = 5, nowMs = Date.now()) {
+    const safeLimit = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : 5;
+    if (safeLimit === 0) return [];
+    const valid = (Array.isArray(items) ? items : []).filter(isDrillableStudyItem);
+    if (valid.length === 0) return [];
+    const safeState = sanitizeStudySrsState(srsState);
+    const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    return valid.slice().sort((a, b) => {
+        const aStrat = NIGHTLY_WARMUP_CATEGORIES.has(String(a.category || '').toLowerCase()) ? 0 : 1;
+        const bStrat = NIGHTLY_WARMUP_CATEGORIES.has(String(b.category || '').toLowerCase()) ? 0 : 1;
+        if (aStrat !== bStrat) return aStrat - bStrat;
+        const aDue = isItemDueForReview(a, safeState, now) ? 0 : 1;
+        const bDue = isItemDueForReview(b, safeState, now) ? 0 : 1;
+        if (aDue !== bDue) return aDue - bDue;
+        return (Number(b.missCount) || 1) - (Number(a.missCount) || 1)
+            || String(a.questionId || '').localeCompare(String(b.questionId || ''));
+    }).slice(0, safeLimit);
+}
+
+/**
+ * Formats a Study Deck list into Markdown or CSV for personal solver review.
+ */
+export function formatStudyDeckExport(items, format = 'markdown') {
+    const list = Array.isArray(items) ? items.filter(isDrillableStudyItem) : [];
+    if (format === 'csv') {
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const header = ['QuestionId', 'Category', 'Difficulty', 'Question', 'CorrectAnswer', 'Explanation'].join(',');
+        const rows = list.map((item) => [
+            esc(item.questionId),
+            esc(item.categoryLabel || item.category),
+            esc(item.difficulty || 'medium'),
+            esc(item.question),
+            esc(item.options[item.correctIndex] || ''),
+            esc(item.explanation || ''),
+        ].join(','));
+        return [header, ...rows].join('\n');
+    }
+    const lines = ['# Smarter.Poker Personal Trivia Study Deck', ''];
+    list.forEach((item, idx) => {
+        lines.push(`## ${idx + 1}. ${item.categoryLabel || item.category} (${item.difficulty || 'medium'})`);
+        lines.push(item.question);
+        lines.push(`- **Correct Answer:** ${item.options[item.correctIndex] || ''}`);
+        if (item.explanation) lines.push(`- **Explanation:** ${item.explanation}`);
+        lines.push('');
+    });
+    return lines.join('\n');
+}

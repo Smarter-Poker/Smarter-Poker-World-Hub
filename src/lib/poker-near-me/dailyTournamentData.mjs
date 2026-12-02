@@ -619,3 +619,69 @@ export function normalizeTournamentGuarantee(guaranteed, buyIn, tournamentName =
   }
   return effective;
 }
+
+/**
+ * Parse a tournament entry fee percentage from buy-in + name/fee string
+ * (e.g. "$120+$30" -> 20%, "$350+$50" -> 12.5%). Returns null when fee is
+ * not explicitly published so callers never invent rake estimates.
+ */
+export function parseTournamentFeePct(buyIn, tournamentName = '') {
+  const name = String(tournamentName || '');
+  const split = name.match(/\$\s*(\d{1,5})\s*\+\s*\$?\s*(\d{1,4})(?:\s*\+\s*\$?\s*(\d{1,4}))?/);
+  if (split) {
+    const prize = Number.parseInt(split[1], 10);
+    const fee = Number.parseInt(split[2], 10) + (split[3] ? Number.parseInt(split[3], 10) : 0);
+    const total = prize + fee;
+    if (total > 0 && fee > 0 && fee < total) {
+      return Math.round((fee / total) * 1000) / 10;
+    }
+  }
+  return null;
+}
+
+/**
+ * Classify tournament structure pace from blind level duration and starting stack.
+ */
+export function classifyTournamentStructureSpeed(startingStack, levelMinutes) {
+  const mins = Number(levelMinutes);
+  const stack = Number(startingStack);
+  if (Number.isFinite(mins) && mins > 0) {
+    if (mins <= 12) return 'Hyper-Turbo';
+    if (mins <= 15) return 'Turbo';
+    if (mins >= 30 && (!Number.isFinite(stack) || stack >= 20000)) return 'Deepstack';
+    return 'Standard';
+  }
+  if (Number.isFinite(stack) && stack >= 30000) return 'Deepstack';
+  return null;
+}
+
+/**
+ * Compute lightweight decision-intelligence fields and strip internal scraper
+ * columns from a public daily-tournament API row.
+ */
+export function sanitizePublicTournamentRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const {
+    scrape_html_hash: _h,
+    scrape_batch_id: _b,
+    scrape_timestamp: _ts,
+    scrape_source: _ss,
+    human_verified: _hv,
+    data_quality: _dq,
+    ...publicRow
+  } = row;
+  const bi = Number(publicRow.buy_in);
+  const gtd = Number(publicRow.guaranteed);
+  const entriesToCover = Number.isFinite(bi) && bi > 0 && Number.isFinite(gtd) && gtd > 0
+    ? Math.ceil(gtd / bi)
+    : null;
+  const feePct = parseTournamentFeePct(bi, publicRow.tournament_name);
+  const structureSpeed = classifyTournamentStructureSpeed(
+    publicRow.starting_stack,
+    publicRow.level_duration_minutes,
+  );
+  if (entriesToCover !== null) publicRow.entries_to_cover = entriesToCover;
+  if (feePct !== null) publicRow.fee_pct = feePct;
+  if (structureSpeed !== null) publicRow.structure_speed = structureSpeed;
+  return publicRow;
+}

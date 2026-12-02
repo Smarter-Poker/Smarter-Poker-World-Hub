@@ -46,6 +46,7 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import { PodErrorBoundary } from '../../../src/components/poker-near-me/ControllerRecovery';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
+import HomeMarketBar from '../../../src/components/poker-near-me/HomeMarketBar';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 // BottomNavBar removed — Poker Near Me has its own navigation grid
 
@@ -2736,6 +2737,27 @@ export default function PokerNearMeLobby() {
                   </button>
                 ))}
               </div>
+              {/* Travel Mode & Saved Home Market Bar */}
+              {(activePod === 'nearme' || activePod === 'search' || activePod === 'livegames' || activePod === 'daily') && (
+                <HomeMarketBar
+                  currentLocation={userLocation}
+                  currentCity={locationCity}
+                  currentState={locationState}
+                  onSelectMarket={(preset) => {
+                    if (!preset || !Number.isFinite(Number(preset.lat)) || !Number.isFinite(Number(preset.lng))) return;
+                    const loc = { lat: Number(preset.lat), lng: Number(preset.lng) };
+                    setUserLocation(loc);
+                    setGpsActive(true);
+                    setSortBy('distance');
+                    if (preset.city) setLocationCity(preset.city);
+                    if (preset.state) setLocationState(preset.state);
+                    const rad = preset.radius || 50;
+                    const hubUrl = `/api/poker/venues?limit=200&offset=0&lat=${loc.lat}&lng=${loc.lng}&radius=${rad}`;
+                    cachedFetch(hubUrl).then(data => applyWideVenueFetch(hubUrl, data))
+                      .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+                  }}
+                />
+              )}
               {/* GPS Intel Banner — contextual stats when GPS active */}
               {userLocation && (activePod === 'nearme' || activePod === 'search' || activePod === 'livegames' || activePod === 'daily') && (
                 <div className="pnm-sd-panel-intel">

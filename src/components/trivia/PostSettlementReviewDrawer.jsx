@@ -11,6 +11,7 @@ import {
     saveStudyBookmarks,
     toggleStudyBookmark,
 } from '../../lib/trivia/studySpacedRepetition.mjs';
+import { buildSpoilerFreeSpotShareText } from '../../lib/trivia/referralAttribution.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
@@ -27,6 +28,7 @@ export default function PostSettlementReviewDrawer({
     const [lockedMessage, setLockedMessage] = useState('');
     const [review, setReview] = useState(null);
     const [bookmarks, setBookmarks] = useState([]);
+    const [copiedSpotId, setCopiedSpotId] = useState('');
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
 
@@ -289,25 +291,61 @@ export default function PostSettlementReviewDrawer({
                                 <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
                             ) : null}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
-                                    <button
-                                        type="button"
-                                        className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
-                                        data-bookmark-question="true"
-                                        aria-pressed={bookmarkedIdSet.has(item.questionId)}
-                                        onClick={() => handleToggleBookmark(item)}
-                                        style={{
-                                            minHeight: '44px',
-                                            padding: '0 10px',
-                                            border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
-                                            borderRadius: '6px',
-                                            background: '#0a1829',
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
-                                    </button>
-                                ) : <span />}
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                    {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
+                                        <button
+                                            type="button"
+                                            className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
+                                            data-bookmark-question="true"
+                                            aria-pressed={bookmarkedIdSet.has(item.questionId)}
+                                            onClick={() => handleToggleBookmark(item)}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 10px',
+                                                border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
+                                                borderRadius: '6px',
+                                                background: '#0a1829',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
+                                        </button>
+                                    ) : null}
+                                    {Array.isArray(item.options) && item.options.length >= 2 ? (
+                                        <button
+                                            type="button"
+                                            className="tc-word tc-ink--blue"
+                                            data-share-poker-spot="true"
+                                            onClick={async () => {
+                                                const text = buildSpoilerFreeSpotShareText({
+                                                    question: item.question,
+                                                    options: item.options,
+                                                    categoryLabel: spot.categoryLabel || 'Poker Trivia',
+                                                });
+                                                if (!text) return;
+                                                try {
+                                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                        await navigator.clipboard.writeText(text);
+                                                        setCopiedSpotId(item.questionId || String(item.position ?? ''));
+                                                        window.setTimeout(() => setCopiedSpotId(''), 2200);
+                                                    }
+                                                } catch (_err) {
+                                                    setCopiedSpotId('');
+                                                }
+                                            }}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 10px',
+                                                border: '1px solid #445e77',
+                                                borderRadius: '6px',
+                                                background: '#050607',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
+                                        </button>
+                                    ) : null}
+                                </div>
                                 <Link
                                     href={spot.href}
                                     className="tc-word tc-ink--blue"
