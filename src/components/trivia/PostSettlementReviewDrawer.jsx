@@ -2,9 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import { TriviaGlassAction } from './console/TriviaConsole';
+import { useAvatar } from '../../contexts/AvatarContext';
 import { authedFetch } from '../../lib/authUtils';
 import { resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
-import { buildStudyMissDrillHref } from '../../lib/trivia/studySpacedRepetition.mjs';
+import {
+    buildStudyMissDrillHref,
+    loadStudyBookmarks,
+    saveStudyBookmarks,
+    toggleStudyBookmark,
+} from '../../lib/trivia/studySpacedRepetition.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
@@ -15,12 +21,43 @@ export default function PostSettlementReviewDrawer({
     sessionId,
     title = 'Post-Settlement Question Review',
 }) {
+    const { user } = useAvatar();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [lockedMessage, setLockedMessage] = useState('');
     const [review, setReview] = useState(null);
+    const [bookmarks, setBookmarks] = useState([]);
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
+
+    useEffect(() => {
+        if (!user?.id || !open) {
+            if (!user?.id) setBookmarks([]);
+            return;
+        }
+        setBookmarks(loadStudyBookmarks(user.id));
+    }, [open, user?.id]);
+
+    const bookmarkedIdSet = useMemo(
+        () => new Set(bookmarks.map((entry) => entry.questionId)),
+        [bookmarks],
+    );
+
+    const handleToggleBookmark = useCallback((item) => {
+        if (!user?.id || !item?.questionId) return;
+        setBookmarks((prev) => {
+            const { items: next } = toggleStudyBookmark(prev, {
+                questionId: item.questionId,
+                question: item.question,
+                options: item.options,
+                correctIndex: item.correctIndex,
+                category: item.category,
+                explanation: item.explanation,
+            });
+            saveStudyBookmarks(user.id, next);
+            return next;
+        });
+    }, [user?.id]);
 
     useEffect(() => {
         activeControllerRef.current?.abort();
@@ -251,7 +288,26 @@ export default function PostSettlementReviewDrawer({
                             {item.explanation ? (
                                 <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
                             ) : null}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
+                                    <button
+                                        type="button"
+                                        className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
+                                        data-bookmark-question="true"
+                                        aria-pressed={bookmarkedIdSet.has(item.questionId)}
+                                        onClick={() => handleToggleBookmark(item)}
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '0 10px',
+                                            border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
+                                            borderRadius: '6px',
+                                            background: '#0a1829',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
+                                    </button>
+                                ) : <span />}
                                 <Link
                                     href={spot.href}
                                     className="tc-word tc-ink--blue"

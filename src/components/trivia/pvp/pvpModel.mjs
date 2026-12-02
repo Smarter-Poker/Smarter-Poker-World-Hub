@@ -863,3 +863,31 @@ export function computePvpEloDelta({ preMatchRating = null, postMatchRating = nu
 
     return null;
 }
+
+/**
+ * Formats a clean, one-tap copyable plain-text support receipt summary for a
+ * settled 1v1 PvP match (zero secrets or tokens).
+ */
+export function formatPvpSupportReceipt({ match = null, result = null } = {}) {
+    if (!result || typeof result !== 'object') return '';
+    const opponent = match?.opponent || result?.opponent || null;
+    const opponentLabel = isPvpHorseOpponent({ opponent })
+        ? 'Smarter Horse'
+        : (opponent?.displayName || opponent?.label || 'Player');
+    const lines = [
+        'Smarter.Poker 1v1 Trivia Receipt',
+        `Outcome: ${pvpOutcomeLabel(result)} Vs ${opponentLabel}`,
+        match?.id || result?.matchId ? `Match ID: ${match?.id || result?.matchId}` : null,
+        Number.isInteger(result.myCorrect) && Number.isInteger(result.opponentCorrect)
+            ? `Score: ${result.myCorrect} To ${result.opponentCorrect}`
+            : null,
+        Number.isInteger(result.stake) ? `Stake: ${result.stake.toLocaleString('en-US')} Diamonds` : null,
+        Number.isInteger(result.payout) ? `Payout: ${result.payout.toLocaleString('en-US')} Diamonds` : null,
+        Number.isInteger(result.net) ? `Net: ${result.net > 0 ? '+' : ''}${result.net.toLocaleString('en-US')} Diamonds` : null,
+        result.stakeReference ? `Stake Reference: ${result.stakeReference}` : null,
+        result.settlementReference ? `Settlement Reference: ${result.settlementReference}` : null,
+        result.settledAt ? `Settled At: ${result.settledAt}` : null,
+        result.rulesVersion ? `Rules Version: ${result.rulesVersion}` : null,
+    ].filter(Boolean);
+    return lines.join('\n');
+}

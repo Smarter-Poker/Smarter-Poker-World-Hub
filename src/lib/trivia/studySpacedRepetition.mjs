@@ -323,3 +323,140 @@ export function buildStudyMissDrillHref(category, { autoDrill = true } = {}) {
     const qs = params.toString();
     return qs ? `/hub/trivia/study?${qs}` : '/hub/trivia/study';
 }
+
+export const STUDY_BOOKMARKS_STORAGE_PREFIX = 'smarter_trivia_study_bookmarks_v1:';
+const MAX_STUDY_BOOKMARKS = 100;
+
+export function getStudyBookmarksStorageKey(userId) {
+    const cleanId = typeof userId === 'string' ? userId.trim() : '';
+    if (!cleanId) return null;
+    return `${STUDY_BOOKMARKS_STORAGE_PREFIX}${cleanId}`;
+}
+
+export function sanitizeStudyBookmarkItem(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const questionId = typeof raw.questionId === 'string' ? raw.questionId.trim() : '';
+    const question = typeof raw.question === 'string' ? raw.question.trim() : '';
+    const options = Array.isArray(raw.options)
+        ? raw.options.filter((opt) => typeof opt === 'string' && opt.trim().length > 0)
+        : [];
+    const correctIndex = Number(raw.correctIndex);
+    if (!questionId || !question || options.length < 2) return null;
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) return null;
+    const category = typeof raw.category === 'string' && raw.category.trim()
+        ? raw.category.trim().toLowerCase()
+        : 'general';
+    const spot = Object.prototype.hasOwnProperty.call(TRAINING_SPOT_MAP, category)
+        ? TRAINING_SPOT_MAP[category]
+        : null;
+    return {
+        questionId,
+        question,
+        options,
+        correctIndex,
+        category,
+        categoryLabel: typeof raw.categoryLabel === 'string' && raw.categoryLabel.trim()
+            ? raw.categoryLabel.trim()
+            : (spot?.categoryLabel || 'Poker Trivia'),
+        difficulty: ['easy', 'medium', 'hard'].includes(raw.difficulty) ? raw.difficulty : 'medium',
+        explanation: typeof raw.explanation === 'string' ? raw.explanation.trim() : '',
+        savedAt: typeof raw.savedAt === 'string' && raw.savedAt.trim() ? raw.savedAt.trim() : new Date().toISOString(),
+        bookmarked: true,
+    };
+}
+
+export function sanitizeStudyBookmarks(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const entry of rawList) {
+        const clean = sanitizeStudyBookmarkItem(entry);
+        if (!clean || seen.has(clean.questionId)) continue;
+        seen.add(clean.questionId);
+        out.push(clean);
+        if (out.length >= MAX_STUDY_BOOKMARKS) break;
+    }
+    return out;
+}
+
+export function loadStudyBookmarks(userId, storage = null) {
+    const key = getStudyBookmarksStorageKey(userId);
+    if (!key) return [];
+    const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!store || typeof store.getItem !== 'function') return [];
+    try {
+        const raw = store.getItem(key);
+        if (!raw) return [];
+        return sanitizeStudyBookmarks(JSON.parse(raw));
+    } catch {
+        return [];
+    }
+}
+
+export function saveStudyBookmarks(userId, items, storage = null) {
+    const key = getStudyBookmarksStorageKey(userId);
+    if (!key) return false;
+    const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!store || typeof store.setItem !== 'function') return false;
+    try {
+        store.setItem(key, JSON.stringify(sanitizeStudyBookmarks(items)));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function toggleStudyBookmark(existingList, candidate) {
+    const list = sanitizeStudyBookmarks(existingList);
+    const clean = sanitizeStudyBookmarkItem(candidate);
+    if (!clean) return { items: list, saved: false };
+    const exists = list.some((entry) => entry.questionId === clean.questionId);
+    if (exists) {
+        return {
+            items: list.filter((entry) => entry.questionId !== clean.questionId),
+            saved: false,
+        };
+    }
+    return {
+        items: [clean, ...list].slice(0, MAX_STUDY_BOOKMARKS),
+        saved: true,
+    };
+}
+
+/**
+ * Builds a spoiler-free Wordle-style text grid from a Trivia result's
+ * 'C' / 'W' / 'S' verdict string plus a "Beat My Score" challenge URL.
+ */
+export function buildSpoilerFreeShareGrid({
+    grid = '',
+    mode = 'daily',
+    modeTitle = 'Daily Trivia',
+    correct = 0,
+    total = 0,
+    streak = 0,
+    baseUrl = 'https://smarter.poker',
+} = {}) {
+    const raw = String(grid || '').trim().toUpperCase();
+    const safeCorrect = Math.max(0, Math.floor(Number(correct) || 0));
+    const safeTotal = Math.max(0, Math.floor(Number(total) || 0));
+    const safeStreak = Math.max(0, Math.floor(Number(streak) || 0));
+    const symbols = Array.from(raw)
+        .filter((ch) => ch === 'C' || ch === 'W' || ch === 'S')
+        .map((ch) => (ch === 'C' ? '🟩' : ch === 'W' ? '🟥' : '⬜'));
+    const rows = [];
+    for (let idx = 0; idx < symbols.length; idx += 5) {
+        rows.push(symbols.slice(idx, idx + 5).join(''));
+    }
+    const cleanMode = typeof mode === 'string' && /^[a-z0-9-]+$/i.test(mode.trim()) ? mode.trim().toLowerCase() : 'daily';
+    const challengeUrl = `${baseUrl}/hub/trivia/${cleanMode}?targetScore=${safeCorrect}`;
+    const header = [
+        `Smarter.Poker ${modeTitle || 'Poker Trivia'}`,
+        safeTotal > 0 ? `${safeCorrect}/${safeTotal}` : null,
+        safeStreak > 0 ? `${safeStreak}-Day Streak` : null,
+    ].filter(Boolean).join(' | ');
+    return [
+        header,
+        ...(rows.length > 0 ? rows : []),
+        `Beat My Score: ${challengeUrl}`,
+    ].join('\n');
+}

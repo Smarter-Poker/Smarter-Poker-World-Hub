@@ -25,6 +25,8 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
+import { clockHeartbeatTick, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
+import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import {
     TournamentBracketViewport,
@@ -1148,10 +1150,26 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         void submitAnswer(-1);
     }, [activeQuestion?.id, pending, playError, questionSeconds, refreshSession, selectedAnswer, submitAnswer]);
+    const lastHeartbeatSecRef = useRef(null);
     useEffect(() => {
         setSelectedAnswer(null);
         timeoutSentRef.current = null;
+        lastHeartbeatSecRef.current = null;
+        if (activeQuestion?.id) {
+            try { questionSpotlightDeal(); } catch (_err) { /* audio optional */ }
+        }
     }, [activeQuestion?.id]);
+
+    useEffect(() => {
+        if (!activeQuestion?.id || !Number.isFinite(questionSeconds)) return;
+        if (questionSeconds >= 1 && questionSeconds <= 5 && lastHeartbeatSecRef.current !== questionSeconds) {
+            lastHeartbeatSecRef.current = questionSeconds;
+            try { clockHeartbeatTick(questionSeconds); } catch (_err) { /* audio optional */ }
+            if (questionSeconds <= 3) {
+                triggerTriviaHaptic('tap');
+            }
+        }
+    }, [activeQuestion?.id, questionSeconds]);
 
     const signIn = useCallback(() => {
         const target = typeof router.asPath === 'string' && router.asPath.startsWith(PAGE_PATH)
@@ -1257,6 +1275,8 @@ function TournamentPageExperience({ user, authLoading }) {
             return (
                 <TournamentReceipt
                     receipt={receipt}
+                    tournament={tournament}
+                    myRun={myRun}
                     loading={loading.receipt}
                     error={errors.receipt}
                     signedIn={signedIn}
@@ -1441,6 +1461,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     <div className="tt-center">{renderCenterPane()}</div>
                                     <TournamentMyRun
                                         tournament={tournament}
+                                        summary={summary}
                                         myRun={myRun}
                                         receipt={receipt}
                                         currentMatch={currentMatch}
