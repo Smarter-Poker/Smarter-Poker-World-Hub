@@ -21,6 +21,7 @@ import {
   ArrowRight,
   Award,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   Gamepad2,
   Lock,
@@ -33,6 +34,7 @@ import PageTransition from '../../../../../src/components/transitions/PageTransi
 import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PROVENANCE,
+  ALL_COURSES,
   getCourseById,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
@@ -41,7 +43,11 @@ import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
 import CheatSheetDrawer from '../../../../../src/components/training/academy/CheatSheetDrawer';
+import LingoEncyclopediaModal from '../../../../../src/components/training/academy/LingoEncyclopediaModal';
+import FirstSessionChecklist from '../../../../../src/components/training/academy/FirstSessionChecklist';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
+import { trainingSounds } from '../../../../../src/utils/trainingSounds';
+import { useHaptics } from '../../../../../src/hooks/useHaptics';
 
 export default function AcademyCoursePlayerPage() {
   const router = useRouter();
@@ -52,6 +58,7 @@ export default function AcademyCoursePlayerPage() {
   const phase = getPhaseById(phaseId);
   const course = getCourseById(courseId);
 
+  const { success } = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
@@ -59,6 +66,7 @@ export default function AcademyCoursePlayerPage() {
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [lingoOpen, setLingoOpen] = useState(false);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -113,7 +121,12 @@ export default function AcademyCoursePlayerPage() {
     course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0];
   const lessonContent = getLessonContent(activeLessonMeta.id);
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
+  const prevLessonMeta = lessonIdx > 0 ? course.lessons[lessonIdx - 1] : null;
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
+  const doneInCourse = course.lessons.filter((l) => completedSet.has(l.id)).length;
+  const coursePct = Math.round((doneInCourse / Math.max(1, course.lessons.length)) * 100);
+  const courseGlobalIdx = ALL_COURSES.findIndex((c) => c.id === course.id);
+  const nextCourseMeta = courseGlobalIdx >= 0 ? ALL_COURSES[courseGlobalIdx + 1] || null : null;
   const isFreePreview = Boolean(activeLessonMeta.previewFree);
   const requiresLogin = !authUser?.id && !isFreePreview;
   const isCompleted = completedSet.has(activeLessonMeta.id);
@@ -122,7 +135,7 @@ export default function AcademyCoursePlayerPage() {
     .map((gid) => getGameById(gid))
     .filter(Boolean);
 
-  async function markLessonComplete(labCompleted = false) {
+  async function markLessonComplete(labCompleted = false, advanceToNext = false) {
     if (!authUser?.id) {
       router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`);
       return;
@@ -139,7 +152,13 @@ export default function AcademyCoursePlayerPage() {
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
+        trainingSounds.play('correct');
+        success();
         setStatusMsg(labCompleted ? 'Interactive lab & lesson recorded!' : 'Lesson marked complete!');
+        if (advanceToNext && nextLessonMeta) {
+          setActiveLessonId(nextLessonMeta.id);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       } else {
         setStatusMsg(data?.error || 'Could not save progress.');
       }
@@ -177,11 +196,33 @@ export default function AcademyCoursePlayerPage() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
                 type="button"
+                onClick={() => setLingoOpen(true)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  color: '#BAE6FD',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <BookOpen size={15} color="#38BDF8" aria-hidden="true" />
+                <span>Lingo Vault (120)</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setCheatSheetOpen(true)}
                 style={{
                   minHeight: 44,
                   padding: '0 14px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: '1px solid rgba(0, 212, 255, 0.35)',
                   background: 'rgba(0, 212, 255, 0.1)',
                   color: '#E0F2FE',
@@ -236,6 +277,17 @@ export default function AcademyCoursePlayerPage() {
             <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
               {course.title}
             </h1>
+
+            {/* Course Progress Bar */}
+            <div style={{ marginBottom: 12, maxWidth: 460 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 4 }}>
+                <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
+                <strong style={{ color: coursePct === 100 ? '#4ADE80' : '#00D4FF' }}>{coursePct}%</strong>
+              </div>
+              <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${coursePct}%`, background: coursePct === 100 ? '#4ADE80' : '#00D4FF', transition: 'width 0.25s ease' }} />
+              </div>
+            </div>
 
             {/* Mode Switch: Lesson vs Interactive Lab */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -433,7 +485,9 @@ export default function AcademyCoursePlayerPage() {
                   </div>
                 ) : (
                   <>
-                    <LessonCanvas lesson={lessonContent} />
+                    <LessonCanvas key={activeLessonMeta.id} lesson={lessonContent} />
+
+                    {course.id === 'course-2-4' && <FirstSessionChecklist />}
 
                     {/* Completion & Next Action Bar */}
                     <div
@@ -455,10 +509,38 @@ export default function AcademyCoursePlayerPage() {
                       </div>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                        {prevLessonMeta && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveLessonId(prevLessonMeta.id);
+                              setStatusMsg('');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            style={{
+                              minHeight: 46,
+                              padding: '0 14px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(148,163,184,0.3)',
+                              background: 'rgba(255,255,255,0.04)',
+                              color: '#E2E8F0',
+                              fontWeight: 700,
+                              fontSize: 13,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
+                          >
+                            <ArrowLeft size={14} aria-hidden="true" />
+                            <span>Prev</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => markLessonComplete(false)}
+                          onClick={() => markLessonComplete(false, Boolean(nextLessonMeta))}
                           style={{
                             minHeight: 46,
                             padding: '0 18px',
@@ -475,7 +557,15 @@ export default function AcademyCoursePlayerPage() {
                           }}
                         >
                           <CheckCircle2 size={16} aria-hidden="true" />
-                          <span>{saving ? 'Saving...' : isCompleted ? 'Completed' : 'Mark Lesson Complete'}</span>
+                          <span>
+                            {saving
+                              ? 'Saving...'
+                              : isCompleted
+                                ? 'Completed'
+                                : nextLessonMeta
+                                  ? 'Complete & Next Lesson'
+                                  : 'Mark Lesson Complete'}
+                          </span>
                         </button>
 
                         {nextLessonMeta ? (
@@ -505,27 +595,51 @@ export default function AcademyCoursePlayerPage() {
                             <ArrowRight size={15} aria-hidden="true" />
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('lab')}
-                            style={{
-                              minHeight: 46,
-                              padding: '0 16px',
-                              borderRadius: 8,
-                              border: '1px solid rgba(74, 222, 128, 0.45)',
-                              background: 'rgba(74, 222, 128, 0.14)',
-                              color: '#86EFAC',
-                              fontWeight: 800,
-                              fontSize: 13.5,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                            }}
-                          >
-                            <Gamepad2 size={15} aria-hidden="true" />
-                            <span>Open Course Lab</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('lab')}
+                              style={{
+                                minHeight: 46,
+                                padding: '0 16px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(74, 222, 128, 0.45)',
+                                background: 'rgba(74, 222, 128, 0.14)',
+                                color: '#86EFAC',
+                                fontWeight: 800,
+                                fontSize: 13.5,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}
+                            >
+                              <Gamepad2 size={15} aria-hidden="true" />
+                              <span>Open Course Lab</span>
+                            </button>
+                            {nextCourseMeta && nextCourseMeta.phaseId === phase.id && (
+                              <Link
+                                href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}`}
+                                style={{
+                                  minHeight: 46,
+                                  padding: '0 16px',
+                                  borderRadius: 8,
+                                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                                  background: 'rgba(56, 189, 248, 0.12)',
+                                  color: '#BAE6FD',
+                                  fontWeight: 700,
+                                  fontSize: 13,
+                                  textDecoration: 'none',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                }}
+                              >
+                                <span>Next: Course {nextCourseMeta.number}</span>
+                                <ArrowRight size={14} aria-hidden="true" />
+                              </Link>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
@@ -544,6 +658,7 @@ export default function AcademyCoursePlayerPage() {
       </HubPageShell>
 
       <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
     </PageTransition>
   );
 }

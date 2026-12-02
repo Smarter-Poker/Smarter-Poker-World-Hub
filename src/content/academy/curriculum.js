@@ -95,8 +95,8 @@ export const ACADEMY_PHASES = Object.freeze([
         title: 'The Deck, Chips & Objective',
         days: [1],
         estMinutes: 18,
-        labId: 'table-flow',
-        labTitle: 'Chip Stack & Table Setup Lab',
+        labId: 'chip-stack-speed',
+        labTitle: 'Chip Stack & BB Converter Lab',
         gtoBridgeGames: [],
         lessons: [
           { id: 'lesson-1-1-1', day: 1, title: 'The 52-Card Deck & Why All 4 Suits Are Equal', previewFree: true },
@@ -243,7 +243,7 @@ export const ACADEMY_PHASES = Object.freeze([
         title: 'Your First Live Cardroom Or Home Game',
         days: [9, 10],
         estMinutes: 20,
-        labId: 'board-texture',
+        labId: 'chip-stack-speed',
         labTitle: 'Live Chip-Stack & Pot Counting Drill',
         gtoBridgeGames: [],
         lessons: [

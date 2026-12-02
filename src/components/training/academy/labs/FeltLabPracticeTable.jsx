@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   ShieldCheck,
   EyeOff,
@@ -15,6 +16,8 @@ import {
   Scale,
   User,
   Target,
+  Copy,
+  FileText,
 } from 'lucide-react';
 import Card from '../../Card';
 import Chip, { ChipStack } from '../../Chip';
@@ -1141,6 +1144,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const [decisionLog, setDecisionLog] = useState([]);
   const [matchFinished, setMatchFinished] = useState(false);
   const [completionFired, setCompletionFired] = useState(false);
+  const [copiedHandLog, setCopiedHandLog] = useState(false);
 
   const matchLength = tier === 5 ? 10 : 5;
   const hand = MATCH_HANDS[handIdx % MATCH_HANDS.length];
@@ -2163,15 +2167,78 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   </div>
                 )}
 
-                <div>
-                  <button type="button" className="sp-fl-primary-btn" onClick={handleContinueAfterHand}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className="sp-fl-primary-btn"
+                    onClick={() => {
+                      setCopiedHandLog(false);
+                      handleContinueAfterHand();
+                    }}
+                  >
                     <span>
                       {handIdx + 1 < matchLength
-                        ? `Deal Hand ${handIdx + 2} of ${matchLength}`
+                        ? `Deal Hand ${handIdx + 2} Of ${matchLength}`
                         : 'View Jarvis Coaching Scorecard'}
                     </span>
                     <ChevronRight size={16} />
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summaryText = [
+                        `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} · $1/$2 6-Max`,
+                        `Seat: Hero (${hand.heroPosition || 'BTN'}) vs ${villain.name} (${villain.tag})`,
+                        `Hero Hand: ${(hand.hero || []).join(' ')} | Board: ${(visibleBoard || []).join(' ') || 'Preflop Fold'}`,
+                        `Final Pot: $${handOutcome.finalPot} | Result: ${handOutcome.heroLabel}`,
+                        `Coach Note: ${handOutcome.processNote || handOutcome.reason}`,
+                      ].join('\n');
+                      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                        navigator.clipboard.writeText(summaryText).then(() => setCopiedHandLog(true)).catch(() => {});
+                      } else {
+                        setCopiedHandLog(true);
+                      }
+                    }}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: copiedHandLog ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.38)',
+                      background: copiedHandLog ? 'rgba(74, 222, 128, 0.14)' : 'rgba(56, 189, 248, 0.1)',
+                      color: copiedHandLog ? '#86EFAC' : '#BAE6FD',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    <span>{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
+                  </button>
+
+                  <Link
+                    href="/hub/training/hand-history-upload"
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.28)',
+                      background: 'rgba(255,255,255,0.04)',
+                      color: '#E2E8F0',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    <span>Open Hand History Analyzer</span>
+                  </Link>
                 </div>
               </div>
             )}

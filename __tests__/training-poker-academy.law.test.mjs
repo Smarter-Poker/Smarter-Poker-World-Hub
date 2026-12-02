@@ -308,3 +308,44 @@ test('authored curriculum provenance is explicitly declared on Academy surfaces'
   assert.match(hubIndex, /ACADEMY_PROVENANCE/);
   assert.match(hubIndex, /data-training-authority/);
 });
+
+test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day Calendar, Audio Narrator, Focus Exams, Checklist & Felt Lab Hand Logger', () => {
+  // 1. Lab 9 registered in LabDispatcher & wired to Courses 1.1 and 2.4
+  const dispatcher = read('src/components/training/academy/labs/LabDispatcher.jsx');
+  assert.match(dispatcher, /'chip-stack-speed':\s*ChipStackSpeedLab/);
+  const c11 = ALL_COURSES.find((c) => c.id === 'course-1-1');
+  const c24 = ALL_COURSES.find((c) => c.id === 'course-2-4');
+  assert.equal(c11?.labId, 'chip-stack-speed');
+  assert.equal(c24?.labId, 'chip-stack-speed');
+
+  // 2. LessonCanvas resets state on lesson change and provides Web Speech audio narrator
+  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.match(lessonCanvas, /speechSynthesis/);
+  assert.match(lessonCanvas, /setSelectedQuickIdx\(null\)/);
+  assert.match(lessonCanvas, /Listen To Lesson/);
+
+  // 3. Command Center wires 30-Day Calendar Strip & 120-Term Lingo Vault modal
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /ThirtyDayCalendarStrip/);
+  assert.match(academyIndex, /LingoEncyclopediaModal/);
+  assert.match(academyIndex, /getGameById/);
+
+  // 4. Course Player wires FirstSessionChecklist on Course 2.4, Lingo Vault & Course Progress Bar
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(coursePlayer, /FirstSessionChecklist/);
+  assert.match(coursePlayer, /LingoEncyclopediaModal/);
+  assert.match(coursePlayer, /key=\{activeLessonMeta\.id\}/);
+
+  // 5. Exam Runner supports Focus Card Mode, keyboard hotkeys, and smart next-step CTA
+  const examPage = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examPage, /Focus Card Mode/);
+  assert.match(examPage, /nextStepLink/);
+  assert.match(examPage, /keydown/);
+
+  // 6. Mistake Vault renders visual cards & Felt Lab exports 15-Second Hand Logs
+  const warmup = read('src/components/training/academy/MistakeVaultWarmup.jsx');
+  assert.match(warmup, /WarmupVisual/);
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /Copy 15-Sec Hand Log/);
+  assert.match(feltLab, /\/hub\/training\/hand-history-upload/);
+});
