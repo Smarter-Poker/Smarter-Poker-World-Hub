@@ -210,14 +210,43 @@ export default function NightlyReminderButton({
                 </p>
             ) : null}
             {signedIn && effectiveOptedIn && pushSupported && pushPermission === 'denied' ? (
-                <p
-                    className="trivia-console-copy tc-ink--muted"
-                    role="status"
-                    data-device-push-status="denied"
-                    style={{ margin: 0 }}
-                >
-                    Browser Push Blocked - In-App Alert Active
-                </p>
+                <>
+                    <p
+                        className="trivia-console-copy tc-ink--muted"
+                        role="status"
+                        data-device-push-status="denied"
+                        style={{ margin: 0 }}
+                    >
+                        Browser Push Blocked - In-App Alert Active
+                    </p>
+                    <details
+                        data-push-recovery-guide="true"
+                        style={{
+                            border: '1px solid #445e77',
+                            borderRadius: '8px',
+                            background: '#0a1829',
+                            padding: '6px 10px',
+                        }}
+                    >
+                        <summary
+                            className="tc-ink--blue"
+                            style={{
+                                cursor: 'pointer',
+                                minHeight: '44px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.88rem',
+                            }}
+                        >
+                            How To Re-Enable 7:57 PM CT Device Alerts
+                        </summary>
+                        <ol style={{ margin: '4px 0 8px', paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.84rem', lineHeight: 1.5 }}>
+                            <li>On Apple Mobile Devices: Open Settings, Tap Smarter.Poker (Home Screen App), Tap Notifications, And Turn Allow Notifications On.</li>
+                            <li>On Desktop Chrome Or Edge: Click The Site Icon Left Of Smarter.Poker In The Address Bar, Set Notifications To Allow, Then Reload This Page.</li>
+                        </ol>
+                    </details>
+                </>
             ) : null}
             {showDevicePushCta ? (
                 <button
