@@ -332,6 +332,44 @@ const PodVenueSearchEngine = ({
           ) : !loading ? (
             <LobbyPodState kind="empty" title="No Results Found">
               <p>Try Expanding Distance, Changing Venue Type, Or Selecting A Different State.</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', marginTop: '12px' }} data-testid="pnm-desert-fallback-links">
+                <a
+                  href="/hub/home-games"
+                  style={{
+                    minHeight: '38px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: 'rgba(37, 99, 235, 0.22)',
+                    color: '#f8fafc',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Browse Home Games
+                </a>
+                <a
+                  href="/hub/club-arena"
+                  style={{
+                    minHeight: '38px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '6px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                    background: 'rgba(30, 41, 59, 0.75)',
+                    color: '#e2e8f0',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Play Club Arena
+                </a>
+              </div>
             </LobbyPodState>
           ) : null}
 

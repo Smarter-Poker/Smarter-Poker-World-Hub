@@ -885,23 +885,41 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             stops.append(stop)
         return stops
     if code == 'BORGATA' and host == 'borgata.mgmresorts.com':
-        # "Borgata Poker Opens" showcase cards print "November 4 - 17" without
-        # a year. Each links its official schedule PDF, whose rows print the
-        # weekday ("WED NOV 4"); every weekday/date pair there must certify the
-        # same year, and that year must cover the card's first day.
+        # Borgata publishes multi-day series on borgata.mgmresorts.com in two
+        # MGM Vega layouts:
+        #   1. "Borgata Poker Opens" showcase cards (data-testid="showcase-item-N")
+        #      printing "November 4 - 17" without a year, linked to an official
+        #      assets.contentstack.io schedule PDF.
+        #   2. SingleTwoColumn series blocks (<h2> + markdown body with explicit
+        #      date ranges + data-testid="single-two-column-primary-cta" linking
+        #      an official assets.contentstack.io structure/schedule PDF), e.g.
+        #      "December Deep Stack Week" ("$750 Deep Stack: December 7-9",
+        #      "$1,500 Deep Stack: December 10-12").
+        # In both layouts the year is NEVER guessed: every weekday/date pair
+        # inside the linked official PDF ("WED NOV 4", "Mon, Dec 7") must
+        # certify one single year covering the card's dates.
+        weekday_re = re.compile(
+            r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)[,.]?\s+'
+            r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\.?\s+(\d{1,2})\b',
+            re.I,
+        )
         stops, seen = [], set()
         items = re.split(r'data-testid=["\']showcase-item-\d+["\']', html)[1:]
-        if not items and diagnostics is not None:
-            diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         for item in items:
             label = (
-                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
-                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item)
+                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item, re.I)
+                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item, re.I)
             )
-            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h[1-6]>', item, re.S)
-            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span)>', item, re.S)
+            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</(?:h[1-6]|div|p|span)>', item, re.I | re.S)
+            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span|h[1-6])>', item, re.I | re.S)
             if not label or not title or not subtitle:
                 if diagnostics is not None:
+                    if title and subtitle and not label:
+                        card_name = normalize_stop_name(title[1])
+                        card_when = normalize_stop_name(subtitle[1])
+                        if DATE_RANGE.fullmatch(card_when) and is_plausible_tour_stop_name(card_name):
+                            diagnostics.append(f'{card_name}: schedule PDF link not published yet')
+                            continue
                     diagnostics.append('showcase card without its title, date line or details link')
                 continue
             label_text, label_href = (label[1], label[2]) if 'aria-label' in label.group(0)[:20] else (label[2], label[1])
@@ -914,9 +932,7 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
                 continue
             pdf_url = html_lib.unescape(label_href)
             text = schedule_pdf_text(pdf_url)
-            pairs = re.findall(
-                r'\b(MON|TUE|TUES|WED|THU|THUR|THURS|FRI|SAT|SUN)\s+'
-                r'(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\s+(\d{1,2})\b', text)
+            pairs = weekday_re.findall(text)
             years = {weekday_certified_year(month, int(day), weekday, today) for weekday, month, day in pairs}
             first_day = any(month[:3].upper() == span['m1'][:3].upper() and int(day) == int(span['d1'])
                             for _weekday, month, day in pairs)
@@ -936,6 +952,63 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             seen.add((name.lower(), dates[0]))
             stops.append({'stop_name': name, 'start': dates[0].isoformat(), 'end': dates[1].isoformat(),
                           'source_scope': 'weekday-certified schedule'})
+
+        # SingleTwoColumn series blocks (e.g. "December Deep Stack Week")
+        # anchored only on semantic h2 + data-testid="single-two-column-primary-cta",
+        # never on volatile generated CSS class names.
+        two_col_blocks = re.split(r'(?=<h2\b[^>]*data-testid=["\']typography["\'][^>]*>)', html, flags=re.I)[1:]
+        two_col_found = 0
+        for block in two_col_blocks:
+            # Bound the block before any Showcase section or next section header.
+            chunk = re.split(r'data-testid=["\'](?:showcase|showcase-header-title|grid)["\']', block, maxsplit=1)[0]
+            heading = re.search(r'<h2\b[^>]*data-testid=["\']typography["\'][^>]*>(.*?)</h2>', chunk, re.I | re.S)
+            cta = (
+                re.search(r'<a\b[^>]*data-testid=["\']single-two-column-primary-cta["\'][^>]*href=["\']([^"\']+)["\']', chunk, re.I | re.S)
+                or re.search(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*data-testid=["\']single-two-column-primary-cta["\']', chunk, re.I | re.S)
+            )
+            if not heading or not cta:
+                continue
+            name = normalize_stop_name(heading[1])
+            pdf_url = html_lib.unescape(cta[1])
+            if not is_plausible_tour_stop_name(name):
+                continue
+            body_html = chunk[heading.end():cta.start()]
+            body_text = normalize_stop_name(re.sub(r'<br\s*/?>|</p>', ' | ', body_html, flags=re.I))
+            spans = [m for m in DATE_RANGE.finditer(body_text) if not m['y1'] and not m['y2']]
+            if not spans:
+                continue
+            two_col_found += 1
+            text = schedule_pdf_text(pdf_url)
+            pairs = weekday_re.findall(text)
+            years = {weekday_certified_year(month, int(day), weekday, today) for weekday, month, day in pairs}
+            if not pairs or len(years) != 1 or None in years:
+                if diagnostics is not None:
+                    reason = ('schedule PDF unreadable or not on assets.contentstack.io'
+                              if not text else 'schedule PDF has no weekday dates' if not pairs
+                              else f'schedule PDF weekdays certify no single year ({sorted(map(str, years))})')
+                    diagnostics.append(f'{name}: {reason} ({pdf_url[:100]})')
+                continue
+            cert_year = years.pop()
+            resolved = [d for d in (_yearless_span(s, cert_year) for s in spans) if d]
+            if not resolved:
+                continue
+            start_day = min(d[0] for d in resolved)
+            end_day = max(d[1] for d in resolved)
+            pdf_month_days = {(MONTHS.get(m[:3].lower()), int(d)) for _wd, m, d in pairs}
+            if (start_day.month, start_day.day) not in pdf_month_days or (end_day.month, end_day.day) not in pdf_month_days:
+                if diagnostics is not None:
+                    diagnostics.append(f'{name}: schedule PDF does not list start/end dates ({start_day.isoformat()}..{end_day.isoformat()})')
+                continue
+            if end_day < cutoff_day or (name.lower(), start_day) in seen:
+                if diagnostics is not None and end_day < cutoff_day:
+                    diagnostics.append(f'{name}: ended {end_day.isoformat()}')
+                continue
+            seen.add((name.lower(), start_day))
+            stops.append({'stop_name': name, 'start': start_day.isoformat(), 'end': end_day.isoformat(),
+                          'source_scope': 'weekday-certified schedule'})
+
+        if not items and not two_col_found and diagnostics is not None:
+            diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         return stops
     if code == 'WYNN' and host in {'www.wynnlasvegas.com', 'wynnlasvegas.com'}:
         # Series cards are "<h3>TITLE</h3>" then a rich-text "<h3>September

@@ -35,6 +35,7 @@ import {
   isServableDailyTournamentRow,
   isServableDailyTournamentStartTime,
   matchesHomeGameTournamentFilters,
+  normalizeTournamentGuarantee,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
@@ -567,6 +568,10 @@ async function handler(req, res) {
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };
               }).filter(Boolean);
+              tournaments = tournaments.map((t) => ({
+                  ...t,
+                  guaranteed: normalizeTournamentGuarantee(t.guaranteed, t.buy_in, t.tournament_name),
+              }));
           }
           if (error) {
               sourceWarnings.push(error.code === '57014' ? 'schedule_query_timeout' : 'schedule_query_unavailable');

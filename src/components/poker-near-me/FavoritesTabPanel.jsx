@@ -5,6 +5,8 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from './PokerNearMeConsole';
+import PokerPassportCard from './PokerPassportCard';
+import { readPnmOfflineCache, writePnmOfflineCache } from '../../lib/poker-near-me/offlineCache';
 
 const VenueCard = dynamic(() => import('./VenueCard'), { ssr: false });
 const FollowAlertsPanel = dynamic(() => import('./FollowAlertsPanel'), { ssr: false });
@@ -144,9 +146,24 @@ export default function FavoritesTabPanel({
         };
     }, [missingIds]);
 
+    const cachedFavMap = React.useMemo(() => {
+        const cached = readPnmOfflineCache('favorites_venues', { allowExpiredWhenOffline: true });
+        const map = new Map();
+        if (Array.isArray(cached?.data)) {
+            cached.data.forEach((v) => { if (v?.id != null) map.set(String(v.id), v); });
+        }
+        return map;
+    }, [favIds]);
+
     const favVenues = favIds
-        .map(id => pool.get(String(id)) || hydrated[String(id)])
+        .map(id => pool.get(String(id)) || hydrated[String(id)] || cachedFavMap.get(String(id)))
         .filter(Boolean);
+
+    React.useEffect(() => {
+        if (favVenues.length > 0) {
+            writePnmOfflineCache('favorites_venues', favVenues.slice(0, 50));
+        }
+    }, [favVenues]);
 
     // Still resolving saved venues that are outside the current search — do not claim
     // the user has saved nothing while the lookups are in flight. `hydrating` only flips
@@ -188,6 +205,7 @@ export default function FavoritesTabPanel({
         <>
             {alertsPanel}
             {savedSeriesAndToursPanel}
+            <PokerPassportCard venues={favVenues} />
             <div className="results-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span className="results-count">{favVenues.length} Saved {favVenues.length !== 1 ? 'Venues' : 'Venue'}</span>
                 {favVenues.length >= 2 && (

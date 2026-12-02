@@ -698,36 +698,73 @@ KNOWN_CORRUPT_AMOUNTS = (
     | set(range(2011, datetime.now(timezone.utc).year + 3))
 )
 
+_GTD_PREFIX_KM_RE = re.compile(
+    r'\$\s*(\d+(?:\.\d+)?)\s*([KkMm])(?:\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b|\b(?=\s*(?:GTD|Guaranteed|Guarantee)\b))',
+    re.IGNORECASE,
+)
+_GTD_PREFIX_NUM_RE = re.compile(
+    r'\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b',
+    re.IGNORECASE,
+)
+_GTD_SUFFIX_KM_RE = re.compile(
+    r'\b(?:GTD|Guaranteed|Guarantee)[\s:=-]{1,12}\$\s*(\d+(?:\.\d+)?)\s*([KkMm])\b',
+    re.IGNORECASE,
+)
+_GTD_SUFFIX_NUM_RE = re.compile(
+    r'\b(?:GTD|Guaranteed|Guarantee)[\s:=-]{1,12}\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\b',
+    re.IGNORECASE,
+)
+
+
+def extract_guaranteed_amount(text: str, buy_in: int | None = None) -> int | None:
+    """Extract a guaranteed prize-pool amount without leaking across HTML into buy-in fields."""
+    if not text:
+        return None
+    plain = re.sub(r'<[^>]+>', ' ', str(text))
+    plain = re.sub(r'\s+', ' ', plain).strip()
+    if not plain:
+        return None
+
+    candidate = None
+    explicit_prefix = False
+    m_pkm = _GTD_PREFIX_KM_RE.search(plain)
+    if m_pkm:
+        mult = 1_000_000 if m_pkm.group(2).lower() == 'm' else 1_000
+        candidate = int(round(float(m_pkm.group(1)) * mult))
+        explicit_prefix = True
+    if candidate is None:
+        m_pnum = _GTD_PREFIX_NUM_RE.search(plain)
+        if m_pnum:
+            candidate = int(m_pnum.group(1).replace(',', ''))
+            explicit_prefix = True
+    if candidate is None:
+        m_skm = _GTD_SUFFIX_KM_RE.search(plain)
+        if m_skm:
+            mult = 1_000_000 if m_skm.group(2).lower() == 'm' else 1_000
+            candidate = int(round(float(m_skm.group(1)) * mult))
+    if candidate is None:
+        m_snum = _GTD_SUFFIX_NUM_RE.search(plain)
+        if m_snum:
+            candidate = int(m_snum.group(1).replace(',', ''))
+
+    if candidate is None or not (100 <= candidate <= 50_000_000):
+        return None
+    if buy_in is not None and candidate == buy_in and candidate < 500 and not explicit_prefix:
+        return None
+    return candidate
+
+
 def extract_buyin_from_block(block: str) -> tuple:
     """Extract (buy_in, guaranteed) from a text block, correctly distinguishing the two.
     Returns (buy_in_int_or_None, guaranteed_int_or_None)."""
-    gtd = None
+    gtd = extract_guaranteed_amount(block)
     buyin = None
 
-    # Step 1: Extract guaranteed amount (look for "$XK GTD" or "$X,000 GTD" patterns)
-    # Handle $XK shorthand → multiply by 1000
-    km = DOLLAR_K_RE.search(block)
-    if km:
-        gtd = int(km.group(1)) * 1000
-
-    # Handle "GTD $X" or "Guaranteed $X" or "$X GTD"
-    gm = re.search(r'(?:GTD|Guaranteed|guarantee)[:\s]*\$?([\d,]+)', block, re.I)
-    if gm:
-        try:
-            g_val = int(gm.group(1).replace(',', ''))
-            if g_val > 0:
-                gtd = g_val
-        except ValueError:
-            pass
-    # Also: "$X,000 GTD" where the full number is before GTD
-    gm2 = re.search(r'\$([\d,]+)\s*(?:GTD|Guaranteed)', block, re.I)
-    if gm2:
-        try:
-            g_val = int(gm2.group(1).replace(',', ''))
-            if g_val >= 1000:
-                gtd = g_val
-        except ValueError:
-            pass
+    # Fallback: bare "$XK" shorthand when no explicit GTD keyword matched
+    if gtd is None:
+        km = DOLLAR_K_RE.search(block)
+        if km:
+            gtd = int(km.group(1)) * 1000
 
     # Step 2: Look for EXPLICIT buy-in label (strongest signal)
     bm = BUYIN_LABEL_RE.search(block)
@@ -1110,6 +1147,31 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         if age_val is not None and not (18 <= age_val <= 21): age_val = None
     except (TypeError, ValueError):
         age_val = None
+    # Defensive guarantee normalization: recover explicit "$XK Gtd" from the
+    # event name and reject legacy buy-in echoes (e.g. guaranteed=60 on $60
+    # buy-in "$1K Gtd. NLH").
+    effective_gtd = guaranteed
+    try:
+        effective_gtd = int(effective_gtd) if effective_gtd not in (None, "", 0) else None
+    except (TypeError, ValueError):
+        effective_gtd = None
+    name_gtd = extract_guaranteed_amount(clean_name or "", buy_in=buy_in)
+    if name_gtd is not None and (
+        effective_gtd is None
+        or (buy_in is not None and effective_gtd == buy_in and effective_gtd < name_gtd)
+    ):
+        effective_gtd = name_gtd
+    elif (
+        effective_gtd is not None
+        and buy_in is not None
+        and effective_gtd == buy_in
+        and effective_gtd < 500
+        and name_gtd != effective_gtd
+    ):
+        effective_gtd = None
+    if effective_gtd is not None and not (100 <= effective_gtd <= 50_000_000):
+        effective_gtd = None
+
     r = {
         "venue_id": venue_id,
         "venue_name": venue_name,
@@ -1123,7 +1185,7 @@ def make_rec(venue_name:str, venue_id, batch_id:str, day:str, event_date,
         "buy_in": buy_in,
         "game_type": game_type,
         "format": fmt,
-        "guaranteed": guaranteed,
+        "guaranteed": effective_gtd,
         "starting_stack": int(starting_stack) if starting_stack and int(starting_stack) >= 1000 else None,
         # NEVER default to 20 minutes just because a level count was found —
         # that fabricated value was published and inflated completeness_score.
@@ -1952,7 +2014,7 @@ def extract_pdf(pdf_url:str, session=None) -> str:
 _PA_DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
 
 
-def _parse_money(s: str):
+def _parse_money(s: str, min_val: int = BUYIN_MIN, max_val: int = BUYIN_MAX):
     if not s: return None
     m = re.search(r'[\d,]+', str(s).replace(',', ''))
     if m:
@@ -1961,7 +2023,7 @@ def _parse_money(s: str):
             # Block known-corrupt amounts (membership fees, year numbers, price artifacts)
             if v in KNOWN_CORRUPT_AMOUNTS:
                 return None
-            return v if BUYIN_MIN <= v <= BUYIN_MAX else None
+            return v if min_val <= v <= max_val else None
         except: pass
     return None
 
@@ -1996,7 +2058,8 @@ def extract_pa_next_data(html:str, venue_name:str, vid, batch_id:str, url:str, s
                         return
                     game = game_from(tname or str(obj.get("gameType", "")))
                     fmt = fmt_from(tname or str(obj.get("format", "")))
-                    gtd = _parse_money(str(obj.get("guarantee") or obj.get("guaranteed") or ""))
+                    gtd_raw = str(obj.get("guarantee") or obj.get("guaranteed") or "")
+                    gtd = _parse_money(gtd_raw, min_val=100, max_val=50_000_000) or extract_guaranteed_amount(tname or "", buy_in=buyin)
                     
                     stack = obj.get("startingStack") or obj.get("chips")
                     # Validate starting stack (must be >= 1000 to be real chips)
@@ -2125,12 +2188,42 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 if not active:
                     continue
 
-        # Guaranteed prize
-        gtd = None
-        gm2 = re.search(r'(?:guaranteed|gtd)[^$]*\$?([\d,]+)', block, re.I)
-        if gm2:
-            try: gtd = int(gm2.group(1).replace(",",""))
-            except: pass
+        # Guaranteed prize — parse "$XK Gtd" / "$X,XXX GTD" without leaking across
+        # HTML tags into the <span class="buy-in"> element.
+        gtd = extract_guaranteed_amount(tname or raw_tname or "", buy_in=buyin)
+        if gtd is None:
+            gtd = extract_guaranteed_amount(block, buy_in=buyin)
+
+        # Inline structure metadata when PokerAtlas renders chips/levels/late-reg
+        # inside the tournament block.
+        plain_block = re.sub(r'<[^>]+>', ' ', block)
+        inline_stack = None
+        sm_inline = re.search(r'(?:starting\s*(?:stack|chips)[:\s]*(\d[\d,]{3,6})|\b(\d{1,3}(?:,\d{3})+)\s*(?:chips|starting\s*stack)\b)', plain_block, re.I)
+        if sm_inline:
+            try:
+                sv = int((sm_inline.group(1) or sm_inline.group(2)).replace(',', ''))
+                if 1000 <= sv <= 500000:
+                    inline_stack = sv
+            except ValueError:
+                pass
+        inline_level_min = None
+        lm_inline = re.search(r'\b(\d{1,3})\s*(?:-|\s)?min(?:ute)?s?\s*(?:levels?|blinds?)\b', plain_block, re.I)
+        if lm_inline:
+            try:
+                lv = int(lm_inline.group(1))
+                if 5 <= lv <= 120:
+                    inline_level_min = lv
+            except ValueError:
+                pass
+        inline_late_reg = None
+        lrm_inline = re.search(r'late\s*reg(?:istration)?[:\s]*((?:until\s+)?\d{1,2}:\d{2}\s*(?:AM|PM)|(?:through\s+|thru\s+|end\s+of\s+)?level\s+\d{1,2})', plain_block, re.I)
+        if lrm_inline:
+            inline_late_reg = lrm_inline.group(1).strip()[:200]
+        inline_struct_url = None
+        spdf_m = re.search(r'href=["\']([^"\']+\.pdf[^"\']*)["\']', block, re.I)
+        if spdf_m:
+            raw_pdf = spdf_m.group(1).strip()
+            inline_struct_url = ('https://www.pokeratlas.com' + raw_pdf) if raw_pdf.startswith('/') else raw_pdf
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2138,7 +2231,12 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
             seen.add(dk)
             rec = make_rec(venue_name, vid, batch_id, day, None, st, buyin, game,
                 fmt_from(tname or ""), gtd, tname or make_default_tournament_name(game, st, buyin, fmt_from(tname or "")),
-                url, "pokeratlas", h, state=state,
+                url, "pokeratlas", h,
+                starting_stack=inline_stack,
+                level_duration_minutes=inline_level_min,
+                late_reg=inline_late_reg,
+                struct_url=inline_struct_url,
+                state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)
             if rec:
@@ -4784,14 +4882,9 @@ def extract_pa_detail_rich(html: str) -> dict:
                 pass
 
     # ── Guaranteed Prize ─────────────────────────────────────────────────
-    gtd = re.search(r'(?:guaranteed|gtd|guarantee)[^$]*\$\s*([0-9,]+)', html, re.I)
-    if gtd:
-        try:
-            v = int(gtd.group(1).replace(',', ''))
-            if 100 <= v <= 10_000_000:
-                enrichment["guaranteed"] = v
-        except:
-            pass
+    gtd_val = extract_guaranteed_amount(html)
+    if gtd_val is not None:
+        enrichment["guaranteed"] = gtd_val
 
     # ── Bounty Amount ────────────────────────────────────────────────────
     bounty = re.search(r'(?:bounty|bounties)[:\s]*\$\s*([0-9,]+)', html, re.I)

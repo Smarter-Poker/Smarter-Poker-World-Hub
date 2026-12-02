@@ -2737,6 +2737,47 @@ class Wave3CollectorHardeningTests(unittest.TestCase):
             self.assertTrue(browser_heal.ensure_browser(log=lambda _: None, force=True))
             self.assertTrue(mock_run.called, "force=True must invoke playwright install even if stale chromium dir exists")
 
+    def test_parse_pa_html_parses_dollar_k_gtd_without_capturing_buyin(self):
+        html = (
+            '<section class="tournament-schedule">'
+            '<div class="tournament">'
+            '<span class="hour">8:30 AM</span>'
+            '<div class="name"><span>$1K Gtd. NLH</span></div>'
+            '<span class="buy-in">$60</span>'
+            '<span class="type">NLH</span>'
+            '<div class="details">Starting Chips: 20,000 | 20 min levels | Late Reg: Until 10:30 AM '
+            '<a href="/structures/daily-60.pdf">Structure</a></div>'
+            '<ul class="days"><li class="active">Wed</li></ul>'
+            '</div>'
+            '</section>'
+        )
+        rows = DAEMON.parse_pa_html(
+            html, "Fortune Poker Room", 3011, "11111111-1111-4111-8111-111111111111",
+            "https://www.pokeratlas.com/poker-room/fortune-poker-room-renton/tournaments",
+            state="WA",
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["buy_in"], 60)
+        self.assertEqual(row["guaranteed"], 1000)
+        self.assertEqual(row["starting_stack"], 20000)
+        self.assertEqual(row["level_duration_minutes"], 20)
+        self.assertEqual(row["late_registration"], "Until 10:30 AM")
+        self.assertEqual(row["structure_sheet_url"], "https://www.pokeratlas.com/structures/daily-60.pdf")
+
+    def test_extract_guaranteed_amount_supports_high_roller_and_rejects_buyin_echo(self):
+        self.assertEqual(DAEMON.extract_guaranteed_amount("$250K GTD Main Event", buy_in=1500), 250000)
+        self.assertEqual(DAEMON.extract_guaranteed_amount("$1.5M Guaranteed Championship", buy_in=3500), 1500000)
+        self.assertEqual(DAEMON.extract_guaranteed_amount("Guaranteed: $10,000", buy_in=200), 10000)
+        self.assertIsNone(DAEMON.extract_guaranteed_amount("<span>Gtd.</span><span class='buy-in'>$60</span>", buy_in=60))
+        rec = DAEMON.make_rec(
+            "Test Room", 9999, "11111111-1111-4111-8111-111111111111", "Wednesday", "2026-12-02", "11:00 AM", 60, "NLH",
+            None, 60, "$1K Gtd. NLH", "https://www.pokeratlas.com/poker-room/test/tournaments",
+            "pokeratlas", "a" * 64, state="NV", quality="scraped_verified", buyin_labelled=True,
+        )
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["guaranteed"], 1000)
+
 
 if __name__ == "__main__":
     unittest.main()
