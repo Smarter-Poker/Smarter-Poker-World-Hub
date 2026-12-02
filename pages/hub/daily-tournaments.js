@@ -296,8 +296,9 @@ export default function DailyTournaments() {
     const stats = swrData?.stats || {};
     const [stateOptions, setStateOptions] = useState([]);
     useEffect(() => {
-        if (!swrData?.byState) return;
-        setStateOptions(previous => mergeStateOptions(previous, swrData.byState, selectedState));
+        const stateSource = swrData?.stateCounts || swrData?.byState;
+        if (!stateSource) return;
+        setStateOptions(previous => mergeStateOptions(previous, stateSource, selectedState));
     }, [swrData, selectedState]);
     // Server HTML and the first paint have no schedule yet: say it is loading
     // instead of publishing "0 Tournaments" to crawlers and first paint.

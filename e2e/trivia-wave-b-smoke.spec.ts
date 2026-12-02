@@ -6,6 +6,7 @@ const TRIVIA_SMOKE_ROUTES = [
   '/hub/trivia/pvp',
   '/hub/trivia/study',
   '/hub/trivia/stats',
+  '/hub/trivia/quiz',
   '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/trivia/quiz/pot-odds-and-equity',
 ];
@@ -54,6 +55,32 @@ for (const viewport of VIEWPORTS) {
       const explanation = page.locator('[data-quiz-explanation="icm-q1"]');
       await expect(explanation).toBeVisible();
       await expect(explanation).toContainText('Correct:');
+    });
+
+    test('public quiz library filters topics and leaderboard switches Nightly Season tab cleanly', async ({ page }) => {
+      const quizResp = await page.goto('/hub/trivia/quiz', { waitUntil: 'domcontentloaded' });
+      expect(quizResp?.status()).toBe(200);
+      await expect(page.locator('[data-public-quiz-index="true"]')).toBeVisible();
+      const advBtn = page.locator('[data-quiz-level-filter="advanced"]');
+      await expect(advBtn).toBeVisible();
+      await advBtn.click();
+      await expect(advBtn).toHaveAttribute('aria-pressed', 'true');
+
+      const lbResp = await page.goto('/hub/trivia/leaderboard', { waitUntil: 'domcontentloaded' });
+      expect(lbResp?.status()).toBe(200);
+      const seasonTab = page.locator('[data-nightly-season-board="true"]');
+      await expect(seasonTab).toBeVisible();
+      await seasonTab.click();
+      await expect(seasonTab).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('settings renders Shot-Clock Ticks toggle and tournaments accepts round deep-link cleanly', async ({ page }) => {
+      const settingsResp = await page.goto('/hub/trivia/settings', { waitUntil: 'domcontentloaded' });
+      expect(settingsResp?.status()).toBe(200);
+      await expect(page.locator('#trivia-setting-shot-clock-ticks')).toBeVisible();
+
+      const tournResp = await page.goto('/hub/trivia/tournaments?round=2&tab=bracket', { waitUntil: 'domcontentloaded' });
+      expect(tournResp?.status()).toBe(200);
     });
   });
 }

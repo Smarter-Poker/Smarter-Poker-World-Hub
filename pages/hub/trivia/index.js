@@ -19,6 +19,7 @@ import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
 import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
+import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 
 const NightlyCountdownBanner = dynamic(
     () => import('../../../src/components/trivia/NightlyCountdownBanner'),
@@ -257,6 +258,11 @@ export default function TriviaHubPage({ modeAvailability }) {
             void router.replace(getTriviaModeRoute(matched.id));
         }
     }, [modeAvailability, router, router.isReady, router.query.mode]);
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
 
     // Account-owned values must never survive an identity transition.
     useEffect(() => {
@@ -526,15 +532,26 @@ export default function TriviaHubPage({ modeAvailability }) {
                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
                                 Free Topic Poker Quizzes
                             </h2>
-                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
-                                Zero Sign-In Required | Instant Explanations
-                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                    Zero Sign-In Required | Instant Explanations
+                                </span>
+                                <Link
+                                    href="/hub/trivia/quiz"
+                                    prefetch={false}
+                                    data-quiz-library-link="true"
+                                    style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textDecoration: 'none' }}
+                                >
+                                    Browse Full Quiz Library
+                                </Link>
+                            </div>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                             {listPublicQuizTopics().map((topic) => (
                                 <Link
                                     key={topic.slug}
                                     href={`/hub/trivia/quiz/${topic.slug}`}
+                                    prefetch={false}
                                     style={{
                                         minHeight: 44,
                                         padding: '8px 12px',
@@ -554,6 +571,112 @@ export default function TriviaHubPage({ modeAvailability }) {
                             ))}
                         </div>
                     </section>
+                    {userId && !authLoading ? (
+                        <section
+                            aria-label="Today's Trivia Checklist"
+                            data-trivia-daily-checklist="true"
+                            style={{
+                                maxWidth: 1100,
+                                margin: '14px auto 0',
+                                padding: '14px 16px',
+                                borderRadius: 12,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 10,
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
+                                    Today's Trivia Checklist
+                                </h2>
+                                <span style={{ fontSize: 12, color: '#86daff', fontWeight: 700 }}>
+                                    {currentStreak > 0 ? `${currentStreak}-Day Active Streak` : 'Start Your Streak Today'}
+                                </span>
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                <Link
+                                    href="/hub/trivia/daily"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: `1px solid ${dailyCompleted ? '#4ade80' : '#86daff'}`,
+                                        color: dailyCompleted ? '#4ade80' : '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    {dailyCompleted ? 'Daily Trivia Complete' : 'Play Daily Trivia'}
+                                </Link>
+                                <Link
+                                    href="/hub/trivia/study"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Study Due Misses
+                                </Link>
+                                <Link
+                                    href="/hub/trivia/achievements"
+                                    prefetch={false}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Check Claimable Achievements
+                                </Link>
+                                {modeAvailability?.tournaments ? (
+                                    <Link
+                                        href="/hub/trivia/tournaments"
+                                        prefetch={false}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '8px 12px',
+                                            borderRadius: 8,
+                                            background: '#0a1829',
+                                            border: '1px solid #86daff',
+                                            color: '#f2f7ff',
+                                            fontSize: 13,
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        Enter 8 PM CT Nightly
+                                    </Link>
+                                ) : null}
+                            </div>
+                        </section>
+                    ) : null}
                     <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>

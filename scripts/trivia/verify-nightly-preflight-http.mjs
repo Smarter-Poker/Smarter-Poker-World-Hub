@@ -81,10 +81,27 @@ export function buildPreflightSpecs(base = DEFAULT_PREFLIGHT_BASE) {
             id: 'pvp_ratings',
             url: `${root}/api/trivia/pvp/ratings?limit=10`,
             validate: async (res) => {
+                const serverTiming = res.headers.get('server-timing') || '';
+                const cacheControl = res.headers.get('cache-control') || '';
                 const body = await res.json().catch(() => null);
+                const timingOk = /total;dur=/i.test(serverTiming);
                 return {
-                    passed: res.status === 200 && body?.success === true && Array.isArray(body?.leaderboard),
-                    detail: `HTTP ${res.status} | Leaderboard=${Array.isArray(body?.leaderboard) ? body.leaderboard.length : 0}`,
+                    passed: res.status === 200 && body?.success === true && Array.isArray(body?.leaderboard) && timingOk,
+                    detail: `HTTP ${res.status} | Leaderboard=${Array.isArray(body?.leaderboard) ? body.leaderboard.length : 0} | Server-Timing=${serverTiming || 'missing'} | Cache=${cacheControl}`,
+                };
+            },
+        },
+        {
+            id: 'championship_standings',
+            url: `${root}/api/trivia/championship?limit=10`,
+            validate: async (res) => {
+                const serverTiming = res.headers.get('server-timing') || '';
+                const cacheControl = res.headers.get('cache-control') || '';
+                const body = await res.json().catch(() => null);
+                const timingOk = /total;dur=/i.test(serverTiming);
+                return {
+                    passed: res.status === 200 && body?.success === true && Array.isArray(body?.items) && timingOk,
+                    detail: `HTTP ${res.status} | Standings=${Array.isArray(body?.items) ? body.items.length : 0} | Server-Timing=${serverTiming || 'missing'} | Cache=${cacheControl}`,
                 };
             },
         },
@@ -98,6 +115,18 @@ export function buildPreflightSpecs(base = DEFAULT_PREFLIGHT_BASE) {
                 return {
                     passed: ok,
                     detail: `HTTP ${res.status} | Content-Type=${contentType}`,
+                };
+            },
+        },
+        {
+            id: 'seo_quiz_index',
+            url: `${root}/hub/trivia/quiz`,
+            validate: async (res) => {
+                const text = await res.text();
+                const ok = res.status === 200 && text.includes('CollectionPage') && text.includes('ItemList');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | CollectionPage+ItemList=${ok}`,
                 };
             },
         },

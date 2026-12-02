@@ -338,6 +338,7 @@ export const STATIC_PAGES = [
   { path: '/hub/trivia/time-attack', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/mixed', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
+  { path: '/hub/trivia/quiz', priority: '0.8', changefreq: 'weekly' },
   ...listPublicQuizTopics().map((topic) => ({
     path: `/hub/trivia/quiz/${topic.slug}`,
     priority: '0.75',

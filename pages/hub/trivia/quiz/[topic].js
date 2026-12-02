@@ -95,6 +95,8 @@ export default function PublicPokerQuizTopicPage({ topic, otherTopics = [] }) {
                         <span>/</span>
                         <Link href="/hub/trivia" style={{ color: '#86daff', textDecoration: 'none' }}>Poker Trivia</Link>
                         <span>/</span>
+                        <Link href="/hub/trivia/quiz" style={{ color: '#86daff', textDecoration: 'none' }}>Free Poker Quizzes</Link>
+                        <span>/</span>
                         <span style={{ color: '#f2f7ff' }}>{topic.heading}</span>
                     </nav>
 

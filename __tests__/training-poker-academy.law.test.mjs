@@ -995,4 +995,16 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   assert.match(academyIndex, /Coaching Dossier/);
   assert.match(academyIndex, /syncGuestProgressToAccount/);
   assert.match(academyIndex, /inboundDuelCode/);
+
+  // 8. Academy modals render via createPortal above UniversalHeader (z-index 10050)
+  for (const modalFile of [
+    'src/components/training/academy/CheatSheetDrawer.jsx',
+    'src/components/training/academy/LingoEncyclopediaModal.jsx',
+    'src/components/training/academy/PlacementQuizModal.jsx',
+  ]) {
+    const src = read(modalFile);
+    assert.match(src, /createPortal/, `${modalFile} must portal to document.body above UniversalHeader`);
+    const zMatch = src.match(/zIndex:\s*(\d+)/);
+    assert.ok(zMatch && Number(zMatch[1]) > 10050, `${modalFile} zIndex must exceed UniversalHeader (10050)`);
+  }
 });
