@@ -47,6 +47,8 @@ export function resolveTriviaKeyAction(event, {
 
     if (allowArrows && key === 'ArrowLeft') return { type: 'prev' };
     if (allowArrows && key === 'ArrowRight') return { type: 'next' };
+    if (key === 'm' || key === 'M') return { type: 'mute' };
+    if (key === '?') return { type: 'help' };
 
     return null;
 }

@@ -47,6 +47,7 @@ function parseLimit(raw) {
 }
 
 export default async function handler(req, res) {
+    const reqStartedAt = Date.now();
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
@@ -57,6 +58,7 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-pvp-ratings' })) return;
 
     const hasAuthContext = Boolean(req.headers?.authorization || req.headers?.cookie);
+    res.setHeader('Vary', 'Authorization, Cookie');
     res.setHeader(
         'Cache-Control',
         hasAuthContext
@@ -215,6 +217,8 @@ export default async function handler(req, res) {
             }
         }
 
+        const totalDur = Math.max(0, Date.now() - reqStartedAt);
+        res.setHeader('Server-Timing', `total;dur=${totalDur}`);
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

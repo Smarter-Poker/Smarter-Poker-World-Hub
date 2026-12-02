@@ -17,13 +17,23 @@
 const ALLOWED_READ_ENDPOINTS = new Set([
     '/api/trivia/nightly/schedule',
     '/api/trivia/pvp/ratings',
+    '/api/trivia/championship',
+    '/hub/trivia/tournaments',
     '/api/health',
+]);
+
+export const EIGHT_PM_SUITE_ENDPOINTS = Object.freeze([
+    '/api/trivia/nightly/schedule',
+    '/api/trivia/pvp/ratings',
+    '/api/trivia/championship',
+    '/hub/trivia/tournaments',
 ]);
 
 export function parseBenchmarkArgs(argv = process.argv.slice(2)) {
     const opts = {
         baseUrl: 'https://smarter.poker',
         endpoint: '/api/trivia/nightly/schedule',
+        suite: null,
         concurrency: 20,
         requests: 60,
         timeoutMs: 15000,
@@ -33,14 +43,18 @@ export function parseBenchmarkArgs(argv = process.argv.slice(2)) {
         if (!raw.startsWith('--')) continue;
         const [flag, ...rest] = raw.slice(2).split('=');
         const value = rest.join('=');
-        if (flag === 'base-url' && value) opts.baseUrl = value.replace(/\/+$/, '');
+        if ((flag === 'base-url' || flag === 'base') && value) opts.baseUrl = value.replace(/\/+$/, '');
         else if (flag === 'endpoint' && value) opts.endpoint = value.startsWith('/') ? value : `/${value}`;
+        else if (flag === 'suite' && value) opts.suite = value.trim().toLowerCase();
         else if (flag === 'concurrency') opts.concurrency = Math.max(1, Math.min(256, Number.parseInt(value, 10) || 20));
         else if (flag === 'requests') opts.requests = Math.max(1, Math.min(1000, Number.parseInt(value, 10) || 60));
         else if (flag === 'timeout-ms') opts.timeoutMs = Math.max(1000, Math.min(60000, Number.parseInt(value, 10) || 15000));
     }
 
-    if (!ALLOWED_READ_ENDPOINTS.has(opts.endpoint)) {
+    if (opts.suite && opts.suite !== '8pm') {
+        throw new Error(`Unsupported benchmark suite: ${opts.suite}`);
+    }
+    if (!opts.suite && !ALLOWED_READ_ENDPOINTS.has(opts.endpoint)) {
         throw new Error(`Unsupported read-only benchmark endpoint: ${opts.endpoint}`);
     }
     return opts;

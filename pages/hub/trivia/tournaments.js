@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -15,16 +16,33 @@ import useTriviaRealtimeSync from '../../../src/hooks/useTriviaRealtimeSync';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
-import MonthlyChampionshipPanel from '../../../src/components/trivia/MonthlyChampionshipPanel';
-import FriendChallengePanel from '../../../src/components/trivia/FriendChallengePanel';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
-import ShareResultCardModal from '../../../src/components/trivia/ShareResultCardModal';
-import PostSettlementReviewDrawer from '../../../src/components/trivia/PostSettlementReviewDrawer';
+const MonthlyChampionshipPanel = dynamic(
+    () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
+    { ssr: false },
+);
+const FriendChallengePanel = dynamic(
+    () => import('../../../src/components/trivia/FriendChallengePanel'),
+    { ssr: false },
+);
+const ShareResultCardModal = dynamic(
+    () => import('../../../src/components/trivia/ShareResultCardModal'),
+    { ssr: false },
+);
+const PostSettlementReviewDrawer = dynamic(
+    () => import('../../../src/components/trivia/PostSettlementReviewDrawer'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { TRIVIA_INTRO_ART_TOURNAMENTS } from '../../../src/config/triviaIntroArt.mjs';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
+import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
 import { clockHeartbeatTick, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
@@ -1451,6 +1469,75 @@ function TournamentPageExperience({ user, authLoading }) {
         </TriviaHelpButton>
     );
 
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
+
+    // Pre-8-PM idle asset warmup for registered players so Round 1 opens cleanly at 8:00:00 PM CT.
+    useEffect(() => {
+        if (typeof window === 'undefined' || !myRun?.entered || activeQuestion) return undefined;
+        const scheduleIdle = typeof window.requestIdleCallback === 'function'
+            ? (cb) => window.requestIdleCallback(cb, { timeout: 3000 })
+            : (cb) => window.setTimeout(cb, 800);
+        const cancelIdle = typeof window.cancelIdleCallback === 'function'
+            ? (id) => window.cancelIdleCallback(id)
+            : (id) => window.clearTimeout(id);
+        const handle = scheduleIdle(() => {
+            void import('../../../src/components/trivia/PostSettlementReviewDrawer');
+            void import('../../../src/components/trivia/ShareResultCardModal');
+        });
+        return () => cancelIdle(handle);
+    }, [activeQuestion, myRun?.entered]);
+
+    const nightlyFaqJsonLd = useMemo(() => ({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+            {
+                '@type': 'Question',
+                name: 'What Time Does The Smarter.Poker Nightly Trivia Tournament Start?',
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'The Smarter.Poker Nightly Trivia Tournament starts every evening at 8:00 PM Central Time with server-timed single-elimination rounds.',
+                },
+            },
+            {
+                '@type': 'Question',
+                name: 'How Much Does Nightly Trivia Tournament Entry Cost?',
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Your first Nightly Trivia Tournament entry is free via the Trivia Treasury. Subsequent entries cost 100 Diamonds with full payout ladder disclosure before registration closes.',
+                },
+            },
+            {
+                '@type': 'Question',
+                name: 'How Are Ties Broken In The Nightly Poker Trivia Bracket?',
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Matchups are decided by more correct answers, then lower total server-measured answer time, then earlier round completion, then better bracket seed.',
+                },
+            },
+            {
+                '@type': 'Question',
+                name: 'What Are Smarter Horses In Nightly Poker Trivia?',
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Smarter Horses are transparently labeled AI field competitors that fill open bracket seats so every 8 PM CT Nightly runs on time with a full bracket and guaranteed payout structure.',
+                },
+            },
+        ],
+    }), []);
+
+    const sharedRoundNum = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;
+    const isSharedInvite = router.query?.ref === 'trivia_invite';
+    const dynamicOgTitle = Number.isInteger(sharedRoundNum) && sharedRoundNum >= 1 && sharedRoundNum <= 9
+        ? `Nightly Poker Trivia Round ${sharedRoundNum} Bracket`
+        : isSharedInvite
+            ? 'Join Me At 8 PM CT Nightly Poker Trivia'
+            : '8 PM CT Nightly Poker Trivia Tournament';
+    const dynamicOgImage = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=8+PM+CT+NIGHTLY&title=${encodeURIComponent(dynamicOgTitle)}&subtitle=${encodeURIComponent('First Nightly Free | 100 Diamonds Bracket | Server-Timed Rounds')}`;
+
     return (
         <TriviaErrorBoundary pageName="Tournaments">
             <PageTransition>
@@ -1458,6 +1545,8 @@ function TournamentPageExperience({ user, authLoading }) {
                     title="Nightly Trivia Tournament"
                     description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, Disclosed Smarter Horses, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
+                    ogImage={dynamicOgImage}
+                    jsonLd={nightlyFaqJsonLd}
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
                 />
                 <HubPageSummarySchema page="trivia-tournaments" />
@@ -1715,6 +1804,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     <p className="trivia-console-copy tc-ink--red" role="alert">{dialogError?.message}</p>
                     <p className="trivia-console-copy tc-ink--muted">A Failed Or Duplicate Request Never Creates A Second Tournament Charge.</p>
                 </TriviaConsoleDialog>
+                <TriviaKeyboardShortcutsModal />
             </PageTransition>
         </TriviaErrorBoundary>
     );

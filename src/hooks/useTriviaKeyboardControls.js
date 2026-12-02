@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { resolveTriviaKeyAction } from '../lib/trivia/keyboardControlsModel.mjs';
+import { toggleMute, unlockTriviaAudio } from '../lib/trivia/triviaAudio';
 
 export { resolveTriviaKeyAction };
+
+export const TRIVIA_SHORTCUTS_EVENT = 'sp:trivia-shortcuts-toggle';
 
 export default function useTriviaKeyboardControls({
     enabled = true,
@@ -13,6 +16,8 @@ export default function useTriviaKeyboardControls({
     onAdvance,
     onPrev,
     onNext,
+    onToggleMute,
+    onToggleHelp,
 }) {
     const latestRef = useRef({
         enabled,
@@ -24,6 +29,8 @@ export default function useTriviaKeyboardControls({
         onAdvance,
         onPrev,
         onNext,
+        onToggleMute,
+        onToggleHelp,
     });
     latestRef.current = {
         enabled,
@@ -35,7 +42,28 @@ export default function useTriviaKeyboardControls({
         onAdvance,
         onPrev,
         onNext,
+        onToggleMute,
+        onToggleHelp,
     };
+
+    // Silently unlock Web Audio on first user gesture (iOS Safari requirement).
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        let unlocked = false;
+        const handleFirstGesture = () => {
+            if (unlocked) return;
+            unlocked = true;
+            unlockTriviaAudio();
+            window.removeEventListener('pointerdown', handleFirstGesture);
+            window.removeEventListener('keydown', handleFirstGesture);
+        };
+        window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+        window.addEventListener('keydown', handleFirstGesture, { passive: true });
+        return () => {
+            window.removeEventListener('pointerdown', handleFirstGesture);
+            window.removeEventListener('keydown', handleFirstGesture);
+        };
+    }, []);
 
     useEffect(() => {
         if (!enabled || typeof window === 'undefined') return undefined;
@@ -62,6 +90,14 @@ export default function useTriviaKeyboardControls({
             } else if (action.type === 'next' && typeof cfg.onNext === 'function') {
                 event.preventDefault();
                 cfg.onNext();
+            } else if (action.type === 'mute') {
+                event.preventDefault();
+                if (typeof cfg.onToggleMute === 'function') cfg.onToggleMute();
+                else toggleMute();
+            } else if (action.type === 'help') {
+                event.preventDefault();
+                if (typeof cfg.onToggleHelp === 'function') cfg.onToggleHelp();
+                else window.dispatchEvent(new CustomEvent(TRIVIA_SHORTCUTS_EVENT));
             }
         };
         window.addEventListener('keydown', onKeyDown);
