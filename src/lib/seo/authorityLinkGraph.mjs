@@ -115,3 +115,61 @@ export function resolveCompareEditorialDesk(slug) {
   }
   return EDITORIAL_DESKS.solver;
 }
+
+/**
+ * Resolve the owning Smarter.Poker E-E-A-T editorial desk for any public
+ * canonical URL or path (used by CitationBacklinkBox across 500+ public pages).
+ */
+export function resolveEditorialDeskByPath(urlOrPath) {
+  const pathStr = String(urlOrPath || '')
+    .trim()
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .split(/[?#]/)[0]
+    .toLowerCase();
+
+  if (
+    pathStr.startsWith('/poker-rooms') ||
+    pathStr.startsWith('/hub/venues') ||
+    pathStr.startsWith('/hub/poker-near-me') ||
+    pathStr.startsWith('/hub/home-games') ||
+    pathStr.includes('rake-and-jackpot') ||
+    pathStr.includes('waitlist-turnover') ||
+    pathStr.includes('dealer-toke')
+  ) {
+    return EDITORIAL_DESKS.venues;
+  }
+
+  if (
+    pathStr.startsWith('/poker-series') ||
+    pathStr.startsWith('/hub/series') ||
+    pathStr.startsWith('/hub/tours') ||
+    pathStr.startsWith('/freerolls') ||
+    pathStr.includes('icm') ||
+    pathStr.includes('bubble') ||
+    pathStr.includes('bounty') ||
+    pathStr.includes('satellite') ||
+    pathStr.includes('m-ratio') ||
+    pathStr.includes('late-reg') ||
+    pathStr.includes('mtt-') ||
+    pathStr.includes('tournament') ||
+    pathStr.includes('best-poker-players')
+  ) {
+    return EDITORIAL_DESKS.tournaments;
+  }
+
+  if (
+    /^\/api\//.test(pathStr) ||
+    pathStr.startsWith('/facts') ||
+    pathStr.startsWith('/press') ||
+    pathStr.startsWith('/verification-methodology') ||
+    pathStr.startsWith('/editorial-standards') ||
+    pathStr.startsWith('/authors') ||
+    pathStr.includes('club-software') ||
+    pathStr.includes('union-settlement') ||
+    pathStr.includes('mcp')
+  ) {
+    return EDITORIAL_DESKS.ai;
+  }
+
+  return EDITORIAL_DESKS.solver;
+}

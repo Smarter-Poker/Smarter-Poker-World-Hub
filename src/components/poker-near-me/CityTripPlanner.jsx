@@ -188,14 +188,27 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
       {state.status === 'error' && <p className={`${styles.copy} ${styles.error}`} role="alert">{state.error}</p>}
       {state.status === 'loading' && <p className={styles.copy} role="status">Reading Schedules For Your Trip...</p>}
 
-      {state.status === 'ready' && plan && (
+      {state.status === 'ready' && plan && (() => {
+        const tripVenueIds = [...new Set(
+          (plan.days || []).flatMap((d) => (d.rows || []).map((r) => Number(r.venue_id))).filter((n) => Number.isFinite(n) && n > 0)
+        )].slice(0, 12);
+        const totalBuyins = (plan.days || []).reduce(
+          (sum, d) => sum + (d.rows || []).reduce((acc, r) => acc + (Number(r.buy_in) > 0 ? Number(r.buy_in) : 0), 0),
+          0,
+        );
+        const icsFeedHref = tripVenueIds.length > 0
+          ? `/api/poker/calendar-feed?venue_ids=${encodeURIComponent(tripVenueIds.join(','))}&start=${encodeURIComponent(plan.first)}&end=${encodeURIComponent(plan.last)}`
+          : null;
+        return (
         <div className={styles.list} data-pnm-city-trip-result="ready">
           <p className={styles.copy} role="status">
             {plan.city}, {plan.state}: {plan.total} {plan.total === 1 ? 'Tournament' : 'Tournaments'} And {plan.series.length} Series From {formatDay(plan.first)} To {formatDay(plan.last)}.
+            {totalBuyins > 0 ? ` Combined Listed Buy-Ins: $${totalBuyins.toLocaleString()}.` : ''}
           </p>
           <div className={styles.actions}>
             <button type="button" className={styles.button} onClick={copyLink}>Copy Trip Link</button>
             <a className={styles.button} href={shareUrl}>Open Trip Link</a>
+            {icsFeedHref && <a className={styles.button} href={icsFeedHref}>Subscribe Calendar (ICS)</a>}
           </div>
           {copied && <p className={styles.copy} role="status">{copied}</p>}
 
@@ -258,7 +271,8 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
             ? <DiscoveryNextSteps kind="tournament" context="empty" title={`No Published Poker In ${plan.city} For These Dates. Keep Playing`} />
             : <DiscoveryNextSteps kind={plan.total > 0 ? 'tournament' : 'cash'} context="trip" />}
         </div>
-      )}
+        );
+      })()}
     </PokerNearMePanelShell>
   );
 }

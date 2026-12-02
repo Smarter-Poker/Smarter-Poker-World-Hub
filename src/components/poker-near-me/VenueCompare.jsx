@@ -94,8 +94,12 @@ function getFieldValue(venue, field, userLocation, liveDataMap = {}, liveLoading
   }
 }
 
-export default function VenueCompare({ venues = [], userLocation, onClose }) {
-  const [selectedIds, setSelectedIds] = useState([]);
+export default function VenueCompare({ venues = [], userLocation, onClose, initialSelectedIds = [] }) {
+  const [selectedIds, setSelectedIds] = useState(() =>
+    Array.isArray(initialSelectedIds)
+      ? [...new Set(initialSelectedIds.map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 3)
+      : []
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [liveData, setLiveData] = useState({});
   const [liveLoading, setLiveLoading] = useState(true);
@@ -103,6 +107,14 @@ export default function VenueCompare({ venues = [], userLocation, onClose }) {
   // advertised 2-3 venue comparison was capped at 2 and '+ Add Venue' dead-clicked
   // (its onClick was `setSelectedIds(prev => prev)` — a no-op).
   const [showPicker, setShowPicker] = useState(false);
+
+  useEffect(() => {
+    if (!Array.isArray(initialSelectedIds) || initialSelectedIds.length === 0) return;
+    const normalized = [...new Set(initialSelectedIds.map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 3);
+    if (normalized.length > 0) {
+      setSelectedIds((prev) => (prev.length === 0 ? normalized : prev));
+    }
+  }, [initialSelectedIds]);
 
   useEffect(() => {
     let mounted = true;

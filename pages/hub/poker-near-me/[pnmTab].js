@@ -3484,6 +3484,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             venueMaxGtd={venueMaxGtd}
             promotionVenueIds={promotionVenueIds}
             pnmReviewStatsMap={pnmReviewStatsMap}
+            checkinCounts={checkinCounts}
             setActiveTab={navigateActiveTab}
             router={router}
             openVenueModal={openVenueModal}
