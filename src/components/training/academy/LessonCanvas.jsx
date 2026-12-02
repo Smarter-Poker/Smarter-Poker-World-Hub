@@ -5,10 +5,11 @@
  *   - Real custom deck visuals via Card.tsx
  *   - Real chip denomination visuals via Chip.tsx
  *   - Responsive 6-Max / 9-Max SVG Oval Poker Table diagrams
- *   - Contextual interactive sandboxes across all 5 Phases (Hand Rankings, Bet Sizing, Verbal Actions, Casino Walkthrough, Matchup, Pot Odds, Board Texture & SPR, Exploit Matrix, Variance, PLO Checker)
+ *   - Contextual interactive sandboxes across all 5 Phases (13 inline widgets)
  *   - Live math boxes (computed by pokerMath.js)
  *   - Clickable inline Lingo popovers (reading academy/lingo.js & /glossary)
- *   - In-lesson bookmarks ("Save To My Study Sheet")
+ *   - In-lesson bookmarks ("Save To My Study Sheet") & personal 1-sentence takeaways
+ *   - Hands-free Web Speech Audio Narrator with 0.85x / 1.0x / 1.25x speed toggle
  *   - Reading Comfort Toggle ("Large / High-Contrast Mode")
  *   - Myth-Buster card, Beginner Trap alert, Winning Habit box
  *   - Ungraded inline Quick Comprehension Check
@@ -27,8 +28,11 @@ import {
   Eye,
   HelpCircle,
   Lightbulb,
+  PenLine,
+  Save,
   Sparkles,
   Square,
+  Trash2,
   Volume2,
 } from 'lucide-react';
 import Card from '../Card';
@@ -40,7 +44,10 @@ import {
   InlineFirstCasinoWalkthrough,
   InlineHandRankingsExplorer,
   InlineMatchupVisualizer,
+  InlinePositionRangeHeatStrip,
   InlinePotOddsSandbox,
+  InlineTiltResetTimer,
+  InlineTurnRiverDecisionTree,
   InlineVarianceSimulator,
   InlineVerbalActionSimulator,
   SvgOvalPokerTable,
@@ -51,7 +58,13 @@ import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
+const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
+const SPEECH_SPEED_OPTIONS = [
+  { rate: 0.85, label: '0.85x' },
+  { rate: 1.0, label: '1.0x' },
+  { rate: 1.25, label: '1.25x' },
+];
 
 function readBookmarksSafe() {
   if (typeof window === 'undefined') return [];
@@ -69,6 +82,26 @@ function writeBookmarksSafe(items) {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
+  } catch {}
+}
+
+function readLessonNotesSafe() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LESSON_NOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLessonNotesSafe(items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LESSON_NOTES_KEY, JSON.stringify(items));
     window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
   } catch {}
 }
@@ -143,17 +176,24 @@ export default function LessonCanvas({ lesson }) {
   const [speechRate, setSpeechRate] = useState(1.0);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [bookmarks, setBookmarks] = useState([]);
+  const [lessonNotes, setLessonNotes] = useState([]);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteSavedNotice, setNoteSavedNotice] = useState(false);
   const [readingComfort, setReadingComfort] = useState(false);
 
   useEffect(() => {
     setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
     setBookmarks(readBookmarksSafe());
+    setLessonNotes(readLessonNotesSafe());
     if (typeof window !== 'undefined') {
       try {
         setReadingComfort(window.localStorage.getItem(READING_COMFORT_KEY) === '1');
       } catch {}
     }
-    const syncBookmarks = () => setBookmarks(readBookmarksSafe());
+    const syncBookmarks = () => {
+      setBookmarks(readBookmarksSafe());
+      setLessonNotes(readLessonNotesSafe());
+    };
     if (typeof window !== 'undefined') {
       window.addEventListener('sp-academy-bookmarks-updated', syncBookmarks);
       window.addEventListener('storage', syncBookmarks);
@@ -170,6 +210,10 @@ export default function LessonCanvas({ lesson }) {
     setSelectedQuickIdx(null);
     setActiveLingo(null);
     setSpeaking(false);
+    setNoteSavedNotice(false);
+    const currentLid = String(lesson?.id || '');
+    const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
+    setNoteDraft(existing?.text || '');
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -251,6 +295,22 @@ export default function LessonCanvas({ lesson }) {
     return parts.filter(Boolean).join('. ');
   }
 
+  function startSpeechWithRate(rateValue) {
+    if (!speechSupported || typeof window === 'undefined') return;
+    const synth = window.speechSynthesis;
+    try {
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
+      utterance.rate = rateValue;
+      utterance.onend = () => setSpeaking(false);
+      utterance.onerror = () => setSpeaking(false);
+      setSpeaking(true);
+      synth.speak(utterance);
+    } catch {
+      setSpeaking(false);
+    }
+  }
+
   function handleToggleSpeech() {
     if (!speechSupported || typeof window === 'undefined') return;
     const synth = window.speechSynthesis;
@@ -261,17 +321,46 @@ export default function LessonCanvas({ lesson }) {
       setSpeaking(false);
       return;
     }
-    try {
-      synth.cancel();
-      const utter = new SpeechSynthesisUtterance(buildLessonSpeechText());
-      utter.rate = speechRate;
-      utter.onend = () => setSpeaking(false);
-      utter.onerror = () => setSpeaking(false);
-      setSpeaking(true);
-      synth.speak(utter);
-    } catch {
-      setSpeaking(false);
+    startSpeechWithRate(speechRate);
+  }
+
+  function handleSelectSpeechRate(nextRate) {
+    setSpeechRate(nextRate);
+    if (speaking) {
+      startSpeechWithRate(nextRate);
     }
+  }
+
+  const savedLessonNote = lessonNotes.find((item) => item.lessonId === lessonId) || null;
+
+  function handleSaveLessonNote() {
+    const trimmed = noteDraft.trim();
+    if (!trimmed || !lessonId) return;
+    const current = readLessonNotesSafe();
+    const noteId = `note::${lessonId}`;
+    const entry = {
+      id: noteId,
+      lessonId,
+      headline: lesson.headline || 'Academy Lesson',
+      text: trimmed,
+      savedAt: new Date().toISOString(),
+    };
+    const updated = [entry, ...current.filter((item) => item.lessonId !== lessonId && item.id !== noteId)];
+    writeLessonNotesSafe(updated);
+    setLessonNotes(updated);
+    setNoteDraft(trimmed);
+    setNoteSavedNotice(true);
+  }
+
+  function handleDeleteLessonNote() {
+    if (!lessonId) return;
+    const current = readLessonNotesSafe();
+    const noteId = `note::${lessonId}`;
+    const updated = current.filter((item) => item.lessonId !== lessonId && item.id !== noteId);
+    writeLessonNotesSafe(updated);
+    setLessonNotes(updated);
+    setNoteDraft('');
+    setNoteSavedNotice(false);
   }
 
   function handleSelectQuick(idx) {
@@ -358,28 +447,37 @@ export default function LessonCanvas({ lesson }) {
                   {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
                   <span>{speaking ? 'Stop Audio' : 'Listen To Lesson'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const rates = [0.9, 1.0, 1.25, 1.5];
-                    const next = rates[(rates.indexOf(speechRate) + 1) % rates.length];
-                    setSpeechRate(next);
-                  }}
-                  aria-label="Change narration playback speed"
-                  style={{
-                    minHeight: 38,
-                    padding: '0 10px',
-                    borderRadius: 6,
-                    border: '1px solid rgba(148,163,184,0.25)',
-                    background: 'rgba(6, 16, 31, 0.72)',
-                    color: '#CBD5E1',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
+                <div
+                  role="group"
+                  aria-label="Audio Playback Speed"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                 >
-                  {speechRate}x
-                </button>
+                  {SPEECH_SPEED_OPTIONS.map((opt) => {
+                    const active = speechRate === opt.rate;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => handleSelectSpeechRate(opt.rate)}
+                        aria-pressed={active}
+                        aria-label={`Set narration playback speed to ${opt.label}`}
+                        style={{
+                          minHeight: 38,
+                          padding: '0 9px',
+                          borderRadius: 6,
+                          border: active ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
+                          background: active ? 'rgba(0, 212, 255, 0.18)' : 'rgba(6, 16, 31, 0.72)',
+                          color: active ? '#00D4FF' : '#CBD5E1',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>
@@ -499,12 +597,15 @@ export default function LessonCanvas({ lesson }) {
       {/* Contextual Interactive Sandboxes Across All 5 Phases */}
       {lessonId.startsWith('lesson-1-2-') && <InlineHandRankingsExplorer />}
       {lessonId.startsWith('lesson-1-3-') && <InlineBetSizingSimulator />}
+      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && <InlinePositionRangeHeatStrip />}
       {lessonId.startsWith('lesson-2-2-') && <InlineVerbalActionSimulator />}
       {lessonId.startsWith('lesson-2-4-') && <InlineFirstCasinoWalkthrough />}
       {lessonId.startsWith('lesson-3-1-') && <InlineMatchupVisualizer />}
       {lessonId.startsWith('lesson-3-4-') && <InlinePotOddsSandbox />}
       {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && <InlineBoardTextureClassifier />}
+      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && <InlineTurnRiverDecisionTree />}
       {lessonId.startsWith('lesson-5-1-') && <InlineExploitAndPloWidget variant="exploit" />}
+      {lessonId.startsWith('lesson-5-2-') && <InlineTiltResetTimer />}
       {lessonId.startsWith('lesson-5-3-') && <InlineVarianceSimulator />}
       {lessonId.startsWith('lesson-5-4-') && <InlineExploitAndPloWidget variant="plo" />}
 
@@ -749,6 +850,131 @@ export default function LessonCanvas({ lesson }) {
           )}
         </div>
       )}
+
+      {/* Personal 1-Sentence Lesson Takeaway Scratchpad */}
+      <section
+        aria-label="My 1-Sentence Lesson Takeaway"
+        style={{
+          padding: 16,
+          borderRadius: 8,
+          background: readingComfort ? '#040D18' : '#06101F',
+          border: '1px solid rgba(0, 212, 255, 0.28)',
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <PenLine size={14} aria-hidden="true" />
+            <span>My 1-Sentence Lesson Takeaway</span>
+          </div>
+          {(noteSavedNotice || (savedLessonNote && savedLessonNote.text === noteDraft.trim())) && (
+            <span
+              role="status"
+              aria-live="polite"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(74, 222, 128, 0.14)',
+                border: '1px solid rgba(74, 222, 128, 0.35)',
+                color: '#86EFAC',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <CheckCircle2 size={13} aria-hidden="true" />
+              <span>Saved To My Study Notes</span>
+            </span>
+          )}
+        </div>
+
+        <label htmlFor={`sp-lesson-note-${lessonId}`} style={{ fontSize: 13 + fontBump, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+          Summarize Your Main Lesson Rule In 1 Clear Sentence So It Shows Up Inside Your Pocket Cheat Sheet Notes.
+        </label>
+
+        <textarea
+          id={`sp-lesson-note-${lessonId}`}
+          rows={2}
+          maxLength={280}
+          value={noteDraft}
+          onChange={(e) => {
+            setNoteDraft(e.target.value);
+            if (noteSavedNotice) setNoteSavedNotice(false);
+          }}
+          placeholder="Example: Open Tight From UTG And Widen Aggressively On The Button..."
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '10px 12px',
+            borderRadius: 6,
+            background: '#040D18',
+            border: '1px solid rgba(56, 189, 248, 0.32)',
+            color: '#F8FAFC',
+            fontSize: 13.5 + fontBump,
+            lineHeight: 1.5,
+            fontFamily: 'inherit',
+            resize: 'vertical',
+          }}
+        />
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
+            <button
+              type="button"
+              onClick={handleSaveLessonNote}
+              disabled={!noteDraft.trim()}
+              style={{
+                minHeight: 38,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: noteDraft.trim() ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
+                background: noteDraft.trim() ? 'rgba(0, 212, 255, 0.18)' : 'rgba(15, 23, 42, 0.5)',
+                color: noteDraft.trim() ? '#00D4FF' : '#94A3B8',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: noteDraft.trim() ? 'pointer' : 'not-allowed',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Save size={14} aria-hidden="true" />
+              <span>{savedLessonNote ? 'Update Takeaway' : 'Save Takeaway'}</span>
+            </button>
+
+            {savedLessonNote && (
+              <button
+                type="button"
+                onClick={handleDeleteLessonNote}
+                style={{
+                  minHeight: 38,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(248, 113, 113, 0.35)',
+                  background: 'rgba(248, 113, 113, 0.12)',
+                  color: '#FCA5A5',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>Delete Note</span>
+              </button>
+            )}
+          </div>
+
+          <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+            {noteDraft.length} / 280
+          </span>
+        </div>
+      </section>
     </article>
   );
 }

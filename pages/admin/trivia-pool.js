@@ -105,6 +105,7 @@ const WORKBENCH_TABS = [
     { id: 'overview', label: 'Pool Overview' },
     { id: 'curation', label: 'Batch Curation Queue' },
     { id: 'calibration', label: 'Empirical Difficulty Calibration' },
+    { id: 'watchdog', label: 'Ops Watchdog' },
 ];
 
 const THIN_CATEGORY_PILLS = [
@@ -350,6 +351,11 @@ export default function TriviaPoolDashboard({
     const [workbenchError, setWorkbenchError] = useState('');
     const [workbenchAttempted, setWorkbenchAttempted] = useState(false);
     const workbenchAttemptedRef = useRef(false);
+    const [watchdogData, setWatchdogData] = useState(null);
+    const [watchdogLoading, setWatchdogLoading] = useState(false);
+    const [watchdogError, setWatchdogError] = useState('');
+    const [watchdogAttempted, setWatchdogAttempted] = useState(false);
+    const watchdogAttemptedRef = useRef(false);
     const [selectedIds, setSelectedIds] = useState([]);
     const [focusedQueueIndex, setFocusedQueueIndex] = useState(0);
     const [curationReason, setCurationReason] = useState('');
@@ -465,6 +471,30 @@ export default function TriviaPoolDashboard({
         }
     }, [minShown, queueCategory, queueMode, thinCategoriesFirst]);
 
+    const loadWatchdog = useCallback(async () => {
+        watchdogAttemptedRef.current = true;
+        setWatchdogAttempted(true);
+        setWatchdogLoading(true);
+        setWatchdogError('');
+        try {
+            const { response: resp, unauthenticated } = await fetchPoolWithTokenRefresh('/api/admin/trivia-ops-watchdog');
+            if (unauthenticated || !resp) {
+                redirectToPoolLogin();
+                return;
+            }
+            const payload = await resp.json().catch(() => null);
+            if (!resp.ok || !payload?.success) {
+                setWatchdogError(payload?.error || 'Unable To Load Trivia Ops Watchdog');
+                return;
+            }
+            setWatchdogData(payload);
+        } catch (_err) {
+            setWatchdogError('Unable To Load Trivia Ops Watchdog');
+        } finally {
+            setWatchdogLoading(false);
+        }
+    }, []);
+
     useEffect(() => {
         if ((activeTab === 'curation' || activeTab === 'calibration') && !queueLoaded && !workbenchAttempted && !workbenchAttemptedRef.current) {
             workbenchAttemptedRef.current = true;
@@ -472,6 +502,14 @@ export default function TriviaPoolDashboard({
             loadWorkbench();
         }
     }, [activeTab, loadWorkbench, queueLoaded, workbenchAttempted]);
+
+    useEffect(() => {
+        if (activeTab === 'watchdog' && !watchdogData && !watchdogAttempted && !watchdogAttemptedRef.current) {
+            watchdogAttemptedRef.current = true;
+            setWatchdogAttempted(true);
+            loadWatchdog();
+        }
+    }, [activeTab, loadWatchdog, watchdogAttempted, watchdogData]);
 
     const runBatchCurate = async ({ questionIds, action, reason }) => {
         const trimmedReason = String(reason || '').trim();
@@ -1532,6 +1570,254 @@ export default function TriviaPoolDashboard({
                                 </table>
                             </div>
                         )}
+                    </section>
+                )}
+
+                {/* Ops Watchdog, Push Outbox, Empirical Outliers & Post-Nightly Scorecard Tab */}
+                {activeTab === 'watchdog' && (
+                    <section
+                        className={consoleStyles.panel}
+                        data-trivia-ops-watchdog="true"
+                        style={{ padding: 20 }}
+                        aria-label="Trivia Ops Watchdog"
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 16 }}>
+                            <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Ops Watchdog And Post-Nightly Scorecard</h2>
+                            <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
+                                {watchdogData?.generatedAt ? (
+                                    <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                        Updated {new Date(watchdogData.generatedAt).toLocaleTimeString()}
+                                    </span>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    onClick={() => loadWatchdog()}
+                                    disabled={watchdogLoading}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 14px',
+                                        borderRadius: 6,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        background: 'rgba(134, 218, 255, 0.16)',
+                                        color: '#f2f7ff',
+                                        border: '1px solid #86daff',
+                                    }}
+                                >
+                                    {watchdogLoading ? 'Refreshing' : 'Refresh Watchdog'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {watchdogError ? (
+                            <div role="alert" style={{ padding: 12, marginBottom: 16, borderRadius: 8, background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.45)', color: '#fecaca', fontSize: 13 }}>
+                                {watchdogError}
+                            </div>
+                        ) : null}
+
+                        {watchdogLoading && !watchdogData ? (
+                            <div role="status" style={{ padding: 20, fontSize: 13, color: '#bdd0e2' }}>
+                                Loading Trivia Ops Watchdog Telemetry
+                            </div>
+                        ) : watchdogData ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                                <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                                    <Card
+                                        title="Cron Watchdog"
+                                        value={watchdogData.crons?.status === 'healthy'
+                                            ? 'Healthy'
+                                            : watchdogData.crons?.status === 'no_telemetry'
+                                                ? 'No Telemetry'
+                                                : `${watchdogData.crons?.alertCount || 0} Alerts`}
+                                        subtitle={`${watchdogData.crons?.healthyCount || 0} Active Jobs Healthy`}
+                                        color={watchdogData.crons?.status === 'alert' ? '#ef4444' : watchdogData.crons?.status === 'healthy' ? '#4ade80' : '#86daff'}
+                                    />
+                                    <Card
+                                        title="Push Outbox (24h)"
+                                        value={`${watchdogData.pushOutbox?.sent || 0} Sent`}
+                                        subtitle={`Pending ${watchdogData.pushOutbox?.pending || 0} | Failed ${watchdogData.pushOutbox?.failed || 0}`}
+                                        color={(watchdogData.pushOutbox?.failed || 0) > 0 || (watchdogData.pushOutbox?.stalePending || 0) > 0 ? '#ef4444' : '#4ade80'}
+                                    />
+                                    <Card
+                                        title="Empirical Outliers"
+                                        value={String(watchdogData.empiricalOutliers?.outlierCount || 0)}
+                                        subtitle={`Too Hard ${watchdogData.empiricalOutliers?.tooHardCount || 0} | Too Easy ${watchdogData.empiricalOutliers?.tooEasyCount || 0}`}
+                                        color={(watchdogData.empiricalOutliers?.outlierCount || 0) > 0 ? '#86daff' : '#4ade80'}
+                                    />
+                                    <Card
+                                        title="Latest Settled Nightly"
+                                        value={watchdogData.nightlyScorecard?.latestSettled
+                                            ? `${watchdogData.nightlyScorecard.latestSettled.prizePool.toLocaleString()} Pool`
+                                            : 'No Settled Event'}
+                                        subtitle={watchdogData.nightlyScorecard?.latestSettled
+                                            ? `${watchdogData.nightlyScorecard.latestSettled.localDate} | ${watchdogData.nightlyScorecard.latestSettled.humansEntered} Humans | ${watchdogData.nightlyScorecard.latestSettled.horsesEntered} Horses`
+                                            : 'Awaiting Settled Nightly Record'}
+                                        color="#45adff"
+                                    />
+                                </div>
+
+                                {(watchdogData.nightlyScorecard?.alerts || []).length > 0 ? (
+                                    <div
+                                        role="status"
+                                        style={{
+                                            padding: 14,
+                                            borderRadius: 8,
+                                            background: 'rgba(239, 68, 68, 0.14)',
+                                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                                            color: '#fecaca',
+                                            fontSize: 13,
+                                        }}
+                                    >
+                                        <div style={{ fontWeight: 700, marginBottom: 6 }}>Operational Alerts</div>
+                                        <ul style={{ margin: 0, paddingLeft: 18 }}>
+                                            {watchdogData.nightlyScorecard.alerts.map((alertText) => (
+                                                <li key={alertText}>{alertText}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : null}
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Active Trivia Cron Jobs
+                                    </div>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Job</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Status</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Age (Min)</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Max Window</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Last Detail</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {(watchdogData.crons?.jobs || []).map((job) => (
+                                                <tr key={job.name} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                    <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>
+                                                        <div>{job.label}</div>
+                                                        <div style={{ fontSize: 12, color: '#bdd0e2' }}>{job.name}</div>
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: job.status === 'healthy' ? '#4ade80' : job.status === 'error' ? '#ef4444' : '#86daff' }}>
+                                                        {job.status === 'healthy'
+                                                            ? 'Healthy'
+                                                            : job.status === 'error'
+                                                                ? 'Error'
+                                                                : job.status === 'overdue'
+                                                                    ? 'Overdue'
+                                                                    : job.status === 'missing'
+                                                                        ? 'Missing'
+                                                                        : 'No Telemetry'}
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#f2f7ff' }}>
+                                                        {job.ageMinutes !== null ? `${job.ageMinutes}m` : 'Unavailable'}
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                        {job.maxAgeMinutes}m
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                        {job.errorSummary || (job.lastRunAt ? new Date(job.lastRunAt).toLocaleString() : 'No Run Logged')}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Push Outbox Delivery (Last 24 Hours)
+                                    </div>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Event</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Sent</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Pending</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Failed</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Skipped</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {Object.entries(watchdogData.pushOutbox?.byEvent || {}).map(([eventName, counts]) => (
+                                                <tr key={eventName} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                    <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{eventName}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#4ade80' }}>{counts.sent}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#86daff' }}>{counts.pending}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: counts.failed > 0 ? '#ef4444' : '#bdd0e2' }}>{counts.failed}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>{counts.skipped}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Empirical Answer Accuracy Outliers (30+ Human Answers)
+                                    </div>
+                                    {(watchdogData.empiricalOutliers?.outliers || []).length === 0 ? (
+                                        <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                            No Questions Currently Fall Outside The 15% To 96% Empirical Human Accuracy Band.
+                                        </div>
+                                    ) : (
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <thead>
+                                                <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Question</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Band</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Accuracy</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {watchdogData.empiricalOutliers.outliers.map((item) => (
+                                                    <tr key={item.questionId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>
+                                                            <div>{item.questionPreview || item.questionId}</div>
+                                                            <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 4 }}>
+                                                                {PRETTY[item.category] || item.category || 'Uncategorized'} | ID {String(item.questionId).slice(0, 8)} | {item.humanAnswers} Human Answers
+                                                            </div>
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: item.kind === 'too_hard' ? '#ef4444' : '#86daff' }}>
+                                                            {item.kind === 'too_hard' ? 'Below 15%' : 'Above 96%'}
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#f2f7ff' }}>
+                                                            {item.accuracyPct}% ({item.humanCorrect}/{item.humanAnswers})
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right' }}>
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [item.questionId],
+                                                                    action: 'quarantine',
+                                                                    reason: `Empirical Accuracy Outlier (${item.accuracyPct}% Over ${item.humanAnswers} Human Answers)`,
+                                                                })}
+                                                                style={{
+                                                                    minHeight: 44,
+                                                                    padding: '6px 10px',
+                                                                    borderRadius: 6,
+                                                                    fontSize: 12,
+                                                                    fontWeight: 700,
+                                                                    cursor: 'pointer',
+                                                                    background: '#991b1b',
+                                                                    color: '#f2f7ff',
+                                                                    border: '1px solid #ef4444',
+                                                                }}
+                                                            >
+                                                                Quarantine
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </div>
+                            </div>
+                        ) : null}
                     </section>
                 )}
             </div>

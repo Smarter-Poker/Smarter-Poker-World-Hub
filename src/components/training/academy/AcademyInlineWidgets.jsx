@@ -13,10 +13,13 @@
  *   8. InlineFirstCasinoWalkthrough - 5-step first live poker room walkthrough
  *   9. InlineBoardTextureClassifier - 5 canonical flop textures + live SPR strategy sandbox
  *  10. InlineExploitAndPloWidget    - 4-archetype exploit matrix & PLO 2+3 hand checker
+ *  11. InlinePositionRangeHeatStrip - 6-Max seat-by-seat opening range & advantage explorer
+ *  12. InlineTurnRiverDecisionTree  - Turn/River hand class & MDF/Alpha decision matrix
+ *  13. InlineTiltResetTimer         - 60-Second 4-4-4-4 box-breathing & honest tilt check
  * ===========================================================================
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -26,19 +29,26 @@ import {
   CheckCircle2,
   Coins,
   Compass,
+  GitBranch,
   Layers,
   MessageSquare,
+  Pause,
+  Play,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Swords,
   Target,
+  Wind,
   XCircle,
 } from 'lucide-react';
 import Card from '../Card';
 import Chip from '../Chip';
 import {
+  bluffBreakEven,
   hitByRiver,
   hitOnRiver,
+  minimumDefenseFrequency,
   pct,
   requiredEquity,
   riskOfRuin,
@@ -3381,6 +3391,886 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
             #1 Profit Lever
           </div>
           <div style={{ fontSize: 13, color: '#F8FAFC', fontWeight: 700, lineHeight: 1.55 }}>{activeArchetype.profitLever}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 11. Interactive 6-Max Seat-By-Seat Opening Range Explorer (Courses 1.4 & 3.2)
+ */
+const SEAT_RANGE_PROFILES = [
+  {
+    seat: 'UTG',
+    fullName: 'Under The Gun (Early Position)',
+    openFreq: '15%',
+    heatBg: 'rgba(56, 189, 248, 0.12)',
+    heatBorder: 'rgba(56, 189, 248, 0.35)',
+    sampleHands: ['AA - 77', 'AKs - ATs', 'KQs - KJs', 'QJs, JTs', 'AKo - AJo, KQo'],
+    advantageRating: 2,
+    advantageSummary: 'Acts First Preflop With 5 Unacted Seats Behind; Frequently Out Of Position Vs Cutoff And Button.',
+    beginnerMistake:
+      'Opening Weak Offsuit Aces (A9o-A2o) And Dominated Offsuit Broadways (KJo, QTo) That Lose Big Pots Against Stronger Ranges Behind.',
+  },
+  {
+    seat: 'HJ',
+    fullName: 'Hijack (Middle Position)',
+    openFreq: '19%',
+    heatBg: 'rgba(56, 189, 248, 0.18)',
+    heatBorder: 'rgba(56, 189, 248, 0.48)',
+    sampleHands: ['AA - 66', 'AKs - A8s, A5s', 'KQs - KTs', 'QJs - QTs, JTs, T9s', 'AKo - ATo, KQo - KJo'],
+    advantageRating: 3,
+    advantageSummary: 'Only 4 Seats Left Behind; Gains Solid Postflop Position Whenever Both Blinds Defend.',
+    beginnerMistake:
+      'Flat-Calling 3-Bets Out Of Position From Cutoff Or Button With Easily Dominated Hands Like KJo Or ATo Instead Of Folding Cleanly.',
+  },
+  {
+    seat: 'CO',
+    fullName: 'Cutoff (Late Position)',
+    openFreq: '27%',
+    heatBg: 'rgba(0, 212, 255, 0.2)',
+    heatBorder: 'rgba(0, 212, 255, 0.55)',
+    sampleHands: ['AA - 44', 'AKs - A2s', 'KQs - K8s', 'QJs - Q9s, J9s, 98s - 65s', 'AKo - A9o, KQo - KTo, QJo'],
+    advantageRating: 4,
+    advantageSummary: 'Second-Best Seat At The Table - Only The Button Can Act After You Postflop.',
+    beginnerMistake:
+      'Limping Instead Of Raising First In, Letting The Button And Blinds Realize Free Equity Instead Of Stealing The Pot Immediately.',
+  },
+  {
+    seat: 'BTN',
+    fullName: 'Dealer Button (Best Seat)',
+    openFreq: '44%',
+    heatBg: 'rgba(74, 222, 128, 0.22)',
+    heatBorder: 'rgba(74, 222, 128, 0.6)',
+    sampleHands: ['AA - 22', 'All Suited Aces', 'KQs - K2s, QJs - Q6s', 'Suited Connectors 54s+ & One-Gappers', 'A2o+, K9o+, QTo+, JTo'],
+    advantageRating: 5,
+    advantageSummary: 'Maximum Leverage - Guaranteed To Act Last On Flop, Turn, And River With Complete Information.',
+    beginnerMistake:
+      'Playing Far Too Tight When Folded To You On The Button, Passing Up Profitable Blind Steals With Suited Connectors And Small Pairs.',
+  },
+  {
+    seat: 'SB',
+    fullName: 'Small Blind (Worst Postflop Seat)',
+    openFreq: '38%',
+    heatBg: 'rgba(248, 113, 113, 0.14)',
+    heatBorder: 'rgba(248, 113, 113, 0.45)',
+    sampleHands: ['Raise-Or-Fold Vs BB: AA - 22', 'A2s+, K5s+, Q7s+, J8s+', 'T8s, 98s - 65s', 'A7o+, KTo+, QTo+, JTo'],
+    advantageRating: 1,
+    advantageSummary: 'Acts First On Every Postflop Street Against Every Other Seat - Hardest Seat To Realize Equity.',
+    beginnerMistake:
+      'Completing The Extra Half-Blind With Trash Hands ("It Is Only Half A Blind") And Bleeding Chips Out Of Position All Session.',
+  },
+  {
+    seat: 'BB',
+    fullName: 'Big Blind (Closing Action Defender)',
+    openFreq: 'Defend vs Open',
+    heatBg: 'rgba(96, 165, 250, 0.16)',
+    heatBorder: 'rgba(96, 165, 250, 0.48)',
+    sampleHands: ['3-Bet Value: QQ+, AKs, AQs, AKo', 'Defend Call Vs BTN: Most Suited Hands, Pairs & Broadways', 'Tighten Strictly Vs UTG Opens'],
+    advantageRating: 2,
+    advantageSummary: 'Already Has 1BB Invested And Closes Preflop Action, Offering Strong Pot Odds Despite Acting Early Postflop.',
+    beginnerMistake:
+      'Over-Folding To Small Late-Position Opens (Ignoring Your 1BB Discount) Or Calling Huge UTG Raises With Dominated Offsuit Hands.',
+  },
+];
+
+export function InlinePositionRangeHeatStrip() {
+  const [selectedSeat, setSelectedSeat] = useState('BTN');
+
+  const activeProfile =
+    SEAT_RANGE_PROFILES.find((item) => item.seat === selectedSeat) || SEAT_RANGE_PROFILES[3];
+
+  return (
+    <section
+      aria-label="6-Max Seat-By-Seat Opening Range Explorer"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Compass size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            6-Max Seat-By-Seat Opening Range Explorer
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(0, 212, 255, 0.14)',
+            border: '1px solid rgba(0, 212, 255, 0.32)',
+            color: '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          Tap Any Seat To Inspect Range
+        </span>
+      </div>
+
+      {/* 6-Seat Heat Strip */}
+      <div
+        role="tablist"
+        aria-label="6-Max Table Seats"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 8 }}
+      >
+        {SEAT_RANGE_PROFILES.map((item) => {
+          const isSelected = item.seat === activeProfile.seat;
+          return (
+            <button
+              key={item.seat}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setSelectedSeat(item.seat)}
+              style={{
+                minHeight: 62,
+                padding: '8px 10px',
+                borderRadius: 6,
+                border: isSelected ? '2px solid #00D4FF' : `1px solid ${item.heatBorder}`,
+                background: isSelected ? 'rgba(0, 212, 255, 0.2)' : item.heatBg,
+                color: '#F8FAFC',
+                cursor: 'pointer',
+                display: 'grid',
+                gap: 4,
+                textAlign: 'center',
+                alignContent: 'center',
+              }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 900, color: isSelected ? '#00D4FF' : '#F8FAFC' }}>
+                {item.seat}
+              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: item.seat === 'BTN' ? '#86EFAC' : '#BAE6FD' }}>
+                {item.openFreq}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Selected Seat Detail Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(0, 212, 255, 0.28)',
+            display: 'grid',
+            gap: 6,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+            {activeProfile.fullName}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Opening Frequency:</span>
+            <strong style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80' }}>{activeProfile.openFreq}</strong>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', marginTop: 4 }}>
+            Sample Opening Hands
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {activeProfile.sampleHands.map((handGroup) => (
+              <span
+                key={handGroup}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 4,
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  color: '#E2E8F0',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {handGroup}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(56, 189, 248, 0.28)',
+            display: 'grid',
+            gap: 8,
+            alignContent: 'start',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+              Postflop Position Advantage
+            </span>
+            <strong style={{ fontSize: 13, color: '#4ADE80' }}>
+              {activeProfile.advantageRating} / 5 ({countLabel(activeProfile.advantageRating, 'Bar')})
+            </strong>
+          </div>
+          <div
+            aria-label={`Postflop position advantage ${activeProfile.advantageRating} out of 5`}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}
+          >
+            {[1, 2, 3, 4, 5].map((segment) => {
+              const filled = segment <= activeProfile.advantageRating;
+              const barColor =
+                activeProfile.advantageRating >= 4
+                  ? '#4ADE80'
+                  : activeProfile.advantageRating === 1
+                    ? '#F87171'
+                    : '#00D4FF';
+              return (
+                <div
+                  key={segment}
+                  style={{
+                    height: 12,
+                    borderRadius: 4,
+                    background: filled ? barColor : '#040D18',
+                    border: filled ? `1px solid ${barColor}` : '1px solid rgba(148, 163, 184, 0.25)',
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>
+            {activeProfile.advantageSummary}
+          </div>
+        </div>
+      </div>
+
+      {/* #1 Beginner Mistake Callout */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: 12,
+          borderRadius: 6,
+          background: 'rgba(248, 113, 113, 0.12)',
+          border: '1px solid rgba(248, 113, 113, 0.42)',
+          display: 'grid',
+          gap: 4,
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#FCA5A5', textTransform: 'uppercase' }}>
+          <ShieldAlert size={14} aria-hidden="true" />
+          <span>#1 Beginner Mistake In This Seat ({activeProfile.seat})</span>
+        </div>
+        <div style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.55 }}>
+          {activeProfile.beginnerMistake}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 12. Interactive Turn & River Decision Matrix (Courses 4.3 & 4.4)
+ */
+const LATE_STREET_HAND_CLASSES = [
+  {
+    id: 'strong-value',
+    label: 'Strong Value - Two Pair+',
+    tag: 'Top Of Range',
+    plans: {
+      33: {
+        turn: 'Fast-Play Raise For Value (3x-3.5x). Small Turn Bets Usually Represent Thin Value Or Draws - Build The Pot Now Before Action-Killing Rivers.',
+        river: 'Raise For Clear Value. Opponents Betting 33% Pot On The River Often Hold Medium One-Pair Hands That Will Pay Off A Sized Raise.',
+      },
+      66: {
+        turn: 'Raise On Wet Dynamic Boards To Charge Flush And Straight Draws; Mix Calls In Position On Bone-Dry Boards To Keep Bluffs In.',
+        river: 'Raise Top Two Pair And Sets For Value; Call Vulnerable Bottom Two Pair When The Board Completes Straight Or Flush Draws.',
+      },
+      100: {
+        turn: 'Never Fold Two Pair+. Call To Let Polarized Bluffs Fire Again On The River, Or Shove When Effective SPR Drops Below 2.',
+        river: 'Call Pure Against Polarized Full-Pot Bets With Medium Two Pair; Raise Only Nutted Sets, Flushes, And Full Houses.',
+      },
+    },
+  },
+  {
+    id: 'bluff-catcher',
+    label: 'Medium Bluff-Catcher - Top Pair',
+    tag: 'Showdown Value',
+    plans: {
+      33: {
+        turn: 'Pure High-Frequency Call. Facing A 33% Pot Bet Requires Defending Most Of Your Range To Meet MDF - Folding Top Pair Here Is A Major Leak.',
+        river: 'Mandatory Bluff-Catch Call. You Only Need To Win Around 1 In 5 Times Against A Small River Bet, Making Top Pair An Easy Call.',
+      },
+      66: {
+        turn: 'Call Top Pair With Good Kickers And Backdoor Equity; Fold Weak Kickers When Multiway Or When Draws Complete Cleanly.',
+        river: 'Check Blockers First: Call Top Pair When You Unblock Missed Flush And Straight Draws; Fold If You Hold The Missed-Draw Suits.',
+      },
+      100: {
+        turn: 'Defend Selectively Near The Top Of Your One-Pair Range. Keep Strong Kickers That Beat Thin Value And Unblock Opponent Bluffs.',
+        river: 'Strict Discipline Spot: Facing A Polarized Pot-Sized River Bet, Only Call Your Best Bluff-Catchers Unless Villain Over-Bluffs.',
+      },
+    },
+  },
+  {
+    id: 'high-equity-draw',
+    label: 'High-Equity Draw - Flush/OESD',
+    tag: 'Semi-Bluff / Draw',
+    plans: {
+      33: {
+        turn: 'Profitable Direct Call Or Semi-Bluff Raise. Cheap 33% Pricing Beats Even Single-Street Draw Odds, And Raising Applies Fold Equity.',
+        river: 'If Hit: Raise For Thick Value. If Missed: Fold Almost Always Unless You Hold Nut-Blocker Cards Against A Capped Weak Range.',
+      },
+      66: {
+        turn: 'Call Flush Draws (9+ Outs) With Implied Odds Or Semi-Bluff Raise Combo Draws (12+ Outs); Fold Bare 8-Out Draws Without Implied Odds.',
+        river: 'If Hit: Raise Or Value-Jam Cleanly. If Missed: Snap Fold - Calling With High Card Facing A 66% River Barrel Burns Chips.',
+      },
+      100: {
+        turn: 'Only Continue Combo Draws (12+ Outs) Or Nut Flush Draws With Overcards And Implied Odds; Fold Marginal Single Draws To Full-Pot Pressure.',
+        river: 'If Hit: Call Or Raise Nuts Depending On Board Texture. If Missed: Pure Fold Immediately - Never Hero-Call A Busted Draw.',
+      },
+    },
+  },
+  {
+    id: 'missed-air',
+    label: 'Missed Air With Blockers',
+    tag: 'Blocker Candidate',
+    plans: {
+      33: {
+        turn: 'Selective Float In Position Only When Holding A Key Nut Blocker (Such As The Ace Of The Flush Suit) With A Planned River Bluff.',
+        river: 'Occasional Polarized Bluff-Raise Candidate ONLY If Your Hand Blocks Villain Nut Value And Your Line Credibly Represents The Nuts.',
+      },
+      66: {
+        turn: 'Fold Almost All Pure Air Facing A 66% Turn Barrel. Save Blocker Bluffs For Nodes Where Villain Checks And Caps Their Range.',
+        river: 'Pure Fold Facing A 66% River Bet. Use Blocker Air To Fire Your Own Polarized River Bluff Only When Checked To.',
+      },
+      100: {
+        turn: 'Snap Fold Immediately. Large Full-Pot Sizing Destroys Floating EV And Leaves No Room For Light Bluff-Raises.',
+        river: 'Pure Fold Facing Polarized Full-Pot Bets. Keep Your Chips For High-Leverage Spots Where Fold Equity Actually Exists.',
+      },
+    },
+  },
+];
+
+const LATE_STREET_SIZINGS = [
+  { id: 33, label: '33% Pot', bet: 33, pot: 100 },
+  { id: 66, label: '66% Pot', bet: 66, pot: 100 },
+  { id: 100, label: '100% Pot', bet: 100, pot: 100 },
+];
+
+export function InlineTurnRiverDecisionTree() {
+  const [handClassId, setHandClassId] = useState('bluff-catcher');
+  const [sizingId, setSizingId] = useState(66);
+
+  const activeHand =
+    LATE_STREET_HAND_CLASSES.find((h) => h.id === handClassId) || LATE_STREET_HAND_CLASSES[1];
+  const activeSizing =
+    LATE_STREET_SIZINGS.find((s) => s.id === sizingId) || LATE_STREET_SIZINGS[1];
+
+  const mdf = minimumDefenseFrequency(activeSizing.bet, activeSizing.pot);
+  const alpha = bluffBreakEven(activeSizing.bet, activeSizing.pot);
+  const potOdds = requiredEquity(activeSizing.bet, activeSizing.pot);
+  const activePlan = activeHand.plans[activeSizing.id];
+
+  return (
+    <section
+      aria-label="Interactive Turn And River Decision Matrix"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <GitBranch size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Turn &amp; River Decision Matrix
+          </h3>
+        </div>
+
+        {/* Facing Bet Sizing Toggle */}
+        <div role="group" aria-label="Facing Bet Sizing" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }}>
+          {LATE_STREET_SIZINGS.map((sizing) => {
+            const selected = sizing.id === activeSizing.id;
+            return (
+              <button
+                key={sizing.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setSizingId(sizing.id)}
+                style={{
+                  minHeight: 36,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                  color: selected ? '#00D4FF' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {sizing.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4 Hand Class Selector Buttons */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 8 }}>
+        {LATE_STREET_HAND_CLASSES.map((cls) => {
+          const selected = cls.id === activeHand.id;
+          return (
+            <button
+              key={cls.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setHandClassId(cls.id)}
+              style={{
+                minHeight: 46,
+                padding: '8px 12px',
+                borderRadius: 6,
+                border: selected ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.24)',
+                background: selected ? 'rgba(56, 189, 248, 0.18)' : '#0B1220',
+                color: selected ? '#BAE6FD' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              {cls.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Live Computed MDF, Alpha & Pot Odds Readouts */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(0, 212, 255, 0.08)',
+            border: '1px solid rgba(0, 212, 255, 0.28)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Minimum Defense (MDF)</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 4 }}>{pct(mdf, 1)}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            Defend Vs {activeSizing.label} Bet
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(56, 189, 248, 0.08)',
+            border: '1px solid rgba(56, 189, 248, 0.28)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Bluff Break-Even (Alpha)</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8', marginTop: 4 }}>{pct(alpha, 1)}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            Fold Rate Bluffs Need
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(96, 165, 250, 0.08)',
+            border: '1px solid rgba(96, 165, 250, 0.28)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Call Pot Odds Needed</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC', marginTop: 4 }}>{pct(potOdds, 1)}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            Equity To Break Even
+          </div>
+        </div>
+      </div>
+
+      {/* Turn & River Action Plan Cards */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}
+      >
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(0, 212, 255, 0.3)',
+            display: 'grid',
+            gap: 6,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+            Turn Action Plan ({activeSizing.label})
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activePlan.turn}</div>
+        </div>
+
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 6,
+            background: 'rgba(74, 222, 128, 0.09)',
+            border: '1px solid rgba(74, 222, 128, 0.36)',
+            display: 'grid',
+            gap: 6,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+            River Action Plan ({activeSizing.label})
+          </div>
+          <div style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.55 }}>{activePlan.river}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 13. Interactive 60-Second Box-Breathing & Honest Tilt Check (Course 5.2)
+ */
+const BOX_BREATH_PHASES = [
+  { label: 'Inhale (4s)', cue: 'Breathe Slowly In Through Your Nose', color: '#00D4FF' },
+  { label: 'Hold (4s)', cue: 'Hold Gently With Relaxed Shoulders', color: '#38BDF8' },
+  { label: 'Exhale (4s)', cue: 'Exhale Smoothly Through Your Mouth', color: '#4ADE80' },
+  { label: 'Hold (4s)', cue: 'Pause Calmly Before Your Next Breath', color: '#60A5FA' },
+];
+
+const TILT_CHECK_QUESTIONS = [
+  { id: 'chasing', label: 'Am I Chasing Earlier Losses?' },
+  { id: 'tired', label: 'Am I Playing Tired Or Rushed?' },
+  { id: 'stopLoss', label: 'Have I Lost 3+ Buy-Ins Today?' },
+];
+
+export function InlineTiltResetTimer() {
+  const [secondsLeft, setSecondsLeft] = useState(60);
+  const [running, setRunning] = useState(false);
+  const [tiltFlags, setTiltFlags] = useState({
+    chasing: false,
+    tired: false,
+    stopLoss: false,
+  });
+
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  const elapsed = 60 - secondsLeft;
+  const phaseIdx = secondsLeft === 0 ? 3 : Math.floor(elapsed / 4) % 4;
+  const phaseSecLeft = secondsLeft === 0 ? 0 : 4 - (elapsed % 4);
+  const activePhase = BOX_BREATH_PHASES[phaseIdx];
+  const progressPct = Math.min(100, Math.round((elapsed / 60) * 100));
+
+  const riskCount = Object.values(tiltFlags).filter(Boolean).length;
+  const isTiltDetected = riskCount > 0;
+
+  function handleToggleTimer() {
+    if (secondsLeft === 0) {
+      setSecondsLeft(60);
+      setRunning(true);
+      return;
+    }
+    setRunning((prev) => !prev);
+  }
+
+  function handleResetTimer() {
+    setRunning(false);
+    setSecondsLeft(60);
+  }
+
+  function handleToggleFlag(flagId) {
+    setTiltFlags((prev) => ({ ...prev, [flagId]: !prev[flagId] }));
+  }
+
+  return (
+    <section
+      aria-label="60-Second Box-Breathing And Honest Tilt Check"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Wind size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            60-Second Box-Breathing &amp; Honest Tilt Check
+          </h3>
+        </div>
+
+        <div style={{ display: 'inline-flex', gap: 6 }}>
+          <button
+            type="button"
+            onClick={handleToggleTimer}
+            aria-pressed={running}
+            style={{
+              minHeight: 36,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: running ? '1px solid #4ADE80' : '1px solid #00D4FF',
+              background: running ? 'rgba(74, 222, 128, 0.16)' : 'rgba(0, 212, 255, 0.16)',
+              color: running ? '#86EFAC' : '#00D4FF',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {running ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+            <span>{running ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Start'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleResetTimer}
+            style={{
+              minHeight: 36,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(148, 163, 184, 0.28)',
+              background: '#0B1220',
+              color: '#CBD5E1',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 4-4-4-4 Box Breathing Live Display */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: `1px solid ${secondsLeft === 0 ? '#4ADE80' : activePhase.color}`,
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+              4-4-4-4 Box Breathing Protocol
+            </div>
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 900,
+                color: secondsLeft === 0 ? '#4ADE80' : activePhase.color,
+                marginTop: 2,
+              }}
+            >
+              {secondsLeft === 0
+                ? '60-Second Reset Complete'
+                : `${activePhase.label} - ${phaseSecLeft}s`}
+            </div>
+            <div style={{ fontSize: 13, color: '#CBD5E1', marginTop: 2 }}>
+              {secondsLeft === 0
+                ? 'Heart Rate Calmed. Complete The 3-Point Honest Tilt Check Below Before Playing Another Hand.'
+                : activePhase.cue}
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '8px 14px',
+              borderRadius: 6,
+              background: '#040D18',
+              border: '1px solid rgba(0, 212, 255, 0.3)',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Remaining</div>
+            <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC' }}>
+              {countLabel(secondsLeft, 'Second')}
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Step Phase Strip */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+          {BOX_BREATH_PHASES.map((step, idx) => {
+            const isCurrent = secondsLeft > 0 && idx === phaseIdx && (running || elapsed > 0);
+            return (
+              <div
+                key={`${step.label}-${idx}`}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 6,
+                  background: isCurrent ? 'rgba(0, 212, 255, 0.16)' : '#040D18',
+                  border: isCurrent ? `1px solid ${step.color}` : '1px solid rgba(148, 163, 184, 0.2)',
+                  color: isCurrent ? step.color : '#94A3B8',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  textAlign: 'center',
+                }}
+              >
+                {step.label}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Smooth Metallic Progress Bar */}
+        <div style={{ display: 'grid', gap: 4 }}>
+          <div
+            role="progressbar"
+            aria-label="60-Second Box Breathing Progress"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{
+              height: 10,
+              borderRadius: 4,
+              background: '#040D18',
+              border: '1px solid rgba(148, 163, 184, 0.24)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${progressPct}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, #00D4FF 0%, #38BDF8 55%, #4ADE80 100%)',
+                transition: 'width 0.35s linear',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+            <span>Elapsed: {countLabel(elapsed, 'Second')}</span>
+            <span>{progressPct}% Complete</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 3 Quick Honest Self-Check Toggles */}
+      <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+          Honest Tilt Self-Check (Tap Any True Statement)
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+          {TILT_CHECK_QUESTIONS.map((item) => {
+            const active = tiltFlags[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleToggleFlag(item.id)}
+                style={{
+                  minHeight: 46,
+                  padding: '8px 12px',
+                  borderRadius: 6,
+                  border: active ? '1px solid #F87171' : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: active ? 'rgba(248, 113, 113, 0.16)' : '#0B1220',
+                  color: active ? '#FCA5A5' : '#E2E8F0',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  textAlign: 'left',
+                }}
+              >
+                <span>{item.label}</span>
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 4,
+                    background: active ? 'rgba(248, 113, 113, 0.24)' : 'rgba(74, 222, 128, 0.14)',
+                    color: active ? '#FCA5A5' : '#86EFAC',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    flexShrink: 0,
+                  }}
+                >
+                  {active ? 'Yes' : 'No'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Dynamic Tilt Verdict Banner */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: '12px 14px',
+          borderRadius: 6,
+          background: isTiltDetected ? 'rgba(248, 113, 113, 0.14)' : 'rgba(74, 222, 128, 0.14)',
+          border: isTiltDetected ? '1px solid #F87171' : '1px solid #4ADE80',
+          display: 'grid',
+          gap: 4,
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 14,
+            fontWeight: 900,
+            color: isTiltDetected ? '#FCA5A5' : '#86EFAC',
+          }}
+        >
+          {isTiltDetected ? (
+            <ShieldAlert size={16} aria-hidden="true" />
+          ) : (
+            <CheckCircle2 size={16} aria-hidden="true" />
+          )}
+          <span>
+            {isTiltDetected
+              ? 'Rose: Tilt Risk Detected - Lock Up Session & Log 2 Hands'
+              : 'Green: Clear Head - Play Your A-Game'}
+          </span>
+        </div>
+        <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>
+          {isTiltDetected
+            ? `${countLabel(riskCount, 'Tilt Trigger')} Checked. Protect Your Bankroll Today - Close The Table, Run The 60-Second Reset, And Review 2 Key Hands Calmly.`
+            : 'Zero Tilt Triggers Active. Stick To Your Pre-Session Ranges, Position Discipline, And Planned Stop-Loss.'}
         </div>
       </div>
     </section>
