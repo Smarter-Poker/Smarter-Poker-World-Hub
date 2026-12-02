@@ -1392,6 +1392,15 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/:file(manifest.json|opensearch.xml|llms.txt|llms-full.txt)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
+          },
+        ],
+      },
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -2396,6 +2405,36 @@ const nextConfig = {
           source: '/tools/odds/:matchup',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/compare',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/compare-markdown?slug=index',
+        },
+        {
+          source: '/compare/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/compare-markdown?slug=:slug',
+        },
+        {
+          source: '/learn',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?slug=index',
+        },
+        {
+          source: '/learn/hands',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?hand=index',
+        },
+        {
+          source: '/learn/hands/:hand',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/learn-markdown?hand=:hand',
+        },
+        {
+          source: '/press',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/press',
         },
         {
           source: '/poker-rooms/international',

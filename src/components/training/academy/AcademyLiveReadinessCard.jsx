@@ -13,7 +13,9 @@ import {
   Calculator,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
   Gauge,
+  MapPin,
   ShieldCheck,
 } from 'lucide-react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -100,6 +102,7 @@ export default function AcademyLiveReadinessCard({
   summary = null,
   enrollment = null,
   onOpenCheatSheet,
+  onOpenWalkthrough = null,
 }) {
   const [selectedFormatId, setSelectedFormatId] = useState('cash-1-2');
 
@@ -454,6 +457,51 @@ export default function AcademyLiveReadinessCard({
           </span>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Link
+              href="/hub/poker-near-me/lobby"
+              style={{
+                minHeight: 42,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#00D4FF',
+                color: '#06101F',
+                fontSize: 12.5,
+                fontWeight: 900,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <MapPin size={14} color="#06101F" aria-hidden="true" />
+              <span>Find Beginner-Friendly Live Poker Rooms Near You</span>
+            </Link>
+
+            {typeof onOpenWalkthrough === 'function' && (
+              <button
+                type="button"
+                onClick={() => onOpenWalkthrough()}
+                style={{
+                  minHeight: 42,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#E0F2FE',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Compass size={14} color="#38BDF8" aria-hidden="true" />
+                <span>Launch 6-Scene First Night Casino Walkthrough</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => onOpenCheatSheet?.()}

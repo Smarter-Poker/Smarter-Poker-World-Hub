@@ -26,6 +26,11 @@ import {
 } from 'lucide-react';
 import Card from '../Card';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import {
+  getSuitPalette,
+  recordGuestHeroHook,
+  useAcademyPrefs,
+} from '../../../lib/academy/academyPrefs';
 
 const INSTANT_SPOTS = Object.freeze([
   {
@@ -82,6 +87,7 @@ const INSTANT_SPOTS = Object.freeze([
 ]);
 
 export default function AcademyHeroInstantHook() {
+  const [prefs] = useAcademyPrefs();
   const [spotIdx, setSpotIdx] = useState(0);
   const [answersBySpot, setAnswersBySpot] = useState({});
 
@@ -101,6 +107,7 @@ export default function AcademyHeroInstantHook() {
       ...prev,
       [activeSpot.id]: optionId,
     }));
+    recordGuestHeroHook({ correct: optionId === activeSpot.correctOptionId });
   }
 
   function handleResetSpot() {
@@ -337,6 +344,11 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    style={
+                      prefs.fourColorDeck
+                        ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -354,6 +366,11 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    style={
+                      prefs.fourColorDeck
+                        ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -371,6 +388,11 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    style={
+                      prefs.fourColorDeck
+                        ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }
+                        : undefined
+                    }
                   />
                 ))}
               </div>

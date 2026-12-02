@@ -140,7 +140,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
   assert.match(commander, /isVip=\{isVip\}/);
   assert.match(commander, /resolveHeaderPortrait\(profilePhotoUrl, arenaAvatarUrl, useAvatarAsProfilePic\)/);
   assert.match(commander, /resolveActiveVip\(!!profile\.is_vip, profile\.vip_expires_at\)/);
-  assert.match(commander, /\.cmd-approved-header\s*\{[^}]*position: sticky;[^}]*background: transparent;/);
+  assert.match(commander, /\.cmd-approved-header\s*\{[^}]*position: sticky;[^}]*background: #000000;/);
   assert.match(commander, /onClick: \(\) => setMenuOpen\(true\)/);
   assert.match(commander, /onBack=\{\(\) => router\.back\(\)\}/);
   for (const [prop, route] of [

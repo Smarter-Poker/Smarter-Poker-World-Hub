@@ -52,6 +52,7 @@ for (const qs of [
   'code=SP-Z2H-2026-SMOKE1&name=Academy+Graduate&track=Live+Cash',
   'milestone=phase-1&name=Academy+Player&score=93',
   'milestone=felt-lab-champion&name=Academy+Player',
+  'course=course-1-1',
 ]) {
   await check(`GET /api/og/academy-certificate?${qs.slice(0, 32)}...`, async () => {
     const res = await fetch(`${BASE}/api/og/academy-certificate?${qs}`);
@@ -60,6 +61,22 @@ for (const qs of [
     if (!ct.includes('image/png')) throw new Error(`content-type=${ct}`);
   });
 }
+
+await check('SSR LearningResource JSON-LD on /hub/training/academy/phase-1/course-1-1', async () => {
+  const res = await fetch(`${BASE}/hub/training/academy/phase-1/course-1-1`);
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  const html = await res.text();
+  if (!html.includes('LearningResource')) throw new Error('missing LearningResource schema in SSR HTML');
+});
+
+await check('All 20 Academy course routes indexed in /sitemap-learn.xml', async () => {
+  const res = await fetch(`${BASE}/sitemap-learn.xml`);
+  if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  const xml = await res.text();
+  if (!xml.includes('/hub/training/academy/phase-1/course-1-1') || !xml.includes('/hub/training/academy/phase-5/course-5-4')) {
+    throw new Error('missing Academy course routes in sitemap-learn.xml');
+  }
+});
 
 for (const [label, question, pattern] of [
   ['PLO', 'What is the main rule of PLO?', /EXACTLY TWO/i],

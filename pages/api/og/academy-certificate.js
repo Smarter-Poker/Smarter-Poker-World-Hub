@@ -12,6 +12,7 @@
  * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
  */
 import { ImageResponse } from '@vercel/og';
+import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
 
 export const config = { runtime: 'edge' };
 
@@ -76,6 +77,252 @@ export function sanitizeCertificateCode(raw) {
 export default async function handler(req) {
   try {
     const url = new URL(req.url, 'https://smarter.poker');
+    const courseId = String(url.searchParams.get('course') || '').trim().toLowerCase();
+    const matchedCourse = courseId ? getCourseById(courseId) : null;
+    const matchedPhase = matchedCourse ? getPhaseById(matchedCourse.phaseId) : null;
+
+    if (matchedCourse && matchedPhase) {
+      const phaseBadge = `PHASE ${matchedPhase.number} · COURSE ${matchedCourse.number}`;
+      const courseTitle = cleanText(matchedCourse.title, 68, 'Poker Academy Course');
+      const courseSubtitle = cleanText(
+        `${matchedPhase.subtitle} - Lab: ${matchedCourse.labTitle}`,
+        110,
+        'Zero-To-Hero Poker Academy Curriculum'
+      );
+      const courseLessons = Array.isArray(matchedCourse.lessons)
+        ? matchedCourse.lessons.slice(0, 5)
+        : [];
+
+      return new ImageResponse(
+        (
+          <div
+            style={{
+              width: '1200px',
+              height: '630px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: '44px 52px',
+              backgroundColor: '#040D18',
+              backgroundImage:
+                'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
+              color: '#F8FAFC',
+              fontFamily: 'Inter, system-ui, sans-serif',
+              border: '2px solid #00D4FF',
+            }}
+          >
+            {/* Top Header Bar */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+                paddingBottom: '18px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '44px',
+                    height: '44px',
+                    backgroundColor: 'rgba(0, 212, 255, 0.14)',
+                    border: '1px solid #00D4FF',
+                    color: '#00D4FF',
+                    fontSize: '20px',
+                    fontWeight: 900,
+                  }}
+                >
+                  SP
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      letterSpacing: '0.16em',
+                      color: '#38BDF8',
+                    }}
+                  >
+                    SMARTER.POKER ZERO-TO-HERO ACADEMY
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      color: '#F8FAFC',
+                      marginTop: '2px',
+                    }}
+                  >
+                    {cleanText(matchedPhase.title, 48, 'Poker Academy')}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '8px 16px',
+                  backgroundColor: 'rgba(0, 212, 255, 0.14)',
+                  border: '1px solid rgba(0, 212, 255, 0.55)',
+                  color: '#00D4FF',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                }}
+              >
+                {phaseBadge}
+              </div>
+            </div>
+
+            {/* Center Course Hero Block */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+                marginTop: '6px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                  color: '#4ADE80',
+                }}
+              >
+                5 Micro-Lessons · Interactive Lab · Free Play-Credit Academy
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '48px',
+                  fontWeight: 900,
+                  color: '#F8FAFC',
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.08,
+                  maxWidth: '1060px',
+                }}
+              >
+                {courseTitle}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '21px',
+                  fontWeight: 500,
+                  color: '#CBD5E1',
+                  maxWidth: '1020px',
+                  lineHeight: 1.38,
+                }}
+              >
+                {courseSubtitle}
+              </div>
+            </div>
+
+            {/* Micro-Lesson Highlights Strip */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '10px',
+                width: '100%',
+              }}
+            >
+              {courseLessons.slice(0, 3).map((lesson, idx) => (
+                <div
+                  key={lesson.id}
+                  style={{
+                    display: 'flex',
+                    flex: 1,
+                    flexDirection: 'column',
+                    gap: '4px',
+                    padding: '12px 14px',
+                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      color: '#38BDF8',
+                    }}
+                  >
+                    LESSON {idx + 1}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      color: '#E2E8F0',
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {cleanText(lesson.title, 48, `Lesson ${idx + 1}`)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Footer Bar */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+                paddingTop: '16px',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                  HANDS-ON LAB
+                </div>
+                <div style={{ display: 'flex', fontSize: '18px', color: '#00D4FF', fontWeight: 900 }}>
+                  {cleanText(matchedCourse.labTitle, 44, 'Interactive Felt Lab')}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                  STUDY SCHEDULE
+                </div>
+                <div style={{ display: 'flex', fontSize: '17px', color: '#E2E8F0', fontWeight: 800 }}>
+                  {cleanText(`${matchedPhase.daysLabel} · ~${matchedCourse.estMinutes} Min`, 32, '30-Day Track')}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
+                <div style={{ display: 'flex', fontSize: '12px', color: '#4ADE80', fontWeight: 700 }}>
+                  FREE PLAY-CREDIT ACCESS
+                </div>
+                <div style={{ display: 'flex', fontSize: '18px', color: '#F8FAFC', fontWeight: 800 }}>
+                  Smarter.Poker/Hub/Training/Academy
+                </div>
+              </div>
+            </div>
+          </div>
+        ),
+        {
+          width: 1200,
+          height: 630,
+          headers: {
+            'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          },
+        }
+      );
+    }
+
     const milestoneKey = String(url.searchParams.get('milestone') || '').trim().toLowerCase();
     const milestone = MILESTONE_META[milestoneKey] || null;
     const code = sanitizeCertificateCode(url.searchParams.get('code'));

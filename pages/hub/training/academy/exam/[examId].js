@@ -16,7 +16,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -24,6 +25,7 @@ import {
   ArrowRight,
   Award,
   BarChart3,
+  Bot,
   CheckCircle2,
   Clock,
   Flag,
@@ -31,6 +33,7 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
@@ -47,8 +50,14 @@ import {
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
+import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+const JarvisBeginnerTutor = dynamic(
+  () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
+  { ssr: false }
+);
 
 function formatElapsedClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -184,6 +193,9 @@ export default function AcademyExamPage() {
   const [focusMode, setFocusMode] = useState(true);
   const [focusIdx, setFocusIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'missed'
+  const [jarvisCoachState, setJarvisCoachState] = useState(null);
+  const jarvisPanelRef = useRef(null);
+  const submitHandlerRef = useRef(null);
 
   useEffect(() => {
     setAuthUser(getAuthUser());
@@ -207,6 +219,7 @@ export default function AcademyExamPage() {
     setElapsedSec(0);
     setFocusIdx(0);
     setReviewFilter('all');
+    setJarvisCoachState(null);
 
     authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
       .then(async (res) => {
@@ -300,23 +313,80 @@ export default function AcademyExamPage() {
     return null;
   })();
 
+  function derivePhaseNumberForQuestion(reviewMeta) {
+    if (reviewMeta?.phaseNumber) return Number(reviewMeta.phaseNumber);
+    const phaseMatch = /^phase-([1-5])$/.exec(String(reviewMeta?.phaseId || resolved?.targetId || ''));
+    if (phaseMatch) return Number(phaseMatch[1]);
+    const courseMatch = /^course-([1-5])-/.exec(String(resolved?.targetId || ''));
+    if (courseMatch) return Number(courseMatch[1]);
+    return resolved?.type === 'capstone' ? 5 : 1;
+  }
+
+  function handleAskJarvisMissed(resultItem, questionIdx, chosenOpt, correctOpt, reviewMeta) {
+    tap();
+    const conceptLabel = formatConceptLabel(resultItem.conceptTag || 'fundamentals');
+    const promptSnippet = String(resultItem.prompt || '').trim().slice(0, 140);
+    const chosenLabel = String(chosenOpt?.label || 'Unanswered').trim().slice(0, 80);
+    const bestLabel = String(correctOpt?.label || '').trim().slice(0, 80);
+    const initialPrompt = `Why did I miss this ${conceptLabel} question? "${promptSnippet}" I picked "${chosenLabel}", and the best answer is "${bestLabel}". Explain in plain English.`;
+
+    setJarvisCoachState({
+      questionId: resultItem.questionId,
+      questionNumber: questionIdx + 1,
+      conceptLabel,
+      lessonId: resultItem.reviewLessonId || null,
+      lessonTitle: reviewMeta?.title || conceptLabel,
+      phaseNumber: derivePhaseNumberForQuestion(reviewMeta),
+      initialPrompt,
+      autoSubmitKey: `${resultItem.questionId}-${Date.now()}`,
+    });
+
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        jarvisPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
+  }
+
   useEffect(() => {
     if (!focusMode || gradedPayload || !activeQuestion) return;
     function onKey(e) {
-      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        e.target &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+      ) {
+        return;
+      }
       const map = { '1': 0, '2': 1, '3': 2, '4': 3 };
+      const lower = String(e.key || '').toLowerCase();
       if (e.key in map && activeQuestion.options[map[e.key]]) {
+        e.preventDefault();
         tap();
         setAnswers((prev) => ({ ...prev, [activeQuestion.id]: activeQuestion.options[map[e.key]].id }));
+      } else if (lower === 'f') {
+        e.preventDefault();
+        toggleFlag(activeQuestion.id);
       } else if (e.key === 'ArrowRight' && focusIdx < questions.length - 1) {
+        e.preventDefault();
         setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft' && focusIdx > 0) {
+        e.preventDefault();
         setFocusIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === 'Enter') {
+        if (e.target && e.target.tagName === 'A') return;
+        e.preventDefault();
+        if (focusIdx < questions.length - 1) {
+          tap();
+          setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
+        } else if (allAnswered && !submitting) {
+          submitHandlerRef.current?.();
+        }
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, tap]);
+  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, allAnswered, submitting, tap]);
 
   async function handleSubmit() {
     if (!allAnswered || submitting || !resolved) return;
@@ -339,7 +409,7 @@ export default function AcademyExamPage() {
           trainingSounds.play('correct');
           success();
         } else {
-          trainingSounds.play('wrong');
+          trainingSounds.play('incorrect');
           hapticError();
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -362,6 +432,7 @@ export default function AcademyExamPage() {
       setSubmitting(false);
     }
   }
+  submitHandlerRef.current = handleSubmit;
 
   return (
     <PageTransition disableInitialAnimation>
@@ -567,6 +638,7 @@ export default function AcademyExamPage() {
                         setFlaggedIds(new Set());
                         setElapsedSec(0);
                         setFocusIdx(0);
+                        setJarvisCoachState(null);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       style={{
@@ -717,6 +789,72 @@ export default function AcademyExamPage() {
                 </div>
               </div>
 
+              {/* Inline Jarvis Missed-Question Coaching Panel */}
+              {jarvisCoachState && (
+                <div
+                  ref={jarvisPanelRef}
+                  role="region"
+                  aria-label="Jarvis Missed Question Coach"
+                  style={{
+                    padding: 16,
+                    borderRadius: 10,
+                    background: 'rgba(6, 16, 31, 0.94)',
+                    border: '1px solid rgba(0, 212, 255, 0.45)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <Bot size={18} color="#00D4FF" aria-hidden="true" />
+                      <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
+                        Jarvis Coaching: Question {jarvisCoachState.questionNumber} · {jarvisCoachState.conceptLabel}
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setJarvisCoachState(null)}
+                      aria-label="Close Jarvis coaching panel"
+                      style={{
+                        minHeight: 34,
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(148, 163, 184, 0.32)',
+                        background: 'rgba(255, 255, 255, 0.04)',
+                        color: '#CBD5E1',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                      <span>Close</span>
+                    </button>
+                  </div>
+                  <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
+                    <JarvisBeginnerTutor
+                      lessonId={jarvisCoachState.lessonId}
+                      phaseNumber={jarvisCoachState.phaseNumber}
+                      lessonTitle={jarvisCoachState.lessonTitle}
+                      initialPrompt={jarvisCoachState.initialPrompt}
+                      autoSubmitKey={jarvisCoachState.autoSubmitKey}
+                      defaultOpen
+                    />
+                  </AcademyWidgetErrorBoundary>
+                </div>
+              )}
+
               <div style={{ display: 'grid', gap: 12 }}>
                 {gradedPayload.graded.results
                   .map((r, idx) => ({ r, idx }))
@@ -725,6 +863,7 @@ export default function AcademyExamPage() {
                   const reviewMeta = r.reviewLessonId ? getLessonMetaById(r.reviewLessonId) : null;
                   const correctOpt = r.options.find((o) => o.id === r.correctOptionId);
                   const chosenOpt = r.options.find((o) => o.id === r.selectedOptionId);
+                  const isActiveJarvisQuestion = jarvisCoachState?.questionId === r.questionId;
                   return (
                     <div
                       key={r.questionId}
@@ -761,14 +900,42 @@ export default function AcademyExamPage() {
                           </div>
                         )}
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>{r.explanation}</div>
-                        {!r.isCorrect && reviewMeta && (
-                          <div style={{ marginTop: 6 }}>
-                            <Link
-                              href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
-                              style={{ color: '#00D4FF', fontWeight: 700, fontSize: 12.5 }}
+                        {!r.isCorrect && (
+                          <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                            <button
+                              type="button"
+                              onClick={() => handleAskJarvisMissed(r, idx, chosenOpt, correctOpt, reviewMeta)}
+                              style={{
+                                minHeight: 36,
+                                padding: '5px 12px',
+                                borderRadius: 6,
+                                border: isActiveJarvisQuestion
+                                  ? '1px solid #00D4FF'
+                                  : '1px solid rgba(0, 212, 255, 0.45)',
+                                background: isActiveJarvisQuestion
+                                  ? 'rgba(0, 212, 255, 0.22)'
+                                  : 'rgba(0, 212, 255, 0.12)',
+                                color: '#BAE6FD',
+                                fontSize: 12.5,
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}
                             >
-                              Review Lesson: {reviewMeta.title} →
-                            </Link>
+                              <Bot size={14} color="#00D4FF" aria-hidden="true" />
+                              <span>Ask Jarvis Why I Missed This</span>
+                            </button>
+
+                            {reviewMeta && (
+                              <Link
+                                href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
+                                style={{ color: '#00D4FF', fontWeight: 700, fontSize: 12.5 }}
+                              >
+                                Review Lesson: {reviewMeta.title} →
+                              </Link>
+                            )}
                           </div>
                         )}
                       </div>
@@ -850,7 +1017,21 @@ export default function AcademyExamPage() {
                     <Clock size={13} color="#38BDF8" aria-hidden="true" />
                     <span>Pace: {formatElapsedClock(elapsedSec)}</span>
                   </span>
-                  {focusMode && <span>Keys: 1-4 Answer · Left/Right Navigate</span>}
+                  {focusMode && (
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 6,
+                        background: 'rgba(6, 16, 31, 0.72)',
+                        border: '1px solid rgba(148, 163, 184, 0.25)',
+                        color: '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Keys: 1-4 Answer · F Flag · Left/Right Navigate
+                    </span>
+                  )}
                 </div>
                 <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
                   <div

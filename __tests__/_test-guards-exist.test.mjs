@@ -1229,6 +1229,7 @@ import './seo-universal-og-eeat-sitemaps-fortress-20261202.law.test.mjs';
 // main can take a merge queue without it stalling or passing on a skipped job.
 import './required-checks-run-in-the-merge-queue.law.test.mjs';
 import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
+import './seo-phase2-hub-perf-fortress-20261202.law.test.mjs';
 import './pnm-round4-hardening.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
