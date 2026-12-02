@@ -382,3 +382,22 @@ test('Resteal Wars: the table shows the named raiser at 2 BB, nobody all-in, and
     subtitle: 'BIG BLIND • VS SMALL BLIND RAISE TO 2 BB • 20 BB • PREFLOP',
   }, resteal), []);
 });
+
+test('PKO Bounty Hunter (mtt-005) and Ante Theft (mtt-011) are checked by the live push/fold guard', () => {
+  const pko = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-005');
+  assert.deepEqual([pko.minStackBb, pko.maxStackBb, pko.playerCount, pko.tableChip], [6, 12, 6, '6-Max']);
+  const pkoSeats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((position) => ({
+    position, hero: position === 'BB', folded: ['UTG', 'HJ', 'BTN', 'SB'].includes(position), stackBb: 10,
+    actionText: position === 'CO' ? 'ALL-IN 10 BB' : '',
+  }));
+  const pkoCall = {
+    tableChip: 'NLH · 6-Max · 10 BB', seats: pkoSeats, pot: '12.5', chartNode: 'facing_jam', chartDepth: 10, chartOpener: 'CO',
+    prompt: '6-handed, 1 BB ante, 10 BB stacks. PKO (+2.5 BB cash bounty per knockout). Folds to the Cutoff, who moves all-in. Everyone folds to you in the Big Blind, and you close the action. You hold KTs. Should you call?',
+    subtitle: 'BIG BLIND • VS CUTOFF ALL-IN • 10 BB • PREFLOP', tableText: '1 BB ANTE Bounty: 2.5 BB (Scenario)',
+    actions: [{ action: 'call', label: 'Yes', visible: true }, { action: 'fold', label: 'No', visible: true }],
+  };
+  assert.deepEqual(pushfoldTableProblems(pkoCall, pko), []);
+
+  const ante = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-011');
+  assert.deepEqual([ante.minStackBb, ante.maxStackBb, ante.playerCount, ante.tableChip], [8, 13, 9, '9-Max']);
+});

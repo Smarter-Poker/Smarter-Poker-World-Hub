@@ -160,3 +160,23 @@ reproduces `solver_nway.py` (`ref_nway6.py` six-handed, and
 reported. `test_solver_resteal.py` runs the checks.
 `build_resteal_migration.py` writes the migration (`--check` decodes it,
 `--fixture` rewrites `tests/fixtures/training-resteal-chart-rows.json`).
+
+## PKO Bounty Hunter: 6-handed progressive knockout push/fold (2026-12-02)
+
+`solver_pko.py` solves the six-handed PKO all-in-or-fold game that `mtt-005`
+(PKO Bounty Hunter) asks about: 1 BB big-blind ante, equal stacks of 6, 8, 10,
+12 or 15 BB, and standard PKO starting bounties (+0.25x starting stack
+immediate cash bounty per knockout, split evenly on tied showdowns). Every
+player behind the opener acts on who has called; every multiway all-in up to
+six-way is settled by a real showdown with exact chip zero-sum and exact PKO
+bounty conservation.
+
+Method as `solver_nway.py`: real deals with folded-hand card removal weighted
+by solved earlier-seat folds, CFR+ then damped best response across two pools
+of 1,000,000 training deals evaluated on 4,000,000 held-out deals. All 70
+charts (25 first-in jams + 45 blind calls facing first-in jam) converged at
+<= 0.00049 BB deviation gain (standard: 0.0005 BB). `pko_charts.json` stores
+the 70 charts; `build_pko_migration.py` generates the migration
+(`Tournament_6max_pko_bba`), `--check` decodes it, and `--fixture` writes
+`tests/fixtures/training-pko-chart-rows.json`. `mtt-005` serves the 56 rows at
+6 to 12 BB (`chartMinStack: 6, chartMaxStack: 12`).

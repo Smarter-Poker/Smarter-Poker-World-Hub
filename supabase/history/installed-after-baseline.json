@@ -901,6 +901,12 @@
       "sha256": "d740a0ef22dbf7449090cf707dbca960bb5a031755e2e6646434406b7bfc8617",
       "installedVersion": "20261202020000",
       "installedName": "training_icm_ev_grade_parity"
+    },
+    {
+      "path": "supabase/migrations/20261202024200_training_nash_charts_pko_bounty.sql",
+      "sha256": "fd0a7899d1fa7baf5b009a7052eab063699dbadabb890c049559665e88a9088f",
+      "installedVersion": "20261202024200",
+      "installedName": "training_nash_charts_pko_bounty"
     }
   ]
 }

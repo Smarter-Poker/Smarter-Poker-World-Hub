@@ -249,9 +249,11 @@ export const CHART_GAME_TYPES = Object.freeze([
   'Tournament_bba',
   'Tournament_9max_bba',
   'Tournament_6max_bba',
+  'Tournament_6max_pko_bba',
   'Tournament_3max_bba',
 ]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
+export const TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_bba';
 // First-in jams for seats with several players still to act, solved with
 // overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
 // Only table sizes listed here have been solved and installed.
@@ -298,19 +300,21 @@ const CHART_RAISE_OPENER_BY_NODE = new Map(
 export const chartRaiseOpenerSeat = (villainAction) =>
   (typeof villainAction === 'string' && CHART_RAISE_OPENER_BY_NODE.get(villainAction)) || null;
 const CHART_SIX_MAX_ORDER = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
-const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze(
-  Object.fromEntries(
+const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze({
+  ...Object.fromEntries(
     Object.entries(TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE).map(([size, type]) => [
       type,
       Number(size),
     ])
-  )
-);
+  ),
+  [TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE]: 6,
+});
 const CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE = Object.freeze({
   9: new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN']),
   6: new Set(['UTG', 'MP', 'CO', 'BTN']),
   3: new Set(['BTN']),
 });
+const CHART_PKO_6MAX_JAM_OPENERS = new Set(['UTG', 'HJ', 'CO', 'BTN']);
 const CHART_MULTIWAY_CALLER_SEATS = new Set(['SB', 'BB']);
 
 const finite = (value) => {
@@ -360,7 +364,9 @@ export function assertValidChartPolicyRow(chart) {
   const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
   const expectedAction = jamOpener ? 'call' : 'push';
   const multiwayOpeners =
-    CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
+    chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE
+      ? CHART_PKO_6MAX_JAM_OPENERS
+      : CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
   // A re-jam chart is the six-handed ante solve, the hero a seat behind the raiser.
   const expectedPosition = raiseOpener
     ? chart.game_type === 'Tournament_6max_bba' &&
@@ -1463,7 +1469,9 @@ export class SolverPolicyService {
         approximatedDimensions: options.approximatedDimensions || [],
         exclusions: raiseNode
           ? ['no_postflop_use', 'no_unmodeled_action_lines', 'replies_to_raise_all_in_or_fold']
-          : ['no_postflop_use', 'no_unmodeled_action_lines'],
+          : chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE
+            ? ['no_postflop_use', 'no_unmodeled_action_lines', 'pko_equal_stacks_quarter_starting_bounty']
+            : ['no_postflop_use', 'no_unmodeled_action_lines'],
       },
       confidence: 0.92,
       fallbackReason: options.fallbackReason || null,

@@ -1182,6 +1182,7 @@ import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
 import './training-resteal-wars-charts.test.mjs';
+import './training-pko-bounty-charts.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
 import './training-folded-cards-guard.test.mjs';
