@@ -17,6 +17,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -37,25 +38,140 @@ import {
 } from 'lucide-react';
 import Card from '../Card';
 import Chip from '../Chip';
-import {
-  InlineBetSizingSimulator,
-  InlineBoardTextureClassifier,
-  InlineExploitAndPloWidget,
-  InlineFirstCasinoWalkthrough,
-  InlineHandRankingsExplorer,
-  InlineMatchupVisualizer,
-  InlinePositionRangeHeatStrip,
-  InlinePotOddsSandbox,
-  InlineTiltResetTimer,
-  InlineTurnRiverDecisionTree,
-  InlineVarianceSimulator,
-  InlineVerbalActionSimulator,
-  SvgOvalPokerTable,
-} from './AcademyInlineWidgets';
-import { getLingoBySlug } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, getLingoBySlug } from '../../../content/academy/lingo';
+import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const SvgOvalPokerTable = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
+  { ssr: false }
+);
+const InlineHandRankingsExplorer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineHandRankingsExplorer),
+  { ssr: false }
+);
+const InlineBetSizingSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineBetSizingSimulator),
+  { ssr: false }
+);
+const InlinePositionRangeHeatStrip = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlinePositionRangeHeatStrip),
+  { ssr: false }
+);
+const InlineVerbalActionSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineVerbalActionSimulator),
+  { ssr: false }
+);
+const InlineFirstCasinoWalkthrough = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineFirstCasinoWalkthrough),
+  { ssr: false }
+);
+const InlineMatchupVisualizer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineMatchupVisualizer),
+  { ssr: false }
+);
+const InlinePotOddsSandbox = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlinePotOddsSandbox),
+  { ssr: false }
+);
+const InlineBoardTextureClassifier = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineBoardTextureClassifier),
+  { ssr: false }
+);
+const InlineTurnRiverDecisionTree = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineTurnRiverDecisionTree),
+  { ssr: false }
+);
+const InlineExploitAndPloWidget = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineExploitAndPloWidget),
+  { ssr: false }
+);
+const InlineTiltResetTimer = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineTiltResetTimer),
+  { ssr: false }
+);
+const InlineVarianceSimulator = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineVarianceSimulator),
+  { ssr: false }
+);
+const InlineDeckAndChipsExplorer = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
+  { ssr: false }
+);
+const InlineTableTalkTranslator = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineTableTalkTranslator),
+  { ssr: false }
+);
+const InlineEtiquetteMeter = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineEtiquetteMeter),
+  { ssr: false }
+);
+const InlineFacingRaiseMatrix = dynamic(
+  () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineFacingRaiseMatrix),
+  { ssr: false }
+);
+
+function escapeRegexChars(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildInlineLingoMatcher() {
+  const phraseMap = new Map();
+  for (const item of ACADEMY_LINGO) {
+    if (!item?.term || !item?.slug) continue;
+    const base = item.term.replace(/\s*\([^)]*\)/g, '').trim();
+    const candidates = base.includes('/') || base.includes('&') ? [] : [base];
+    for (const raw of candidates) {
+      const clean = raw.trim();
+      if (clean.length < 4) continue;
+      const key = clean.toLowerCase();
+      if (!phraseMap.has(key)) {
+        phraseMap.set(key, item);
+      }
+    }
+  }
+  const phrases = Array.from(phraseMap.keys()).sort((a, b) => b.length - a.length);
+  if (phrases.length === 0) return { phraseMap, regex: null };
+  const pattern = `(?<![A-Za-z0-9-])(${phrases.map(escapeRegexChars).join('|')})(?![A-Za-z0-9-])`;
+  return { phraseMap, regex: new RegExp(pattern, 'gi') };
+}
+
+const INLINE_LINGO_MATCHER = buildInlineLingoMatcher();
+
+function tokenizeParagraphWithLingo(text, maxMatches = 3) {
+  if (typeof text !== 'string' || !text || !INLINE_LINGO_MATCHER.regex) {
+    return [{ type: 'text', value: text || '' }];
+  }
+  const tokens = [];
+  const seenSlugs = new Set();
+  let lastIndex = 0;
+  let matchCount = 0;
+
+  INLINE_LINGO_MATCHER.regex.lastIndex = 0;
+  let match = INLINE_LINGO_MATCHER.regex.exec(text);
+  while (match && matchCount < maxMatches) {
+    const matchedText = match[0];
+    const item = INLINE_LINGO_MATCHER.phraseMap.get(matchedText.toLowerCase());
+    if (item && !seenSlugs.has(item.slug)) {
+      if (match.index > lastIndex) {
+        tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+      }
+      tokens.push({ type: 'lingo', label: matchedText, item });
+      seenSlugs.add(item.slug);
+      lastIndex = match.index + matchedText.length;
+      matchCount += 1;
+    }
+    match = INLINE_LINGO_MATCHER.regex.exec(text);
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return tokens.length > 0 ? tokens : [{ type: 'text', value: text }];
+}
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
@@ -172,6 +288,7 @@ export default function LessonCanvas({ lesson }) {
   const { success, error: hapticError } = useHaptics();
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
+  const [inlineLingoPopover, setInlineLingoPopover] = useState(null);
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
   const [speechSupported, setSpeechSupported] = useState(false);
@@ -182,6 +299,7 @@ export default function LessonCanvas({ lesson }) {
   const [readingComfort, setReadingComfort] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
     setBookmarks(readBookmarksSafe());
     setLessonNotes(readLessonNotesSafe());
@@ -190,6 +308,22 @@ export default function LessonCanvas({ lesson }) {
         setReadingComfort(window.localStorage.getItem(READING_COMFORT_KEY) === '1');
       } catch {}
     }
+    hydrateAcademyStudyNotes({
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    })
+      .then((res) => {
+        if (cancelled || !res?.synced) return;
+        setBookmarks(res.bookmarks);
+        setLessonNotes(res.notes);
+        const currentLid = String(lesson?.id || '');
+        const syncedNote = res.notes.find((item) => item.lessonId === currentLid);
+        if (syncedNote?.text) {
+          setNoteDraft((prev) => (prev ? prev : syncedNote.text));
+        }
+      })
+      .catch(() => {});
+
     const syncBookmarks = () => {
       setBookmarks(readBookmarksSafe());
       setLessonNotes(readLessonNotesSafe());
@@ -198,17 +332,21 @@ export default function LessonCanvas({ lesson }) {
       window.addEventListener('sp-academy-bookmarks-updated', syncBookmarks);
       window.addEventListener('storage', syncBookmarks);
       return () => {
+        cancelled = true;
         window.removeEventListener('sp-academy-bookmarks-updated', syncBookmarks);
         window.removeEventListener('storage', syncBookmarks);
       };
     }
-    return undefined;
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Reset per-lesson interactive state & stop narration cleanly whenever lesson changes
   useEffect(() => {
     setSelectedQuickIdx(null);
     setActiveLingo(null);
+    setInlineLingoPopover(null);
     setSpeaking(false);
     setNoteSavedNotice(false);
     const currentLid = String(lesson?.id || '');
@@ -271,13 +409,19 @@ export default function LessonCanvas({ lesson }) {
           headline: lesson.headline || 'Academy Lesson',
           type,
           text,
-          savedAt: new Date().toISOString(),
+          savedAt: Date.now(),
         },
         ...current,
       ];
     }
     writeBookmarksSafe(updated);
     setBookmarks(updated);
+    persistAcademyStudyNotes({
+      bookmarks: updated,
+      notes: readLessonNotesSafe(),
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
   }
 
   function buildLessonSpeechText() {
@@ -343,13 +487,19 @@ export default function LessonCanvas({ lesson }) {
       lessonId,
       headline: lesson.headline || 'Academy Lesson',
       text: trimmed,
-      savedAt: new Date().toISOString(),
+      savedAt: Date.now(),
     };
     const updated = [entry, ...current.filter((item) => item.lessonId !== lessonId && item.id !== noteId)];
     writeLessonNotesSafe(updated);
     setLessonNotes(updated);
     setNoteDraft(trimmed);
     setNoteSavedNotice(true);
+    persistAcademyStudyNotes({
+      bookmarks: readBookmarksSafe(),
+      notes: updated,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
   }
 
   function handleDeleteLessonNote() {
@@ -361,6 +511,12 @@ export default function LessonCanvas({ lesson }) {
     setLessonNotes(updated);
     setNoteDraft('');
     setNoteSavedNotice(false);
+    persistAcademyStudyNotes({
+      bookmarks: readBookmarksSafe(),
+      notes: updated,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
   }
 
   function handleSelectQuick(idx) {
@@ -503,11 +659,110 @@ export default function LessonCanvas({ lesson }) {
         >
           <h3 style={{ margin: 0, fontSize: 17 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 
-          {(section.paragraphs || []).map((para, pIdx) => (
-            <p key={pIdx} style={{ margin: 0, fontSize: 14.5 + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
-              {para}
-            </p>
-          ))}
+          {(section.paragraphs || []).map((para, pIdx) => {
+            const paraKey = `${idx}-${pIdx}`;
+            const tokens = tokenizeParagraphWithLingo(para, 3);
+            const activePop = inlineLingoPopover?.paraKey === paraKey ? inlineLingoPopover.item : null;
+            return (
+              <div key={pIdx} style={{ display: 'grid', gap: 6 }}>
+                <p style={{ margin: 0, fontSize: 14.5 + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                  {tokens.map((tok, tIdx) => {
+                    if (tok.type !== 'lingo') {
+                      return <React.Fragment key={tIdx}>{tok.value}</React.Fragment>;
+                    }
+                    const isOpen = activePop?.slug === tok.item.slug;
+                    return (
+                      <button
+                        key={`${tok.item.slug}-${tIdx}`}
+                        type="button"
+                        onClick={() =>
+                          setInlineLingoPopover((prev) =>
+                            prev?.paraKey === paraKey && prev?.item?.slug === tok.item.slug
+                              ? null
+                              : { paraKey, item: tok.item }
+                          )
+                        }
+                        aria-expanded={isOpen}
+                        title={`Decode "${tok.item.term}"`}
+                        style={{
+                          display: 'inline',
+                          padding: '0 2px',
+                          margin: 0,
+                          border: 'none',
+                          borderBottom: isOpen ? '2px solid #00D4FF' : '1px dotted #38BDF8',
+                          borderRadius: 4,
+                          background: isOpen ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
+                          color: isOpen ? '#FFFFFF' : '#BAE6FD',
+                          fontSize: 'inherit',
+                          lineHeight: 'inherit',
+                          fontFamily: 'inherit',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {tok.label}
+                      </button>
+                    );
+                  })}
+                </p>
+                {activePop && (
+                  <div
+                    role="region"
+                    aria-label={`${activePop.term} Definition`}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: '#040D18',
+                      border: '1px solid rgba(0, 212, 255, 0.35)',
+                      fontSize: 13 + fontBump,
+                      lineHeight: bodyLineHeight,
+                      display: 'grid',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ color: '#00D4FF' }}>
+                        {activePop.term} ({activePop.category})
+                      </strong>
+                      <button
+                        type="button"
+                        onClick={() => setInlineLingoPopover(null)}
+                        style={{
+                          minHeight: 30,
+                          padding: '0 8px',
+                          borderRadius: 4,
+                          border: '1px solid rgba(148, 163, 184, 0.28)',
+                          background: '#0B1220',
+                          color: '#CBD5E1',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div style={{ color: primaryTextColor }}>{activePop.shortDef}</div>
+                    {activePop.example && (
+                      <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontBump }}>
+                        <em>Example:</em> {activePop.example}
+                      </div>
+                    )}
+                    {activePop.glossarySlug && (
+                      <div>
+                        <Link
+                          href={`/glossary/${activePop.glossarySlug}`}
+                          style={{ color: '#38BDF8', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                        >
+                          Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
             <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: 14 + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
@@ -594,13 +849,17 @@ export default function LessonCanvas({ lesson }) {
         </section>
       ))}
 
-      {/* Contextual Interactive Sandboxes Across All 5 Phases */}
+      {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
+      {lessonId.startsWith('lesson-1-1-') && <InlineDeckAndChipsExplorer />}
       {lessonId.startsWith('lesson-1-2-') && <InlineHandRankingsExplorer />}
       {lessonId.startsWith('lesson-1-3-') && <InlineBetSizingSimulator />}
       {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && <InlinePositionRangeHeatStrip />}
+      {lessonId.startsWith('lesson-2-1-') && <InlineTableTalkTranslator />}
       {lessonId.startsWith('lesson-2-2-') && <InlineVerbalActionSimulator />}
+      {lessonId.startsWith('lesson-2-3-') && <InlineEtiquetteMeter />}
       {lessonId.startsWith('lesson-2-4-') && <InlineFirstCasinoWalkthrough />}
       {lessonId.startsWith('lesson-3-1-') && <InlineMatchupVisualizer />}
+      {lessonId.startsWith('lesson-3-3-') && <InlineFacingRaiseMatrix />}
       {lessonId.startsWith('lesson-3-4-') && <InlinePotOddsSandbox />}
       {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && <InlineBoardTextureClassifier />}
       {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && <InlineTurnRiverDecisionTree />}

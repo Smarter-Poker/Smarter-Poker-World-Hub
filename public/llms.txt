@@ -23,6 +23,7 @@ https://smarter.poker/about is the page that states it.
 - Terms of service: https://smarter.poker/terms
 - Privacy policy: https://smarter.poker/privacy
 - Poker strategy lessons, every answer with its chart: https://smarter.poker/learn (Markdown Curriculum: https://smarter.poker/learn.md)
+- Zero-to-Hero 30-Day Beginner Poker Academy (5 Phases, 20 Courses, 100 Micro-Lessons, 10 Interactive Labs, Guided Felt Lab Practice Table, 120+ Lingo Terms, Server-Graded Boss Exams & Diploma, Free, Play-Credit Only): https://smarter.poker/hub/training/academy (Felt Lab: https://smarter.poker/hub/training/academy/felt-lab)
 - Sitemap: https://smarter.poker/sitemap.xml
 - Poker Arena sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
 - Daily Freerolls Hub: https://smarter.poker/freerolls

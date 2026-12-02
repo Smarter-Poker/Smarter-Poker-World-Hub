@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
+  Eye,
   EyeOff,
   Award,
   CheckCircle2,
   XCircle,
+  X,
   ChevronRight,
   RotateCcw,
   Calculator,
@@ -419,31 +421,53 @@ const AI_PLAYERS = {
     id: 'pete',
     name: 'Passive Pete',
     style: 'Calling Station',
+    archetypeTag: 'Loose-Passive Calling Station',
+    vpipPfr: '48% / 6%',
     accent: '#4ADE80',
     note: 'Calls too much with weak pairs; rarely bluffs.',
+    topLeak: 'Refuses to fold any pair or weak draw, calling down far too wide across flop, turn, and river.',
+    counterPlay: 'Value bet relentlessly for three streets with Top Pair or better, and stop running multi-street pure bluffs.',
   },
   tina: {
     id: 'tina',
     name: 'Tight Tina',
     style: 'Nit',
+    archetypeTag: 'Tight-Passive Nit',
+    vpipPfr: '14% / 10%',
     accent: '#38BDF8',
     note: 'Folds wide; big raises almost always mean monsters.',
+    topLeak: 'Over-folds blinds and dry flops, and only puts heavy chips in postflop with two pair, sets, or better.',
+    counterPlay: 'Steal her blinds aggressively, C-bet dry flops small, and make disciplined folds when she raises big.',
   },
   mike: {
     id: 'mike',
     name: 'Maniac Mike',
     style: 'LAG',
+    archetypeTag: 'Loose-Aggressive Maniac',
+    vpipPfr: '42% / 32%',
     accent: '#F87171',
     note: 'Over-bluffs relentlessly across all streets.',
+    topLeak: 'Over-bluffs relentlessly with air and weak draws, firing far too high a frequency across all three streets.',
+    counterPlay: 'Call down wider with strong Top Pair bluff-catchers, let him fire into your value hands, and avoid hero-bluffing him.',
   },
   sam: {
     id: 'sam',
     name: 'Solid Sam',
     style: 'TAG',
+    archetypeTag: 'Tight-Aggressive Reg',
+    vpipPfr: '22% / 18%',
     accent: '#00D4FF',
     note: 'Balanced regular who respects odds and position.',
+    topLeak: 'Plays tight, disciplined ranges and respects balanced pressure while punishing loose, -EV draw chases.',
+    counterPlay: 'Respect his early-position opens, call draws strictly when equity beats pot odds, and value bet thick when you beat Top Pair.',
   },
 };
+
+const AI_PLAYER_ORDER = ['pete', 'tina', 'mike', 'sam'];
+
+function countLabel(n, singular, plural) {
+  return `${n} ${n === 1 ? singular : plural || `${singular}s`}`;
+}
 
 const PHASE_TIERS = [
   {
@@ -1141,6 +1165,14 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const [pot, setPot] = useState(MATCH_HANDS[0].streets.preflop.pot);
   const [heroStack, setHeroStack] = useState(STARTING_STACK);
   const [villainStack, setVillainStack] = useState(STARTING_STACK);
+  const [handStartStacks, setHandStartStacks] = useState({
+    hero: STARTING_STACK,
+    villain: STARTING_STACK,
+  });
+  const [scoredEndStacks, setScoredEndStacks] = useState(null);
+  const [isPracticeReplay, setIsPracticeReplay] = useState(false);
+  const [replayDecisionLog, setReplayDecisionLog] = useState([]);
+  const [inspectedArchetype, setInspectedArchetype] = useState(null);
   const [betIntent, setBetIntent] = useState('value'); // 'value' | 'bluff' (Phase 4 wheel)
   const [lastFeedback, setLastFeedback] = useState(null);
   const [handOutcome, setHandOutcome] = useState(null);
@@ -1154,7 +1186,13 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const matchLength = tier === 5 ? 10 : 5;
   const hand = MATCH_HANDS[handIdx % MATCH_HANDS.length];
   const villain = AI_PLAYERS[hand.villainId];
+  const inspectedPlayer = inspectedArchetype ? AI_PLAYERS[inspectedArchetype] || null : null;
   const streetCfg = street !== 'showdown' ? hand.streets[street] : null;
+
+  const toggleInspectArchetype = (archetypeId) => {
+    if (!archetypeId || !AI_PLAYERS[archetypeId]) return;
+    setInspectedArchetype((prev) => (prev === archetypeId ? null : archetypeId));
+  };
 
   const visibleBoard = useMemo(() => {
     if (street === 'preflop') return [];
@@ -1203,6 +1241,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setPot(MATCH_HANDS[0].streets.preflop.pot);
     setHeroStack(STARTING_STACK);
     setVillainStack(STARTING_STACK);
+    setHandStartStacks({ hero: STARTING_STACK, villain: STARTING_STACK });
+    setScoredEndStacks(null);
+    setIsPracticeReplay(false);
+    setReplayDecisionLog([]);
+    setInspectedArchetype(null);
     setBetIntent('value');
     setLastFeedback(null);
     setHandOutcome(null);
@@ -1214,8 +1257,18 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setChampionBadgeAwarded(null);
   };
 
-  const loadHandAt = (nextIdx) => {
+  const loadHandAt = (nextIdx, nextStacksOverride = null) => {
     const nextHand = MATCH_HANDS[nextIdx % MATCH_HANDS.length];
+    const startHero = nextStacksOverride ? nextStacksOverride.hero : heroStack;
+    const startVillain = nextStacksOverride ? nextStacksOverride.villain : villainStack;
+    if (nextStacksOverride) {
+      setHeroStack(startHero);
+      setVillainStack(startVillain);
+    }
+    setHandStartStacks({ hero: startHero, villain: startVillain });
+    setScoredEndStacks(null);
+    setIsPracticeReplay(false);
+    setReplayDecisionLog([]);
     setHandIdx(nextIdx);
     setStreet('preflop');
     setPot(nextHand.streets.preflop.pot);
@@ -1226,7 +1279,27 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setSavedToNotes(false);
   };
 
-  const finishHandToShowdown = (finalPot, reason, winnerOverride = null) => {
+  const handleReplayCurrentHand = () => {
+    setIsPracticeReplay(true);
+    setStreet('preflop');
+    setPot(hand.streets.preflop.pot);
+    setHeroStack(handStartStacks.hero);
+    setVillainStack(handStartStacks.villain);
+    setBetIntent('value');
+    setLastFeedback(null);
+    setHandOutcome(null);
+    setReplayDecisionLog([]);
+    setCopiedHandLog(false);
+    setSavedToNotes(false);
+  };
+
+  const finishHandToShowdown = (
+    finalPot,
+    reason,
+    winnerOverride = null,
+    prePotHeroStack = heroStack,
+    prePotVillainStack = villainStack
+  ) => {
     setStreet('showdown');
     const hFinal = evaluateBestHand(hand.hero, hand.board);
     const vFinal = evaluateBestHand(hand.villain, hand.board);
@@ -1236,13 +1309,21 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       winner = cmp > 0 ? 'hero' : cmp < 0 ? 'villain' : 'split';
     }
 
+    let endHero = prePotHeroStack;
+    let endVillain = prePotVillainStack;
     if (winner === 'hero') {
-      setHeroStack((s) => s + finalPot);
+      endHero += finalPot;
     } else if (winner === 'villain') {
-      setVillainStack((s) => s + finalPot);
+      endVillain += finalPot;
     } else {
-      setHeroStack((s) => s + Math.floor(finalPot / 2));
-      setVillainStack((s) => s + Math.ceil(finalPot / 2));
+      endHero += Math.floor(finalPot / 2);
+      endVillain += Math.ceil(finalPot / 2);
+    }
+
+    setHeroStack(endHero);
+    setVillainStack(endVillain);
+    if (!isPracticeReplay) {
+      setScoredEndStacks({ hero: endHero, villain: endVillain });
     }
 
     setHandOutcome({
@@ -1252,6 +1333,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       heroLabel: hFinal.label,
       villainLabel: vFinal.label,
       processNote: hand.processOverResultsNote,
+      isReplay: isPracticeReplay,
     });
   };
 
@@ -1284,36 +1366,55 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       hadBadBeat: Boolean(hand.processOverResultsNote),
     };
 
-    setDecisionLog((prev) => [...prev, logEntry]);
-    if (tier < 5) {
+    if (isPracticeReplay) {
+      setReplayDecisionLog((prev) => [...prev, logEntry]);
       setLastFeedback({ isCorrect, text: feedbackText });
+    } else {
+      setDecisionLog((prev) => [...prev, logEntry]);
+      if (tier < 5) {
+        setLastFeedback({ isCorrect, text: feedbackText });
+      }
     }
 
     let nextPot = pot;
+    let nextHeroStack = heroStack;
+    let nextVillainStack = villainStack;
 
     if (actionType === 'fold') {
-      finishHandToShowdown(nextPot, `You folded on the ${street}.`, 'villain');
+      finishHandToShowdown(
+        nextPot,
+        `You folded on the ${street}.`,
+        'villain',
+        nextHeroStack,
+        nextVillainStack
+      );
       return;
     }
 
     if (actionType === 'call') {
       const amt = streetCfg.facingBet || 0;
-      setHeroStack((s) => Math.max(0, s - amt));
+      nextHeroStack = Math.max(0, nextHeroStack - amt);
       nextPot += amt;
     } else if (actionType === 'bet' || actionType === 'raise') {
       const amt = actionType === 'raise' ? streetCfg.raiseSize || 6 : streetCfg.betSize || 8;
-      setHeroStack((s) => Math.max(0, s - amt));
+      nextHeroStack = Math.max(0, nextHeroStack - amt);
       nextPot += amt;
 
       if (streetCfg.villainResponseOnAggro === 'fold') {
         setPot(nextPot);
-        finishHandToShowdown(nextPot, `${villain.name} folded to your ${street} aggression!`, 'hero');
+        finishHandToShowdown(
+          nextPot,
+          `${villain.name} folded to your ${street} aggression!`,
+          'hero',
+          nextHeroStack,
+          nextVillainStack
+        );
         return;
       }
 
       // Villain calls Hero's bet/raise
       const villainCall = Math.max(0, amt - (streetCfg.facingBet || 0));
-      setVillainStack((s) => Math.max(0, s - villainCall));
+      nextVillainStack = Math.max(0, nextVillainStack - villainCall);
       nextPot += villainCall;
     }
 
@@ -1324,19 +1425,31 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       const nextStreetCfg = hand.streets[nextStreet];
       const vBet = nextStreetCfg?.facingBet || 0;
       if (vBet > 0) {
-        setVillainStack((s) => Math.max(0, s - vBet));
+        nextVillainStack = Math.max(0, nextVillainStack - vBet);
         nextPot += vBet;
       }
+      setHeroStack(nextHeroStack);
+      setVillainStack(nextVillainStack);
       setPot(nextPot);
       setStreet(nextStreet);
     } else {
       setPot(nextPot);
-      finishHandToShowdown(nextPot, 'Showdown reached - best 5-card hand wins the pot!');
+      finishHandToShowdown(
+        nextPot,
+        'Showdown reached - best 5-card hand wins the pot!',
+        null,
+        nextHeroStack,
+        nextVillainStack
+      );
     }
   };
 
   const handleContinueAfterHand = () => {
+    const authoritativeStacks = scoredEndStacks || { hero: heroStack, villain: villainStack };
     if (handIdx + 1 >= matchLength) {
+      setHeroStack(authoritativeStacks.hero);
+      setVillainStack(authoritativeStacks.villain);
+      setIsPracticeReplay(false);
       setMatchFinished(true);
       if (!completionFired) {
         setCompletionFired(true);
@@ -1372,7 +1485,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               totalCount: totalDecisions,
               accuracyPct: pctScore,
               bestStreak: runBestStreak,
-              metadata: { handsPlayed: matchLength, finalStack: heroStack },
+              metadata: { handsPlayed: matchLength, finalStack: authoritativeStacks.hero },
             }),
           })
             .then((res) => (res.ok ? res.json() : null))
@@ -1385,7 +1498,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         }
       }
     } else {
-      loadHandAt(handIdx + 1);
+      loadHandAt(handIdx + 1, authoritativeStacks);
     }
   };
 
@@ -1476,9 +1589,27 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     return { total, correct, pctScore, badBeatHandsCorrect, streetBreakdown };
   }, [decisionLog]);
 
+  const currentHandDecisions = useMemo(
+    () =>
+      isPracticeReplay
+        ? replayDecisionLog
+        : decisionLog.filter((d) => d.handNumber === handIdx + 1),
+    [isPracticeReplay, replayDecisionLog, decisionLog, handIdx]
+  );
+
+  const currentHandMistakes = useMemo(
+    () => currentHandDecisions.filter((d) => !d.isCorrect),
+    [currentHandDecisions]
+  );
+
   const keyHandlerRef = useRef(null);
   keyHandlerRef.current = (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && inspectedArchetype) {
+      e.preventDefault();
+      setInspectedArchetype(null);
+      return;
+    }
     if (
       e.target &&
       (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
@@ -1523,12 +1654,40 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const isWheelsOff = tier === 5;
 
   const seatRing = [
-    { seat: 'UTG', label: hand.villainPos === 'UTG' ? villain.name : 'Solid Sam', isVillain: hand.villainPos === 'UTG' },
-    { seat: 'HJ', label: hand.heroPos === 'HJ' ? 'YOU' : hand.villainPos === 'HJ' ? villain.name : 'Tight Tina', isHero: hand.heroPos === 'HJ', isVillain: hand.villainPos === 'HJ' },
-    { seat: 'CO', label: hand.heroPos === 'CO' ? 'YOU' : hand.villainPos === 'CO' ? villain.name : 'Maniac Mike', isHero: hand.heroPos === 'CO', isVillain: hand.villainPos === 'CO' },
-    { seat: 'BTN', label: hand.heroPos === 'BTN' ? 'YOU' : hand.villainPos === 'BTN' ? villain.name : 'Passive Pete', isHero: hand.heroPos === 'BTN', isVillain: hand.villainPos === 'BTN' },
-    { seat: 'SB', label: 'Open Seat', isOpen: true },
-    { seat: 'BB', label: hand.villainPos === 'BB' ? villain.name : 'Passive Pete', isVillain: hand.villainPos === 'BB' },
+    {
+      seat: 'UTG',
+      label: hand.villainPos === 'UTG' ? villain.name : 'Solid Sam',
+      isVillain: hand.villainPos === 'UTG',
+      aiId: hand.villainPos === 'UTG' ? villain.id : 'sam',
+    },
+    {
+      seat: 'HJ',
+      label: hand.heroPos === 'HJ' ? 'YOU' : hand.villainPos === 'HJ' ? villain.name : 'Tight Tina',
+      isHero: hand.heroPos === 'HJ',
+      isVillain: hand.villainPos === 'HJ',
+      aiId: hand.heroPos === 'HJ' ? null : hand.villainPos === 'HJ' ? villain.id : 'tina',
+    },
+    {
+      seat: 'CO',
+      label: hand.heroPos === 'CO' ? 'YOU' : hand.villainPos === 'CO' ? villain.name : 'Maniac Mike',
+      isHero: hand.heroPos === 'CO',
+      isVillain: hand.villainPos === 'CO',
+      aiId: hand.heroPos === 'CO' ? null : hand.villainPos === 'CO' ? villain.id : 'mike',
+    },
+    {
+      seat: 'BTN',
+      label: hand.heroPos === 'BTN' ? 'YOU' : hand.villainPos === 'BTN' ? villain.name : 'Passive Pete',
+      isHero: hand.heroPos === 'BTN',
+      isVillain: hand.villainPos === 'BTN',
+      aiId: hand.heroPos === 'BTN' ? null : hand.villainPos === 'BTN' ? villain.id : 'pete',
+    },
+    { seat: 'SB', label: 'Open Seat', isOpen: true, aiId: null },
+    {
+      seat: 'BB',
+      label: hand.villainPos === 'BB' ? villain.name : 'Passive Pete',
+      isVillain: hand.villainPos === 'BB',
+      aiId: hand.villainPos === 'BB' ? villain.id : 'pete',
+    },
   ];
 
   return (
@@ -1655,6 +1814,47 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           justify-content: center;
           gap: 8px;
         }
+        .sp-fl-scout-strip {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 10px 12px;
+          border-radius: 8px;
+          background: #06101F;
+          border: 1px solid rgba(56, 189, 248, 0.32);
+        }
+        .sp-fl-scout-pills {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .sp-fl-scout-btn {
+          min-height: 44px;
+          padding: 6px 10px;
+          border-radius: 6px;
+          border: 1px solid rgba(148, 163, 184, 0.3);
+          background: #0B1220;
+          color: #CBD5E1;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          white-space: nowrap;
+        }
+        .sp-fl-scout-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+        @media (max-width: 768px) {
+          .sp-fl-scout-grid {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
       ` }} />
 
       <div className="sp-fl-shell">
@@ -1766,49 +1966,360 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
             {/* Phase 1 Wheel: Position Seat Ring */}
             {showPhase1Wheels && (
               <div className="sp-fl-seat-ring" aria-label="6-Max position seat ring">
-                {seatRing.map((s) => (
-                  <div
-                    key={s.seat}
-                    style={{
-                      padding: '6px 8px',
-                      borderRadius: 10,
-                      border: `1px solid ${
-                        s.isHero
-                          ? '#00D4FF'
-                          : s.isVillain
-                          ? villain.accent
-                          : 'var(--sp-border, #2f2f44)'
-                      }`,
-                      background: s.isHero
-                        ? 'rgba(0, 212, 255, 0.14)'
+                {seatRing.map((s) => {
+                  const isInspected = Boolean(s.aiId && inspectedArchetype === s.aiId);
+                  const seatStyle = {
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    border: `1px solid ${
+                      isInspected
+                        ? '#00D4FF'
+                        : s.isHero
+                        ? '#00D4FF'
                         : s.isVillain
-                        ? `${villain.accent}18`
-                        : 'var(--sp-surface-2, #1c1c2e)',
-                      textAlign: 'center',
+                        ? villain.accent
+                        : 'var(--sp-border, #2f2f44)'
+                    }`,
+                    background: isInspected
+                      ? 'rgba(0, 212, 255, 0.16)'
+                      : s.isHero
+                      ? 'rgba(0, 212, 255, 0.14)'
+                      : s.isVillain
+                      ? `${villain.accent}18`
+                      : 'var(--sp-surface-2, #1c1c2e)',
+                    textAlign: 'center',
+                    width: '100%',
+                    cursor: s.aiId ? 'pointer' : 'default',
+                  };
+                  const seatInner = (
+                    <>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 900,
+                          color: s.isHero ? '#00D4FF' : s.isVillain ? villain.accent : '#94A3B8',
+                        }}
+                      >
+                        {s.seat}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: s.isOpen ? '#94A3B8' : '#E2E8F0',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {s.label}
+                      </div>
+                    </>
+                  );
+                  if (s.aiId) {
+                    return (
+                      <button
+                        key={s.seat}
+                        type="button"
+                        aria-pressed={isInspected}
+                        onClick={() => toggleInspectArchetype(s.aiId)}
+                        style={seatStyle}
+                      >
+                        {seatInner}
+                      </button>
+                    );
+                  }
+                  return (
+                    <div key={s.seat} style={seatStyle}>
+                      {seatInner}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Interactive Scout Opponent Pill Strip */}
+            <div className="sp-fl-scout-strip" aria-label="Scout Opponent Archetypes">
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Eye size={15} color="#00D4FF" aria-hidden="true" />
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: '#00D4FF',
+                  }}
+                >
+                  Scout Opponent
+                </span>
+              </div>
+              <div className="sp-fl-scout-pills">
+                {AI_PLAYER_ORDER.map((pid) => {
+                  const p = AI_PLAYERS[pid];
+                  const isCurrentVillain = hand.villainId === pid;
+                  const isSelected = inspectedArchetype === pid;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      className="sp-fl-scout-btn"
+                      aria-pressed={isSelected}
+                      onClick={() => toggleInspectArchetype(pid)}
+                      style={{
+                        borderColor: isSelected
+                          ? p.accent
+                          : isCurrentVillain
+                          ? 'rgba(0, 212, 255, 0.55)'
+                          : 'rgba(148, 163, 184, 0.28)',
+                        background: isSelected
+                          ? 'rgba(0, 212, 255, 0.16)'
+                          : isCurrentVillain
+                          ? 'rgba(56, 189, 248, 0.1)'
+                          : '#0B1220',
+                        color: isSelected ? '#F8FAFC' : isCurrentVillain ? '#BAE6FD' : '#CBD5E1',
+                      }}
+                    >
+                      <span>{p.name}</span>
+                      {isCurrentVillain && (
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            background: 'rgba(0, 212, 255, 0.18)',
+                            color: '#00D4FF',
+                          }}
+                        >
+                          Active
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Inline Villain Archetype Scouting Card */}
+            {inspectedPlayer && (
+              <div
+                role="region"
+                aria-label={`${inspectedPlayer.name} Archetype Scouting Card`}
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: `1px solid ${inspectedPlayer.accent}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ fontSize: 15, color: '#F8FAFC' }}>{inspectedPlayer.name}</strong>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        padding: '3px 8px',
+                        borderRadius: 6,
+                        background: '#0B1220',
+                        border: `1px solid ${inspectedPlayer.accent}`,
+                        color: inspectedPlayer.accent,
+                      }}
+                    >
+                      {inspectedPlayer.archetypeTag}
+                    </span>
+                    {inspectedPlayer.id === hand.villainId && (
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          background: 'rgba(0, 212, 255, 0.14)',
+                          border: '1px solid rgba(0, 212, 255, 0.45)',
+                          color: '#00D4FF',
+                        }}
+                      >
+                        Current Hand Opponent
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close Archetype Scouting Card"
+                    onClick={() => setInspectedArchetype(null)}
+                    style={{
+                      minHeight: 36,
+                      minWidth: 36,
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.35)',
+                      background: '#0B1220',
+                      color: '#CBD5E1',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
                     }}
                   >
-                    <div
+                    <X size={15} aria-hidden="true" />
+                    <span>Close</span>
+                  </button>
+                </div>
+
+                <div className="sp-fl-scout-grid">
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      background: '#0B1220',
+                      border: '1px solid rgba(148, 163, 184, 0.24)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <span
                       style={{
                         fontSize: 12,
-                        fontWeight: 900,
-                        color: s.isHero ? '#00D4FF' : s.isVillain ? villain.accent : '#94a3b8',
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: '#94A3B8',
                       }}
                     >
-                      {s.seat}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: s.isOpen ? '#64748b' : '#e2e8f0',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {s.label}
-                    </div>
+                      Typical VPIP / PFR Range
+                    </span>
+                    <strong style={{ fontSize: 16, fontWeight: 900, color: inspectedPlayer.accent }}>
+                      {inspectedPlayer.vpipPfr}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.45 }}>
+                      {inspectedPlayer.note}
+                    </span>
                   </div>
-                ))}
+
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      background: '#0B1220',
+                      border: '1px solid rgba(248, 113, 113, 0.32)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: '#FCA5A5',
+                      }}
+                    >
+                      #1 Leak To Exploit
+                    </span>
+                    <span style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>
+                      {inspectedPlayer.topLeak}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      background: '#0B1220',
+                      border: '1px solid rgba(74, 222, 128, 0.32)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: '#86EFAC',
+                      }}
+                    >
+                      Exact Counter-Play Adjustment
+                    </span>
+                    <span style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>
+                      {inspectedPlayer.counterPlay}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                  Press Esc To Close · Scouting Opponents Does Not Affect Your Hand Score
+                </div>
+              </div>
+            )}
+
+            {/* Practice Replay Mode Banner */}
+            {isPracticeReplay && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '8px 12px',
+                  borderRadius: 6,
+                  background: 'rgba(0, 212, 255, 0.12)',
+                  border: '1px solid rgba(0, 212, 255, 0.45)',
+                  fontSize: 12,
+                  color: '#BAE6FD',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <RotateCcw size={14} color="#00D4FF" aria-hidden="true" />
+                  <span>
+                    <strong style={{ color: '#00D4FF' }}>Practice Replay:</strong> Replaying Hand {handIdx + 1} To Lock In The Winning Line - Original Score Stays Locked.
+                  </span>
+                </div>
+                {street !== 'showdown' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCopiedHandLog(false);
+                      setSavedToNotes(false);
+                      handleContinueAfterHand();
+                    }}
+                    style={{
+                      minHeight: 36,
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: '#06101F',
+                      color: '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {handIdx + 1 < matchLength ? 'Skip To Next Hand' : 'View Scorecard'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -1861,7 +2372,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     style={{
                       width: 36,
                       height: 36,
-                      borderRadius: '50%',
+                      borderRadius: 8,
                       background: `${villain.accent}22`,
                       border: `1px solid ${villain.accent}`,
                       display: 'flex',
@@ -1874,18 +2385,28 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: 14, color: '#f8fafc' }}>{villain.name}</strong>
-                      <span
+                      <button
+                        type="button"
+                        aria-pressed={inspectedArchetype === villain.id}
+                        onClick={() => toggleInspectArchetype(villain.id)}
                         style={{
+                          minHeight: 32,
                           fontSize: 12,
                           fontWeight: 800,
-                          padding: '2px 7px',
+                          padding: '3px 8px',
                           borderRadius: 6,
-                          background: `${villain.accent}22`,
+                          border: `1px solid ${villain.accent}`,
+                          background: inspectedArchetype === villain.id ? 'rgba(0, 212, 255, 0.18)' : `${villain.accent}22`,
                           color: villain.accent,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
                         }}
                       >
-                        {villain.style} · {hand.villainPos}
-                      </span>
+                        <Eye size={13} aria-hidden="true" />
+                        <span>{villain.style} · {hand.villainPos}</span>
+                      </button>
                     </div>
                     <div style={{ fontSize: 12, color: '#94a3b8' }}>
                       {isWheelsOff ? `Stack: $${villainStack}` : `${villain.note} · Stack: $${villainStack} (${(villainStack / BIG_BLIND).toFixed(0)} BB)`}
@@ -2271,13 +2792,13 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   </span>
                 </div>
 
-                {/* Live Coach Feedback (Phases 1-4 only; Hidden in Phase 5 Wheels OFF!) */}
-                {lastFeedback && !isWheelsOff && (
+                {/* Live Coach Feedback (Phases 1-4 or Practice Replay; Hidden in Phase 5 Wheels OFF scored play!) */}
+                {lastFeedback && (!isWheelsOff || isPracticeReplay) && (
                   <div
                     style={{
                       marginTop: 10,
                       padding: '10px 12px',
-                      borderRadius: 10,
+                      borderRadius: 8,
                       background: lastFeedback.isCorrect
                         ? 'rgba(74, 222, 128, 0.1)'
                         : 'rgba(59, 130, 246, 0.1)',
@@ -2321,18 +2842,35 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <strong
-                    style={{
-                      fontSize: 16,
-                      color: handOutcome.winner === 'hero' ? '#4ADE80' : '#60A5FA',
-                    }}
-                  >
-                    {handOutcome.winner === 'hero'
-                      ? `You Win $${handOutcome.finalPot} Pot!`
-                      : handOutcome.winner === 'split'
-                      ? `Split Pot ($${handOutcome.finalPot})`
-                      : `${villain.name} Takes $${handOutcome.finalPot} Pot`}
-                  </strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    <strong
+                      style={{
+                        fontSize: 16,
+                        color: handOutcome.winner === 'hero' ? '#4ADE80' : '#60A5FA',
+                      }}
+                    >
+                      {handOutcome.winner === 'hero'
+                        ? `You Win $${handOutcome.finalPot} Pot!`
+                        : handOutcome.winner === 'split'
+                        ? `Split Pot ($${handOutcome.finalPot})`
+                        : `${villain.name} Takes $${handOutcome.finalPot} Pot`}
+                    </strong>
+                    {isPracticeReplay && (
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          background: 'rgba(0, 212, 255, 0.14)',
+                          border: '1px solid rgba(0, 212, 255, 0.45)',
+                          color: '#00D4FF',
+                        }}
+                      >
+                        Practice Replay
+                      </span>
+                    )}
+                  </div>
                   <span style={{ fontSize: 12, color: '#94a3b8' }}>
                     Your Best 5: <strong style={{ color: '#f8fafc' }}>{handOutcome.heroLabel}</strong>
                     {!handOutcome.reason.includes('folded') && (
@@ -2343,11 +2881,99 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   </span>
                 </div>
 
+                {/* Jarvis Post-Hand Coaching Feedback */}
+                {currentHandDecisions.length > 0 && (
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 8,
+                      background: '#06101F',
+                      border: `1px solid ${
+                        currentHandMistakes.length === 0
+                          ? 'rgba(74, 222, 128, 0.35)'
+                          : 'rgba(56, 189, 248, 0.45)'
+                      }`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          color: '#00D4FF',
+                        }}
+                      >
+                        {isPracticeReplay ? 'Practice Replay Coaching Recap' : 'Jarvis Hand Coaching'}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: currentHandMistakes.length === 0 ? '#4ADE80' : '#38BDF8',
+                        }}
+                      >
+                        {currentHandMistakes.length === 0
+                          ? `Clean +EV Line (${countLabel(currentHandDecisions.length, 'Street')})`
+                          : `${countLabel(currentHandMistakes.length, 'Suboptimal Decision')} To Lock In`}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {currentHandDecisions.map((entry, idx) => (
+                        <div
+                          key={`${entry.handNumber}-${entry.street}-${idx}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            padding: '8px 10px',
+                            borderRadius: 6,
+                            background: '#0B1220',
+                            border: `1px solid ${
+                              entry.isCorrect
+                                ? 'rgba(74, 222, 128, 0.28)'
+                                : 'rgba(248, 113, 113, 0.38)'
+                            }`,
+                            fontSize: 12,
+                            lineHeight: 1.45,
+                            color: '#E2E8F0',
+                          }}
+                        >
+                          {entry.isCorrect ? (
+                            <CheckCircle2 size={15} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} />
+                          ) : (
+                            <XCircle size={15} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} />
+                          )}
+                          <div>
+                            <strong style={{ color: '#F8FAFC' }}>
+                              {entry.street.charAt(0).toUpperCase() + entry.street.slice(1)} ({entry.action.toUpperCase()}):{' '}
+                            </strong>
+                            <span style={{ color: '#CBD5E1' }}>{entry.feedback}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {handOutcome.processNote && (
                   <div
                     style={{
                       padding: 10,
-                      borderRadius: 10,
+                      borderRadius: 8,
                       background: 'rgba(0, 212, 255, 0.1)',
                       border: '1px solid rgba(0, 212, 255, 0.4)',
                       fontSize: 12,
@@ -2376,6 +3002,34 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                         : 'View Jarvis Coaching Scorecard'}
                     </span>
                     <ChevronRight size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleReplayCurrentHand}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border:
+                        currentHandMistakes.length > 0
+                          ? '1px solid #00D4FF'
+                          : '1px solid rgba(56, 189, 248, 0.45)',
+                      background:
+                        currentHandMistakes.length > 0
+                          ? 'rgba(0, 212, 255, 0.16)'
+                          : 'rgba(56, 189, 248, 0.1)',
+                      color: currentHandMistakes.length > 0 ? '#00D4FF' : '#BAE6FD',
+                      fontSize: 13,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>Replay This Hand</span>
                   </button>
 
                   <button
