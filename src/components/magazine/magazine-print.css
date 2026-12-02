@@ -898,7 +898,9 @@
     font-size: 1.7cqw;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: var(--spm-teal);
+    color: #7fe3d6;
+    /* Coverline labels sit on photography, so they carry their own shadow to stay legible. */
+    text-shadow: 0 0.2cqw 0.9cqw rgba(0, 0, 0, 0.95), 0 0 0.3cqw rgba(0, 0, 0, 0.8);
 }
 
 .spm-coverline__text {
@@ -913,6 +915,7 @@
 
 .spm-coverline__page {
     color: var(--spm-blue);
+    white-space: nowrap;
 }
 
 .spm-cover-story {
@@ -954,7 +957,7 @@
 .spm-ad__art {
     position: relative;
     flex: 0 0 auto;
-    height: 44%;
+    height: 38%;
     overflow: hidden;
 }
 
@@ -1342,6 +1345,23 @@
 
 .spm-answer {
     margin-bottom: 0.6cqw;
+}
+
+/* Test answers sit two to a row, so four answers per question fit the page. */
+.spm-quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1cqw;
+}
+
+.spm-quiz-options .spm-option {
+    font-size: 1.8cqw;
+    padding: 1cqw 1.2cqw;
+    grid-template-columns: 4.4cqw 1fr;
+}
+
+.spm-quiz-options .spm-option + .spm-option {
+    margin-top: 0;
 }
 
 
