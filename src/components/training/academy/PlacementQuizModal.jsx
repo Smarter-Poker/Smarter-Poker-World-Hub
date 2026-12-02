@@ -10,12 +10,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { X, Compass, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
-import { authedFetch } from '../../../lib/authUtils';
+import { authedFetch, getAuthUser } from '../../../lib/authUtils';
 
 export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [error, setError] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
@@ -24,18 +26,31 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    setLoading(true);
+    const user = getAuthUser();
     setError(null);
     setResult(null);
     setAnswers({});
+    if (!user?.id) {
+      setNeedsSignIn(true);
+      setLoading(false);
+      return;
+    }
+    setNeedsSignIn(false);
+    setLoading(true);
     authedFetch('/api/training/academy/assessment?type=placement&targetId=placement')
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (res.status === 401) {
+          if (active) setNeedsSignIn(true);
+          return null;
+        }
+        return res.json();
+      })
       .then((data) => {
-        if (!active) return;
+        if (!active || !data) return;
         if (data?.success && Array.isArray(data.questions)) {
           setQuestions(data.questions);
         } else {
-          setError(data?.error || 'Sign in to run the 60-second placement check.');
+          setError(data?.error || 'Could not load placement questions.');
         }
       })
       .catch(() => {
@@ -147,7 +162,36 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           </div>
         )}
 
-        {error && (
+        {needsSignIn && !loading && (
+          <div style={{ padding: 18, borderRadius: 8, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.3)', display: 'grid', gap: 12 }}>
+            <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Sign In Free To Save Your Placement Fast-Track</strong>
+            <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+              Sign In Free To Take The 60-Second Server-Graded Placement Check And Automatically Unlock Phase 2 Or Phase 3 Based On Your Score.
+            </p>
+            <Link
+              href="/auth/login?redirect=/hub/training/academy"
+              style={{
+                minHeight: 46,
+                padding: '0 18px',
+                borderRadius: 6,
+                background: '#00D4FF',
+                color: '#06101F',
+                fontWeight: 800,
+                fontSize: 13.5,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <span>Sign In Free To Start Placement Check</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+
+        {error && !needsSignIn && (
           <div style={{ padding: 14, borderRadius: 10, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FECACA', fontSize: 13.5 }}>
             {error}
           </div>

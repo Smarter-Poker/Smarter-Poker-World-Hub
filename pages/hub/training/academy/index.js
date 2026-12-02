@@ -53,6 +53,7 @@ import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import CheatSheetDrawer from '../../../../src/components/training/academy/CheatSheetDrawer';
 import LingoEncyclopediaModal from '../../../../src/components/training/academy/LingoEncyclopediaModal';
 import ThirtyDayCalendarStrip from '../../../../src/components/training/academy/ThirtyDayCalendarStrip';
+import AcademyDailyMissionBar from '../../../../src/components/training/academy/AcademyDailyMissionBar';
 import PlacementQuizModal from '../../../../src/components/training/academy/PlacementQuizModal';
 import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
 import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
@@ -474,6 +475,14 @@ export default function PokerAcademyCommandCenter() {
               ))}
             </div>
           </section>
+
+          {/* Today's Adaptive 15-Minute Focus Mission */}
+          <AcademyDailyMissionBar
+            pillars={pillars}
+            nextLesson={nextLesson}
+            dueWarmupCount={dueWarmupCount}
+            highestUnlockedPhase={highestUnlockedPhase}
+          />
 
           {/* Interactive 30-Day Calendar */}
           <ThirtyDayCalendarStrip

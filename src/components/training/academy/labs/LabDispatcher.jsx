@@ -26,6 +26,7 @@ const LAB_COMPONENTS = {
 
 export default function LabDispatcher({
   labId,
+  labMode,
   phaseNumber,
   onComplete,
   soundEnabled = true,
@@ -79,6 +80,7 @@ export default function LabDispatcher({
 
   return (
     <LabComponent
+      initialMode={labMode}
       phaseNumber={phaseNumber}
       onComplete={onComplete}
       soundEnabled={soundEnabled}

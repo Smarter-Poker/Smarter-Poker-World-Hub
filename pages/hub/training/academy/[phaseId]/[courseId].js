@@ -54,6 +54,7 @@ export default function AcademyCoursePlayerPage() {
   const phaseId = typeof router.query.phaseId === 'string' ? router.query.phaseId : '';
   const courseId = typeof router.query.courseId === 'string' ? router.query.courseId : '';
   const queryLesson = typeof router.query.lesson === 'string' ? router.query.lesson : '';
+  const queryTab = typeof router.query.tab === 'string' ? router.query.tab : '';
 
   const phase = getPhaseById(phaseId);
   const course = getCourseById(courseId);
@@ -88,6 +89,40 @@ export default function AcademyCoursePlayerPage() {
       setActiveLessonId(course.lessons[0]?.id || '');
     }
   }, [course, queryLesson, activeLessonId]);
+
+  // Reset tab & transient status cleanly whenever switching courses (or honoring ?tab=lab deep link)
+  useEffect(() => {
+    setActiveTab(queryTab === 'lab' ? 'lab' : 'lesson');
+    setStatusMsg('');
+  }, [courseId, queryTab]);
+
+  // Keyboard shortcuts for Lesson Player (ArrowLeft/ArrowRight lesson nav, L lab toggle, C cheat sheet, V lingo vault)
+  useEffect(() => {
+    if (!course || cheatSheetOpen || lingoOpen) return undefined;
+    function onKey(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'c') {
+        setCheatSheetOpen(true);
+      } else if (key === 'v') {
+        setLingoOpen(true);
+      } else if (key === 'l') {
+        setActiveTab((prev) => (prev === 'lab' ? 'lesson' : 'lab'));
+      } else if (activeTab === 'lesson' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const idx = course.lessons.findIndex((l) => l.id === activeLessonId);
+        if (idx < 0) return;
+        const target = e.key === 'ArrowRight' ? course.lessons[idx + 1] : course.lessons[idx - 1];
+        if (target) {
+          setActiveLessonId(target.id);
+          setStatusMsg('');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [course, activeTab, activeLessonId, cheatSheetOpen, lingoOpen]);
 
   const completedSet = useMemo(
     () => new Set(progress?.completedLessonIds || []),
@@ -455,6 +490,7 @@ export default function AcademyCoursePlayerPage() {
                   <div style={{ display: 'grid', gap: 14 }}>
                     <LabDispatcher
                       labId={course.labId}
+                      labMode={course.labMode}
                       phaseNumber={phase.number}
                       onComplete={() => markLessonComplete(true)}
                     />

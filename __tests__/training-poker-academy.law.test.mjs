@@ -50,6 +50,7 @@ import {
   getQuestionById,
 } from '../src/content/academy/questionBank.server.js';
 import {
+  buildBeginnerAnswer,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
   computeUpdatedStreak,
@@ -348,4 +349,74 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
   assert.match(feltLab, /Copy 15-Sec Hand Log/);
   assert.match(feltLab, /\/hub\/training\/hand-history-upload/);
+});
+
+test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warmup ownership guard, word-boundary tutor, labMode routing & UI state resets', () => {
+  // 1. Zero duplicate card collisions inside any lesson visual or question visual
+  for (const [lid, lesson] of Object.entries(ALL_LESSON_CONTENT)) {
+    for (const [sIdx, sec] of (lesson.sections || []).entries()) {
+      if (!sec.cards) continue;
+      const cards = [...(sec.cards.hero || []), ...(sec.cards.board || []), ...(sec.cards.villain || [])]
+        .map((c) => String(c).trim().toLowerCase());
+      assert.equal(new Set(cards).size, cards.length, `duplicate card in ${lid} section ${sIdx}: ${cards.join(',')}`);
+    }
+  }
+  for (const q of ALL_ACADEMY_QUESTIONS) {
+    if (!q.visual) continue;
+    const cards = [...(q.visual.heroCards || []), ...(q.visual.board || []), ...(q.visual.villainCards || [])]
+      .map((c) => String(c).trim().toLowerCase());
+    assert.equal(new Set(cards).size, cards.length, `duplicate card in question ${q.id}: ${cards.join(',')}`);
+  }
+
+  // 2. Security & progression locks in grade.js and assessment.js (no Phase 2 bypass, no unowned warmup key harvesting, checked DB errors)
+  const gradeSrc = read('pages/api/training/academy/grade.js');
+  const assessSrc = read('pages/api/training/academy/assessment.js');
+  assert.doesNotMatch(gradeSrc, /Math\.max\(2,\s*highestUnlocked/, 'grade.js must never allow Phase 1 users to bypass Phase 1 into Phase 2 Boss Exam');
+  assert.doesNotMatch(assessSrc, /Math\.max\(2,\s*highestUnlockedPhase/, 'assessment.js must never allow Phase 1 users to bypass Phase 1 into Phase 2 Boss Exam');
+  assert.match(gradeSrc, /ACADEMY_WARMUP_UNOWNED_QUESTION/, 'grade.js must reject warmup questionIds not owned in academy_review_queue');
+  assert.match(gradeSrc, /answerEntryCount > 40/, 'grade.js must bound submittedAnswers length');
+  assert.match(gradeSrc, /if \(queueErr\) throw queueErr/, 'grade.js must never ignore academy_review_queue upsert errors');
+  assert.match(gradeSrc, /if \(milestoneUpsertErr\) throw milestoneUpsertErr/, 'grade.js must never ignore academy_milestones upsert errors');
+
+  // 3. Executable Jarvis Tutor word-boundary proof (no substring false positives on "co", "bet", "bb", etc.)
+  const outsAns = buildBeginnerAnswer({ question: 'How do I count outs on the flop?', currentPhase: 3 });
+  assert.match(outsAns.reply, /Rule of 4 & 2|outs/i, 'count outs must NOT false-match Cutoff ("co")');
+  assert.doesNotMatch(outsAns.reply, /Cutoff/i);
+  const flushAns = buildBeginnerAnswer({ question: 'What beats a flush?', currentPhase: 1 });
+  assert.match(flushAns.reply, /Best 5-Card Rule/i);
+  const stringBetAns = buildBeginnerAnswer({ question: 'What is a string bet?', phaseNumber: 2 });
+  assert.match(stringBetAns.reply, /String Bet/i);
+
+  // 4. Multi-course labMode routing & UI state hardening
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-1-1')?.labMode, 'bb');
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-2-4')?.labMode, 'pot');
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-4-2')?.labMode, 'cbet');
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-5-1')?.labMode, 'exploit');
+
+  const dispatcherSrc = read('src/components/training/academy/labs/LabDispatcher.jsx');
+  assert.match(dispatcherSrc, /initialMode=\{labMode\}/);
+
+  const tutorUi = read('src/components/training/academy/JarvisBeginnerTutor.jsx');
+  assert.match(tutorUi, /renderFormattedText/);
+  assert.match(tutorUi, /\[lessonId,\s*phaseNumber\]/);
+
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(coursePlayer, /labMode=\{course\.labMode\}/);
+  assert.match(coursePlayer, /\[courseId,\s*queryTab\]/);
+
+  const calendar = read('src/components/training/academy/ThirtyDayCalendarStrip.jsx');
+  assert.match(calendar, /userPickedRef/);
+
+  const placement = read('src/components/training/academy/PlacementQuizModal.jsx');
+  assert.match(placement, /needsSignIn/);
+  assert.match(placement, /\/auth\/login\?redirect=\/hub\/training\/academy/);
+
+  const chipLab = read('src/components/training/academy/labs/ChipStackSpeedLab.jsx');
+  assert.match(chipLab, /if \(isRevealed\) return undefined/);
+
+  // 5. Phase 3 adaptive daily mission & exam missed-only review filter
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /AcademyDailyMissionBar/);
+  const examPage = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examPage, /Missed Only/);
 });

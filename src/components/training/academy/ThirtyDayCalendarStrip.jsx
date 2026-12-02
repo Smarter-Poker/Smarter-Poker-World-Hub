@@ -7,7 +7,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Award, Calendar, CheckCircle2, Play } from 'lucide-react';
 import { ACADEMY_PHASES, CAPSTONE_EXAM, getLessonsForDay } from '../../../content/academy/curriculum';
@@ -29,7 +29,15 @@ export default function ThirtyDayCalendarStrip({
   highestUnlockedPhase = 1,
 }) {
   const [selectedDay, setSelectedDay] = useState(Math.min(30, Math.max(1, Number(currentDay) || 1)));
+  const userPickedRef = useRef(false);
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+
+  // Sync to learner's real server-loaded currentDay unless they manually selected another day
+  useEffect(() => {
+    if (!userPickedRef.current) {
+      setSelectedDay(Math.min(30, Math.max(1, Number(currentDay) || 1)));
+    }
+  }, [currentDay]);
 
   const selectedLessons = useMemo(() => getLessonsForDay(selectedDay), [selectedDay]);
   const selectedExam = BOSS_EXAM_DAYS[selectedDay] || null;
@@ -107,7 +115,10 @@ export default function ThirtyDayCalendarStrip({
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setSelectedDay(day)}
+              onClick={() => {
+                userPickedRef.current = true;
+                setSelectedDay(day);
+              }}
               style={{
                 minHeight: 46,
                 padding: '6px 4px',

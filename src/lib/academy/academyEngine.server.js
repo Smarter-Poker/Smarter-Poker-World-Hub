@@ -20,8 +20,17 @@ import {
   ALL_LESSONS,
   CAPSTONE_EXAM,
   FIVE_PILLARS,
+  getLessonMetaById,
   getPhaseById,
 } from '../../content/academy/curriculum.js';
+import { getLessonContent } from '../../content/academy/lessonsIndex.js';
+import { ACADEMY_LINGO } from '../../content/academy/lingo.js';
+import {
+  hitByRiver,
+  hitOnRiver,
+  pct,
+  requiredEquity,
+} from '../learn/pokerMath.js';
 
 export const LEITNER_INTERVAL_DAYS = Object.freeze({
   1: 1,
@@ -330,4 +339,194 @@ export function milestoneForPassedAssessment(assessmentType, targetId) {
     };
   }
   return null;
+}
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const SORTED_LINGO_FOR_MATCH = [...ACADEMY_LINGO].sort((a, b) => b.term.length - a.term.length);
+
+function matchesWholePhrase(haystack, phrase) {
+  const clean = String(phrase || '').trim().toLowerCase();
+  if (clean.length < 2) return false;
+  const re = new RegExp(`(?<![a-z0-9])${escapeRegex(clean)}(?![a-z0-9])`, 'i');
+  return re.test(haystack);
+}
+
+const GENERIC_STREET_SLUGS = new Set(['flop', 'turn', 'river', 'preflop', 'pot', 'bet', 'call', 'fold', 'raise', 'check']);
+
+/**
+ * Pure Phase-Locked "Explain Like I'm Brand New" Jarvis Beginner Tutor engine.
+ * Uses strict word-boundary lingo matching (preventing short-slug false matches
+ * like "co" inside "count" or generic words like "flop" hijacking math questions)
+ * and live pokerMath.js calculations.
+ */
+export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase }) {
+  const q = String(question || '').trim().toLowerCase();
+  const phase = Math.min(5, Math.max(1, Number(phaseNumber ?? currentPhase) || 1));
+  const meta = lessonId ? getLessonMetaById(lessonId) : null;
+  const content = lessonId ? getLessonContent(lessonId) : null;
+
+  const isDefinitionQuery =
+    /^(?:what\s+(?:is|does|are)\b|define\b|meaning\s+of\b)/i.test(q) ||
+    q.split(/\s+/).length <= 3;
+
+  // 1. Direct word-boundary lingo match for explicit definition queries (excluding generic street words when part of a longer question)
+  const matchedLingo =
+    q.length < 120
+      ? SORTED_LINGO_FOR_MATCH.find((entry) => {
+          if (GENERIC_STREET_SLUGS.has(entry.slug) && q.split(/\s+/).length > 4) return false;
+          const baseTerm = entry.term.replace(/\s*\([^)]*\)\s*/g, '').trim();
+          const slugWords = entry.slug.replace(/-/g, ' ');
+          return (
+            matchesWholePhrase(q, entry.term) ||
+            (baseTerm.length >= 3 && matchesWholePhrase(q, baseTerm)) ||
+            (slugWords.length >= 3 && matchesWholePhrase(q, slugWords))
+          );
+        })
+      : null;
+  if (matchedLingo && isDefinitionQuery) {
+    return {
+      reply: `**${matchedLingo.term}** (${matchedLingo.category}): ${matchedLingo.shortDef} Example at the table: ${matchedLingo.example}`,
+      phaseGuard: `Explained at Phase ${phase} beginner level.`,
+      suggestedPrompts: [
+        'Give me the #1 beginner mistake to avoid here',
+        'Summarize this lesson in 3 simple bullet points',
+        'How does this help me win at a real table?',
+      ],
+    };
+  }
+
+  // 2. Pot odds / Rule of 4 and 2 math questions
+  if (/pot odd|rule of 4|outs|equity|flush draw|straight draw|call or fold/.test(q)) {
+    const flushFlop = pct(hitByRiver(9), 1);
+    const flushTurn = pct(hitOnRiver(9), 1);
+    const halfPotNeed = pct(requiredEquity(50, 100), 1);
+    const fullPotNeed = pct(requiredEquity(100, 100), 1);
+    return {
+      reply:
+        `Keep poker math dead-simple with two steps:\n` +
+        `1. **Your Chance To Hit (Rule of 4 & 2):** Count cards that complete your hand ("outs"). Multiply by **4 on the flop** or **2 on the turn**. For a 9-out flush draw, 9×4 = about 36% by the river (exact: ${flushFlop}) and 9×2 = about 18% on the river (exact: ${flushTurn}).\n` +
+        `2. **The Price To Call (Pot Odds):** Facing a **half-pot bet**, you need **${halfPotNeed}** equity to break even. Facing a **full-pot bet**, you need **${fullPotNeed}**.\n` +
+        `If your chance to hit is higher than the price to call, calling makes chips long-term!`,
+      phaseGuard: `Computed live via Smarter.Poker pokerMath.js at Phase ${phase} level.`,
+      suggestedPrompts: [
+        'What are dirty outs?',
+        'What is implied odds in plain English?',
+        'When should I fold a gutshot straight draw?',
+      ],
+    };
+  }
+
+  // 3. Hand ranking / kicker / flush vs straight / counterfeit questions
+  if (/flush|straight|kicker|beat|tie|split|chop|odd chip|counterfeit|wheel/.test(q)) {
+    return {
+      reply:
+        `Always remember the **Best 5-Card Rule**: every player makes the strongest possible 5-card poker hand using any combination of their 2 private cards and the 5 shared board cards (2+3, 1+4, or even 0+5 "playing the board").\n` +
+        `• **Flush beats Straight** (five of the same suit is rarer than five in sequence).\n` +
+        `• **Kickers** are your leftover side cards in that 5-card hand that break ties (Ace-King beats Ace-Queen on an Ace-high board).\n` +
+        `• **Suits NEVER break ties** - identical 5-card ranks split the pot, and if there is an odd extra chip, it goes to the player closest to the left of the Dealer Button.`,
+      phaseGuard: `Explained at Phase ${phase} beginner level - zero jargon.`,
+      suggestedPrompts: [
+        'What does "playing the board" mean?',
+        'How does counterfeited two-pair happen?',
+        'Why is A-2-3-4-5 a valid straight?',
+      ],
+    };
+  }
+
+  // 4. Casino rules & etiquette questions
+  if (/one[- ]?chip|string bet|out of turn|muck|slowroll|etiquette|floor|angle|verbal/.test(q)) {
+    return {
+      reply:
+        `Three golden casino rules keep you 100% safe at any live table:\n` +
+        `1. **Say It First ("Verbal Is Binding"):** Say "Raise to 25" or "Call" *before* touching chips. That prevents both **String Bets** and the **One-Chip Rule** (where silently tossing one oversized chip facing a bet ALWAYS counts as a Call).\n` +
+        `2. **Protect Your Cards:** Put a chip on your cards so the dealer never accidentally sweeps them into the dead **muck**.\n` +
+        `3. **One Player To A Hand:** Never react to the board or talk about what you folded while other players still have cards. If anything ever feels fishy, calmly say **"Floor!"** - that is what the Floor Director is there for.`,
+      phaseGuard: `TDA & live cardroom standard explained at Phase ${phase} level.`,
+      suggestedPrompts: [
+        'Who shows their cards first at showdown?',
+        'Why is limping bad before the flop?',
+        'How do I check into a live poker room waitlist?',
+      ],
+    };
+  }
+
+  // 5. Preflop limping / position questions
+  if (/limp|position|button|utg|open|raise first|tight/.test(q)) {
+    return {
+      reply:
+        `**Position** means acting *after* your opponents - you get to watch what they do before risking a single chip. That makes the **Button (BTN)** the most profitable seat and **Under The Gun (UTG)** the tightest.\n` +
+        `**Never open-limp** (just calling the Big Blind when nobody has raised yet): raising gives you a chance to win the pot immediately, builds a bigger pot when you hold strong cards, and keeps you from playing 5-way mystery pots where even Pocket Aces get cracked.`,
+      phaseGuard: `Explained at Phase ${phase} beginner level.`,
+      suggestedPrompts: [
+        'What hands should I play from Under The Gun?',
+        'Why should I fold 75% of hands preflop?',
+        'What is a dominated hand?',
+      ],
+    };
+  }
+
+  // 5b. Non-definition lingo fallback if no broader topic handler matched
+  if (matchedLingo) {
+    return {
+      reply: `**${matchedLingo.term}** (${matchedLingo.category}): ${matchedLingo.shortDef} Example at the table: ${matchedLingo.example}`,
+      phaseGuard: `Explained at Phase ${phase} beginner level.`,
+      suggestedPrompts: [
+        'Give me the #1 beginner mistake to avoid here',
+        'Summarize this lesson in 3 simple bullet points',
+        'How does this help me win at a real table?',
+      ],
+    };
+  }
+
+  // 6. Lesson-specific context fallback
+  if (content) {
+    if (/mistake|trap|avoid/.test(q) && content.beginnerTrap) {
+      return {
+        reply: `**#1 Beginner Trap In "${content.headline}":**\n${content.beginnerTrap}\n\n**Do This Instead:** ${content.proTip || content.summary}`,
+        phaseGuard: `Tailored to ${meta?.courseNumber || ''} · Phase ${phase}.`,
+        suggestedPrompts: [
+          'Bust a common myth about this topic',
+          'Summarize this lesson in 3 bullets',
+          'Explain how this shows up at a real table',
+        ],
+      };
+    }
+    if (/myth/.test(q) && content.mythBuster) {
+      return {
+        reply: `**Myth:** "${content.mythBuster.myth}"\n\n**Reality:** ${content.mythBuster.truth}`,
+        phaseGuard: `Tailored to ${meta?.courseNumber || ''} · Phase ${phase}.`,
+        suggestedPrompts: [
+          'What is the #1 mistake beginners make here?',
+          'Summarize this lesson in 3 bullets',
+        ],
+      };
+    }
+    const bullets = (content.keyTakeaways || []).map((t) => `• ${t}`).join('\n');
+    return {
+      reply:
+        `**${content.headline} - In Plain English:**\n${content.summary}\n\n` +
+        (bullets ? `**Remember These 3 Things:**\n${bullets}\n\n` : '') +
+        (content.proTip ? `**Pro Habit:** ${content.proTip}` : ''),
+      phaseGuard: `Tailored to ${meta?.courseTitle || 'Academy Lesson'} · Phase ${phase}.`,
+      suggestedPrompts: [
+        'What is the #1 beginner mistake to avoid here?',
+        'Bust a common myth about this lesson',
+        'Explain pot odds and Rule of 4 and 2 simply',
+      ],
+    };
+  }
+
+  return {
+    reply:
+      `Great question! Focus on one habit at a time: know your best 5-card hand, respect your seat position, never open-limp, bet for value or as a smart semi-bluff, and judge yourself by decision quality - never a single river card. Tap any lesson or lingo word to go deeper!`,
+    phaseGuard: `Jarvis Beginner Tutor · Phase ${phase} vocabulary mode.`,
+    suggestedPrompts: [
+      'Why does a Flush beat a Straight?',
+      'Explain the One-Chip Rule in 10 seconds',
+      'Explain pot odds and the Rule of 4 and 2',
+    ],
+  };
 }

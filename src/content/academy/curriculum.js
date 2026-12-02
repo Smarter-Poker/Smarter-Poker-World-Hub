@@ -96,6 +96,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [1],
         estMinutes: 18,
         labId: 'chip-stack-speed',
+        labMode: 'bb',
         labTitle: 'Chip Stack & BB Converter Lab',
         gtoBridgeGames: [],
         lessons: [
@@ -244,6 +245,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [9, 10],
         estMinutes: 20,
         labId: 'chip-stack-speed',
+        labMode: 'pot',
         labTitle: 'Live Chip-Stack & Pot Counting Drill',
         gtoBridgeGames: [],
         lessons: [
@@ -378,6 +380,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [17],
         estMinutes: 25,
         labId: 'board-texture',
+        labMode: 'texture',
         labTitle: 'Board Texture & Advantage Classifier',
         gtoBridgeGames: ['cash-022', 'adv-008'],
         lessons: [
@@ -396,6 +399,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [18, 19],
         estMinutes: 25,
         labId: 'board-texture',
+        labMode: 'cbet',
         labTitle: 'C-Bet Sizing & Frequency Lab',
         gtoBridgeGames: ['cash-002', 'cash-006'],
         lessons: [
@@ -414,6 +418,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [20, 21],
         estMinutes: 26,
         labId: 'board-texture',
+        labMode: 'cbet',
         labTitle: 'Value vs. Pot Control Trainer',
         gtoBridgeGames: ['cash-004', 'cash-024'],
         lessons: [
@@ -432,6 +437,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [22, 23],
         estMinutes: 26,
         labId: 'board-texture',
+        labMode: 'cbet',
         labTitle: 'Semi-Bluff & River Decision Lab',
         gtoBridgeGames: ['cash-005', 'cash-012'],
         lessons: [
@@ -472,6 +478,7 @@ export const ACADEMY_PHASES = Object.freeze([
         days: [24, 25],
         estMinutes: 25,
         labId: 'board-texture',
+        labMode: 'exploit',
         labTitle: 'Player Archetype Exploit Profiler',
         gtoBridgeGames: ['cash-020', 'adv-015'],
         lessons: [
