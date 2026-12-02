@@ -11,6 +11,7 @@ import {
 export default function NightlyReminderButton({
     tournamentId = null,
     signedIn = false,
+    entered = false,
     onSignIn,
 }) {
     const [optedIn, setOptedIn] = useState(false);
@@ -23,6 +24,11 @@ export default function NightlyReminderButton({
     const [pushPending, setPushPending] = useState(false);
     const [pushErrorNote, setPushErrorNote] = useState('');
     const requestIdRef = useRef(0);
+    // Entered Nightly players are automatically enrolled for the 7:57 PM CT
+    // 3-minute reminder and every live-round push (trivia_dispatch_nightly_reminders_v1
+    // and trg_trivia_tournament_round_live_push). Treat entered as armed so the
+    // UI immediately reflects active alerts and surfaces Enable Device Push Alerts.
+    const effectiveOptedIn = Boolean(entered || optedIn);
 
     const loadStatus = useCallback(async (signal) => {
         const requestId = ++requestIdRef.current;
@@ -58,7 +64,7 @@ export default function NightlyReminderButton({
 
     // Passive browser push capability inspection only - NEVER prompts permission on mount.
     useEffect(() => {
-        if (!signedIn || !optedIn) {
+        if (!signedIn || !effectiveOptedIn) {
             setDevicePushSubscribed(false);
             setPushErrorNote('');
             return undefined;
@@ -87,14 +93,14 @@ export default function NightlyReminderButton({
         return () => {
             cancelled = true;
         };
-    }, [signedIn, optedIn]);
+    }, [signedIn, effectiveOptedIn]);
 
     const handleToggle = async () => {
         if (!signedIn) {
             onSignIn?.();
             return;
         }
-        if (pending) return;
+        if (entered || pending) return;
         setPending(true);
         setStatusNote('');
         setPushErrorNote('');
@@ -125,7 +131,7 @@ export default function NightlyReminderButton({
 
     // Explicit user-gesture Web Push subscription opt-in.
     const handleEnableDevicePush = async () => {
-        if (!signedIn || !optedIn || pushPending) return;
+        if (!signedIn || !effectiveOptedIn || pushPending) return;
         setPushPending(true);
         setPushErrorNote('');
         try {
@@ -154,12 +160,17 @@ export default function NightlyReminderButton({
         ? 'Sign In For The 7:57 PM CT Alert'
         : pending
             ? 'Updating Alert'
-            : optedIn
+            : effectiveOptedIn
                 ? '7:57 PM CT Reminder On'
                 : 'Remind Me At 7:57 PM CT';
 
+    const effectiveStatusNote = statusNote
+        || (signedIn && entered
+            ? 'Entered Players Automatically Receive The 7:57 PM CT And Live Round Alerts.'
+            : '');
+
     const showDevicePushCta = signedIn
-        && optedIn
+        && effectiveOptedIn
         && pushSupported
         && (pushPermission === 'default' || (pushPermission === 'granted' && !devicePushSubscribed));
 
@@ -167,17 +178,17 @@ export default function NightlyReminderButton({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <TriviaGlassAction
                 label={label}
-                ink={optedIn ? 'green' : 'blue'}
-                disabled={loading || pending}
-                aria-pressed={signedIn ? optedIn : undefined}
+                ink={effectiveOptedIn ? 'green' : 'blue'}
+                disabled={loading || pending || Boolean(signedIn && entered)}
+                aria-pressed={signedIn ? effectiveOptedIn : undefined}
                 onClick={handleToggle}
             />
-            {statusNote ? (
-                <p className={`trivia-console-copy ${optedIn ? 'tc-ink--green' : 'tc-ink--muted'}`} role="status" style={{ margin: 0 }}>
-                    {statusNote}
+            {effectiveStatusNote ? (
+                <p className={`trivia-console-copy ${effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted'}`} role="status" style={{ margin: 0 }}>
+                    {effectiveStatusNote}
                 </p>
             ) : null}
-            {signedIn && optedIn && pushSupported && pushPermission === 'granted' && devicePushSubscribed ? (
+            {signedIn && effectiveOptedIn && pushSupported && pushPermission === 'granted' && devicePushSubscribed ? (
                 <p
                     className="trivia-console-copy tc-ink--cyan"
                     role="status"
@@ -187,7 +198,7 @@ export default function NightlyReminderButton({
                     Device Push Alerts Active
                 </p>
             ) : null}
-            {signedIn && optedIn && pushSupported && pushPermission === 'denied' ? (
+            {signedIn && effectiveOptedIn && pushSupported && pushPermission === 'denied' ? (
                 <p
                     className="trivia-console-copy tc-ink--muted"
                     role="status"

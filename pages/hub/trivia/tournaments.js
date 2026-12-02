@@ -1327,6 +1327,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                             <NightlyReminderButton
                                                 tournamentId={tournamentId}
                                                 signedIn={signedIn}
+                                                entered={Boolean(myRun?.entered || tournament?.viewer?.entered)}
                                                 onSignIn={signIn}
                                             />
                                         )}

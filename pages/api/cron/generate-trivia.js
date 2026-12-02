@@ -62,7 +62,10 @@
  *   PHASE A  model-written fact questions. Skipped while trivia_review_queue_v1
  *            holds more than REVIEW_BACKLOG_LIMIT rows: more unreviewed rows only
  *            grow the backlog.
- *   PHASE B  daily roster tagging (always runs), PHASE C depth report.
+ *   PHASE B  v3 Daily roster servability check (trivia_roster_snapshots /
+ *            solo.daily/roster@1). Legacy trivia_questions.daily_date tagging
+ *            is no longer read by v3 and runs only on explicit ?legacyRoster=1.
+ *   PHASE C  pool depth report vs the 60-day requirement.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -78,13 +81,12 @@ import {
     DEFAULT_QUALITY_FLOOR,
 } from '../../../src/lib/triviaQuestionLoader';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-// FEAT(adaptive-volume): the per-player demand model lives in the pool guard
-// (CATEGORY_DAILY_DEMAND). Importing it — rather than copying the numbers —
-// keeps the watchdog's "how short are we" math and this cron's "how much do we
-// generate" math permanently in sync. The guard's default handler is unused
-// here; only the named constant is pulled in, and there is no import cycle
-// (the guard does not import this module).
-import { CATEGORY_DAILY_DEMAND } from './trivia-pool-guard';
+// FEAT(adaptive-volume): the per-player demand model and v3 Daily roster check
+// live in the pool guard (CATEGORY_DAILY_DEMAND, checkV3DailyRoster). Importing
+// them — rather than copying the logic — keeps the watchdog and this cron
+// permanently in sync. There is no import cycle (the guard does not import this
+// module).
+import { CATEGORY_DAILY_DEMAND, checkV3DailyRoster } from './trivia-pool-guard';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 // PHASE V: the writer and the independent checker are separate modules that share no
 // code (verifiedMathSolver.mjs imports nothing from verifiedMathQuestions.mjs).
@@ -1702,13 +1704,15 @@ async function handler(req, res) {
             ? ((requestedCursor % GENERATION_CATEGORIES.length) + GENERATION_CATEGORIES.length) % GENERATION_CATEGORIES.length
             : ((dayNumber % GENERATION_CATEGORIES.length) + GENERATION_CATEGORIES.length) % GENERATION_CATEGORIES.length;
 
+        const legacyRosterRequested = req.query.legacyRoster === '1' || req.query.rosterOnly === '1';
+
         const summary = {
             ok: true,
             model: MODEL,
             verifyModel: VERIFY_MODEL,
             startedAt: new Date(started).toISOString(),
             todayCST,
-            daysTagged: daysToTag,
+            daysTagged: legacyRosterRequested ? daysToTag : [],
             cursor: startCursor,
             nextCursor: null,
             timedOut: false,
@@ -1724,6 +1728,7 @@ async function handler(req, res) {
                 categories: {},
             },
             roster: [],
+            v3Daily: null,
             depth: null,
             refill: null,
             audit: null,
@@ -1889,10 +1894,23 @@ async function handler(req, res) {
             }
         }
 
-        // ═══ PHASE B — tag the roster (ALWAYS runs, even if PHASE A failed
-        // or timed out; a shallow pool must still get a daily roster) ═════
-        for (const day of daysToTag) {
-            summary.roster.push(await tagRosterForDay(supabase, day, deadline + 30000));
+        // ═══ PHASE B — v3 Daily roster servability check ═══════════════
+        // The v3 Trivia engine builds Daily from trivia_roster_snapshots
+        // (solo.daily/roster@1); nothing in v3 reads trivia_questions.daily_date.
+        // Scheduled runs verify v3 Daily servability without mutating the retired
+        // daily_date column. Legacy tagging stays opt-in via ?legacyRoster=1.
+        summary.v3Daily = await checkV3DailyRoster(supabase, todayCST);
+        if (!summary.v3Daily.servable) {
+            summary.warnings.push(
+                summary.v3Daily.error
+                    ? `V3 DAILY: check failed for ${todayCST}: ${summary.v3Daily.error}`
+                    : `V3 DAILY: ${todayCST} cannot be built (${summary.v3Daily.servableForDaily} servable for ${summary.v3Daily.questionCount}).`
+            );
+        }
+        if (legacyRosterRequested) {
+            for (const day of daysToTag) {
+                summary.roster.push(await tagRosterForDay(supabase, day, deadline + 30000));
+            }
         }
 
         // ═══ PHASE C — report depth vs the 60-day requirement ══════════
@@ -1914,32 +1932,16 @@ async function handler(req, res) {
             summary.warnings.push(`depth report failed: ${String(e?.message || e).slice(0, 200)}`);
         }
 
-        // The audit can demote a just-tagged question and clears daily_date.
-        // It used to run AFTER Phase B, leaving today's roster short while the
-        // response still reported the pre-audit roster as complete. Phase D now
-        // runs before Phase B, but player reports demote rows at any time, so
-        // the final state is still reconciled (cheap count/top-up queries; no
-        // Grok calls), then depth is refreshed because demotions change the
-        // servable totals too.
-        summary.roster = [];
-        for (const day of daysToTag) {
-            summary.roster.push(await tagRosterForDay(
-                supabase,
-                day,
-                Date.now() + 30000
-            ));
-        }
-        try {
-            summary.depth = await buildDepthReport(supabase);
-        } catch (e) {
-            summary.warnings.push(`final depth refresh failed: ${String(e?.message || e).slice(0, 200)}`);
-        }
-
-        const rosterShortfall = summary.roster.reduce((s, r) => s + (r.shortfall || 0), 0);
+        const refillOk = !summary.refill || !summary.refill.error;
+        const v3DailyOk = summary.v3Daily ? summary.v3Daily.servable === true : true;
+        const legacyRosterShortfall = summary.roster.reduce((s, r) => s + (r.shortfall || 0), 0);
         summary.elapsedMs = Date.now() - started;
-        summary.ok = rosterShortfall === 0;
-        if (rosterShortfall > 0) {
-            summary.warnings.push(`ROSTER: ${rosterShortfall} slots could not be filled from the pool.`);
+        summary.ok = refillOk && v3DailyOk && legacyRosterShortfall === 0;
+        if (!refillOk) {
+            summary.warnings.push(`REFILL: verified-math refill reported an error: ${summary.refill.error}`);
+        }
+        if (legacyRosterShortfall > 0) {
+            summary.warnings.push(`LEGACY ROSTER: ${legacyRosterShortfall} slots could not be filled from the pool.`);
         }
 
         return res.status(200).json(summary);
