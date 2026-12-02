@@ -436,7 +436,7 @@ for (const game of PUSHFOLD_GAMES) {
 // three), the table is drawn at the table size the spot was solved at, the
 // prompt states the whole line, and the graded result explains the solver's
 // strategy for the hand. Answering writes ordinary training progress only.
-const SOLVER_GAMES = [
+const BASE_SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
   { gameId: 'cash-007', tableSizes: [6] },
   { gameId: 'cash-008', tableSizes: [6] },
@@ -451,6 +451,12 @@ const SOLVER_GAMES = [
   { gameId: 'spins-002', tableSizes: [3] },
   { gameId: 'adv-003', tableSizes: [6] },
 ];
+const ALL_CATALOG_IDS: string[] = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
+  ? (fs.readFileSync(path.resolve(__dirname, '../src/lib/training/pioV31GameIds.mjs'), 'utf8').match(/'([a-z]+-\d+)'/g) || []).map((s) => s.slice(1, -1))
+  : [];
+const SOLVER_GAMES = ALL_CATALOG_IDS.length > 0
+  ? ALL_CATALOG_IDS.map((gameId) => BASE_SOLVER_GAMES.find((g) => g.gameId === gameId) || { gameId, tableSizes: [2, 3, 6, 9] })
+  : BASE_SOLVER_GAMES;
 // The answer button appends its key hint and chip amount to the label
 // ("Check2", "Call 7.5 BB17.5 BB"), and grouped difficulty mode renders
 // sizing-band labels ("Medium Bet · 41-80% Pot", "Large Bet · 81-100% Pot",

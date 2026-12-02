@@ -225,3 +225,324 @@ export function buildLateRegIcmDrill(index = 0, level = 1) {
     exactMetrics: eq,
   };
 }
+
+// ---------------------------------------------------------------------------
+// 6-Max 100 BB Preflop Blueprint exact chart drill (cash-001)
+// Backed directly by src/config/solverRanges.js (zero heuristics)
+// ---------------------------------------------------------------------------
+import { RFI, BB_DEFENSE, FOUR_BET } from '../../config/solverRanges.js';
+
+const PREFLOP_BLUEPRINT_SPOTS = Object.freeze([
+  { scenario: 'rfi', heroPosition: 'UTG', villainPosition: 'BB', handClass: 'AJo', cards: ['As', 'Jd'], prompt: 'Unopened 6-Max 100 BB cash pot in UTG' },
+  { scenario: 'rfi', heroPosition: 'UTG', villainPosition: 'BB', handClass: 'KQo', cards: ['Ks', 'Qd'], prompt: 'Unopened 6-Max 100 BB cash pot in UTG' },
+  { scenario: 'rfi', heroPosition: 'UTG', villainPosition: 'BB', handClass: 'J9s', cards: ['Js', '9s'], prompt: 'Unopened 6-Max 100 BB cash pot in UTG' },
+  { scenario: 'rfi', heroPosition: 'HJ', villainPosition: 'BB', handClass: 'A9s', cards: ['Ah', '9h'], prompt: 'Unopened 6-Max 100 BB cash pot in HJ' },
+  { scenario: 'rfi', heroPosition: 'CO', villainPosition: 'BB', handClass: 'KTo', cards: ['Kd', 'Tc'], prompt: 'Unopened 6-Max 100 BB cash pot in CO' },
+  { scenario: 'rfi', heroPosition: 'CO', villainPosition: 'BB', handClass: '76s', cards: ['7h', '6h'], prompt: 'Unopened 6-Max 100 BB cash pot in CO' },
+  { scenario: 'rfi', heroPosition: 'BTN', villainPosition: 'BB', handClass: 'A5o', cards: ['Ac', '5d'], prompt: 'Unopened 6-Max 100 BB cash pot on the BTN' },
+  { scenario: 'rfi', heroPosition: 'BTN', villainPosition: 'BB', handClass: 'K8s', cards: ['Ks', '8s'], prompt: 'Unopened 6-Max 100 BB cash pot on the BTN' },
+  { scenario: 'bb_defense', heroPosition: 'BB', villainPosition: 'BTN', opener: 'BTN', handClass: 'A5s', cards: ['Ad', '5d'], prompt: '6-Max 100 BB cash in BB facing a 2.5 BB BTN open' },
+  { scenario: 'bb_defense', heroPosition: 'BB', villainPosition: 'BTN', opener: 'BTN', handClass: 'K9o', cards: ['Kh', '9c'], prompt: '6-Max 100 BB cash in BB facing a 2.5 BB BTN open' },
+  { scenario: 'bb_defense', heroPosition: 'BB', villainPosition: 'UTG', opener: 'UTG', handClass: 'QJo', cards: ['Qs', 'Jd'], prompt: '6-Max 100 BB cash in BB facing a 2.5 BB UTG open' },
+  { scenario: 'vs3bet', heroPosition: 'BTN', villainPosition: 'BB', handClass: 'AKs', cards: ['As', 'Ks'], prompt: '6-Max 100 BB cash on BTN facing a BB 3-bet to 11 BB' },
+]);
+
+export function buildPreflopBlueprintDrill(index = 0, level = 1) {
+  const spot = PREFLOP_BLUEPRINT_SPOTS[Math.abs(index) % PREFLOP_BLUEPRINT_SPOTS.length];
+  let bestAction = 'Fold';
+  let freqSummary = '';
+  let actionFreqs = {};
+
+  if (spot.scenario === 'rfi') {
+    const raiseFreq = Number(RFI?.[spot.heroPosition]?.[spot.handClass] || 0);
+    const foldFreq = Math.max(0, 100 - raiseFreq);
+    actionFreqs = { raise: raiseFreq, fold: foldFreq };
+    bestAction = raiseFreq >= 50 ? 'Raise 2.5 BB' : 'Fold';
+    freqSummary = `Raise 2.5 BB ${raiseFreq}% / Fold ${foldFreq}%`;
+  } else if (spot.scenario === 'bb_defense') {
+    const entry = BB_DEFENSE?.[spot.opener]?.[spot.handClass] || {};
+    const threeBet = Number(entry.threeBet || entry.raise || 0);
+    const call = Number(entry.call || 0);
+    const fold = Math.max(0, 100 - threeBet - call);
+    actionFreqs = { threeBet, call, fold };
+    if (threeBet >= call && threeBet >= fold) bestAction = '3-Bet To 11 BB';
+    else if (call >= fold) bestAction = 'Call 2.5 BB';
+    else bestAction = 'Fold';
+    freqSummary = `3-Bet ${threeBet}% / Call ${call}% / Fold ${fold}%`;
+  } else {
+    const entry = FOUR_BET?.[spot.heroPosition]?.[spot.handClass] || {};
+    const fourBet = Number(entry.fourBet || entry.raise || 0);
+    const call = Number(entry.call || 0);
+    const fold = Math.max(0, 100 - fourBet - call);
+    actionFreqs = { fourBet, call, fold };
+    if (fourBet >= call && fourBet >= fold) bestAction = '4-Bet To 24 BB';
+    else if (call >= fold) bestAction = 'Call 3-Bet';
+    else bestAction = 'Fold';
+    freqSummary = `4-Bet ${fourBet}% / Call ${call}% / Fold ${fold}%`;
+  }
+
+  const rawOptions = spot.scenario === 'rfi'
+    ? ['Raise 2.5 BB', 'Fold', 'Limp 1 BB', 'All-In 100 BB']
+    : spot.scenario === 'bb_defense'
+      ? ['3-Bet To 11 BB', 'Call 2.5 BB', 'Fold', 'All-In 100 BB']
+      : ['4-Bet To 24 BB', 'Call 3-Bet', 'Fold', 'Min-Raise'];
+  const shift = (index + level) % rawOptions.length;
+  const rotated = [...rawOptions.slice(shift), ...rawOptions.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(bestAction);
+
+  return {
+    question: `${spot.prompt}: You are dealt ${spot.cards.join(' ')} (${spot.handClass}). What is the primary 6-Max 100 BB Preflop Blueprint action?`,
+    heroCards: [...spot.cards],
+    boardCards: [],
+    street: 'preflop',
+    heroPosition: spot.heroPosition,
+    villainPosition: spot.villainPosition,
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: bestAction,
+    explanation: `Canonical 6-Max 100 BB Preflop Blueprint frequencies for ${spot.handClass} in ${spot.heroPosition}: ${freqSummary}. Primary action: ${bestAction}.`,
+    exactMetrics: { scenario: spot.scenario, handClass: spot.handClass, frequencies: actionFreqs },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tournament Clock Management & M-Ratio Exact Math (mtt-022)
+// ---------------------------------------------------------------------------
+const CLOCK_DRILL_SPOTS = Object.freeze([
+  { stack: 18000, sb: 500, bb: 1000, ante: 1000, nextBb: 1500, label: 'Level 12 -> 13 Transition' },
+  { stack: 30000, sb: 1000, bb: 2000, ante: 2000, nextBb: 3000, label: 'Pre-Bubble Blind Jump' },
+  { stack: 45000, sb: 1500, bb: 3000, ante: 3000, nextBb: 4000, label: 'In-The-Money Clock Jump' },
+  { stack: 12000, sb: 400, bb: 800, ante: 800, nextBb: 1200, label: 'Turbo Short-Stack Orbit Check' },
+  { stack: 60000, sb: 2000, bb: 4000, ante: 4000, nextBb: 6000, label: 'Deep-Run Final-2-Tables Jump' },
+  { stack: 24000, sb: 800, bb: 1600, ante: 1600, nextBb: 2400, label: 'Direct Money-Bubble Orbit Clock' },
+]);
+
+export function exactClockMetrics({ stack, sb, bb, ante, nextBb }) {
+  const orbitCost = sb + bb + ante;
+  const mRatio = +(stack / orbitCost).toFixed(2);
+  const currentBbs = +(stack / bb).toFixed(1);
+  const nextBbs = +(stack / nextBb).toFixed(1);
+  const bbDrop = +(currentBbs - nextBbs).toFixed(1);
+  return { orbitCost, mRatio, currentBbs, nextBbs, bbDrop };
+}
+
+export function buildClockManagementDrill(index = 0, level = 1) {
+  const spot = CLOCK_DRILL_SPOTS[Math.abs(index) % CLOCK_DRILL_SPOTS.length];
+  const m = exactClockMetrics(spot);
+  const ansText = `M = ${m.mRatio.toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${m.nextBbs} BB Next Level)`;
+  const d1 = `M = ${(m.mRatio * 1.4).toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${(m.nextBbs + 3.5).toFixed(1)} BB Next Level)`;
+  const d2 = `M = ${(m.mRatio * 0.65).toFixed(1)} Orbits (${m.currentBbs} BB Dropping To ${Math.max(2, m.nextBbs - 3.5).toFixed(1)} BB Next Level)`;
+  const d3 = `M = ${m.currentBbs.toFixed(1)} Orbits (Ante Ignored, Unchanged At ${m.currentBbs} BB)`;
+  const raw = [ansText, d1, d2, d3];
+  const shift = (index + level) % raw.length;
+  const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(ansText);
+
+  return {
+    question: `${spot.label}: You hold ${spot.stack.toLocaleString()} chips at ${spot.sb}/${spot.bb} (${spot.ante} BBA), with blinds rising to ${spot.nextBb / 2}/${spot.nextBb} in 4 minutes. What is your exact Harrington M-Ratio and effective BB stack after the level jump?`,
+    heroCards: ['Ah', 'Qc'],
+    boardCards: [],
+    street: 'preflop',
+    heroPosition: 'CO',
+    villainPosition: 'BB',
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: ansText,
+    explanation: `One orbit costs ${spot.sb} + ${spot.bb} + ${spot.ante} = ${m.orbitCost.toLocaleString()} chips, so M = ${spot.stack.toLocaleString()} / ${m.orbitCost.toLocaleString()} = ${m.mRatio.toFixed(2)}. Your stack drops from ${m.currentBbs} BB to ${m.nextBbs} BB (-${m.bbDrop} BB) on the next level.`,
+    exactMetrics: m,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3-Way Multi-way Postflop Exact MDF & Pot-Odds Math (cash-016)
+// ---------------------------------------------------------------------------
+const MULTIWAY_DRILL_SPOTS = Object.freeze([
+  { pot: 12, bet: 4, board: ['Kd', '8s', '3c'], heroCards: ['Qs', 'Js'], label: '3-Way 33% Pot Flop C-Bet' },
+  { pot: 12, bet: 6, board: ['Ah', '9d', '4s'], heroCards: ['Kc', '9c'], label: '3-Way 50% Pot Flop C-Bet' },
+  { pot: 15, bet: 10, board: ['Jc', 'Td', '6h'], heroCards: ['Qc', 'Tc'], label: '3-Way 67% Pot Flop C-Bet' },
+  { pot: 10, bet: 10, board: ['Qs', '7s', '2d'], heroCards: ['As', '7h'], label: '3-Way Pot-Sized Flop Bet' },
+  { pot: 18, bet: 9, board: ['9h', '8h', '3d', '2c'], heroCards: ['Ah', '9c'], label: '3-Way Half-Pot Turn Barrel' },
+  { pot: 20, bet: 15, board: ['Ks', 'Qd', '7c', '4h'], heroCards: ['Kd', 'Ts'], label: '3-Way 75% Pot Turn Bet' },
+]);
+
+export function exactThreeWayMdf({ pot, bet }) {
+  // Total alpha = bet / (pot + bet); 2 symmetric defenders each fold sqrt(alpha)
+  // so total fold prob = (sqrt(alpha))^2 = alpha -> per-player MDF = 1 - sqrt(alpha).
+  const alpha = bet / (pot + bet);
+  const totalMdfPct = +((1 - alpha) * 100).toFixed(1);
+  const perPlayerMdfPct = +((1 - Math.sqrt(alpha)) * 100).toFixed(1);
+  const firstCallerEqPct = +((bet / (pot + 2 * bet)) * 100).toFixed(1);
+  const secondCallerEqPct = +((bet / (pot + 3 * bet)) * 100).toFixed(1);
+  return { totalMdfPct, perPlayerMdfPct, firstCallerEqPct, secondCallerEqPct };
+}
+
+export function buildMultiwayPostflopDrill(index = 0, level = 1) {
+  const spot = MULTIWAY_DRILL_SPOTS[Math.abs(index) % MULTIWAY_DRILL_SPOTS.length];
+  const m = exactThreeWayMdf(spot);
+  const ansText = `${m.perPlayerMdfPct}% Per-Player Defense Share (${m.totalMdfPct}% Combined Across Both Defenders)`;
+  const d1 = `${m.totalMdfPct}% Each Player Must Defend Independently (Heads-Up Formula)`;
+  const d2 = `${(m.totalMdfPct / 2).toFixed(1)}% Per-Player Linear Half Split (Ignores Independent Fold Product)`;
+  const d3 = `${Math.min(95, +(m.totalMdfPct + 12).toFixed(1))}% Expanded Defense Because Pot Is Multi-Way`;
+  const raw = [ansText, d1, d2, d3];
+  const shift = (index + level) % raw.length;
+  const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(ansText);
+
+  return {
+    question: `${spot.label} on ${spot.board.join(' ')}: Into a ${spot.pot} BB 3-way pot, Villain bets ${spot.bet} BB with 2 defenders left to act. What is each defender's exact symmetric multi-way MDF burden?`,
+    heroCards: [...spot.heroCards],
+    boardCards: [...spot.board],
+    street: spot.board.length === 3 ? 'flop' : 'turn',
+    heroPosition: 'BB',
+    villainPosition: 'CO',
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: ansText,
+    explanation: `Total MDF is ${spot.pot} / (${spot.pot} + ${spot.bet}) = ${m.totalMdfPct}%, meaning total fold frequency alpha = ${(100 - m.totalMdfPct).toFixed(1)}%. With 2 defenders folding independently (f^2 = alpha), each player defends 1 - sqrt(alpha) = ${m.perPlayerMdfPct}% (much tighter than heads-up).`,
+    exactMetrics: m,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// PLO4 Pot-Limit Max Raise & Wrap-Out Exact Math (cash-005 & mtt-018)
+// ---------------------------------------------------------------------------
+const PLO4_CASH_SPOTS = Object.freeze([
+  { type: 'max_raise', potBefore: 14, villainBet: 10, dead: 0, heroCards: ['As', 'Ks', 'Jd', 'Td'], board: ['Qh', '9s', '4c'], label: 'PLO4 Flop Pot-Sized Check-Raise' },
+  { type: 'max_raise', potBefore: 24, villainBet: 18, dead: 0, heroCards: ['Ah', 'Kh', 'Qd', 'Jd'], board: ['Ts', '8h', '3h'], label: 'PLO4 Turn Pot-Sized Raise' },
+  { type: 'max_raise', potBefore: 6, villainBet: 4, dead: 0, heroCards: ['Ac', 'Ad', 'Kc', 'Kd'], board: ['Js', '7c', '2d'], label: 'PLO4 100 BB Flop Pot Raise' },
+  { type: 'wrap_outs', heroCards: ['Jd', 'Tc', '9h', '8s'], board: ['7d', '6c', '2s'], straightRanks: ['T', '9', '8', '5', '4', '3'], label: 'PLO4 20-Out Super Wrap' },
+  { type: 'wrap_outs', heroCards: ['Ah', 'Kd', 'Qh', 'Ts'], board: ['Jc', '9d', '2h'], straightRanks: ['K', 'Q', 'T', '8'], label: 'PLO4 13-Out Broadway Wrap' },
+  { type: 'wrap_outs', heroCards: ['Qd', 'Js', 'Th', '8c'], board: ['9d', '7c', '2s'], straightRanks: ['J', 'T', '8', '6', '5'], label: 'PLO4 17-Out Middle Wrap' },
+]);
+
+const PLO4_MTT_SPOTS = Object.freeze([
+  { potBefore: 4.5, villainBet: 3.5, dead: 0, stackBb: 28, heroCards: ['As', 'Ad', 'Js', 'Ts'], board: ['Kd', '8s', '3c'], label: 'PLO4 MTT 28 BB 3-Bet Pot Sizing' },
+  { potBefore: 9, villainBet: 6, dead: 0, stackBb: 35, heroCards: ['Kh', 'Qh', 'Jc', 'Tc'], board: ['9h', '8d', '2h'], label: 'PLO4 MTT 35 BB Flop Pot Raise' },
+  { potBefore: 12, villainBet: 8, dead: 0, stackBb: 30, heroCards: ['Ah', 'Qd', 'Jh', '9d'], board: ['Td', '8s', '4h'], label: 'PLO4 MTT 30 BB Combo-Draw Pot Commit' },
+  { potBefore: 16, villainBet: 12, dead: 0, stackBb: 40, heroCards: ['Kc', 'Kd', 'Qc', 'Jd'], board: ['Th', '7c', '2d'], label: 'PLO4 MTT 40 BB Turn Pot Raise' },
+]);
+
+export function exactPotLimitMaxRaise({ potBefore, villainBet, dead = 0 }) {
+  // Legal Pot-Limit max raise TO = 3 * villainBet + potBefore + dead
+  // (call villainBet -> pot becomes potBefore + dead + 2*villainBet, then raise by that pot -> total = 3*villainBet + potBefore + dead).
+  const potAfterCall = +(potBefore + dead + 2 * villainBet).toFixed(1);
+  const maxRaiseTo = +(3 * villainBet + potBefore + dead).toFixed(1);
+  return { potAfterCall, maxRaiseTo };
+}
+
+export function exactPlo4WrapOuts(straightRanks, deadCards) {
+  const dead = new Set(deadCards);
+  let outs = 0;
+  for (const r of straightRanks) {
+    for (const s of SUITS) {
+      if (!dead.has(`${r}${s}`)) outs += 1;
+    }
+  }
+  const unseen = 52 - dead.size;
+  const turnHitPct = +((outs / unseen) * 100).toFixed(1);
+  return { outs, unseen, turnHitPct };
+}
+
+export function buildPlo4CashMathDrill(index = 0, level = 1) {
+  const spot = PLO4_CASH_SPOTS[Math.abs(index) % PLO4_CASH_SPOTS.length];
+  if (spot.type === 'wrap_outs') {
+    const dead = [...spot.heroCards, ...spot.board];
+    const w = exactPlo4WrapOuts(spot.straightRanks, dead);
+    const ansText = `${w.outs} Clean Straight Outs (${w.turnHitPct}% Next-Card Hit Rate)`;
+    const d1 = `${w.outs + 3} Straight Outs (${(((w.outs + 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
+    const d2 = `${Math.max(4, w.outs - 3)} Straight Outs (${((Math.max(4, w.outs - 3) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
+    const d3 = `${Math.max(4, w.outs - 6)} Straight Outs (${((Math.max(4, w.outs - 6) / w.unseen) * 100).toFixed(1)}% Next-Card Hit Rate)`;
+    const raw = [ansText, d1, d2, d3];
+    const shift = (index + level) % raw.length;
+    const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+    const labels = ['a', 'b', 'c', 'd'];
+    const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+    const correctIdx = rotated.indexOf(ansText);
+    return {
+      question: `${spot.label} (PLO4): Holding ${spot.heroCards.join(' ')} on ${spot.board.join(' ')}, how many exact remaining straight outs complete your wrap after removing Hero's 4 cards and the board?`,
+      heroCards: [...spot.heroCards],
+      boardCards: [...spot.board],
+      street: 'flop',
+      heroPosition: 'BTN',
+      villainPosition: 'BB',
+      options,
+      correctAnswer: labels[correctIdx],
+      correctAnswerText: ansText,
+      explanation: `Every remaining card of ranks {${spot.straightRanks.join(', ')}} completes a straight using 2 of Hero's 4 cards: ${w.outs} exact outs out of ${w.unseen} unseen cards (${w.turnHitPct}% on the turn).`,
+      exactMetrics: w,
+    };
+  }
+  const pl = exactPotLimitMaxRaise(spot);
+  const ansText = `Raise To ${pl.maxRaiseTo} BB (3x Bet + Prior Pot = ${pl.maxRaiseTo} BB)`;
+  const d1 = `Raise To ${+(spot.potBefore + 2 * spot.villainBet).toFixed(1)} BB (Pot After Call Only)`;
+  const d2 = `Raise To ${+(spot.potBefore + spot.villainBet).toFixed(1)} BB (Prior Pot + Villain Bet)`;
+  const d3 = `Raise To ${+(4 * spot.villainBet + spot.potBefore).toFixed(1)} BB (4x Bet + Prior Pot)`;
+  const raw = [ansText, d1, d2, d3];
+  const shift = (index + level) % raw.length;
+  const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(ansText);
+  return {
+    question: `${spot.label} (PLO4): Into a ${spot.potBefore} BB pot on ${spot.board.join(' ')}, Villain bets ${spot.villainBet} BB. What is the exact maximum legal Pot-Limit raise size?`,
+    heroCards: [...spot.heroCards],
+    boardCards: [...spot.board],
+    street: 'flop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: ansText,
+    explanation: `In Pot-Limit Omaha, calling ${spot.villainBet} BB builds a ${pl.potAfterCall} BB pot, so the maximum raise TO is 3 x ${spot.villainBet} + ${spot.potBefore} = ${pl.maxRaiseTo} BB.`,
+    exactMetrics: pl,
+  };
+}
+
+export function buildPlo4MttMathDrill(index = 0, level = 1) {
+  const spot = PLO4_MTT_SPOTS[Math.abs(index) % PLO4_MTT_SPOTS.length];
+  const pl = exactPotLimitMaxRaise(spot);
+  const capped = pl.maxRaiseTo >= spot.stackBb;
+  const effectiveMax = capped ? spot.stackBb : pl.maxRaiseTo;
+  const sprAfter = capped ? 0 : +((spot.stackBb - pl.maxRaiseTo) / (spot.potBefore + 2 * pl.maxRaiseTo)).toFixed(2);
+  const ansText = capped
+    ? `All-In ${spot.stackBb} BB (Pot-Limit Max ${pl.maxRaiseTo} BB Exceeds Effective Stack)`
+    : `Pot Raise To ${pl.maxRaiseTo} BB (Remaining SPR ${sprAfter})`;
+  const d1Raw = +(spot.potBefore + spot.villainBet).toFixed(1);
+  const d1Size = d1Raw >= spot.stackBb ? +(spot.stackBb - 6).toFixed(1) : d1Raw;
+  const d2Raw = +(2 * spot.villainBet + spot.potBefore).toFixed(1);
+  const d2Capped = d2Raw >= spot.stackBb;
+  const d2Size = d2Capped ? +(spot.stackBb - 4).toFixed(1) : d2Raw;
+  const d3Raw = +(effectiveMax * 0.65).toFixed(1);
+  const d3Size = d3Raw >= spot.stackBb ? +(spot.stackBb - 8).toFixed(1) : d3Raw;
+  const d1 = `Raise To ${d1Size} BB (Prior Pot + Bet Only)`;
+  const d2 = d2Capped
+    ? `Raise To ${d2Size} BB (Leave 4 BB Behind)`
+    : `Raise To ${d2Size} BB (2x Bet + Prior Pot)`;
+  const d3 = `Raise To ${d3Size} BB (65% Of Legal Max)`;
+  const raw = [ansText, d1, d2, d3];
+  const shift = (index + level) % raw.length;
+  const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(ansText);
+
+  return {
+    question: `${spot.label} (PLO4 MTT, ${spot.stackBb} BB Effective): Pot is ${spot.potBefore} BB on ${spot.board.join(' ')} and Villain bets ${spot.villainBet} BB. What is the exact legal Pot-Limit maximum raise and resulting stack commitment?`,
+    heroCards: [...spot.heroCards],
+    boardCards: [...spot.board],
+    street: 'flop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: ansText,
+    explanation: `Legal Pot-Limit max raise TO is 3 x ${spot.villainBet} + ${spot.potBefore} = ${pl.maxRaiseTo} BB against a ${spot.stackBb} BB effective stack${capped ? ', putting Hero all-in cleanly.' : `, leaving an exact SPR of ${sprAfter}.`}`,
+    exactMetrics: { ...pl, stackBb: spot.stackBb, capped, sprAfter },
+  };
+}

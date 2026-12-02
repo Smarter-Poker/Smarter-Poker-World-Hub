@@ -66,7 +66,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Chart library temporarily unavailable' });
     }
 
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json({
       success: true,
       authority: 'CHART_AUDITED',

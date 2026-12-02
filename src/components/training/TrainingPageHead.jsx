@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import TrainingImageHeader from './TrainingImageHeader';
+import TrainingPillarNav from './TrainingPillarNav';
 
 /**
  * The top of a Training page under #SMARTERDESIGN: the back control in its own
@@ -38,6 +39,7 @@ export default function TrainingPageHead({
         {note && <p className="sp-head-note">{note}</p>}
         {children}
       </TrainingImageHeader>
+      <TrainingPillarNav />
       {nav}
     </div>
   );

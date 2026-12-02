@@ -38,6 +38,10 @@ function cardCode(card) {
   return RANKS.indexOf(card[0]) * 4 + SUITS.indexOf(card[1]);
 }
 
+function cardLabel(code) {
+  return DECK[code] || '';
+}
+
 function handClassOf(highCode, lowCode) {
   const hr = highCode >> 2;
   const lr = lowCode >> 2;
@@ -121,6 +125,7 @@ export function buildPioV31RangeMatrix(read) {
           combos: 0,
           evWeighted: 0,
           actionWeights: Object.fromEntries(actions.map((a) => [a.id, 0])),
+          suitCombos: [],
         };
         classes.set(cls, entry);
       }
@@ -129,11 +134,19 @@ export function buildPioV31RangeMatrix(read) {
       entry.evWeighted += reach * polEv;
       totalRangeWeight += reach;
 
+      const comboFreqs = {};
       for (const a of actions) {
         const f = Number(node.frequencies[a.code][idx]) || 0;
         entry.actionWeights[a.id] += reach * f;
         overallTotals[a.id] += reach * f;
+        comboFreqs[a.id] = +(f * 100).toFixed(1);
       }
+      entry.suitCombos.push({
+        cards: [cardLabel(high), cardLabel(low)],
+        reach: +reach.toFixed(3),
+        evBb: +polEv.toFixed(2),
+        frequencies: comboFreqs,
+      });
     }
   }
 
@@ -167,6 +180,7 @@ export function buildPioV31RangeMatrix(read) {
       evBb: avgEv,
       dominantAction,
       frequencies,
+      suitCombos: entry.suitCombos,
     };
     // Also emit family-bucketed percentages compatible with existing RangeMatrixViewer
     const famMap = { bet: 0, raise: 0, all_in: 0, call: 0, check: 0, fold: 0 };
@@ -278,8 +292,16 @@ function computeBlockerAndRangeEdge(read, holding) {
       let hEqSum = 0;
       let hW = 0;
       let hNutW = 0;
+      const hBuckets = { nuts: 0, strong: 0, medium: 0, weak: 0, air: 0 };
+      const vBuckets = { nuts: 0, strong: 0, medium: 0, weak: 0, air: 0 };
+      const addBucket = (b, eq, w) => {
+        if (eq >= 0.8) b.nuts += w;
+        else if (eq >= 0.6) b.strong += w;
+        else if (eq >= 0.4) b.medium += w;
+        else if (eq >= 0.2) b.weak += w;
+        else b.air += w;
+      };
       for (const h of hCombos) {
-        // Binary search lower & upper bound in vVals
         let lo = 0; let hi = vVals.length;
         while (lo < hi) { const mid = (lo + hi) >> 1; if (vVals[mid] < h.val) lo = mid + 1; else hi = mid; }
         const less = prefix[lo];
@@ -290,15 +312,44 @@ function computeBlockerAndRangeEdge(read, holding) {
         hEqSum += h.weight * eq;
         hW += h.weight;
         if (eq >= 0.8) hNutW += h.weight;
+        addBucket(hBuckets, eq, h.weight);
+      }
+      // Symmetric villain nut-share & strength buckets vs Hero's sorted range
+      const hSorted = [...hCombos].sort((a, b) => a.val - b.val);
+      const hVals = hSorted.map((c) => c.val);
+      const hPrefix = new Array(hVals.length + 1).fill(0);
+      for (let i = 0; i < hVals.length; i += 1) hPrefix[i + 1] = hPrefix[i] + hSorted[i].weight;
+      const totalH = hPrefix[hVals.length] || 1;
+      let vNutW = 0;
+      for (const v of vCombos) {
+        let lo = 0; let hi = hVals.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (hVals[mid] < v.val) lo = mid + 1; else hi = mid; }
+        const less = hPrefix[lo];
+        let lo2 = lo; let hi2 = hVals.length;
+        while (lo2 < hi2) { const mid = (lo2 + hi2) >> 1; if (hVals[mid] <= v.val) lo2 = mid + 1; else hi2 = mid; }
+        const tie = hPrefix[lo2] - less;
+        const vEq = (less + 0.5 * tie) / totalH;
+        if (vEq >= 0.8) vNutW += v.weight;
+        addBucket(vBuckets, vEq, v.weight);
       }
       if (hW > 0) {
         const heroRangeEquity = hEqSum / hW;
+        const heroNutShare = hNutW / hW;
+        const villainNutShare = vNutW / totalV;
+        const norm = (b, denom) => ({
+          nutsPct: +((b.nuts / denom) * 100).toFixed(1),
+          strongPct: +((b.strong / denom) * 100).toFixed(1),
+          mediumPct: +((b.medium / denom) * 100).toFixed(1),
+          weakPct: +((b.weak / denom) * 100).toFixed(1),
+          airPct: +((b.air / denom) * 100).toFixed(1),
+        });
         rangeMetrics = {
           heroRangeEquity,
           villainRangeEquity: 1 - heroRangeEquity,
-          heroNutShare: hNutW / hW,
-          villainNutShare: null,
-          nutAdvantageGap: null,
+          heroNutShare,
+          villainNutShare,
+          nutAdvantageGap: heroNutShare - villainNutShare,
+          equityBuckets: { hero: norm(hBuckets, hW), villain: norm(vBuckets, totalV) },
           exactShowdown: false,
         };
       }
@@ -401,6 +452,12 @@ export function buildPioV31WhyAnalysis(read, holding) {
     });
   }
 
+  const rm = blockerEdge?.rangeMetrics || null;
+  const state = read.node?.complete_public_state || {};
+  const ctx = read.node?.node_context || {};
+  const cpb = Number(state.chips_per_bb) || 100;
+  const rakeArr = Array.isArray(state.utility?.rake) ? state.utility.rake : [0, 0];
+
   return {
     holding: hasHolding ? [...holding] : null,
     handClass: hasHolding ? handClassOf(cardCode(holding[0]) > cardCode(holding[1]) ? cardCode(holding[0]) : cardCode(holding[1]), cardCode(holding[0]) > cardCode(holding[1]) ? cardCode(holding[1]) : cardCode(holding[0])) : null,
@@ -411,10 +468,34 @@ export function buildPioV31WhyAnalysis(read, holding) {
     mdfPct,
     potOddsPct,
     holdingEquityPct: holdingEq ? +(holdingEq.equity * 100).toFixed(1) : null,
-    rangeEquityPct: blockerEdge?.rangeMetrics ? +(blockerEdge.rangeMetrics.heroRangeEquity * 100).toFixed(1) : null,
+    rangeEquityPct: rm ? +(rm.heroRangeEquity * 100).toFixed(1) : null,
     topValueBlockedPct: blockerEdge?.topValueBlockedPct ?? null,
     totalBlockedPct: blockerEdge?.totalBlockedPct ?? null,
     suitSwingPct: suitSwing ? Math.round(suitSwing.swing * 100) : null,
+    rangeAdvantage: rm ? {
+      heroRangeEquityPct: +(rm.heroRangeEquity * 100).toFixed(1),
+      villainRangeEquityPct: +(rm.villainRangeEquity * 100).toFixed(1),
+      equityDeltaPct: +((rm.heroRangeEquity - rm.villainRangeEquity) * 100).toFixed(1),
+      heroNutSharePct: rm.heroNutShare !== null && rm.heroNutShare !== undefined ? +(rm.heroNutShare * 100).toFixed(1) : null,
+      villainNutSharePct: rm.villainNutShare !== null && rm.villainNutShare !== undefined ? +(rm.villainNutShare * 100).toFixed(1) : null,
+      nutAdvantageGapPct: rm.nutAdvantageGap !== null && rm.nutAdvantageGap !== undefined ? +(rm.nutAdvantageGap * 100).toFixed(1) : null,
+      exactShowdown: rm.exactShowdown !== false,
+    } : null,
+    equityBuckets: rm?.equityBuckets || null,
+    provenance: {
+      potBb: +spot.potBb.toFixed(2),
+      effStackBb: Number.isFinite(Number(state.root_behind_chips?.[0]))
+        ? +(Number(state.root_behind_chips[0]) / cpb).toFixed(1)
+        : spot.stackDepth || null,
+      rakePct: +(Number(rakeArr[0] || 0) * 100).toFixed(2),
+      rakeCapBb: +(Number(rakeArr[1] || 0) / cpb).toFixed(2),
+      tableSize: state.table_size || ctx.table_size || null,
+      potType: ctx.pot_type || read.node?.line_proof?.preflop_line?.pot_type || 'srp',
+      nodePath: state.node || null,
+      textureClass: ctx.texture_class || null,
+      nodelockProfile: ctx.nodelock_profile || null,
+      nodelockSummary: ctx.nodelock_summary || null,
+    },
     bullets,
     matrix,
   };

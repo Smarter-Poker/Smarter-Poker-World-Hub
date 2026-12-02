@@ -67,11 +67,24 @@ export default async function handler(req, res) {
       query = query.eq('game_id', gameIdFilter);
     }
 
-    const { data, error } = await query;
+    const [answersRes, bridgeRes] = await Promise.all([
+      query,
+      supabase
+        .from('training_tool_records')
+        .select('record_key, data, updated_at')
+        .eq('user_id', userId)
+        .eq('tool_id', 'sm2-leak-queue-bridge')
+        .order('updated_at', { ascending: false })
+        .limit(10),
+    ]);
+    const { data, error } = answersRes;
     if (error) {
       reportApiError(error, req);
       return res.status(503).json({ success: false, error: 'Leak review queue temporarily unavailable', dueCount: 0, spots: [] });
     }
+    const bridgedClubArenaLeaks = (bridgeRes?.data || [])
+      .map((r) => r?.data)
+      .filter((d) => d && (!gameIdFilter || d.gameId === gameIdFilter));
 
     const byKey = new Map();
     for (const row of (data || []).reverse()) {
@@ -100,6 +113,7 @@ export default async function handler(req, res) {
       totalTrackedLeaks: scheduled.length,
       spots: dueSpots,
       upcoming: scheduled.filter((s) => !s.isDue).slice(0, 10),
+      clubArenaLeaks: bridgedClubArenaLeaks,
     });
   } catch (err) {
     reportApiError(err, req);

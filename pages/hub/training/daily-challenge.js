@@ -704,14 +704,36 @@ export default function DailyChallengePage() {
                       )}
 
                       {(completion || alreadyCompleted) && !completionPending && !completing && (
-                        <button
-                          className={styles.shareButton}
-                          type="button"
-                          onClick={() => router.push('/hub/training')}
-                          aria-label="Continue To Training Hub"
-                        >
-                          Continue To Training Hub
-                        </button>
+                        <>
+                          <button
+                            className={styles.shareButton}
+                            type="button"
+                            data-daily-share-card="true"
+                            onClick={() => {
+                              const evVal = typeof feedback?.evLoss === 'number' && Number.isFinite(feedback.evLoss)
+                                ? `-${Math.abs(feedback.evLoss).toFixed(2)} BB EV`
+                                : (resultIsCorrect ? '0.00 BB EV' : 'Mistake');
+                              const emoji = resultIsCorrect ? '🟩' : '🟥';
+                              const shareText = `${emoji} Smarter.Poker Daily GTO #${dailyId || 'Today'} | ${evVal} | Streak ${currentStreak || 1} | https://smarter.poker/hub/training/daily-challenge`;
+                              if (typeof navigator !== 'undefined' && navigator.share) {
+                                navigator.share({ title: 'Smarter.Poker Daily GTO', text: shareText }).catch(() => {});
+                              } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                navigator.clipboard.writeText(shareText).catch(() => {});
+                              }
+                            }}
+                            aria-label="Share Daily GTO Result Card"
+                          >
+                            Share Daily GTO Result
+                          </button>
+                          <button
+                            className={styles.shareButton}
+                            type="button"
+                            onClick={() => router.push('/hub/training')}
+                            aria-label="Continue To Training Hub"
+                          >
+                            Continue To Training Hub
+                          </button>
+                        </>
                       )}
                     </div>
                   </motion.div>
