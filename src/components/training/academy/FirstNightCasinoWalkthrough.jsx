@@ -56,6 +56,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         feedback:
           'Beginner Trap: Dealers manage the active pot and cannot add names to the board. The podium desk (brush) handles all seating smoothly.',
       },
+      {
+        id: 'wait-silently',
+        label: 'Stand behind the rail without signing up and hope someone waves you over',
+        feedback:
+          'Beginner Trap: Without your name on the board, the brush will seat newer arrivals ahead of you. Always check in at the podium first.',
+      },
     ],
   },
   {
@@ -84,6 +90,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         label: 'Dump all chips into one loose unsorted pile and keep extra chips in your pocket for later',
         feedback:
           'Beginner Trap: Loose piles slow down pot counts, and adding or removing chips from your pocket mid-session ("going south") is strictly prohibited.',
+      },
+      {
+        id: 'keep-rack',
+        label: 'Leave your entire buy-in sitting inside the plastic chip rack throughout the session',
+        feedback:
+          'Beginner Trap: Players must remove chips from the rack onto the felt once seated so the dealer and opponents can clearly see active chips in play.',
       },
     ],
   },
@@ -114,6 +126,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         feedback:
           'Beginner Trap: The Button always rotates clockwise seat by seat. Simply wait patiently until the Big Blind reaches you.',
       },
+      {
+        id: 'post-both-blinds',
+        label: 'Offer to pay both the Small Blind and Big Blind together out of turn to join faster',
+        feedback:
+          'Beginner Trap: Paying extra dead blinds immediately lowers your starting stack before you even see a playable hand. Waiting two hands is always free.',
+      },
     ],
   },
   {
@@ -142,6 +160,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         label: 'Wait for your turn, clearly announce "Raise to 30," and then place your chip forward',
         feedback:
           'Flawless! Verbal declarations in turn are binding and protect you 100% from both the One-Chip Rule and accidental String Bets.',
+      },
+      {
+        id: 'say-call-and-raise',
+        label: 'Say "I call your 10, and I raise you 20 more" before sliding your chip out',
+        feedback:
+          'Beginner Trap: In real poker rooms, saying "I call" first binds you to a call only! Never say the movie phrase "I see your bet and raise" - simply say "Raise to 30."',
       },
     ],
   },
@@ -172,6 +196,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         feedback:
           'Beginner Trap: Lifting cards off the felt exposes them to neighbors. Always peek discreetly with both cards flat on the felt cupped by your hands.',
       },
+      {
+        id: 'announce-out-of-turn',
+        label: 'Say "I am raising when it gets to me" so your neighbor folds faster',
+        feedback:
+          'Beginner Trap: Announcing your future action out of turn violates table etiquette and may even bind your action while giving opponents free information.',
+      },
     ],
   },
   {
@@ -200,6 +230,12 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
         label: 'Leave chips scattered across the betting line without telling the dealer you are leaving',
         feedback:
           'Beginner Trap: Clearly say "Good game everyone, I am heading out" and ask for a chip rack so the brush can call the next player on the waitlist.',
+      },
+      {
+        id: 'pocket-chips-slowly',
+        label: 'Quietly pocket half your chips for a few orbits before standing up to leave',
+        feedback:
+          'Beginner Trap: Removing chips from your active stack while continuing to play ("going south") is against every cardroom rule. Rack up cleanly all at once when done.',
       },
     ],
   },

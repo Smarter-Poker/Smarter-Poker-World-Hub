@@ -69,6 +69,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Clean open! Raising first in builds the pot in position and forces weaker hands to pay or fold.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Shoving 100BB preflop folds out all weaker hands you dominate and only gets called by Aces, Kings, or flips.',
+          },
         ],
       },
       {
@@ -87,6 +92,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet33',
             label: 'Bet 33% Pot',
             feedback: 'Optimal! A small 1/3-pot c-bet fits dry high-card boards and gets called wide by Kx, 8x, and pocket pairs.',
+          },
+          {
+            id: 'bet75',
+            label: 'Bet 75% Pot',
+            feedback: 'A large 3/4-pot bet works better on wet draw-heavy boards. On dry K-8-3, a smaller bet keeps more worse pairs calling.',
           },
           {
             id: 'overbet',
@@ -116,6 +126,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'minbet',
             label: 'Bet 10% Pot',
             feedback: 'A tiny 10% bet barely builds the pot when your Top Pair Top Kicker dominates your opponent calling range.',
+          },
+          {
+            id: 'overbet',
+            label: 'Overbet 150% Pot',
+            feedback: 'An oversized 150% turn bet scares away medium Kings and Eights that happily call a standard 2/3-pot barrel.',
           },
         ],
       },
@@ -151,6 +166,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Spot on! Raising 2.5BB seizes initiative and sets up profitable postflop c-bets.',
           },
+          {
+            id: 'raise6',
+            label: 'Raise 6BB',
+            feedback: 'Opening to 6BB risks too many chips preflop and folds out weaker dominated Aces and Jacks you want calling.',
+          },
         ],
       },
       {
@@ -169,6 +189,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet50',
             label: 'Bet 50% Pot',
             feedback: 'Great semi-bluff! You can win right now with folds or hit 9 nut flush outs plus 6 overcard outs.',
+          },
+          {
+            id: 'allin',
+            label: 'Shove All-In 97BB',
+            feedback: 'Jamming nearly 18x the pot folds out bluffs and weak pairs while isolating yourself against sets and two pairs.',
           },
           {
             id: 'fold',
@@ -198,6 +223,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet10',
             label: 'Bet 10% Pot',
             feedback: 'Betting tiny wastes your Nut Flush. Build a healthy pot now so you can value bet the river cleanly.',
+          },
+          {
+            id: 'allin',
+            label: 'Shove All-In 94BB',
+            feedback: 'Shoving over 8x the pot folds out Kings, two pairs, and smaller flushes that would happily call a 75% value bet.',
           },
         ],
       },
@@ -233,6 +263,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Standard value open! Build the pot with a premium pair and thin the field.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Shoving 100BB preflop folds out weaker pairs and broadways while getting snapped mostly by Aces and Kings.',
+          },
         ],
       },
       {
@@ -246,6 +281,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'check',
             label: 'Check (Pot Control)',
             feedback: 'Smart pot control! Queens now have medium showdown value - checking keeps the pot manageable when an Ace is out.',
+          },
+          {
+            id: 'bet33',
+            label: 'Bet 33% Pot',
+            feedback: 'Even a small c-bet out of position bloats the pot against Button Aces and risks getting floated or raised.',
           },
           {
             id: 'bet75',
@@ -281,6 +321,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Check-Raise 3.5x',
             feedback: 'Raising turns a strong bluff-catcher into a bluff - worse hands fold and Aces still call.',
           },
+          {
+            id: 'allin',
+            label: 'Check-Raise All-In',
+            feedback: 'Jamming 97BB over a 3.2BB turn bet folds out every bluff and weaker pair while losing stacks to slow-played Aces.',
+          },
         ],
       },
     ],
@@ -297,7 +342,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4BB Pot',
         board: [],
-        prompt: 'Cutoff opens to 2.5BB with 100BB stacks. You hold Pocket Sevens on the Button.',
+        prompt: 'Action folds to the Cutoff, who raises to 2.5BB with 100BB stacks. You hold Pocket Sevens on the Button.',
         optimalId: 'call',
         choices: [
           {
@@ -309,6 +354,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'call',
             label: 'Call 2.5BB',
             feedback: 'Great call! You have position, deep stacks, and strong implied odds when you flop Three of a Kind.',
+          },
+          {
+            id: 'threebet',
+            label: '3-Bet To 7.5BB',
+            feedback: '3-betting Pocket Sevens turns a smooth set-mining hand into a bloated pot where overcards make postflop tough.',
           },
           {
             id: 'shove',
@@ -339,6 +389,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise To 3x',
             feedback: 'Fast-play your monsters! Raising builds the pot now against Jx, overpairs, and spade draws.',
           },
+          {
+            id: 'allin',
+            label: 'Shove All-In 97BB',
+            feedback: 'Over-shoving nearly 15x the pot folds out the exact Jacks and medium draws you want continuing against your set.',
+          },
         ],
       },
       {
@@ -363,6 +418,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Bet 10% Pot',
             feedback: 'A tiny 10% river bet leaves easy chips on the table when opponent already called two streets.',
           },
+          {
+            id: 'overbet',
+            label: 'Overbet 200% Pot',
+            feedback: 'A massive 200% overbet can scare off one-pair hands like AJ and KJ that readily pay a 75% value sizing.',
+          },
         ],
       },
     ],
@@ -379,7 +439,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4BB Pot',
         board: [],
-        prompt: 'Button opens to 2.5BB and Small Blind folds. You are in the Big Blind with Ace-Ten of Diamonds.',
+        prompt: 'Action folds to the Button, who raises to 2.5BB, and the Small Blind folds. You are in the Big Blind with Ace-Ten of Diamonds.',
         optimalId: 'call',
         choices: [
           {
@@ -391,6 +451,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'call',
             label: 'Call 1.5BB More',
             feedback: 'Strong Big Blind defense! You get a great discount closing the action with a hand that flops top pairs and nut flushes.',
+          },
+          {
+            id: 'minraise',
+            label: 'Min-3-Bet To 4BB',
+            feedback: 'A tiny min-3-bet lets the Button call profitably in position with almost their entire opening range.',
           },
           {
             id: 'shove',
@@ -410,6 +475,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'fold',
             label: 'Fold',
             feedback: 'You hold a monster combo hand (Top Pair Top Kicker + Nut Flush Draw) - never fold here.',
+          },
+          {
+            id: 'call',
+            label: 'Check-Call Only',
+            feedback: 'Just calling keeps the pot small and misses an ideal chance to build value with Top Pair Top Kicker plus 9 nut flush outs.',
           },
           {
             id: 'checkraise',
@@ -445,6 +515,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Bet 10% Pot',
             feedback: 'A tiny blocker bet invites Button to peel cheaply with draws and fails to charge worse Tens.',
           },
+          {
+            id: 'allin',
+            label: 'Shove All-In 89BB',
+            feedback: 'Jamming nearly 5x the pot folds out worse Tens and draws that would happily call a balanced 2/3-pot barrel.',
+          },
         ],
       },
     ],
@@ -479,6 +554,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Clean open! Protect your strong pair and build the pot in late position.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Open-shoving 100BB folds out every worse hand and only gets called by Aces, Kings, Queens, or Ace-King.',
+          },
         ],
       },
       {
@@ -503,6 +583,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Bet 66% Pot',
             feedback: 'Well played! On wet draw-heavy boards, size up to 2/3 pot to extract value and charge draws.',
           },
+          {
+            id: 'allin',
+            label: 'Shove All-In 97BB',
+            feedback: 'Shoving 17x the pot forces out one-pair hands like 9x and 8x and gets called mostly by sets and two pairs.',
+          },
         ],
       },
       {
@@ -516,6 +601,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet66',
             label: 'Bet 66% Pot',
             feedback: 'Great turn barrel! The 2h changes nothing - keep charging 9x, 8x, spade draws, and straight draws.',
+          },
+          {
+            id: 'bet15',
+            label: 'Bet 15% Pot',
+            feedback: 'A tiny 15% turn bet gives spade and straight draws huge odds to peel cheaply and misses value from 9x.',
           },
           {
             id: 'check',
@@ -543,7 +633,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4BB Pot',
         board: [],
-        prompt: 'UTG opens 2.5BB with 100BB stacks. You hold Ten-Nine of Spades on the Button.',
+        prompt: 'UTG raises first-in to 2.5BB with 100BB stacks. You hold Ten-Nine of Spades on the Button.',
         optimalId: 'call',
         choices: [
           {
@@ -555,6 +645,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'call',
             label: 'Call 2.5BB',
             feedback: 'Nice call in position! Deep stacks give T9s strong implied odds when you connect.',
+          },
+          {
+            id: 'threebet',
+            label: '3-Bet To 9BB',
+            feedback: '3-betting T9s against a tight UTG raise bloats the pot against strong high-card hands and reduces your implied odds.',
           },
           {
             id: 'shove',
@@ -581,6 +676,11 @@ export const DAILY_HANDS = Object.freeze([
             feedback: 'Mathematically sound! Your open-ended straight draw beats the 20% pot odds price with great implied odds in position.',
           },
           {
+            id: 'minraise',
+            label: 'Min-Raise To 4.4BB',
+            feedback: 'Min-raising gives UTG an easy price to call or 3-bet with overpairs and Jacks instead of letting you realize equity cheaply in position.',
+          },
+          {
             id: 'shove',
             label: 'Shove All-In 97BB',
             feedback: 'Jamming nearly 15x the pot forces out bluffs and gets snapped by sets and overpairs.',
@@ -605,6 +705,11 @@ export const DAILY_HANDS = Object.freeze([
             feedback: 'Calling lets UTG check-fold on scary rivers and leaves huge value behind against AQ, KQ, JJ, and QQ.',
           },
           {
+            id: 'minraise',
+            label: 'Min-Raise To 14.6BB',
+            feedback: 'A small min-raise fails to build a big enough pot and gives diamond draws or sets a cheap price to spike the river.',
+          },
+          {
             id: 'raise',
             label: 'Raise To 22BB',
             feedback: 'Excellent value raise! UTG strong top pairs, two pairs, and sets will pay off while diamonds are still live.',
@@ -625,7 +730,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4BB Pot',
         board: [],
-        prompt: 'Hijack opens to 2.5BB and action reaches you on the Button with Pocket Kings.',
+        prompt: 'Action folds to the Hijack, who raises to 2.5BB, and action reaches you on the Button with Pocket Kings.',
         optimalId: 'threebet',
         choices: [
           {
@@ -642,6 +747,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'threebet',
             label: '3-Bet To 7.5BB',
             feedback: 'Textbook 3-bet! Sizing to 3x the open in position builds the pot and isolates the opener.',
+          },
+          {
+            id: 'shove',
+            label: '3-Bet All-In 100BB',
+            feedback: 'Shoving 100BB immediately folds out all medium pairs and suited broadways that happily call a 7.5BB 3-bet.',
           },
         ],
       },
@@ -663,6 +773,11 @@ export const DAILY_HANDS = Object.freeze([
             feedback: 'Clean 3-bet pot c-bet! Small sizing gets called very wide by Qx, pocket pairs, and draws.',
           },
           {
+            id: 'bet100',
+            label: 'Bet 100% Pot',
+            feedback: 'Potting a dry Queen-high 3-bet flop folds out JJ, TT, and weaker draws that easily continue against a 33% c-bet.',
+          },
+          {
             id: 'overbet',
             label: 'Overbet 200% Pot',
             feedback: 'Shoving over the pot folds out middle pairs and weaker Queens you want paying you.',
@@ -680,6 +795,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'check',
             label: 'Check Back',
             feedback: 'Spades missed and no straight arrived. Checking back misses a huge final street of value from AQ/KQ.',
+          },
+          {
+            id: 'bet15',
+            label: 'Bet 15% Pot',
+            feedback: 'Betting just 15% on the river leaves massive chips behind when AQ and KQ will pay off a solid 2/3-pot bet.',
           },
           {
             id: 'bet66',
@@ -725,6 +845,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Solid standard open from the Cutoff.',
           },
+          {
+            id: 'raise7',
+            label: 'Raise 7BB',
+            feedback: 'Opening to 7BB forces weaker Aces and Queens to fold preflop instead of calling and paying you off postflop.',
+          },
         ],
       },
       {
@@ -738,6 +863,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'check',
             label: 'Check Back',
             feedback: 'You have Top Pair Top Kicker - bet for clear value against worse Queens and pocket pairs.',
+          },
+          {
+            id: 'bet10',
+            label: 'Bet 10% Pot',
+            feedback: 'A tiny 10% bet misses clear flop value against a passive Big Blind who calls half-pot with any Queen or Seven.',
           },
           {
             id: 'bet50',
@@ -767,6 +897,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'fold',
             label: 'Fold (Respect The Raise)',
             feedback: 'Winning laydown! Under the Baluga Theorem, one pair should strongly respect big turn raises from tight-passive opponents.',
+          },
+          {
+            id: 'payoff',
+            label: 'Call Just To Keep Them Honest',
+            feedback: 'Calling off 90BB just to keep a tight-passive player honest is an expensive leak when their range is overwhelmingly trips or full houses.',
           },
           {
             id: 'reraise',
@@ -807,6 +942,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Great open! You want to play big pots in position against loose passive players.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Shoving 100BB risks your entire stack when a normal 2.5BB raise lets you outplay the Calling Station in position.',
+          },
         ],
       },
       {
@@ -820,6 +960,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'check',
             label: 'Check Back',
             feedback: 'Against a Calling Station, checking top pair forfeits easy chips from K8, K7, 9x, and 5x.',
+          },
+          {
+            id: 'bet10',
+            label: 'Bet 10% Pot',
+            feedback: 'Betting tiny leaves huge chips on the table against a Calling Station who happily calls half-pot with any pair.',
           },
           {
             id: 'bet50',
@@ -844,6 +989,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'check',
             label: 'Check Back Safe',
             feedback: 'Missing thin river value is the #1 leak against Calling Stations - they still call with KT, K8, K6, and 9x.',
+          },
+          {
+            id: 'bet10',
+            label: 'Bet 10% Pot',
+            feedback: 'A tiny 10% blocker bet under-extracts when Calling Stations still pay off a clean 50% river value bet with weak Kings and Nines.',
           },
           {
             id: 'bet50',
@@ -889,6 +1039,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Isolate To 5BB (3BB + 1BB Per Limper)',
             feedback: 'Classic live formula! 3BB + 1BB per limper builds a healthy pot and narrows the field to 1-2 callers.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Jamming 100BB folds out all the weak limped hands that would gladly call a 5BB isolation raise and lose big pots.',
+          },
         ],
       },
       {
@@ -913,6 +1068,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Bet 66% Pot',
             feedback: 'Clean value bet! Charges every Ten (AT, KT, QT, JT) and overcard float.',
           },
+          {
+            id: 'allin',
+            label: 'Shove All-In 95BB',
+            feedback: 'Shoving nearly 8x the pot folds out Ten-x and pocket pairs that happily call a 66% flop value bet.',
+          },
         ],
       },
       {
@@ -926,6 +1086,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet66',
             label: 'Bet 66% Pot',
             feedback: 'Strong value barrel! Now Jx, Tx, and newly formed diamond draws all pay you off.',
+          },
+          {
+            id: 'bet15',
+            label: 'Bet 15% Pot',
+            feedback: 'Betting 15% pot lays diamond and straight draws a cheap price while missing strong value from top pairs.',
           },
           {
             id: 'check',
@@ -971,6 +1136,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise To 3BB',
             feedback: 'Strong SB open! Sizing to 3BB compensates for playing out of position postflop.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Shoving 100BB blind-vs-blind folds out all weaker Ax, Jx, and suited hands you want paying a standard 3BB raise.',
+          },
         ],
       },
       {
@@ -995,6 +1165,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Bet 66% Pot',
             feedback: 'Fast-play! Extract big value from Ax and charge diamond and straight draws a steep price.',
           },
+          {
+            id: 'allin',
+            label: 'Shove All-In 97BB',
+            feedback: 'Over-shoving 16x the pot folds out worse Aces and Jacks that would call a normal 2/3-pot value bet.',
+          },
         ],
       },
       {
@@ -1018,6 +1193,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet10',
             label: 'Bet 10% Pot',
             feedback: 'Betting tiny lets draws realize equity almost for free.',
+          },
+          {
+            id: 'allin',
+            label: 'Shove All-In 93BB',
+            feedback: 'Jamming over 6x the pot scares off medium Aces and Jacks that readily call a 75% turn barrel.',
           },
         ],
       },
@@ -1053,6 +1233,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Raise 2.5BB',
             feedback: 'Clean standard open from late position.',
           },
+          {
+            id: 'shove',
+            label: 'Raise All-In 100BB',
+            feedback: 'Shoving 100BB preflop folds out worse hands and only gets snapped by Aces, Kings, Queens, and Ace-King.',
+          },
         ],
       },
       {
@@ -1077,6 +1262,11 @@ export const DAILY_HANDS = Object.freeze([
             label: 'Check (Multiway Discipline)',
             feedback: 'Smart discipline! Checking keeps the pot small and lets you see a free turn card with two live overcards.',
           },
+          {
+            id: 'overbet',
+            label: 'Overbet 150% Pot Bluff',
+            feedback: 'Overbetting air into two players on a coordinated low board torches your stack whenever either opponent connected.',
+          },
         ],
       },
       {
@@ -1095,6 +1285,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'bet50',
             label: 'Bet 50% Pot',
             feedback: 'Great delayed value bet! Get paid by 8x, 7x, diamond draws, and weaker Kings.',
+          },
+          {
+            id: 'overbet',
+            label: 'Overbet 150% Pot',
+            feedback: 'Overbetting 150% folds out the exact 8x, 7x, and weaker Kings that gladly call a 50% delayed value bet.',
           },
           {
             id: 'fold',
@@ -1117,7 +1312,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '4.5BB Pot',
         board: [],
-        prompt: 'In a 25BB tournament, Cutoff opens to 2.2BB and you hold Ace-King offsuit on the Button.',
+        prompt: 'In a 25BB tournament, action folds to the Cutoff, who raises to 2.2BB, and you hold Ace-King offsuit on the Button.',
         optimalId: 'threebet',
         choices: [
           {
@@ -1129,6 +1324,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'call',
             label: 'Flat Call 2.2BB',
             feedback: 'Flatting lets the blinds squeeze or realize equity cheaply when you hold a premium hand.',
+          },
+          {
+            id: 'minthreebet',
+            label: 'Min-3-Bet To 4.4BB',
+            feedback: 'A tiny min-3-bet invites Cutoff and both blinds to call cheaply with suited hands and small pairs.',
           },
           {
             id: 'threebet',
@@ -1155,6 +1355,11 @@ export const DAILY_HANDS = Object.freeze([
             feedback: 'Sharp tournament sizing! At SPR ~1.2, a small 1/4-pot bet keeps all worse Aces, Nines, and pairs calling while setting up an easy turn jam.',
           },
           {
+            id: 'allin',
+            label: 'Bet All-In (18.5BB)',
+            feedback: 'Jamming full stack on a dry Ace-high flop folds out medium pairs and weak Nines that call a 4BB bet first.',
+          },
+          {
             id: 'fold',
             label: 'Check-Fold',
             feedback: 'You flopped Top Pair Top Kicker in a 3-bet pot with ~1.2 SPR - play for stacks!',
@@ -1177,6 +1382,11 @@ export const DAILY_HANDS = Object.freeze([
             id: 'jam',
             label: 'Bet All-In (14.5BB)',
             feedback: 'Clean commitment! Under 1 SPR with Top Pair Top Kicker, jamming maximizes value from AQ, AJ, AT, and pocket pairs.',
+          },
+          {
+            id: 'bet6',
+            label: 'Bet 6BB (Leave 8.5BB Behind)',
+            feedback: 'Leaving a tiny 8.5BB stack behind in a 35BB pot makes no sense when an all-in cleanly maximizes value and commitment.',
           },
           {
             id: 'minbet',
@@ -1561,7 +1771,7 @@ export default function AcademyDailyHandCard() {
           {activeStreet.prompt}
         </p>
 
-        {/* 3 Street Action Buttons */}
+        {/* 4 Street Action Buttons */}
         <div
           style={{
             display: 'grid',

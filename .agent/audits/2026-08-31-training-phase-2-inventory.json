@@ -59401,7 +59401,7 @@
         {
           "element": "button",
           "name": "Street :",
-          "line": 1430,
+          "line": 1640,
           "handler": "() => canJump && setStreetIdx(idx)",
           "destination": null,
           "type": "button",
@@ -59411,7 +59411,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1577,
+          "line": 1787,
           "handler": "() => handleChoose(choice.id)",
           "destination": null,
           "type": "button",
@@ -59421,7 +59421,7 @@
         {
           "element": "button",
           "name": "Continue To",
-          "line": 1652,
+          "line": 1862,
           "handler": "handleNextStreet",
           "destination": null,
           "type": "button",
@@ -59431,7 +59431,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1725,
+          "line": 1935,
           "handler": "handleCopyShareGrid",
           "destination": null,
           "type": "button",
@@ -59441,7 +59441,7 @@
         {
           "element": "button",
           "name": "Practice Replay",
-          "line": 1747,
+          "line": 1957,
           "handler": "handlePracticeReplay",
           "destination": null,
           "type": "button",
@@ -59481,7 +59481,7 @@
       "functions": [
         {
           "name": "getUtcDayContext",
-          "line": 1192,
+          "line": 1402,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -59489,7 +59489,7 @@
         },
         {
           "name": "parseCardCode",
-          "line": 1201,
+          "line": 1411,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -59497,7 +59497,7 @@
         },
         {
           "name": "loadSavedDailyMap",
-          "line": 1212,
+          "line": 1422,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -59505,7 +59505,7 @@
         },
         {
           "name": "saveDailyEntry",
-          "line": 1223,
+          "line": 1433,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -59513,7 +59513,7 @@
         },
         {
           "name": "MiniFeltCard",
-          "line": 1233,
+          "line": 1443,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -59521,7 +59521,7 @@
         },
         {
           "name": "AcademyDailyHandCard",
-          "line": 1261,
+          "line": 1471,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -59529,7 +59529,7 @@
         },
         {
           "name": "handleChoose",
-          "line": 1305,
+          "line": 1515,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -59537,7 +59537,7 @@
         },
         {
           "name": "handleNextStreet",
-          "line": 1326,
+          "line": 1536,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -59545,7 +59545,7 @@
         },
         {
           "name": "handlePracticeReplay",
-          "line": 1332,
+          "line": 1542,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -59553,7 +59553,7 @@
         },
         {
           "name": "handleCopyShareGrid",
-          "line": 1344,
+          "line": 1554,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61650,7 +61650,7 @@
         {
           "element": "button",
           "name": "Close First Night Walkthrough",
-          "line": 349,
+          "line": 385,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -61660,7 +61660,7 @@
         {
           "element": "button",
           "name": ".",
-          "line": 381,
+          "line": 417,
           "handler": "() => {\n                  if (!clickable) return;\n                  setShowComplete(false);\n                  setSceneIdx(idx);\n                }",
           "destination": null,
           "type": "button",
@@ -61670,7 +61670,7 @@
         {
           "element": "link",
           "name": "Find A Beginner-Friendly Poker Room Near You",
-          "line": 475,
+          "line": 511,
           "handler": null,
           "destination": "/hub/poker-near-me/lobby",
           "type": null,
@@ -61680,7 +61680,7 @@
         {
           "element": "button",
           "name": "Replay All 6 Scenes",
-          "line": 496,
+          "line": 532,
           "handler": "handleReplay",
           "destination": null,
           "type": "button",
@@ -61690,7 +61690,7 @@
         {
           "element": "button",
           "name": ".",
-          "line": 550,
+          "line": 586,
           "handler": "() => handleSelectChoice(choice.id)",
           "destination": null,
           "type": "button",
@@ -61700,7 +61700,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 630,
+          "line": 666,
           "handler": "handleNextScene",
           "destination": null,
           "type": "button",
@@ -61740,22 +61740,6 @@
       "functions": [
         {
           "name": "loadSavedWalkthrough",
-          "line": 208,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "FirstNightCasinoWalkthrough",
-          "line": 219,
-          "references": 2,
-          "exported": true,
-          "defaultExport": true,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "handleSelectChoice",
           "line": 244,
           "references": 2,
           "exported": false,
@@ -61763,8 +61747,24 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "FirstNightCasinoWalkthrough",
+          "line": 255,
+          "references": 2,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handleSelectChoice",
+          "line": 280,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "handleNextScene",
-          "line": 266,
+          "line": 302,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -61772,7 +61772,7 @@
         },
         {
           "name": "handleReplay",
-          "line": 274,
+          "line": 310,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -117152,11 +117152,11 @@
       "effectRef": "src/components/training/academy/AcademyCurriculumSearch.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1430:1",
+      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1640:1",
       "file": "src/components/training/academy/AcademyDailyHandCard.jsx",
       "element": "button",
       "name": "Street :",
-      "line": 1430,
+      "line": 1640,
       "handler": "() => canJump && setStreetIdx(idx)",
       "destination": null,
       "type": "button",
@@ -117165,11 +117165,11 @@
       "effectRef": "src/components/training/academy/AcademyDailyHandCard.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1577:2",
+      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1787:2",
       "file": "src/components/training/academy/AcademyDailyHandCard.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1577,
+      "line": 1787,
       "handler": "() => handleChoose(choice.id)",
       "destination": null,
       "type": "button",
@@ -117178,11 +117178,11 @@
       "effectRef": "src/components/training/academy/AcademyDailyHandCard.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1652:3",
+      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1862:3",
       "file": "src/components/training/academy/AcademyDailyHandCard.jsx",
       "element": "button",
       "name": "Continue To",
-      "line": 1652,
+      "line": 1862,
       "handler": "handleNextStreet",
       "destination": null,
       "type": "button",
@@ -117191,11 +117191,11 @@
       "effectRef": "src/components/training/academy/AcademyDailyHandCard.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1725:4",
+      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1935:4",
       "file": "src/components/training/academy/AcademyDailyHandCard.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1725,
+      "line": 1935,
       "handler": "handleCopyShareGrid",
       "destination": null,
       "type": "button",
@@ -117204,11 +117204,11 @@
       "effectRef": "src/components/training/academy/AcademyDailyHandCard.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1747:5",
+      "id": "src/components/training/academy/AcademyDailyHandCard.jsx:1957:5",
       "file": "src/components/training/academy/AcademyDailyHandCard.jsx",
       "element": "button",
       "name": "Practice Replay",
-      "line": 1747,
+      "line": 1957,
       "handler": "handlePracticeReplay",
       "destination": null,
       "type": "button",
@@ -118439,11 +118439,11 @@
       "effectRef": "src/components/training/academy/CheatSheetDrawer.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:349:1",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:385:1",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
       "name": "Close First Night Walkthrough",
-      "line": 349,
+      "line": 385,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -118452,11 +118452,11 @@
       "effectRef": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:381:2",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:417:2",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
       "name": ".",
-      "line": 381,
+      "line": 417,
       "handler": "() => {\n                  if (!clickable) return;\n                  setShowComplete(false);\n                  setSceneIdx(idx);\n                }",
       "destination": null,
       "type": "button",
@@ -118465,11 +118465,11 @@
       "effectRef": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:475:3",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:511:3",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "link",
       "name": "Find A Beginner-Friendly Poker Room Near You",
-      "line": 475,
+      "line": 511,
       "handler": null,
       "destination": "/hub/poker-near-me/lobby",
       "type": null,
@@ -118478,11 +118478,11 @@
       "effectRef": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:496:4",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:532:4",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
       "name": "Replay All 6 Scenes",
-      "line": 496,
+      "line": 532,
       "handler": "handleReplay",
       "destination": null,
       "type": "button",
@@ -118491,11 +118491,11 @@
       "effectRef": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:550:5",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:586:5",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
       "name": ".",
-      "line": 550,
+      "line": 586,
       "handler": "() => handleSelectChoice(choice.id)",
       "destination": null,
       "type": "button",
@@ -118504,11 +118504,11 @@
       "effectRef": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx"
     },
     {
-      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:630:6",
+      "id": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx:666:6",
       "file": "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 630,
+      "line": 666,
       "handler": "handleNextScene",
       "destination": null,
       "type": "button",
