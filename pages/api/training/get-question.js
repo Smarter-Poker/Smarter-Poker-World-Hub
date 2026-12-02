@@ -64,7 +64,7 @@ import {
   withPersistedCacheReceipt,
 } from '../../../src/lib/training/cacheTruthPersistence.mjs';
 import { verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
-import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
+import { fetchValidatedPioV31SpotById } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31Question, pioV31ReachedHoldings } from '../../../src/lib/training/pioV31Question.mjs';
 
 const PLO8_CURATED_HANDS = [
@@ -587,43 +587,37 @@ export default async function handler(req, res) {
       let adaptiveReason = null;
 
       // Direct validated solver node serving (Play Full Hand multi-street & Flip Seat)
+      // Delegates to pioV31Spot.fetchValidatedPioV31SpotById so get-question.js never
+      // performs an unguarded direct table read.
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if (requestedArtifactId && UUID_RE.test(requestedArtifactId)) {
         try {
-          const { data: directRows } = await getSupabase()
-            .from('solved_spots_gold')
-            .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
-            .eq('id', requestedArtifactId)
-            .eq('quality_status', 'validated')
-            .limit(1);
-          const directRow = Array.isArray(directRows) ? directRows[0] : null;
-          if (directRow) {
-            const read = readPioV31Spot(directRow);
-            if (read.ok) {
-              const reached = pioV31ReachedHoldings(read);
-              let chosenHolding = null;
-              if (requestedHoldingRaw) {
-                const toks = requestedHoldingRaw.replace(/\s+/g, '');
-                if (toks.length === 4) {
-                  const candidate = [toks.slice(0, 2), toks.slice(2, 4)];
-                  const found = reached.find((r) => (
-                    (r.holding[0] === candidate[0] && r.holding[1] === candidate[1])
-                    || (r.holding[0] === candidate[1] && r.holding[1] === candidate[0])
-                  ));
-                  if (found) chosenHolding = found.holding;
-                }
+          const resolved = await fetchValidatedPioV31SpotById(getSupabase(), requestedArtifactId);
+          if (resolved?.row && resolved?.read?.ok) {
+            const { row: directRow, read } = resolved;
+            const reached = pioV31ReachedHoldings(read);
+            let chosenHolding = null;
+            if (requestedHoldingRaw) {
+              const toks = requestedHoldingRaw.replace(/\s+/g, '');
+              if (toks.length === 4) {
+                const candidate = [toks.slice(0, 2), toks.slice(2, 4)];
+                const found = reached.find((r) => (
+                  (r.holding[0] === candidate[0] && r.holding[1] === candidate[1])
+                  || (r.holding[0] === candidate[1] && r.holding[1] === candidate[0])
+                ));
+                if (found) chosenHolding = found.holding;
               }
-              if (!chosenHolding && reached.length > 0) {
-                chosenHolding = reached[Math.floor(Math.random() * reached.length)].holding;
-              }
-              if (chosenHolding) {
-                const built = buildPioV31Question(directRow, chosenHolding, { gameId });
-                if (built.ok) {
-                  const enforced = enforceTrainingQuestionContract(built.question);
-                  if (enforced.questionContract?.valid) {
-                    question = enforced;
-                    canonicalPayload = buildCanonicalCandidate(enforced, null);
-                  }
+            }
+            if (!chosenHolding && reached.length > 0) {
+              chosenHolding = reached[Math.floor(Math.random() * reached.length)].holding;
+            }
+            if (chosenHolding) {
+              const built = buildPioV31Question(directRow, chosenHolding, { gameId });
+              if (built.ok) {
+                const enforced = enforceTrainingQuestionContract(built.question);
+                if (enforced.questionContract?.valid) {
+                  question = enforced;
+                  canonicalPayload = buildCanonicalCandidate(enforced, null);
                 }
               }
             }

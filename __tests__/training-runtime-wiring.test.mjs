@@ -225,6 +225,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
     },
     '../../../src/lib/training/pioV31Spot.mjs': {
       readPioV31Spot: () => ({ ok: false, reason: 'not_used' }),
+      fetchValidatedPioV31SpotById: async () => null,
     },
     '../../../src/lib/training/pioV31Question.mjs': {
       buildPioV31Question: () => ({ ok: false, reason: 'not_used' }),

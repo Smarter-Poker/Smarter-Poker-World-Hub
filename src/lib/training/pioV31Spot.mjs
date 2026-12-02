@@ -516,3 +516,29 @@ export function gradePioV31Action(answer, actionCode) {
     bestActions: answer.actions.filter((action) => action.evLossBb === 0).map((action) => action.code),
   };
 }
+
+const PIO_V31_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Fetch and provenance-validate a single V31 PioSOLVER artifact by UUID.
+ * Fails closed (returns null) unless the row is `quality_status = 'validated'`,
+ * passes full `readPioV31Spot()` structural + checksum validation, and has zero
+ * serving blockers.
+ */
+export async function fetchValidatedPioV31SpotById(supabase, artifactId) {
+  if (!supabase || typeof supabase.from !== 'function') return null;
+  if (typeof artifactId !== 'string' || !PIO_V31_UUID_RE.test(artifactId)) return null;
+  const { data: rows, error } = await supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+    .eq('id', artifactId)
+    .eq('quality_status', 'validated')
+    .limit(1);
+  if (error || !Array.isArray(rows) || !rows[0]) return null;
+  const row = rows[0];
+  const read = readPioV31Spot(row);
+  if (!read.ok || (Array.isArray(read.servingBlockers) && read.servingBlockers.length > 0)) {
+    return null;
+  }
+  return { row, read };
+}
