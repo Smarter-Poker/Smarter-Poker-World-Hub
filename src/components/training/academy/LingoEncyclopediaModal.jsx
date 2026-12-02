@@ -6,7 +6,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Volume2,
   X,
 } from 'lucide-react';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
@@ -30,15 +31,70 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   const [cardIdx, setCardIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knownSlugs, setKnownSlugs] = useState(() => new Set());
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [speakingSlug, setSpeakingSlug] = useState(null);
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    setSpeakingSlug(null);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    const supported =
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof window.SpeechSynthesisUtterance === 'function';
+    setSpeechSupported(supported);
+    return () => {
+      stopSpeech();
+    };
+  }, [stopSpeech]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopSpeech();
+      return undefined;
+    }
     function onKey(e) {
       if (e.key === 'Escape') onClose?.();
     }
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      stopSpeech();
+    };
+  }, [isOpen, onClose, stopSpeech]);
+
+  function handleSpeakTerm(entry) {
+    if (!entry || !speechSupported || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
+    tap();
+    if (speakingSlug === entry.slug) {
+      stopSpeech();
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(`${entry.term}. ${entry.shortDef}`);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.98;
+      utterance.onend = () => {
+        setSpeakingSlug((current) => (current === entry.slug ? null : current));
+      };
+      utterance.onerror = () => {
+        setSpeakingSlug((current) => (current === entry.slug ? null : current));
+      };
+      setSpeakingSlug(entry.slug);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setSpeakingSlug(null);
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -258,11 +314,50 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         {/* Flashcard Drill View */}
         {mode === 'flashcards' && activeCard && (
           <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: '#94A3B8' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#94A3B8' }}>
               <span>
                 Card {(cardIdx % filtered.length) + 1} Of {filtered.length} · Category: {activeCard.category}
               </span>
-              <span>Mastered This Session: {knownSlugs.size}</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  disabled={!speechSupported}
+                  onClick={() => handleSpeakTerm(activeCard)}
+                  aria-label={`Pronounce ${activeCard.term}`}
+                  aria-pressed={speakingSlug === activeCard.slug}
+                  title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border:
+                      speakingSlug === activeCard.slug
+                        ? '1px solid #00D4FF'
+                        : '1px solid rgba(56, 189, 248, 0.32)',
+                    background:
+                      speakingSlug === activeCard.slug
+                        ? 'rgba(0, 212, 255, 0.2)'
+                        : '#06101F',
+                    color:
+                      speakingSlug === activeCard.slug
+                        ? '#00D4FF'
+                        : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: speechSupported ? 'pointer' : 'not-allowed',
+                    opacity: speechSupported ? 1 : 0.45,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Volume2 size={15} aria-hidden="true" />
+                  <span>{speakingSlug === activeCard.slug ? 'Speaking' : 'Hear It Spoken'}</span>
+                </button>
+                <span>Mastered This Session: {knownSlugs.size}</span>
+              </div>
             </div>
 
             <button
@@ -362,38 +457,77 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 No Lingo Terms Matched &ldquo;{query}&rdquo;. Try Searching &ldquo;Flop&rdquo;, &ldquo;Blinds&rdquo;, Or &ldquo;Check-Raise&rdquo;.
               </div>
             ) : (
-              filtered.map((item) => (
-                <div
-                  key={item.slug}
-                  style={{
-                    padding: 14,
-                    borderRadius: 8,
-                    background: '#06101F',
-                    border: '1px solid rgba(148,163,184,0.18)',
-                    display: 'grid',
-                    gap: 6,
-                    alignContent: 'start',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>{item.term}</strong>
-                    <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>{item.category}</span>
+              filtered.map((entry) => {
+                const isSpeaking = speakingSlug === entry.slug;
+                return (
+                  <div
+                    key={entry.slug}
+                    style={{
+                      padding: 14,
+                      borderRadius: 8,
+                      background: isSpeaking ? 'rgba(0, 212, 255, 0.08)' : '#06101F',
+                      border: isSpeaking
+                        ? '1px solid #00D4FF'
+                        : '1px solid rgba(148,163,184,0.18)',
+                      display: 'grid',
+                      gap: 6,
+                      alignContent: 'start',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <strong style={{ fontSize: 14.5, color: isSpeaking ? '#00D4FF' : '#F8FAFC' }}>
+                          {entry.term}
+                        </strong>
+                        <span style={{ fontSize: 12, color: '#38BDF8', fontWeight: 700 }}>
+                          {entry.category}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!speechSupported}
+                        onClick={() => handleSpeakTerm(entry)}
+                        aria-label={`Pronounce ${entry.term}`}
+                        aria-pressed={isSpeaking}
+                        title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          borderRadius: 6,
+                          border: isSpeaking
+                            ? '1px solid #00D4FF'
+                            : '1px solid rgba(56, 189, 248, 0.32)',
+                          background: isSpeaking
+                            ? 'rgba(0, 212, 255, 0.2)'
+                            : 'rgba(56, 189, 248, 0.08)',
+                          color: isSpeaking ? '#00D4FF' : '#BAE6FD',
+                          cursor: speechSupported ? 'pointer' : 'not-allowed',
+                          opacity: speechSupported ? 1 : 0.45,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Volume2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{entry.shortDef}</p>
+                    {entry.example && (
+                      <div style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>{entry.example}</div>
+                    )}
+                    {entry.glossarySlug && (
+                      <Link
+                        href={`/glossary/${entry.glossarySlug}`}
+                        style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                      >
+                        <span>Full Glossary Entry</span>
+                        <ExternalLink size={12} aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
-                  <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{item.shortDef}</p>
-                  {item.example && (
-                    <div style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>{item.example}</div>
-                  )}
-                  {item.glossarySlug && (
-                    <Link
-                      href={`/glossary/${item.glossarySlug}`}
-                      style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
-                    >
-                      <span>Full Glossary Entry</span>
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </Link>
-                  )}
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}

@@ -1,9 +1,12 @@
 /**
- * Dynamic OpenGraph Graduation Diploma Card Generator
+ * Dynamic OpenGraph Graduation Diploma & Phase Milestone Card Generator
  * GET /api/og/academy-certificate?code=SP-Z2H-2026-A9F4C2&name=Player&date=2026-12-01&track=Live+Cash
+ * GET /api/og/academy-certificate?milestone=phase-1&name=Player&score=93
+ * GET /api/og/academy-certificate?milestone=felt-lab-champion&name=Player
  *
  * Generates an authoritative 1200x630 Smarter.Poker Zero-to-Hero Poker Academy
- * graduation diploma social card via @vercel/og (Satori).
+ * graduation diploma or Phase Boss / Felt Lab Champion milestone social card via
+ * @vercel/og (Satori).
  *
  * House style: #SMARTERDESIGN (square metallic geometry, navy/chrome/cyan/emerald,
  * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
@@ -11,6 +14,45 @@
 import { ImageResponse } from '@vercel/og';
 
 export const config = { runtime: 'edge' };
+
+const MILESTONE_META = {
+  'phase-1': {
+    eyebrow: 'PHASE 1 BOSS EXAM PASSED',
+    title: 'TABLE BASICS & RULES MASTER',
+    subtitle: 'Mastered Hand Rankings, Kicker Tie-Breakers, Betting Mechanics, And 6-Max/9-Max Seat Positions.',
+    badge: 'PHASE 1 CLEARED',
+  },
+  'phase-2': {
+    eyebrow: 'PHASE 2 BOSS EXAM PASSED',
+    title: 'CASINO ETIQUETTE & LINGO PRO',
+    subtitle: 'Mastered 120+ Table Lingo Terms, TDA Floor Rulings, Verbal Action Protection, And Live Cardroom Survival.',
+    badge: 'PHASE 2 CLEARED',
+  },
+  'phase-3': {
+    eyebrow: 'PHASE 3 BOSS EXAM PASSED',
+    title: 'PREFLOP & POKER MATH STRATEGIST',
+    subtitle: 'Mastered Opening Ranges By Seat, Facing 3-Bets, Pot Odds, Outs, And The Rule Of 4 And 2.',
+    badge: 'PHASE 3 CLEARED',
+  },
+  'phase-4': {
+    eyebrow: 'PHASE 4 BOSS EXAM PASSED',
+    title: 'POSTFLOP MULTI-STREET ARCHITECT',
+    subtitle: 'Mastered Flop Board Textures, SPR Commitment, Continuation Betting, Turn Barrels, And River Value.',
+    badge: 'PHASE 4 CLEARED',
+  },
+  'phase-5': {
+    eyebrow: 'PHASE 5 BOSS EXAM PASSED',
+    title: 'EXPLOITS, BANKROLL & PLO FINISHER',
+    subtitle: 'Mastered Archetype Exploits, Tilt Control, Variance Math, And Pot-Limit Omaha Transition Rules.',
+    badge: 'PHASE 5 CLEARED',
+  },
+  'felt-lab-champion': {
+    eyebrow: 'THE FELT LAB TIER 5 MASTERED',
+    title: 'FELT LAB CHAMPION',
+    subtitle: 'Cleared Tier 5 Training-Wheels-Off 6-Max Practice Table With 80%+ Decision Accuracy Against All 4 Archetypes.',
+    badge: 'FELT LAB CHAMPION',
+  },
+};
 
 function cleanText(raw, maxLen, fallback) {
   const cleaned = String(raw ?? '')
@@ -34,10 +76,23 @@ export function sanitizeCertificateCode(raw) {
 export default async function handler(req) {
   try {
     const url = new URL(req.url, 'https://smarter.poker');
+    const milestoneKey = String(url.searchParams.get('milestone') || '').trim().toLowerCase();
+    const milestone = MILESTONE_META[milestoneKey] || null;
     const code = sanitizeCertificateCode(url.searchParams.get('code'));
-    const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Graduate');
-    const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Graduate');
+    const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Player');
+    const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Milestone');
     const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
+    const rawScore = Number(url.searchParams.get('score'));
+    const scoreLabel = Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= 100
+      ? `${Math.round(rawScore)}% Score`
+      : null;
+
+    const headerTitle = milestone ? milestone.title : 'ZERO-TO-HERO POKER DIPLOMA';
+    const statusBadge = milestone ? milestone.badge : 'SERVER-VERIFIED GRADUATE';
+    const eyebrowText = milestone ? milestone.eyebrow : 'THIS CERTIFIES THAT';
+    const bodyText = milestone
+      ? milestone.subtitle
+      : 'Completed All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Felt Labs, And Passed The Server-Graded Day 30 Graduation Capstone.';
 
     return new ImageResponse(
       (
@@ -105,7 +160,7 @@ export default async function handler(req) {
                     marginTop: '2px',
                   }}
                 >
-                  ZERO-TO-HERO POKER DIPLOMA
+                  {headerTitle}
                 </div>
               </div>
             </div>
@@ -123,7 +178,7 @@ export default async function handler(req) {
                 letterSpacing: '0.08em',
               }}
             >
-              SERVER-VERIFIED GRADUATE
+              {statusBadge}
             </div>
           </div>
 
@@ -142,10 +197,10 @@ export default async function handler(req) {
                 fontSize: '16px',
                 fontWeight: 700,
                 letterSpacing: '0.12em',
-                color: '#94A3B8',
+                color: '#38BDF8',
               }}
             >
-              THIS CERTIFIES THAT
+              {eyebrowText}
             </div>
             <div
               style={{
@@ -169,7 +224,7 @@ export default async function handler(req) {
                 lineHeight: 1.4,
               }}
             >
-              Completed All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Felt Labs, And Passed The Server-Graded Day 30 Graduation Capstone.
+              {bodyText}
             </div>
           </div>
 
@@ -218,10 +273,10 @@ export default async function handler(req) {
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                VERIFICATION CODE
+                {milestone ? 'MILESTONE RESULT' : 'VERIFICATION CODE'}
               </div>
               <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
-                {code}
+                {milestone ? scoreLabel || 'Verified Pass' : code}
               </div>
             </div>
 
@@ -236,7 +291,7 @@ export default async function handler(req) {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
               <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                ISSUED
+                SMARTER.POKER
               </div>
               <div style={{ display: 'flex', fontSize: '18px', color: '#E2E8F0', fontWeight: 800 }}>
                 {dateLabel}

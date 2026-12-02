@@ -3958,6 +3958,19 @@ const TILT_CHECK_QUESTIONS = [
   { id: 'stopLoss', label: 'Have I Lost 3+ Buy-Ins Today?' },
 ];
 
+const TILT_RESET_STYLES = `
+  .sp-tilt-reset-widget button:focus-visible,
+  .sp-tilt-reset-widget input:focus-visible {
+    outline: 2px solid #00D4FF;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-tilt-reset-widget .sp-tilt-progress-fill {
+      transition: none !important;
+    }
+  }
+`;
+
 export function InlineTiltResetTimer() {
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [running, setRunning] = useState(false);
@@ -4010,6 +4023,7 @@ export function InlineTiltResetTimer() {
 
   return (
     <section
+      className="sp-tilt-reset-widget"
       aria-label="60-Second Box-Breathing And Honest Tilt Check"
       style={{
         padding: 18,
@@ -4020,6 +4034,7 @@ export function InlineTiltResetTimer() {
         gap: 14,
       }}
     >
+      <style dangerouslySetInnerHTML={{ __html: TILT_RESET_STYLES }} />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Wind size={16} color="#00D4FF" aria-hidden="true" />
@@ -4167,6 +4182,7 @@ export function InlineTiltResetTimer() {
             }}
           >
             <div
+              className="sp-tilt-progress-fill"
               style={{
                 width: `${progressPct}%`,
                 height: '100%',

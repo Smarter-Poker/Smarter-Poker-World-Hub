@@ -25,10 +25,14 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Home,
   Layers,
   PenLine,
   Printer,
+  RotateCcw,
+  Scale,
   ShieldAlert,
   Trash2,
   X,
@@ -41,6 +45,11 @@ import {
   requiredEquity,
 } from '../../../lib/learn/pokerMath';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
+import {
+  hydrateAcademyStudyNotes,
+  persistAcademyStudyNotes,
+} from '../../../lib/academy/studyNotesSync';
 
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
@@ -196,19 +205,45 @@ function loadLessonNotesFromStorage() {
   }
 }
 
+function clampPlayCredits(value) {
+  const num = Math.round(Number(value));
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(100000, num);
+}
+
 export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [tab, setTab] = useState('rankings');
   const [bookmarks, setBookmarks] = useState([]);
   const [lessonNotes, setLessonNotes] = useState([]);
+  const [cloudSynced, setCloudSynced] = useState(false);
   const [copiedNotes, setCopiedNotes] = useState(false);
   const [handARank, setHandARank] = useState(5);
   const [handBRank, setHandBRank] = useState(6);
   const [activeTrickyId, setActiveTrickyId] = useState(null);
+  const [quizMode, setQuizMode] = useState(false);
+  const [revealedKeys, setRevealedKeys] = useState(() => new Set());
+  const [playerAStack, setPlayerAStack] = useState(40);
+  const [playerBStack, setPlayerBStack] = useState(110);
+  const [playerCStack, setPlayerCStack] = useState(180);
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    let cancelled = false;
     setBookmarks(loadBookmarksFromStorage());
     setLessonNotes(loadLessonNotesFromStorage());
+    hydrateAcademyStudyNotes({
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    })
+      .then((result) => {
+        if (cancelled || !result) return;
+        setBookmarks(Array.isArray(result.bookmarks) ? result.bookmarks : []);
+        setLessonNotes(Array.isArray(result.notes) ? result.notes : []);
+        setCloudSynced(Boolean(result.synced));
+      })
+      .catch(() => {
+        // Keep localStorage snapshot intact if offline or unauthenticated
+      });
     const sync = () => {
       setBookmarks(loadBookmarksFromStorage());
       setLessonNotes(loadLessonNotesFromStorage());
@@ -220,6 +255,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
     window.addEventListener('storage', sync);
     window.addEventListener('keydown', onKey);
     return () => {
+      cancelled = true;
       window.removeEventListener('sp-academy-bookmarks-updated', sync);
       window.removeEventListener('storage', sync);
       window.removeEventListener('keydown', onKey);
@@ -230,6 +266,19 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
   const totalSavedCount = bookmarks.length + lessonNotes.length;
 
+  function handleToggleQuizMode() {
+    setQuizMode((prev) => !prev);
+    setRevealedKeys(new Set());
+  }
+
+  function handleRevealAnswer(key) {
+    setRevealedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }
+
   function handleDeleteBookmark(id) {
     const next = bookmarks.filter((item) => item.id !== id);
     setBookmarks(next);
@@ -239,6 +288,12 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
       } catch {}
     }
+    persistAcademyStudyNotes({
+      bookmarks: next,
+      notes: lessonNotes,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
   }
 
   function handleDeleteLessonNote(id) {
@@ -250,6 +305,12 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         window.dispatchEvent(new Event('sp-academy-bookmarks-updated'));
       } catch {}
     }
+    persistAcademyStudyNotes({
+      bookmarks,
+      notes: next,
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    }).catch(() => {});
   }
 
   function handlePrintReference() {
@@ -347,6 +408,25 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   } else {
     whoWinsVerdict = `Same Category (${handAObj.name}): Highest Card / Kicker Breaks The Tie, Otherwise Split Pot (Suits Never Break Ties).`;
   }
+
+  const safeA = clampPlayCredits(playerAStack);
+  const safeB = clampPlayCredits(playerBStack);
+  const safeC = clampPlayCredits(playerCStack);
+  const sortedPotPlayers = [
+    { id: 'A', label: 'Player A', stack: safeA },
+    { id: 'B', label: 'Player B', stack: safeB },
+    { id: 'C', label: 'Player C', stack: safeC },
+  ].sort((a, b) => a.stack - b.stack);
+  const [shortPotPlayer, midPotPlayer, deepPotPlayer] = sortedPotPlayers;
+  const minStack = shortPotPlayer.stack;
+  const midStack = midPotPlayer.stack;
+  const maxStack = deepPotPlayer.stack;
+  const mainPot = minStack * 3;
+  const sidePot1 = (midStack - minStack) * 2;
+  const uncalledReturned = maxStack - midStack;
+  const totalCommitted = safeA + safeB + safeC;
+  const totalAccounted = mainPot + sidePot1 + uncalledReturned;
+  const isPotConserved = totalAccounted === totalCommitted;
 
   return (
     <div
@@ -502,28 +582,101 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
           {tab === 'rankings' && (
             <div style={{ display: 'grid', gap: 8 }}>
-              <p style={{ margin: '0 0 6px', fontSize: 13, color: '#94A3B8' }}>
-                Best 5-Card Hand Wins Using Any Mix Of Your 2 Hole Cards And 5 Board Cards. Suits Never Break Ties.
-              </p>
-              {HAND_LADDER.map((h) => (
-                <div
-                  key={h.rank}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 4,
+                }}
+              >
+                <p style={{ margin: 0, fontSize: 13, color: '#94A3B8', flex: '1 1 240px' }}>
+                  Best 5-Card Hand Wins Using Any Mix Of Your 2 Hole Cards And 5 Board Cards. Suits Never Break Ties.
+                </p>
+                <button
+                  type="button"
+                  className="sp-no-print"
+                  aria-pressed={quizMode}
+                  onClick={handleToggleQuizMode}
                   style={{
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(148,163,184,0.14)',
+                    minHeight: 38,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: quizMode
+                      ? '1px solid #4ADE80'
+                      : '1px solid rgba(0, 212, 255, 0.38)',
+                    background: quizMode
+                      ? 'rgba(74, 222, 128, 0.14)'
+                      : '#06101F',
+                    color: quizMode ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
-                      #{h.rank} {h.name}
-                    </strong>
-                    <code style={{ fontSize: 12, color: '#00D4FF', fontWeight: 700 }}>{h.example}</code>
+                  {quizMode ? (
+                    <Eye size={14} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={14} aria-hidden="true" />
+                  )}
+                  <span>{quizMode ? 'Show All Answers' : 'Quiz Yourself (Hide Answers)'}</span>
+                </button>
+              </div>
+              {HAND_LADDER.map((h) => {
+                const revealKey = `rank-${h.rank}`;
+                const isHidden = quizMode && !revealedKeys.has(revealKey);
+                return (
+                  <div
+                    key={h.rank}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(148,163,184,0.14)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 14, color: '#F8FAFC' }}>
+                        #{h.rank} {h.name}
+                      </strong>
+                      <code style={{ fontSize: 12, color: '#00D4FF', fontWeight: 700 }}>{h.example}</code>
+                    </div>
+                    {isHidden ? (
+                      <div style={{ marginTop: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleRevealAnswer(revealKey)}
+                          aria-label={`Reveal explanation for ${h.name}`}
+                          style={{
+                            minHeight: 34,
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(0, 212, 255, 0.35)',
+                            background: '#06101F',
+                            color: '#BAE6FD',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Eye size={13} aria-hidden="true" />
+                          <span>Tap To Reveal</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 3 }}>{h.note}</div>
+                    )}
                   </div>
-                  <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 3 }}>{h.note}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -565,6 +718,57 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
           {tab === 'math' && (
             <div style={{ display: 'grid', gap: 14 }}>
+              <div
+                className="sp-no-print"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.24)',
+                }}
+              >
+                <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>
+                  {quizMode
+                    ? 'Active Recall On - Tap Any Hidden Percentage To Verify'
+                    : 'Memorize The 4 Magic Numbers (20/25/29/33%) & Rule Of 4 And 2'}
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={quizMode}
+                  onClick={handleToggleQuizMode}
+                  style={{
+                    minHeight: 38,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: quizMode
+                      ? '1px solid #4ADE80'
+                      : '1px solid rgba(0, 212, 255, 0.38)',
+                    background: quizMode
+                      ? 'rgba(74, 222, 128, 0.14)'
+                      : '#0B1220',
+                    color: quizMode ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {quizMode ? (
+                    <Eye size={14} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={14} aria-hidden="true" />
+                  )}
+                  <span>{quizMode ? 'Show All Answers' : 'Quiz Yourself (Hide Answers)'}</span>
+                </button>
+              </div>
+
               <div>
                 <h3 style={{ margin: '0 0 8px', fontSize: 14, color: '#00D4FF' }}>
                   Pot Odds Break-Even Equity (Live Computed)
@@ -577,14 +781,39 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {POT_ODDS_ROWS.map((r) => (
-                      <tr key={r.label} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
-                        <td style={{ padding: '7px 4px' }}>{r.label}</td>
-                        <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700, color: '#4ADE80' }}>
-                          {pct(requiredEquity(r.bet, r.pot), 1)}
-                        </td>
-                      </tr>
-                    ))}
+                    {POT_ODDS_ROWS.map((r) => {
+                      const potKey = `pot-${r.label}`;
+                      const isHidden = quizMode && !revealedKeys.has(potKey);
+                      return (
+                        <tr key={r.label} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                          <td style={{ padding: '7px 4px' }}>{r.label}</td>
+                          <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700, color: '#4ADE80' }}>
+                            {isHidden ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevealAnswer(potKey)}
+                                aria-label={`Reveal required equity for ${r.label}`}
+                                style={{
+                                  minHeight: 32,
+                                  padding: '3px 10px',
+                                  borderRadius: 6,
+                                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                                  background: '#06101F',
+                                  color: '#BAE6FD',
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Tap To Reveal
+                              </button>
+                            ) : (
+                              pct(requiredEquity(r.bet, r.pot), 1)
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -603,18 +832,66 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {OUTS_ROWS.map((r) => (
-                      <tr key={r.draw} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
-                        <td style={{ padding: '7px 4px' }}>{r.draw}</td>
-                        <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700 }}>{r.outs}</td>
-                        <td style={{ padding: '7px 4px', textAlign: 'right', color: '#00D4FF' }}>
-                          {r.outs * 4}% / {pct(hitByRiver(r.outs), 1)}
-                        </td>
-                        <td style={{ padding: '7px 4px', textAlign: 'right', color: '#CBD5E1' }}>
-                          {r.outs * 2}% / {pct(hitOnRiver(r.outs), 1)}
-                        </td>
-                      </tr>
-                    ))}
+                    {OUTS_ROWS.map((r) => {
+                      const flopKey = `outs-flop-${r.draw}`;
+                      const turnKey = `outs-turn-${r.draw}`;
+                      const hideFlop = quizMode && !revealedKeys.has(flopKey);
+                      const hideTurn = quizMode && !revealedKeys.has(turnKey);
+                      return (
+                        <tr key={r.draw} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                          <td style={{ padding: '7px 4px' }}>{r.draw}</td>
+                          <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700 }}>{r.outs}</td>
+                          <td style={{ padding: '7px 4px', textAlign: 'right', color: '#00D4FF' }}>
+                            {hideFlop ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevealAnswer(flopKey)}
+                                aria-label={`Reveal flop hit percentage for ${r.draw}`}
+                                style={{
+                                  minHeight: 32,
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                                  background: '#06101F',
+                                  color: '#BAE6FD',
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Tap To Reveal
+                              </button>
+                            ) : (
+                              `${r.outs * 4}% / ${pct(hitByRiver(r.outs), 1)}`
+                            )}
+                          </td>
+                          <td style={{ padding: '7px 4px', textAlign: 'right', color: '#CBD5E1' }}>
+                            {hideTurn ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevealAnswer(turnKey)}
+                                aria-label={`Reveal turn hit percentage for ${r.draw}`}
+                                style={{
+                                  minHeight: 32,
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                                  background: '#06101F',
+                                  color: '#BAE6FD',
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Tap To Reveal
+                              </button>
+                            ) : (
+                              `${r.outs * 2}% / ${pct(hitOnRiver(r.outs), 1)}`
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -635,9 +912,26 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             <div style={{ display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: 14, color: '#00D4FF' }}>My Saved Study Sheet</strong>
-                <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-                  {countLabel(totalSavedCount, 'Saved Note')}
-                </span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {cloudSynced && (
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: 'rgba(74, 222, 128, 0.14)',
+                        border: '1px solid rgba(74, 222, 128, 0.35)',
+                        color: '#86EFAC',
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Cloud Synced
+                    </span>
+                  )}
+                  <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                    {countLabel(totalSavedCount, 'Saved Note')}
+                  </span>
+                </div>
               </div>
 
               {totalSavedCount > 0 && (
@@ -1075,6 +1369,241 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   <li><strong>Burn And Turn:</strong> Before Dealing The Flop (3 Cards), Turn (1 Card), And River (1 Card), Place The Top Card Face Down Into The Muck (Burn Card) So Nobody Can Mark The Next Community Card.</li>
                   <li><strong>Clean Side Pots:</strong> When A Short-Stacked Player Goes All-In, Cap The Main Pot At Their Stack Multiplied By Callers. Place All Extra Bets From Deeper Players Into A Separate Side Pot That Only Deeper Callers Can Win.</li>
                 </ol>
+              </div>
+
+              {/* Live 3-Player All-In Main Pot & Side Pot Splitter */}
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(0, 212, 255, 0.34)',
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <Scale size={16} color="#00D4FF" aria-hidden="true" />
+                    <h3 style={{ margin: 0, fontSize: 15, color: '#00D4FF' }}>
+                      3-Player Side-Pot Splitter
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-no-print"
+                    onClick={() => {
+                      setPlayerAStack(40);
+                      setPlayerBStack(110);
+                      setPlayerCStack(180);
+                    }}
+                    style={{
+                      minHeight: 34,
+                      padding: '0 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.28)',
+                      background: '#0B1220',
+                      color: '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <RotateCcw size={13} aria-hidden="true" />
+                    <span>Reset (40 / 110 / 180)</span>
+                  </button>
+                </div>
+
+                <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  Enter All-In Play-Credit Stacks For 3 Players To Split Main Pot, Side Pot 1, And Uncalled Chips Returned With Exact Conservation Proof.
+                </p>
+
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {[
+                    { label: 'Player A Stack', value: safeA, setter: setPlayerAStack },
+                    { label: 'Player B Stack', value: safeB, setter: setPlayerBStack },
+                    { label: 'Player C Stack', value: safeC, setter: setPlayerCStack },
+                  ].map((row) => (
+                    <div
+                      key={row.label}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        background: '#0B1220',
+                        border: '1px solid rgba(148, 163, 184, 0.18)',
+                      }}
+                    >
+                      <label
+                        htmlFor={`sp-sidepot-${row.label.toLowerCase().replace(/\s+/g, '-')}`}
+                        style={{ fontSize: 13, fontWeight: 700, color: '#F8FAFC' }}
+                      >
+                        {row.label}
+                      </label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="sp-no-print"
+                          aria-label={`Decrease ${row.label} by 10`}
+                          onClick={() => row.setter((prev) => clampPlayCredits(prev - 10))}
+                          style={{
+                            minWidth: 38,
+                            minHeight: 36,
+                            borderRadius: 6,
+                            border: '1px solid rgba(148, 163, 184, 0.3)',
+                            background: '#040D18',
+                            color: '#CBD5E1',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          -10
+                        </button>
+                        <input
+                          id={`sp-sidepot-${row.label.toLowerCase().replace(/\s+/g, '-')}`}
+                          type="number"
+                          min={0}
+                          max={100000}
+                          step={10}
+                          value={row.value}
+                          onChange={(e) => row.setter(clampPlayCredits(e.target.value))}
+                          style={{
+                            width: 86,
+                            minHeight: 36,
+                            padding: '0 8px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(0, 212, 255, 0.38)',
+                            background: '#040D18',
+                            color: '#F8FAFC',
+                            fontSize: 13.5,
+                            fontWeight: 800,
+                            textAlign: 'right',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="sp-no-print"
+                          aria-label={`Increase ${row.label} by 10`}
+                          onClick={() => row.setter((prev) => clampPlayCredits(prev + 10))}
+                          style={{
+                            minWidth: 38,
+                            minHeight: 36,
+                            borderRadius: 6,
+                            border: '1px solid rgba(0, 212, 255, 0.38)',
+                            background: 'rgba(0, 212, 255, 0.12)',
+                            color: '#BAE6FD',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          +10
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0, 212, 255, 0.1)',
+                      border: '1px solid rgba(0, 212, 255, 0.32)',
+                      display: 'grid',
+                      gap: 3,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>Main Pot</strong>
+                      <strong style={{ fontSize: 16, color: '#00D4FF' }}>
+                        {countLabel(mainPot, 'Play Credit')}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#CBD5E1' }}>
+                      Eligible: All 3 Players ({shortPotPlayer.label}, {midPotPlayer.label}, {deepPotPlayer.label}) - {minStack} X 3
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(56, 189, 248, 0.1)',
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      display: 'grid',
+                      gap: 3,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>Side Pot 1</strong>
+                      <strong style={{ fontSize: 16, color: '#38BDF8' }}>
+                        {countLabel(sidePot1, 'Play Credit')}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#CBD5E1' }}>
+                      Eligible: Top 2 Stacks ({midPotPlayer.label}, {deepPotPlayer.label}) - ({midStack} - {minStack}) X 2
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: '#0B1220',
+                      border: '1px solid rgba(148, 163, 184, 0.24)',
+                      display: 'grid',
+                      gap: 3,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>Uncalled Chips Returned</strong>
+                      <strong style={{ fontSize: 16, color: '#BAE6FD' }}>
+                        {countLabel(uncalledReturned, 'Play Credit')}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#CBD5E1' }}>
+                      {uncalledReturned > 0
+                        ? `Returned To Deepest Stack (${deepPotPlayer.label}) - ${maxStack} - ${midStack}`
+                        : `Returned To Deepest Stack (${deepPotPlayer.label}) - 0 Uncalled`}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: 6,
+                    background: isPotConserved
+                      ? 'rgba(74, 222, 128, 0.12)'
+                      : 'rgba(248, 113, 113, 0.14)',
+                    border: isPotConserved
+                      ? '1px solid rgba(74, 222, 128, 0.38)'
+                      : '1px solid rgba(248, 113, 113, 0.4)',
+                    fontSize: 12.5,
+                    color: isPotConserved ? '#86EFAC' : '#FCA5A5',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Check size={14} aria-hidden="true" />
+                  <span>
+                    Conservation Proof: {mainPot} + {sidePot1} + {uncalledReturned} = {totalAccounted} (Matches A + B + C: {safeA} + {safeB} + {safeC} = {totalCommitted})
+                  </span>
+                </div>
               </div>
 
               <div

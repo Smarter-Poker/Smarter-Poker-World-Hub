@@ -81,6 +81,10 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
+  { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/training/academy/phase-1/course-1-1', priority: '0.8', changefreq: 'monthly' },
+  { path: '/hub/training/academy/phase-1/course-1-2', priority: '0.8', changefreq: 'monthly' },
   ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },

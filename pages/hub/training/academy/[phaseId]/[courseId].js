@@ -26,6 +26,7 @@ import {
   CheckCircle2,
   Gamepad2,
   Lock,
+  ShieldCheck,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -67,6 +68,39 @@ const FirstSessionChecklist = dynamic(
   { ssr: false }
 );
 
+const COURSE_PLAYER_STYLES = `
+  .sp-academy-course-main button:focus-visible,
+  .sp-academy-course-main a:focus-visible,
+  .sp-academy-mobile-action-bar button:focus-visible {
+    outline: 2px solid #00D4FF;
+    outline-offset: 2px;
+  }
+  .sp-academy-mobile-action-bar {
+    display: none;
+  }
+  @media (max-width: 768px) {
+    .sp-academy-course-main {
+      padding-bottom: 148px !important;
+    }
+    .sp-academy-mobile-action-bar {
+      display: flex;
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 72px;
+      z-index: 40;
+      padding: 8px;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 8px;
+      background: #0B1220;
+      border: 1px solid rgba(0, 212, 255, 0.36);
+      box-shadow: 0 8px 24px rgba(4, 13, 24, 0.85);
+    }
+  }
+`;
+
 export default function AcademyCoursePlayerPage() {
   const router = useRouter();
   const phaseId = typeof router.query.phaseId === 'string' ? router.query.phaseId : '';
@@ -84,6 +118,7 @@ export default function AcademyCoursePlayerPage() {
   const [activeLessonId, setActiveLessonId] = useState('');
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [shieldActivated, setShieldActivated] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
 
@@ -267,6 +302,9 @@ export default function AcademyCoursePlayerPage() {
         saveAcademyProgressCache(data);
         trainingSounds.play('correct');
         success();
+        if (data.shieldConsumed === true) {
+          setShieldActivated(true);
+        }
         setStatusMsg(labCompleted ? 'Interactive lab & lesson recorded!' : 'Lesson marked complete!');
         if (advanceToNext && nextLessonMeta) {
           setActiveLessonId(nextLessonMeta.id);
@@ -291,8 +329,10 @@ export default function AcademyCoursePlayerPage() {
       />
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
+        <style dangerouslySetInnerHTML={{ __html: COURSE_PLAYER_STYLES }} />
         <main
           id="main"
+          className="sp-academy-course-main"
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
@@ -467,6 +507,104 @@ export default function AcademyCoursePlayerPage() {
               </button>
             </div>
           </header>
+
+          {/* Streak Shield Activated Callout */}
+          {shieldActivated && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                padding: '14px 16px',
+                borderRadius: 8,
+                background: 'rgba(0, 212, 255, 0.12)',
+                border: '1px solid #00D4FF',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
+                <ShieldCheck size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <div style={{ fontSize: 14, fontWeight: 900, color: '#00D4FF' }}>
+                    Streak Shield Activated!
+                  </div>
+                  <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>
+                    Your Automatic Streak Shield Covered A 1-Day Gap And Kept Your Academy Study Streak Alive.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShieldActivated(false)}
+                style={{
+                  minHeight: 36,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(0, 212, 255, 0.45)',
+                  background: '#0B1220',
+                  color: '#BAE6FD',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Course Completion Celebration Banner */}
+          {!phaseLocked && coursePct === 100 && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                padding: '16px 18px',
+                borderRadius: 8,
+                background: 'linear-gradient(135deg, rgba(74, 222, 128, 0.14) 0%, rgba(0, 212, 255, 0.12) 100%)',
+                border: '1px solid #4ADE80',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 280px' }}>
+                <Award size={22} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <div style={{ fontSize: 15, fontWeight: 900, color: '#86EFAC' }}>
+                    Course {course.number} Complete - All {course.lessons.length} Lessons Mastered!
+                  </div>
+                  <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
+                    You Completed Every Lesson In {course.title}. Lock In Your Mastery With The 10-Question Course Quiz.
+                  </div>
+                </div>
+              </div>
+              <Link
+                href={`/hub/training/academy/exam/${course.id}`}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  background: '#4ADE80',
+                  color: '#06101F',
+                  fontWeight: 900,
+                  fontSize: 13,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Award size={15} aria-hidden="true" />
+                <span>Take Course {course.number} Quiz</span>
+              </Link>
+            </div>
+          )}
 
           {/* Phase Lock Gate */}
           {phaseLocked && (
@@ -793,6 +931,99 @@ export default function AcademyCoursePlayerPage() {
           )}
         </main>
       </HubPageShell>
+
+      {/* Mobile Sticky Bottom Lesson Action Bar */}
+      {!phaseLocked && activeTab === 'lesson' && !requiresLogin && (
+        <nav
+          className="sp-academy-mobile-action-bar"
+          aria-label="Mobile Lesson Navigation"
+        >
+          <button
+            type="button"
+            disabled={!prevLessonMeta}
+            onClick={() => {
+              if (!prevLessonMeta) return;
+              setActiveLessonId(prevLessonMeta.id);
+              setStatusMsg('');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            style={{
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(148, 163, 184, 0.32)',
+              background: '#06101F',
+              color: prevLessonMeta ? '#E2E8F0' : '#94A3B8',
+              opacity: prevLessonMeta ? 1 : 0.45,
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: prevLessonMeta ? 'pointer' : 'not-allowed',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Prev</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => markLessonComplete(false, Boolean(nextLessonMeta))}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: 'none',
+              background: isCompleted ? '#4ADE80' : '#00D4FF',
+              color: '#06101F',
+              fontSize: 12.5,
+              fontWeight: 900,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            <CheckCircle2 size={15} aria-hidden="true" />
+            <span>{saving ? 'Saving...' : isCompleted ? 'Completed' : 'Mark Complete'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (nextLessonMeta) {
+                setActiveLessonId(nextLessonMeta.id);
+                setStatusMsg('');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                setActiveTab('lab');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            style={{
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: '#06101F',
+              color: '#BAE6FD',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <span>{nextLessonMeta ? 'Next' : 'Lab'}</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </nav>
+      )}
 
       {cheatSheetOpen && (
         <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />

@@ -76,6 +76,11 @@ import {
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../src/lib/academy/offlineCache.js';
+import {
+  hydrateAcademyStudyNotes,
+  mergeStudyItems,
+  persistAcademyStudyNotes,
+} from '../src/lib/academy/studyNotesSync.js';
 import { GLOSSARY_TERMS } from '../src/content/glossary/terms.js';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import { REWARDS } from '../src/config/diamondRewards.js';
@@ -306,6 +311,8 @@ test('all Academy pages, APIs, components, and labs parse cleanly with Babel', (
     ...walkFiles('src/components/training/academy'),
     'pages/api/og/academy-certificate.js',
     'src/lib/academy/offlineCache.js',
+    'src/lib/academy/studyNotesSync.js',
+    'scripts/ci/academy-live-smoke.mjs',
   ];
   for (const rel of allFiles) {
     assert.doesNotThrow(
@@ -804,4 +811,78 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
   const academyIndex = read('pages/hub/training/academy/index.js');
   assert.match(academyIndex, /AcademyLiveReadinessCard/);
   assert.match(academyIndex, /id="mistake-vault"/);
+});
+
+test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline lingo, active-recall cheat sheet, side-pot splitter, spoken lingo, Felt Lab inspector, hero hook, FAQ schema, sitemaps, llms.txt & smoke CLI', async () => {
+  // 1. 4 final course sandboxes exported & dynamically split inside LessonCanvas (20/20 courses covered)
+  const finalWidgets = read('src/components/training/academy/AcademyPhaseFinalWidgets.jsx');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.match(canvas, /next\/dynamic/, 'LessonCanvas must code-split heavy inline sandboxes via next/dynamic');
+  for (const name of [
+    'InlineDeckAndChipsExplorer',
+    'InlineTableTalkTranslator',
+    'InlineEtiquetteMeter',
+    'InlineFacingRaiseMatrix',
+  ]) {
+    assert.match(finalWidgets, new RegExp(`export function ${name}`), `missing ${name} export`);
+    assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
+  }
+  for (const prefix of ['lesson-1-1-', 'lesson-2-1-', 'lesson-2-3-', 'lesson-3-3-']) {
+    assert.match(canvas, new RegExp(prefix), `LessonCanvas must wire sandbox for ${prefix}`);
+  }
+  assert.match(canvas, /hydrateAcademyStudyNotes/);
+  assert.match(canvas, /persistAcademyStudyNotes/);
+
+  // 2. Executable Cross-Device Cloud Sync unit assertions
+  const merged = mergeStudyItems(
+    [{ id: 'a', text: 'older', savedAt: 100 }, { id: 'b', text: 'local', savedAt: 300 }],
+    [{ id: 'a', text: 'newer', savedAt: 200 }, { id: 'c', text: 'remote', savedAt: 150 }]
+  );
+  assert.deepEqual(merged.map((m) => [m.id, m.text]), [['b', 'local'], ['a', 'newer'], ['c', 'remote']]);
+  const ssrHydrate = await hydrateAcademyStudyNotes();
+  assert.equal(ssrHydrate.synced, false);
+  assert.equal(await persistAcademyStudyNotes({ bookmarks: [], notes: [] }), false);
+
+  // 3. Course Player mobile sticky bar, completion banner & streak shield celebration
+  const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(coursePlayer, /shieldConsumed/);
+  assert.match(coursePlayer, /Streak Shield Activated/);
+  assert.match(coursePlayer, /coursePct === 100/);
+  assert.match(coursePlayer, /max-width:\s*768px/);
+
+  // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /Quiz Yourself/);
+  assert.match(cheatSheet, /Side Pot 1/);
+  assert.match(cheatSheet, /Uncalled Chips Returned/);
+  assert.match(cheatSheet, /hydrateAcademyStudyNotes/);
+  const lingoModal = read('src/components/training/academy/LingoEncyclopediaModal.jsx');
+  assert.match(lingoModal, /speechSynthesis/);
+  assert.match(lingoModal, /Pronounce/);
+
+  // 5. Felt Lab Villain Archetype Inspector & Practice Replay
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /Scout Opponent/);
+  assert.match(feltLab, /Replay This Hand/);
+  assert.match(feltLab, /Practice Replay/);
+
+  // 6. Command Center Hero Hook, FAQ Schema, Attempt History, Course Status Badges & Wall Tracker
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /ACADEMY_FAQ_SCHEMA/);
+  assert.match(academyIndex, /FAQPage/);
+  assert.match(academyIndex, /AcademyHeroInstantHook/);
+  assert.match(academyIndex, /AcademyAttemptHistoryCard/);
+  assert.match(academyIndex, /Print 30-Day Wall Tracker/);
+  assert.match(academyIndex, /prefers-reduced-motion/);
+  assert.match(academyIndex, /:focus-visible/);
+
+  // 7. Milestone OG cards, Progress recentAttempts, XML Sitemaps, llms.txt, Live Smoke CLI & Playwright E2E
+  assert.match(read('pages/api/og/academy-certificate.js'), /felt-lab-champion/);
+  assert.match(read('pages/api/training/academy/progress.js'), /recentAttempts/);
+  assert.match(read('src/lib/seo/sitemapBuilders.mjs'), /\/hub\/training\/academy/);
+  assert.match(read('public/llms.txt'), /\/hub\/training\/academy/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/ci/academy-live-smoke.mjs')));
+  if (fs.existsSync(path.join(ROOT, 'playwright.config.ts')) && fs.existsSync(path.join(ROOT, 'e2e/mobile-budget.spec.ts'))) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'e2e/training-poker-academy.spec.ts')));
+  }
 });

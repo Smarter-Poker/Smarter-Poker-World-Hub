@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -34,6 +35,7 @@ import {
   GraduationCap,
   Lock,
   Play,
+  Printer,
   Shield,
   Sparkles,
   Swords,
@@ -58,6 +60,7 @@ import {
   CAPSTONE_EXAM,
   FIVE_PILLARS,
   GOAL_TRACKS,
+  getLessonsForDay,
 } from '../../../../src/content/academy/curriculum';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ThirtyDayCalendarStrip from '../../../../src/components/training/academy/ThirtyDayCalendarStrip';
@@ -69,6 +72,8 @@ import AcademyLiveReadinessCard from '../../../../src/components/training/academ
 import PostGraduationRoadmapCard from '../../../../src/components/training/academy/PostGraduationRoadmapCard';
 import AcademyLabArcadeCard from '../../../../src/components/training/academy/AcademyLabArcadeCard';
 import AcademyCurriculumSearch from '../../../../src/components/training/academy/AcademyCurriculumSearch';
+import AcademyHeroInstantHook from '../../../../src/components/training/academy/AcademyHeroInstantHook';
+import AcademyAttemptHistoryCard from '../../../../src/components/training/academy/AcademyAttemptHistoryCard';
 
 const CheatSheetDrawer = dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
@@ -114,6 +119,131 @@ const ACADEMY_COURSE_SCHEMA = {
     courseWorkload: 'PT15H',
   },
 };
+
+const ACADEMY_FAQ_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: 'Is The Smarter.Poker Zero-To-Hero Poker Academy Free For Beginners?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Practice Labs, And The Felt Lab Training Table Are Accessible For Free Inside Smarter.Poker Training Games. Smarter.Poker Is Play-Credit Only With No Real-Money Gambling.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Do I Need Any Prior Poker Experience To Start Day 1?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'No Prior Experience Is Required. Phase 1 Begins With The 52-Card Deck, Equal Suit Value, Hand Rankings, Kicker Tie-Breakers, Betting Rounds, And Seat Positions Before Advancing To Live Etiquette, Pot Odds, And Strategy.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'How Long Does The 30-Day Poker Academy Take Each Day?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'At The Standard 15-Minute Daily Pace (3 Short Micro-Lessons Plus An Interactive Lab Drill), Most Beginners Complete All 100 Lessons And The Day 30 Capstone Certification In 30 Days.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'What Are The 10 Interactive Labs And The Felt Lab Table?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Each Course Pairs Short Lessons With Hands-On Drills Including Showdown Judge, Chip Stack Speed, Position Radar, Floor Ruling TDA Scenarios, Pot Odds Math, Board Texture Action, And The Felt Lab 6-Max Playable Training Table.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'How Do Phase Boss Exams And The Graduation Certificate Work?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Passing Each Server-Graded Phase Boss Exam At 85% Or Higher Unlocks The Next Phase And Awards Lifetime Smarter.Poker Diamonds. Passing The 25-Question Day 30 Capstone Grants A Publicly Verifiable Graduate Certificate.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Can Experienced Beginners Skip Ahead Without Repeating Basics?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. You Can Take The 60-Second Placement Diagnostic Or Any 5-Question Rapid Course Test-Out (80% Pass Threshold) To Verify What You Already Know And Jump Straight To Your Next Skill Gap.',
+      },
+    },
+  ],
+};
+
+const WALL_TRACKER_DAYS = Array.from({ length: 30 }, (_, idx) => idx + 1);
+const WALL_TRACKER_EXAM_LABELS = Object.freeze({
+  5: 'Phase 1 Boss Exam',
+  10: 'Phase 2 Boss Exam',
+  16: 'Phase 3 Boss Exam',
+  23: 'Phase 4 Boss Exam',
+  30: 'Day 30 Capstone Exam',
+});
+
+const ACADEMY_COMMAND_CSS = `
+.sp-academy-main a:focus-visible,
+.sp-academy-main button:focus-visible,
+.sp-academy-main input:focus-visible,
+.sp-academy-main select:focus-visible,
+.sp-academy-main [tabindex]:focus-visible {
+  outline: 2px solid #00D4FF;
+  outline-offset: 2px;
+}
+.sp-wall-tracker-print-only {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-academy-main,
+  .sp-academy-main * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  body.sp-print-wall-tracker * {
+    visibility: hidden !important;
+  }
+  body.sp-print-wall-tracker .sp-wall-tracker-print-only,
+  body.sp-print-wall-tracker .sp-wall-tracker-print-only * {
+    visibility: visible !important;
+  }
+  body.sp-print-wall-tracker .sp-wall-tracker-print-only {
+    display: block !important;
+    position: absolute !important;
+    inset: 16px !important;
+    left: 16px !important;
+    top: 16px !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    pointer-events: auto !important;
+    background: #FFFFFF !important;
+    color: #0B1220 !important;
+    border: 2px solid #0B1220 !important;
+    padding: 20px !important;
+    z-index: 99999 !important;
+  }
+  body.sp-print-wall-tracker .sp-wall-tracker-grid {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  body.sp-print-wall-tracker .sp-wall-tracker-cell {
+    border: 1px solid #0B1220 !important;
+    padding: 8px !important;
+    background: #FFFFFF !important;
+    color: #0B1220 !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+  }
+}
+`;
 
 export default function PokerAcademyCommandCenter() {
   const router = useRouter();
@@ -272,7 +402,23 @@ export default function PokerAcademyCommandCenter() {
     () => new Set(progress?.completedLessonIds || []),
     [progress?.completedLessonIds]
   );
+  const completedLabSet = useMemo(
+    () => new Set(progress?.completedLabCourseIds || []),
+    [progress?.completedLabCourseIds]
+  );
   const bestScores = progress?.bestScoresByTarget || {};
+
+  const handlePrintWallTracker = useCallback(() => {
+    if (typeof window === 'undefined' || typeof window.print !== 'function') return;
+    const cleanup = () => {
+      document.body.classList.remove('sp-print-wall-tracker');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.classList.add('sp-print-wall-tracker');
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  }, []);
   const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
   const currentDay = progress?.enrollment?.currentDay || 1;
   const streakDays = progress?.enrollment?.streakDays || 0;
@@ -307,10 +453,18 @@ export default function PokerAcademyCommandCenter() {
         canonical="/hub/training/academy"
         jsonLd={ACADEMY_COURSE_SCHEMA}
       />
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(ACADEMY_FAQ_SCHEMA) }}
+        />
+      </Head>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
+        <style dangerouslySetInnerHTML={{ __html: ACADEMY_COMMAND_CSS }} />
         <main
           id="main"
+          className="sp-academy-main"
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{
             padding: '20px 16px 64px',
@@ -716,6 +870,9 @@ export default function PokerAcademyCommandCenter() {
             </div>
           </section>
 
+          {/* Zero-Login 3-Second Playable Instant Hand Hook (First-Time Visitors) */}
+          {completedCount === 0 && <AcademyHeroInstantHook />}
+
           {/* Verified Graduate Certificate Banner (when graduated) */}
           {certificate && <GraduationCertificateCard certificate={certificate} />}
 
@@ -896,6 +1053,17 @@ export default function PokerAcademyCommandCenter() {
             onOpenCheatSheet={() => setCheatSheetOpen(true)}
           />
 
+          {/* Assessment Score History & Shareable Milestones */}
+          <AcademyAttemptHistoryCard
+            recentAttempts={progress?.recentAttempts || []}
+            milestones={progress?.milestones || []}
+            playerName={
+              authUser?.user_metadata?.display_name ||
+              authUser?.email?.split('@')[0] ||
+              'Academy Player'
+            }
+          />
+
           {/* Today's Adaptive 15-Minute Focus Mission */}
           <AcademyDailyMissionBar
             pillars={pillars}
@@ -909,13 +1077,96 @@ export default function PokerAcademyCommandCenter() {
           {/* Instant Curriculum & Lingo Search */}
           <AcademyCurriculumSearch />
 
-          {/* Interactive 30-Day Calendar */}
-          <ThirtyDayCalendarStrip
-            currentDay={currentDay}
-            completedLessonIds={progress?.completedLessonIds || []}
-            bestScores={bestScores}
-            highestUnlockedPhase={highestUnlockedPhase}
-          />
+          {/* Interactive 30-Day Calendar + 1-Tap Printable 30-Day Wall Tracker */}
+          <div style={{ display: 'grid', gap: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 14px',
+                borderRadius: 8,
+                background: 'rgba(6, 16, 31, 0.86)',
+                border: '1px solid rgba(56, 189, 248, 0.24)',
+              }}
+            >
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#CBD5E1' }}>
+                Study Offline Or Track Daily Consistency On Your Desk Or Wall
+              </span>
+              <button
+                type="button"
+                onClick={handlePrintWallTracker}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  background: 'rgba(0, 212, 255, 0.14)',
+                  color: '#BAE6FD',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Printer size={15} color="#00D4FF" aria-hidden="true" />
+                <span>Print 30-Day Wall Tracker</span>
+              </button>
+            </div>
+
+            <ThirtyDayCalendarStrip
+              currentDay={currentDay}
+              completedLessonIds={progress?.completedLessonIds || []}
+              bestScores={bestScores}
+              highestUnlockedPhase={highestUnlockedPhase}
+            />
+
+            {/* Print-Ready 30-Day Checkbox Wall Grid (Hidden Off-Screen On Display, Visible Under @media print) */}
+            <section
+              className="sp-wall-tracker-print-only"
+              aria-hidden="true"
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>
+                    Smarter.Poker Zero-To-Hero Poker Academy - 30-Day Wall Tracker
+                  </h2>
+                  <p style={{ margin: '4px 0 0', fontSize: 12 }}>
+                    Check Off Each Day After Finishing Your Micro-Lessons And Interactive Lab · Play-Credit Only
+                  </p>
+                </div>
+                <strong style={{ fontSize: 13 }}>
+                  Completed: {completedCount} / {totalLessonsCount} Lessons
+                </strong>
+              </div>
+              <div className="sp-wall-tracker-grid">
+                {WALL_TRACKER_DAYS.map((day) => {
+                  const dayLessons = getLessonsForDay(day);
+                  const examLabel = WALL_TRACKER_EXAM_LABELS[day] || '';
+                  const dayComplete =
+                    dayLessons.length > 0 && dayLessons.every((l) => completedSet.has(l.id));
+                  return (
+                    <div key={`wall-day-${day}`} className="sp-wall-tracker-cell">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, marginBottom: 4 }}>
+                        <span>Day {day}</span>
+                        <span>{dayComplete ? '[X]' : '[ ]'}</span>
+                      </div>
+                      <div style={{ fontSize: 12 }}>
+                        {examLabel ||
+                          (dayLessons[0]
+                            ? `Course ${dayLessons[0].courseNumber} (${countLabel(dayLessons.length, 'Lesson')})`
+                            : 'Study & Review')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
 
           {/* 5-Phase Interactive Stepper + Course Syllabus */}
           <section aria-labelledby="roadmap-h" style={{ display: 'grid', gap: 16 }}>
@@ -1058,7 +1309,9 @@ export default function PokerAcademyCommandCenter() {
                 {selectedPhase.courses.map((course) => {
                   const locked = selectedPhase.number > highestUnlockedPhase;
                   const courseDone = course.lessons.filter((l) => completedSet.has(l.id)).length;
+                  const allLessonsComplete = courseDone === course.lessons.length && course.lessons.length > 0;
                   const quizBest = bestScores[course.id];
+                  const labCleared = completedLabSet.has(course.id);
                   return (
                     <div
                       key={course.id}
@@ -1066,7 +1319,9 @@ export default function PokerAcademyCommandCenter() {
                         padding: 16,
                         borderRadius: 8,
                         background: 'rgba(6, 12, 24, 0.78)',
-                        border: '1px solid rgba(148, 163, 184, 0.18)',
+                        border: allLessonsComplete && quizBest?.passed
+                          ? '1px solid rgba(74, 222, 128, 0.36)'
+                          : '1px solid rgba(148, 163, 184, 0.18)',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
@@ -1097,13 +1352,79 @@ export default function PokerAcademyCommandCenter() {
                       </div>
 
                       <div style={{ display: 'grid', gap: 8 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
-                          <span>{courseDone}/{course.lessons.length} Lessons</span>
-                          <span>
-                            {quizBest
-                              ? `Quiz Best: ${quizBest.scorePct}%${quizBest.passed ? ' (Passed)' : ''}`
-                              : `Lab: ${course.labTitle}`}
+                        {/* At-a-Glance Course Status Micro-Badges */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                          <span
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: 4,
+                              fontSize: 12,
+                              fontWeight: 800,
+                              background: allLessonsComplete
+                                ? 'rgba(74, 222, 128, 0.14)'
+                                : 'rgba(148, 163, 184, 0.12)',
+                              border: allLessonsComplete
+                                ? '1px solid rgba(74, 222, 128, 0.42)'
+                                : '1px solid rgba(148, 163, 184, 0.24)',
+                              color: allLessonsComplete ? '#86EFAC' : '#CBD5E1',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            {allLessonsComplete && <CheckCircle2 size={12} aria-hidden="true" />}
+                            <span>{courseDone}/{course.lessons.length} Lessons</span>
                           </span>
+
+                          <span
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: 4,
+                              fontSize: 12,
+                              fontWeight: 800,
+                              background: quizBest?.passed
+                                ? 'rgba(74, 222, 128, 0.14)'
+                                : quizBest
+                                  ? 'rgba(56, 189, 248, 0.14)'
+                                  : 'rgba(148, 163, 184, 0.1)',
+                              border: quizBest?.passed
+                                ? '1px solid rgba(74, 222, 128, 0.42)'
+                                : quizBest
+                                  ? '1px solid rgba(56, 189, 248, 0.36)'
+                                  : '1px solid rgba(148, 163, 184, 0.22)',
+                              color: quizBest?.passed
+                                ? '#86EFAC'
+                                : quizBest
+                                  ? '#BAE6FD'
+                                  : '#94A3B8',
+                            }}
+                          >
+                            {quizBest ? `Quiz: ${quizBest.scorePct}%` : 'Quiz Ready'}
+                          </span>
+
+                          {labCleared && (
+                            <span
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: 4,
+                                fontSize: 12,
+                                fontWeight: 800,
+                                background: 'rgba(74, 222, 128, 0.14)',
+                                border: '1px solid rgba(74, 222, 128, 0.42)',
+                                color: '#86EFAC',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <CheckCircle2 size={12} aria-hidden="true" />
+                              <span>Lab Cleared</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                          Lab: {course.labTitle}
                         </div>
 
                         <div style={{ display: 'flex', gap: 8 }}>
