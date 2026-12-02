@@ -237,42 +237,7 @@ export function buildVenueNavigationLinks(venue) {
   };
 }
 
-/**
- * Normalize a tournament guarantee value so legacy buy-in echoes (e.g., buy_in=60,
- * guaranteed=60 on "$1K Gtd. NLH") are repaired into the real stated prize pool.
- */
-export function normalizeTournamentGuarantee(guaranteed, buyIn, tournamentName = '') {
-  const bi = Number(buyIn);
-  const rawGtd = Number(guaranteed);
-  const name = String(tournamentName || '');
-
-  let parsedNameGtd = null;
-  const kmMatch = name.match(/\$\s*(\d+(?:\.\d+)?)\s*([KkMm])\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
-  if (kmMatch) {
-    const mult = kmMatch[2].toLowerCase() === 'm' ? 1_000_000 : 1_000;
-    parsedNameGtd = Math.round(Number.parseFloat(kmMatch[1]) * mult);
-  } else {
-    const numMatch = name.match(/\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
-    if (numMatch) {
-      parsedNameGtd = Number.parseInt(numMatch[1].replace(/,/g, ''), 10);
-    }
-  }
-
-  let effective = Number.isFinite(rawGtd) && rawGtd >= 100 ? Math.round(rawGtd) : null;
-  if (parsedNameGtd && parsedNameGtd >= 100 && parsedNameGtd <= 50_000_000) {
-    if (effective === null || (Number.isFinite(bi) && effective === bi && effective < parsedNameGtd)) {
-      effective = parsedNameGtd;
-    }
-  } else if (
-    effective !== null
-    && Number.isFinite(bi)
-    && effective === bi
-    && effective < 500
-  ) {
-    effective = null;
-  }
-  return effective;
-}
+export { normalizeTournamentGuarantee } from './dailyTournamentData.mjs';
 
 /**
  * Detect same-day / overlapping start-time conflicts in a player's personal festival itinerary.
