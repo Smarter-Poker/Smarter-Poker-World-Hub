@@ -84,18 +84,24 @@ export function gradeSolverPolicyAction({
 }) {
   const actions = Array.isArray(policy?.actions) ? policy.actions : [];
   const selected = findMatchingPolicyAction(userAction, userSizing, actions);
-  const fullyMeasured = policy?.chipEv?.measuredByAction === true
+  const evField = policy?.chipEv?.measuredByAction === true
+    ? 'chipEvBb'
+    : policy?.tournamentUtilityEv?.measuredByAction === true
+      ? 'tournamentUtilityEv'
+      : null;
+  const fullyMeasured = Boolean(evField)
     && actions.length > 0
-    && actions.every((action) => Number.isFinite(action.chipEvBb));
+    && actions.every((action) => Number.isFinite(action[evField]));
   const ranked = [...actions].sort(fullyMeasured
-    ? (a, b) => b.chipEvBb - a.chipEvBb || a.id.localeCompare(b.id)
+    ? (a, b) => b[evField] - a[evField] || a.id.localeCompare(b.id)
     : (a, b) => b.frequency - a.frequency || a.id.localeCompare(b.id));
   const best = ranked[0] || null;
   const userFrequency = selected ? Number(selected.frequency) || 0 : 0;
   const isIndifferent = Boolean(selected) && userFrequency >= indifferenceThreshold;
   const isCorrect = Boolean(selected && best) && (selected.id === best.id || isIndifferent);
   const evMeasured = fullyMeasured && Boolean(selected && best);
-  const evLoss = evMeasured ? Math.max(0, best.chipEvBb - selected.chipEvBb) : null;
+  const evLoss = evMeasured ? Math.max(0, best[evField] - selected[evField]) : null;
+  const evUnitLabel = evField === 'tournamentUtilityEv' ? 'BB eq. ICM' : 'BB';
   const chipPenalty = !isCorrect && evLoss !== null
     ? Math.min(maxChipPenalty, Math.max(1, Math.ceil(evLoss)))
     : 0;
@@ -104,7 +110,7 @@ export function gradeSolverPolicyAction({
   const feedback = isCorrect
     ? `${evidence}: this action carries ${(userFrequency * 100).toFixed(0)}% frequency.`
     : selected
-      ? `${evidence}: ${actionName(best)} has the highest supported weight (${((best?.frequency || 0) * 100).toFixed(0)}%).${evLoss !== null ? ` EV loss: ${evLoss.toFixed(1)} BB.` : ' Per-action EV is not available.'}`
+      ? `${evidence}: ${actionName(best)} has the highest supported weight (${((best?.frequency || 0) * 100).toFixed(0)}%).${evLoss !== null ? ` EV loss: ${evLoss.toFixed(1)} ${evUnitLabel}.` : ' Per-action EV is not available.'}`
       : `${evidence}: the submitted action does not identify one legal policy action. No arbitrary size was graded.`;
 
   return {
@@ -115,8 +121,8 @@ export function gradeSolverPolicyAction({
     feedback,
     gtoAction: best?.id || null,
     gtoFrequency: best?.frequency || 0,
-    userEv: evMeasured ? selected.chipEvBb : null,
-    maxEv: fullyMeasured && best ? best.chipEvBb : null,
+    userEv: evMeasured ? selected[evField] : null,
+    maxEv: fullyMeasured && best ? best[evField] : null,
   };
 }
 

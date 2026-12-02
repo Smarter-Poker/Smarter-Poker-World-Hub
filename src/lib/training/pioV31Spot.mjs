@@ -15,6 +15,8 @@
  * (servable dataset, zero rake, the reconstructed preflop line).
  */
 
+import { resolveVerifiedPioV31IcmModel } from './pioV31IcmModels.mjs';
+
 export const PIO_V31_ARTIFACT_SCHEMA = 'smarter-poker.pio-artifact.v31.1';
 export const PIO_V31_NODE_SCHEMA = 'smarter-poker.pio-policy.v4';
 export const PIO_V31_PUBLIC_STATE_SCHEMA = 'smarter-poker.pio-complete-public-state.v1';
@@ -85,22 +87,93 @@ function sameKeys(left, right) {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
-function servingBlockersFor(node, state) {
+function verifyExplicitPreflopLine(node, state) {
+  const pl = node.line_proof?.preflop_line;
+  if (!isObject(pl)) return null;
+  const cpb = state.chips_per_bb;
+  if (!Number.isSafeInteger(cpb) || cpb < 2 || cpb % 2 !== 0) return null;
+  const sb = cpb / 2;
+  const positions = state.positions;
+  if (!Array.isArray(positions) || positions.length !== 2) return null;
+  const inHand = new Set(positions);
+  const aggressor = node.line_proof?.preflop_aggressor_solver_player;
+  if (aggressor !== 0 && aggressor !== 1) return null;
+
+  if (pl.pot_type === '3bet') {
+    const opener = pl.opener;
+    const threeBettor = pl.three_bettor;
+    const caller = pl.caller;
+    const openChips = pl.open_chips;
+    const threeBetChips = pl.three_bet_chips;
+    if (typeof opener !== 'string' || typeof threeBettor !== 'string' || caller !== opener
+      || opener === threeBettor || !inHand.has(opener) || !inHand.has(threeBettor)
+      || positions[aggressor] !== threeBettor) return null;
+    if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
+      || openChips <= cpb || threeBetChips <= openChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0);
+    if (state.root_pot_chips !== 2 * threeBetChips + deadChips) return null;
+    return {
+      potType: '3bet',
+      opener,
+      openChips,
+      threeBettor,
+      threeBetChips,
+      caller,
+      straddleBb: 0,
+      straddler: null,
+      finalPreflopChips: threeBetChips,
+      deadChips,
+    };
+  }
+
+  if (['srp', 'straddle_srp'].includes(pl.pot_type) && Number.isSafeInteger(pl.straddle_bb) && pl.straddle_bb > 0) {
+    const opener = pl.opener;
+    const caller = pl.caller;
+    const straddler = pl.straddle_seat || pl.straddler;
+    const openChips = pl.open_chips;
+    const straddleChips = pl.straddle_bb * cpb;
+    if (typeof opener !== 'string' || typeof caller !== 'string' || typeof straddler !== 'string'
+      || opener === caller || !inHand.has(opener) || !inHand.has(caller)
+      || positions[aggressor] !== opener) return null;
+    if (!Number.isSafeInteger(openChips) || openChips <= straddleChips) return null;
+    const deadChips = (!inHand.has('SB') ? sb : 0)
+      + (!inHand.has('BB') ? cpb : 0)
+      + (!inHand.has(straddler) ? straddleChips : 0);
+    if (state.root_pot_chips !== 2 * openChips + deadChips) return null;
+    return {
+      potType: 'srp',
+      opener,
+      openChips,
+      threeBettor: null,
+      threeBetChips: null,
+      caller,
+      straddleBb: pl.straddle_bb,
+      straddler,
+      finalPreflopChips: openChips,
+      deadChips,
+    };
+  }
+
+  return null;
+}
+
+function servingBlockersFor(node, state, icmSnapshot, explicitPreflop) {
   const blockers = [];
-  // The preflop line is not recorded, but a single-raised cash pot proves it:
-  // pioV31Question.mjs reconstructs the opener, caller and raise size from the
-  // root pot and checks them against line_proof. Limped and 3-bet pots cannot
-  // be proved that way.
-  if (node.node_context?.pot_type !== 'srp') blockers.push('preflop_line_not_reconstructible');
-  if (state.utility?.objective === 'icm') {
-    // Only a model id and a snapshot checksum are present: the payouts and the
-    // field stacks that make the decision an ICM decision cannot be displayed.
+  // The preflop line is not recorded in R7/R8 rows, so only single-raised pots
+  // can be reconstructed from root pot + line_proof unless the row itself
+  // carries a verified explicit `line_proof.preflop_line` (e.g. 3-bet or straddle).
+  if (node.node_context?.pot_type !== 'srp' && !explicitPreflop) {
+    blockers.push('preflop_line_not_reconstructible');
+  }
+  if (state.utility?.objective === 'icm' && !icmSnapshot) {
+    // Only a model id and a snapshot checksum are present unless the row's
+    // checksum matches a verified snapshot in pioV31IcmModels.mjs.
     blockers.push('icm_payouts_and_field_stacks_not_in_row');
   }
   if (!isObject(node.line_proof)) blockers.push('line_proof_missing');
   // Convergence is not exported per node, but the V31 worker refuses to
-  // export a cash solve whose exploitability is above solve_accuracy (at most
-  // 1% of the pot), so every exported cash node carries that bound.
+  // export a solve whose exploitability is above solve_accuracy (at most
+  // 1% of the pot), so every exported node carries that bound.
   return blockers;
 }
 
@@ -192,6 +265,11 @@ export function readPioV31Spot(row) {
     return fail('action_spec_invalid');
   }
 
+  const icmSnapshot = objective === 'icm'
+    ? resolveVerifiedPioV31IcmModel(state.utility.icm_model, state.root_pot_chips, state.root_behind_chips)
+    : null;
+  const explicitPreflop = verifyExplicitPreflopLine(node, state);
+
   return {
     ok: true,
     spot: {
@@ -202,6 +280,8 @@ export function readPioV31Spot(row) {
       board,
       tableSize: state.table_size ?? null,
       potType: context.pot_type ?? null,
+      wave2Family: context.wave2_family ?? null,
+      explicitPreflop,
       heroPosition: positions[actor],
       villainPosition: positions[1 - actor],
       heroIsInPosition: actor === 1,
@@ -211,7 +291,7 @@ export function readPioV31Spot(row) {
       heroBehindBb: remaining[actor] / chipsPerBb,
       villainBehindBb: remaining[1 - actor] / chipsPerBb,
       stackSemantics: state.stack_semantics ?? null,
-      // Postflop only. The preflop line is not recorded (see servingBlockers).
+      // Postflop only. The preflop line is not recorded unless explicitPreflop is verified.
       publicHistory: state.public_history.map((entry) => ({
         street: entry.street,
         position: entry.position,
@@ -223,8 +303,9 @@ export function readPioV31Spot(row) {
       // ICM exports are BB-equivalent payout equity, not chips.
       evUnit: objective === 'icm' ? 'bb_equivalent_payout_equity' : 'bb',
       icmModelId: objective === 'icm' ? state.utility.icm_model.model_id ?? null : null,
+      icmSnapshot,
       actions,
-      servingBlockers: servingBlockersFor(node, state),
+      servingBlockers: servingBlockersFor(node, state, icmSnapshot, explicitPreflop),
     },
     node,
     heroRange,

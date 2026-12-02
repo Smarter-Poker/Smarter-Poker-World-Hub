@@ -160,3 +160,177 @@ export function pioV31HoldingEquity(read, holding) {
   }
   return { equity: won / totalDeals, nowEquity: nowWon / total, street: 'turn', opponentCombos: range.length };
 }
+
+function handClassKey(cards) {
+  const [a, b] = cards;
+  const ra = RANKS.indexOf(a[0]);
+  const rb = RANKS.indexOf(b[0]);
+  const high = ra >= rb ? a : b;
+  const low = ra >= rb ? b : a;
+  if (high[0] === low[0]) return `${high[0]}${low[0]}`;
+  return `${high[0]}${low[0]}${high[1] === low[1] ? 's' : 'o'}`;
+}
+
+/**
+ * Exact solver-measured suit-blocker sensitivity at one node. Compares how the
+ * solver plays `holding` against every other reached suit combo of the SAME
+ * hand class (e.g. AhQh vs AsQs) on this exact board and line.
+ */
+export function pioV31BlockerSensitivity(read, holding, { minReach = 0.01 } = {}) {
+  if (!read?.ok) return null;
+  const idx = pioV31ComboIndex(holding);
+  if (idx === null) return null;
+  const board = new Set(read.spot.board);
+  const targetClass = handClassKey(holding);
+  const bestAction = read.spot.actions.reduce((best, action) => {
+    const f = read.node.frequencies[action.code][idx];
+    return !best || f > best.freq ? { code: action.code, freq: f } : best;
+  }, null);
+  if (!bestAction) return null;
+
+  const siblings = [];
+  const cards = [];
+  for (const r of RANKS) for (const s of SUITS) cards.push(`${r}${s}`);
+  for (let high = 1; high < 52; high += 1) {
+    for (let low = 0; low < high; low += 1) {
+      const pair = [cards[high], cards[low]];
+      if (board.has(pair[0]) || board.has(pair[1])) continue;
+      if (handClassKey(pair) !== targetClass) continue;
+      const comboIdx = (high * (high - 1)) / 2 + low;
+      const reach = read.heroRange[comboIdx];
+      if (!Number.isFinite(reach) || reach < minReach) continue;
+      const freq = read.node.frequencies[bestAction.code][comboIdx];
+      if (!Number.isFinite(freq)) continue;
+      siblings.push({ holding: pair, freq });
+    }
+  }
+  if (siblings.length < 2) return null;
+  siblings.sort((a, b) => b.freq - a.freq);
+  const highest = siblings[0];
+  const lowest = siblings[siblings.length - 1];
+  const swing = highest.freq - lowest.freq;
+  return {
+    handClass: targetClass,
+    actionCode: bestAction.code,
+    holdingFreq: bestAction.freq,
+    maxFreq: highest.freq,
+    minFreq: lowest.freq,
+    swing,
+    highestHolding: highest.holding,
+    lowestHolding: lowest.holding,
+    comboCount: siblings.length,
+  };
+}
+
+/**
+ * Exact river range-vs-range metrics from the solver's own reached ranges:
+ *   heroRangeEquity   weighted average showdown equity of hero's range vs villain's
+ *   heroNutShare      fraction of hero's range with >= 80% showdown equity
+ *   villainNutShare   fraction of villain's range with >= 80% showdown equity
+ *   polaritySpread    (betting nodes) min(valueBetFreq, bluffBetFreq) - medBetFreq
+ *
+ * River only (full enumeration in ~1ms via rank-sorted showdown values).
+ */
+export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
+  if (!read?.ok || read.spot.board.length !== 5) return null;
+  const board = read.spot.board.map(cardCode);
+  const boardSet = new Set(board);
+  const actor = read.node.complete_public_state.acting_solver_player;
+  const heroReach = read.node.solver_ranges?.[actor === 0 ? 'OOP' : 'IP'];
+  const villainReach = read.node.solver_ranges?.[actor === 0 ? 'IP' : 'OOP'];
+  if (!Array.isArray(heroReach) || !Array.isArray(villainReach)) return null;
+
+  const heroCombos = [];
+  const villainCombos = [];
+  for (let high = 1; high < 52; high += 1) {
+    if (boardSet.has(high)) continue;
+    for (let low = 0; low < high; low += 1) {
+      if (boardSet.has(low)) continue;
+      const idx = (high * (high - 1)) / 2 + low;
+      const hw = heroReach[idx];
+      const vw = villainReach[idx];
+      if ((Number.isFinite(hw) && hw >= minReach) || (Number.isFinite(vw) && vw >= minReach)) {
+        const val = handValue([high, low, ...board]);
+        if (Number.isFinite(hw) && hw >= minReach) heroCombos.push({ idx, a: low, b: high, weight: hw, val });
+        if (Number.isFinite(vw) && vw >= minReach) villainCombos.push({ idx, a: low, b: high, weight: vw, val });
+      }
+    }
+  }
+  if (heroCombos.length === 0 || villainCombos.length === 0) return null;
+
+  // Compute exact equity of every hero combo vs villain range and vice versa.
+  const aggBetCodes = read.spot.actions
+    .filter((a) => ['bet', 'raise', 'all_in'].includes(a.family))
+    .map((a) => a.code);
+
+  let heroEqWeighted = 0;
+  let heroWeightSum = 0;
+  let heroNutWeight = 0;
+  let highBetW = 0;
+  let highW = 0;
+  let medBetW = 0;
+  let medW = 0;
+  let lowBetW = 0;
+  let lowW = 0;
+
+  for (const h of heroCombos) {
+    let won = 0;
+    let total = 0;
+    for (const v of villainCombos) {
+      if (h.a === v.a || h.a === v.b || h.b === v.a || h.b === v.b) continue;
+      won += v.weight * showdownShare(h.val, v.val);
+      total += v.weight;
+    }
+    if (total <= 0) continue;
+    const eq = won / total;
+    heroEqWeighted += h.weight * eq;
+    heroWeightSum += h.weight;
+    if (eq >= 0.8) heroNutWeight += h.weight;
+    if (aggBetCodes.length > 0) {
+      let betFreq = 0;
+      for (const code of aggBetCodes) betFreq += read.node.frequencies[code][h.idx] || 0;
+      if (eq >= 0.75) { highBetW += h.weight * betFreq; highW += h.weight; }
+      else if (eq >= 0.35 && eq <= 0.65) { medBetW += h.weight * betFreq; medW += h.weight; }
+      else if (eq <= 0.25) { lowBetW += h.weight * betFreq; lowW += h.weight; }
+    }
+  }
+
+  let villainNutWeight = 0;
+  let villainWeightSum = 0;
+  for (const v of villainCombos) {
+    let won = 0;
+    let total = 0;
+    for (const h of heroCombos) {
+      if (h.a === v.a || h.a === v.b || h.b === v.a || h.b === v.b) continue;
+      won += h.weight * showdownShare(v.val, h.val);
+      total += h.weight;
+    }
+    if (total <= 0) continue;
+    const eq = won / total;
+    villainWeightSum += v.weight;
+    if (eq >= 0.8) villainNutWeight += v.weight;
+  }
+  if (heroWeightSum <= 0 || villainWeightSum <= 0) return null;
+
+  const heroRangeEquity = heroEqWeighted / heroWeightSum;
+  const heroNutShare = heroNutWeight / heroWeightSum;
+  const villainNutShare = villainNutWeight / villainWeightSum;
+  const valueBetFreq = highW > 0 ? highBetW / highW : null;
+  const medBetFreq = medW > 0 ? medBetW / medW : null;
+  const bluffBetFreq = lowW > 0 ? lowBetW / lowW : null;
+  const polaritySpread = (valueBetFreq !== null && medBetFreq !== null && bluffBetFreq !== null)
+    ? Math.min(valueBetFreq, bluffBetFreq) - medBetFreq
+    : null;
+
+  return {
+    heroRangeEquity,
+    villainRangeEquity: 1 - heroRangeEquity,
+    heroNutShare,
+    villainNutShare,
+    nutAdvantageGap: heroNutShare - villainNutShare,
+    valueBetFreq,
+    medBetFreq,
+    bluffBetFreq,
+    polaritySpread,
+  };
+}
