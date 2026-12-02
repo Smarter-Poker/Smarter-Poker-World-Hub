@@ -586,3 +586,85 @@ test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal 
   assert.doesNotThrow(() => clearOfflineCompletionQueue());
   assert.equal(typeof flushOfflineCompletionQueue, 'function');
 });
+
+test('Phase 6 Final Completion & Forensic Hardening: 10/10 lab-run parity, SSR diploma verify, lazy Felt Lab, 10-Lab Arcade, Curriculum Search & Hub Bridges', () => {
+  // 1. ALL 10 interactive labs persist to /api/training/academy/lab-run behind getAccessToken() with zero raw fetch
+  const allLabFiles = [
+    'src/components/training/academy/labs/ShowdownJudgeLab.jsx',
+    'src/components/training/academy/labs/TableFlowSimulatorLab.jsx',
+    'src/components/training/academy/labs/PositionRadarLab.jsx',
+    'src/components/training/academy/labs/LingoDecoderLab.jsx',
+    'src/components/training/academy/labs/FloorRulingLab.jsx',
+    'src/components/training/academy/labs/HandMatrixTierLab.jsx',
+    'src/components/training/academy/labs/PotOddsOutsLab.jsx',
+    'src/components/training/academy/labs/BoardTextureActionLab.jsx',
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
+  ];
+  for (const rel of allLabFiles) {
+    const src = read(rel);
+    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist runs to /api/training/academy/lab-run`);
+    assert.match(src, /getAccessToken/, `${rel} must gate authenticated lab-run POST behind getAccessToken()`);
+    assert.doesNotMatch(src, /\bfetch\s*\(\s*['"]\/api\/training\//, `${rel} must use authedFetch, never raw fetch`);
+  }
+
+  // 2. Remaining 4 labs have Endless / Blitz procedural modes
+  assert.match(read('src/components/training/academy/labs/PositionRadarLab.jsx'), /Endless Seat Blitz/);
+  assert.match(read('src/components/training/academy/labs/TableFlowSimulatorLab.jsx'), /Endless Action-Order Blitz/);
+  assert.match(read('src/components/training/academy/labs/LingoDecoderLab.jsx'), /Endless 120-Term Blitz/);
+  assert.match(read('src/components/training/academy/labs/HandMatrixTierLab.jsx'), /Endless 169-Hand Snap Drill/);
+
+  // 3. Public Certificate Verification page uses recipientName (not broken graduateName) + crawler-ready SSR
+  const verifyPage = read('pages/hub/training/academy/verify/[code].js');
+  assert.match(verifyPage, /export async function getServerSideProps/);
+  assert.match(verifyPage, /certificate\?\.recipientName/);
+  assert.doesNotMatch(verifyPage, /certificate\?\.graduateName/, 'verify/[code].js must use recipientName matching certificate.js');
+
+  // 4. Dedicated Felt Lab page uses lazy LabDispatcher, Tier 1-5 live mastery strip & Lingo Vault
+  const feltLabPage = read('pages/hub/training/academy/felt-lab.js');
+  assert.match(feltLabPage, /LabDispatcher/);
+  assert.match(feltLabPage, /LingoEncyclopediaModal/);
+  assert.match(feltLabPage, /Felt Lab Champion/);
+
+  // 5. 10-Lab Arcade registers every canonical lab ID + Full-Curriculum Search + Study Notes export + Daily Pace
+  const arcade = read('src/components/training/academy/AcademyLabArcadeCard.jsx');
+  for (const labId of [
+    'showdown-judge',
+    'table-flow',
+    'position-radar',
+    'chip-stack-speed',
+    'lingo-decoder',
+    'floor-ruling',
+    'hand-matrix',
+    'pot-odds-outs',
+    'board-texture',
+    'felt-lab',
+  ]) {
+    assert.match(arcade, new RegExp(`['"]${labId}['"]`), `AcademyLabArcadeCard must list ${labId}`);
+  }
+  const search = read('src/components/training/academy/AcademyCurriculumSearch.jsx');
+  assert.match(search, /ALL_LESSONS/);
+  assert.match(search, /ALL_COURSES/);
+  assert.match(search, /ACADEMY_LINGO/);
+
+  const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSheet, /Copy All Notes/);
+  assert.match(cheatSheet, /Export \.TXT/);
+
+  const academyIndex = read('pages/hub/training/academy/index.js');
+  assert.match(academyIndex, /AcademyLabArcadeCard/);
+  assert.match(academyIndex, /AcademyCurriculumSearch/);
+  assert.match(academyIndex, /sp_academy_daily_pace_v1/);
+
+  // 6. Training Hub Ecosystem Bridges (Progress, Achievements, Study Plan) all guard with getAccessToken()
+  for (const rel of [
+    'pages/hub/training/progress.js',
+    'pages/hub/training/achievements.js',
+    'pages/hub/training/study-plan.js',
+  ]) {
+    const src = read(rel);
+    assert.match(src, /\/api\/training\/academy\/progress/, `${rel} must bridge to Academy progress`);
+    assert.match(src, /\/hub\/training\/academy/, `${rel} must link to /hub/training/academy`);
+    assert.match(src, /getAccessToken/, `${rel} must guard Academy progress fetch behind getAccessToken()`);
+  }
+});

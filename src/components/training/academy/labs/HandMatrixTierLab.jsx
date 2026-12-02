@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import {
   Grid3X3,
   Target,
@@ -11,8 +11,15 @@ import {
   ShieldAlert,
   Info,
   Award,
+  Flame,
+  Trophy,
+  Zap,
 } from 'lucide-react';
 import Card from '../../Card';
+import { trainingSounds } from '../../../../utils/trainingSounds';
+import { useHaptics } from '../../../../hooks/useHaptics';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const TOTAL_COMBOS = 1326;
@@ -437,8 +444,150 @@ const QUIZ_OPTIONS = [
   },
 ];
 
-export default function HandMatrixTierLab({ onComplete }) {
-  const [mode, setMode] = useState('explore'); // 'explore' | 'quiz'
+const SUITS = ['s', 'h', 'd', 'c'];
+const SNAP_MIN_PERSIST = 5;
+const PERSONAL_BEST_STORAGE_KEY = 'sp_academy_hand_matrix_best_streak';
+
+const ALL_169_HANDS = (() => {
+  const list = [];
+  for (let r = 0; r < RANKS.length; r += 1) {
+    for (let c = 0; c < RANKS.length; c += 1) {
+      list.push(getHandCode(r, c));
+    }
+  }
+  return list;
+})();
+
+const SB_SEAT_CONFIG = {
+  id: 'SB',
+  label: 'SB',
+  subtitle: 'Small Blind - Blind Steal',
+  targetLabel: 'about 43%',
+  accent: '#22D3EE',
+  summary:
+    'Folded to you in the Small Blind with only the Big Blind left. Raise a wide linear-plus-suited steal range rather than open-limping, while still folding dominated offsuit trash.',
+  hands: new Set(SEAT_CONFIGS[3].hands),
+};
+
+const SNAP_POSITIONS = [
+  ...SEAT_CONFIGS,
+  SB_SEAT_CONFIG,
+];
+
+const SNAP_RANGE_MAP = SNAP_POSITIONS.reduce((acc, cfg) => {
+  acc[cfg.id] = cfg;
+  return acc;
+}, {});
+
+const SNAP_DRILL_OPTIONS = [
+  {
+    id: 'open_raise',
+    label: 'Open Raise 2.5x-3x',
+    sub: 'Profitable First-In Raise From This Seat',
+    color: '#4ADE80',
+  },
+  {
+    id: 'late_only',
+    label: 'Open Raise Only In Late Position / Fold Here',
+    sub: 'Playable On CO, BTN, Or SB - Fold From Earlier Seats',
+    color: '#38BDF8',
+  },
+  {
+    id: 'fold_cleanly',
+    label: 'Fold Cleanly',
+    sub: 'Unprofitable Trash Or Dominated Trap From Every Seat',
+    color: '#F87171',
+  },
+  {
+    id: 'limp_trap',
+    label: 'Limp In (Trap!)',
+    sub: 'Call 1 Big Blind And Hope To Flop Well',
+    color: '#60A5FA',
+  },
+];
+
+function gradeSnapSpot(code, seatId) {
+  const seatCfg = SNAP_RANGE_MAP[seatId] || SEAT_CONFIGS[0];
+  if (seatCfg.hands.has(code)) {
+    return 'open_raise';
+  }
+  const opensLate =
+    SNAP_RANGE_MAP.CO.hands.has(code) ||
+    SNAP_RANGE_MAP.BTN.hands.has(code) ||
+    SNAP_RANGE_MAP.SB.hands.has(code);
+  if (opensLate) {
+    return 'late_only';
+  }
+  return 'fold_cleanly';
+}
+
+function buildCardsForCode(code) {
+  const r1 = code[0];
+  const r2 = code[1];
+  const type = getHandType(code);
+  const s1Idx = Math.floor(Math.random() * SUITS.length);
+  if (type === 'suited') {
+    const suit = SUITS[s1Idx];
+    return [
+      { rank: r1, suit },
+      { rank: r2, suit },
+    ];
+  }
+  const s2Idx = (s1Idx + 1 + Math.floor(Math.random() * 3)) % SUITS.length;
+  return [
+    { rank: r1, suit: SUITS[s1Idx] },
+    { rank: r2, suit: SUITS[s2Idx] },
+  ];
+}
+
+function dealSnapDrillHand(roundNum = 1) {
+  // Partition all 169 x 5 = 845 canonical (hand, seat) spots by exact graded answer so all 169 hands stay in play with balanced decisions
+  const roll = Math.random();
+  const desiredBucket = roll < 0.42 ? 'open_raise' : roll < 0.72 ? 'late_only' : 'fold_cleanly';
+
+  const matchingSpots = [];
+  for (let i = 0; i < ALL_169_HANDS.length; i += 1) {
+    const code = ALL_169_HANDS[i];
+    for (let j = 0; j < SNAP_POSITIONS.length; j += 1) {
+      const seatCfg = SNAP_POSITIONS[j];
+      if (gradeSnapSpot(code, seatCfg.id) === desiredBucket) {
+        matchingSpots.push({ code, seatCfg });
+      }
+    }
+  }
+
+  const pick = matchingSpots[Math.floor(Math.random() * matchingSpots.length)];
+  const code = pick.code;
+  const seatCfg = pick.seatCfg;
+  const correct = gradeSnapSpot(code, seatCfg.id);
+  const cards = buildCardsForCode(code);
+  const details = describeHand(code, seatCfg);
+  const openSeats = SNAP_POSITIONS.filter((s) => s.hands.has(code)).map((s) => s.id);
+
+  let headline = '';
+  if (correct === 'open_raise') {
+    headline = `Clean Open Raise From ${seatCfg.id} (${details.tierInfo.tier})`;
+  } else if (correct === 'late_only') {
+    headline = `Fold From ${seatCfg.id} - Save ${code} For ${openSeats.join(' / ')}`;
+  } else {
+    headline = `Pure Fold From Every Seat - Avoid Reverse Implied Odds`;
+  }
+
+  return {
+    id: `snap-${roundNum}-${seatCfg.id}-${code}`,
+    code,
+    seatCfg,
+    cards,
+    correct,
+    details,
+    openSeats,
+    headline,
+  };
+}
+
+export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
+  const haptic = useHaptics();
+  const [mode, setMode] = useState('explore'); // 'explore' | 'quiz' | 'snap'
   const [selectedSeatId, setSelectedSeatId] = useState('UTG');
   const [selectedHand, setSelectedHand] = useState('AKs');
 
@@ -446,8 +595,87 @@ export default function HandMatrixTierLab({ onComplete }) {
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [correctCount, setCorrectCount] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [quizBestStreak, setQuizBestStreak] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
   const [completedNotified, setCompletedNotified] = useState(false);
+  const runStartRef = useRef(Date.now());
+
+  // Endless 169-Hand Snap Drill state
+  const [snapRound, setSnapRound] = useState(1);
+  const [snapSpot, setSnapSpot] = useState(() => dealSnapDrillHand(1));
+  const [snapChoice, setSnapChoice] = useState(null);
+  const [snapScore, setSnapScore] = useState(0);
+  const [snapAnswered, setSnapAnswered] = useState(0);
+  const [snapStreak, setSnapStreak] = useState(0);
+  const [snapBestStreak, setSnapBestStreak] = useState(0);
+  const [personalBestStreak, setPersonalBestStreak] = useState(0);
+  const lastPersistedSnapRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+      if (Number.isFinite(saved) && saved > 0) {
+        setPersonalBestStreak(saved);
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+  }, []);
+
+  const playSfx = useCallback(
+    (name) => {
+      if (!soundEnabled) return;
+      try {
+        trainingSounds.init();
+        trainingSounds.setEnabled(true);
+        trainingSounds.play(name);
+      } catch (_) {
+        // ignore
+      }
+    },
+    [soundEnabled]
+  );
+
+  const persistLabRun = useCallback((modeName, runCorrect, runTotal, runBestStreak) => {
+    if (runTotal < 1 || !getAccessToken()) return;
+    const accuracyPct = runTotal > 0 ? Math.round((runCorrect / runTotal) * 100) : 0;
+    const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
+    authedFetch('/api/training/academy/lab-run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        labId: 'hand-matrix',
+        mode: modeName,
+        correctCount: runCorrect,
+        totalCount: runTotal,
+        accuracyPct,
+        bestStreak: runBestStreak,
+        durationSec,
+      }),
+    }).catch(() => {});
+  }, []);
+
+  const flushPendingSnapRun = useCallback(
+    (curScore, curAnswered, curBest) => {
+      if (curAnswered >= SNAP_MIN_PERSIST && curAnswered !== lastPersistedSnapRef.current) {
+        lastPersistedSnapRef.current = curAnswered;
+        persistLabRun('endless_169_snap_drill', curScore, curAnswered, curBest);
+      }
+    },
+    [persistLabRun]
+  );
+
+  const handleModeSwitch = (nextMode) => {
+    if (nextMode === mode) return;
+    haptic('light');
+    if (mode === 'snap') {
+      flushPendingSnapRun(snapScore, snapAnswered, snapBestStreak);
+    }
+    setMode(nextMode);
+    runStartRef.current = Date.now();
+  };
 
   const activeSeat = useMemo(
     () => SEAT_CONFIGS.find((s) => s.id === selectedSeatId) || SEAT_CONFIGS[0],
@@ -473,33 +701,118 @@ export default function HandMatrixTierLab({ onComplete }) {
   const handleQuizSelect = (choiceId) => {
     if (selectedAnswer !== null) return;
     setSelectedAnswer(choiceId);
-    if (choiceId === currentQuestion.correct) {
+    const ok = choiceId === currentQuestion.correct;
+    if (ok) {
       setCorrectCount((prev) => prev + 1);
+      const nextStreak = quizStreak + 1;
+      setQuizStreak(nextStreak);
+      setQuizBestStreak((prev) => Math.max(prev, nextStreak));
+      haptic('success');
+      playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+    } else {
+      setQuizStreak(0);
+      haptic('medium');
+      playSfx('incorrect');
     }
   };
 
   const handleQuizNext = () => {
+    haptic('light');
     if (quizIndex + 1 < QUIZ_HANDS.length) {
       setQuizIndex((prev) => prev + 1);
       setSelectedAnswer(null);
     } else {
       const finalPct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
       setQuizFinished(true);
+      persistLabRun('curated_trap_quiz', correctCount, QUIZ_HANDS.length, quizBestStreak);
       if (finalPct >= 70 && !completedNotified) {
         setCompletedNotified(true);
+        playSfx('mastery');
         onComplete?.();
       }
     }
   };
 
   const handleQuizRestart = () => {
+    haptic('light');
     setQuizIndex(0);
     setSelectedAnswer(null);
     setCorrectCount(0);
+    setQuizStreak(0);
+    setQuizBestStreak(0);
     setQuizFinished(false);
+    runStartRef.current = Date.now();
+  };
+
+  const handleSnapSelect = (choiceId) => {
+    if (snapChoice !== null) return;
+    setSnapChoice(choiceId);
+    const ok = choiceId === snapSpot.correct;
+    const nextAnswered = snapAnswered + 1;
+    const nextScore = ok ? snapScore + 1 : snapScore;
+    setSnapAnswered(nextAnswered);
+    setSnapScore(nextScore);
+
+    let nextBest = snapBestStreak;
+    if (ok) {
+      const nextStreak = snapStreak + 1;
+      setSnapStreak(nextStreak);
+      nextBest = Math.max(snapBestStreak, nextStreak);
+      setSnapBestStreak(nextBest);
+      if (nextBest > personalBestStreak) {
+        setPersonalBestStreak(nextBest);
+        try {
+          localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+        } catch (_) {
+          // ignore
+        }
+      }
+      haptic('success');
+      playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+    } else {
+      setSnapStreak(0);
+      haptic('medium');
+      playSfx('incorrect');
+    }
+
+    if (nextAnswered >= SNAP_MIN_PERSIST && nextAnswered % 5 === 0) {
+      lastPersistedSnapRef.current = nextAnswered;
+      persistLabRun('endless_169_snap_drill', nextScore, nextAnswered, nextBest);
+    }
+
+    const nextPct = Math.round((nextScore / nextAnswered) * 100);
+    if (nextAnswered >= 10 && nextPct >= 70 && !completedNotified) {
+      setCompletedNotified(true);
+      playSfx('mastery');
+      onComplete?.();
+    }
+  };
+
+  const handleSnapNext = () => {
+    haptic('light');
+    playSfx('deal');
+    const nextRound = snapRound + 1;
+    setSnapRound(nextRound);
+    setSnapChoice(null);
+    setSnapSpot(dealSnapDrillHand(nextRound));
+  };
+
+  const handleSnapReset = () => {
+    haptic('light');
+    flushPendingSnapRun(snapScore, snapAnswered, snapBestStreak);
+    setSnapRound(1);
+    setSnapChoice(null);
+    setSnapScore(0);
+    setSnapAnswered(0);
+    setSnapStreak(0);
+    setSnapBestStreak(0);
+    lastPersistedSnapRef.current = 0;
+    runStartRef.current = Date.now();
+    setSnapSpot(dealSnapDrillHand(1));
   };
 
   const finalScorePct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
+  const snapAccuracyPct = snapAnswered > 0 ? Math.round((snapScore / snapAnswered) * 100) : 0;
 
   return (
     <div className="sp-hm-root">
@@ -508,7 +821,7 @@ export default function HandMatrixTierLab({ onComplete }) {
           width: 100%;
           max-width: 960px;
           margin: 0 auto;
-          color: var(--sp-text-primary, #f1f5f9);
+          color: var(--sp-text-primary, #F8FAFC);
           font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
           box-sizing: border-box;
         }
@@ -520,9 +833,9 @@ export default function HandMatrixTierLab({ onComplete }) {
           outline-offset: 2px;
         }
         .sp-hm-card {
-          background: var(--sp-surface-1, #131321);
-          border: 1px solid var(--sp-border, #2f2f44);
-          border-radius: 16px;
+          background: var(--sp-surface-1, #0B1220);
+          border: 1px solid var(--sp-border, #283654);
+          border-radius: 8px;
           padding: 16px;
         }
         .sp-hm-header {
@@ -535,13 +848,18 @@ export default function HandMatrixTierLab({ onComplete }) {
         }
         .sp-hm-mode-bar {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
-          background: var(--sp-bg, #0a0a0a);
+          background: var(--sp-bg, #06101F);
           padding: 4px;
-          border-radius: 12px;
-          border: 1px solid var(--sp-border, #2f2f44);
+          border-radius: 8px;
+          border: 1px solid var(--sp-border, #283654);
           margin-bottom: 16px;
+        }
+        @media (max-width: 600px) {
+          .sp-hm-mode-bar {
+            grid-template-columns: minmax(0, 1fr);
+          }
         }
         .sp-hm-mode-btn {
           min-height: 44px;
@@ -549,10 +867,10 @@ export default function HandMatrixTierLab({ onComplete }) {
           align-items: center;
           justify-content: center;
           gap: 8px;
-          border-radius: 9px;
+          border-radius: 6px;
           border: 1px solid transparent;
           background: transparent;
-          color: var(--sp-text-tertiary, #94a3b8);
+          color: var(--sp-text-tertiary, #94A3B8);
           font-size: 13px;
           font-weight: 700;
           padding: 8px 12px;
@@ -572,10 +890,10 @@ export default function HandMatrixTierLab({ onComplete }) {
         }
         .sp-hm-seat-btn {
           min-height: 48px;
-          border-radius: 10px;
-          border: 1px solid var(--sp-border, #2f2f44);
-          background: var(--sp-surface-2, #1c1c2e);
-          color: var(--sp-text-secondary, #cbd5e1);
+          border-radius: 8px;
+          border: 1px solid var(--sp-border, #283654);
+          background: var(--sp-surface-2, #111A2E);
+          color: var(--sp-text-secondary, #CBD5E1);
           padding: 6px 8px;
           cursor: pointer;
           display: flex;
@@ -604,10 +922,10 @@ export default function HandMatrixTierLab({ onComplete }) {
           grid-template-columns: repeat(13, minmax(0, 1fr));
           gap: 2px;
           width: 100%;
-          background: var(--sp-bg, #0a0a0a);
+          background: var(--sp-bg, #06101F);
           padding: 6px;
-          border-radius: 12px;
-          border: 1px solid var(--sp-border, #2f2f44);
+          border-radius: 8px;
+          border: 1px solid var(--sp-border, #283654);
         }
         .sp-hm-cell {
           aspect-ratio: 1 / 1;
@@ -619,9 +937,10 @@ export default function HandMatrixTierLab({ onComplete }) {
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: clamp(8px, 1.85vw, 11px);
+          font-size: 12px;
           font-weight: 700;
-          letter-spacing: -0.02em;
+          letter-spacing: -0.04em;
+          overflow: hidden;
           cursor: pointer;
           transition: transform 0.1s ease, border-color 0.1s ease;
         }
@@ -635,17 +954,24 @@ export default function HandMatrixTierLab({ onComplete }) {
           gap: 10px;
           margin-top: 16px;
         }
+        .sp-hm-snap-options {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          margin-top: 16px;
+        }
         @media (max-width: 600px) {
-          .sp-hm-quiz-options {
+          .sp-hm-quiz-options,
+          .sp-hm-snap-options {
             grid-template-columns: minmax(0, 1fr);
           }
         }
         .sp-hm-quiz-btn {
           min-height: 58px;
-          border-radius: 12px;
-          border: 1px solid var(--sp-border, #2f2f44);
-          background: var(--sp-surface-2, #1c1c2e);
-          color: var(--sp-text-primary, #f1f5f9);
+          border-radius: 8px;
+          border: 1px solid var(--sp-border, #283654);
+          background: var(--sp-surface-2, #111A2E);
+          color: var(--sp-text-primary, #F8FAFC);
           padding: 10px 14px;
           text-align: left;
           cursor: pointer;
@@ -657,17 +983,17 @@ export default function HandMatrixTierLab({ onComplete }) {
         }
         .sp-hm-quiz-btn:hover:not(:disabled) {
           border-color: #00D4FF;
-          background: var(--sp-surface-3, #2a2a40);
+          background: var(--sp-surface-3, #18233C);
         }
         .sp-hm-quiz-btn:disabled {
           cursor: default;
         }
         .sp-hm-primary-btn {
           min-height: 46px;
-          border-radius: 10px;
+          border-radius: 8px;
           border: none;
-          background: linear-gradient(135deg, #00D4FF, #0284C7);
-          color: #04131c;
+          background: linear-gradient(135deg, #00D4FF, #3B82F6);
+          color: #040D18;
           font-weight: 800;
           font-size: 14px;
           padding: 10px 18px;
@@ -676,6 +1002,18 @@ export default function HandMatrixTierLab({ onComplete }) {
           align-items: center;
           justify-content: center;
           gap: 8px;
+        }
+        .sp-hm-stat-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 6px 10px;
+          border-radius: 6px;
+          background: #111A2E;
+          border: 1px solid #283654;
+          font-size: 12px;
+          font-weight: 700;
+          color: #CBD5E1;
         }
       ` }} />
 
@@ -694,32 +1032,50 @@ export default function HandMatrixTierLab({ onComplete }) {
                   color: '#00D4FF',
                 }}
               >
-                Lab 6 · Starting Hand Matrix &amp; Dominance
+                Lab 6 - Starting Hand Matrix &amp; Dominance
               </span>
             </div>
-            <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#f1f5f9' }}>
+            <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: '#F8FAFC' }}>
               13×13 Opening Matrix &amp; Trap Detector
             </h3>
           </div>
-          {completedNotified && (
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 12px',
-                borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.45)',
-                color: '#4ADE80',
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              <Award size={15} />
-              Lab Mastered
-            </div>
-          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            {mode === 'snap' && (
+              <>
+                <span className="sp-hm-stat-pill">
+                  <Trophy size={14} color="#38BDF8" />
+                  {snapScore}/{snapAnswered} ({snapAccuracyPct}%)
+                </span>
+                <span className="sp-hm-stat-pill">
+                  <Flame size={14} color="#60A5FA" />
+                  {snapStreak}
+                </span>
+                <span className="sp-hm-stat-pill">
+                  <Award size={14} color="#4ADE80" />
+                  Best {personalBestStreak}
+                </span>
+              </>
+            )}
+            {completedNotified && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  background: 'rgba(74, 222, 128, 0.14)',
+                  border: '1px solid rgba(74, 222, 128, 0.45)',
+                  color: '#4ADE80',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                <Award size={15} />
+                Lab Mastered
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Mode Switcher */}
@@ -730,7 +1086,7 @@ export default function HandMatrixTierLab({ onComplete }) {
             aria-selected={mode === 'explore'}
             data-active={mode === 'explore'}
             className="sp-hm-mode-btn"
-            onClick={() => setMode('explore')}
+            onClick={() => handleModeSwitch('explore')}
           >
             <Grid3X3 size={16} />
             <span>Explore Seat Ranges</span>
@@ -741,10 +1097,21 @@ export default function HandMatrixTierLab({ onComplete }) {
             aria-selected={mode === 'quiz'}
             data-active={mode === 'quiz'}
             className="sp-hm-mode-btn"
-            onClick={() => setMode('quiz')}
+            onClick={() => handleModeSwitch('quiz')}
           >
             <Target size={16} />
-            <span>Sort &amp; Spot Traps (10 Hands)</span>
+            <span>Sort &amp; Spot Traps (10)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'snap'}
+            data-active={mode === 'snap'}
+            className="sp-hm-mode-btn"
+            onClick={() => handleModeSwitch('snap')}
+          >
+            <Zap size={16} />
+            <span>Endless 169-Hand Snap Drill</span>
           </button>
         </div>
 
@@ -786,12 +1153,12 @@ export default function HandMatrixTierLab({ onComplete }) {
                 gap: 10,
                 padding: '10px 14px',
                 borderRadius: 8,
-                background: 'var(--sp-surface-2, #1c1c2e)',
+                background: 'var(--sp-surface-2, #111A2E)',
                 border: `1px solid ${activeSeat.accent}55`,
                 marginBottom: 14,
               }}
             >
-              <div style={{ flex: '1 1 280px', fontSize: 13, lineHeight: 1.45, color: '#cbd5e1' }}>
+              <div style={{ flex: '1 1 280px', fontSize: 13, lineHeight: 1.45, color: '#CBD5E1' }}>
                 <strong style={{ color: activeSeat.accent }}>{activeSeat.label} Opening Strategy: </strong>
                 {activeSeat.summary}
               </div>
@@ -801,22 +1168,22 @@ export default function HandMatrixTierLab({ onComplete }) {
                   alignItems: 'center',
                   gap: 12,
                   padding: '6px 12px',
-                  borderRadius: 10,
-                  background: 'rgba(10, 10, 10, 0.55)',
-                  border: '1px solid var(--sp-border, #2f2f44)',
+                  borderRadius: 8,
+                  background: 'rgba(6, 16, 31, 0.72)',
+                  border: '1px solid var(--sp-border, #283654)',
                   whiteSpace: 'nowrap',
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Range</div>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Range</div>
                   <div style={{ fontSize: 16, fontWeight: 800, color: activeSeat.accent }}>
                     {seatComboStats.percentage}%
                   </div>
                 </div>
-                <div style={{ width: 1, height: 24, background: '#2f2f44' }} />
+                <div style={{ width: 1, height: 24, background: '#283654' }} />
                 <div>
-                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Combos</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Combos</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
                     {seatComboStats.combos} / {TOTAL_COMBOS}
                   </div>
                 </div>
@@ -954,12 +1321,12 @@ export default function HandMatrixTierLab({ onComplete }) {
                 <div
                   style={{
                     padding: 12,
-                    borderRadius: 10,
-                    background: 'rgba(10, 10, 10, 0.45)',
-                    border: '1px solid var(--sp-border, #2f2f44)',
+                    borderRadius: 8,
+                    background: 'rgba(6, 16, 31, 0.65)',
+                    border: '1px solid var(--sp-border, #283654)',
                     fontSize: 13,
                     lineHeight: 1.5,
-                    color: '#e2e8f0',
+                    color: '#E2E8F0',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: '#00D4FF', marginBottom: 4 }}>
@@ -969,20 +1336,20 @@ export default function HandMatrixTierLab({ onComplete }) {
                   {inspectedDetails.openReason}
                 </div>
 
-                <div style={{ fontSize: 13, lineHeight: 1.5, color: '#cbd5e1' }}>
-                  <strong style={{ color: '#f1f5f9' }}>Playability: </strong>
+                <div style={{ fontSize: 13, lineHeight: 1.5, color: '#CBD5E1' }}>
+                  <strong style={{ color: '#F8FAFC' }}>Playability: </strong>
                   {inspectedDetails.playability}
                 </div>
 
                 <div
                   style={{
                     padding: 10,
-                    borderRadius: 10,
+                    borderRadius: 8,
                     background: 'rgba(59, 130, 246, 0.08)',
                     border: '1px solid rgba(59, 130, 246, 0.32)',
                     fontSize: 12,
                     lineHeight: 1.5,
-                    color: '#BFDBFE',
+                    color: '#BAE6FD',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: '#60A5FA', marginBottom: 3 }}>
@@ -1243,13 +1610,13 @@ export default function HandMatrixTierLab({ onComplete }) {
               </button>
               <button
                 type="button"
-                onClick={() => setMode('explore')}
+                onClick={() => handleModeSwitch('explore')}
                 style={{
                   minHeight: 46,
-                  borderRadius: 10,
-                  border: '1px solid var(--sp-border-strong, #44446a)',
+                  borderRadius: 8,
+                  border: '1px solid var(--sp-border-strong, #283654)',
                   background: 'transparent',
-                  color: '#e2e8f0',
+                  color: '#E2E8F0',
                   fontWeight: 700,
                   fontSize: 14,
                   padding: '10px 16px',
@@ -1263,6 +1630,243 @@ export default function HandMatrixTierLab({ onComplete }) {
                 <span>Back To 13×13 Matrix</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* MODE C: ENDLESS 169-HAND SNAP DRILL */}
+        {mode === 'snap' && (
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                marginBottom: 14,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <span
+                  className="sp-hm-stat-pill"
+                  style={{ color: '#00D4FF', borderColor: 'rgba(0, 212, 255, 0.4)' }}
+                >
+                  <Zap size={14} />
+                  {countLabel(snapRound, 'Hand')} - All 169 Combos
+                </span>
+                <span
+                  className="sp-hm-stat-pill"
+                  style={{
+                    color: snapSpot.seatCfg.accent,
+                    borderColor: `${snapSpot.seatCfg.accent}66`,
+                  }}
+                >
+                  Seat: {snapSpot.seatCfg.label} ({snapSpot.seatCfg.targetLabel})
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSnapReset}
+                style={{
+                  minHeight: 44,
+                  borderRadius: 8,
+                  border: '1px solid #283654',
+                  background: '#111A2E',
+                  color: '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  padding: '6px 12px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <RotateCcw size={14} />
+                <span>Reset Drill ({countLabel(snapAnswered, 'Hand')})</span>
+              </button>
+            </div>
+
+            <div
+              style={{
+                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.1), rgba(6, 16, 31, 0.9))',
+                border: '1px solid #283654',
+                borderRadius: 8,
+                padding: '20px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: 12,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: '#38BDF8',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                6-Max Cash - Folded To You In {snapSpot.seatCfg.label} ({snapSpot.seatCfg.subtitle})
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                {snapSpot.cards.map((c) => (
+                  <Card
+                    key={`${snapSpot.id}-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="large"
+                    animate="deal"
+                  />
+                ))}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 900,
+                  color: '#F8FAFC',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                {snapSpot.code} From {snapSpot.seatCfg.label}
+              </div>
+              <div style={{ fontSize: 13, color: '#94A3B8' }}>
+                Pick The Clean Beginner Preflop Decision Against Standard 6-Max Ranges:
+              </div>
+            </div>
+
+            <div className="sp-hm-snap-options" role="group" aria-label="169-hand snap drill decisions">
+              {SNAP_DRILL_OPTIONS.map((opt) => {
+                const isChosen = snapChoice === opt.id;
+                const isCorrectOpt = snapSpot.correct === opt.id;
+                let borderColor = '#283654';
+                let bg = '#111A2E';
+
+                if (snapChoice !== null) {
+                  if (isCorrectOpt) {
+                    borderColor = '#4ADE80';
+                    bg = 'rgba(74, 222, 128, 0.16)';
+                  } else if (isChosen && !isCorrectOpt) {
+                    borderColor = '#F87171';
+                    bg = 'rgba(248, 113, 113, 0.16)';
+                  }
+                }
+
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="sp-hm-quiz-btn"
+                    disabled={snapChoice !== null}
+                    onClick={() => handleSnapSelect(opt.id)}
+                    style={{ borderColor, background: bg }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>{opt.label}</span>
+                      {snapChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
+                      {snapChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
+                    </div>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {snapChoice !== null && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 16,
+                  borderRadius: 8,
+                  background:
+                    snapChoice === snapSpot.correct
+                      ? 'rgba(74, 222, 128, 0.1)'
+                      : 'rgba(248, 113, 113, 0.1)',
+                  border: `1px solid ${
+                    snapChoice === snapSpot.correct
+                      ? 'rgba(74, 222, 128, 0.45)'
+                      : 'rgba(248, 113, 113, 0.45)'
+                  }`,
+                }}
+                role="status"
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  {snapChoice === snapSpot.correct ? (
+                    <CheckCircle2 size={18} color="#4ADE80" />
+                  ) : (
+                    <AlertTriangle size={18} color="#F87171" />
+                  )}
+                  <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                    {snapChoice === snapSpot.correct ? 'Clean Read - ' : 'Range Check - '}
+                    {snapSpot.headline}
+                  </span>
+                </div>
+
+                <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+                  {snapChoice === 'limp_trap'
+                    ? `Never open-limp first in! Limping sacrifices fold equity and invites multiway pots out of position. ${snapSpot.details.openReason}`
+                    : snapSpot.details.openReason}
+                </p>
+
+                <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#94A3B8' }}>
+                  {snapSpot.details.dominanceNote}
+                </p>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 14 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: snapSpot.details.tierInfo.bg,
+                      border: `1px solid ${snapSpot.details.tierInfo.border}`,
+                      color: snapSpot.details.tierInfo.color,
+                    }}
+                  >
+                    {snapSpot.details.tierInfo.tier}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(6, 16, 31, 0.6)',
+                      border: '1px solid #283654',
+                      color: '#CBD5E1',
+                    }}
+                  >
+                    {countLabel(snapSpot.details.combos, 'Combo')}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      color: '#BAE6FD',
+                    }}
+                  >
+                    {snapSpot.openSeats.length > 0
+                      ? `Opens From: ${snapSpot.openSeats.join(', ')}`
+                      : 'Opens From: None (Fold All Seats)'}
+                  </span>
+                </div>
+
+                <button type="button" className="sp-hm-primary-btn" onClick={handleSnapNext}>
+                  <span>Deal Next Random Hand</span>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

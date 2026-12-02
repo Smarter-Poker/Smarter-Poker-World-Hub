@@ -12,10 +12,14 @@ import {
     Sparkles,
     Volume2,
     VolumeX,
+    Zap,
 } from 'lucide-react';
 import Card from '../../Card';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
+import { ACADEMY_LINGO } from '../../../../content/academy/lingo';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 /**
  * LingoDecoderLab - Lab 4: Poker Lingo Decoder & Hand Notation Builder
@@ -309,15 +313,73 @@ const NOTATION_HANDS = [
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const COMPLETE_TARGET = 5;
+const BLITZ_MIN_PERSIST = 5;
+const PERSONAL_BEST_STORAGE_KEY = 'sp_academy_lingo_decoder_best_streak';
+
+function shuffleItems(items) {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function dealLingoBlitzQuestion(recentSlugs = []) {
+    const recentSet = new Set(recentSlugs);
+    const eligible = ACADEMY_LINGO.filter((entry) => !recentSet.has(entry.slug));
+    const pool = eligible.length > 0 ? eligible : ACADEMY_LINGO;
+    const target = pool[Math.floor(Math.random() * pool.length)];
+
+    const sameCategory = shuffleItems(
+        ACADEMY_LINGO.filter(
+            (entry) =>
+                entry.slug !== target.slug &&
+                entry.category === target.category &&
+                entry.shortDef !== target.shortDef
+        )
+    );
+    const otherCategory = shuffleItems(
+        ACADEMY_LINGO.filter(
+            (entry) =>
+                entry.slug !== target.slug &&
+                entry.category !== target.category &&
+                entry.shortDef !== target.shortDef
+        )
+    );
+
+    const distractors = [];
+    const seenDefs = new Set([target.shortDef]);
+    for (const candidate of [...sameCategory.slice(0, 2), ...otherCategory, ...sameCategory.slice(2)]) {
+        if (!seenDefs.has(candidate.shortDef)) {
+            seenDefs.add(candidate.shortDef);
+            distractors.push(candidate.shortDef);
+        }
+        if (distractors.length === 3) break;
+    }
+
+    return {
+        slug: target.slug,
+        term: target.term,
+        category: target.category,
+        answer: target.shortDef,
+        example: target.example,
+        options: shuffleItems([target.shortDef, ...distractors]),
+    };
+}
 
 export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
-    const [mode, setMode] = useState('lingo'); // 'lingo' | 'notation'
+    const [mode, setMode] = useState('lingo'); // 'lingo' | 'notation' | 'blitz'
     const [localSound, setLocalSound] = useState(soundEnabled);
     const [mastered, setMastered] = useState(0);
+    const [curatedAnswered, setCuratedAnswered] = useState(0);
     const [streak, setStreak] = useState(0);
+    const [bestStreak, setBestStreak] = useState(0);
     const [completedBanner, setCompletedBanner] = useState(false);
     const completedRef = useRef(false);
+    const curatedPersistedRef = useRef(false);
+    const runStartRef = useRef(Date.now());
 
     // Mode A: Lingo Decoder state
     const [scenarioIdx, setScenarioIdx] = useState(0);
@@ -331,9 +393,66 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     const [suffix, setSuffix] = useState(''); // 's' | 'o' | 'none'
     const [notationSubmitted, setNotationSubmitted] = useState(false);
 
+    // Mode C: Endless 120-Term Blitz state
+    const recentSlugsRef = useRef([]);
+    const [blitzRound, setBlitzRound] = useState(1);
+    const [blitzQuestion, setBlitzQuestion] = useState(() => {
+        const first = dealLingoBlitzQuestion([]);
+        recentSlugsRef.current = [first.slug];
+        return first;
+    });
+    const [blitzChoice, setBlitzChoice] = useState(null);
+    const [blitzScore, setBlitzScore] = useState(0);
+    const [blitzAnswered, setBlitzAnswered] = useState(0);
+    const [blitzStreak, setBlitzStreak] = useState(0);
+    const [blitzBestStreak, setBlitzBestStreak] = useState(0);
+    const [personalBestStreak, setPersonalBestStreak] = useState(0);
+    const lastPersistedBlitzRef = useRef(0);
+
     useEffect(() => {
         setLocalSound(soundEnabled);
     }, [soundEnabled]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            if (Number.isFinite(saved) && saved > 0) {
+                setPersonalBestStreak(saved);
+            }
+        } catch (_) {
+            // ignore storage errors
+        }
+    }, []);
+
+    const persistLabRun = useCallback((modeName, correctCount, totalCount, runBestStreak) => {
+        if (totalCount < 1 || !getAccessToken()) return;
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
+        authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                labId: 'lingo-decoder',
+                mode: modeName,
+                correctCount,
+                totalCount,
+                accuracyPct,
+                bestStreak: runBestStreak,
+                durationSec,
+            }),
+        }).catch(() => {});
+    }, []);
+
+    const flushPendingBlitzRun = useCallback(
+        (curScore, curAnswered, curBest) => {
+            if (curAnswered >= BLITZ_MIN_PERSIST && curAnswered !== lastPersistedBlitzRef.current) {
+                lastPersistedBlitzRef.current = curAnswered;
+                persistLabRun('endless_120_term_blitz', curScore, curAnswered, curBest);
+            }
+        },
+        [persistLabRun]
+    );
 
     const playSfx = useCallback(
         (name) => {
@@ -349,19 +468,42 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
         [localSound]
     );
 
-    const recordCorrect = useCallback(() => {
-        setMastered((prev) => {
-            const next = prev + 1;
-            if (next >= COMPLETE_TARGET && !completedRef.current) {
+    const recordCuratedOutcome = useCallback(
+        (ok, sourceMode) => {
+            const nextAnswered = curatedAnswered + 1;
+            const nextMastered = ok ? mastered + 1 : mastered;
+            const nextStreak = ok ? streak + 1 : 0;
+            const nextBest = Math.max(bestStreak, nextStreak);
+            setCuratedAnswered(nextAnswered);
+            if (ok) {
+                setMastered(nextMastered);
+            }
+            setStreak(nextStreak);
+            setBestStreak(nextBest);
+
+            if (nextMastered >= COMPLETE_TARGET && !completedRef.current) {
                 completedRef.current = true;
                 setCompletedBanner(true);
                 playSfx('mastery');
-                onComplete?.({ mastered: next });
+                onComplete?.({ mastered: nextMastered });
+                if (!curatedPersistedRef.current) {
+                    curatedPersistedRef.current = true;
+                    persistLabRun(`curated_${sourceMode}`, nextMastered, nextAnswered, nextBest);
+                }
             }
-            return next;
-        });
-        setStreak((s) => s + 1);
-    }, [onComplete, playSfx]);
+        },
+        [bestStreak, curatedAnswered, mastered, onComplete, persistLabRun, playSfx, streak]
+    );
+
+    const handleModeSwitch = (nextMode) => {
+        if (nextMode === mode) return;
+        haptic('light');
+        if (mode === 'blitz') {
+            flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+        }
+        setMode(nextMode);
+        runStartRef.current = Date.now();
+    };
 
     // --- Mode A handlers ---
     const scenario = LINGO_SCENARIOS[scenarioIdx % LINGO_SCENARIOS.length];
@@ -370,15 +512,15 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     const handleLingoPick = (opt) => {
         if (lingoChoice !== null) return;
         setLingoChoice(opt);
-        if (opt === currentQ.answer) {
+        const ok = opt === currentQ.answer;
+        if (ok) {
             haptic('success');
             playSfx('correct');
-            recordCorrect();
         } else {
-            setStreak(0);
             haptic('medium');
             playSfx('incorrect');
         }
+        recordCuratedOutcome(ok, 'lingo');
     };
 
     const handleNextLingo = () => {
@@ -430,12 +572,11 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
         if (ok) {
             haptic('success');
             playSfx('correct');
-            recordCorrect();
         } else {
-            setStreak(0);
             haptic('medium');
             playSfx('incorrect');
         }
+        recordCuratedOutcome(ok, 'notation');
     };
 
     const handleNextHand = () => {
@@ -447,6 +588,79 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
         setNotationSubmitted(false);
         setHandIdx((i) => (i + 1) % NOTATION_HANDS.length);
     };
+
+    // --- Mode C handlers (Endless 120-Term Blitz) ---
+    const handleBlitzPick = (opt) => {
+        if (blitzChoice !== null) return;
+        setBlitzChoice(opt);
+        const ok = opt === blitzQuestion.answer;
+        const nextAnswered = blitzAnswered + 1;
+        const nextScore = ok ? blitzScore + 1 : blitzScore;
+        setBlitzAnswered(nextAnswered);
+        setBlitzScore(nextScore);
+
+        let nextBest = blitzBestStreak;
+        if (ok) {
+            const nextStreak = blitzStreak + 1;
+            setBlitzStreak(nextStreak);
+            nextBest = Math.max(blitzBestStreak, nextStreak);
+            setBlitzBestStreak(nextBest);
+            if (nextBest > personalBestStreak) {
+                setPersonalBestStreak(nextBest);
+                try {
+                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                } catch (_) {
+                    // ignore
+                }
+            }
+            haptic('success');
+            playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+        } else {
+            setBlitzStreak(0);
+            haptic('medium');
+            playSfx('incorrect');
+        }
+
+        if (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0) {
+            lastPersistedBlitzRef.current = nextAnswered;
+            persistLabRun('endless_120_term_blitz', nextScore, nextAnswered, nextBest);
+        }
+
+        if (nextScore >= COMPLETE_TARGET && !completedRef.current) {
+            completedRef.current = true;
+            setCompletedBanner(true);
+            playSfx('mastery');
+            onComplete?.({ mastered: nextScore });
+        }
+    };
+
+    const handleNextBlitz = () => {
+        haptic('light');
+        playSfx('questionLoad');
+        const nextQ = dealLingoBlitzQuestion(recentSlugsRef.current);
+        recentSlugsRef.current = [...recentSlugsRef.current.slice(-11), nextQ.slug];
+        setBlitzRound((r) => r + 1);
+        setBlitzChoice(null);
+        setBlitzQuestion(nextQ);
+    };
+
+    const handleResetBlitz = () => {
+        haptic('light');
+        flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+        const nextQ = dealLingoBlitzQuestion([]);
+        recentSlugsRef.current = [nextQ.slug];
+        setBlitzRound(1);
+        setBlitzChoice(null);
+        setBlitzScore(0);
+        setBlitzAnswered(0);
+        setBlitzStreak(0);
+        setBlitzBestStreak(0);
+        lastPersistedBlitzRef.current = 0;
+        runStartRef.current = Date.now();
+        setBlitzQuestion(nextQ);
+    };
+
+    const blitzAccuracy = blitzAnswered > 0 ? Math.round((blitzScore / blitzAnswered) * 100) : 0;
 
     const renderHighlightedSentence = () => {
         const token = currentQ.token;
@@ -484,9 +698,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     max-width: 100%;
                     overflow-x: hidden;
                     background: var(--sp-bg, #0B1220);
-                    color: var(--sp-text-primary, #F1F5F9);
+                    color: var(--sp-text-primary, #F8FAFC);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px;
                     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                 }
@@ -513,7 +727,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 .ld-icon-box {
                     width: 40px;
                     height: 40px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: rgba(0, 212, 255, 0.14);
                     border: 1px solid rgba(0, 212, 255, 0.35);
                     color: #00D4FF;
@@ -537,7 +751,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 5px;
                     padding: 6px 10px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                     font-size: 0.78rem;
@@ -547,7 +761,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 .ld-icon-btn {
                     min-width: 44px;
                     min-height: 44px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #CBD5E1;
@@ -558,14 +772,19 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 }
                 .ld-tabs {
                     display: grid;
-                    grid-template-columns: 1fr 1fr;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
                     gap: 8px;
                     margin-bottom: 14px;
+                }
+                @media (max-width: 600px) {
+                    .ld-tabs {
+                        grid-template-columns: 1fr;
+                    }
                 }
                 .ld-tab-btn {
                     min-height: 46px;
                     padding: 10px 12px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #CBD5E1;
@@ -588,7 +807,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     padding: 10px 14px;
                     margin-bottom: 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
@@ -598,7 +817,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 .ld-quote-box {
                     background: linear-gradient(135deg, #111A2E 0%, #152238 100%);
                     border: 1px solid rgba(0, 212, 255, 0.3);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 16px;
                     margin-bottom: 14px;
                 }
@@ -606,7 +825,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     margin: 8px 0 0;
                     font-size: 1rem;
                     line-height: 1.65;
-                    color: #F1F5F9;
+                    color: #F8FAFC;
                     font-weight: 500;
                 }
                 .ld-options-col {
@@ -618,10 +837,10 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 .ld-opt-btn {
                     min-height: 48px;
                     padding: 12px 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
-                    color: #F1F5F9;
+                    color: #F8FAFC;
                     font-size: 0.86rem;
                     font-weight: 600;
                     text-align: left;
@@ -649,19 +868,29 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     margin-top: 12px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 12px;
+                    border-radius: 8px;
                     padding: 12px 14px;
                     font-size: 0.85rem;
                     line-height: 1.5;
                     color: #CBD5E1;
                 }
+                .ld-example-box {
+                    margin-top: 10px;
+                    padding: 10px 12px;
+                    border-radius: 6px;
+                    background: rgba(0, 212, 255, 0.08);
+                    border: 1px solid rgba(0, 212, 255, 0.3);
+                    color: #BAE6FD;
+                    font-size: 0.84rem;
+                    line-height: 1.5;
+                }
                 .ld-next-btn {
                     min-height: 46px;
                     padding: 10px 18px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: none;
-                    background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
-                    color: #07101D;
+                    background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%);
+                    color: #040D18;
                     font-size: 0.9rem;
                     font-weight: 800;
                     cursor: pointer;
@@ -674,9 +903,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     cursor: not-allowed;
                 }
                 .ld-builder-stage {
-                    background: radial-gradient(ellipse at center, #132A2E 0%, #0D1928 75%, #0A111D 100%);
+                    background: radial-gradient(ellipse at center, #132A2E 0%, #0D1928 75%, #06101F 100%);
                     border: 1px solid rgba(0, 212, 255, 0.28);
-                    border-radius: 14px;
+                    border-radius: 8px;
                     padding: 16px;
                     text-align: center;
                     margin-bottom: 14px;
@@ -689,31 +918,31 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     min-height: 48px;
                     padding: 8px 20px;
                     margin-top: 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: #0B1220;
                     border: 2px solid #00D4FF;
                     font-size: 1.4rem;
                     font-weight: 800;
                     letter-spacing: 0.08em;
-                    color: #67E8F9;
+                    color: #22D3EE;
                 }
                 .ld-rank-grid {
                     display: grid;
-                    grid-template-columns: repeat(7, 1fr);
+                    grid-template-columns: repeat(13, 1fr);
                     gap: 6px;
                     margin-bottom: 12px;
                 }
-                @media (min-width: 560px) {
+                @media (max-width: 600px) {
                     .ld-rank-grid {
-                        grid-template-columns: repeat(13, 1fr);
+                        grid-template-columns: repeat(7, 1fr);
                     }
                 }
                 .ld-key-btn {
                     min-height: 44px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
-                    color: #F1F5F9;
+                    color: #F8FAFC;
                     font-size: 0.92rem;
                     font-weight: 800;
                     cursor: pointer;
@@ -725,7 +954,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 .ld-key-btn.active {
                     border-color: #00D4FF;
                     background: rgba(0, 212, 255, 0.18);
-                    color: #67E8F9;
+                    color: #22D3EE;
                 }
                 .ld-suffix-grid {
                     display: grid;
@@ -743,20 +972,39 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="ld-title">Poker Lingo Decoder &amp; Notation Builder</h3>
                         <p className="ld-subtitle">
-                            Translate Real Poker Table Talk And Build Pro-Standard Shorthand Notation.
+                            Translate Real Poker Table Talk, Build Shorthand Notation, And Drill All 120 Terms.
                         </p>
                     </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className="ld-stat-pill">
-                        <Trophy size={14} color="#38BDF8" />
-                        Mastered {mastered}/{COMPLETE_TARGET}
-                    </span>
-                    <span className="ld-stat-pill">
-                        <Flame size={14} color="#60A5FA" />
-                        {streak}
-                    </span>
+                    {mode === 'blitz' ? (
+                        <>
+                            <span className="ld-stat-pill">
+                                <Trophy size={14} color="#38BDF8" />
+                                {blitzScore}/{blitzAnswered} ({blitzAccuracy}%)
+                            </span>
+                            <span className="ld-stat-pill">
+                                <Flame size={14} color="#60A5FA" />
+                                {blitzStreak}
+                            </span>
+                            <span className="ld-stat-pill">
+                                <Award size={14} color="#4ADE80" />
+                                Best {personalBestStreak}
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <span className="ld-stat-pill">
+                                <Trophy size={14} color="#38BDF8" />
+                                Mastered {mastered}/{COMPLETE_TARGET}
+                            </span>
+                            <span className="ld-stat-pill">
+                                <Flame size={14} color="#60A5FA" />
+                                {streak}
+                            </span>
+                        </>
+                    )}
                     <button
                         type="button"
                         className="ld-icon-btn"
@@ -771,7 +1019,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
             {completedBanner && (
                 <div className="ld-complete-banner" role="status">
                     <Award size={18} />
-                    Fluent In Poker Lingo! You Mastered {mastered} Rounds - Keep Practicing Both Modes.
+                    Fluent In Poker Lingo! You Mastered {countLabel(Math.max(mastered, blitzScore), 'Round')} - Keep Practicing Across All Modes.
                 </div>
             )}
 
@@ -781,10 +1029,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     role="tab"
                     className="ld-tab-btn"
                     aria-selected={mode === 'lingo'}
-                    onClick={() => {
-                        haptic('light');
-                        setMode('lingo');
-                    }}
+                    onClick={() => handleModeSwitch('lingo')}
                 >
                     <MessageSquare size={16} />
                     Decode Table Talk (8)
@@ -794,24 +1039,31 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     role="tab"
                     className="ld-tab-btn"
                     aria-selected={mode === 'notation'}
-                    onClick={() => {
-                        haptic('light');
-                        setMode('notation');
-                    }}
+                    onClick={() => handleModeSwitch('notation')}
                 >
                     <BookOpen size={16} />
                     Notation Builder (12)
                 </button>
+                <button
+                    type="button"
+                    role="tab"
+                    className="ld-tab-btn"
+                    aria-selected={mode === 'blitz'}
+                    onClick={() => handleModeSwitch('blitz')}
+                >
+                    <Zap size={16} />
+                    Endless 120-Term Blitz
+                </button>
             </div>
 
-            {mode === 'lingo' ? (
+            {mode === 'lingo' && (
                 <div>
                     <div className="ld-quote-box">
                         <div
                             style={{
                                 display: 'flex',
                                 justifyContent: 'space-between',
-                                fontSize: '0.74rem',
+                                fontSize: '0.75rem',
                                 fontWeight: 700,
                                 color: '#00D4FF',
                                 textTransform: 'uppercase',
@@ -819,7 +1071,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                             }}
                         >
                             <span>
-                                Scenario {(scenarioIdx % LINGO_SCENARIOS.length) + 1} of{' '}
+                                Scenario {(scenarioIdx % LINGO_SCENARIOS.length) + 1} Of{' '}
                                 {LINGO_SCENARIOS.length}
                             </span>
                             <span>
@@ -829,7 +1081,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                         <p className="ld-quote-text">&ldquo;{renderHighlightedSentence()}&rdquo;</p>
                     </div>
 
-                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#F1F5F9' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#F8FAFC' }}>
                         {currentQ.prompt}
                     </div>
 
@@ -894,12 +1146,14 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                         </div>
                     )}
                 </div>
-            ) : (
+            )}
+
+            {mode === 'notation' && (
                 <div>
                     <div className="ld-builder-stage">
                         <div
                             style={{
-                                fontSize: '0.74rem',
+                                fontSize: '0.75rem',
                                 fontWeight: 700,
                                 color: '#94A3B8',
                                 textTransform: 'uppercase',
@@ -907,7 +1161,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                 marginBottom: 10,
                             }}
                         >
-                            Hand {(handIdx % NOTATION_HANDS.length) + 1} Of {NOTATION_HANDS.length} · Build
+                            Hand {(handIdx % NOTATION_HANDS.length) + 1} Of {NOTATION_HANDS.length} - Build
                             The Exact Shorthand Notation
                         </div>
 
@@ -1031,9 +1285,135 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                 )}
                                 {builtNotation === currentHand.target
                                     ? `Exact Match: ${currentHand.target}!`
-                                    : `Correct Notation: ${currentHand.target} (You built: ${builtNotation})`}
+                                    : `Correct Notation: ${currentHand.target} (You Built: ${builtNotation})`}
                             </div>
                             <div>{currentHand.ruleTip}</div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {mode === 'blitz' && (
+                <div>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 12,
+                        }}
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                            <span className="ld-stat-pill" style={{ color: '#00D4FF', borderColor: 'rgba(0, 212, 255, 0.4)' }}>
+                                <Zap size={14} />
+                                {countLabel(blitzRound, 'Term')} - {ACADEMY_LINGO.length}-Term Lexicon
+                            </span>
+                            <span className="ld-stat-pill">{blitzQuestion.category}</span>
+                        </div>
+                        <button
+                            type="button"
+                            className="ld-icon-btn"
+                            style={{ padding: '0 12px', gap: 6, fontSize: '0.8rem', fontWeight: 700 }}
+                            onClick={handleResetBlitz}
+                        >
+                            <RotateCcw size={14} />
+                            Reset Blitz ({countLabel(blitzAnswered, 'Term')})
+                        </button>
+                    </div>
+
+                    <div className="ld-quote-box">
+                        <div
+                            style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                color: '#38BDF8',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.06em',
+                                marginBottom: 6,
+                            }}
+                        >
+                            Decode This Poker Term ({blitzQuestion.category})
+                        </div>
+                        <div
+                            style={{
+                                fontSize: '1.3rem',
+                                fontWeight: 800,
+                                color: '#F8FAFC',
+                                lineHeight: 1.3,
+                            }}
+                        >
+                            {blitzQuestion.term}
+                        </div>
+                    </div>
+
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#CBD5E1' }}>
+                        Pick The Exact Table Meaning:
+                    </div>
+
+                    <div className="ld-options-col" role="group" aria-label="120-term blitz definitions">
+                        {blitzQuestion.options.map((opt) => {
+                            let cls = '';
+                            if (blitzChoice !== null) {
+                                if (opt === blitzQuestion.answer) cls = 'correct';
+                                else if (opt === blitzChoice) cls = 'wrong';
+                            }
+                            return (
+                                <button
+                                    key={opt}
+                                    type="button"
+                                    className={`ld-opt-btn ${cls}`}
+                                    disabled={blitzChoice !== null}
+                                    onClick={() => handleBlitzPick(opt)}
+                                >
+                                    {blitzChoice !== null && opt === blitzQuestion.answer && (
+                                        <CheckCircle2 size={17} style={{ flexShrink: 0 }} />
+                                    )}
+                                    {blitzChoice !== null &&
+                                        opt === blitzChoice &&
+                                        opt !== blitzQuestion.answer && (
+                                            <XCircle size={17} style={{ flexShrink: 0 }} />
+                                        )}
+                                    <span>{opt}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {blitzChoice !== null && (
+                        <div
+                            className="ld-feedback"
+                            style={{
+                                borderColor:
+                                    blitzChoice === blitzQuestion.answer
+                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        : 'rgba(248, 113, 113, 0.5)',
+                            }}
+                            role="status"
+                        >
+                            <div
+                                style={{
+                                    fontWeight: 700,
+                                    color: blitzChoice === blitzQuestion.answer ? '#4ADE80' : '#F87171',
+                                    marginBottom: 4,
+                                }}
+                            >
+                                {blitzChoice === blitzQuestion.answer
+                                    ? `Decoded Correctly - ${blitzQuestion.term}!`
+                                    : `Exact Meaning Of ${blitzQuestion.term}:`}
+                            </div>
+                            <div>{blitzQuestion.answer}</div>
+                            <div className="ld-example-box">
+                                <strong style={{ color: '#00D4FF' }}>Real Table Example: </strong>
+                                {blitzQuestion.example}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                                <button type="button" className="ld-next-btn" onClick={handleNextBlitz}>
+                                    Next Lexicon Term
+                                    <ChevronRight size={17} />
+                                </button>
+                            </div>
                         </div>
                     )}
                 </div>
