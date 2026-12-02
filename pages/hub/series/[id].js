@@ -127,7 +127,16 @@ function formatDateRange(startDate, endDate) {
 }
 
 function formatMoney(amount, currency = 'USD') {
-  return formatPokerMoney(amount, { currency, freeLabel: 'Free', emptyLabel: 'N/A' });
+  if (typeof formatPokerMoney === 'function') {
+    return formatPokerMoney(amount, { currency, freeLabel: 'Free', emptyLabel: 'N/A' });
+  }
+  if (amount === null || amount === undefined) return 'N/A';
+  if (amount === 0) return 'Free';
+  return '$' + Number(amount).toLocaleString('en-US');
+}
+
+function safeSeriesCurrency(item, fallback = 'USD') {
+  return typeof inferCurrencyForEvent === 'function' ? inferCurrencyForEvent(item) : fallback;
 }
 
 function formatEventDate(dateStr) {
@@ -1499,13 +1508,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
           {events.length > 0 ? (
             <>
-            <FestivalItineraryBuilder
-              title={series.name || 'Poker Series'}
-              events={events}
-              selectedIds={itineraryIds}
-              currency={inferCurrencyForEvent(series)}
-              onClear={clearItinerary}
-            />
+            {typeof FestivalItineraryBuilder === 'function' && (
+              <FestivalItineraryBuilder
+                title={series.name || 'Poker Series'}
+                events={events}
+                selectedIds={itineraryIds}
+                currency={safeSeriesCurrency(series)}
+                onClear={clearItinerary}
+              />
+            )}
             <div className="events-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="events-table" aria-label="Official Tournament Event Schedule">
                 <caption className="sr-only">
@@ -1549,8 +1560,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               <span className="event-time-sub">{format12HourTime(evt.start_time) || extractTimeFromName(evt.event_name)}</span>
                             )}
                           </td>
-                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, inferCurrencyForEvent(evt) !== 'USD' ? inferCurrencyForEvent(evt) : inferCurrencyForEvent(series)) : 'TBD'}</td>
-                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, inferCurrencyForEvent(evt) !== 'USD' ? inferCurrencyForEvent(evt) : inferCurrencyForEvent(series)) : '--'}</td>
+                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : 'TBD'}</td>
+                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : '--'}</td>
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>
