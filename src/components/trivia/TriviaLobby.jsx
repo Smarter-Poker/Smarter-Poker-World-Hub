@@ -104,9 +104,15 @@ function readDeduplicatedPvpRatings(accountKey) {
     cache: 'no-store',
   })
     .then(async (response) => {
-      if (!response.ok) return null;
+      if (!response.ok) {
+        pvpRatingsFetchCache.delete(cacheKey);
+        return null;
+      }
       const payload = await response.json().catch(() => null);
-      if (payload?.success !== true) return null;
+      if (payload?.success !== true) {
+        pvpRatingsFetchCache.delete(cacheKey);
+        return null;
+      }
       const viewer = payload?.viewer;
       const badge = viewer && Number.isFinite(Number(viewer.elo))
         ? {
@@ -344,6 +350,21 @@ export default function TriviaLobby({
       }
     };
   }, [prefetchRoute]);
+
+  useEffect(() => {
+    const resetRouting = () => {
+      routingRef.current = false;
+      setIsRouting(false);
+    };
+    router.events?.on?.('routeChangeComplete', resetRouting);
+    router.events?.on?.('routeChangeError', resetRouting);
+    window.addEventListener('pageshow', resetRouting);
+    return () => {
+      router.events?.off?.('routeChangeComplete', resetRouting);
+      router.events?.off?.('routeChangeError', resetRouting);
+      window.removeEventListener('pageshow', resetRouting);
+    };
+  }, [router.events]);
 
   const routeToMode = async (modeId, { autostart = false } = {}) => {
     if (routingRef.current) return;
