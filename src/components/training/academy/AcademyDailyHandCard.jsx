@@ -1653,7 +1653,7 @@ export default function AcademyDailyHandCard() {
                     res === true
                       ? '1px solid #4ADE80'
                       : res === false
-                        ? '1px solid #FB923C'
+                        ? '1px solid #F87171'
                         : isActive
                           ? '1px solid #00D4FF'
                           : '1px solid rgba(148, 163, 184, 0.24)',
@@ -1661,7 +1661,7 @@ export default function AcademyDailyHandCard() {
                     res === true
                       ? 'rgba(74, 222, 128, 0.16)'
                       : res === false
-                        ? 'rgba(251, 146, 60, 0.16)'
+                        ? 'rgba(248, 113, 113, 0.16)'
                         : isActive
                           ? 'rgba(0, 212, 255, 0.18)'
                           : '#06101F',
@@ -1800,13 +1800,13 @@ export default function AcademyDailyHandCard() {
                     revealed && isOptimalChoice
                       ? '1px solid #4ADE80'
                       : isPicked && !isOptimalChoice
-                        ? '1px solid #FB923C'
+                        ? '1px solid #F87171'
                         : '1px solid rgba(0, 212, 255, 0.34)',
                   background:
                     revealed && isOptimalChoice
                       ? 'rgba(74, 222, 128, 0.18)'
                       : isPicked && !isOptimalChoice
-                        ? 'rgba(251, 146, 60, 0.18)'
+                        ? 'rgba(248, 113, 113, 0.18)'
                         : 'rgba(0, 212, 255, 0.08)',
                   color: '#F8FAFC',
                 }}
@@ -1825,10 +1825,10 @@ export default function AcademyDailyHandCard() {
               borderRadius: 6,
               background: isCurrentOptimal
                 ? 'rgba(74, 222, 128, 0.12)'
-                : 'rgba(251, 146, 60, 0.12)',
+                : 'rgba(248, 113, 113, 0.12)',
               border: isCurrentOptimal
                 ? '1px solid rgba(74, 222, 128, 0.38)'
-                : '1px solid rgba(251, 146, 60, 0.38)',
+                : '1px solid rgba(248, 113, 113, 0.38)',
               display: 'grid',
               gap: 8,
             }}

@@ -433,14 +433,14 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   border: picked
                     ? right
                       ? '1px solid #4ADE80'
-                      : '1px solid #FB923C'
+                      : '1px solid #F87171'
                     : active
                       ? '1px solid #00D4FF'
                       : '1px solid rgba(148, 163, 184, 0.22)',
                   background: picked
                     ? right
                       ? 'rgba(74, 222, 128, 0.16)'
-                      : 'rgba(251, 146, 60, 0.16)'
+                      : 'rgba(248, 113, 113, 0.16)'
                     : active
                       ? 'rgba(0, 212, 255, 0.18)'
                       : '#06101F',
@@ -601,13 +601,13 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                       revealed && isRight
                         ? '1px solid #4ADE80'
                         : isPicked && !isRight
-                          ? '1px solid #FB923C'
+                          ? '1px solid #F87171'
                           : '1px solid rgba(148, 163, 184, 0.25)',
                     background:
                       revealed && isRight
                         ? 'rgba(74, 222, 128, 0.16)'
                         : isPicked && !isRight
-                          ? 'rgba(251, 146, 60, 0.16)'
+                          ? 'rgba(248, 113, 113, 0.16)'
                           : 'rgba(255, 255, 255, 0.03)',
                     color: '#F8FAFC',
                   }}
@@ -628,10 +628,10 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                 borderRadius: 6,
                 background: isOptimal
                   ? 'rgba(74, 222, 128, 0.12)'
-                  : 'rgba(251, 146, 60, 0.14)',
+                  : 'rgba(248, 113, 113, 0.14)',
                 border: isOptimal
                   ? '1px solid rgba(74, 222, 128, 0.4)'
-                  : '1px solid rgba(251, 146, 60, 0.45)',
+                  : '1px solid rgba(248, 113, 113, 0.45)',
                 display: 'grid',
                 gap: 8,
               }}

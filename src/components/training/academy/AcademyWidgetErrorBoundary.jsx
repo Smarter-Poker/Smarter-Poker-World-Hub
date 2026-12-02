@@ -36,9 +36,9 @@ export default class AcademyWidgetErrorBoundary extends React.Component {
           role="alert"
           style={{
             padding: '18px 20px',
-            borderRadius: 14,
+            borderRadius: 8,
             background: 'rgba(15, 23, 42, 0.88)',
-            border: '1px solid rgba(245, 158, 11, 0.35)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
             color: '#E2E8F0',
             display: 'flex',
             alignItems: 'center',
