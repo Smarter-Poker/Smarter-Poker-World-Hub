@@ -124,9 +124,10 @@ test('PNM API security, privacy, caching, and offset-resolution source invariant
   assert.match(followAlerts, /supabaseServerClient/, 'follow-alerts uses resilient supabaseServerClient');
 
   const venues = read('pages/api/poker/venues.js');
-  assert.match(venues, /schedule_last_scraped_at/, 'single-venue query loads schedule_last_scraped_at internally');
+  assert.match(venues, /const scheduleLastScrapedAt = venues\[0\]\?\.schedule_last_scraped_at \?\? null;\s*const venue = projectPublicVenueRow\(venues\[0\]\);/, 'single-venue query captures schedule_last_scraped_at internally then projects public allow-list');
+  assert.match(venues, /schedule_last_scraped_at: scheduleLastScrapedAt/, 'schedule freshness receives internal schedule_last_scraped_at without exposing it on venue');
+  assert.doesNotMatch(venues, /\bvenue\s*=\s*projectPublicVenueRow\(venue\)/, 'const venue must never be reassigned');
   assert.match(venues, /data\.is_suppressed \|\| data\.is_active === false/, 'direct ID lookup rejects inactive venues');
-  assert.match(venues, /venue = projectPublicVenueRow\(venue\)/, 'single-venue response projects public allow-list before redaction');
   assert.match(venues, /const resolvedIdStr = String\(venue\?\.id/, 'single-venue subqueries use resolved venue.id');
 
   const series = read('pages/api/poker/series.js');
