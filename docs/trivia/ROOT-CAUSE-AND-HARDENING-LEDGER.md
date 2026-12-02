@@ -131,3 +131,16 @@ Owner standing rule. After finishing a set of fixes:
   * *1v1 PvP & Anti-Cheat Feel:* Pre-match Opponent Scouting strip (`data-pvp-opponent-scouting="true"`), one-tap `"Copy Receipt Summary"` on settled Nightly & 1v1 receipts, live-clock copy-friction (`user-select: none`) on active Nightly/PvP stems, and 5-second shot-clock audio/haptic tension cues (`clockHeartbeatTick` + `questionSpotlightDeal`).
   * *Growth & Study:* Zero-auth 3-question `GuestSampleQuizCard` on `/hub/trivia` (zero DB/Diamond writes), Wordle-style `"Copy Spoiler-Free Grid"` + `?targetScore=N` `"Beat My Score"` challenge banner, and account-scoped `"Save To Study Deck"` bookmarking across `PostSettlementReviewDrawer` + `/hub/trivia/study`.
   * Gates: `__tests__/trivia-wave-a-conversion-ux-20261201.test.mjs` (registered in `__tests__/_test-guards-exist.test.mjs`).
+
+
+### Wave B Master Roadmap Hardening (2026-12-01)
+- **B1 — Server-Backed All-Time PvP Rivalries (`pages/api/trivia/pvp/rivalries.js` + `PvpCompetitiveExperience.jsx`):**
+  * Root cause prevented: Client-side rivalries previously aggregated only the 5-row active history page, hiding older human head-to-head series during pre-match scouting and lobby cards.
+  * Permanent fix: Standalone rate-limited, auth-gated `GET /api/trivia/pvp/rivalries` paging authoritative `trivia_pvp_history_v1` (up to 5 pages x 20 = 100 settled matches) through `toPvpHistoryDto` and `buildPvpRivalryCards`, preserving zero direct `.from()` table reads in `pvpApiHandler.js` and full Smarter Horse exclusion.
+- **B2 — Ops Watchdog, Push Outbox Monitor, Empirical Outlier Detector & Post-Nightly Scorecard (`src/lib/trivia/opsWatchdogModel.mjs`, `pages/api/admin/trivia-ops-watchdog.js`, `pages/admin/trivia-pool.js`):**
+  * Permanent fix: Read-only operator-authenticated watchdog inspecting active Trivia crons (explicitly ignoring retired `trivia-tournament-tick` and treating empty `cron_health_log` honestly as `no_telemetry`), 24h Trivia `push_outbox` + `push_dispatch_runs`, `trivia_question_answer_stats` empirical `<15%` / `>96%` outliers (`>= 30` human answers), and `trivia_tournament_schedule_v1` + `trivia_question_health_v1` Post-Nightly Scorecard inside the `'watchdog'` tab of `/admin/trivia-pool`.
+- **B3 — Indexable Public SEO/AEO Poker Quiz Landing Pages (`src/lib/trivia/publicQuizTopics.mjs`, `pages/hub/trivia/quiz/[topic].js`):**
+  * Permanent fix: 4 verified SSR interactive 5-question poker quiz topics (`icm-bubble-basics`, `gto-preflop-fundamentals`, `poker-rules-etiquette`, `wsop-poker-history`) emitting Schema.org `Quiz` + `BreadcrumbList`, Vercel Edge cache headers (`setPublicSeoHtmlCache`), `<= 44` char raw titles, `>= 110` char descriptions, zero DB/Diamond writes, and honest CTAs.
+- **B4 & B5 — Playwright Mobile/Desktop Trivia Smoke Spec & 8 PM CT Load Benchmark CLI (`e2e/trivia-wave-b-smoke.spec.ts`, `playwright.config.ts`, `scripts/trivia/benchmark-round-open-load.mjs`):**
+  * Permanent fix: Isolated `trivia-wave-b-smoke` Playwright project verifying `390x844` and `1440x900` viewports across 6 Trivia routes, plus a read-only allowlisted burst latency benchmark tool.
+  * Gates: `__tests__/trivia-wave-b-ops-rivalries-seo-20261201.test.mjs` (registered in `__tests__/_test-guards-exist.test.mjs`).
