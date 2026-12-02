@@ -5,6 +5,7 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 /**
  * Lightweight, zero-chrome embeddable widget showing live cash games and
  * upcoming daily tournaments for any Poker Near Me venue.
+ * Cross-origin iframe framing is configured via /embed/:path* in next.config.js.
  *
  * Embed snippet:
  *   <iframe src="https://smarter.poker/embed/poker-venue/bellagio-poker-room" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
@@ -21,31 +22,45 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setVenue(null);
+    setLiveGames([]);
+    setTournaments([]);
 
     fetch(`/api/poker/venues?id=${encodeURIComponent(initialSlug)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(async (payload) => {
         if (cancelled) return;
-        const v = payload?.data || payload?.venue || null;
+        const rawData = Array.isArray(payload?.data) ? payload.data[0] : payload?.data;
+        const v = rawData || payload?.venue || null;
         if (!v || !v.id) {
-          setError('Poker room not found');
+          setError('Poker Room Not Found');
           setLoading(false);
           return;
         }
         setVenue(v);
+        const isNumericId = /^\d+$/.test(String(v.id));
+        const dtVenueParam = isNumericId
+          ? String(v.id)
+          : (v.venue_type === 'home_game' ? `home_game_${v.id}` : null);
         const [ltRes, dtRes] = await Promise.all([
-          fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-          fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          isNumericId
+            ? fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
+          dtVenueParam
+            ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (cancelled) return;
-        const matchedLive = Array.isArray(ltRes?.venues) ? ltRes.venues[0] : null;
+        const matchedLive = Array.isArray(ltRes?.venues)
+          ? ltRes.venues.find((lv) => String(lv.venue_id) === String(v.id)) || null
+          : null;
         setLiveGames(Array.isArray(matchedLive?.games) ? matchedLive.games.slice(0, 6) : []);
         setTournaments(Array.isArray(dtRes?.tournaments) ? dtRes.tournaments.slice(0, 5) : []);
         setLoading(false);
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Unable to load room schedule right now.');
+          setError('Unable To Load Room Schedule Right Now.');
           setLoading(false);
         }
       });
@@ -91,16 +106,21 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
                 <p className="pnm-embed-muted">Check Full Profile For Current Cash Game List.</p>
               ) : (
                 <ul className="pnm-embed-list">
-                  {liveGames.map((g, idx) => (
-                    <li key={`${g.game}-${idx}`} className="pnm-embed-row">
-                      <span className="pnm-embed-row-main">{g.canonical?.canonicalLabel || g.game}</span>
-                      <span className="pnm-embed-row-meta">
-                        {Number(g.tables_running) > 0
-                          ? `${g.tables_running} Tables${Number(g.players_waiting) > 0 ? ` • ${g.players_waiting} Wait` : ''}`
-                          : 'Spread'}
-                      </span>
-                    </li>
-                  ))}
+                  {liveGames.map((g, idx) => {
+                    const count = Number(g.tables_running) || 0;
+                    const wait = Number(g.players_waiting) || 0;
+                    const showCount = g.live_count_known && count > 0;
+                    const isEst = Boolean(g.is_simulated || g.observation_kind === 'estimated');
+                    const countLabel = showCount
+                      ? `${isEst ? '~' : ''}${count} ${count === 1 ? 'Table' : 'Tables'}${isEst ? ' (Est.)' : ''}${wait > 0 ? ` • ${wait} Wait` : ''}`
+                      : 'Spread';
+                    return (
+                      <li key={`${g.game}-${idx}`} className="pnm-embed-row">
+                        <span className="pnm-embed-row-main">{g.canonical?.canonicalLabel || g.game}</span>
+                        <span className="pnm-embed-row-meta">{countLabel}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -245,8 +265,6 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
 
 export async function getServerSideProps(context) {
   const slug = String(context.params?.slug || '').trim();
-  // Explicitly allow iframe embedding from external poker room & blog sites
-  context.res.setHeader('Content-Security-Policy', 'frame-ancestors *');
   context.res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
   return {
     props: { initialSlug: slug },

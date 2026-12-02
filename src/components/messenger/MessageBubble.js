@@ -1178,7 +1178,7 @@ export function MessageBubble({
                         const meta = message.media_metadata || message.metadata;
                         if (message.message_type === 'invoice' && meta?.kind === 'accounting_invoice' &&
                             (meta?.accounting_verified === true || isUnverifiedCorrectionPlaceholder(meta))) {
-                            return <AccountingInvoiceCard renderPaymentStatus={id => <InvoicePaymentStatus invoiceId={id} theme={C} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
+                            return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
                         }
                         // Auto-sent cashout request from the player to their agent.

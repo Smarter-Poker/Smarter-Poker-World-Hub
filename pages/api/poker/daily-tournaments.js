@@ -221,6 +221,7 @@ async function handler(req, res) {
                       },
                       tournaments: [],
                       byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                      stateCounts: {},
                       byState: {},
                       stats: { total: 0 },
                   });
@@ -366,6 +367,7 @@ async function handler(req, res) {
                   },
                   tournaments: [],
                   byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                  stateCounts: {},
                   byState: {},
                   stats: { total: 0 },
               });
@@ -429,6 +431,7 @@ async function handler(req, res) {
                   },
                   tournaments: [],
                   byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                  stateCounts: {},
                   byState: {},
                   stats: { total: 0 },
               });
@@ -1019,6 +1022,7 @@ async function handler(req, res) {
               meta: { generatedAt: new Date().toISOString(), degraded: true, source: 'unavailable', warnings: ['request_failed'] },
               tournaments: [],
               byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+              stateCounts: {},
               byState: {},
               stats: { total: 0 }
           });

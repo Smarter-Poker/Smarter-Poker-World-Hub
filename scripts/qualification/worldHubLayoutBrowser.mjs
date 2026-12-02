@@ -233,7 +233,10 @@ try {
         const banner = document.querySelector('[data-testid="guest-conversion-bar"]');
         const stage = document.querySelector('[data-hub-carousel-stage]').getBoundingClientRect();
         const header = document.querySelector('[data-layout-test-header]').getBoundingClientRect();
-        return showBanner ? banner && stage.top >= banner.getBoundingClientRect().bottom : !banner && stage.top <= header.bottom + 12;
+        if (!showBanner) return !banner && stage.top <= header.bottom + 12;
+        if (!banner) return false;
+        const bannerRect = banner.getBoundingClientRect();
+        return Math.abs(bannerRect.top - header.bottom) <= 2 && stage.top >= bannerRect.bottom;
       }, expectBanner);
       const { geometry, mainCards } = await page.evaluate(activeRenderer => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };

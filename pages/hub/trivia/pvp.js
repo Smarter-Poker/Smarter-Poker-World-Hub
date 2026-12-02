@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -19,6 +20,10 @@ import { VALID_CHALLENGE_STAKES } from '../../../src/lib/trivia/socialGrowthHelp
 
 const CHALLENGE_CODE_RE = /^[A-Z0-9]{6,16}$/;
 const PVP_REALTIME_EVENTS = ['match_update', 'ticket_update', 'state_update', 'settlement_update'];
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 
 // The route remains private until both the Phase 5 database contract and its
 // server release flag are enabled. Horse eligibility has its own independent
@@ -405,6 +410,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                 title="Head To Head Poker Trivia"
                 description="Play Server-Graded Head To Head Poker Trivia With A Server-Quoted Diamond Stake, Human-First Matchmaking, Shared Questions And A Durable Settlement Record."
                 canonical="/hub/trivia/pvp"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=1V1+PVP+BATTLE&title=Head+To+Head+Poker+Trivia&subtitle=Server-Quoted+Diamond+Stakes+%7C+Live+Elo+Ratings"
             />
             <HubPageSummarySchema page="trivia-pvp" />
             <div
@@ -513,6 +519,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                     />
                 </main>
             </div>
+            <TriviaKeyboardShortcutsModal />
             <style jsx>{`
                 .trivia-pvp-shell {
                     min-height: 540px;

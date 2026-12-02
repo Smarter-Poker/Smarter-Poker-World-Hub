@@ -121,17 +121,19 @@ function venueIndex() {
 
 function decodeSeriesPayload(series) {
   if (!series || typeof series !== 'object') return series;
-  const name = decodeScrapedTournamentText(series.name);
-  const seriesName = decodeScrapedTournamentText(series.series_name);
-  if (!name && !seriesName) return null;
+  const decodedName = decodeScrapedTournamentText(series.name);
+  const decodedSeriesName = decodeScrapedTournamentText(series.series_name);
+  const canonicalTitle = decodedSeriesName || decodedName;
+  if (!canonicalTitle) return null;
+  const decodeNullable = (val) => (val == null ? null : (decodeScrapedTournamentText(val) || null));
   return {
     ...series,
     city: cleanScrapedCity(decodeScrapedTournamentText(series.city), venueIndex()),
-    name,
-    series_name: seriesName,
-    short_name: decodeScrapedTournamentText(series.short_name),
-    venue: decodeScrapedTournamentText(series.venue),
-    venue_name: decodeScrapedTournamentText(series.venue_name),
+    name: decodedName || canonicalTitle,
+    series_name: decodedSeriesName || canonicalTitle,
+    short_name: decodeNullable(series.short_name),
+    venue: decodeNullable(series.venue),
+    venue_name: decodeNullable(series.venue_name),
     events: Array.isArray(series.events)
       ? series.events.map(decodeSeriesEventPayload).filter(Boolean)
       : series.events,
@@ -225,21 +227,25 @@ function lookupVenueById(venueId) {
   return venueByIdLookup.get(String(venueId)) || null;
 }
 
-function findVenueId(venueName) {
+function findVenueId(venueName, stateHint = null) {
   if (!venueName) return null;
   const raw = String(venueName).trim();
-  if (!raw || raw.toLowerCase() === 'unknown') return null;
+  if (!raw || raw.length < 4 || raw.toLowerCase() === 'unknown') return null;
+  const wantState = stateHint ? String(stateHint).trim().toUpperCase() : null;
+  const stateMatches = (id) => {
+    if (!wantState) return true;
+    const lv = lookupVenueById(id);
+    if (!lv?.state) return true;
+    return String(lv.state).trim().toUpperCase() === wantState;
+  };
   const lower = raw.toLowerCase();
-  if (venueNameLookup[lower]) return venueNameLookup[lower];
+  if (venueNameLookup[lower] && stateMatches(venueNameLookup[lower])) return venueNameLookup[lower];
   const norm = normalizeForMatch(raw);
-  if (norm && venueNormLookup.has(norm)) return venueNormLookup.get(norm);
+  if (norm && venueNormLookup.has(norm) && stateMatches(venueNormLookup.get(norm))) return venueNormLookup.get(norm);
   const aliasNorm = normalizeForMatch(resolveVenueName(raw));
-  if (aliasNorm && venueNormLookup.has(aliasNorm)) return venueNormLookup.get(aliasNorm);
+  if (aliasNorm && venueNormLookup.has(aliasNorm) && stateMatches(venueNormLookup.get(aliasNorm))) return venueNormLookup.get(aliasNorm);
   const core = normalizeVenueName(raw);
-  if (core && venueCoreLookup.has(core)) return venueCoreLookup.get(core);
-  for (const [name, id] of Object.entries(venueNameLookup || {})) {
-    if (lower.indexOf(name) !== -1 || name.indexOf(lower) !== -1) return id;
-  }
+  if (core && core.length >= 4 && venueCoreLookup.has(core) && stateMatches(venueCoreLookup.get(core))) return venueCoreLookup.get(core);
   return null;
 }
 
@@ -379,14 +385,16 @@ async function handler(req, res) {
 
       // [API-S1 FIX] Was Math.min(..., 300) — meaning the list endpoint max was 300 even with
       // 999+ series in DB. Raised to 999 to match the actual query range below.
-      const parsedLimit = Math.min(parseInt(limit, 10) || 70, 999);
+      const parsedLimit = Math.max(1, Math.min(parseInt(limit, 10) || 70, 999));
 
       // --- Single series by ID ---
       // CRITICAL: Must search BOTH tables since list endpoint merges tournament_series
       // AND poker_series. Cards link to real DB IDs from either table.
       if (id) {
-        const numericId = parseInt(id, 10);
+        const idStr = String(id).trim();
+        const numericId = /^\d+$/.test(idStr) ? parseInt(idStr, 10) : NaN;
         if (isNaN(numericId) || numericId < 1) {
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(400).json({ success: false, error: 'Invalid id parameter' });
         }
 
@@ -437,29 +445,37 @@ async function handler(req, res) {
               series_name: ts.series_name || ts.name || '',
               source_table: 'tournament_series',
             };
-            if (singleSeries.venue_id == null) {
-              const matchedId = findVenueId(singleSeries.venue_name || singleSeries.venue);
-              if (matchedId != null) singleSeries.venue_id = matchedId;
-            }
-            if (!singleSeries.venue_slug && singleSeries.venue_id != null) {
-              const lv = lookupVenueById(singleSeries.venue_id);
-              if (lv?.slug) singleSeries.venue_slug = lv.slug;
-            }
 
             // The two historical parent tables overlap. Reconcile metadata only
             // from a newer poker_series observation of the exact same source;
             // the helper preserves this tournament_series route id.
             if (ts.series_uid) {
-              const { data: psTwin, error: psTwinError } = await getSupabase()
+              const { data: psTwinRows, error: psTwinError } = await getSupabase()
                 .from('poker_series')
                 .select('*')
                 .eq('series_uid', ts.series_uid)
                 .or('is_suppressed.is.null,is_suppressed.eq.false')
                 .in('data_quality', SERVABLE_SERIES_QUALITIES)
-                .maybeSingle();
+                .limit(1);
               if (psTwinError) throw psTwinError;
+              const psTwin = Array.isArray(psTwinRows) ? psTwinRows[0] : psTwinRows;
               if (psTwin && isServableSeriesParentEvidence(psTwin)) {
                 singleSeries = reconcileTournamentSeriesEvidence(singleSeries, psTwin);
+              }
+            }
+            if (singleSeries.venue_id == null) {
+              const candidateName = (singleSeries.venue_name && String(singleSeries.venue_name).toLowerCase() !== 'unknown')
+                ? singleSeries.venue_name
+                : singleSeries.venue;
+              const matchedId = findVenueId(candidateName, singleSeries.state);
+              if (matchedId != null) singleSeries.venue_id = matchedId;
+            }
+            if (singleSeries.venue_id != null) {
+              const lv = lookupVenueById(singleSeries.venue_id);
+              if (lv?.slug) singleSeries.venue_slug = lv.slug;
+              if ((!singleSeries.venue_name || String(singleSeries.venue_name).toLowerCase() === 'unknown') && lv?.name) {
+                singleSeries.venue_name = lv.name;
+                singleSeries.venue = lv.name;
               }
             }
           }
@@ -487,11 +503,12 @@ async function handler(req, res) {
               // Normalize poker_series fields to match tournament_series shape.
               // Echo back the id exactly as the caller sent it so the detail
               // page's follow/activity/results keys stay stable.
-              const resolvedSingleVenueId = ps.venue_id ?? findVenueId(ps.venue_name);
+              const resolvedSingleVenueId = ps.venue_id ?? findVenueId(ps.venue_name, ps.state);
               const linkedSingleVenue = lookupVenueById(resolvedSingleVenueId);
-              const resolvedSingleVenueName = (ps.venue_name && String(ps.venue_name).trim())
-                ? ps.venue_name
-                : (linkedSingleVenue?.name || ps.venue_name || '');
+              const rawPsVenue = ps.venue_name && String(ps.venue_name).trim();
+              const resolvedSingleVenueName = (rawPsVenue && rawPsVenue.toLowerCase() !== 'unknown')
+                ? rawPsVenue
+                : (linkedSingleVenue?.name || rawPsVenue || '');
               singleSeries = {
                 id: numericId,
                 source_table: 'poker_series',
@@ -511,11 +528,16 @@ async function handler(req, res) {
                 start_date: ps.start_date,
                 end_date: ps.end_date,
                 total_events: ps.event_count,
+                event_count: ps.event_count,
+                total_guaranteed: ps.total_guaranteed,
                 main_event_buyin: ps.main_event_buyin,
-                main_event_guaranteed: ps.total_guaranteed,
+                main_event_guaranteed: ps.main_event_guaranteed || ps.total_guaranteed,
                 series_type: ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional',
                 source_url: ps.source_url,
                 logo_url: ps.logo_url,
+                last_scraped: ps.last_scraped || null,
+                scrape_timestamp: ps.scrape_timestamp || null,
+                updated_at: ps.updated_at || null,
               };
             }
           }
@@ -807,7 +829,10 @@ async function handler(req, res) {
           if (!entry.series_name && entry.name) entry.series_name = entry.name;
           if (!entry.name && entry.series_name) entry.name = entry.series_name;
           if (entry.venue_id == null) {
-            const matchedId = findVenueId(entry.venue_name || entry.venue);
+            const candidateName = (entry.venue_name && String(entry.venue_name).toLowerCase() !== 'unknown')
+              ? entry.venue_name
+              : entry.venue;
+            const matchedId = findVenueId(candidateName, entry.state);
             if (matchedId != null) entry.venue_id = matchedId;
           }
           if (!entry.venue_slug && entry.venue_id != null) {

@@ -207,3 +207,15 @@ test('isNarrowingType distinguishes widening vs narrowing types and CLI exits wi
     assert.equal(okRun.status, 0, okRun.stderr);
   });
 });
+
+test('build-safety-gate.yml directly executes check-migration-column-safety.mjs against PR migrations', () => {
+  const wf = fs.readFileSync(
+    path.resolve(path.dirname(GATE_PATH), '..', '..', '.github', 'workflows', 'build-safety-gate.yml'),
+    'utf8',
+  );
+  assert.match(
+    wf,
+    /node\s+scripts\/ci\/check-migration-column-safety\.mjs/,
+    'build-safety-gate.yml must execute scripts/ci/check-migration-column-safety.mjs directly, not only its fixture unit test',
+  );
+});

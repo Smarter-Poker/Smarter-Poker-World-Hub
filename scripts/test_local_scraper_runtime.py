@@ -651,6 +651,31 @@ class RuntimeProof(unittest.TestCase):
             neighbor.terminate()
             neighbor.wait()
 
+    def test_storage_headroom_and_runtime_drift_report_exact_state(self):
+        headroom_ok = runtime.check_storage_headroom(self.root, min_free_bytes=1)
+        self.assertFalse(headroom_ok['low_space'])
+        self.assertGreater(headroom_ok['free_bytes'], 0)
+        headroom_low = runtime.check_storage_headroom(self.root, min_free_bytes=10**18)
+        self.assertTrue(headroom_low['low_space'])
+
+        result = self.install()
+        drift_clean = runtime.check_runtime_drift(result, self.repo)
+        self.assertFalse(drift_clean['behind'])
+        self.assertEqual(drift_clean['component_files_changed'], [])
+
+        # Advance origin/main on a component file and confirm drift flags behind=True.
+        daemon = self.repo / 'scripts/pokeratlas-live-daemon.py'
+        daemon.write_text(daemon.read_text() + '\n# drift change\n')
+        self.git('add', 'scripts/pokeratlas-live-daemon.py')
+        self.git('commit', '-qm', 'advance daemon')
+        new_sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', new_sha)
+
+        drift_behind = runtime.check_runtime_drift(result, self.repo)
+        self.assertTrue(drift_behind['behind'])
+        self.assertEqual(drift_behind['repo_sha'], new_sha)
+        self.assertEqual(drift_behind['component_files_changed'], ['scripts/pokeratlas-live-daemon.py'])
+
 
 class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
     """2026-11-14: a PokerAtlas collector outlived its runner, held the writer
@@ -720,6 +745,7 @@ class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
                 self.assertIn('watch_supervisor()', tail)
         source = (scripts / 'local_scraper_runtime.py').read_text()
         self.assertIn("'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())", source)
+        self.assertIn('scripts/operational_alerts.py', runtime.COMPONENTS['tours'][0])
 
 
 if __name__ == '__main__':

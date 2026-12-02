@@ -1740,6 +1740,11 @@ export default function TriviaPoolDashboard({
                                                     failed: watchdogData.pushOutbox?.failed || 0,
                                                 },
                                                 burnRateCritical: watchdogData.burnRateForecast?.criticalCount || 0,
+                                                thinCoverageBuckets: ALL.flatMap((cat) =>
+                                                    ['easy', 'medium', 'hard']
+                                                        .map((diff) => ({ category: cat, difficulty: diff, count: Number(byCat?.[cat]?.[diff]) || 0 }))
+                                                        .filter((bucket) => bucket.count < 25)
+                                                ),
                                                 horseRealism: watchdogData.horseAndFunnel?.horseRealism || null,
                                                 funnel7d: watchdogData.horseAndFunnel?.funnel7d || null,
                                             };
@@ -1794,6 +1799,53 @@ export default function TriviaPoolDashboard({
                                 {watchdogError}
                             </div>
                         ) : null}
+
+                        <div
+                            data-admin-coverage-matrix="true"
+                            style={{
+                                marginBottom: 16,
+                                padding: 14,
+                                borderRadius: 8,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                                <strong style={{ fontSize: 13, color: '#f2f7ff' }}>
+                                    Servable Pool Coverage Matrix (Category By Difficulty, Floor 25)
+                                </strong>
+                                <span style={{ fontSize: 12, color: '#86daff' }}>
+                                    {`${ALL.flatMap((cat) => ['easy', 'medium', 'hard'].filter((d) => (Number(byCat?.[cat]?.[d]) || 0) < 25)).length} Thin Buckets (<25)`}
+                                </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                                {ALL.map((cat) => {
+                                    const row = byCat?.[cat] || { easy: 0, medium: 0, hard: 0, total: 0 };
+                                    const hasThin = row.easy < 25 || row.medium < 25 || row.hard < 25;
+                                    return (
+                                        <div
+                                            key={cat}
+                                            style={{
+                                                padding: '8px 10px',
+                                                borderRadius: 6,
+                                                background: '#050607',
+                                                border: `1px solid ${hasThin ? '#ef4444' : '#445e77'}`,
+                                                fontSize: 12,
+                                            }}
+                                        >
+                                            <div style={{ fontWeight: 700, color: '#f2f7ff', marginBottom: 4 }}>
+                                                {PRETTY[cat] || cat}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: 8, color: '#bdd0e2' }}>
+                                                <span style={{ color: row.easy < 25 ? '#ef4444' : '#4ade80' }}>E:{row.easy}</span>
+                                                <span style={{ color: row.medium < 25 ? '#ef4444' : '#4ade80' }}>M:{row.medium}</span>
+                                                <span style={{ color: row.hard < 25 ? '#ef4444' : '#4ade80' }}>H:{row.hard}</span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
 
                         {watchdogLoading && !watchdogData ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: '#bdd0e2' }}>

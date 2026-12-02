@@ -640,9 +640,11 @@ export function parseTournamentFeePct(buyIn, tournamentName = '') {
 }
 
 /**
- * Classify tournament structure pace from blind level duration and starting stack.
+ * Classify tournament structure pace from blind level duration, starting stack,
+ * and explicit title/format tokens (Turbo, Hyper-Turbo, Deepstack) without
+ * fabricating speeds for unmarked rows.
  */
-export function classifyTournamentStructureSpeed(startingStack, levelMinutes) {
+export function classifyTournamentStructureSpeed(startingStack, levelMinutes, nameOrFormat = '') {
   const mins = Number(levelMinutes);
   const stack = Number(startingStack);
   if (Number.isFinite(mins) && mins > 0) {
@@ -651,13 +653,17 @@ export function classifyTournamentStructureSpeed(startingStack, levelMinutes) {
     if (mins >= 30 && (!Number.isFinite(stack) || stack >= 20000)) return 'Deepstack';
     return 'Standard';
   }
+  const text = String(nameOrFormat || '').toLowerCase();
+  if (/\bhyper[\s-]?turbo\b|\bhyper\b/.test(text)) return 'Hyper-Turbo';
+  if (/\bturbo\b/.test(text)) return 'Turbo';
+  if (/\b(?:deep\s*stack|deepstack|mega\s*stack|super\s*stack|monster\s*stack)\b/.test(text)) return 'Deepstack';
   if (Number.isFinite(stack) && stack >= 30000) return 'Deepstack';
   return null;
 }
 
 /**
  * Compute lightweight decision-intelligence fields and strip internal scraper
- * columns from a public daily-tournament API row.
+ * columns from a public daily-tournament API row (including nested flights[]).
  */
 export function sanitizePublicTournamentRow(row) {
   if (!row || typeof row !== 'object') return row;
@@ -670,6 +676,14 @@ export function sanitizePublicTournamentRow(row) {
     data_quality: _dq,
     ...publicRow
   } = row;
+  publicRow.guaranteed = normalizeTournamentGuarantee(
+    publicRow.guaranteed,
+    publicRow.buy_in,
+    publicRow.tournament_name,
+  );
+  if (Array.isArray(publicRow.flights)) {
+    publicRow.flights = publicRow.flights.map((f) => sanitizePublicTournamentRow(f));
+  }
   const bi = Number(publicRow.buy_in);
   const gtd = Number(publicRow.guaranteed);
   const entriesToCover = Number.isFinite(bi) && bi > 0 && Number.isFinite(gtd) && gtd > 0
@@ -679,6 +693,7 @@ export function sanitizePublicTournamentRow(row) {
   const structureSpeed = classifyTournamentStructureSpeed(
     publicRow.starting_stack,
     publicRow.level_duration_minutes,
+    `${publicRow.tournament_name || ''} ${publicRow.format || ''}`,
   );
   if (entriesToCover !== null) publicRow.entries_to_cover = entriesToCover;
   if (feePct !== null) publicRow.fee_pct = feePct;

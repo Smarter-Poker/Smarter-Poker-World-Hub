@@ -24,6 +24,7 @@ export default function ShareResultCardModal({
     const [copyState, setCopyState] = useState('idle');
     const [linkCopyState, setLinkCopyState] = useState('idle');
     const [shareState, setShareState] = useState('idle');
+    const [downloadState, setDownloadState] = useState('idle');
     const resetTimerRef = useRef(null);
 
     useEffect(() => () => {
@@ -136,6 +137,28 @@ export default function ShareResultCardModal({
         await handleCopyGrid();
     };
 
+    const handleDownloadPng = async () => {
+        setDownloadState('saving');
+        try {
+            const res = await fetch(cardUrl, { cache: 'no-store' });
+            if (!res.ok) throw new Error('download_failed');
+            const blob = await res.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = objectUrl;
+            anchor.download = `smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.png`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+            setDownloadState('saved');
+            scheduleReset(setDownloadState);
+        } catch (_err) {
+            if (typeof window !== 'undefined') window.open(cardUrl, '_blank', 'noopener,noreferrer');
+            setDownloadState('idle');
+        }
+    };
+
     return (
         <TriviaConsoleDialog
             open={open}
@@ -192,6 +215,23 @@ export default function ShareResultCardModal({
                         ink="green"
                         onClick={handleCopyCardLink}
                     />
+                    <button
+                        type="button"
+                        data-download-card-png="true"
+                        onClick={handleDownloadPng}
+                        className="tc-word tc-ink--cyan"
+                        style={{
+                            padding: '10px 14px',
+                            minHeight: '44px',
+                            borderRadius: '8px',
+                            border: '1px solid #86daff',
+                            background: '#050607',
+                            cursor: 'pointer',
+                            fontWeight: 700,
+                        }}
+                    >
+                        {downloadState === 'saving' ? 'Saving PNG...' : downloadState === 'saved' ? 'PNG Saved!' : 'Save Card PNG'}
+                    </button>
                     <a
                         href={cardUrl}
                         target="_blank"

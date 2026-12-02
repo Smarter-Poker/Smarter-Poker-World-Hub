@@ -362,7 +362,13 @@ export default function TriviaAchievements() {
     return (
         <TriviaErrorBoundary pageName="Achievements">
             <>
-                <SEOHead title="Trivia Achievements - Verified Awards" description="Track Server-Verified Poker Trivia Achievements And Settled Award Receipts." canonical="/hub/trivia/achievements" noindex />
+                <SEOHead
+                    title="Trivia Achievements - Verified Awards"
+                    description="Track Server-Verified Poker Trivia Achievements And Settled Award Receipts."
+                    canonical="/hub/trivia/achievements"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ACHIEVEMENTS&title=Poker+Trivia+Achievements&subtitle=Server-Verified+Milestones+%7C+Instant+Diamond+Rewards"
+                    noindex
+                />
                 <PageTransition>
                     <div className="smarterdesign trivia-progress-page trivia-progress-page--achievements" data-trivia-family="progress" data-trivia-surface="achievements">
                         <UniversalHeader pageDepth={2} />

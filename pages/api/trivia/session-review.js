@@ -18,6 +18,7 @@ function serviceClient() {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
 
@@ -45,10 +46,12 @@ export default async function handler(req, res) {
     }
 
     try {
+        const rpcStartedAt = Date.now();
         const { data, error } = await client.rpc('trivia_post_settlement_review_v1', {
             p_user_id: user.id,
             p_session_id: sessionId,
         });
+        const rpcMs = Date.now() - rpcStartedAt;
         if (error) {
             try { reportApiError(error, { route: 'trivia/session-review', userId: user.id, sessionId }); } catch (_) {}
             return res.status(500).json({ success: false, error: 'session_review_failed' });
@@ -72,6 +75,7 @@ export default async function handler(req, res) {
             }))
             : [];
 
+        res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${Date.now() - startedAt}`);
         return res.status(200).json({
             ...data,
             items,

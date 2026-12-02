@@ -142,6 +142,32 @@ export function buildPreflightSpecs(base = DEFAULT_PREFLIGHT_BASE) {
                 };
             },
         },
+        {
+            id: 'og_tool_card',
+            url: `${root}/api/og/tool-card?tool=trivia&badge=8+PM+CT+NIGHTLY&title=Nightly+Poker+Trivia`,
+            validate: async (res) => {
+                const contentType = res.headers.get('content-type') || '';
+                const ok = res.status === 200 && /image\/png/i.test(contentType);
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | Content-Type=${contentType || 'missing'}`,
+                };
+            },
+        },
+        {
+            id: 'sitemap_trivia_quiz',
+            url: `${root}/sitemap.xml`,
+            validate: async (res) => {
+                const text = await res.text();
+                const hasHub = text.includes('/hub/trivia/quiz</loc>');
+                const hasTopic = text.includes('/hub/trivia/quiz/icm-bubble-basics</loc>');
+                const ok = res.status === 200 && hasHub && hasTopic;
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | QuizHub=${hasHub} | SampleTopic=${hasTopic}`,
+                };
+            },
+        },
     ];
 }
 

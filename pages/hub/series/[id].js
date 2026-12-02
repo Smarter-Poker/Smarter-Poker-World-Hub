@@ -810,7 +810,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       const stored = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:series:${id}`) || '[]');
       if (Array.isArray(stored)) setItineraryIds(stored.map(String));
     } catch { /* ignore */ }
-  }, [id]);
+  }, [id, router.asPath]);
   const toggleItineraryEvent = useCallback((evtId, e) => {
     e?.stopPropagation?.();
     const key = String(evtId);
@@ -829,6 +829,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     try {
       if (typeof window !== 'undefined' && id) {
         window.localStorage.removeItem(`sp_pnm_itinerary_v1:series:${id}`);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('itinerary')) {
+          url.searchParams.delete('itinerary');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
       }
     } catch { /* ignore */ }
   }, [id]);

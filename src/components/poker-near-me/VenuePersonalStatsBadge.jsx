@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getAccessToken } from '../../lib/authUtils';
 import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.mjs';
@@ -12,13 +12,15 @@ import { extractVenueAmenities } from '../../lib/poker-near-me/tournamentValue.m
 export default function VenuePersonalStatsBadge({ venue }) {
   const [summary, setSummary] = useState(null);
   const [embedCopied, setEmbedCopied] = useState(false);
+  const copyTimerRef = useRef(null);
 
   const venueId = venue?.id;
   const venueSlug = venue?.slug || venueId;
   const amenities = extractVenueAmenities(venue);
 
   useEffect(() => {
-    if (!venueId) return;
+    setSummary(null);
+    if (!venueId || !/^\d+$/.test(String(venueId).trim())) return;
     const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
     if (!token) return;
     let cancelled = false;
@@ -33,18 +35,42 @@ export default function VenuePersonalStatsBadge({ venue }) {
     return () => { cancelled = true; };
   }, [venueId]);
 
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
   const handleCopyEmbed = () => {
-    if (!venueSlug || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    if (!venueSlug || typeof window === 'undefined') return;
     const snippet = `<iframe src="https://smarter.poker/embed/poker-venue/${encodeURIComponent(venueSlug)}" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
-    navigator.clipboard.writeText(snippet).then(() => {
+    const onCopied = () => {
       setEmbedCopied(true);
       fetch('/api/poker/search-telemetry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event_type: 'embed_copied', surface: 'venue_detail' }),
       }).catch(() => {});
-      setTimeout(() => setEmbedCopied(false), 2500);
-    }).catch(() => {});
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setEmbedCopied(false), 2500);
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = snippet;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) onCopied();
+      } catch { /* non-fatal */ }
+    };
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(snippet).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   };
 
   if (!venueId) return null;
@@ -72,7 +98,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
       <div className="pnm-intel-actions-row">
         {summary?.hasHistory && (
           <Link
-            href={`/hub/bankroll-manager?venueId=${encodeURIComponent(venueId)}&venueName=${encodeURIComponent(venue.name || '')}`}
+            href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name || '')}`}
             className={`pnm-personal-roi ${isPositive ? 'pnm-personal-roi-pos' : 'pnm-personal-roi-neg'}`}
           >
             Your Record Here: {formattedNet} ({summary.sessionCount} {summary.sessionCount === 1 ? 'Session' : 'Sessions'} · {summary.winRatePct}% Win)

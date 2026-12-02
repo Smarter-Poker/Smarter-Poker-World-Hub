@@ -67,7 +67,7 @@ import { useActiveIdentity } from '../../src/contexts/ActiveIdentityContext';
 import NoticeBoard from '../../src/components/messenger/NoticeBoard';
 import ClubArenaWorkspace from '../../src/components/messenger/ClubArenaWorkspace';
 import { requestPushNudge } from '../../src/lib/push/enrollment-nudge.mjs';
-import InvoicePaymentsPanel from '../../src/components/messenger/InvoicePaymentsPanel';
+import OutstandingInvoices from '../../src/components/messenger/OutstandingInvoices';
 import StatementsPanel from '../../src/components/messenger/StatementsPanel';
 import AccountingConversationIntroduction from '../../src/components/messenger/AccountingConversationIntroduction';
 import { getTheme } from '../../src/components/messenger/MessengerTheme';
@@ -3234,7 +3234,7 @@ function MessengerPage() {
                         </Link>
                     )}
 
-                    {workspaceSelection.folder === 'invoices' && selectedClub && <InvoicePaymentsPanel clubId={selectedClub.id} userId={user?.id} theme={C} />}
+                    {workspaceSelection.folder === 'invoices' && selectedClub && <OutstandingInvoices key={`${user?.id || ''}:${selectedClub.id}`} clubId={selectedClub.id} clubName={selectedClub.name} userId={user?.id} theme={C} />}
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {loading || inboxError ? null : conversations.length === 0 ? (

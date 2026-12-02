@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 /**
@@ -51,9 +52,9 @@ export default function VenueMobileActionBar({
         </a>
       )}
       {bankrollHref && (
-        <a href={bankrollHref} className="venue-mobile-sticky-btn">
+        <Link href={bankrollHref} className="venue-mobile-sticky-btn">
           Log Session
-        </a>
+        </Link>
       )}
       {typeof onReportProblem === 'function' && (
         <button
@@ -77,16 +78,17 @@ export default function VenueMobileActionBar({
             bottom: 0;
             z-index: 95;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            justify-content: space-around;
-            gap: 8px;
-            padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
             background: rgba(10, 15, 28, 0.96);
             border-top: 1px solid rgba(148, 163, 184, 0.22);
             backdrop-filter: blur(12px);
           }
           .venue-mobile-sticky-btn {
-            flex: 1 1 0;
+            flex: 1 1 auto;
             min-height: 44px;
             display: inline-flex;
             align-items: center;

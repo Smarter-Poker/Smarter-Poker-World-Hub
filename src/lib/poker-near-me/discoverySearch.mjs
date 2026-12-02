@@ -76,7 +76,7 @@ export function parseBuyInBounds(raw) {
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
   }
   m = q.match(/(?:^|\s)\$\s*(\d{1,6}(?:,\d{3})*)\s*(k)?\s*\+/);
-  if (m) {
+  if (m && !/\b(?:gtd|guaranteed|guarantee)\b/i.test(q)) {
     const v = money(m[1], m[2]);
     if (v != null) return { minBuyIn: v, maxBuyIn: null, matched: m[0].trim() };
   }
@@ -93,6 +93,16 @@ export function buyInLabel(bounds) {
 
 /* ─── Date windows ──────────────────────────────────────────────────────── */
 
+const WEEKDAY_INDEX = Object.freeze({
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+});
+
 /**
  * Calendar dates a time window covers, from the viewer's own today.
  * Daily tournament reads are per date, so a window is capped at `max` dates.
@@ -100,13 +110,15 @@ export function buyInLabel(bounds) {
 export function datesForTimeWindow(timeWindow, todayIso, max = 7) {
   if (!isIsoDate(todayIso)) return [];
   const dow = weekdayIso(todayIso);
+  const key = String(timeWindow || '').toLowerCase();
   let start = todayIso;
   let count = 1;
-  switch (timeWindow) {
+  switch (key) {
     case 'today': break;
     case 'tomorrow': start = addDaysIso(todayIso, 1); break;
     case 'this_week': count = 7 - dow; break;
     case 'next_week': start = addDaysIso(todayIso, 7 - dow); count = 7; break;
+    case 'weekend':
     case 'this_weekend':
       // Friday, Saturday and Sunday. On a weekend day the rest of it.
       if (dow === 0) count = 1;
@@ -114,7 +126,14 @@ export function datesForTimeWindow(timeWindow, todayIso, max = 7) {
       else if (dow === 5) count = 3;
       else { start = addDaysIso(todayIso, 5 - dow); count = 3; }
       break;
-    default: return [];
+    default:
+      if (Object.prototype.hasOwnProperty.call(WEEKDAY_INDEX, key)) {
+        const delta = (WEEKDAY_INDEX[key] - dow + 7) % 7;
+        start = addDaysIso(todayIso, delta);
+        count = 1;
+        break;
+      }
+      return [];
   }
   const out = [];
   for (let i = 0; i < Math.min(count, max); i++) out.push(addDaysIso(start, i));

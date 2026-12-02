@@ -12,13 +12,32 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
-import { listPublicQuizTopics } from '../../../../src/lib/trivia/publicQuizTopics.mjs';
+import {
+    formatQuizLibraryMarkdown,
+    listPublicQuizTopics,
+} from '../../../../src/lib/trivia/publicQuizTopics.mjs';
 
 const LEVEL_FILTERS = ['All Levels', 'Beginner', 'Intermediate', 'Advanced'];
 
-export async function getServerSideProps({ res }) {
-    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: false });
-    const topics = listPublicQuizTopics().map((entry) => ({
+export async function getServerSideProps({ req, query, res }) {
+    const acceptHeader = String(req?.headers?.accept || '');
+    const isMarkdown =
+        acceptHeader.includes('text/markdown') ||
+        query?.format === 'md' ||
+        String(req?.url || '').includes('format=md');
+    const allTopics = listPublicQuizTopics();
+
+    if (isMarkdown) {
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+        res.setHeader('Vary', 'Accept');
+        res.write(formatQuizLibraryMarkdown(allTopics));
+        res.end();
+        return { props: {} };
+    }
+
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    const topics = allTopics.map((entry) => ({
         slug: entry.slug,
         title: entry.title,
         heading: entry.heading,
@@ -59,7 +78,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                 '@type': 'CollectionPage',
                 name: 'Free Interactive Poker Quizzes',
                 url: 'https://smarter.poker/hub/trivia/quiz',
-                description: 'Browse Ten Free Five-Question Poker Strategy And Rules Quizzes Covering ICM Bubbles, Pot Odds, GTO Ranges, Cash Games, And WSOP History.',
+                description: 'Browse Sixteen Free Five-Question Poker Strategy And Rules Quizzes Covering ICM Bubbles, Pot Odds, GTO Ranges, River Bluff Catching, Cash Games, And WSOP History.',
             },
             {
                 '@type': 'ItemList',
@@ -89,7 +108,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
         <>
             <SEOHead
                 title="Free Poker Quizzes Library"
-                description="Browse Ten Free Five-Question Interactive Poker Quizzes Covering ICM Bubbles, Pot Odds, GTO 3-Bet Pots, Cash Games, MTT Push Fold, And Poker Rules."
+                description="Browse Sixteen Free Five-Question Interactive Poker Quizzes Covering ICM Bubbles, Pot Odds, GTO 3-Bet Pots, River Bluff Catching, Cash Games, And Poker Rules."
                 canonical="/hub/trivia/quiz"
                 ogImage={ogImageUrl}
                 jsonLd={collectionJsonLd}

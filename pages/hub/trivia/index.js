@@ -464,12 +464,17 @@ export default function TriviaHubPage({ modeAvailability }) {
         return () => { supabase.removeChannel(_ch); };
     }, [user?.id, loadUserData]);
 
+    const isEveningStreakAtRisk = Boolean(
+        userId && !authLoading && currentStreak > 0 && !dailyCompleted && new Date().getHours() >= 18
+    );
+
     return (
         <PageTransition>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
                 canonical="/hub/trivia"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+TRIVIA+ARENA&title=Smarter.Poker+Trivia+Arena&subtitle=1v1+PvP+Battles+%7C+8+PM+CT+Nightly+%7C+Free+Daily+Trivia"
             />
             <HubPageSummarySchema page="trivia" />
 
@@ -591,10 +596,42 @@ export default function TriviaHubPage({ modeAvailability }) {
                                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
                                     Today's Trivia Checklist
                                 </h2>
-                                <span style={{ fontSize: 12, color: '#86daff', fontWeight: 700 }}>
-                                    {currentStreak > 0 ? `${currentStreak}-Day Active Streak` : 'Start Your Streak Today'}
+                                <span style={{ fontSize: 12, color: isEveningStreakAtRisk ? '#ef4444' : '#86daff', fontWeight: 700 }}>
+                                    {isEveningStreakAtRisk
+                                        ? `Streak At Risk: ${currentStreak}-Day Streak Expires At Midnight`
+                                        : currentStreak > 0
+                                            ? `${currentStreak}-Day Active Streak`
+                                            : 'Start Your Streak Today'}
                                 </span>
                             </div>
+                            {isEveningStreakAtRisk ? (
+                                <div
+                                    data-streak-at-risk-banner="true"
+                                    role="status"
+                                    style={{
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #ef4444',
+                                        color: '#f2f7ff',
+                                        fontSize: 12,
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: 8,
+                                    }}
+                                >
+                                    <span>Complete Daily Trivia Before Midnight Or Equip A Streak Freeze.</span>
+                                    <Link
+                                        href="/hub/trivia/achievements"
+                                        prefetch={false}
+                                        style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}
+                                    >
+                                        Streak Freeze Shield
+                                    </Link>
+                                </div>
+                            ) : null}
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                 <Link
                                     href="/hub/trivia/daily"

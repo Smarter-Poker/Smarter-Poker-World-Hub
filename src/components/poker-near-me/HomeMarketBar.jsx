@@ -20,6 +20,29 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
     setSavedHome(readSavedHomeMarket());
   }, []);
 
+  // Keep the active highlight synchronized with the actual active market when GPS/manual search changes
+  useEffect(() => {
+    const cityNorm = String(currentCity || '').trim().toLowerCase();
+    const stateNorm = String(currentState || '').trim().toUpperCase();
+    if (!cityNorm && !stateNorm) {
+      setActiveId(null);
+      return;
+    }
+    if (
+      savedHome
+      && String(savedHome.city || '').trim().toLowerCase() === cityNorm
+      && String(savedHome.state || '').trim().toUpperCase() === stateNorm
+    ) {
+      setActiveId('saved-home');
+      return;
+    }
+    const matched = TRAVEL_HUB_PRESETS.find(
+      (p) => String(p.city || '').trim().toLowerCase() === cityNorm
+        && String(p.state || '').trim().toUpperCase() === stateNorm,
+    );
+    setActiveId(matched ? matched.id : null);
+  }, [currentCity, currentState, savedHome]);
+
   const handleSelectPreset = (preset) => {
     setActiveId(preset.id);
     if (typeof onSelectMarket === 'function') {

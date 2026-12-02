@@ -19,28 +19,46 @@ try {
  const executablePath=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync)||puppeteer.executablePath();
  browser=await puppeteer.launch({executablePath,headless:true,userDataDir:path.join(scratch,'profile'),args:process.platform==='linux'?['--no-sandbox']:[]});
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const week='2026-11-16T08:00:00Z';let paid=0,records=[],failOnce=false,deleted=false,bulk=false,statusVariant='disputed';
+ const week='2026-11-16T08:00:00Z';let records=[],failOnce=false,deleted=false,bulk=false,statusVariant='disputed',cardPaid=false;
  const doc={scope:'agent',club_name:'Fixture Club',message_id:'statement-1',conversation_id:'conversation-1',period_end:week,payload:{period_start:'2026-11-09T08:00:00Z',period_end:week,agent_user_id:'fixture',totals:{poker_net:10,fees:100,player_rakeback:5,agent_net:45},people:[]}};
+ const ids=['22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333'];
+ const row=(id,n,extra={})=>({id,number:'TEST-'+n,kind:'credit',title:'Agent Wallet Top-Up',payer_name:'Downline Agent '+n,payee_name:'Fixture Club',purpose:'Chips Added To The Agent Wallet.',details:[{label:'Chips Added',amount:100}],
+  period_start:'2026-11-09T08:00:00Z',period_end:week,due_at:'2026-11-18T08:00:00Z',owed:100,paid:0,remaining:100,status:'overdue',nothing_owed:false,can_mark_paid:true,receipts:[],club_id:'11111111-1111-4111-8111-111111111111',club_name:'Fixture Club',...extra});
+ const paidIds=()=>new Set(records.map(r=>r.invoice_id));
  await page.exposeFunction('testRequest',async(url,body)=>{
   if(url.endsWith('/statements'))return {status:200,body:{success:true,documents:deleted?[]:[doc]}};
   if(url.endsWith('/delete-message')){assert.equal(body.deleteType,'for_me');deleted=true;return {status:200,body:{success:true}};}
-  if(body.action==='status')return {status:200,body:{success:true,payable:true,paid:100,remaining:0,status:statusVariant}};
-  if(body.action==='record'){
-   for(const item of body.payments){const previous=records.find(r=>r.operation_id===item.operation_id);if(!previous){paid+=item.amount;records.push(item);}}
-   if(failOnce){failOnce=false;return {status:503,body:{success:false,error:'Connection lost after recording; retry same payment'}};}
-   return {status:200,body:{success:true}};
+  if(body.action==='status'){
+   if(body.invoiceId!=='44444444-4444-4444-8444-444444444444')return {status:200,body:{success:true,payable:true,paid:100,remaining:0,status:statusVariant}};
+   const invoice={...row('44444444-4444-4444-8444-444444444444',9,{kind:'union',title:'Weekly Union Settlement',payer_name:'Fixture Club',payee_name:'Fixture Union',owed:250,remaining:cardPaid?0:250,paid:cardPaid?250:0,status:cardPaid?'paid':'unpaid'}),receipts:cardPaid?[{amount:250,reference:'Marked Paid',received_at:'2026-11-18T23:31:00Z',by_name:'kingfish'}]:[]};
+   return {status:200,body:{success:true,payable:true,owed:250,paid:invoice.paid,remaining:invoice.remaining,status:invoice.status,invoice}};
   }
-  return {status:200,body:{success:true,weeks:[week],invoices:(bulk?[0,1]:[0]).map(n=>({id:n?'33333333-3333-4333-8333-333333333333':'22222222-2222-4222-8222-222222222222',kind:'credit',number:'TEST-'+n,recipient:'Downline agent '+n,direction:'Payment to receive',remaining:100-paid/(bulk?2:1),paid:paid/(bulk?2:1),owed:100,status:paid===(bulk?200:100)?'paid':paid?'partial':'unpaid',receipts:[]}))}};
+  if(body.action==='mark_paid'){
+   for(const item of body.items){assert.equal(typeof item.expected_remaining,'number');if(!records.some(r=>r.operation_id===item.operation_id))records.push(item);if(item.invoice_id.startsWith('4444'))cardPaid=true;}
+   if(failOnce){failOnce=false;return {status:503,body:{success:false,error:'Invoice service unavailable. Please retry.'}};}
+   return {status:200,body:{success:true,payments:body.items}};
+  }
+  assert.equal(body.action,'outstanding');
+  const open=(bulk?ids:ids.slice(0,1)).map((id,n)=>row(id,n)).filter(r=>!paidIds().has(r.id));
+  const owes=[row('55555555-5555-4555-8555-555555555555',7,{kind:'union',title:'Weekly Union Settlement',payer_name:'Fixture Club',payee_name:'Fixture Union',can_mark_paid:false,status:'unpaid'})];
+  const settled=(bulk?ids:ids.slice(0,1)).map((id,n)=>row(id,n,{status:'paid',paid:100,remaining:0,can_mark_paid:false,receipts:[{amount:100,reference:'Marked Paid',received_at:'2026-11-18T23:31:00Z',by_name:'kingfish'}]})).filter(r=>paidIds().has(r.id));
+  return {status:200,body:{success:true,club:{id:'11111111-1111-4111-8111-111111111111',name:'Fixture Club',is_union:false},owed_to_club:open,club_owes:owes,recently_paid:settled,totals:{owed_to_club:open.length*100,club_owes:100}}};
  });
  await page.goto(`http://127.0.0.1:${server.address().port}`);
  const click=async text=>{await page.waitForFunction(t=>[...document.querySelectorAll('button,summary')].some(e=>e.textContent.trim().toLowerCase()===t.toLowerCase()&&!e.disabled),{},text);await page.evaluate(t=>[...document.querySelectorAll('button,summary')].findLast(e=>e.textContent.trim().toLowerCase()===t.toLowerCase()&&!e.disabled).click(),text);};
- await page.setViewport({width:375,height:812});await page.evaluate(()=>window.showFixture('payments'));await click('Weekly payment tracking');await click('Record payment');
- await page.$eval('[aria-label="Payment Amount"]',e=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(e,'40');e.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.type('[aria-label="Payment Reference"]','receipt-1');await click('Confirm payment');await page.waitForFunction(()=>document.body.textContent.includes('Partially paid'));
- assert.equal(paid,40);await click('Record payment');await page.type('[aria-label="Payment Reference"]','receipt-2');failOnce=true;await click('Confirm payment');await page.waitForFunction(()=>document.body.textContent.includes('Retry same payment'));
- assert.equal(paid,100);await click('Retry same payment');await page.waitForFunction(()=>!document.body.textContent.includes('Retry same payment')&&document.body.textContent.includes('Remaining 0.00'));
- assert.equal(records.length,2,'Unknown outcome retry must use the same operation');assert.equal(paid,100);
- bulk=true;paid=0;records=[];await page.evaluate(()=>window.showFixture('payments',1));await click('Weekly payment tracking');await click('Mark all agents paid (2)');await page.type('[aria-label="Payment Reference"]','bulk-receipt');await click('Confirm payment');await page.waitForFunction(()=>document.body.textContent.includes('Remaining 0.00')&&!document.body.textContent.includes('Confirm payment'));assert.equal(records.length,2);assert.equal(paid,200);
+ const text=t=>page.waitForFunction(v=>document.body.textContent.includes(v),{},t);
+ await page.setViewport({width:360,height:800});await page.evaluate(()=>window.showFixture('payments'));
+ await text('Owed To Fixture Club');await text('Fixture Club Owes');await text('Downline Agent 0 Owes Fixture Club');await text('Awaiting Fixture Union To Confirm Payment');await text('Due Wed Nov 18, 2:00 AM CST');await text('Week Mon Nov 9 To Sun Nov 15, 2026');
+ assert.equal(await page.$$eval('[data-invoice-action="mark-paid"]',items=>items.length),1,'The payer row offers no Mark As Paid button');
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Outstanding invoices overflow a 360px phone');
+ await click('Mark As Paid');failOnce=true;await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Connection Problem');
+ assert.equal(records.length,1);await click('Confirm 100.00 Chips Received From Downline Agent 0');await text('Invoice TEST-0 Marked Paid.');
+ assert.equal(records.length,1,'Unknown outcome retry must reuse the same operation');assert.equal(records[0].expected_remaining,100);
+ await click('Recently Paid (1)');await text('Marked Paid By kingfish');
+ bulk=true;records=[];await page.evaluate(()=>window.showFixture('payments',1));await click('Mark All Paid (2)');await click('Confirm 2 Invoices Received · 200.00 Chips');await text('2 Invoices Marked Paid.');assert.equal(records.length,2);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Outstanding invoices overflow after marking paid');
+ await page.evaluate(()=>window.showFixture('card'));await text('Fixture Club Owes Fixture Union');await text('250.00');await click('Mark As Paid');await click('Confirm 250.00 Chips Received From Fixture Club');await text('Marked Paid By kingfish');await text('Fixture Club Paid Fixture Union');
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'Invoice card overflows a 360px phone');
  await page.evaluate(()=>window.showFixture('statements'));await click('Delete for me');await click('Delete for me');await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
  await page.evaluate(()=>window.showFixture('statements',1));await page.waitForFunction(()=>document.body.textContent.includes('No Saved Statements'));
  await page.evaluate(()=>window.showFixture('payment-status'));await page.waitForFunction(()=>document.body.textContent.includes('Disputed'));statusVariant='cancelled';await page.evaluate(()=>window.showFixture('payment-status',1));await page.waitForFunction(()=>document.body.textContent.includes('Cancelled'));
@@ -58,5 +76,5 @@ try {
  if(process.env.MESSENGER_UI_EVIDENCE)await page.screenshot({path:path.join(process.env.MESSENGER_UI_EVIDENCE,'invoice-options-desktop.png'),fullPage:true});
  await page.setViewport({width:375,height:812});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=375),'Mobile invoices overflow');
  if(process.env.MESSENGER_UI_EVIDENCE)await page.screenshot({path:path.join(process.env.MESSENGER_UI_EVIDENCE,'invoice-options-mobile.png'),fullPage:true});
- assert.deepEqual(errors,[]);console.log('Real browser components passed: partial payment, unknown-outcome retry, saved deletion/reopen, all six mobile/desktop designs.');
+ assert.deepEqual(errors,[]);console.log('Real browser components passed: outstanding invoices, two-tap mark paid, unknown-outcome retry, invoice card, saved deletion/reopen, all six mobile/desktop designs.');
 }finally{if(browser)await browser.close();if(server)await new Promise(resolve=>server.close(resolve));rmSync(scratch,{recursive:true,force:true});}

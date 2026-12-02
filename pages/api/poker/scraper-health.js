@@ -329,48 +329,64 @@ export default async function handler(req, res) {
             .from('venue_daily_tournaments')
             .select('scrape_timestamp', { count: 'exact' })
             .eq('is_active', true)
-            .order('scrape_timestamp', { ascending: false })
+            .not('scrape_timestamp', 'is', null)
+            .order('scrape_timestamp', { ascending: false, nullsFirst: false })
             .limit(1),
           supabase
             .from('poker_series')
             .select('scrape_timestamp', { count: 'exact' })
-            .order('scrape_timestamp', { ascending: false })
+            .not('scrape_timestamp', 'is', null)
+            .order('scrape_timestamp', { ascending: false, nullsFirst: false })
             .limit(1),
           supabase
             .from('tour_source_registry')
             .select('tour_code, scrape_status, last_checked_at, events_count')
-            .order('last_checked_at', { ascending: false })
+            .eq('is_active', true)
+            .not('last_checked_at', 'is', null)
+            .order('last_checked_at', { ascending: false, nullsFirst: false })
             .limit(40),
         ]);
-        const tLast = tournRes?.data?.[0]?.scrape_timestamp || null;
-        const tHours = tLast ? Number(((now - new Date(tLast)) / 3600000).toFixed(1)) : null;
-        catalogCollectors.tournaments = {
-          status: tHours === null ? 'unknown' : tHours <= 36 ? 'healthy' : tHours <= 72 ? 'stale' : 'dead',
-          last_scrape: tLast,
-          hours_ago: tHours,
-          active_rows: tournRes?.count ?? null,
-        };
-        const sLast = seriesRes?.data?.[0]?.scrape_timestamp || null;
-        const sHours = sLast ? Number(((now - new Date(sLast)) / 3600000).toFixed(1)) : null;
-        catalogCollectors.series = {
-          status: sHours === null ? 'unknown' : sHours <= 24 ? 'healthy' : sHours <= 72 ? 'stale' : 'dead',
-          last_scrape: sLast,
-          hours_ago: sHours,
-          total_series: seriesRes?.count ?? null,
-        };
-        const tourRows = Array.isArray(toursRes?.data) ? toursRes.data : [];
-        const activeTours = tourRows.filter((r) => r.scrape_status === 'active').length;
-        const errorTours = tourRows.filter((r) => r.scrape_status === 'error').map((r) => r.tour_code);
-        const tourLast = tourRows.find((r) => r.last_checked_at)?.last_checked_at || null;
-        const tourHours = tourLast ? Number(((now - new Date(tourLast)) / 3600000).toFixed(1)) : null;
-        catalogCollectors.tours = {
-          status: tourHours === null ? 'unknown' : errorTours.length > 3 ? 'stale' : tourHours <= 48 ? 'healthy' : 'stale',
-          last_checked: tourLast,
-          hours_ago: tourHours,
-          tours_tracked: tourRows.length,
-          tours_active: activeTours,
-          tours_in_error: errorTours,
-        };
+        if (tournRes?.error) {
+          catalogCollectors.tournaments = { status: 'error', reason: 'query_failed' };
+        } else {
+          const tLast = tournRes?.data?.[0]?.scrape_timestamp || null;
+          const tHours = tLast ? Number(((now - new Date(tLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.tournaments = {
+            status: tHours === null ? 'unknown' : tHours <= 36 ? 'healthy' : tHours <= 72 ? 'stale' : 'dead',
+            last_scrape: tLast,
+            hours_ago: tHours,
+            active_rows: tournRes?.count ?? null,
+          };
+        }
+        if (seriesRes?.error) {
+          catalogCollectors.series = { status: 'error', reason: 'query_failed' };
+        } else {
+          const sLast = seriesRes?.data?.[0]?.scrape_timestamp || null;
+          const sHours = sLast ? Number(((now - new Date(sLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.series = {
+            status: sHours === null ? 'unknown' : sHours <= 24 ? 'healthy' : sHours <= 72 ? 'stale' : 'dead',
+            last_scrape: sLast,
+            hours_ago: sHours,
+            total_series: seriesRes?.count ?? null,
+          };
+        }
+        if (toursRes?.error) {
+          catalogCollectors.tours = { status: 'error', reason: 'query_failed' };
+        } else {
+          const tourRows = Array.isArray(toursRes?.data) ? toursRes.data : [];
+          const activeTours = tourRows.filter((r) => r.scrape_status === 'active').length;
+          const errorTours = tourRows.filter((r) => r.scrape_status === 'error').map((r) => r.tour_code);
+          const tourLast = tourRows.find((r) => r.last_checked_at)?.last_checked_at || null;
+          const tourHours = tourLast ? Number(((now - new Date(tourLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.tours = {
+            status: tourHours === null ? 'unknown' : errorTours.length > 3 ? 'stale' : tourHours <= 48 ? 'healthy' : 'stale',
+            last_checked: tourLast,
+            hours_ago: tourHours,
+            tours_tracked: tourRows.length,
+            tours_active: activeTours,
+            tours_in_error: errorTours,
+          };
+        }
       } catch (_) {
         catalogCollectors = null;
       }
@@ -394,7 +410,7 @@ export default async function handler(req, res) {
         total_venues: snapVenues.length,
         missing_logo: snapVenues.filter((v) => !v?.logo_url).length,
         missing_hours: snapVenues.filter((v) => !(v?.hours_weekday || v?.hours_weekend || v?.hours)).length,
-        missing_stakes: snapVenues.filter((v) => !v?.games_offered && !v?.stakes_cash).length,
+        missing_stakes: snapVenues.filter((v) => !(Array.isArray(v?.games_offered) && v.games_offered.length > 0) && !v?.stakes_cash).length,
         missing_phone: snapVenues.filter((v) => !v?.phone).length,
         missing_website: snapVenues.filter((v) => !v?.website).length,
         missing_tables: snapVenues.filter((v) => !v?.poker_tables).length,

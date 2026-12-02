@@ -2254,6 +2254,8 @@ function sanitizeTourForSsr(tour) {
         created_at: _ca,
         updated_at: _ua,
         alternate_urls: _au,
+        notes: _nt,
+        schedule_source: _scsrc,
         ...rest
     } = tour;
     const out = {};

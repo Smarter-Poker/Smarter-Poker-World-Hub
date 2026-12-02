@@ -106,7 +106,9 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                 args = { p_user_id: user.id, p_ticket_id: ticketId, p_horses_allowed: horsesAllowed };
             }
 
+            const rpcStarted = Date.now();
             const { data, error: rpcError } = await sb.rpc(rpc, args);
+            const rpcMs = Date.now() - rpcStarted;
             if (rpcError) {
                 console.warn('[trivia pvp] rpc failed:', action, rpcError.message || rpcError);
                 return res.status(500).json({ success: false, error: 'pvp_unavailable' });
@@ -173,10 +175,12 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                 });
                 await emitTriviaRealtimeBroadcasts(broadcastEntries, { env });
             }
+            const totalMs = Date.now() - started;
+            res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${totalMs}`);
             console.log(JSON.stringify({
                 event: 'trivia_pvp_api', action, state: dto.state,
                 join: dto.join || undefined, cancel: dto.cancel || undefined,
-                matchKind: dto.match?.kind || undefined, ms: Date.now() - started,
+                matchKind: dto.match?.kind || undefined, ms: totalMs,
             }));
             return res.status(200).json(dto);
         } catch (e) {

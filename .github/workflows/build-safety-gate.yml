@@ -324,6 +324,7 @@ jobs:
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs
+          __tests__/invoice-mark-paid.test.mjs
           __tests__/messenger-conversation-link.test.mjs
           __tests__/messenger-search-lifecycle.test.mjs
           __tests__/cashier-accounting-display.test.mjs
@@ -1011,6 +1012,17 @@ jobs:
           # have watched them go past: the table already exists, so every other
           # gate stays green.
           node scripts/ci/check-migrations-applied.mjs
+
+      - name: "CHECK 17b: Expand-and-contract migration column safety (offline)"
+        run: |
+          # Blocks PR migrations that DROP COLUMN, RENAME COLUMN, or narrow a
+          # column type while pages/api/** still actively references that column
+          # (zero-downtime expand-and-contract law, 2026-12-02).
+          BASE_REF="origin/main"
+          if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+            BASE_REF="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}"
+          fi
+          node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
 
       - name: "CHECK 25: The code is checked against the live database and the live model list"
         env:

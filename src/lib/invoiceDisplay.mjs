@@ -1,0 +1,211 @@
+// Plain-language display for payable Club Arena invoices (weekly union
+// settlements and agent wallet top-up bills). Pure functions only: the
+// messenger card, the Outstanding Invoices panel and the hub dock all read the
+// same words from here, so an invoice says the same thing everywhere.
+//
+// Week boundaries are Pacific midnight and period_end is exclusive. Due dates
+// and receipt times are shown in Chicago time with the zone abbreviation.
+
+const PACIFIC = 'America/Los_Angeles';
+const CHICAGO = 'America/Chicago';
+
+const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+
+export function formatInvoiceAmount(value) {
+    if (!finite(value)) return 'Not Available';
+    return Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function formatInvoiceChips(value) {
+    return finite(value) ? `${formatInvoiceAmount(value)} Chips` : 'Not Available';
+}
+
+function parts(time, timeZone, options) {
+    const out = {};
+    for (const part of new Intl.DateTimeFormat('en-US', { timeZone, ...options }).formatToParts(new Date(time))) out[part.type] = part.value;
+    return out;
+}
+
+function pacificDay(time) {
+    const p = parts(time, PACIFIC, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    return { text: `${p.weekday} ${p.month} ${p.day}`, year: p.year };
+}
+
+// "Mon Nov 23 To Sun Nov 29, 2026". The end is exclusive, so the last day
+// shown is the instant one millisecond before period_end.
+export function invoiceWeekLabel(periodStart, periodEnd) {
+    const start = Date.parse(periodStart);
+    const end = Date.parse(periodEnd);
+    if (!Number.isFinite(end)) return null;
+    const last = pacificDay(end - 1);
+    if (!Number.isFinite(start) || start >= end) return `Week Ending ${last.text}, ${last.year}`;
+    const first = pacificDay(start);
+    return first.year === last.year
+        ? `${first.text} To ${last.text}, ${last.year}`
+        : `${first.text}, ${first.year} To ${last.text}, ${last.year}`;
+}
+
+// "Wed Dec 2, 2:00 AM CST"
+export function invoiceTimeLabel(value) {
+    const time = Date.parse(value);
+    if (!Number.isFinite(time)) return null;
+    const p = parts(time, CHICAGO, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+    return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${String(p.dayPeriod || '').toUpperCase()} ${p.timeZoneName}`;
+}
+
+export const invoiceDueLabel = invoiceTimeLabel;
+
+export const INVOICE_TONES = Object.freeze({ paid: '#31A24C', warning: '#D98E04', danger: '#E41E3F', muted: '#8A8D91' });
+
+export function invoiceStatusDisplay(row) {
+    const status = row?.status;
+    if (status === 'cancelled') return { key: 'cancelled', label: 'Cancelled', tone: 'muted' };
+    if (status === 'disputed') return { key: 'disputed', label: 'Disputed', tone: 'danger' };
+    if (row?.nothing_owed === true) return { key: 'nothing_owed', label: 'Nothing Owed', tone: 'muted' };
+    if (status === 'paid') return { key: 'paid', label: 'Paid', tone: 'paid' };
+    if (status === 'overdue') return { key: 'overdue', label: 'Overdue', tone: 'warning' };
+    if (status === 'partial') return { key: 'partial', label: 'Partially Paid', tone: 'warning' };
+    if (status === 'unpaid') return { key: 'unpaid', label: 'Unpaid', tone: 'warning' };
+    return { key: 'unknown', label: 'Status Unavailable', tone: 'muted' };
+}
+
+const named = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+
+// "PokerMogul Owes KINGS CLUB". Null when either side is unknown, so a
+// fallback card never guesses who owes whom.
+export function invoiceHeadline(row) {
+    const payer = named(row?.payer_name);
+    const payee = named(row?.payee_name);
+    if (!payer || !payee) return null;
+    if (row.nothing_owed === true) return `Nothing Owed Between ${payer} And ${payee}`;
+    if (row.status === 'paid') return `${payer} Paid ${payee}`;
+    return `${payer} Owes ${payee}`;
+}
+
+export function remainingAmount(row) {
+    return finite(row?.remaining) ? Number(row.remaining) : null;
+}
+
+export function canMarkInvoicePaid(row) {
+    const remaining = remainingAmount(row);
+    return row?.can_mark_paid === true && remaining !== null && remaining > 0
+        && !['paid', 'cancelled', 'disputed'].includes(row.status);
+}
+
+export function invoiceConfirmLabel(row) {
+    const payer = named(row?.payer_name);
+    return `Confirm ${formatInvoiceChips(row?.remaining)} Received${payer ? ` From ${payer}` : ''}`;
+}
+
+export function invoiceAwaitingLabel(row) {
+    const payee = named(row?.payee_name);
+    return `Awaiting ${payee || 'The Receiver'} To Confirm Payment`;
+}
+
+// Shown to a payer who still owes and cannot mark the invoice paid themselves.
+export function isAwaitingConfirmation(row) {
+    const remaining = remainingAmount(row);
+    return row?.can_mark_paid !== true && remaining !== null && remaining > 0
+        && !['paid', 'cancelled', 'disputed'].includes(row?.status);
+}
+
+// "Marked Paid By kingfish · Wed Dec 2, 5:31 PM CST"
+export function invoiceReceiptLine(receipt) {
+    const by = named(receipt?.by_name);
+    const when = invoiceTimeLabel(receipt?.received_at);
+    return [`Marked Paid${by ? ` By ${by}` : ''}`, when].filter(Boolean).join(' · ');
+}
+
+export function invoiceSubline(row) {
+    const week = invoiceWeekLabel(row?.period_start, row?.period_end);
+    const due = invoiceDueLabel(row?.due_at);
+    return [named(row?.number), week && `Week ${week}`, due && `Due ${due}`].filter(Boolean).join(' · ');
+}
+
+export function isPayableInvoiceMeta(meta) {
+    return !!meta && (meta.invoice_type === 'union_weekly_squareup' || !!meta.source_credit_invoice_id);
+}
+
+const KNOWN_STATUSES = new Set(['unpaid', 'partial', 'overdue', 'paid', 'cancelled', 'disputed']);
+
+// A display row built only from the delivered message, used while the live
+// status loads or when it cannot be read. It never claims a payment state or
+// a direction the message does not carry.
+export function invoiceRowFromMeta(meta) {
+    if (!isPayableInvoiceMeta(meta)) return null;
+    const lines = meta.lines || {};
+    const union = meta.invoice_type === 'union_weekly_squareup';
+    const owed = finite(meta.amount) ? Math.abs(Number(meta.amount)) : null;
+    let payer = null;
+    let payee = null;
+    if (union && named(lines.union_name) && named(lines.club_name)) {
+        [payer, payee] = lines.direction === 'union owes club' ? [lines.union_name, lines.club_name] : [lines.club_name, lines.union_name];
+    }
+    const details = union ? [['Fees Generated', lines.rake_generated], ['Club Rakeback', lines.rakeback_due], ['Union Fee', lines.union_fee_kept],
+        ['ECO', lines.eco_amount], ['Presettlements', lines.presettled]].filter(([, amount]) => finite(amount)).map(([label, amount]) => ({ label, amount: Number(amount) })) : [];
+    return {
+        id: meta.invoice_id || null,
+        number: meta.invoice_number || null,
+        kind: union ? 'union' : 'credit',
+        title: union ? 'Weekly Union Settlement' : 'Agent Wallet Top-Up',
+        payer_name: payer,
+        payee_name: payee,
+        purpose: null,
+        details,
+        period_start: lines.period_start || meta.period_start || null,
+        period_end: lines.period_end || meta.period_end || null,
+        due_at: meta.due_at || null,
+        owed,
+        paid: null,
+        remaining: null,
+        status: KNOWN_STATUSES.has(meta.status) ? meta.status : null,
+        nothing_owed: owed === 0,
+        can_mark_paid: false,
+        receipts: [],
+        club_id: meta.club_id || null,
+        club_name: union ? lines.club_name || null : null,
+    };
+}
+
+// Mark-paid requests. Each invoice keeps one operation id until the server
+// gives a definite answer, so a retry after a network failure is the same
+// request and can never record a payment twice.
+export function markPaidRequestItems(rows, pending, newId = () => globalThis.crypto.randomUUID()) {
+    return rows.map(row => {
+        const expected = remainingAmount(row);
+        const kept = pending?.get(row.id);
+        const item = kept && kept.expected_remaining === expected ? kept
+            : { invoice_id: row.id, operation_id: newId(), expected_remaining: expected };
+        pending?.set(row.id, item);
+        return item;
+    });
+}
+
+export function markPaidFailure(status, data) {
+    if (status === 409) return { kind: 'conflict', retry: false,
+        message: 'This Invoice Changed Or Was Already Marked Paid. Showing The Latest Status.' };
+    if (status === 403) return { kind: 'forbidden', retry: false, message: 'You Are Not Allowed To Mark This Invoice Paid.' };
+    if (status === 401) return { kind: 'signed_out', retry: false, message: 'Please Sign In Again To Mark This Invoice Paid.' };
+    if (status === 400) return { kind: 'invalid', retry: false,
+        message: named(data?.error) ? `This Invoice Could Not Be Marked Paid: ${data.error}` : 'This Invoice Could Not Be Marked Paid.' };
+    return { kind: 'network', retry: true, message: 'Connection Problem. Nothing Was Lost. Tap Confirm Again To Finish.' };
+}
+
+// send(body) resolves { ok, status, data } or rejects on a network failure.
+export async function submitMarkPaid(rows, { send, pending, newId } = {}) {
+    const items = markPaidRequestItems(rows, pending, newId);
+    let response;
+    try { response = await send({ action: 'mark_paid', items }); }
+    catch { throw Object.assign(new Error(markPaidFailure(0).message), markPaidFailure(0)); }
+    if (response.ok && response.data?.success === true) {
+        for (const row of rows) pending?.delete(row.id);
+        return response.data;
+    }
+    const failure = markPaidFailure(response.status, response.data);
+    if (!failure.retry) for (const row of rows) pending?.delete(row.id);
+    throw Object.assign(new Error(failure.message), failure);
+}
+
+export function sumRemaining(rows) {
+    return Math.round(rows.reduce((total, row) => total + (remainingAmount(row) || 0), 0) * 100) / 100;
+}

@@ -31,13 +31,18 @@ export default async function handler(req, res) {
     return res.status(400).json({ success: false, error: 'Unsupported event_type' });
   }
 
-  // Strip anything resembling an email or phone number before accepting
+  // Strip anything resembling an email or phone number (including parenthesized area codes)
   const rawBucket = String(body.query_bucket || '').trim().slice(0, 64);
   const safeBucket = rawBucket
     .replace(/\S+@\S+\.\S+/g, '[redacted]')
-    .replace(/\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[redacted]');
+    .replace(/(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\b\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[redacted]');
 
-  const resultCount = Number.isFinite(Number(body.result_count))
+  const hasValidResultCount = body.result_count !== null
+    && body.result_count !== undefined
+    && body.result_count !== ''
+    && typeof body.result_count !== 'boolean'
+    && Number.isFinite(Number(body.result_count));
+  const resultCount = hasValidResultCount
     ? Math.max(0, Math.min(10000, Math.round(Number(body.result_count))))
     : null;
   const surface = String(body.surface || 'lobby').trim().slice(0, 32);
