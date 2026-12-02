@@ -200,11 +200,12 @@ export default function ScraperHealthDashboard() {
     fetchMetrics();
   }, [access, fetchHealth, fetchMetrics]);
 
-  // Auto-refresh polling only. Kept separate from the realtime subscription so
-  // toggling the button no longer tears down and rebuilds the socket.
+  // Auto-refresh polling only (pauses when browser tab is hidden). Kept separate
+  // from the realtime subscription so toggling never rebuilds the socket.
   useEffect(() => {
     if (access !== 'allowed' || !autoRefresh) return undefined;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchHealth();
       fetchMetrics();
     }, AUTO_REFRESH_MS);
@@ -347,8 +348,37 @@ export default function ScraperHealthDashboard() {
             </div>
           )}
 
+          {/* CATALOG COLLECTORS FRESHNESS (Tournaments, Series, Tours) */}
+          {health?.catalog_collectors && (
+            <div data-testid="catalog-collectors-health" style={{ marginTop: 14, padding: '14px 18px', borderRadius: 12, background: 'rgba(13,17,23,0.7)', border: '1px solid rgba(0,212,255,0.14)' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#e0e8f0', marginBottom: 10 }}>Catalog Collectors Freshness</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                {[
+                  { key: 'tournaments', label: 'Daily Tournaments', countKey: 'active_rows', countLabel: 'Active Rows' },
+                  { key: 'series', label: 'Tournament Series', countKey: 'total_series', countLabel: 'Series' },
+                  { key: 'tours', label: 'Poker Tours', countKey: 'tours_active', countLabel: 'Active Tours' },
+                ].map(({ key, label, countKey, countLabel }) => {
+                  const col = health.catalog_collectors[key];
+                  if (!col) return null;
+                  return (
+                    <div key={key} style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>{label}</span>
+                        <StatusBadge status={col.status || 'unknown'} />
+                      </div>
+                      <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                        {col.hours_ago != null ? `Updated ${col.hours_ago}h Ago` : 'Timestamp Pending'}
+                        {col[countKey] != null ? ` · ${Number(col[countKey]).toLocaleString()} ${countLabel}` : ''}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* PERFORMANCE METRICS TOGGLE */}
-          <button onClick={() => setShowMetrics(!showMetrics)} style={{
+          <button type="button" aria-expanded={showMetrics} onClick={() => setShowMetrics(!showMetrics)} style={{
             marginTop: 16, width: '100%', minHeight: 44, padding: '10px 16px', borderRadius: 10,
             background: 'linear-gradient(160deg, rgba(18,28,45,0.6), rgba(10,16,28,0.75))',
             border: '1.5px solid rgba(0,212,255,0.15)', cursor: 'pointer',
@@ -425,7 +455,7 @@ export default function ScraperHealthDashboard() {
           )}
 
           {/* WATCHDOG ALERT TIMELINE TOGGLE */}
-          <button onClick={() => setShowAlertHistory(!showAlertHistory)} style={{
+          <button type="button" aria-expanded={showAlertHistory} onClick={() => setShowAlertHistory(!showAlertHistory)} style={{
             marginTop: 12, width: '100%', minHeight: 44, padding: '10px 16px', borderRadius: 10,
             background: 'linear-gradient(160deg, rgba(18,28,45,0.6), rgba(10,16,28,0.75))',
             border: '1.5px solid rgba(255,255,255,0.15)', cursor: 'pointer',

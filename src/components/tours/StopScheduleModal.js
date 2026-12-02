@@ -17,15 +17,13 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { PokerNearMeConsoleIcon } from '../poker-near-me/PokerNearMeConsole';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../lib/poker-near-me/currencyFormat.mjs';
 import useSWR from 'swr';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatMoney(amount) {
-  if (!amount && amount !== 0) return '';
-  if (amount >= 1000000) return '$' + (amount / 1000000).toFixed(1) + 'M';
-  if (amount >= 1000) return '$' + Math.round(amount / 1000) + 'K';
-  return '$' + amount.toLocaleString();
+function formatMoney(amount, currency = 'USD') {
+  return formatPokerMoney(amount, { currency, compact: true, freeLabel: 'Free', emptyLabel: '' });
 }
 
 function formatChips(n) {

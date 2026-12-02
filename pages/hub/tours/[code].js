@@ -27,6 +27,8 @@ import {
   tourPageSchedule,
   upcomingRegistryEvents,
 } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
+import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 
 /**
  * A server read that cannot stall the page: the tour page renders from the
@@ -106,11 +108,8 @@ function formatDateRange(startDate, endDate) {
   return startFormatted + ', ' + start.getFullYear() + ' - ' + endFull;
 }
 
-function formatMoney(amount) {
-  if (!amount && amount !== 0) return '';
-  if (amount >= 1000000) return '$' + (amount / 1000000).toFixed(1) + 'M';
-  if (amount >= 1000) return '$' + (amount / 1000).toFixed(0) + 'K';
-  return '$' + amount.toLocaleString();
+function formatMoney(amount, currency = 'USD') {
+  return formatPokerMoney(amount, { currency, compact: true, freeLabel: 'Free', emptyLabel: '' });
 }
 
 function timeAgo(dateStr) {
@@ -585,6 +584,35 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     }
   }
 
+  const [tourItineraryIds, setTourItineraryIds] = useState([]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !code) return;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:tour:${code}`) || '[]');
+      if (Array.isArray(saved)) setTourItineraryIds(saved.map(String));
+    } catch { /* ignore */ }
+  }, [code]);
+  function toggleTourPlanEvent(evtId) {
+    const key = String(evtId);
+    setTourItineraryIds((prev) => {
+      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key];
+      try {
+        if (typeof window !== 'undefined' && code) {
+          window.localStorage.setItem(`sp_pnm_itinerary_v1:tour:${code}`, JSON.stringify(next));
+        }
+      } catch { /* ignore */ }
+      return next;
+    });
+  }
+  function clearTourPlan() {
+    setTourItineraryIds([]);
+    try {
+      if (typeof window !== 'undefined' && code) {
+        window.localStorage.removeItem(`sp_pnm_itinerary_v1:tour:${code}`);
+      }
+    } catch { /* ignore */ }
+  }
+
   function handleShare() {
     const url = window.location.href;
     if (navigator.clipboard) {
@@ -921,6 +949,14 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     )}
 
                     {filtered.length > 0 && (
+                      <>
+                      <FestivalItineraryBuilder
+                        title={tour?.tour_name || code || 'Poker Tour'}
+                        events={filtered}
+                        selectedIds={tourItineraryIds}
+                        currency={inferCurrencyForEvent(tour || filtered[0] || {})}
+                        onClear={clearTourPlan}
+                      />
                       <div className="sp-event-table-wrap">
                         {/* Column Headers */}
                         <div className="sp-event-header-row">
@@ -960,9 +996,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                               </div>
                               <div className="sp-col-buyin">
                                 <span className="sp-buyin-chip" data-tier={tier}>
-                                  {evt.buy_in ? formatMoney(evt.buy_in) : 'TBD'}
+                                  {evt.buy_in ? formatMoney(evt.buy_in, inferCurrencyForEvent(evt)) : 'TBD'}
                                 </span>
-                                {evt.entry_fee > 0 && <span className="sp-fee">+{formatMoney(evt.entry_fee)}</span>}
+                                {evt.entry_fee > 0 && <span className="sp-fee">+{formatMoney(evt.entry_fee, inferCurrencyForEvent(evt))}</span>}
                               </div>
                               <div className="sp-col-date">
                                 <span className="sp-date-val">{evt.start_display || evt.start_date || 'TBD'}</span>
@@ -976,15 +1012,34 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                               <div className="sp-col-chips">
                                 <span className="sp-chips-val">{evt.starting_chips_display || (evt.starting_chips ? evt.starting_chips.toLocaleString() : 'TBD')}</span>
                               </div>
-                              <div className="sp-col-gtd">
+                              <div className="sp-col-gtd" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 {evt.guarantee ? (
-                                  <span className="sp-gtd-chip">{formatMoney(evt.guarantee)}</span>
+                                  <span className="sp-gtd-chip">{formatMoney(evt.guarantee, inferCurrencyForEvent(evt))}</span>
                                 ) : <span className="sp-na">-</span>}
+                                <button
+                                  type="button"
+                                  data-testid={`tour-event-plan-btn-${idx}`}
+                                  aria-pressed={tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx))}
+                                  onClick={() => toggleTourPlanEvent(evt.id ?? evt.event_number ?? idx)}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                                    background: tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx)) ? '#2563eb' : 'rgba(15, 23, 42, 0.7)',
+                                    color: '#f8fafc',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {tourItineraryIds.includes(String(evt.id ?? evt.event_number ?? idx)) ? 'In Plan' : '+ Plan'}
+                                </button>
                               </div>
                             </div>
                           );
                         })}
                       </div>
+                      </>
                     )}
                     {srcEvents.length > 0 && srcEvents[0]?.data_quality === 'pending' && (
                       <p className="sp-data-note"><PokerNearMeConsoleIcon name="alert" className="tour-inline-icon" />Preliminary Tour Dates - Full Event Schedule Pending</p>

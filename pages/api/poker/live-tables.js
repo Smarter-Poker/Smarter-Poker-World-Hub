@@ -23,7 +23,12 @@
  *   ?list=true        — Return venue name list only (for search dropdown)
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { parseCanonicalCashGame } from '../../../src/lib/poker-near-me/gameTaxonomy.mjs';
+import {
+  matchesCanonicalGameFilter,
+  parseCanonicalCashGame,
+} from '../../../src/lib/poker-near-me/gameTaxonomy.mjs';
+import { resolveStateAbbrev } from '../../../src/lib/poker-near-me/venueQueryHelpers.mjs';
+import allVenuesSnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   normalizeForMatch,
@@ -97,6 +102,32 @@ async function fetchAllPages(buildQuery) {
     return { rows, error: null, truncated: true };
 }
 
+const SNAPSHOT_VENUES = Array.isArray(allVenuesSnapshot)
+  ? allVenuesSnapshot
+  : (allVenuesSnapshot?.venues || []);
+const VENUE_META_BY_ID = new Map();
+const VENUE_META_BY_SLUG = new Map();
+const VENUE_META_BY_NORM = new Map();
+for (const sv of SNAPSHOT_VENUES) {
+  if (!sv || sv.id == null) continue;
+  VENUE_META_BY_ID.set(String(sv.id), sv);
+  if (sv.pokeratlas_slug) VENUE_META_BY_SLUG.set(String(sv.pokeratlas_slug).toLowerCase(), sv);
+  if (sv.slug) VENUE_META_BY_SLUG.set(String(sv.slug).toLowerCase(), sv);
+  if (sv.name) {
+    const nm = normalizeForMatch(sv.name);
+    if (nm && !VENUE_META_BY_NORM.has(nm)) VENUE_META_BY_NORM.set(nm, sv);
+  }
+}
+
+function resolveSnapshotMetaForLiveVenue(v) {
+  if (!v) return null;
+  const slugKey = String(v.bravo_slug || '').toLowerCase();
+  if (slugKey && VENUE_META_BY_SLUG.has(slugKey)) return VENUE_META_BY_SLUG.get(slugKey);
+  const nameKey = normalizeForMatch(v.venue_name || '');
+  if (nameKey && VENUE_META_BY_NORM.has(nameKey)) return VENUE_META_BY_NORM.get(nameKey);
+  return null;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -110,6 +141,17 @@ export default async function handler(req, res) {
     const venue = safeParam(req.query.venue);
     const search = safeParam(req.query.search);
     const list = safeParam(req.query.list);
+    const stateParam = safeParam(req.query.state);
+    const gameParam = safeParam(req.query.game);
+    const venueIdParam = safeParam(req.query.venue_id);
+    const limitParam = safeParam(req.query.limit);
+    const parsedState = stateParam ? resolveStateAbbrev(stateParam) : null;
+    const parsedLimit = limitParam !== undefined && limitParam !== ''
+      ? Math.max(1, Math.min(500, parseInt(limitParam, 10) || 0))
+      : null;
+    const targetVenueMeta = venueIdParam && /^\d+$/.test(String(venueIdParam).trim())
+      ? VENUE_META_BY_ID.get(String(venueIdParam).trim()) || null
+      : null;
 
     // Mode 1: Return searchable venue list (name + slug only)
     if (list === 'true') {
@@ -639,11 +681,54 @@ export default async function handler(req, res) {
       venueData.tables_running_simulated > 0
     )).length;
 
+    // Apply optional server-side filters (?venue_id=, ?state=, ?game=, ?limit=)
+    // after provenance deduplication so truth-contract counts remain intact and
+    // mobile clients can request bounded, pre-filtered slices.
+    let outputVenues = venues.map((v) => {
+      const meta = resolveSnapshotMetaForLiveVenue(v);
+      return meta
+        ? { ...v, venue_id: v.venue_id ?? meta.id, state: v.state || meta.state || null, city: v.city || meta.city || null }
+        : v;
+    });
+    if (venueIdParam && /^\d+$/.test(String(venueIdParam).trim())) {
+      const wantId = String(venueIdParam).trim();
+      const targetNorm = targetVenueMeta?.name ? normalizeForMatch(targetVenueMeta.name) : null;
+      const targetSlug = targetVenueMeta?.pokeratlas_slug ? String(targetVenueMeta.pokeratlas_slug).toLowerCase() : null;
+      outputVenues = outputVenues.filter((v) => (
+        String(v.venue_id || '') === wantId
+        || (targetSlug && String(v.bravo_slug || '').toLowerCase() === targetSlug)
+        || (targetNorm && normalizeForMatch(v.venue_name || '') === targetNorm)
+      ));
+    }
+    if (parsedState) {
+      outputVenues = outputVenues.filter((v) => String(v.state || '').toUpperCase() === parsedState);
+    }
+    if (gameParam && String(gameParam).trim()) {
+      const wantGame = String(gameParam).trim();
+      outputVenues = outputVenues
+        .map((v) => {
+          const matchedGames = (v.games || []).filter((g) => matchesCanonicalGameFilter(g.game || g.canonical?.raw || '', wantGame));
+          return matchedGames.length > 0 ? { ...v, games: matchedGames } : null;
+        })
+        .filter(Boolean);
+    }
+    const totalVenuesMatching = outputVenues.length;
+    if (parsedLimit && parsedLimit > 0) {
+      outputVenues = outputVenues.slice(0, parsedLimit);
+    }
+
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 
     return res.status(200).json({
       metadata: {
         contract_version: PNM_TRUTH_CONTRACT_VERSION,
+        total_venues_matching: totalVenuesMatching,
+        limit_applied: parsedLimit || null,
+        filters_applied: {
+          state: parsedState || null,
+          game: gameParam ? String(gameParam).trim() : null,
+          venue_id: venueIdParam ? String(venueIdParam).trim() : null,
+        },
         venues_with_live_data: observedVenueCount,
         venues_with_activity_rows: venues.length,
         venues_with_current_activity: venuesWithCurrentActivity.length,
@@ -707,7 +792,7 @@ export default async function handler(req, res) {
           stale_threshold_hours: STALE_THRESHOLD_MS / 3600000,
         },
       },
-      venues,
+      venues: outputVenues,
     });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }

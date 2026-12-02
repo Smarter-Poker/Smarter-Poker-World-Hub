@@ -895,11 +895,11 @@ def extract_stops(html: str, base_url: str, today: date = None, tour_code: str =
             diagnostics.append('no Borgata showcase cards (data-testid="showcase-item-N") on the page')
         for item in items:
             label = (
-                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item)
-                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item)
+                re.search(r'aria-label=["\']View details for ([^"\']+)["\'][^>]*href=["\']([^"\']+)["\']', item, re.I)
+                or re.search(r'href=["\']([^"\']+)["\'][^>]*aria-label=["\']View details for ([^"\']+)["\']', item, re.I)
             )
-            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</h[1-6]>', item, re.S)
-            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span)>', item, re.S)
+            title = re.search(r'data-testid=["\']showcase-item-title["\'][^>]*>(.*?)</(?:h[1-6]|div|p|span)>', item, re.I | re.S)
+            subtitle = re.search(r'data-testid=["\']showcase-item-subtitle["\'][^>]*>(.*?)</(?:p|div|span|h[1-6])>', item, re.I | re.S)
             if not label or not title or not subtitle:
                 if diagnostics is not None:
                     diagnostics.append('showcase card without its title, date line or details link')

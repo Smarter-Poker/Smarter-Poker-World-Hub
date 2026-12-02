@@ -316,6 +316,65 @@ export default async function handler(req, res) {
       } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
     }
 
+    // Authenticated ops view also surfaces catalog collector freshness across
+    // daily tournaments, tournament series, and poker tours without altering
+    // the 30-minute live-table critical HTTP 503 contract.
+    let catalogCollectors = null;
+    if (access.authorized) {
+      catalogCollectors = {};
+      try {
+        const [tournRes, seriesRes, toursRes] = await Promise.all([
+          supabase
+            .from('venue_daily_tournaments')
+            .select('scrape_timestamp', { count: 'exact' })
+            .eq('is_active', true)
+            .order('scrape_timestamp', { ascending: false })
+            .limit(1),
+          supabase
+            .from('poker_series')
+            .select('scrape_timestamp', { count: 'exact' })
+            .order('scrape_timestamp', { ascending: false })
+            .limit(1),
+          supabase
+            .from('tour_source_registry')
+            .select('tour_code, scrape_status, last_checked_at, events_count')
+            .order('last_checked_at', { ascending: false })
+            .limit(40),
+        ]);
+        const tLast = tournRes?.data?.[0]?.scrape_timestamp || null;
+        const tHours = tLast ? Number(((now - new Date(tLast)) / 3600000).toFixed(1)) : null;
+        catalogCollectors.tournaments = {
+          status: tHours === null ? 'unknown' : tHours <= 36 ? 'healthy' : tHours <= 72 ? 'stale' : 'dead',
+          last_scrape: tLast,
+          hours_ago: tHours,
+          active_rows: tournRes?.count ?? null,
+        };
+        const sLast = seriesRes?.data?.[0]?.scrape_timestamp || null;
+        const sHours = sLast ? Number(((now - new Date(sLast)) / 3600000).toFixed(1)) : null;
+        catalogCollectors.series = {
+          status: sHours === null ? 'unknown' : sHours <= 24 ? 'healthy' : sHours <= 72 ? 'stale' : 'dead',
+          last_scrape: sLast,
+          hours_ago: sHours,
+          total_series: seriesRes?.count ?? null,
+        };
+        const tourRows = Array.isArray(toursRes?.data) ? toursRes.data : [];
+        const activeTours = tourRows.filter((r) => r.scrape_status === 'active').length;
+        const errorTours = tourRows.filter((r) => r.scrape_status === 'error').map((r) => r.tour_code);
+        const tourLast = tourRows.find((r) => r.last_checked_at)?.last_checked_at || null;
+        const tourHours = tourLast ? Number(((now - new Date(tourLast)) / 3600000).toFixed(1)) : null;
+        catalogCollectors.tours = {
+          status: tourHours === null ? 'unknown' : errorTours.length > 3 ? 'stale' : tourHours <= 48 ? 'healthy' : 'stale',
+          last_checked: tourLast,
+          hours_ago: tourHours,
+          tours_tracked: tourRows.length,
+          tours_active: activeTours,
+          tours_in_error: errorTours,
+        };
+      } catch (_) {
+        catalogCollectors = null;
+      }
+    }
+
     // A source with zero rows is the WORST failure mode (scraper dead long enough
     // that cleanup purged its rows), so it must escalate to critical/503 too.
     const scraperStatuses = Object.values(health).map(item => item.status);
@@ -332,6 +391,7 @@ export default async function handler(req, res) {
       status: overallStatus,
       checked_at: now.toISOString(),
       scrapers: health,
+      ...(catalogCollectors ? { catalog_collectors: catalogCollectors } : {}),
       issues,
       alert_history: alertHistory,
       thresholds: {

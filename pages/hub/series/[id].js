@@ -17,6 +17,8 @@ import {
   buildSeriesIcs,
   buildGoogleCalendarUrl,
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
+import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 import {
   fetchSeries,
   formatRange,
@@ -124,10 +126,17 @@ function formatDateRange(startDate, endDate) {
   return startMonth + ' ' + startDay + ', ' + startYear + ' - ' + endMonth + ' ' + endDay + ', ' + endYear;
 }
 
-function formatMoney(amount) {
+function formatMoney(amount, currency = 'USD') {
+  if (typeof formatPokerMoney === 'function') {
+    return formatPokerMoney(amount, { currency, freeLabel: 'Free', emptyLabel: 'N/A' });
+  }
   if (amount === null || amount === undefined) return 'N/A';
-  if (amount === 0) return 'Free'; // BUG FIX: freerolls show 'Free' not '$0'
+  if (amount === 0) return 'Free';
   return '$' + Number(amount).toLocaleString('en-US');
+}
+
+function safeSeriesCurrency(item, fallback = 'USD') {
+  return typeof inferCurrencyForEvent === 'function' ? inferCurrencyForEvent(item) : fallback;
 }
 
 function formatEventDate(dateStr) {
@@ -785,6 +794,36 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       eventBus.off('series:unfavorite', handleBusAction);
     };
   }, [id, router.isReady, swrKey, mutate]);
+
+  const [itineraryIds, setItineraryIds] = useState([]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !id) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:series:${id}`) || '[]');
+      if (Array.isArray(stored)) setItineraryIds(stored.map(String));
+    } catch { /* ignore */ }
+  }, [id]);
+  const toggleItineraryEvent = useCallback((evtId, e) => {
+    e?.stopPropagation?.();
+    const key = String(evtId);
+    setItineraryIds((prev) => {
+      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key];
+      try {
+        if (typeof window !== 'undefined' && id) {
+          window.localStorage.setItem(`sp_pnm_itinerary_v1:series:${id}`, JSON.stringify(next));
+        }
+      } catch { /* ignore */ }
+      return next;
+    });
+  }, [id]);
+  const clearItinerary = useCallback(() => {
+    setItineraryIds([]);
+    try {
+      if (typeof window !== 'undefined' && id) {
+        window.localStorage.removeItem(`sp_pnm_itinerary_v1:series:${id}`);
+      }
+    } catch { /* ignore */ }
+  }, [id]);
 
   const toggleFollow = useCallback(() => {
     if (followPending) return; // guard: block double-click
@@ -1468,6 +1507,16 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           </h2>
 
           {events.length > 0 ? (
+            <>
+            {typeof FestivalItineraryBuilder === 'function' && (
+              <FestivalItineraryBuilder
+                title={series.name || 'Poker Series'}
+                events={events}
+                selectedIds={itineraryIds}
+                currency={safeSeriesCurrency(series)}
+                onClear={clearItinerary}
+              />
+            )}
             <div className="events-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="events-table" aria-label="Official Tournament Event Schedule">
                 <caption className="sr-only">
@@ -1511,21 +1560,32 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               <span className="event-time-sub">{format12HourTime(evt.start_time) || extractTimeFromName(evt.event_name)}</span>
                             )}
                           </td>
-                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in) : 'TBD'}</td>
-                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed) : '--'}</td>
+                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : 'TBD'}</td>
+                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : '--'}</td>
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>
                           <td className="event-remind">
-                            <button
-                              type="button"
-                              className="event-remind-btn"
-                              data-testid={`series-event-remind-btn-${i}`}
-                              aria-label={`Set Free Reminder For ${rowEventLabel}`}
-                              onClick={(eventObj) => handleEventRemindMe(evt, eventObj)}
-                            >
-                              Remind Me
-                            </button>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="event-remind-btn"
+                                data-testid={`series-event-plan-btn-${i}`}
+                                aria-pressed={itineraryIds.includes(String(evt.id ?? evt.event_number ?? i))}
+                                onClick={(eventObj) => toggleItineraryEvent(evt.id ?? evt.event_number ?? i, eventObj)}
+                              >
+                                {itineraryIds.includes(String(evt.id ?? evt.event_number ?? i)) ? 'In Plan' : '+ Plan'}
+                              </button>
+                              <button
+                                type="button"
+                                className="event-remind-btn"
+                                data-testid={`series-event-remind-btn-${i}`}
+                                aria-label={`Set Free Reminder For ${rowEventLabel}`}
+                                onClick={(eventObj) => handleEventRemindMe(evt, eventObj)}
+                              >
+                                Remind Me
+                              </button>
+                            </div>
                           </td>
                         </tr>
                         {isExpanded && (
@@ -1622,6 +1682,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <div className="no-events">
               <PokerNearMeConsoleIcon name="calendar" className="series-glyph" />

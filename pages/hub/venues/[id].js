@@ -18,7 +18,7 @@ import {
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import Head from 'next/head';
 import Link from 'next/link';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -64,7 +64,10 @@ import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTou
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
-import { writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
+import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
+import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
+import VenueMobileActionBar from '../../../src/components/poker-near-me/VenueMobileActionBar';
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -1158,7 +1161,23 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       socialPageSlug: sj.success && sj.data && sj.data.length > 0 ? (sj.data[0].slug || sj.data[0].id) : null
     };
   }, { fallbackData: swrFallback });
-  const venue = swrData?.venue || null;
+  const liveVenue = swrData?.venue || null;
+  const [offlineFallback, setOfflineFallback] = useState(null);
+  useEffect(function () {
+    if (!id || liveVenue || isGone) {
+      if (offlineFallback) setOfflineFallback(null);
+      return;
+    }
+    if (error || isBrowserOffline()) {
+      const cached = readPnmOfflineCache('venue:' + String(id), { allowExpiredWhenOffline: true });
+      if (cached && cached.data) setOfflineFallback(cached);
+    }
+  }, [id, liveVenue, error, isGone]);
+  const venue = liveVenue || offlineFallback?.data || null;
+  const isShowingOfflineCache = !liveVenue && Boolean(offlineFallback?.data);
+  const openStatus = useMemo(function () {
+    return venue ? getVenueOpenStatus(venue) : null;
+  }, [venue]);
   const locationConflict = venue?.location_quality?.status === 'conflict';
   const trackedVenueRef = useRef(null);
   const [localFollowerCount, setFollowerCount] = useState(null);
@@ -2464,6 +2483,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
         {venue && (
           <>
+            {isShowingOfflineCache && (
+              <VenueOfflineBanner
+                cachedAt={offlineFallback?.savedAt}
+                isExpired={Boolean(offlineFallback?.expired)}
+                onRetry={function () { if (typeof window !== 'undefined') window.location.reload(); }}
+              />
+            )}
             {venue.is_active === false && (
               <DeepRouteNotice
                 eyebrow="Venue Listing Status"
@@ -2598,6 +2624,30 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   <h2 className="venue-name">{venue.name}</h2>
                   <div className="venue-meta">
                     <VenueTypeBadge type={venue.venue_type} />
+                    {openStatus?.label && (
+                      <span
+                        data-testid="venue-open-status-badge"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          border: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
+                            ? '1px solid rgba(248, 113, 113, 0.45)'
+                            : '1px solid rgba(34, 197, 94, 0.45)',
+                          background: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
+                            ? 'rgba(127, 29, 29, 0.25)'
+                            : 'rgba(20, 83, 45, 0.35)',
+                          color: openStatus.state === 'closed' || openStatus.state === 'closing_soon'
+                            ? '#fca5a5'
+                            : '#86efac',
+                        }}
+                      >
+                        {openStatus.label}
+                      </span>
+                    )}
                     {venue.is_featured && (
                       <span className="featured-badge">Featured</span>
                     )}
@@ -4228,6 +4278,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 if (access?.permissions?.can_edit_games !== true) setShowScheduleEditor(false);
               }} />
             )}
+
+            <VenueMobileActionBar
+              venue={venue}
+              locationConflict={locationConflict}
+              onReportProblem={function () { openVenueReport('other', null); }}
+            />
           </>
         )}
       </main>
