@@ -1809,6 +1809,38 @@ export default function TriviaModePage() {
 
                     {gameState === 'ready' && (
                         <div className="ready-screen">
+                            {(() => {
+                                const rawTarget = Array.isArray(router.query?.targetScore) ? router.query.targetScore[0] : router.query?.targetScore;
+                                const parsedTarget = Number(rawTarget);
+                                const targetScore = Number.isInteger(parsedTarget) && parsedTarget > 0 && parsedTarget <= 100
+                                    ? parsedTarget
+                                    : null;
+                                if (!targetScore) return null;
+                                return (
+                                    <div
+                                        data-beat-score-banner="true"
+                                        role="status"
+                                        style={{
+                                            marginBottom: '12px',
+                                            padding: '10px 14px',
+                                            border: '1px solid #86daff',
+                                            borderRadius: '8px',
+                                            background: '#0a1829',
+                                            color: '#f2f7ff',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            flexWrap: 'wrap',
+                                        }}
+                                    >
+                                        <span className="tc-label" style={{ color: '#86daff' }}>Friend Score Challenge</span>
+                                        <strong className="tc-ink--green">
+                                            Target To Beat: {formatTriviaDisplayNumber(targetScore)} Correct
+                                        </strong>
+                                    </div>
+                                );
+                            })()}
                             {mode === 'daily' ? (
                                 <DailyTriviaBroadcast
                                     art={modeArt}

@@ -6,12 +6,25 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import Card from '../Card';
 import { authedFetch } from '../../../lib/authUtils';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+
+const LEITNER_BOX_LABELS = Object.freeze({
+  1: 'Box 1 · 1d',
+  2: 'Box 2 · 3d',
+  3: 'Box 3 · 7d',
+  4: 'Box 4 · 14d',
+});
+
+function formatLeitnerBox(boxNum) {
+  const safe = Math.min(4, Math.max(1, Number(boxNum) || 1));
+  return LEITNER_BOX_LABELS[safe] || LEITNER_BOX_LABELS[1];
+}
 
 function parseWarmupCard(code) {
   const s = String(code || '').trim();
@@ -44,14 +57,27 @@ function WarmupVisual({ visual }) {
   );
 }
 
-export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
+export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCompleted }) {
   const { tap, success, error: hapticError } = useHaptics();
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
+  const [startingBoxByQid, setStartingBoxByQid] = useState({});
   const [graded, setGraded] = useState(null);
   const [error, setError] = useState(null);
+
+  const reviewBoxByQuestionId = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(dueReviews)) {
+      for (const row of dueReviews) {
+        if (row?.question_id) {
+          map.set(row.question_id, Math.min(4, Math.max(1, Number(row.leitner_box) || 1)));
+        }
+      }
+    }
+    return map;
+  }, [dueReviews]);
 
   if (dueCount <= 0 && !active) return null;
 
@@ -64,6 +90,11 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
       const res = await authedFetch('/api/training/academy/assessment?type=warmup&targetId=mistake-vault');
       const data = await res.json();
       if (data?.success && Array.isArray(data.questions) && data.questions.length > 0) {
+        const snapshot = {};
+        for (const q of data.questions) {
+          snapshot[q.id] = reviewBoxByQuestionId.get(q.id) || 1;
+        }
+        setStartingBoxByQid(snapshot);
         setQuestions(data.questions);
         setActive(true);
       } else {
@@ -128,7 +159,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
           <Brain size={20} color="#38BDF8" aria-hidden="true" />
           <div>
             <strong style={{ fontSize: 15, color: '#BAE6FD', display: 'block' }}>
-              2-Minute Mistake Vault Warm-Up ({dueCount} {dueCount === 1 ? 'Card' : 'Cards'} Due)
+              2-Minute Mistake Vault Warm-Up ({countLabel(dueCount, 'Card')} Due)
             </strong>
             <span style={{ fontSize: 13, color: '#CBD5E1' }}>
               Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.
@@ -144,7 +175,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
             style={{
               minHeight: 44,
               padding: '0 16px',
-              borderRadius: 10,
+              borderRadius: 8,
               border: 'none',
               background: '#38BDF8',
               color: '#0B1220',
@@ -166,49 +197,68 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
 
       {active && !graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 12 }}>
-          {questions.map((q, idx) => (
-            <div key={q.id} style={{ padding: 12, borderRadius: 10, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 8 }}>
-                {idx + 1}. {q.prompt}
+          {questions.map((q, idx) => {
+            const boxNum = startingBoxByQid[q.id] || reviewBoxByQuestionId.get(q.id) || 1;
+            return (
+              <div key={q.id} style={{ padding: 12, borderRadius: 8, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
+                    {idx + 1}. {q.prompt}
+                  </div>
+                  <span
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      color: '#BAE6FD',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formatLeitnerBox(boxNum)}
+                  </span>
+                </div>
+                <WarmupVisual visual={q.visual} />
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {q.options.map((opt) => {
+                    const selected = answers[q.id] === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          tap();
+                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
+                        }}
+                        style={{
+                          minHeight: 44,
+                          padding: '8px 12px',
+                          borderRadius: 8,
+                          border: selected ? '1px solid #38BDF8' : '1px solid rgba(148,163,184,0.2)',
+                          background: selected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(255,255,255,0.03)',
+                          color: '#F1F5F9',
+                          textAlign: 'left',
+                          fontSize: 13,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <WarmupVisual visual={q.visual} />
-              <div style={{ display: 'grid', gap: 6 }}>
-                {q.options.map((opt) => {
-                  const selected = answers[q.id] === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        tap();
-                        setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
-                      }}
-                      style={{
-                        minHeight: 44,
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: selected ? '1px solid #38BDF8' : '1px solid rgba(148,163,184,0.2)',
-                        background: selected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(255,255,255,0.03)',
-                        color: '#F1F5F9',
-                        textAlign: 'left',
-                        fontSize: 13,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+            );
+          })}
           <button
             type="button"
             disabled={!allAnswered || loading}
             onClick={submitWarmup}
             style={{
               minHeight: 46,
-              borderRadius: 10,
+              borderRadius: 8,
               border: 'none',
               background: allAnswered ? '#00D4FF' : 'rgba(148,163,184,0.2)',
               color: allAnswered ? '#06101F' : '#94A3B8',
@@ -227,25 +277,61 @@ export default function MistakeVaultWarmup({ dueCount = 0, onCompleted }) {
           <div style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
             Warm-Up Complete: {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
           </div>
-          {graded.results.map((r) => (
-            <div key={r.questionId} style={{ padding: 10, borderRadius: 10, background: '#0B1220', fontSize: 13, display: 'flex', gap: 8 }}>
-              {r.isCorrect ? (
-                <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              ) : (
-                <XCircle size={16} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              )}
-              <div>
-                <strong style={{ color: '#F8FAFC' }}>{r.prompt}</strong>
-                <div style={{ color: '#CBD5E1', marginTop: 4 }}>{r.explanation}</div>
+          {graded.results.map((r) => {
+            const prevBox = Math.min(4, Math.max(1, Number(startingBoxByQid[r.questionId] || reviewBoxByQuestionId.get(r.questionId) || 1)));
+            const isMastered = r.isCorrect && prevBox >= 4;
+            const statusText = r.isCorrect
+              ? isMastered
+                ? 'Mastered!'
+                : `Promoted -> ${formatLeitnerBox(prevBox + 1)}`
+              : 'Reset -> Box 1';
+            return (
+              <div
+                key={r.questionId}
+                style={{
+                  padding: 12,
+                  borderRadius: 8,
+                  background: '#0B1220',
+                  border: r.isCorrect ? '1px solid rgba(74, 222, 128, 0.28)' : '1px solid rgba(248, 113, 113, 0.32)',
+                  fontSize: 13,
+                  display: 'flex',
+                  gap: 8,
+                }}
+              >
+                {r.isCorrect ? (
+                  <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                ) : (
+                  <XCircle size={16} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ color: '#F8FAFC' }}>{r.prompt}</strong>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        background: r.isCorrect ? 'rgba(74, 222, 128, 0.14)' : 'rgba(248, 113, 113, 0.14)',
+                        border: r.isCorrect ? '1px solid rgba(74, 222, 128, 0.38)' : '1px solid rgba(248, 113, 113, 0.38)',
+                        color: r.isCorrect ? '#86EFAC' : '#FCA5A5',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+                  <div style={{ color: '#CBD5E1', marginTop: 4 }}>{r.explanation}</div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           <button
             type="button"
             onClick={() => setActive(false)}
             style={{
               minHeight: 44,
-              borderRadius: 10,
+              borderRadius: 8,
               border: '1px solid rgba(148,163,184,0.3)',
               background: 'rgba(255,255,255,0.05)',
               color: '#F1F5F9',

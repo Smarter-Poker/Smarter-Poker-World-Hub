@@ -1,3 +1,5 @@
+import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
+
 export const TOURNAMENT_API_ACTIONS = Object.freeze([
     'schedule',
     'summary',
@@ -1012,4 +1014,174 @@ export function findMyBracketFocus({ myRun } = {}) {
         }
     }
     return null;
+}
+
+const TIE_BREAK_REASON_LABELS = Object.freeze({
+    more_correct: { label: 'Decided By More Correct Answers', isTieBreak: false },
+    higher_correct_answers: { label: 'Decided By More Correct Answers', isTieBreak: false },
+    lower_total_answer_ms: { label: 'Tie-Break: Faster Total Answer Speed', isTieBreak: true },
+    lower_answer_time: { label: 'Tie-Break: Faster Total Answer Speed', isTieBreak: true },
+    faster_answer_time: { label: 'Tie-Break: Faster Total Answer Speed', isTieBreak: true },
+    earlier_completion: { label: 'Tie-Break: Earlier Round Completion', isTieBreak: true },
+    better_seed: { label: 'Tie-Break: Higher Tournament Seed', isTieBreak: true },
+    opponent_no_show: { label: 'Advanced By Opponent No-Show', isTieBreak: false },
+    no_show: { label: 'Decided By No-Show Rule', isTieBreak: false },
+    double_no_show: { label: 'Tie-Break: Better Seed On Double No-Show', isTieBreak: true },
+    bye: { label: 'Top Seed First-Round Bye', isTieBreak: false },
+});
+
+/**
+ * Formats a server matchup decidedReason into player-readable copy and flags
+ * whether the round was settled via a speed, completion, or seed tie-breaker.
+ */
+export function formatTieBreakReason(decidedReason) {
+    const raw = typeof decidedReason === 'string' ? decidedReason.trim() : '';
+    if (!raw) return null;
+    const normalized = raw.toLowerCase().replace(/[\s-]+/g, '_');
+    if (Object.prototype.hasOwnProperty.call(TIE_BREAK_REASON_LABELS, normalized)) {
+        return TIE_BREAK_REASON_LABELS[normalized];
+    }
+    const readable = raw
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .split(' ')
+        .map(word => (word ? `${word[0].toUpperCase()}${word.slice(1).toLowerCase()}` : ''))
+        .join(' ');
+    const isTieBreak = /time|speed|seed|earlier|completion|tie/i.test(normalized);
+    return { label: readable, isTieBreak };
+}
+
+function tierPlaceLabel(finishTier, places) {
+    if (finishTier === 1 && places === 1) return '1st Place';
+    if (finishTier === 2 && places === 1) return '2nd Place';
+    const endPlace = finishTier + Math.max(1, places) - 1;
+    const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+    return places > 1 ? `${ord(finishTier)} To ${ord(endPlace)}` : `${ord(finishTier)} Place`;
+}
+
+/**
+ * Computes the exact Nightly Tournament payout ladder from the canonical
+ * versioned rules registry (`src/lib/trivia/rules/index.mjs`), using the
+ * same integer floor-split + remainder-to-champion algorithm as PostgreSQL.
+ */
+export function buildNightlyPayoutLadder(tournament) {
+    if (!tournament || typeof tournament !== 'object') return null;
+    const rulesVersion = getRulesVersion(tournament.rulesVersionId || 'tournament.nightly@2');
+    const tiers = rulesVersion?.rules?.prizes?.tiers;
+    if (!Array.isArray(tiers) || tiers.length === 0) return null;
+
+    const basis = tournament.prizePoolBasis === 'projected' ? 'projected' : (tournament.prizePoolBasis || 'estimated');
+    const rawPool = basis === 'projected' && Number(tournament.projectedPrizePool) > 0
+        ? Number(tournament.projectedPrizePool)
+        : Number(tournament.estimatedPrizePool);
+    const pool = Number.isFinite(rawPool) && rawPool > 0 ? Math.floor(rawPool) : 0;
+    if (pool <= 0) return null;
+
+    const syntheticFinishers = [];
+    for (const tier of tiers) {
+        const count = Math.max(1, Number(tier.places) || 1);
+        for (let idx = 0; idx < count; idx += 1) {
+            syntheticFinishers.push({ userId: `tier_${tier.finish_tier}_${idx}`, finishTier: tier.finish_tier });
+        }
+    }
+    const awards = tournamentPrizes(rulesVersion.rules, pool, syntheticFinishers);
+    const amountByTier = new Map();
+    for (const award of awards) {
+        if (!amountByTier.has(award.finishTier)) {
+            amountByTier.set(award.finishTier, award.amount);
+        }
+    }
+
+    const paidPlaces = tiers.reduce((sum, tier) => sum + Math.max(1, Number(tier.places) || 1), 0);
+    return {
+        pool,
+        basis,
+        rulesVersionId: rulesVersion.id,
+        paidPlaces,
+        tiers: tiers.map((tier) => {
+            const places = Math.max(1, Number(tier.places) || 1);
+            const eachAmount = amountByTier.get(tier.finish_tier) || 0;
+            const totalPct = Number(tier.bp || 0) / 100;
+            const eachPct = totalPct / places;
+            const pctLabel = Number.isInteger(eachPct) ? `${eachPct}%` : `${Number(eachPct.toFixed(2))}%`;
+            return {
+                finishTier: tier.finish_tier,
+                label: tierPlaceLabel(tier.finish_tier, places),
+                places,
+                eachAmount,
+                pctLabel,
+            };
+        }),
+    };
+}
+
+/**
+ * Computes a compact multi-round "Path To The Final" summary and active
+ * remaining-field count for the player's current Nightly Tournament run.
+ */
+export function buildBracketPathSummary({ myRun, summary, tournament } = {}) {
+    const totalRounds = Number(summary?.field?.rounds || tournament?.format?.rounds || 0);
+    const bracketSize = Number(summary?.field?.bracketSize || tournament?.bracketCapacity || 0);
+    const currentRound = Number(myRun?.current?.roundNumber || summary?.currentRound || 0);
+    const history = Array.isArray(myRun?.history) ? myRun.history.filter(Boolean) : [];
+    const inferredRounds = totalRounds > 0
+        ? totalRounds
+        : (bracketSize >= 2 ? Math.round(Math.log2(bracketSize)) : Math.max(currentRound, history.length));
+    if (inferredRounds <= 0) return null;
+
+    const historyByRound = new Map();
+    for (const item of history) {
+        const roundNo = Number(item.roundNumber);
+        if (roundNo > 0) historyByRound.set(roundNo, item);
+    }
+
+    const rounds = [];
+    for (let roundNo = 1; roundNo <= inferredRounds; roundNo += 1) {
+        const hist = historyByRound.get(roundNo);
+        let status = 'upcoming';
+        if (hist) {
+            status = hist.result === 'lost' ? 'lost' : hist.result === 'bye' ? 'bye' : 'won';
+        } else if (myRun?.current && Number(myRun.current.roundNumber) === roundNo) {
+            status = 'live';
+        }
+        rounds.push({ roundNumber: roundNo, label: `R${roundNo}`, status });
+    }
+
+    const state = String(tournament?.state || '').toLowerCase();
+    let playersRemaining = null;
+    if (state === 'settled') {
+        playersRemaining = 1;
+    } else if (bracketSize >= 2 && currentRound >= 1) {
+        playersRemaining = Math.max(2, Math.round(bracketSize / (2 ** (currentRound - 1))));
+    }
+
+    return {
+        totalRounds: inferredRounds,
+        currentRound: currentRound || null,
+        playersRemaining,
+        rounds,
+    };
+}
+
+/**
+ * Formats a clean, one-tap copyable plain-text support receipt summary for a
+ * settled Nightly Tournament (zero secrets or tokens).
+ */
+export function formatTournamentSupportReceipt({ tournament, receipt, myRun } = {}) {
+    if (!receipt) return '';
+    const lines = [
+        'Smarter.Poker Nightly Trivia Receipt',
+        `Event: ${tournament?.name || 'Nightly Trivia Tournament'} (${tournament?.localDate || 'Date Unavailable'})`,
+        tournament?.tournamentId ? `Tournament ID: ${tournament.tournamentId}` : null,
+        myRun?.entrant?.rank ? `Final Rank: #${exactDiamonds(myRun.entrant.rank)}` : null,
+        receipt.entry ? `Entry: ${exactDiamonds(receipt.entry.amount)} Diamonds (${receipt.entry.fundingSource || 'standard'})` : null,
+        receipt.entry?.reference ? `Entry Reference: ${receipt.entry.reference}` : null,
+        receipt.entry?.journalId ? `Journal ID: ${receipt.entry.journalId}` : null,
+        receipt.payout ? `Payout: ${exactDiamonds(receipt.payout.amount)} Diamonds (${receipt.payout.reference || 'ref pending'})` : null,
+        receipt.refund ? `Refund: ${exactDiamonds(receipt.refund.amount)} Diamonds (${receipt.refund.reference || 'ref pending'})` : null,
+        receipt.settlement?.state ? `Settlement Status: ${receipt.settlement.state}` : null,
+        receipt.settlement?.settlementId ? `Settlement ID: ${receipt.settlement.settlementId}` : null,
+        receipt.settlement?.idempotencyKey ? `Idempotency Key: ${receipt.settlement.idempotencyKey}` : null,
+    ].filter(Boolean);
+    return lines.join('\n');
 }

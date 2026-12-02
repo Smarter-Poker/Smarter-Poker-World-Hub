@@ -2,11 +2,17 @@
  * AcademyInlineWidgets.jsx
  * ===========================================================================
  * Interactive visual learning widgets embedded inside Zero-To-Hero Academy
- * micro-lessons:
- *   1. SvgOvalPokerTable      - Responsive 6-Max / 9-Max oval SVG diagram
- *   2. InlinePotOddsSandbox   - Live sliders powered by pokerMath.js
- *   3. InlineMatchupVisualizer - 5 classic matchups powered by matchupMathInsights.mjs
- *   4. InlineVarianceSimulator - Deterministic 100-session play-credit variance curve
+ * micro-lessons across all 5 Phases:
+ *   1. SvgOvalPokerTable            - Responsive 6-Max / 9-Max oval SVG diagram
+ *   2. InlinePotOddsSandbox         - Live sliders powered by pokerMath.js
+ *   3. InlineMatchupVisualizer      - 5 classic matchups powered by matchupMathInsights.mjs
+ *   4. InlineVarianceSimulator      - Deterministic 100-session play-credit variance curve
+ *   5. InlineHandRankingsExplorer   - Interactive 10-hand rankings ladder + Kicker proof
+ *   6. InlineBetSizingSimulator     - Legal minimum-raise, pot builder & short all-in rule
+ *   7. InlineVerbalActionSimulator  - Say It First live casino verbal-vs-silent comparator
+ *   8. InlineFirstCasinoWalkthrough - 5-step first live poker room walkthrough
+ *   9. InlineBoardTextureClassifier - 5 canonical flop textures + live SPR strategy sandbox
+ *  10. InlineExploitAndPloWidget    - 4-archetype exploit matrix & PLO 2+3 hand checker
  * ===========================================================================
  */
 
@@ -14,12 +20,22 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Award,
+  Building2,
   Calculator,
+  CheckCircle2,
+  Coins,
   Compass,
+  Layers,
+  MessageSquare,
   RefreshCw,
+  ShieldAlert,
   Swords,
+  Target,
+  XCircle,
 } from 'lucide-react';
 import Card from '../Card';
+import Chip from '../Chip';
 import {
   hitByRiver,
   hitOnRiver,
@@ -28,6 +44,7 @@ import {
   riskOfRuin,
   ruleOfFour,
   ruleOfTwo,
+  stackToPot,
 } from '../../../lib/learn/pokerMath';
 import { computeMatchupMathInsights } from '../../../lib/seo/matchupMathInsights.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -1507,6 +1524,1864 @@ export function InlineVarianceSimulator() {
         {inSafetyZone
           ? `Your ${countLabel(bankrollBuyIns, 'Buy-In')} cushion sits inside the educational 30+ buy-in safety zone, absorbing a -${sim.maxDownswing.toFixed(1)} buy-in swing without forcing you out of the game.`
           : `At ${countLabel(bankrollBuyIns, 'Buy-In')}, normal short-term variance (like a -${sim.maxDownswing.toFixed(1)} buy-in swing) puts severe pressure on a winning player. Aim for at least 30 buy-ins in play-credit practice simulations.`}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 5. Interactive 10-Hand Rankings Ladder & Kicker Tie-Breaker Proof (Phase 1, Course 1.2)
+ */
+const HAND_RANKINGS_LADDER = [
+  {
+    rank: 1,
+    name: 'Royal Flush',
+    odds: '1 in 649,740',
+    pctChance: '0.000154%',
+    cards: [
+      { rank: 'A', suit: 's' },
+      { rank: 'K', suit: 's' },
+      { rank: 'Q', suit: 's' },
+      { rank: 'J', suit: 's' },
+      { rank: 'T', suit: 's' },
+    ],
+    beats: 'Every Other Hand In Poker (Straight Flush And Below)',
+    losesTo: 'Nothing - Unbeatable (Can Only Split With Another Royal Flush)',
+    note: 'Ten Through Ace Of The Exact Same Suit. All Four Suits Are Strictly Equal In Holdem.',
+  },
+  {
+    rank: 2,
+    name: 'Straight Flush',
+    odds: '1 in 72,193',
+    pctChance: '0.00139%',
+    cards: [
+      { rank: '9', suit: 'h' },
+      { rank: '8', suit: 'h' },
+      { rank: '7', suit: 'h' },
+      { rank: '6', suit: 'h' },
+      { rank: '5', suit: 'h' },
+    ],
+    beats: 'Four Of A Kind, Full House, Flush, And Below',
+    losesTo: 'Higher Straight Flush Or Royal Flush',
+    note: 'Five Sequential Cards Of The Same Suit. Ranked By Its Highest Card (A-2-3-4-5 Is A 5-High Straight Flush).',
+  },
+  {
+    rank: 3,
+    name: 'Four Of A Kind',
+    odds: '1 in 4,165',
+    pctChance: '0.024%',
+    cards: [
+      { rank: 'K', suit: 'd' },
+      { rank: 'K', suit: 'c' },
+      { rank: 'K', suit: 's' },
+      { rank: 'K', suit: 'h' },
+      { rank: '9', suit: 's' },
+    ],
+    beats: 'Full House, Flush, Straight, And Below',
+    losesTo: 'Higher Four Of A Kind Or Straight Flush',
+    note: 'All Four Suits Of The Same Rank Plus One Kicker. If Four Of A Kind Is On The Board, The Highest Fifth Card Wins.',
+  },
+  {
+    rank: 4,
+    name: 'Full House',
+    odds: '1 in 694',
+    pctChance: '0.144%',
+    cards: [
+      { rank: 'Q', suit: 'h' },
+      { rank: 'Q', suit: 'd' },
+      { rank: 'Q', suit: 'c' },
+      { rank: '7', suit: 's' },
+      { rank: '7', suit: 'h' },
+    ],
+    beats: 'Flush, Straight, Three Of A Kind, And Below',
+    losesTo: 'Higher Trips In A Full House Or Four Of A Kind',
+    note: 'Three Of One Rank Plus Two Of Another. Ranked First By The Three-Of-A-Kind Rank, Then By The Pair Rank.',
+  },
+  {
+    rank: 5,
+    name: 'Flush',
+    odds: '1 in 509',
+    pctChance: '0.197%',
+    cards: [
+      { rank: 'A', suit: 'd' },
+      { rank: 'J', suit: 'd' },
+      { rank: '9', suit: 'd' },
+      { rank: '6', suit: 'd' },
+      { rank: '3', suit: 'd' },
+    ],
+    beats: 'Straight, Three Of A Kind, Two Pair, And Below',
+    losesTo: 'Higher-Ranked Flush Or Full House',
+    note: 'Any Five Cards Of The Same Suit In Any Order. Compare The Highest Card First, Then Second Highest Down To The Fifth.',
+  },
+  {
+    rank: 6,
+    name: 'Straight',
+    odds: '1 in 255',
+    pctChance: '0.392%',
+    cards: [
+      { rank: 'T', suit: 'c' },
+      { rank: '9', suit: 'd' },
+      { rank: '8', suit: 'h' },
+      { rank: '7', suit: 's' },
+      { rank: '6', suit: 'c' },
+    ],
+    beats: 'Three Of A Kind, Two Pair, One Pair, High Card',
+    losesTo: 'Higher Straight, Flush, Or Better',
+    note: 'Five Consecutive Ranks Of Mixed Suits. Ace Plays High (A-K-Q-J-T) Or Low (5-4-3-2-A), Never Wrap-Around.',
+  },
+  {
+    rank: 7,
+    name: 'Three Of A Kind',
+    odds: '1 in 47',
+    pctChance: '2.11%',
+    cards: [
+      { rank: 'J', suit: 's' },
+      { rank: 'J', suit: 'h' },
+      { rank: 'J', suit: 'd' },
+      { rank: 'A', suit: 'c' },
+      { rank: '5', suit: 's' },
+    ],
+    beats: 'Two Pair, One Pair, And High Card',
+    losesTo: 'Higher Trips, Straight, Flush, Or Better',
+    note: 'Three Matching Ranks Plus Two Kickers. A Pocket Pair Hitting One Board Card Is A Disguised Set; Two Board Cards Make Trips.',
+  },
+  {
+    rank: 8,
+    name: 'Two Pair',
+    odds: '1 in 21',
+    pctChance: '4.75%',
+    cards: [
+      { rank: 'A', suit: 'h' },
+      { rank: 'A', suit: 'c' },
+      { rank: '8', suit: 'd' },
+      { rank: '8', suit: 's' },
+      { rank: 'K', suit: 'h' },
+    ],
+    beats: 'Lower Two Pair, One Pair, And High Card',
+    losesTo: 'Higher Top Pair, Higher Second Pair, Or Three Of A Kind',
+    note: 'Two Distinct Pairs Plus One Deciding Kicker. Compare Highest Pair First, Then Lower Pair, Then The Fifth-Card Kicker.',
+  },
+  {
+    rank: 9,
+    name: 'One Pair',
+    odds: '1 in 2.37',
+    pctChance: '42.3%',
+    cards: [
+      { rank: 'T', suit: 's' },
+      { rank: 'T', suit: 'h' },
+      { rank: 'A', suit: 'd' },
+      { rank: 'Q', suit: 'c' },
+      { rank: '4', suit: 's' },
+    ],
+    beats: 'Lower One Pair And High Card',
+    losesTo: 'Higher One Pair, Two Pair, Or Better',
+    note: 'Two Matching Ranks Plus Three Kickers. Most Showdowns In No-Limit Holdem Are Decided By One Pair And Kicker Strength.',
+  },
+  {
+    rank: 10,
+    name: 'High Card',
+    odds: '1 in 2.0',
+    pctChance: '50.1%',
+    cards: [
+      { rank: 'A', suit: 'c' },
+      { rank: 'K', suit: 'd' },
+      { rank: '9', suit: 's' },
+      { rank: '6', suit: 'h' },
+      { rank: '2', suit: 'c' },
+    ],
+    beats: 'Lower High-Card Hands',
+    losesTo: 'Any One Pair Or Stronger',
+    note: 'No Pair, Straight, Or Flush. The Highest Single Card Wins, Followed By Each Remaining Kicker In Descending Order.',
+  },
+];
+
+const KICKER_PROOF_HERO = [
+  { rank: 'A', suit: 'h', plays: true },
+  { rank: 'K', suit: 'd', plays: true },
+];
+const KICKER_PROOF_VILLAIN = [
+  { rank: 'A', suit: 's', plays: true },
+  { rank: 'J', suit: 's', plays: true },
+];
+const KICKER_PROOF_BOARD = [
+  { rank: 'A', suit: 'c', plays: true },
+  { rank: '8', suit: 'd', plays: true },
+  { rank: '8', suit: 's', plays: true },
+  { rank: '4', suit: 'c', plays: false },
+  { rank: '2', suit: 'h', plays: false },
+];
+
+export function InlineHandRankingsExplorer() {
+  const [selectedRank, setSelectedRank] = useState(1);
+  const [showKickerProof, setShowKickerProof] = useState(false);
+
+  const active = useMemo(
+    () => HAND_RANKINGS_LADDER.find((item) => item.rank === selectedRank) || HAND_RANKINGS_LADDER[0],
+    [selectedRank],
+  );
+
+  return (
+    <section
+      aria-label="Interactive 10-Hand Rankings Ladder"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Award size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Interactive 10-Hand Rankings Ladder
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowKickerProof((prev) => !prev)}
+          aria-pressed={showKickerProof}
+          style={{
+            minHeight: 36,
+            padding: '0 12px',
+            borderRadius: 6,
+            border: showKickerProof ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
+            background: showKickerProof ? 'rgba(74, 222, 128, 0.18)' : 'rgba(0, 212, 255, 0.12)',
+            color: showKickerProof ? '#86EFAC' : '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {showKickerProof ? 'Hide Kicker & Tie-Breaker Proof' : 'Kicker & Tie-Breaker Proof'}
+        </button>
+      </div>
+
+      {/* 10-Rank Selector Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 6 }}>
+        {HAND_RANKINGS_LADDER.map((item) => {
+          const isSelected = item.rank === active.rank;
+          return (
+            <button
+              key={item.rank}
+              type="button"
+              onClick={() => setSelectedRank(item.rank)}
+              aria-pressed={isSelected}
+              style={{
+                minHeight: 40,
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: isSelected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
+                background: isSelected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: isSelected ? '#F8FAFC' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 6,
+                textAlign: 'left',
+              }}
+            >
+              <span>
+                #{item.rank} {item.name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Selected Hand Detail Panel */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Rank #{active.rank} Of 10
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 900, color: '#F8FAFC' }}>{active.name}</div>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: 'rgba(0, 212, 255, 0.14)',
+                border: '1px solid rgba(0, 212, 255, 0.32)',
+                color: '#00D4FF',
+                fontSize: 12,
+                fontWeight: 800,
+              }}
+            >
+              Rarity: {active.odds}
+            </span>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              5-Card Freq: {active.pctChance}
+            </span>
+          </div>
+        </div>
+
+        {/* 5-Card Visual Example */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {active.cards.map((c, idx) => (
+            <Card key={`${active.rank}-${c.rank}${c.suit}-${idx}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+          ))}
+        </div>
+
+        {/* Beats / Loses To Callouts */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 6,
+              background: 'rgba(74, 222, 128, 0.1)',
+              border: '1px solid rgba(74, 222, 128, 0.35)',
+              display: 'grid',
+              gap: 4,
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+              Beats
+            </div>
+            <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>{active.beats}</div>
+          </div>
+
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 6,
+              background: 'rgba(248, 113, 113, 0.1)',
+              border: '1px solid rgba(248, 113, 113, 0.35)',
+              display: 'grid',
+              gap: 4,
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#F87171', textTransform: 'uppercase' }}>
+              Loses To
+            </div>
+            <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>{active.losesTo}</div>
+          </div>
+        </div>
+
+        <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>{active.note}</div>
+      </div>
+
+      {/* Toggleable Kicker & Tie-Breaker Proof */}
+      {showKickerProof && (
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: '#040D18',
+            border: '1px solid rgba(74, 222, 128, 0.42)',
+            display: 'grid',
+            gap: 12,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Kicker &amp; Tie-Breaker Proof - Best 5-Card Rule In Action
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>Hero (Ah Kd) - Wins</span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {KICKER_PROOF_HERO.map((c) => (
+                  <Card key={`kp-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" highlighted />
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>Community Board (Ac 8d 8s 4c 2h)</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {KICKER_PROOF_BOARD.map((c) => (
+                  <Card
+                    key={`kp-b-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="small"
+                    animate="none"
+                    highlighted={c.plays}
+                    dimmed={!c.plays}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#FCA5A5' }}>Opponent (As Js) - Loses</span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {KICKER_PROOF_VILLAIN.map((c) => (
+                  <Card key={`kp-v-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+            <div style={{ padding: 10, borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+              <strong style={{ fontSize: 13, color: '#86EFAC', display: 'block' }}>Hero Best 5 Cards: Ah - Ac - 8d - 8s - Kd</strong>
+              <span style={{ fontSize: 12.5, color: '#E2E8F0' }}>Two Pair (Aces And Eights) With King Kicker.</span>
+            </div>
+            <div style={{ padding: 10, borderRadius: 6, background: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
+              <strong style={{ fontSize: 13, color: '#FCA5A5', display: 'block' }}>Opponent Best 5 Cards: As - Ac - 8d - 8s - Js</strong>
+              <span style={{ fontSize: 12.5, color: '#E2E8F0' }}>Two Pair (Aces And Eights) With Jack Kicker.</span>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+            Both Players Share Two Pair (Aces And Eights), So The 5th Card Breaks The Tie. Hero&apos;S King Kicker Beats Opponent&apos;S Jack Kicker, And The Board 4c And 2h Do Not Play.
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 6. Interactive Legal Minimum-Raise & Pot-Builder Sandbox (Phase 1, Course 1.3)
+ */
+const BLIND_PRESETS = [
+  { id: '1-2', label: '$1 / $2', sb: 1, bb: 2 },
+  { id: '1-3', label: '$1 / $3', sb: 1, bb: 3 },
+  { id: '2-5', label: '$2 / $5', sb: 2, bb: 5 },
+];
+
+function breakDownChipStack(amount) {
+  let remaining = Math.max(0, Math.round(amount));
+  const denoms = [
+    { denomination: 100, label: '$100 Black' },
+    { denomination: 25, label: '$25 Green' },
+    { denomination: 5, label: '$5 Red' },
+    { denomination: 1, label: '$1 White' },
+  ];
+  const result = [];
+  for (const item of denoms) {
+    const count = Math.floor(remaining / item.denomination);
+    if (count > 0) {
+      result.push({ ...item, count });
+      remaining -= count * item.denomination;
+    }
+  }
+  return result;
+}
+
+export function InlineBetSizingSimulator() {
+  const [blindId, setBlindId] = useState('1-2');
+  const [facingBet, setFacingBet] = useState(20);
+  const [yourRaise, setYourRaise] = useState(60);
+
+  const blinds = useMemo(
+    () => BLIND_PRESETS.find((b) => b.id === blindId) || BLIND_PRESETS[0],
+    [blindId],
+  );
+
+  const minLegalRaiseTo = Math.max(facingBet * 2, facingBet + blinds.bb);
+  const isLegalRaise = yourRaise >= minLegalRaiseTo;
+  const effectiveRaise = isLegalRaise ? yourRaise : minLegalRaiseTo;
+  const raiseIncrement = Math.max(effectiveRaise - facingBet, blinds.bb);
+  const minLegalReRaise = effectiveRaise + raiseIncrement;
+  const newPotSize = blinds.sb + blinds.bb + facingBet + effectiveRaise;
+  const shortAllInExample = effectiveRaise + Math.max(1, Math.floor(raiseIncrement / 2));
+  const chipBreakdown = useMemo(() => breakDownChipStack(effectiveRaise), [effectiveRaise]);
+
+  return (
+    <section
+      aria-label="Interactive Legal Minimum-Raise And Pot-Builder Sandbox"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Coins size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Legal Minimum-Raise &amp; Pot-Builder Sandbox
+          </h3>
+        </div>
+
+        {/* Blind Presets */}
+        <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+          {BLIND_PRESETS.map((preset) => {
+            const selected = preset.id === blindId;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setBlindId(preset.id)}
+                aria-pressed={selected}
+                style={{
+                  minHeight: 36,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.26)',
+                  background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                  color: selected ? '#00D4FF' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Blinds {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sliders */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+            <label htmlFor="sp-bet-sim-facing" style={{ color: '#CBD5E1', fontWeight: 700 }}>
+              Facing Bet
+            </label>
+            <strong style={{ color: '#38BDF8' }}>${facingBet}</strong>
+          </div>
+          <input
+            id="sp-bet-sim-facing"
+            type="range"
+            min={10}
+            max={100}
+            step={5}
+            value={facingBet}
+            onChange={(e) => setFacingBet(Number(e.target.value))}
+            style={{ width: '100%', accentColor: '#38BDF8', cursor: 'pointer' }}
+          />
+          <div style={{ fontSize: 12, color: '#94A3B8' }}>
+            Minimum Legal Raise Over ${facingBet}: <strong style={{ color: '#BAE6FD' }}>${minLegalRaiseTo}</strong>
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: isLegalRaise ? '1px solid rgba(148, 163, 184, 0.2)' : '1px solid #F87171',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+            <label htmlFor="sp-bet-sim-raise" style={{ color: '#CBD5E1', fontWeight: 700 }}>
+              Your Raise (Total To)
+            </label>
+            <strong style={{ color: isLegalRaise ? '#4ADE80' : '#F87171' }}>${yourRaise}</strong>
+          </div>
+          <input
+            id="sp-bet-sim-raise"
+            type="range"
+            min={20}
+            max={250}
+            step={5}
+            value={yourRaise}
+            onChange={(e) => setYourRaise(Number(e.target.value))}
+            style={{ width: '100%', accentColor: isLegalRaise ? '#4ADE80' : '#F87171', cursor: 'pointer' }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+            <span style={{ color: isLegalRaise ? '#86EFAC' : '#FCA5A5' }}>
+              {isLegalRaise ? `Legal Raise (+$${raiseIncrement} Increment)` : `Below Min Legal Raise ($${minLegalRaiseTo})`}
+            </span>
+            {!isLegalRaise && (
+              <button
+                type="button"
+                onClick={() => setYourRaise(minLegalRaiseTo)}
+                style={{
+                  minHeight: 30,
+                  padding: '0 8px',
+                  borderRadius: 4,
+                  border: '1px solid #00D4FF',
+                  background: 'rgba(0, 212, 255, 0.16)',
+                  color: '#00D4FF',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Snap To ${minLegalRaiseTo}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Live Output Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Raise Increment</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 4 }}>${raiseIncrement}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            ${effectiveRaise} - ${facingBet}
+          </div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.28)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Minimum Legal Re-Raise</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80', marginTop: 4 }}>${minLegalReRaise}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            ${effectiveRaise} + ${raiseIncrement} Increment
+          </div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.28)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>New Pot Size</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC', marginTop: 4 }}>${newPotSize}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            Blinds (${blinds.sb + blinds.bb}) + ${facingBet} + ${effectiveRaise}
+          </div>
+        </div>
+      </div>
+
+      {/* Visual Chip Breakdown */}
+      <div
+        style={{
+          padding: 12,
+          borderRadius: 6,
+          background: '#040D18',
+          border: '1px solid rgba(148, 163, 184, 0.2)',
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Chip Stack Visual For Your ${effectiveRaise} Raise
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+          {chipBreakdown.map((item) => (
+            <div key={item.denomination} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Chip denomination={item.denomination} size="small" animate={false} />
+              <div style={{ fontSize: 12.5 }}>
+                <strong style={{ color: '#F8FAFC', display: 'block' }}>{item.label}</strong>
+                <span style={{ color: '#94A3B8' }}>X {countLabel(item.count, 'Chip')}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* All-In Short Raise Rule */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: 12,
+          borderRadius: 6,
+          background: 'rgba(96, 165, 250, 0.1)',
+          border: '1px solid rgba(96, 165, 250, 0.35)',
+          fontSize: 13,
+          color: '#E2E8F0',
+          lineHeight: 1.55,
+        }}
+      >
+        <strong style={{ color: '#60A5FA' }}>All-In Short Raise Rule (TDA Rule 47):</strong>{' '}
+        If A Short-Stacked Opponent Goes All-In For ${shortAllInExample} (Less Than The Full ${raiseIncrement} Increment Needed To Reach ${minLegalReRaise}), Their All-In Stands Legally, But It Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For Players Who Already Acted.
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 7. Interactive "Say It First - Live Casino Action Builder" (Phase 2, Course 2.2)
+ */
+const VERBAL_ACTION_SCENARIOS = [
+  {
+    id: 'one-chip-raise',
+    shortLabel: 'Raise To $45 With $100 Chip',
+    situation: 'Facing A $15 Bet And You Want To Raise To $45 Using One $100 Black Chip',
+    silentTrap:
+      'Tossing A Single $100 Chip Across The Line Silently Triggers The One-Chip Rule (TDA Rule 45). The Dealer Must Rule It A $15 Call And Return $85 Change - Your Raise Is Lost.',
+    spokenWords: '"Raise to forty-five."',
+    dealerRuling:
+      'Spoken Intent Is Binding First. Say "Raise to forty-five", Then Drop The $100 Chip - The Dealer Makes $55 Change And Puts $45 Into Play.',
+  },
+  {
+    id: 'call-25',
+    shortLabel: 'Call $25 Bet',
+    situation: 'Facing A $25 Bet And You Want To Call Cleanly Using A Larger Chip Or Stack',
+    silentTrap:
+      'Saying "I see your $25 and..." Or Dropping Two $25 Chips Silently Can Trigger A String-Bet Warning Or An Unintended $50 Min-Raise.',
+    spokenWords: '"Call."',
+    dealerRuling:
+      'One Crisp Word Locks In The $25 Call Immediately. Place Your Chip(s) Forward And Let The Dealer Handle Any Change.',
+  },
+  {
+    id: 'all-in-140',
+    shortLabel: 'All-In For $140',
+    situation: 'Moving Your Entire $140 Stack Into The Middle Across Multiple Barrels',
+    silentTrap:
+      'Pushing One Stack Forward And Reaching Back For A Second Stack Without Speaking Is A String Bet - Only The First Motion Counts.',
+    spokenWords: '"All-in."',
+    dealerRuling:
+      'Once You Declare "All-in" Clearly In Turn, You May Slide Your Stacks Forward In Separate Neat Motions With Zero String-Bet Risk.',
+  },
+  {
+    id: 'flop-check',
+    shortLabel: 'First To Act Flop Check',
+    situation: 'You Are First To Act On The Flop And Want To Pass Action Without Betting',
+    silentTrap:
+      'Waving Your Hand Casually Or Saying "I pass" Can Be Misread As A Fold By The Dealer Or Seat To Your Left.',
+    spokenWords: '"Check." (Plus Two Clear Taps On The Felt)',
+    dealerRuling:
+      'A Crisp Spoken "Check" Paired With Two Taps Keeps Your Cards Live And Signals Action Unmistakably Clockwise.',
+  },
+  {
+    id: 'iso-limpers',
+    shortLabel: 'Raise To $15 Over Limpers',
+    situation: 'Preflop At $1/$2 Over Two $2 Limpers - You Want To Isolate To $15 Total',
+    silentTrap:
+      'Saying "Raise $15" Without The Word "To" Can Be Ruled As $15 MORE On Top Of $2 ($17 Total), And Pushing Chips One By One Risks A String Bet.',
+    spokenWords: '"Raise to fifteen."',
+    dealerRuling:
+      'Including The Word "To" Eliminates Ambiguity Between Total Bet And Raise Increment. Slide Three $5 Red Chips Forward In One Clean Motion.',
+  },
+];
+
+export function InlineVerbalActionSimulator() {
+  const [selectedId, setSelectedId] = useState(VERBAL_ACTION_SCENARIOS[0].id);
+
+  const active = useMemo(
+    () => VERBAL_ACTION_SCENARIOS.find((item) => item.id === selectedId) || VERBAL_ACTION_SCENARIOS[0],
+    [selectedId],
+  );
+
+  return (
+    <section
+      aria-label="Say It First Live Casino Action Builder"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <MessageSquare size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Say It First - Live Casino Action Builder
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(74, 222, 128, 0.14)',
+            border: '1px solid rgba(74, 222, 128, 0.35)',
+            color: '#86EFAC',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          100% TDA Rule Safe
+        </span>
+      </div>
+
+      {/* 5 Live Situation Switcher */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {VERBAL_ACTION_SCENARIOS.map((item) => {
+          const selected = item.id === active.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedId(item.id)}
+              aria-pressed={selected}
+              style={{
+                minHeight: 38,
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: selected ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {item.shortLabel}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Current Spot Banner */}
+      <div
+        style={{
+          padding: 12,
+          borderRadius: 6,
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          fontSize: 13.5,
+          color: '#F8FAFC',
+          fontWeight: 700,
+        }}
+      >
+        <span style={{ color: '#38BDF8', fontSize: 12, textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>
+          Table Situation
+        </span>
+        {active.situation}
+      </div>
+
+      {/* Side-By-Side Trap vs Safe Comparison */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: 'rgba(248, 113, 113, 0.1)',
+            border: '1px solid rgba(248, 113, 113, 0.4)',
+            display: 'grid',
+            gap: 8,
+            alignContent: 'start',
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#F87171', textTransform: 'uppercase' }}>
+            <XCircle size={15} aria-hidden="true" />
+            <span>Silent Chip Trap (What Goes Wrong)</span>
+          </div>
+          <p style={{ margin: 0, fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>{active.silentTrap}</p>
+        </div>
+
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: 'rgba(74, 222, 128, 0.1)',
+            border: '1px solid rgba(74, 222, 128, 0.42)',
+            display: 'grid',
+            gap: 8,
+            alignContent: 'start',
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+            <CheckCircle2 size={15} aria-hidden="true" />
+            <span>Exact Binding Spoken Words (100% TDA Safe)</span>
+          </div>
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 6,
+              background: '#040D18',
+              border: '1px solid #00D4FF',
+              color: '#00D4FF',
+              fontSize: 17,
+              fontWeight: 900,
+            }}
+          >
+            {active.spokenWords}
+          </div>
+          <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>{active.dealerRuling}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 8. Interactive 5-Step First Live Poker Room Walkthrough (Phase 2, Course 2.4)
+ */
+const CASINO_WALKTHROUGH_STEPS = [
+  {
+    step: 1,
+    title: 'Brush Desk & Waitlist',
+    subtitle: 'Check In At The Poker Room Podium First',
+    summary:
+      'Walk Straight To The Front Desk (The Brush Podium), Ask For The Stake You Want (Such As $1/$2 Or $1/$3 No-Limit Holdem), And Give Your First Name Or Players Card.',
+    dialogue: [
+      { speaker: 'You', line: '"Hi, can I get on the $1/$2 No-Limit list under Alex?"' },
+      { speaker: 'Brush Desk', line: '"You are third on the board, Alex. Have a seat nearby and listen for your name."' },
+    ],
+    rookieMistake:
+      'Walking Past The Podium And Sitting At An Empty Chair Unannounced - That Seat Often Belongs To Someone On Dinner Break Or Already Assigned From The Waitlist.',
+  },
+  {
+    step: 2,
+    title: 'Cage Buy-In & Chip Rack',
+    subtitle: 'Convert Cash To Table Chips Before Sitting',
+    summary:
+      'Ask The Brush Whether To Buy Chips At The Main Cage Or From A Table Chip Runner. A Standard First Buy-In Is 100 Big Blinds ($200 At $1/$2) Carried In A Clear Plastic Rack.',
+    dialogue: [
+      { speaker: 'You', line: '"$200 in red $5 chips for $1/$2 Holdem, please."' },
+      { speaker: 'Cashier', line: '"Forty reds in a rack - good luck at the table."' },
+    ],
+    rookieMistake:
+      'Buying In For The Table Minimum (20-30 Big Blinds) Where A Single Flop Bet Commits Your Stack, Or Handing Cash To A Dealer Mid-Hand.',
+  },
+  {
+    step: 3,
+    title: 'Sitting Down & Posting Blinds',
+    subtitle: 'Unload In 20-Chip Stacks And Wait For The Big Blind',
+    summary:
+      'Take Your Called Seat, Stack Your Chips Neatly In Barrels Of 20 With Big Denominations Visible In Front, And Tell The Dealer You Will Wait For The Big Blind.',
+    dialogue: [
+      { speaker: 'Dealer', line: '"Welcome in! Do you want to post the $2 blind now or wait for the Big Blind?"' },
+      { speaker: 'You', line: '"I will wait for the Big Blind, thank you."' },
+    ],
+    rookieMistake:
+      'Posting A Dead Blind From Early Position Just To Get Dealt Two Hands Earlier - Waiting For The Big Blind Saves Free Chips Every Session.',
+  },
+  {
+    step: 4,
+    title: 'Tipping Dealers & Protecting Cards',
+    subtitle: 'Protect Your Hole Cards And Tip Smoothly After Winning Pots',
+    summary:
+      'Keep A Single Chip Or Card Guard On Top Of Your Two Cards Whenever You Are In A Hand. Slide A $1 White Chip (Or $2-$5 On Big Pots) Toward The Dealer When You Drag A Pot.',
+    dialogue: [
+      { speaker: 'Dealer', line: '"Two pair holds - pot pushes to Seat 4."' },
+      { speaker: 'You', line: '(Slide a $1 white chip forward) "Thank you, dealer."' },
+    ],
+    rookieMistake:
+      'Leaving Unprotected Cards Near The Center Muck Line Where A Fast Dealer Can Accidentally Sweep Them Dead, Or Tossing Tips Into The Next Pot.',
+  },
+  {
+    step: 5,
+    title: 'Racking Up & Cashing Out',
+    subtitle: 'Finish The Hand, Rack Up Cleanly, And Verify At The Cage',
+    summary:
+      'Wait Until The Hand Is Complete, Ask The Brush Or Dealer For An Empty Rack, Fill Your 20-Chip Barrels, Thank The Table, And Walk Straight To The Casino Cage To Cash Out.',
+    dialogue: [
+      { speaker: 'You', line: '"Could I grab a rack please? Good playing with everyone."' },
+      { speaker: 'Cashier', line: '"Total comes to $345 - three hundreds, two twenties, and a five."' },
+    ],
+    rookieMistake:
+      'Removing Chips Into Your Pocket While Still Seated (Going South Is Strictly Prohibited) Or Leaving Your Rack Unattended While Stepping Away.',
+  },
+];
+
+export function InlineFirstCasinoWalkthrough() {
+  const [stepIndex, setStepIndex] = useState(0);
+  const active = CASINO_WALKTHROUGH_STEPS[stepIndex] || CASINO_WALKTHROUGH_STEPS[0];
+
+  return (
+    <section
+      aria-label="First Live Poker Room Walkthrough"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Building2 size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            First Live Poker Room Walkthrough
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(0, 212, 255, 0.14)',
+            border: '1px solid rgba(0, 212, 255, 0.32)',
+            color: '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          Step {active.step} Of {CASINO_WALKTHROUGH_STEPS.length}
+        </span>
+      </div>
+
+      {/* 5-Step Navigation Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6 }}>
+        {CASINO_WALKTHROUGH_STEPS.map((item, idx) => {
+          const selected = idx === stepIndex;
+          return (
+            <button
+              key={item.step}
+              type="button"
+              onClick={() => setStepIndex(idx)}
+              aria-pressed={selected}
+              style={{
+                minHeight: 40,
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: selected ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              {item.step}. {item.title}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Step Content Card */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Step {active.step} - {active.subtitle}
+          </div>
+          <div style={{ fontSize: 17, fontWeight: 900, color: '#F8FAFC', marginTop: 2 }}>{active.title}</div>
+          <p style={{ margin: '6px 0 0', fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>{active.summary}</p>
+        </div>
+
+        {/* Realistic Table Dialogue */}
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#040D18',
+            border: '1px solid rgba(0, 212, 255, 0.24)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+            Realistic Table Dialogue
+          </div>
+          {active.dialogue.map((row, idx) => (
+            <div key={idx} style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
+              <strong style={{ color: row.speaker === 'You' ? '#4ADE80' : '#38BDF8' }}>{row.speaker}:</strong>{' '}
+              <span>{row.line}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Rookie Mistake To Avoid */}
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(248, 113, 113, 0.1)',
+            border: '1px solid rgba(248, 113, 113, 0.38)',
+            display: 'grid',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#F87171', textTransform: 'uppercase' }}>
+            <ShieldAlert size={15} aria-hidden="true" />
+            <span>Rookie Mistake To Avoid</span>
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{active.rookieMistake}</div>
+        </div>
+
+        {/* Prev / Next Stepper Controls */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+          <button
+            type="button"
+            disabled={stepIndex === 0}
+            onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
+            style={{
+              minHeight: 36,
+              padding: '0 14px',
+              borderRadius: 6,
+              border: '1px solid rgba(148, 163, 184, 0.3)',
+              background: '#040D18',
+              color: stepIndex === 0 ? '#94A3B8' : '#E2E8F0',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: stepIndex === 0 ? 'not-allowed' : 'pointer',
+              opacity: stepIndex === 0 ? 0.55 : 1,
+            }}
+          >
+            Previous Step
+          </button>
+          <button
+            type="button"
+            disabled={stepIndex === CASINO_WALKTHROUGH_STEPS.length - 1}
+            onClick={() => setStepIndex((prev) => Math.min(CASINO_WALKTHROUGH_STEPS.length - 1, prev + 1))}
+            style={{
+              minHeight: 36,
+              padding: '0 14px',
+              borderRadius: 6,
+              border: '1px solid #00D4FF',
+              background: 'rgba(0, 212, 255, 0.16)',
+              color: '#00D4FF',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: stepIndex === CASINO_WALKTHROUGH_STEPS.length - 1 ? 'not-allowed' : 'pointer',
+              opacity: stepIndex === CASINO_WALKTHROUGH_STEPS.length - 1 ? 0.55 : 1,
+            }}
+          >
+            Next Step
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 9. Interactive Flop Board-Texture & SPR Strategy Sandbox (Phase 4, Courses 4.1 & 4.2)
+ */
+const CANONICAL_FLOP_TEXTURES = [
+  {
+    id: 'dry-rainbow',
+    label: 'Dry Rainbow K-7-2r',
+    textureClass: 'Dry & Disconnected',
+    cards: [
+      { rank: 'K', suit: 's' },
+      { rank: '7', suit: 'd' },
+      { rank: '2', suit: 'c' },
+    ],
+    cbetFreq: '75% - 85% (High Frequency)',
+    sizing: '25% - 33% Pot (Small Range Bet)',
+    multiway:
+      'Cut C-Bet Frequency Nearly In Half Multiway. Check Back Weak Middle Pairs And Ace-High With Zero Backdoor Equity.',
+    insight:
+      'Preflop Raiser Holds Huge Nut And Range Advantage With Virtually No Draws Present, Making Small Range C-Bets Highly Profitable.',
+  },
+  {
+    id: 'wet-connected',
+    label: 'Wet Connected J-T-8 Two-Tone',
+    textureClass: 'Wet & Coordinated',
+    cards: [
+      { rank: 'J', suit: 'h' },
+      { rank: 'T', suit: 'h' },
+      { rank: '8', suit: 'd' },
+    ],
+    cbetFreq: '30% - 40% (Selective & Polarized)',
+    sizing: '66% - 75% Pot (Large Protection Bet)',
+    multiway:
+      'Check Almost All Single-Pair Hands Multiway; Bet Mainly Sets, Made Straights, And High-Equity Flush Plus Straight Combo Draws.',
+    insight:
+      'Callers Connect Heavily With Two Pairs, Straights, And Combo Draws. Checking Frequently Protects Your Medium-Strength Hands.',
+  },
+  {
+    id: 'paired-board',
+    label: 'Paired 8-8-3',
+    textureClass: 'Paired & Static',
+    cards: [
+      { rank: '8', suit: 's' },
+      { rank: '8', suit: 'c' },
+      { rank: '3', suit: 'h' },
+    ],
+    cbetFreq: '70% - 80% (High Frequency)',
+    sizing: '25% - 33% Pot (Small Equity-Denial Bet)',
+    multiway:
+      'Slow Down Rapidly If Called By Two Players - Multiway Callers On Paired Low Boards Hold Trips Or Sticky Pocket Pairs Much More Often.',
+    insight:
+      'Neither Player Flops An Eight Often, So Overpairs And High Cards Retain Strong Equity While Small Bets Fold Out Overcards.',
+  },
+  {
+    id: 'monotone',
+    label: 'Monotone Q-9-5 Spades',
+    textureClass: 'Monotone (Single-Suit Board)',
+    cards: [
+      { rank: 'Q', suit: 's' },
+      { rank: '9', suit: 's' },
+      { rank: '5', suit: 's' },
+    ],
+    cbetFreq: '35% - 45% (Careful & Blocker-Driven)',
+    sizing: '33% Pot (Small To Control Stack Commitment)',
+    multiway:
+      'Never Barrel Air Without The Ace Or King Of Spades Blocker. Check Back Bare Top Pair Without A Spade In Three-Way Pots.',
+    insight:
+      'Made Flushes Already Exist On The Flop. Use Small Sizing To Deny Free Cards Without Bloating The Pot Against Flushed Ranges.',
+  },
+  {
+    id: 'ace-high',
+    label: 'Ace-High A-6-2r',
+    textureClass: 'Ace-High Static',
+    cards: [
+      { rank: 'A', suit: 'd' },
+      { rank: '6', suit: 's' },
+      { rank: '2', suit: 'h' },
+    ],
+    cbetFreq: '70% - 80% (High Frequency)',
+    sizing: '25% - 33% Pot (Small Range C-Bet)',
+    multiway:
+      'Trim Pure Bluffs Multiway; Value-Bet Strong Top Pair (AT+) Confidently And Check Back Weak A4-A7 For Pot Control.',
+    insight:
+      'The Preflop Raiser Holds Far More Strong Aces (AK, AQ, AJ) Than A Cold-Caller, Making Small C-Bets Very Tough To Defend Against.',
+  },
+];
+
+export function InlineBoardTextureClassifier() {
+  const [selectedId, setSelectedId] = useState(CANONICAL_FLOP_TEXTURES[0].id);
+  const [effectiveStack, setEffectiveStack] = useState(180);
+  const [flopPot, setFlopPot] = useState(30);
+
+  const active = useMemo(
+    () => CANONICAL_FLOP_TEXTURES.find((t) => t.id === selectedId) || CANONICAL_FLOP_TEXTURES[0],
+    [selectedId],
+  );
+
+  const spr = stackToPot(effectiveStack, Math.max(flopPot, 1));
+  const sprZone =
+    spr < 4
+      ? {
+          label: 'Low SPR (< 4) - Committed Zone',
+          color: '#4ADE80',
+          bg: 'rgba(74, 222, 128, 0.12)',
+          border: 'rgba(74, 222, 128, 0.38)',
+          guidance:
+            'Top Pair Good Kicker And Overpairs Are Stack-Off Hands. Favor Clean Two-Street Value Bets And Do Not Fold Strong One-Pair Hands.',
+        }
+      : spr <= 9
+        ? {
+            label: 'Medium SPR (4 - 9) - Tactical Zone',
+            color: '#00D4FF',
+            bg: 'rgba(0, 212, 255, 0.12)',
+            border: 'rgba(0, 212, 255, 0.38)',
+            guidance:
+              'Play Two Streets For Value With Strong One-Pair Hands And Save Full-Stack Commitment For Two Pair, Sets, Or Nutted Combo Draws.',
+          }
+        : {
+            label: 'High SPR (> 9) - Deep-Stack Zone',
+            color: '#60A5FA',
+            bg: 'rgba(96, 165, 250, 0.12)',
+            border: 'rgba(96, 165, 250, 0.38)',
+            guidance:
+              'Implied Odds Dominate Deep Stacked. One Pair Is Rarely Worth Playing For Stacks - Favor Sets, Straights, Nut Flushes, And Pot Control.',
+          };
+
+  return (
+    <section
+      aria-label="Interactive Flop Board-Texture And SPR Strategy Sandbox"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Layers size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Flop Board-Texture &amp; SPR Strategy Sandbox
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: sprZone.bg,
+            border: `1px solid ${sprZone.border}`,
+            color: sprZone.color,
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          SPR {spr.toFixed(1)}
+        </span>
+      </div>
+
+      {/* 5 Flop Texture Switcher */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {CANONICAL_FLOP_TEXTURES.map((tex) => {
+          const selected = tex.id === active.id;
+          return (
+            <button
+              key={tex.id}
+              type="button"
+              onClick={() => setSelectedId(tex.id)}
+              aria-pressed={selected}
+              style={{
+                minHeight: 38,
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: selected ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {tex.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Board Cards + Texture Classification */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.26)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 16,
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8 }}>
+          {active.cards.map((c) => (
+            <Card key={`${active.id}-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+          ))}
+        </div>
+        <div style={{ flex: '1 1 220px', display: 'grid', gap: 4 }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+            {active.textureClass}
+          </span>
+          <strong style={{ fontSize: 15, color: '#F8FAFC' }}>{active.label}</strong>
+          <span style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{active.insight}</span>
+        </div>
+      </div>
+
+      {/* Interactive SPR Sliders */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+            <label htmlFor="sp-spr-stack" style={{ color: '#CBD5E1', fontWeight: 700 }}>
+              Effective Stack Behind
+            </label>
+            <strong style={{ color: '#00D4FF' }}>{countLabel(effectiveStack, 'Chip')}</strong>
+          </div>
+          <input
+            id="sp-spr-stack"
+            type="range"
+            min={50}
+            max={400}
+            step={10}
+            value={effectiveStack}
+            onChange={(e) => setEffectiveStack(Number(e.target.value))}
+            style={{ width: '100%', accentColor: '#00D4FF', cursor: 'pointer' }}
+          />
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+            <label htmlFor="sp-spr-pot" style={{ color: '#CBD5E1', fontWeight: 700 }}>
+              Flop Pot Size
+            </label>
+            <strong style={{ color: '#38BDF8' }}>{countLabel(flopPot, 'Chip')}</strong>
+          </div>
+          <input
+            id="sp-spr-pot"
+            type="range"
+            min={15}
+            max={150}
+            step={5}
+            value={flopPot}
+            onChange={(e) => setFlopPot(Number(e.target.value))}
+            style={{ width: '100%', accentColor: '#38BDF8', cursor: 'pointer' }}
+          />
+        </div>
+      </div>
+
+      {/* Live Strategy Output Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+        <div style={{ padding: 12, borderRadius: 6, background: '#040D18', border: '1px solid rgba(0, 212, 255, 0.25)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>C-Bet Frequency</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: '#00D4FF', marginTop: 4 }}>{active.cbetFreq}</div>
+        </div>
+        <div style={{ padding: 12, borderRadius: 6, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Recommended Sizing</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: '#BAE6FD', marginTop: 4 }}>{active.sizing}</div>
+        </div>
+        <div style={{ padding: 12, borderRadius: 6, background: sprZone.bg, border: `1px solid ${sprZone.border}` }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>SPR Commitment Zone</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: sprZone.color, marginTop: 4 }}>{sprZone.label}</div>
+        </div>
+      </div>
+
+      {/* SPR & Multiway Adjustments */}
+      <div style={{ display: 'grid', gap: 8 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: sprZone.bg,
+            border: `1px solid ${sprZone.border}`,
+            fontSize: 13,
+            color: '#E2E8F0',
+            lineHeight: 1.55,
+          }}
+        >
+          <strong style={{ color: sprZone.color }}>SPR {spr.toFixed(1)} Plan:</strong> {sprZone.guidance}
+        </div>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(148, 163, 184, 0.22)',
+            fontSize: 13,
+            color: '#CBD5E1',
+            lineHeight: 1.55,
+          }}
+        >
+          <strong style={{ color: '#F8FAFC' }}>Multiway Adjustment:</strong> {active.multiway}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 10. Interactive 4-Archetype Exploit Matrix (Phase 5, Course 5.1)
+ *     & PLO "Exact 2-From-Hand + 3-From-Board" Checker (Phase 5, Course 5.4)
+ */
+const EXPLOIT_ARCHETYPES = [
+  {
+    id: 'calling-station',
+    name: 'Calling Station - Passive Pete',
+    stats: 'VPIP 52% / PFR 6%',
+    tag: 'Never Folds',
+    preflop:
+      'Isolate Relentlessly In Position With Broadways, Suited Aces, And Medium Pairs Using Larger Sizing (4x - 5x BB) To Play Heads-Up.',
+    flopTurn:
+      'Value-Bet Thinner And Larger (75% - 100% Pot) With Top Pair And Strong Second Pair. Check Back Missed Draws That Have Zero Fold Equity.',
+    bluffFreq: 'Near Zero (0% - 10%) - Never Bluff Someone Who Refuses To Fold.',
+    profitLever: 'Relentless Thin Value Betting - Charge Maximum Price For Every Pair And Gutshot They Call Down.',
+  },
+  {
+    id: 'nit',
+    name: 'Nit - Tight Tina',
+    stats: 'VPIP 12% / PFR 9%',
+    tag: 'Over-Folds',
+    preflop:
+      'Steal Their Blinds Relentlessly From Cutoff, Button, And Small Blind. Respect Their 3-Bets Immediately (Heavy QQ+ And AK Weighting).',
+    flopTurn:
+      'Fire High-Frequency Small C-Bets (33% Pot) On Dry Flops To Collect Dead Pots. Fold One-Pair Hands Quickly Facing Their Check-Raises.',
+    bluffFreq: 'High Frequency On Dry Boards And Blind Steals Until They Push Back.',
+    profitLever: 'Steal Small Pots & Over-Fold To Their Aggression - Never Pay Off A Nit Raising The River.',
+  },
+  {
+    id: 'maniac',
+    name: 'Maniac - Maniac Mike',
+    stats: 'VPIP 65% / PFR 42%',
+    tag: 'Over-Bluffs',
+    preflop:
+      'Tighten Calling Ranges Out Of Position And 3-Bet Linear Value Hands (TT+, AQ+, KQs) Happily Ready To Play For Stacks.',
+    flopTurn:
+      'Check-Call Strong Top Pairs And Overpairs To Let Them Blast Off With Air Across Multiple Streets Instead Of Raising Them Out.',
+    bluffFreq: 'Very Low (10% - 15%) - Trap With Made Hands And Call Down Lighter.',
+    profitLever: 'Disciplined Bluff-Catching - Give Maniacs Rope To Hang Themselves Rather Than Out-Bluffing Them.',
+  },
+  {
+    id: 'balanced-reg',
+    name: 'Balanced Reg - Solid Sam',
+    stats: 'VPIP 24% / PFR 19%',
+    tag: 'Disciplined',
+    preflop:
+      'Respect Position Strictly, Defend Your Big Blind At Sound Frequencies, And Balance 3-Bets With Premiums Plus Suited Wheel Aces.',
+    flopTurn:
+      'Protect Your Checking Range So They Cannot Auto-Barrel You Off Equity. Attack Capped Check-Back Lines On Favorable Turn Cards.',
+    bluffFreq: 'Balanced GTO Baseline - Match Bluff Ratios Directly To Your Chosen Bet Size.',
+    profitLever: 'Position & Table Selection - Avoid Marginal OOP Wars And Concentrate Volume Against Softer Seats.',
+  },
+];
+
+const PLO_BOARD_CASES = [
+  {
+    id: 'four-spade-trap',
+    label: 'Trap: As On 4-Spade Board',
+    isTrap: true,
+    hole: [
+      { rank: 'A', suit: 's', used: true },
+      { rank: '9', suit: 'h', used: true },
+      { rank: '8', suit: 'd', used: false },
+      { rank: '7', suit: 'c', used: false },
+    ],
+    board: [
+      { rank: 'K', suit: 's', used: true },
+      { rank: 'Q', suit: 's', used: true },
+      { rank: '6', suit: 's', used: false },
+      { rank: '2', suit: 's', used: false },
+      { rank: '9', suit: 'd', used: true },
+    ],
+    verdictTitle: 'ZERO FLUSH - Best Legal Hand Is Only One Pair Of Nines',
+    bestFive: 'As + 9h (2 From Hand) + Ks + Qs + 9d (3 From Board)',
+    explanation:
+      'Holdem Reflex Trap! You Hold Only One Spade (As), So You Cannot Contribute Two Spades From Your Hand. Your True Hand Is Simply One Pair Of Nines With Ace-King-Queen Kickers.',
+  },
+  {
+    id: 'nut-flush-valid',
+    label: 'Valid: As Ks Nut Flush',
+    isTrap: false,
+    hole: [
+      { rank: 'A', suit: 's', used: true },
+      { rank: 'K', suit: 's', used: true },
+      { rank: '8', suit: 'd', used: false },
+      { rank: '7', suit: 'd', used: false },
+    ],
+    board: [
+      { rank: 'Q', suit: 's', used: true },
+      { rank: '9', suit: 's', used: true },
+      { rank: '4', suit: 's', used: true },
+      { rank: 'J', suit: 'c', used: false },
+      { rank: '2', suit: 'h', used: false },
+    ],
+    verdictTitle: 'VALID NUT FLUSH - Ace-High Spade Flush Locked',
+    bestFive: 'As + Ks (2 From Hand) + Qs + 9s + 4s (3 From Board)',
+    explanation:
+      'Two Spades In Your Hand Combine Legally With Three Spades On The Board To Create The Unbeatable Ace-High Nut Flush.',
+  },
+  {
+    id: 'board-quads-trap',
+    label: 'Trap: Four 7s On Board',
+    isTrap: true,
+    hole: [
+      { rank: 'A', suit: 'h', used: true },
+      { rank: 'K', suit: 'd', used: true },
+      { rank: 'J', suit: 'c', used: false },
+      { rank: '5', suit: 's', used: false },
+    ],
+    board: [
+      { rank: '7', suit: 's', used: true },
+      { rank: '7', suit: 'h', used: true },
+      { rank: '7', suit: 'd', used: true },
+      { rank: '7', suit: 'c', used: false },
+      { rank: '2', suit: 'c', used: false },
+    ],
+    verdictTitle: 'NO QUADS - You Only Have Three Of A Kind (Trip Sevens)',
+    bestFive: 'Ah + Kd (2 From Hand) + 7s + 7h + 7d (3 From Board)',
+    explanation:
+      'You Can Never Play Four Cards From The Board In PLO. You Take Three Sevens Plus Ah Kd For Trips - Any Opponent Holding Any Pocket Pair Makes A Full House And Beats You!',
+  },
+  {
+    id: 'paired-straight',
+    label: 'Valid: King-High Straight',
+    isTrap: false,
+    hole: [
+      { rank: 'K', suit: 'h', used: true },
+      { rank: 'Q', suit: 'd', used: true },
+      { rank: '9', suit: 'c', used: false },
+      { rank: '4', suit: 'd', used: false },
+    ],
+    board: [
+      { rank: 'J', suit: 's', used: true },
+      { rank: 'T', suit: 'c', used: true },
+      { rank: '9', suit: 's', used: true },
+      { rank: '9', suit: 'h', used: false },
+      { rank: '2', suit: 'd', used: false },
+    ],
+    verdictTitle: 'VALID KING-HIGH STRAIGHT (Watch For Full Houses)',
+    bestFive: 'Kh + Qd (2 From Hand) + Js + Tc + 9s (3 From Board)',
+    explanation:
+      'Kh And Qd Combine With Js, Tc, And 9s For A Legal King-High Straight (Beating Trip Nines). On A Paired PLO Board, Always Respect Heavy Action From Full Houses.',
+  },
+];
+
+export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
+  const [archetypeId, setArchetypeId] = useState(EXPLOIT_ARCHETYPES[0].id);
+  const [ploCaseId, setPloCaseId] = useState(PLO_BOARD_CASES[0].id);
+
+  const activeArchetype = useMemo(
+    () => EXPLOIT_ARCHETYPES.find((item) => item.id === archetypeId) || EXPLOIT_ARCHETYPES[0],
+    [archetypeId],
+  );
+
+  const activePlo = useMemo(
+    () => PLO_BOARD_CASES.find((item) => item.id === ploCaseId) || PLO_BOARD_CASES[0],
+    [ploCaseId],
+  );
+
+  if (variant === 'plo') {
+    return (
+      <section
+        aria-label="PLO Exact 2-From-Hand Plus 3-From-Board Checker"
+        style={{
+          padding: 18,
+          borderRadius: 8,
+          background: '#06101F',
+          border: '1px solid rgba(0, 212, 255, 0.34)',
+          display: 'grid',
+          gap: 14,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Layers size={16} color="#00D4FF" aria-hidden="true" />
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+              PLO &ldquo;Exact 2-From-Hand + 3-From-Board&rdquo; Checker
+            </h3>
+          </div>
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: 6,
+              background: 'rgba(0, 212, 255, 0.14)',
+              border: '1px solid rgba(0, 212, 255, 0.32)',
+              color: '#BAE6FD',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            Mandatory 2 + 3 Rule
+          </span>
+        </div>
+
+        {/* 4 PLO Scenario Buttons */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {PLO_BOARD_CASES.map((item) => {
+            const selected = item.id === activePlo.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPloCaseId(item.id)}
+                aria-pressed={selected}
+                style={{
+                  minHeight: 38,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  border: selected
+                    ? item.isTrap
+                      ? '1px solid #F87171'
+                      : '1px solid #4ADE80'
+                    : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: selected
+                    ? item.isTrap
+                      ? 'rgba(248, 113, 113, 0.16)'
+                      : 'rgba(74, 222, 128, 0.16)'
+                    : '#0B1220',
+                  color: selected ? (item.isTrap ? '#FCA5A5' : '#86EFAC') : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Highlighted 4 Hole Cards + 5 Board Cards */}
+        <div
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: '#0B1220',
+            border: '1px solid rgba(56, 189, 248, 0.26)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 20,
+            alignItems: 'center',
+          }}
+        >
+          <div style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+              Your 4 Hole Cards (Must Use {countLabel(2, 'Card')})
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {activePlo.hole.map((c) => (
+                <Card
+                  key={`plo-h-${activePlo.id}-${c.rank}${c.suit}`}
+                  rank={c.rank}
+                  suit={c.suit}
+                  size="small"
+                  animate="none"
+                  highlighted={c.used}
+                  dimmed={!c.used}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+              5-Card Board (Must Use {countLabel(3, 'Card')})
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {activePlo.board.map((c) => (
+                <Card
+                  key={`plo-b-${activePlo.id}-${c.rank}${c.suit}`}
+                  rank={c.rank}
+                  suit={c.suit}
+                  size="small"
+                  animate="none"
+                  highlighted={c.used}
+                  dimmed={!c.used}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Legal Hand Verdict Banner */}
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: activePlo.isTrap ? 'rgba(248, 113, 113, 0.12)' : 'rgba(74, 222, 128, 0.12)',
+            border: activePlo.isTrap ? '1px solid #F87171' : '1px solid #4ADE80',
+            display: 'grid',
+            gap: 6,
+          }}
+        >
+          <div style={{ fontSize: 14, fontWeight: 900, color: activePlo.isTrap ? '#FCA5A5' : '#86EFAC' }}>
+            {activePlo.verdictTitle}
+          </div>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: '#BAE6FD' }}>
+            Active 5-Card Combination: {activePlo.bestFive}
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activePlo.explanation}</div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-label="4-Archetype Exploit Matrix"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Target size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            4-Archetype Exploit Matrix
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(56, 189, 248, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.32)',
+            color: '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          {activeArchetype.stats} - {activeArchetype.tag}
+        </span>
+      </div>
+
+      {/* 4 Opponent Archetype Buttons */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 6 }}>
+        {EXPLOIT_ARCHETYPES.map((arch) => {
+          const selected = arch.id === activeArchetype.id;
+          return (
+            <button
+              key={arch.id}
+              type="button"
+              onClick={() => setArchetypeId(arch.id)}
+              aria-pressed={selected}
+              style={{
+                minHeight: 42,
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                background: selected ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: selected ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              {arch.name}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 4 Exploit Matrix Cells */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.26)', display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+            Preflop Adjustment
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activeArchetype.preflop}</div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(0, 212, 255, 0.26)', display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+            Flop / Turn Exploit
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activeArchetype.flopTurn}</div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(96, 165, 250, 0.28)', display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase' }}>
+            Bluff Frequency
+          </div>
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activeArchetype.bluffFreq}</div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.38)', display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+            #1 Profit Lever
+          </div>
+          <div style={{ fontSize: 13, color: '#F8FAFC', fontWeight: 700, lineHeight: 1.55 }}>{activeArchetype.profitLever}</div>
+        </div>
       </div>
     </section>
   );

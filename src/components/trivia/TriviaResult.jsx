@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
+import { buildSpoilerFreeShareGrid } from '../../lib/trivia/studySpacedRepetition.mjs';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
 import ShareResultCardModal from './ShareResultCardModal';
 import PostSettlementReviewDrawer from './PostSettlementReviewDrawer';
@@ -112,6 +113,7 @@ export default function TriviaResult({
     const [showReview, setShowReview] = useState(false);
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [verifiedReviewOpen, setVerifiedReviewOpen] = useState(false);
+    const [gridCopiedNote, setGridCopiedNote] = useState('');
     const canReview = Boolean(Array.isArray(questions) && Array.isArray(answers) && questions.length > 0);
     const canOpenSettledReview = Boolean(sessionId && settled !== false);
 
@@ -196,6 +198,27 @@ export default function TriviaResult({
     const showPlayAgain = isArcade || mode !== 'daily';
     const settledSessionId = settled !== false ? sessionId : null;
 
+    const handleCopyShareGrid = async () => {
+        const text = buildSpoilerFreeShareGrid({
+            grid: shareGrid,
+            mode: mode || 'daily',
+            modeTitle: resolvedModeTitle,
+            correct: safeCorrect,
+            total: safeTotal,
+            streak: !isArcade && streak > 0 ? streak : 0,
+        });
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setGridCopiedNote('Spoiler-Free Grid Copied! Paste Anywhere To Challenge Friends.');
+                return;
+            }
+        } catch {
+            // Fall back to Share Result Card modal when clipboard is unavailable.
+        }
+        setShareCardOpen(true);
+    };
+
     return (
         <div className="trivia-result">
             {receiptMissing && sessionId ? (
@@ -257,6 +280,23 @@ export default function TriviaResult({
                 >
                     Share Result Card
                 </button>
+
+                {shareGrid ? (
+                    <button
+                        type="button"
+                        className="result-action result-action--share-grid tc-word tc-ink--blue"
+                        data-copy-share-grid="true"
+                        onClick={() => void handleCopyShareGrid()}
+                    >
+                        Copy Spoiler-Free Grid
+                    </button>
+                ) : null}
+
+                {gridCopiedNote ? (
+                    <p className="trivia-console-copy tc-ink--green" role="status" style={{ margin: '4px 0 0', textAlign: 'center' }}>
+                        {gridCopiedNote}
+                    </p>
+                ) : null}
 
                 {safeTotal > safeCorrect ? (
                     <Link

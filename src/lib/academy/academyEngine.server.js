@@ -30,6 +30,7 @@ import {
   hitOnRiver,
   pct,
   requiredEquity,
+  stackToPot,
 } from '../learn/pokerMath.js';
 
 export const LEITNER_INTERVAL_DAYS = Object.freeze({
@@ -201,6 +202,7 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
   const scorePct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
   const threshold = passThresholdFor(assessmentType);
   const passed = assessmentType === 'placement' ? true : scorePct >= threshold;
+  const conceptBreakdown = computeConceptBreakdown(results);
 
   return {
     assessmentType,
@@ -210,8 +212,43 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
     scorePct,
     passThreshold: threshold,
     passed,
+    conceptBreakdown,
     results,
   };
+}
+
+/**
+ * Group graded assessment results by conceptTag so learners see an instant
+ * per-concept accuracy scorecard with remedial lesson jump links.
+ */
+export function computeConceptBreakdown(results = []) {
+  const byTag = new Map();
+  for (const r of results || []) {
+    const tag = String(r.conceptTag || 'fundamentals').trim() || 'fundamentals';
+    const prev = byTag.get(tag) || {
+      conceptTag: tag,
+      label: formatConceptLabel(tag),
+      correctCount: 0,
+      totalCount: 0,
+      reviewLessonId: r.reviewLessonId || null,
+    };
+    prev.totalCount += 1;
+    if (r.isCorrect) prev.correctCount += 1;
+    if (!prev.reviewLessonId && r.reviewLessonId) prev.reviewLessonId = r.reviewLessonId;
+    byTag.set(tag, prev);
+  }
+  return Array.from(byTag.values())
+    .map((item) => {
+      const lessonMeta = item.reviewLessonId ? getLessonMetaById(item.reviewLessonId) : null;
+      return {
+        ...item,
+        accuracyPct: item.totalCount > 0 ? Math.round((item.correctCount / item.totalCount) * 100) : 0,
+        courseHref: lessonMeta
+          ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
+          : null,
+      };
+    })
+    .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
 }
 
 /**
@@ -530,6 +567,22 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
     };
   }
 
+  // 5a. Multiway & Limped Pots (checked before generic preflop limp so "multiway limped pots" gets multiway coaching)
+  if (/multi[- ]?way|4[- ]?way|limped pot|isolat/.test(q)) {
+    return {
+      reply:
+        `In **Multiway & Limped Pots** (3-5 players seeing the flop), tighten up immediately:\n` +
+        `• **Before The Flop:** Punish limpers with strong hands using an **Isolation Raise** (3x BB + 1x per limper) to play heads-up in position.\n` +
+        `• **After The Flop:** Almost NEVER pure-bluff into 3+ callers (someone usually hit a piece). Value-bet your strong hands (Two Pair, Sets, Top Pair Top Kicker) big, and check back medium one-pair hands to control the pot.`,
+      phaseGuard: `Live Multiway Survival · Phase ${phase} level.`,
+      suggestedPrompts: [
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+        'When should I semi-bluff instead of calling?',
+        'Explain the One-Chip Rule in 10 seconds',
+      ],
+    };
+  }
+
   // 5. Preflop limping / position questions
   if (/limp|position|button|utg|open|raise first|tight/.test(q)) {
     return {
@@ -545,7 +598,74 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
     };
   }
 
-  // 5b. Non-definition lingo fallback if no broader topic handler matched
+  // 5b. PLO / Omaha 2-card rule
+  if (/\bplo\b|omaha|four cards|4 cards|two hole cards/.test(q)) {
+    return {
+      reply:
+        `The #1 rule of **Pot-Limit Omaha (PLO)** is non-negotiable: you MUST use **EXACTLY TWO** of your 4 hole cards and **EXACTLY THREE** of the 5 board cards.\n` +
+        `• Holding a lone Ace of Spades on a 4-spade board is **ZERO flush** in PLO (you need a second spade in your hand!).\n` +
+        `• Because everyone holds 6 two-card combinations, one pair almost never wins a big pot - focus on connected, double-suited hands that make the **nuts** (best possible hand).`,
+      phaseGuard: `PLO Transition Guide · Phase ${phase} beginner level.`,
+      suggestedPrompts: [
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+        'How should I play multiway limped pots?',
+        'How many buy-ins do I need for variance?',
+      ],
+    };
+  }
+
+  // 5c. SPR (Stack-To-Pot Ratio) & Commitment
+  if (/\bspr\b|stack[- ]?to[- ]?pot|commit/.test(q)) {
+    const lowSpr = stackToPot(150, 50).toFixed(1);
+    const highSpr = stackToPot(300, 25).toFixed(1);
+    return {
+      reply:
+        `**SPR (Stack-To-Pot Ratio)** = Effective Stack divided by the Flop Pot. It tells you how strong your hand needs to be to play for all your chips:\n` +
+        `• **Low SPR (under 4, e.g. 150 stack / 50 pot = SPR ${lowSpr}):** Top Pair Good Kicker and Overpairs are happy to get all-in.\n` +
+        `• **High SPR (9+, e.g. 300 stack / 25 pot = SPR ${highSpr}):** One pair is fragile - keep the pot small with single pairs and hunt Sets, Two Pair, Straights, and Nut Flushes.`,
+      phaseGuard: `Computed via Smarter.Poker pokerMath.js · Phase ${phase} level.`,
+      suggestedPrompts: [
+        'When should I c-bet vs check back on the flop?',
+        'How do I beat a calling station?',
+        'Explain pot odds and the Rule of 4 and 2',
+      ],
+    };
+  }
+
+  // 5d. Bankroll Management, Variance & Tilt
+  if (/bankroll|variance|downswing|tilt|buy[- ]?in|bad beat|stop[- ]?loss/.test(q)) {
+    return {
+      reply:
+        `Even winning players lose sessions because short-term cards have **Variance** - judge yourself on decision quality, never a single river card:\n` +
+        `• **30-Buy-In Cushion:** Keep your play-credit or study bankroll sized at **25-30 buy-ins** so normal swings never affect your decisions.\n` +
+        `• **3-Buy-In Stop-Loss:** If frustration or fatigue ("**Tilt**") creeps in, lock up the session early and log 2 tricky hands in Session Notes instead of playing tired.`,
+      phaseGuard: `Mental Game & Bankroll Math · Phase ${phase} level.`,
+      suggestedPrompts: [
+        'How do I beat a calling station?',
+        'What is the #1 rule of PLO?',
+        'Explain pot odds and the Rule of 4 and 2',
+      ],
+    };
+  }
+
+  // 5e. Bluffing, Semi-Bluffs, C-Betting & Value Betting
+  if (/bluff|semi[- ]?bluff|value bet|c[- ]?bet|continuation|calling station/.test(q)) {
+    return {
+      reply:
+        `Every bet you make should have ONE clear job:\n` +
+        `1. **Value Bet:** Bet because worse hands will call you (against loose **Calling Stations**, value-bet big and cut your bluffs to near zero!).\n` +
+        `2. **Semi-Bluff:** Bet with a strong draw (like a 9-out Flush Draw or 8-out Open-Ended Straight Draw) so you win TWO ways - either they fold now, or you hit your winning card.\n` +
+        `3. **C-Betting (Continuation Betting):** Bet small (33% pot) often on dry, unpaired flops (like K-7-2 rainbow), and check more often on wet connected boards (like J-10-8 two-tone).`,
+      phaseGuard: `Postflop Blueprint · Phase ${phase} level.`,
+      suggestedPrompts: [
+        'How should I play multiway limped pots?',
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+        'Explain pot odds and the Rule of 4 and 2',
+      ],
+    };
+  }
+
+  // 5f. Non-definition lingo fallback if no broader topic handler matched
   if (matchedLingo) {
     return {
       reply: `**${matchedLingo.term}** (${matchedLingo.category}): ${matchedLingo.shortDef} Example at the table: ${matchedLingo.example}`,

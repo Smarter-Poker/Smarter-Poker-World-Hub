@@ -21,11 +21,14 @@ import {
     buildMissDrillQuestions,
     getLeitnerBoxLabel,
     isItemMastered,
+    loadStudyBookmarks,
     loadStudySrsState,
     partitionStudyDeck,
     recordStudyReview,
     resolveStudyQueryParams,
+    saveStudyBookmarks,
     saveStudySrsState,
+    toggleStudyBookmark,
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -40,6 +43,7 @@ const STUDY_MODE_TABS = [
     { id: 'revenge_queue', label: 'Revenge Queue' },
     { id: 'due_today', label: 'Due Today' },
     { id: 'weakest_category', label: 'Weakest Category' },
+    { id: 'bookmarked', label: 'Bookmarked' },
     { id: 'all', label: 'All Misses' },
     { id: 'mastered', label: 'Mastered' },
 ];
@@ -161,6 +165,7 @@ export default function TriviaStudyDeck() {
     const [masteredIds, setMasteredIds] = useState([]);
     const [srsState, setSrsState] = useState({});
     const [revengeState, setRevengeState] = useState({});
+    const [bookmarkedItems, setBookmarkedItems] = useState([]);
     const [hideMastered, setHideMastered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -253,6 +258,7 @@ export default function TriviaStudyDeck() {
             setTotalMissed(0);
             setSrsState({});
             setRevengeState({});
+            setBookmarkedItems([]);
             setLoadError('');
             setIsLoading(false);
             return () => { stopped = true; };
@@ -263,6 +269,7 @@ export default function TriviaStudyDeck() {
         });
         setSrsState(loadStudySrsState(resolved.id));
         setRevengeState(loadRevengeQueueState(resolved.id));
+        setBookmarkedItems(loadStudyBookmarks(resolved.id));
         loadDeck(categoryFilter, cancelled);
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
@@ -324,10 +331,16 @@ export default function TriviaStudyDeck() {
         [items, revengeState],
     );
 
+    const filteredBookmarks = useMemo(() => {
+        if (categoryFilter === 'all') return bookmarkedItems;
+        return bookmarkedItems.filter((item) => item.category === categoryFilter);
+    }, [bookmarkedItems, categoryFilter]);
+
     const modeItems = useMemo(() => {
         if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
+        if (studyMode === 'bookmarked') return filteredBookmarks;
         if (studyMode === 'mastered') {
             const seen = new Set(deckPartition.mastered.map((card) => card.questionId));
             const merged = [...deckPartition.mastered];
@@ -340,7 +353,7 @@ export default function TriviaStudyDeck() {
             return merged;
         }
         return items;
-    }, [deckPartition, items, revengeQueueItems, revengeState, studyMode]);
+    }, [deckPartition, filteredBookmarks, items, revengeQueueItems, revengeState, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
@@ -376,11 +389,14 @@ export default function TriviaStudyDeck() {
     );
 
     const drillCandidates = useMemo(() => {
+        if (studyMode === 'bookmarked' && filteredBookmarks.length > 0) {
+            return buildMissDrillQuestions(filteredBookmarks, srsState, DRILL_QUESTION_LIMIT);
+        }
         if (studyMode === 'revenge_queue' && revengeQueueItems.length > 0) {
             return revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT);
         }
-        return buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT);
-    }, [items, revengeQueueItems, srsState, studyMode]);
+        return buildMissDrillQuestions(items.length > 0 ? items : filteredBookmarks, srsState, DRILL_QUESTION_LIMIT);
+    }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
 
     const weakestCategoryLabel = deckPartition.weakestCategory
         ? (TRAINING_SPOT_MAP[deckPartition.weakestCategory]?.categoryLabel || deckPartition.weakestCategory)
@@ -440,9 +456,11 @@ export default function TriviaStudyDeck() {
     };
 
     const handleStartMissDrill = useCallback(() => {
-        const selected = studyMode === 'revenge_queue' && revengeQueueItems.length > 0
-            ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
-            : buildMissDrillQuestions(items, srsState, DRILL_QUESTION_LIMIT, Date.now());
+        const selected = studyMode === 'bookmarked' && filteredBookmarks.length > 0
+            ? buildMissDrillQuestions(filteredBookmarks, srsState, DRILL_QUESTION_LIMIT, Date.now())
+            : studyMode === 'revenge_queue' && revengeQueueItems.length > 0
+                ? revengeQueueItems.slice(0, DRILL_QUESTION_LIMIT)
+                : buildMissDrillQuestions(items.length > 0 ? items : filteredBookmarks, srsState, DRILL_QUESTION_LIMIT, Date.now());
         if (selected.length === 0) return;
         setDrillQuestions(selected);
         setDrillIndex(0);
@@ -450,7 +468,7 @@ export default function TriviaStudyDeck() {
         setDrillResults([]);
         setDrillCompleted(false);
         setDrillActive(true);
-    }, [items, revengeQueueItems, srsState, studyMode]);
+    }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
 
     // Auto-start zero-reward local Practice Drill once when arriving from a
     // "Train Your Weakest Spot" deep-link (?category=...&drill=1).
@@ -555,13 +573,23 @@ export default function TriviaStudyDeck() {
         if (tabId === 'revenge_queue') return revengeQueueItems.length;
         if (tabId === 'due_today') return deckPartition.counts.dueToday;
         if (tabId === 'weakest_category') return deckPartition.counts.weakestCategory;
+        if (tabId === 'bookmarked') return filteredBookmarks.length;
         if (tabId === 'mastered') return deckPartition.counts.mastered;
         return deckPartition.counts.all;
     };
 
+    const handleToggleCardBookmark = () => {
+        if (!userId || !activeCard) return;
+        setBookmarkedItems((prev) => {
+            const { items: next } = toggleStudyBookmark(prev, activeCard);
+            saveStudyBookmarks(userId, next);
+            return next;
+        });
+    };
+
     const signedOut = !isLoading && !userId;
-    const isEmptyDeck = !isLoading && !loadError && Boolean(userId) && items.length === 0;
-    const allFilteredMastered = !isLoading && !loadError && Boolean(userId) && items.length > 0 && visibleItems.length === 0;
+    const isEmptyDeck = !isLoading && !loadError && Boolean(userId) && items.length === 0 && filteredBookmarks.length === 0;
+    const allFilteredMastered = !isLoading && !loadError && Boolean(userId) && (items.length > 0 || filteredBookmarks.length > 0) && visibleItems.length === 0;
 
     return (
         <TriviaErrorBoundary pageName="Study Deck">
@@ -870,11 +898,13 @@ export default function TriviaStudyDeck() {
                                                 <p className="trivia-progress-empty-copy">
                                                     {studyMode === 'revenge_queue'
                                                         ? 'Every Hand In Your Revenge Queue Has Graduated At 2/2 Mastered. Switch Tabs To Review All Misses.'
-                                                        : studyMode === 'due_today'
-                                                            ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
-                                                            : studyMode === 'mastered'
-                                                                ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
-                                                                : 'Every Card In This Study Session Is Marked Got It.'}
+                                                        : studyMode === 'bookmarked'
+                                                            ? 'No Bookmarked Spots Saved Yet. Tap Save To Study Deck On Any Reviewed Question To Pin It Here.'
+                                                            : studyMode === 'due_today'
+                                                                ? 'All Due Cards Are Caught Up For Today. Switch To All Misses Or Mastered To Review More.'
+                                                                : studyMode === 'mastered'
+                                                                    ? 'No Cards Have Reached Leitner Box 4 Mastered Yet.'
+                                                                    : 'Every Card In This Study Session Is Marked Got It.'}
                                                 </p>
                                                 <div className="study-empty-actions">
                                                     {hideMastered ? (
@@ -970,6 +1000,18 @@ export default function TriviaStudyDeck() {
                                                             : (Number(activeRevengeEntry?.consecutiveCorrect) || 0) === 1
                                                                 ? 'Mark Got It (2/2 Graduate)'
                                                                 : 'Mark Got It (1/2)'}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-study-bookmark-toggle="true"
+                                                        aria-pressed={bookmarkedItems.some((entry) => entry.questionId === activeCard.questionId)}
+                                                        onClick={handleToggleCardBookmark}
+                                                    >
+                                                        {bookmarkedItems.some((entry) => entry.questionId === activeCard.questionId)
+                                                            ? 'Remove Bookmark'
+                                                            : 'Bookmark Spot'}
                                                     </button>
 
                                                     {activeSpot ? (

@@ -15,6 +15,8 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaLobby from '../../../src/components/trivia/TriviaLobby';
 import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMasteryBar';
+import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
+import GuestSampleQuizCard from '../../../src/components/trivia/GuestSampleQuizCard';
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { getTriviaPreferences, updateTriviaPreferences } from '../../../src/services/triviaPreferences';
@@ -473,6 +475,10 @@ export default function TriviaHubPage({ modeAvailability }) {
 
                 <main className={styles.content}>
                     <WeeklyWireTriviaBanner router={router} />
+                    <NightlyCountdownBanner
+                        enabled={modeAvailability?.tournaments === true}
+                        signedIn={Boolean(userId)}
+                    />
                     <TriviaLobby
                         userDiamonds={userDiamonds}
                         isVip={isVip}
@@ -488,6 +494,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
+                    {!authLoading && !userId ? <GuestSampleQuizCard /> : null}
                     <TriviaLobbyMasteryBar userId={userId} authLoading={authLoading} />
                 </main>
             </div>

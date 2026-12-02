@@ -11,8 +11,45 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { X, Compass, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
-import { authedFetch, getAuthUser } from '../../../lib/authUtils';
+import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
+import { authedFetch, getAccessToken, getAuthUser } from '../../../lib/authUtils';
+import { getLessonMetaById } from '../../../content/academy/curriculum';
+
+const PLACEMENT_AXIS_BY_ID = Object.freeze({
+  'pl-1': 'Hand Rankings',
+  'pl-2': 'Position',
+  'pl-3': 'TDA Rules',
+  'pl-4': 'Preflop',
+  'pl-5': 'Pot Odds',
+  'pl-6': 'Postflop',
+});
+
+const PLACEMENT_AXIS_BY_TAG = Object.freeze({
+  kicker_tiebreaker: 'Hand Rankings',
+  postflop_action_order: 'Position',
+  one_chip_rule: 'TDA Rules',
+  rfi_over_open_limp: 'Preflop',
+  pot_odds_vs_rule_of_two: 'Pot Odds',
+  dry_board_small_cbet: 'Postflop',
+});
+
+const PLACEMENT_AXIS_FALLBACK = Object.freeze([
+  'Hand Rankings',
+  'Position',
+  'TDA Rules',
+  'Preflop',
+  'Pot Odds',
+  'Postflop',
+]);
+
+function resolvePlacementAxis(item, idx) {
+  return (
+    PLACEMENT_AXIS_BY_ID[item?.questionId] ||
+    PLACEMENT_AXIS_BY_TAG[item?.conceptTag] ||
+    PLACEMENT_AXIS_FALLBACK[idx] ||
+    'Poker Fundamentals'
+  );
+}
 
 export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [loading, setLoading] = useState(false);
@@ -30,7 +67,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
     setError(null);
     setResult(null);
     setAnswers({});
-    if (!user?.id) {
+    if (!user?.id || !getAccessToken()) {
       setNeedsSignIn(true);
       setLoading(false);
       return;
@@ -141,7 +178,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
             style={{
               minWidth: 44,
               minHeight: 44,
-              borderRadius: 10,
+              borderRadius: 8,
               border: '1px solid rgba(148,163,184,0.25)',
               background: 'rgba(255,255,255,0.04)',
               color: '#E2E8F0',
@@ -192,7 +229,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         )}
 
         {error && !needsSignIn && (
-          <div style={{ padding: 14, borderRadius: 10, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FECACA', fontSize: 13.5 }}>
+          <div style={{ padding: 14, borderRadius: 8, background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#FCA5A5', fontSize: 13.5 }}>
             {error}
           </div>
         )}
@@ -226,7 +263,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                         style={{
                           minHeight: 44,
                           padding: '8px 12px',
-                          borderRadius: 10,
+                          borderRadius: 8,
                           border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.2)',
                           background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.02)',
                           color: '#F1F5F9',
@@ -279,6 +316,88 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                 Phases 1 Through {result.placementResult?.unlockedPhase || 1} Are Now Unlocked For You. You Can Still Review Earlier Lessons Anytime!
               </p>
             </div>
+
+            {/* 6-Axis Diagnostic Breakdown */}
+            {Array.isArray(result.graded?.results) && result.graded.results.length > 0 && (
+              <div
+                aria-label="6-Axis Diagnostic Breakdown"
+                style={{
+                  padding: 14,
+                  borderRadius: 8,
+                  background: '#06101F',
+                  border: '1px solid rgba(56, 189, 248, 0.24)',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  6-Axis Diagnostic Breakdown
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8 }}>
+                  {result.graded.results.map((item, idx) => {
+                    const axisLabel = resolvePlacementAxis(item, idx);
+                    const lessonMeta = item.reviewLessonId ? getLessonMetaById(item.reviewLessonId) : null;
+                    const reviewHref = lessonMeta
+                      ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
+                      : null;
+                    return (
+                      <div
+                        key={item.questionId || `axis-${idx}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 6,
+                          background: item.isCorrect ? 'rgba(74, 222, 128, 0.08)' : 'rgba(248, 113, 113, 0.08)',
+                          border: item.isCorrect
+                            ? '1px solid rgba(74, 222, 128, 0.3)'
+                            : '1px solid rgba(248, 113, 113, 0.32)',
+                          display: 'grid',
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <strong style={{ fontSize: 13, color: '#F8FAFC' }}>{axisLabel}</strong>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontSize: 12,
+                              fontWeight: 800,
+                              color: item.isCorrect ? '#86EFAC' : '#FCA5A5',
+                            }}
+                          >
+                            {item.isCorrect ? (
+                              <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
+                            ) : (
+                              <XCircle size={14} color="#F87171" aria-hidden="true" />
+                            )}
+                            <span>{item.isCorrect ? 'Passed' : 'Study Recommended'}</span>
+                          </span>
+                        </div>
+                        {!item.isCorrect && reviewHref && (
+                          <Link
+                            href={reviewHref}
+                            onClick={onClose}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: '#00D4FF',
+                              textDecoration: 'none',
+                            }}
+                          >
+                            <span>Review Lesson: {lessonMeta.title}</span>
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <button
               type="button"

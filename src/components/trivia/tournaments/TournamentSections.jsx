@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
@@ -6,11 +6,15 @@ import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
 import {
     TOURNAMENT_TABS,
+    buildBracketPathSummary,
+    buildNightlyPayoutLadder,
     currentPathMatchupIds,
     exactDiamonds,
     findMyBracketFocus,
     formatCountdown,
+    formatTieBreakReason,
     formatTournamentHorseCount,
+    formatTournamentSupportReceipt,
     participantLabel,
     prizePoolRows,
     registrationAction,
@@ -140,6 +144,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
     const transition = Array.isArray(format.transitionSeconds) ? format.transitionSeconds.filter(Number.isFinite) : [];
     const rulesState = tournamentViewState({ tournament, nowMs });
     const showReminders = !['settled', 'cancelled'].includes(tournament.state);
+    const payoutLadder = buildNightlyPayoutLadder(tournament);
     return (
         <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
             <h2 id="tt-ledger-title" className="tc-label">Event Ledger</h2>
@@ -165,6 +170,34 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     summary?.field ? { label: 'Byes', value: exactDiamonds(summary.field.byes) } : null,
                 ]}
             />
+            {payoutLadder ? (
+                <div
+                    data-nightly-payout-ladder="true"
+                    style={{
+                        marginTop: '12px',
+                        padding: '10px 12px',
+                        border: '1px solid #445e77',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                    }}
+                >
+                    <p className="tc-label" style={{ margin: '0 0 6px' }}>
+                        {payoutLadder.basis === 'projected'
+                            ? `Projected Top ${exactDiamonds(payoutLadder.paidPlaces)} Payout Ladder`
+                            : `Top ${exactDiamonds(payoutLadder.paidPlaces)} Payout Ladder`}
+                    </p>
+                    <ul className="tc-rows" aria-label="Nightly Tournament Payout Ladder">
+                        {payoutLadder.tiers.map((tier) => (
+                            <li key={tier.finishTier} className="tc-row">
+                                <span className="tc-row__label">{tier.label} ({tier.pctLabel}{tier.places > 1 ? ' Each' : ''})</span>
+                                <span className="tc-row__value tc-ink--green">
+                                    {exactDiamonds(tier.eachAmount)} Diamonds{tier.places > 1 ? ' Each' : ''}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
             <p className="tt-warmup">
                 <a className="tc-word" href="/hub/trivia/daily" data-testid="nightly-warmup-daily">Warm Up With The Daily</a>
             </p>
@@ -245,9 +278,86 @@ function OpponentProgressPulse({ pulse, compact = false }) {
     );
 }
 
+function BracketPathStrip({ pathSummary }) {
+    if (!pathSummary || !Array.isArray(pathSummary.rounds) || pathSummary.rounds.length === 0) return null;
+    return (
+        <div
+            data-bracket-path-summary="true"
+            style={{
+                marginTop: '10px',
+                padding: '10px 12px',
+                border: '1px solid #445e77',
+                borderRadius: '8px',
+                background: '#050607',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="tc-label">Path To The Final</span>
+                {pathSummary.playersRemaining !== null ? (
+                    <span className="tc-ink--blue" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+                        {pathSummary.playersRemaining === 1
+                            ? 'Champion Crowned'
+                            : `${exactDiamonds(pathSummary.playersRemaining)} Players Remaining`}
+                    </span>
+                ) : null}
+            </div>
+            <ol
+                aria-label="Your Path Across Tournament Rounds"
+                style={{
+                    listStyle: 'none',
+                    margin: 0,
+                    padding: 0,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '6px',
+                }}
+            >
+                {pathSummary.rounds.map((step) => {
+                    const borderColor = step.status === 'won' || step.status === 'bye'
+                        ? '#4ade80'
+                        : step.status === 'live'
+                            ? '#86daff'
+                            : step.status === 'lost'
+                                ? '#f02849'
+                                : '#445e77';
+                    const textInk = step.status === 'won' || step.status === 'bye'
+                        ? 'tc-ink--green'
+                        : step.status === 'live'
+                            ? 'tc-ink--blue'
+                            : step.status === 'lost'
+                                ? 'tc-ink--red'
+                                : 'tc-ink--muted';
+                    return (
+                        <li
+                            key={step.roundNumber}
+                            data-path-round={step.roundNumber}
+                            data-path-status={step.status}
+                            className={textInk}
+                            style={{
+                                padding: '4px 8px',
+                                border: `1px solid ${borderColor}`,
+                                borderRadius: '6px',
+                                background: '#0a1829',
+                                fontSize: '0.78rem',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {step.label}
+                        </li>
+                    );
+                })}
+            </ol>
+        </div>
+    );
+}
+
 function PostRoundRecapCard({ recap, myFocus, onJumpToMyMatch, onReviewSession }) {
     if (!recap) return null;
     const hasScores = recap.myCorrect !== null && recap.opponentCorrect !== null;
+    const tieBreakInfo = formatTieBreakReason(recap.decidedReason);
     return (
         <section
             className="tt-post-round-recap"
@@ -276,11 +386,28 @@ function PostRoundRecapCard({ recap, myFocus, onJumpToMyMatch, onReviewSession }
                         ? ` | ${exactDiamonds(recap.myAnswered)} Answered`
                         : ''}
             </p>
+            {tieBreakInfo?.isTieBreak ? (
+                <p
+                    data-tie-break-callout="true"
+                    className="tc-ink--cyan"
+                    style={{
+                        margin: 0,
+                        padding: '6px 8px',
+                        border: '1px solid #86daff',
+                        borderRadius: '6px',
+                        background: '#050607',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                    }}
+                >
+                    {tieBreakInfo.label}
+                </p>
+            ) : null}
             <p style={{ margin: 0, color: '#bdd0e2', fontSize: '0.84rem' }}>
                 {recap.totalRounds > 0
                     ? `Bracket Progress: ${exactDiamonds(recap.roundsWon)} Of ${exactDiamonds(recap.totalRounds)} Rounds Cleared`
                     : `Rounds Cleared: ${exactDiamonds(recap.roundsWon)}`}
-                {recap.decidedReason ? ` | ${toTitleCase(recap.decidedReason)}` : ''}
+                {tieBreakInfo && !tieBreakInfo.isTieBreak ? ` | ${tieBreakInfo.label}` : ''}
                 {recap.payout > 0 ? ` | Payout: ${exactDiamonds(recap.payout)} Diamonds` : ''}
             </p>
             {(onJumpToMyMatch && myFocus) || (onReviewSession && recap.sessionId) ? (
@@ -322,6 +449,7 @@ function RunHistory({ history }) {
 
 export function TournamentMyRun({
     tournament,
+    summary = null,
     myRun,
     receipt,
     currentMatch,
@@ -346,6 +474,10 @@ export function TournamentMyRun({
     const opponent = current?.opponent;
     const canPlay = current?.phase === 'playing';
     const currentMatchup = currentMatch?.matchup;
+    const pathSummary = useMemo(
+        () => buildBracketPathSummary({ myRun, summary, tournament }),
+        [myRun, summary, tournament],
+    );
     return (
         <section className="tt-run tt-section" aria-labelledby="tt-run-title" data-view-state={viewState}>
             <h2 id="tt-run-title" className="tc-label">My Run</h2>
@@ -390,6 +522,9 @@ export function TournamentMyRun({
                         ]}
                     />
                     {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} /> : null}
+                    {pathSummary && (myRun?.history?.length > 0 || current?.roundNumber) ? (
+                        <BracketPathStrip pathSummary={pathSummary} />
+                    ) : null}
                     {canPlay ? (
                         <>
                             <p className="tt-run__notice tc-ink--green" role="status">
@@ -634,7 +769,22 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
     );
 }
 
-export function TournamentReceipt({ receipt, loading, error, signedIn, onSignIn, onRetry, onReturnCurrent = null }) {
+export function TournamentReceipt({ receipt, tournament = null, myRun = null, loading, error, signedIn, onSignIn, onRetry, onReturnCurrent = null }) {
+    const [copiedNote, setCopiedNote] = useState('');
+    const handleCopyReceipt = async () => {
+        const text = formatTournamentSupportReceipt({ tournament, receipt, myRun });
+        if (!text) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setCopiedNote('Receipt Summary Copied For Support.');
+                return;
+            }
+        } catch {
+            // Fall through to status notice.
+        }
+        setCopiedNote('Receipt References Are Displayed Above For Support.');
+    };
     return (
         <section className="tt-receipt tt-section" aria-labelledby="tt-receipt-title">
             <div className="tt-section-head">
@@ -646,19 +796,45 @@ export function TournamentReceipt({ receipt, loading, error, signedIn, onSignIn,
             {signedIn && error ? <TournamentStateBanner title="Receipt Unavailable" message={error} tone="red" role="alert" action={{ label: 'Retry Receipt', onClick: onRetry }} /> : null}
             {signedIn && !loading && !error && !receipt ? <TournamentStateBanner title="No Entry Receipt" message="No Entry Was Recorded For This Account In This Event." tone="muted" /> : null}
             {signedIn && receipt ? (
-                <TournamentRows label="Tournament Transaction References" rows={[
-                    { label: 'Entry', value: `${exactDiamonds(receipt.entry?.amount)} Diamonds`, ink: 'blue' },
-                    { label: 'Entry Reference', value: receipt.entry?.reference, wrap: true, preserveCase: true },
-                    { label: 'Funding Source', value: receipt.entry?.fundingSource === 'promo_treasury' ? 'First Nightly Free, Paid By The Trivia Treasury' : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')), wrap: true },
-                    { label: 'Journal', value: receipt.entry?.journalId, wrap: true, preserveCase: true },
-                    receipt.refund ? { label: 'Refund', value: `${exactDiamonds(receipt.refund.amount)} Diamonds`, ink: 'green' } : null,
-                    receipt.refund ? { label: 'Refund Reference', value: receipt.refund.reference, wrap: true, preserveCase: true } : null,
-                    receipt.payout ? { label: 'Payout', value: `${exactDiamonds(receipt.payout.amount)} Diamonds`, ink: 'green' } : null,
-                    receipt.payout ? { label: 'Payout Reference', value: receipt.payout.reference, wrap: true, preserveCase: true } : null,
-                    { label: 'Settlement', value: toTitleCase(String(receipt.settlement?.state || 'Pending')), wrap: true },
-                    { label: 'Settlement ID', value: receipt.settlement?.settlementId, wrap: true, preserveCase: true },
-                    { label: 'Idempotency Key', value: receipt.settlement?.idempotencyKey, wrap: true, preserveCase: true },
-                ]} />
+                <>
+                    <TournamentRows label="Tournament Transaction References" rows={[
+                        { label: 'Entry', value: `${exactDiamonds(receipt.entry?.amount)} Diamonds`, ink: 'blue' },
+                        { label: 'Entry Reference', value: receipt.entry?.reference, wrap: true, preserveCase: true },
+                        { label: 'Funding Source', value: receipt.entry?.fundingSource === 'promo_treasury' ? 'First Nightly Free, Paid By The Trivia Treasury' : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')), wrap: true },
+                        { label: 'Journal', value: receipt.entry?.journalId, wrap: true, preserveCase: true },
+                        receipt.refund ? { label: 'Refund', value: `${exactDiamonds(receipt.refund.amount)} Diamonds`, ink: 'green' } : null,
+                        receipt.refund ? { label: 'Refund Reference', value: receipt.refund.reference, wrap: true, preserveCase: true } : null,
+                        receipt.payout ? { label: 'Payout', value: `${exactDiamonds(receipt.payout.amount)} Diamonds`, ink: 'green' } : null,
+                        receipt.payout ? { label: 'Payout Reference', value: receipt.payout.reference, wrap: true, preserveCase: true } : null,
+                        { label: 'Settlement', value: toTitleCase(String(receipt.settlement?.state || 'Pending')), wrap: true },
+                        { label: 'Settlement ID', value: receipt.settlement?.settlementId, wrap: true, preserveCase: true },
+                        { label: 'Idempotency Key', value: receipt.settlement?.idempotencyKey, wrap: true, preserveCase: true },
+                    ]} />
+                    <div className="tt-actions" style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <button
+                            type="button"
+                            className="tc-word tc-ink--blue"
+                            data-copy-tournament-receipt="true"
+                            onClick={() => void handleCopyReceipt()}
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 12px',
+                                border: '1px solid #86daff',
+                                borderRadius: '8px',
+                                background: '#0a1829',
+                                color: '#f2f7ff',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Copy Receipt Summary
+                        </button>
+                        {copiedNote ? (
+                            <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
+                                {copiedNote}
+                            </span>
+                        ) : null}
+                    </div>
+                </>
             ) : null}
         </section>
     );
@@ -719,10 +895,15 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} compact /> : null}
             </div>
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
-            <h2 id="tt-question-title" className="tt-question">
+            <h2
+                id="tt-question-title"
+                className="tt-question"
+                data-copy-protected="true"
+                style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+            >
                 <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
             </h2>
-            <div className="tt-options">
+            <div className="tt-options" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
                 {/* TRAIN-WIRE-TRIVIA-ANSWER-OPTION-3: shared accessible option primitive, driven only by the authoritative tournament answer state. */}
                 {(question?.options || []).map((option, index) => (
                     <TriviaAnswerOption

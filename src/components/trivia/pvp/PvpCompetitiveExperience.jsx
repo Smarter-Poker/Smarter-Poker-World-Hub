@@ -7,7 +7,7 @@ import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls'
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
 import { createCompetitiveJourneyTracker } from '../../../lib/trivia/competitiveJourneyAnalytics.mjs';
 import { preloadTriviaDeckAhead } from '../../../lib/trivia/preloadTriviaCards';
-import { cardDealWhoosh } from '../../../lib/trivia/triviaAudio';
+import { cardDealWhoosh, clockHeartbeatTick } from '../../../lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../lib/trivia/triviaHaptics';
 import ResponsiveModeArt from '../console/ResponsiveModeArt';
 import TriviaConsole, { TriviaGlassAction } from '../console/TriviaConsole';
@@ -28,6 +28,7 @@ import {
     derivePvpSessionProgress,
     effectivePvpPollDelay,
     formatPvpDuration,
+    formatPvpSupportReceipt,
     formatPvpTimestamp,
     isActivePvpState,
     isAuthoritativePvpQuote,
@@ -259,9 +260,24 @@ function formatReceiptLabel(reference, fallbackLabel = 'Record') {
     return trimmed.length > 24 ? `${fallbackLabel} #${trimmed.slice(0, 8)}` : trimmed;
 }
 
-function ResultReceipts({ result, headingId = 'pvp-receipts-title' }) {
+function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title' }) {
+    const [copiedNote, setCopiedNote] = useState('');
     const receipts = Array.isArray(result?.receipts) ? result.receipts : [];
     const hasRawReferences = Boolean(result?.stakeReference || result?.settlementReference || receipts.some((r) => r?.reference));
+    const handleCopySupportSummary = async () => {
+        const text = formatPvpSupportReceipt({ match, result });
+        if (!text) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setCopiedNote('Receipt Summary Copied For Support.');
+                return;
+            }
+        } catch {
+            // Fall through to status message.
+        }
+        setCopiedNote('Receipt References Are Available Below.');
+    };
     return (
         <section className="trivia-pvp-receipts" aria-labelledby={headingId}>
             <h3 id={headingId} className="tc-label">Transaction Record</h3>
@@ -287,6 +303,30 @@ function ResultReceipts({ result, headingId = 'pvp-receipts-title' }) {
                         : 'No Credit Receipt Was Returned With This Result.'}
                 </p>
             )}
+            <div style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <button
+                    type="button"
+                    className="tc-word tc-ink--blue"
+                    data-copy-pvp-receipt="true"
+                    onClick={() => void handleCopySupportSummary()}
+                    style={{
+                        minHeight: '44px',
+                        padding: '6px 12px',
+                        border: '1px solid #86daff',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        color: '#f2f7ff',
+                        cursor: 'pointer',
+                    }}
+                >
+                    Copy Receipt Summary
+                </button>
+                {copiedNote ? (
+                    <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
+                        {copiedNote}
+                    </span>
+                ) : null}
+            </div>
             {hasRawReferences ? (
                 <details style={{ marginTop: '8px' }}>
                     <summary className="trivia-pvp-fine-print" style={{ cursor: 'pointer', minHeight: '44px', display: 'flex', alignItems: 'center' }}>
@@ -406,6 +446,47 @@ function PvpCategoryBreakdownCard({ breakdown, loading }) {
                 })}
             </ul>
         </section>
+    );
+}
+
+function PvpOpponentScoutingStrip({ match, historyItems }) {
+    if (!match) return null;
+    const isHorse = isPvpHorseOpponent(match);
+    const opponentKey = !isHorse ? resolvePvpOpponentKey(match) : null;
+    const h2h = opponentKey ? computeHeadToHeadSeries(historyItems, opponentKey) : null;
+    return (
+        <div
+            data-pvp-opponent-scouting="true"
+            style={{
+                marginBottom: '10px',
+                padding: '8px 10px',
+                border: '1px solid #445e77',
+                borderRadius: '8px',
+                background: '#050607',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span className="tc-label">Opponent Scouting</span>
+                <span className={isHorse ? 'tc-ink--blue' : 'tc-ink--green'} style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                    {isHorse ? 'Disclosed Smarter Horse' : 'Human Rival'}
+                </span>
+            </div>
+            <strong style={{ color: '#f2f7ff', fontSize: '0.9rem' }} data-preserve-case="true">
+                {displayOpponent(match)}
+            </strong>
+            {h2h && h2h.played > 0 ? (
+                <span className="tc-ink--blue" style={{ fontSize: '0.82rem' }}>
+                    Prior Series: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
+                </span>
+            ) : (
+                <span className="tc-ink--silver" style={{ fontSize: '0.82rem' }}>
+                    {isHorse ? 'Shared Server Roster And Equal Shot Clock.' : 'First Recorded Match In Current History Window.'}
+                </span>
+            )}
+        </div>
     );
 }
 
@@ -738,6 +819,7 @@ export default function PvpCompetitiveExperience({
     const answerTransitionRef = useRef(null);
     const deadlineSyncMatchRef = useRef(null);
     const prevEffectiveStateRef = useRef('idle');
+    const lastPvpHeartbeatSecRef = useRef(null);
     const terminalQuoteRef = useRef(null);
     const historySettlementRef = useRef(null);
     const historyRequestSequenceRef = useRef(0);
@@ -1589,6 +1671,18 @@ export default function PvpCompetitiveExperience({
     }, [effectiveState]);
 
     useEffect(() => {
+        if (effectiveState !== 'playing' || !Number.isFinite(matchSeconds)) {
+            lastPvpHeartbeatSecRef.current = null;
+            return;
+        }
+        if (matchSeconds >= 1 && matchSeconds <= 5 && lastPvpHeartbeatSecRef.current !== matchSeconds) {
+            lastPvpHeartbeatSecRef.current = matchSeconds;
+            try { clockHeartbeatTick(matchSeconds); } catch (_err) { /* audio optional */ }
+            if (matchSeconds <= 3) triggerTriviaHaptic('tap');
+        }
+    }, [effectiveState, matchSeconds]);
+
+    useEffect(() => {
         if (effectiveState !== 'playing' || matchSeconds !== 0 || !dto?.match?.id) return;
         if (deadlineSyncMatchRef.current === dto.match.id) return;
         deadlineSyncMatchRef.current = dto.match.id;
@@ -1927,6 +2021,7 @@ export default function PvpCompetitiveExperience({
                     ) : <p className="trivia-pvp-state" aria-live="polite">Restoring Your Bound Session.</p>}
                 </section>
                 <aside className="trivia-pvp-side">
+                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} />
                     <dl className="trivia-pvp-data">
                         <DataRow label="Opponent" value={displayOpponent(match)} />
                         <DataRow label="Stake" value={`${formatDiamonds(match?.stake)} Diamonds`} ink="blue" />
@@ -1960,8 +2055,19 @@ export default function PvpCompetitiveExperience({
                                 outcomes={questions.map((q) => (q.state === 'answered' ? 'answered' : null))}
                                 label={`Question ${currentQuestion.position || questionIndex + 1} Of ${questions.length}`}
                             />
-                            <p className="trivia-pvp-question"><TriviaCardText text={currentQuestion.question} structured /></p>
-                            <div className="trivia-pvp-options" role="group" aria-label={`Question ${currentQuestion.position || questionIndex + 1} Answers`}>
+                            <p
+                                className="trivia-pvp-question"
+                                data-copy-protected="true"
+                                style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+                            >
+                                <TriviaCardText text={currentQuestion.question} structured />
+                            </p>
+                            <div
+                                className="trivia-pvp-options"
+                                role="group"
+                                aria-label={`Question ${currentQuestion.position || questionIndex + 1} Answers`}
+                                style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+                            >
                                 {currentQuestion.options.map((option, index) => (
                                     <button
                                         key={`${currentQuestion.id}-${index}`}
@@ -2002,6 +2108,7 @@ export default function PvpCompetitiveExperience({
                 <aside className="trivia-pvp-side">
                     <p className="tc-label">Match Clock</p>
                     <p className="trivia-pvp-countdown">{formatPvpDuration(matchSeconds)}</p>
+                    <PvpOpponentScoutingStrip match={match} historyItems={history?.items} />
                     <dl className="trivia-pvp-data">
                         <DataRow label="You Locked" value={`${formatDiamonds(match?.me?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
                         <DataRow label={`${displayOpponent(match)} Locked`} value={`${formatDiamonds(match?.opponent?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
@@ -2157,7 +2264,7 @@ export default function PvpCompetitiveExperience({
                     )}
                 </section>
                 <aside className="trivia-pvp-side">
-                    {result ? <ResultReceipts result={result} /> : (
+                    {result ? <ResultReceipts result={result} match={match} /> : (
                         <TriviaGlassAction label="Restore Result" ink="red" onClick={handleRetryConnection} />
                     )}
                 </aside>
