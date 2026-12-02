@@ -70,3 +70,30 @@ test('the functional python test passes (page once, recover once, restart-safe s
   assert.equal(r.status, 0, `python test failed:\n${r.stdout}\n${r.stderr}`);
   assert.match(r.stdout, /critical-jobs: OK/);
 });
+
+test('every post-2026-10-15 retired cron in ALL_CRONS cites its ca_retired_cron_jobs migration', () => {
+  // Incident 8e4f5378 / 0e158687 (2026-12-01): /api/cron/generate-trivia-questions
+  // was retired from ALL_CRONS on 2026-11-30 (#3453) without inserting a row into
+  // public.ca_retired_cron_jobs, firing OpenClawJobsHaveGoneSilent for >20 hours.
+  // Require every retired ALL_CRONS entry dated >= 2026-10-15 to name its
+  // ca_retired_cron_jobs migration (14-digit timestamp) so silence alerts stay aligned.
+  const start = src.indexOf('ALL_CRONS = [');
+  assert.ok(start > -1, 'ALL_CRONS list not found');
+  const end = src.indexOf('\n]', start);
+  assert.ok(end > start, 'ALL_CRONS list closing bracket not found');
+  const lines = src.slice(start, end).split('\n');
+  const missing = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/RETIRED\s+(\d{4}-\d{2}-\d{2})/);
+    if (!m || m[1] < '2026-10-15') continue;
+    const block = lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 12)).join('\n');
+    if (!block.includes('ca_retired_cron_jobs') || !/\b20\d{12}\b/.test(block)) {
+      missing.push(`ALL_CRONS+${i + 1}: ${lines[i].trim()}`);
+    }
+  }
+  assert.deepEqual(
+    missing,
+    [],
+    `Retired OpenClaw jobs must register in public.ca_retired_cron_jobs and cite the 14-digit migration version:\n${missing.join('\n')}`
+  );
+});

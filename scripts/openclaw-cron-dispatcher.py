@@ -693,6 +693,8 @@ ALL_CRONS = [
     # had inserted nothing for months. The one question generator is
     # pages/api/cron/generate-trivia.js on Vercel, whose output goes through
     # verification before it can be served. Do not re-add the workers job.
+    # Recorded in Club Arena ca_retired_cron_jobs (migration 20261202003459) so
+    # v_openclaw_job_staleness / OpenClawJobsHaveGoneSilent stays clear.
     # Pool health watchdog — reports counts vs 1500 target, raises alerts
     # if any category drops below 60-day floor (1,200) or any difficulty
     # bucket below 60% of target.
