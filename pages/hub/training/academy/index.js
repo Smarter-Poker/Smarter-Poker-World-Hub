@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,8 +34,10 @@ import {
   Play,
   Shield,
   Sparkles,
+  Swords,
   Target,
   Trophy,
+  WifiOff,
 } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -42,6 +45,11 @@ import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
 import { getAuthUser, authedFetch } from '../../../../src/lib/authUtils';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
+import {
+  flushOfflineCompletionQueue,
+  loadAcademyProgressCache,
+  saveAcademyProgressCache,
+} from '../../../../src/lib/academy/offlineCache';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
@@ -57,6 +65,9 @@ import AcademyDailyMissionBar from '../../../../src/components/training/academy/
 import PlacementQuizModal from '../../../../src/components/training/academy/PlacementQuizModal';
 import MistakeVaultWarmup from '../../../../src/components/training/academy/MistakeVaultWarmup';
 import GraduationCertificateCard from '../../../../src/components/training/academy/GraduationCertificateCard';
+import BeginnerLeakRadarCard from '../../../../src/components/training/academy/BeginnerLeakRadarCard';
+import PostGraduationRoadmapCard from '../../../../src/components/training/academy/PostGraduationRoadmapCard';
+import ChallengeFriendDuelCard from '../../../../src/components/training/academy/ChallengeFriendDuelCard';
 
 const ACADEMY_COURSE_SCHEMA = {
   '@context': 'https://schema.org',
@@ -80,6 +91,7 @@ const ACADEMY_COURSE_SCHEMA = {
 };
 
 export default function PokerAcademyCommandCenter() {
+  const router = useRouter();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [certificate, setCertificate] = useState(null);
@@ -89,6 +101,22 @@ export default function PokerAcademyCommandCenter() {
   const [lingoOpen, setLingoOpen] = useState(false);
   const [placementOpen, setPlacementOpen] = useState(false);
   const [savingTrack, setSavingTrack] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  const [syncNotice, setSyncNotice] = useState('');
+  const [duelOpen, setDuelOpen] = useState(false);
+
+  const queryChallenge =
+    typeof router.query.challenge === 'string' &&
+    (router.query.challenge === 'showdown' || router.query.challenge === 'floor')
+      ? router.query.challenge
+      : '';
+  const querySeed = typeof router.query.seed === 'string' ? router.query.seed.trim() : '';
+
+  useEffect(() => {
+    if (router.isReady && queryChallenge) {
+      setDuelOpen(true);
+    }
+  }, [router.isReady, queryChallenge]);
 
   const loadProgress = useCallback(async (user) => {
     if (!user?.id) {
@@ -100,6 +128,7 @@ export default function PokerAcademyCommandCenter() {
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
+        saveAcademyProgressCache(data);
         if (data.enrollment?.currentPhase) {
           setActivePhaseId(`phase-${data.enrollment.currentPhase}`);
         }
@@ -112,7 +141,11 @@ export default function PokerAcademyCommandCenter() {
         }
       }
     } catch {
-      // Honest degraded state: guests/outage still browse full syllabus & Phase 1 preview
+      // Honest degraded state: use cached snapshot if present, or browse Phase 1 preview
+      const cached = loadAcademyProgressCache();
+      if (cached) {
+        setProgress((prev) => prev || cached);
+      }
     } finally {
       setLoading(false);
     }
@@ -121,7 +154,49 @@ export default function PokerAcademyCommandCenter() {
   useEffect(() => {
     const user = getAuthUser();
     setAuthUser(user);
-    loadProgress(user);
+    const cached = loadAcademyProgressCache();
+    if (cached) {
+      setProgress(cached);
+      if (cached.enrollment?.currentPhase) {
+        setActivePhaseId(`phase-${cached.enrollment.currentPhase}`);
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true);
+      setLoading(false);
+    } else {
+      loadProgress(user);
+    }
+  }, [loadProgress]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleOffline = () => setIsOffline(true);
+    const handleOnline = async () => {
+      setIsOffline(false);
+      const user = getAuthUser();
+      if (!user?.id) return;
+      try {
+        const flushed = await flushOfflineCompletionQueue(authedFetch);
+        if (flushed.flushedCount > 0 && flushed.lastProgress) {
+          setProgress(flushed.lastProgress);
+          saveAcademyProgressCache(flushed.lastProgress);
+          setSyncNotice(
+            `Synced ${countLabel(flushed.flushedCount, 'Offline Lesson')} To Your Academy Progress.`
+          );
+          return;
+        }
+      } catch {
+        // Fallback to normal progress reload
+      }
+      loadProgress(user);
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
   }, [loadProgress]);
 
   async function handleSelectGoalTrack(trackId) {
@@ -134,7 +209,10 @@ export default function PokerAcademyCommandCenter() {
         body: JSON.stringify({ goalTrack: trackId }),
       });
       const data = await res.json();
-      if (data?.success) setProgress(data);
+      if (data?.success) {
+        setProgress(data);
+        saveAcademyProgressCache(data);
+      }
     } finally {
       setSavingTrack(false);
     }
@@ -249,6 +327,32 @@ export default function PokerAcademyCommandCenter() {
                 <span>Pocket Cheat Sheet</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setDuelOpen((prev) => !prev)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 8,
+                  border: duelOpen
+                    ? '1px solid #00D4FF'
+                    : '1px solid rgba(56, 189, 248, 0.38)',
+                  background: duelOpen
+                    ? 'rgba(0, 212, 255, 0.2)'
+                    : 'rgba(56, 189, 248, 0.1)',
+                  color: '#BAE6FD',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Swords size={15} color="#00D4FF" aria-hidden="true" />
+                <span>5-Hand Friend Duel</span>
+              </button>
+
               <Link
                 href="/hub/training/academy/felt-lab"
                 style={{
@@ -271,6 +375,56 @@ export default function PokerAcademyCommandCenter() {
               </Link>
             </div>
           </div>
+
+          {isOffline && (
+            <div
+              role="status"
+              style={{
+                padding: '12px 16px',
+                borderRadius: 8,
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.36)',
+                color: '#BAE6FD',
+                fontSize: 13,
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <WifiOff size={16} color="#38BDF8" aria-hidden="true" />
+              <span>Offline Study Mode Active - Progress Will Sync Automatically</span>
+            </div>
+          )}
+
+          {syncNotice && !isOffline && (
+            <div
+              role="status"
+              style={{
+                padding: '12px 16px',
+                borderRadius: 8,
+                background: 'rgba(74, 222, 128, 0.12)',
+                border: '1px solid rgba(74, 222, 128, 0.36)',
+                color: '#86EFAC',
+                fontSize: 13,
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <CheckCircle2 size={16} color="#4ADE80" aria-hidden="true" />
+              <span>{syncNotice}</span>
+            </div>
+          )}
+
+          {(duelOpen || Boolean(queryChallenge)) && (
+            <ChallengeFriendDuelCard
+              initialMode={queryChallenge || 'showdown'}
+              initialSeed={querySeed}
+              onClose={() => setDuelOpen(false)}
+            />
+          )}
 
           {/* Hero Command Header */}
           <section
@@ -427,10 +581,115 @@ export default function PokerAcademyCommandCenter() {
             <MistakeVaultWarmup
               dueCount={dueWarmupCount}
               onCompleted={(fresh) => {
-                if (fresh) setProgress(fresh);
+                if (fresh) {
+                  setProgress(fresh);
+                  saveAcademyProgressCache(fresh);
+                }
               }}
             />
           )}
+
+          {/* Felt Lab Tier 1-5 Mastery Strip */}
+          {(() => {
+            const clearedTiers = new Set(progress?.labSummary?.feltLabTiersCleared || []);
+            const isFeltLabChampion = Boolean(
+              progress?.labSummary?.feltLabChampion || progress?.summary?.feltLabChampion
+            );
+            return (
+              <section
+                aria-label="Felt Lab Tier 1-5 Mastery Strip"
+                style={{
+                  padding: '14px 18px',
+                  borderRadius: 8,
+                  background: 'rgba(11, 18, 32, 0.86)',
+                  border: isFeltLabChampion
+                    ? '1px solid rgba(74, 222, 128, 0.42)'
+                    : '1px solid rgba(56, 189, 248, 0.24)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 800, color: '#F8FAFC' }}>
+                    <Gamepad2 size={16} color="#4ADE80" aria-hidden="true" />
+                    <span>Felt Lab Tier 1-5 Mastery</span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {[1, 2, 3, 4, 5].map((tier) => {
+                      const cleared = clearedTiers.has(tier);
+                      return (
+                        <span
+                          key={tier}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            fontWeight: 800,
+                            background: cleared ? 'rgba(74, 222, 128, 0.16)' : '#06101F',
+                            border: cleared
+                              ? '1px solid rgba(74, 222, 128, 0.44)'
+                              : '1px solid rgba(148, 163, 184, 0.24)',
+                            color: cleared ? '#86EFAC' : '#94A3B8',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          {cleared && <CheckCircle2 size={12} aria-hidden="true" />}
+                          <span>T{tier}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {isFeltLabChampion && (
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(0, 212, 255, 0.16)',
+                        border: '1px solid rgba(0, 212, 255, 0.4)',
+                        color: '#BAE6FD',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <Trophy size={13} color="#00D4FF" aria-hidden="true" />
+                      <span>Felt Lab Champion</span>
+                    </span>
+                  )}
+                </div>
+
+                <Link
+                  href="/hub/training/academy/phase-5/course-5-4?tab=lab"
+                  style={{
+                    minHeight: 40,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.14)',
+                    border: '1px solid rgba(74, 222, 128, 0.38)',
+                    color: '#86EFAC',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>Play Felt Lab</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </section>
+            );
+          })()}
 
           {/* 5-Pillar Winning Player Readiness Meter */}
           <section
@@ -475,6 +734,9 @@ export default function PokerAcademyCommandCenter() {
               ))}
             </div>
           </section>
+
+          {/* Beginner Leak Radar (Top 3 Focus Areas) */}
+          <BeginnerLeakRadarCard leaks={progress?.beginnerLeakRadar || []} />
 
           {/* Today's Adaptive 15-Minute Focus Mission */}
           <AcademyDailyMissionBar
@@ -870,6 +1132,13 @@ export default function PokerAcademyCommandCenter() {
             </div>
           </section>
 
+          {/* Days 31-60 Post-Graduation Roadmap */}
+          <PostGraduationRoadmapCard
+            roadmap={progress?.days31To60Roadmap}
+            goalTrack={goalTrackId}
+            isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
+          />
+
           {/* Honest Provenance Footer */}
           <footer
             style={{
@@ -893,7 +1162,10 @@ export default function PokerAcademyCommandCenter() {
         isOpen={placementOpen}
         onClose={() => setPlacementOpen(false)}
         onCompleted={(data) => {
-          if (data?.progress) setProgress(data.progress);
+          if (data?.progress) {
+            setProgress(data.progress);
+            saveAcademyProgressCache(data.progress);
+          }
         }}
       />
     </PageTransition>

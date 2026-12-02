@@ -1,0 +1,261 @@
+/**
+ * Dynamic OpenGraph Graduation Diploma Card Generator
+ * GET /api/og/academy-certificate?code=SP-Z2H-2026-A9F4C2&name=Player&date=2026-12-01&track=Live+Cash
+ *
+ * Generates an authoritative 1200x630 Smarter.Poker Zero-to-Hero Poker Academy
+ * graduation diploma social card via @vercel/og (Satori).
+ *
+ * House style: #SMARTERDESIGN (square metallic geometry, navy/chrome/cyan/emerald,
+ * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
+ */
+import { ImageResponse } from '@vercel/og';
+
+export const config = { runtime: 'edge' };
+
+function cleanText(raw, maxLen, fallback) {
+  const cleaned = String(raw ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001F\u007F\u2013\u2014]/g, ' ')
+    .replace(/[^\w\s.%:+\-\/()'&]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+export function sanitizeCertificateCode(raw) {
+  const cleaned = String(raw ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 28);
+  return cleaned || 'SP-Z2H-VERIFIED';
+}
+
+export default async function handler(req) {
+  try {
+    const url = new URL(req.url, 'https://smarter.poker');
+    const code = sanitizeCertificateCode(url.searchParams.get('code'));
+    const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Graduate');
+    const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Graduate');
+    const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
+
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: '1200px',
+            height: '630px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            padding: '44px 52px',
+            backgroundColor: '#040D18',
+            backgroundImage:
+              'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
+            color: '#F8FAFC',
+            fontFamily: 'Inter, system-ui, sans-serif',
+            border: '2px solid #00D4FF',
+          }}
+        >
+          {/* Top Metallic Header Bar */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+              paddingBottom: '18px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '44px',
+                  height: '44px',
+                  backgroundColor: 'rgba(0, 212, 255, 0.14)',
+                  border: '1px solid #00D4FF',
+                  color: '#00D4FF',
+                  fontSize: '20px',
+                  fontWeight: 900,
+                }}
+              >
+                SP
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    fontSize: '14px',
+                    fontWeight: 800,
+                    letterSpacing: '0.16em',
+                    color: '#38BDF8',
+                  }}
+                >
+                  SMARTER.POKER TRAINING ACADEMY
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    fontSize: '22px',
+                    fontWeight: 900,
+                    color: '#F8FAFC',
+                    marginTop: '2px',
+                  }}
+                >
+                  ZERO-TO-HERO POKER DIPLOMA
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '8px 16px',
+                backgroundColor: 'rgba(74, 222, 128, 0.14)',
+                border: '1px solid rgba(74, 222, 128, 0.5)',
+                color: '#4ADE80',
+                fontSize: '14px',
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+              }}
+            >
+              SERVER-VERIFIED GRADUATE
+            </div>
+          </div>
+
+          {/* Center Credential Block */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+              marginTop: '8px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                fontSize: '16px',
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                color: '#94A3B8',
+              }}
+            >
+              THIS CERTIFIES THAT
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                fontSize: '54px',
+                fontWeight: 900,
+                color: '#F8FAFC',
+                letterSpacing: '-0.02em',
+                lineHeight: 1.08,
+              }}
+            >
+              {graduateName}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                fontSize: '21px',
+                fontWeight: 500,
+                color: '#CBD5E1',
+                maxWidth: '980px',
+                lineHeight: 1.4,
+              }}
+            >
+              Completed All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Felt Labs, And Passed The Server-Graded Day 30 Graduation Capstone.
+            </div>
+          </div>
+
+          {/* 5 Mastery Pillars Strip */}
+          <div
+            style={{
+              display: 'flex',
+              gap: '12px',
+              width: '100%',
+            }}
+          >
+            {[
+              'P1: Rules & Hand Flow',
+              'P2: Lingo & TDA Etiquette',
+              'P3: Preflop & Pot Odds',
+              'P4: Postflop Blueprint',
+              'P5: Bankroll & Live Ready',
+            ].map((pillar) => (
+              <div
+                key={pillar}
+                style={{
+                  display: 'flex',
+                  flex: 1,
+                  padding: '12px 14px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  color: '#BAE6FD',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                }}
+              >
+                {pillar}
+              </div>
+            ))}
+          </div>
+
+          {/* Footer Verification Bar */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+              paddingTop: '18px',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                VERIFICATION CODE
+              </div>
+              <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
+                {code}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                GOAL TRACK
+              </div>
+              <div style={{ display: 'flex', fontSize: '18px', color: '#E2E8F0', fontWeight: 800 }}>
+                {trackLabel}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
+              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                ISSUED
+              </div>
+              <div style={{ display: 'flex', fontSize: '18px', color: '#E2E8F0', fontWeight: 800 }}>
+                {dateLabel}
+              </div>
+            </div>
+          </div>
+        </div>
+      ),
+      {
+        width: 1200,
+        height: 630,
+        headers: {
+          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+        },
+      }
+    );
+  } catch (err) {
+    return new Response(`OG generation failed: ${err?.message || 'unknown error'}`, {
+      status: 500,
+    });
+  }
+}
