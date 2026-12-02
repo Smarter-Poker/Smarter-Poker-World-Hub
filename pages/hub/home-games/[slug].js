@@ -1147,6 +1147,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
       const response = json.data?.rsvp?.response || 'yes';
       const membership = json.data?.membership?.status || 'pending';
       setSeatRequestResult({ response, membership });
+      // Meta Pixel Lead: a player asked the host for a seat.
+      import('../../../src/lib/meta/pixel').then((m) => m.trackMetaLead('home_game_seat_request')).catch(() => {});
       if (membership && membership !== 'active') setMemberStatus(membership);
       toast.success(
         response === 'waitlist'
