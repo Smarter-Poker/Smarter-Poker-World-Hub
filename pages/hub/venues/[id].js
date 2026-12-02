@@ -63,6 +63,8 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
+import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -1174,6 +1176,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       title: venue.name,
       subtitle: [venue.city, venue.state].filter(Boolean).join(', '),
       kind: 'venue',
+    });
+    writePnmOfflineCache('venue:' + String(venue.id || id), {
+      id: venue.id,
+      name: venue.name,
+      city: venue.city,
+      state: venue.state,
+      address: venue.address,
+      phone: venue.phone,
+      hours_weekday: venue.hours_weekday,
+      hours_weekend: venue.hours_weekend,
+      daily_tournaments: venue.daily_tournaments || [],
     });
     capturePokerNearMeEvent('deep_route_viewed', {
       route_family: 'venue',
@@ -2707,7 +2720,50 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Social Page
                   </button>
                 )}
+                {venue?.name && (
+                  <a
+                    href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name)}`}
+                    className="action-btn"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Start Cash Session
+                  </a>
+                )}
+                {/^\d+$/.test(String(venue?.id || '')) && venue?.venue_type !== 'home_game' && (
+                  <a
+                    href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}
+                    className="action-btn"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Subscribe Schedule (ICS)
+                  </a>
+                )}
+                {!locationConflict && (() => {
+                  const navLinks = buildVenueNavigationLinks(venue);
+                  if (!navLinks) return null;
+                  return (
+                    <>
+                      <a href={navLinks.waze} target="_blank" rel="noopener noreferrer" className="action-btn" style={{ textDecoration: 'none' }}>
+                        Waze
+                      </a>
+                      {navLinks.uber && (
+                        <a href={navLinks.uber} target="_blank" rel="noopener noreferrer" className="action-btn" style={{ textDecoration: 'none' }}>
+                          Uber
+                        </a>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
+              {(() => {
+                const visitorRules = describeVenueVisitorRules(venue);
+                if (!visitorRules) return null;
+                return (
+                  <p className="venue-visitor-rules" role="note" style={{ margin: '10px 0 0', fontSize: '12px', color: 'rgba(226, 232, 240, 0.78)' }}>
+                    <strong>{visitorRules.badge}:</strong> {visitorRules.detail}
+                  </p>
+                );
+              })()}
               {friendNotice && (
                 <div className="venue-action-notice" role="status">
                   <span>{friendNotice}</span>

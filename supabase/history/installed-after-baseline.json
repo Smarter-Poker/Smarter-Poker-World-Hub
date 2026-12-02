@@ -925,6 +925,12 @@
       "sha256": "b3463855f4225625bb4a1080bcf6575b6000f8381237642ebbb4ad3c1ad86e30",
       "installedVersion": "20261202042100",
       "installedName": "pnm_follow_alerts_series_route_offset"
+    },
+    {
+      "path": "supabase/migrations/20261202070000_pnm_r3_series_venue_id_and_stakes_backfill.sql",
+      "sha256": "e7de374ebdb36e32c68c3b0a68932daa8ef28686b516d7fdbe880b8744863182",
+      "installedVersion": "20261202070000",
+      "installedName": "pnm_r3_series_venue_id_and_stakes_backfill"
     }
   ]
 }

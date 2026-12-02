@@ -14,9 +14,24 @@ import {
 } from '../../../../../../src/lib/poker-near-me/intentPages.mjs';
 import { intentRelatedLinks, requestOrigin } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 
+const GAME_SLUG_ALIASES = Object.freeze({
+  'pot-limit-omaha': 'plo',
+  omaha: 'plo',
+  mixed: 'mixed-games',
+  horse: 'mixed-games',
+  stud: 'seven-card-stud',
+  '7-stud': 'seven-card-stud',
+  'limit-he': 'limit-holdem',
+  lhe: 'limit-holdem',
+  bigo: 'big-o',
+  'big-omaha': 'big-o',
+});
+
 export async function getServerSideProps({ params, req, res }) {
   const state = resolveStateSlug(params?.state);
-  const game = intentGameBySlug(params?.game);
+  const rawGameSlug = String(params?.game || '').trim().toLowerCase();
+  const aliasedSlug = GAME_SLUG_ALIASES[rawGameSlug] || rawGameSlug;
+  const game = intentGameBySlug(aliasedSlug);
   if (!state || !game) return { notFound: true };
   const canonicalPath = gamePagePath(state.code, game.slug);
   if (`/hub/poker-near-me/in/${params.state}/games/${params.game}` !== canonicalPath) {

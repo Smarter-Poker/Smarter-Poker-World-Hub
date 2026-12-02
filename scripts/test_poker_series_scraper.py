@@ -2065,6 +2065,23 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
         self.assertEqual(rec["event_name"], "2026 Winnin' O' the Green - $240 Event")
         self.assertEqual(rec["venue_name"], "Bicycle & Casino")
 
+    def test_resolve_series_venue_id_matches_name_core_and_slug(self):
+        rooms = [
+            {"id": 2499, "name": "Bellagio Poker Room", "state": "NV", "pokeratlas_slug": "bellagio-las-vegas"},
+            {"id": 1828, "name": "Lodge Poker Club", "state": "TX", "pokeratlas_slug": "lodge-card-club-austin-round-rock"},
+        ]
+        self.assertEqual(
+            scraper.resolve_series_venue_id({"venue_name": "Bellagio Hotel & Casino", "state": "NV"}, rooms),
+            2499,
+        )
+        self.assertEqual(
+            scraper.resolve_series_venue_id({"series_uid": "pa_winter-series-lodge-card-club-austin-round-rock-2026"}, rooms),
+            1828,
+        )
+        self.assertIsNone(
+            scraper.resolve_series_venue_id({"venue_name": "Unknown Room", "state": "NV"}, rooms)
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

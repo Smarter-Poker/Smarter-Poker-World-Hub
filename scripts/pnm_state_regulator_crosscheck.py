@@ -224,6 +224,195 @@ def audit_venues_against_regulator(
 MAX_FETCH_BYTES = 5_000_000
 
 
+def parse_generic_regulator_table_html(
+    page_html: str,
+    *,
+    state: str,
+    regulator: str,
+    name_col: int = 0,
+    status_col: int | None = None,
+    license_col: int | None = None,
+) -> list[dict]:
+    """Generic HTML table parser for state gaming commission active-license rosters."""
+    rows: list[dict] = []
+    for row_html in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page_html, re.I | re.S):
+        cells = [
+            re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", c))).strip()
+            for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row_html, re.I | re.S)
+        ]
+        if len(cells) <= name_col:
+            continue
+        name = cells[name_col]
+        if not name or name.lower() in {"name", "licensee", "facility", "casino", "cardroom"}:
+            continue
+        status = (
+            cells[status_col]
+            if status_col is not None and len(cells) > status_col and cells[status_col]
+            else "Active"
+        )
+        license_no = (
+            cells[license_col]
+            if license_col is not None and len(cells) > license_col
+            else ""
+        )
+        rows.append(
+            {
+                "regulator": regulator,
+                "state": state.upper(),
+                "name": name,
+                "license_number": license_no,
+                "status": status,
+                "operating": not is_regulator_non_operating(status),
+            }
+        )
+    return rows
+
+
+def parse_csv_regulator_roster(
+    csv_text: str,
+    *,
+    state: str,
+    regulator: str,
+    name_headers: tuple[str, ...] = ("name", "licensee", "facility", "dba", "business name", "cardroom"),
+    status_headers: tuple[str, ...] = ("status", "license status", "operating status"),
+    license_headers: tuple[str, ...] = ("license", "license number", "license #", "permit"),
+) -> list[dict]:
+    """Parse CSV/TSV licensee exports published by state gaming commissions (FL DBPR, NV NGCB, etc.)."""
+    import csv as _csv
+    import io as _io
+
+    rows: list[dict] = []
+    reader = _csv.DictReader(_io.StringIO(csv_text or ""))
+    if not reader.fieldnames:
+        return rows
+    lower_map = {f.strip().lower(): f for f in reader.fieldnames if f}
+
+    def _pick(headers: tuple[str, ...]) -> str | None:
+        for h in headers:
+            if h in lower_map:
+                return lower_map[h]
+        for key, orig in lower_map.items():
+            if any(h in key for h in headers):
+                return orig
+        return None
+
+    name_col = _pick(name_headers)
+    if not name_col:
+        return rows
+    status_col = _pick(status_headers)
+    lic_col = _pick(license_headers)
+    for rec in reader:
+        name = re.sub(r"\s+", " ", str(rec.get(name_col) or "")).strip()
+        if not name:
+            continue
+        status = re.sub(r"\s+", " ", str(rec.get(status_col) or "")).strip() if status_col else "Active"
+        status = status or "Active"
+        license_no = str(rec.get(lic_col) or "").strip() if lic_col else ""
+        rows.append(
+            {
+                "regulator": regulator,
+                "state": state.upper(),
+                "name": name,
+                "license_number": license_no,
+                "status": status,
+                "operating": not is_regulator_non_operating(status),
+            }
+        )
+    return rows
+
+
+# Official state gaming commission adapter registry.
+# Default live checks run CA_CGCC & CA_OAG (verified live HTML endpoints); additional
+# state regulators can be invoked explicitly via --state or --regulator or tested against
+# downloaded/CSV rosters via parse_generic_regulator_table_html / parse_csv_regulator_roster.
+REGULATOR_ADAPTERS: dict[str, dict] = {
+    "CA_CGCC": {
+        "state": "CA",
+        "regulator": "CA_CGCC",
+        "url": CGCC_ACTIVE_GEGE_URL,
+        "parser": parse_cgcc_active_gege_html,
+        "default_live": True,
+    },
+    "CA_OAG": {
+        "state": "CA",
+        "regulator": "CA_OAG",
+        "url": CA_OAG_CARDROOMLIST_URL,
+        "parser": parse_ca_oag_cardroomlist_html,
+        "default_live": True,
+    },
+    "FL_DBPR": {
+        "state": "FL",
+        "regulator": "FL_DBPR",
+        "url": "https://flgaming.gov/pmw/cardrooms/",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="FL", regulator="FL_DBPR", name_col=0, status_col=2),
+        "default_live": False,
+    },
+    "NV_NGCB": {
+        "state": "NV",
+        "regulator": "NV_NGCB",
+        "url": "https://gaming.nv.gov/index.aspx?page=149",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="NV", regulator="NV_NGCB", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "NJ_DGE": {
+        "state": "NJ",
+        "regulator": "NJ_DGE",
+        "url": "https://www.nj.gov/oag/ge/casinos.html",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="NJ", regulator="NJ_DGE", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "PA_PGCB": {
+        "state": "PA",
+        "regulator": "PA_PGCB",
+        "url": "https://gamingcontrolboard.pa.gov/casinos",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="PA", regulator="PA_PGCB", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "MI_MGCB": {
+        "state": "MI",
+        "regulator": "MI_MGCB",
+        "url": "https://www.michigan.gov/mgcb/detroit-casinos",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="MI", regulator="MI_MGCB", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "OH_OCCC": {
+        "state": "OH",
+        "regulator": "OH_OCCC",
+        "url": "https://casinocontrol.ohio.gov/Casinos.aspx",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="OH", regulator="OH_OCCC", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "MD_MLGCA": {
+        "state": "MD",
+        "regulator": "MD_MLGCA",
+        "url": "https://www.mdgaming.com/marylands-casinos/",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="MD", regulator="MD_MLGCA", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "IL_IGB": {
+        "state": "IL",
+        "regulator": "IL_IGB",
+        "url": "https://www.igb.illinois.gov/Casino/Casinos.aspx",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="IL", regulator="IL_IGB", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "LA_LGCB": {
+        "state": "LA",
+        "regulator": "LA_LGCB",
+        "url": "https://lgcb.dps.louisiana.gov/casinos.html",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="LA", regulator="LA_LGCB", name_col=0, status_col=1),
+        "default_live": False,
+    },
+    "WA_WSGC": {
+        "state": "WA",
+        "regulator": "WA_WSGC",
+        "url": "https://wsgc.wa.gov/licensing/licensed-organizations",
+        "parser": lambda html_str: parse_generic_regulator_table_html(html_str, state="WA", regulator="WA_WSGC", name_col=0, status_col=1),
+        "default_live": False,
+    },
+}
+
+
 def fetch_html(url: str, timeout: int = 20) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     ctx = ssl.create_default_context()
@@ -243,6 +432,16 @@ def load_snapshot_venues(path: Path = DEFAULT_SNAPSHOT_PATH) -> list[dict]:
     return []
 
 
+def select_adapters(states: list[str] | None = None, regulators: list[str] | None = None) -> list[dict]:
+    if regulators:
+        wanted = {r.strip().upper() for r in regulators if r.strip()}
+        return [spec for key, spec in REGULATOR_ADAPTERS.items() if key in wanted]
+    if states:
+        wanted_states = {s.strip().upper() for s in states if s.strip()}
+        return [spec for spec in REGULATOR_ADAPTERS.values() if spec["state"] in wanted_states]
+    return [spec for spec in REGULATOR_ADAPTERS.values() if spec.get("default_live")]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Read-only cross-check of Poker Near Me rooms against official state gaming regulators.",
@@ -253,20 +452,35 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_SNAPSHOT_PATH,
         help="Path to poker-venue-directory-snapshot.json",
     )
+    parser.add_argument("--state", action="append", default=[], help="Filter by 2-letter state code (repeatable)")
+    parser.add_argument("--regulator", action="append", default=[], help="Select explicit regulator ID (repeatable)")
+    parser.add_argument("--list-regulators", action="store_true", help="List supported regulator adapters and exit")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     args = parser.parse_args(argv)
 
+    if args.list_regulators:
+        out = [
+            {"regulator": k, "state": v["state"], "default_live": bool(v.get("default_live")), "url": v["url"]}
+            for k, v in REGULATOR_ADAPTERS.items()
+        ]
+        print(json.dumps(out, indent=2) if args.json else "\n".join(f"{r['regulator']} ({r['state']}) default={r['default_live']}" for r in out))
+        return 0
+
+    adapters = select_adapters(states=args.state or None, regulators=args.regulator or None)
+    if not adapters:
+        print("ERROR: No matching regulator adapters selected.", file=sys.stderr)
+        return 2
+
     venues = load_snapshot_venues(args.snapshot)
-    cgcc_rows = parse_cgcc_active_gege_html(fetch_html(CGCC_ACTIVE_GEGE_URL))
-    oag_rows = parse_ca_oag_cardroomlist_html(fetch_html(CA_OAG_CARDROOMLIST_URL))
+    checks = []
+    for spec in adapters:
+        rows = spec["parser"](fetch_html(spec["url"]))
+        checks.append(audit_venues_against_regulator(venues, rows, spec["state"], regulator=spec["regulator"]))
 
     report = {
         "snapshot": str(args.snapshot),
         "total_snapshot_venues": len(venues),
-        "checks": [
-            audit_venues_against_regulator(venues, cgcc_rows, "CA", regulator="CA_CGCC"),
-            audit_venues_against_regulator(venues, oag_rows, "CA", regulator="CA_OAG"),
-        ],
+        "checks": checks,
     }
 
     empty_checks = [c["regulator"] for c in report["checks"] if c["regulator_records"] == 0]

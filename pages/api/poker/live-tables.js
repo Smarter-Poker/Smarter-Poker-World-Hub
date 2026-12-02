@@ -23,6 +23,7 @@
  *   ?list=true        — Return venue name list only (for search dropdown)
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { parseCanonicalCashGame } from '../../../src/lib/poker-near-me/gameTaxonomy.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   normalizeForMatch,
@@ -369,6 +370,7 @@ export default async function handler(req, res) {
       const gameEntry = {
           _gameKey: gameKey,
           game: gameName,  // use sanitized variable, never raw row.game_name
+          canonical: parseCanonicalCashGame(gameName, row.buyin_range || null),
           // A PokerAtlas catalog row is game identity, not a zero-table
           // observation. Keep the count unknown all the way to the client.
           tables_running: isCatalog ? null : Math.max(0, Number(row.tables_running) || 0),

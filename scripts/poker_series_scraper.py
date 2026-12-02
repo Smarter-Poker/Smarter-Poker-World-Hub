@@ -1218,7 +1218,59 @@ def sb_upsert_events(records: list) -> int:
     return len(sb_upsert_events_confirmed(records))
 
 
-def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[dict]:
+_SERIES_VENUE_NOISE_RE = re.compile(
+    r"\b(?:hotel|casino|resort|spa|poker|room|card|club|house|the|and|at|of)\b",
+    re.I,
+)
+
+
+def resolve_series_venue_id(series_result: dict, listed_rooms: list[dict]) -> Optional[int]:
+    """Deterministically resolve poker_series.venue_id against active listed US rooms."""
+    existing = series_result.get("venue_id")
+    if isinstance(existing, int) and existing > 0:
+        return existing
+    if not listed_rooms:
+        return None
+
+    venue_name = html_lib.unescape(str(series_result.get("venue_name") or "")).strip()
+    state = str(series_result.get("state") or "").strip().upper()
+    series_uid = str(series_result.get("series_uid") or "").strip().lower()
+
+    if venue_name and state:
+        norm_target = re.sub(r"[^a-z0-9]+", "", venue_name.lower())
+        if len(norm_target) >= 3:
+            exact_hits = [
+                int(r["id"]) for r in listed_rooms
+                if r.get("id") and str(r.get("state") or "").strip().upper() == state
+                and re.sub(r"[^a-z0-9]+", "", str(r.get("name") or "").lower()) == norm_target
+            ]
+            if len(exact_hits) == 1:
+                return exact_hits[0]
+
+        core_target = re.sub(r"[^a-z0-9]+", "", _SERIES_VENUE_NOISE_RE.sub(" ", venue_name.lower()))
+        if len(core_target) >= 4:
+            core_hits = [
+                int(r["id"]) for r in listed_rooms
+                if r.get("id") and str(r.get("state") or "").strip().upper() == state
+                and re.sub(r"[^a-z0-9]+", "", _SERIES_VENUE_NOISE_RE.sub(" ", str(r.get("name") or "").lower())) == core_target
+            ]
+            if len(core_hits) == 1:
+                return core_hits[0]
+
+    if series_uid:
+        slug_hits = []
+        for r in listed_rooms:
+            slug = str(r.get("pokeratlas_slug") or "").strip().lower()
+            if r.get("id") and len(slug) >= 6:
+                if f"-{slug}-" in series_uid or series_uid.endswith(f"-{slug}") or f"_{slug}-" in series_uid:
+                    slug_hits.append((len(slug), int(r["id"])))
+        if slug_hits:
+            slug_hits.sort(reverse=True)
+            return slug_hits[0][1]
+    return None
+
+
+def build_series_parent_record(series_result: dict, batch_id: str, listed_rooms: Optional[list[dict]] = None) -> Optional[dict]:
     """Build the minimum provenance-complete parent required by event FKs."""
     events = series_result.get("events") or []
     if not series_result.get("found") or not events:
@@ -1267,15 +1319,28 @@ def build_series_parent_record(series_result: dict, batch_id: str) -> Optional[d
         value = str(series_result.get(key) or "").strip()
         if value:
             record[key] = value
+    venue_id_val = series_result.get("venue_id")
+    if not (isinstance(venue_id_val, int) and venue_id_val > 0) and listed_rooms:
+        venue_id_val = resolve_series_venue_id(series_result, listed_rooms)
+    if isinstance(venue_id_val, int) and venue_id_val > 0:
+        record["venue_id"] = venue_id_val
     if not record["series_uid"]:
         return None
     return record
 
 
+def _cached_listed_rooms_safe() -> list:
+    if not SUPABASE_KEY or not _LISTED_ROOMS_CACHE:
+        return []
+    return list(_LISTED_ROOMS_CACHE)
+
+
 def build_series_parent_refresh_patch(series_result: dict, batch_id: str,
-                                      preserve_manual: bool = False) -> Optional[dict]:
+                                      preserve_manual: bool = False,
+                                      listed_rooms: Optional[list[dict]] = None) -> Optional[dict]:
     """Build a provenance-coherent refresh patch for an existing parent."""
-    parent = build_series_parent_record(series_result, batch_id)
+    rooms = listed_rooms if listed_rooms is not None else _cached_listed_rooms_safe()
+    parent = build_series_parent_record(series_result, batch_id, listed_rooms=rooms)
     if not parent:
         return None
     if not preserve_manual:
@@ -1378,7 +1443,8 @@ def sb_find_duplicate_series(parent: dict) -> Optional[str]:
 
 def sb_ensure_series_parent(series_result: dict, batch_id: str) -> bool:
     """Verify or create a provenance-complete poker_series parent row."""
-    parent = build_series_parent_record(series_result, batch_id)
+    rooms = _cached_listed_rooms_safe()
+    parent = build_series_parent_record(series_result, batch_id, listed_rooms=rooms)
     if not parent:
         log(f"  [PARENT ERR] incomplete provenance for {series_result.get('series_uid', '?')}")
         RUN_ERRORS["upsert_failed"] += 1

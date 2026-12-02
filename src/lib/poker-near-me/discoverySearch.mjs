@@ -205,6 +205,8 @@ export function minutesOfDay(value) {
   return h * 60 + min;
 }
 
+import { parseCanonicalCashGame, matchesCanonicalGameFilter } from './gameTaxonomy.mjs';
+
 /* ─── Cash games from the live-tables catalog ───────────────────────────── */
 
 const CASH_GAME_PATTERNS = {
@@ -213,8 +215,12 @@ const CASH_GAME_PATTERNS = {
   Mixed: /mixed|horse|stud|dealer/i,
 };
 
-/** Parse "2/5 No Limit Holdem" -> [2, 5]. */
+/** Parse "2/5 No Limit Holdem" or "2-5 NL" -> [2, 5]. */
 export function stakesOfGame(name) {
+  const parsed = parseCanonicalCashGame(name);
+  if (parsed.smallBlind != null && parsed.bigBlind != null) {
+    return [parsed.smallBlind, parsed.bigBlind];
+  }
   const m = String(name || '').match(/\$?(\d+(?:\.\d+)?)\s*\/\s*\$?(\d+(?:\.\d+)?)/);
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
@@ -230,7 +236,11 @@ export function matchingCashGames(entry, { stakes = null, gameType = null } = {}
   return games.filter((g) => {
     if (!g || g.is_simulated === true) return false;
     const name = String(g.game || '');
-    if (pattern && !pattern.test(name)) return false;
+    if (gameType && gameType !== 'all') {
+      const patternMatched = pattern ? pattern.test(name) : false;
+      const canonicalMatched = matchesCanonicalGameFilter(g.canonical || name, { family: gameType });
+      if (!patternMatched && !canonicalMatched) return false;
+    }
     if (stakes) {
       const s = stakesOfGame(name);
       if (!s || s[0] !== stakes[0] || s[1] !== stakes[1]) return false;

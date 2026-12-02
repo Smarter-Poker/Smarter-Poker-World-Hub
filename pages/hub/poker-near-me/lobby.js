@@ -2368,9 +2368,12 @@ export default function PokerNearMeLobby() {
         );
         break;
 
-      case 'compare':
-        component = <VenueCompare venues={venues} userLocation={userLocation} />;
+      case 'compare': {
+        const rawCompare = Array.isArray(router.query.compareIds) ? router.query.compareIds[0] : router.query.compareIds;
+        const initialCompareIds = rawCompare ? String(rawCompare).split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3) : [];
+        component = <VenueCompare venues={venues} userLocation={userLocation} initialSelectedIds={initialCompareIds} />;
         break;
+      }
 
       case 'scraperhealth':
         component = <ScraperHealthDashboard />;
