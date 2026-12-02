@@ -434,10 +434,11 @@ test('route: a game of another subject and an empty catalog serve concept questi
   }
 });
 
-test('route source: the per-spot bound covers cached and generated rows, never a fixed selection', () => {
+test('route source: the per-spot bound covers seat-widening, cached, and generated rows, never a fixed selection', () => {
   const route = fs.readFileSync(path.join(ROOT, 'pages/api/training/batch-preload.js'), 'utf8');
   assert.match(route, /import \{ capHandsPerSolvedSpot \} from '\.\.\/\.\.\/\.\.\/src\/lib\/training\/solverSpotTypes\.mjs';/);
-  assert.equal((route.match(/capHandsPerSolvedSpot\(/g) || []).length, 2);
+  assert.equal((route.match(/capHandsPerSolvedSpot\(/g) || []).length, 3);
+  assert.match(route, /capHandsPerSolvedSpot\(seatMatchedRows, \{ questionOf: \(row\) => row\?\.question_data \}\)/);
   assert.match(route, /capHandsPerSolvedSpot\(usable, \{ questionOf: \(row\) => row\?\.question_data \}\)/);
   assert.match(route, /capHandsPerSolvedSpot\(\s*\[\.\.\.cachedQuestions, \.\.\.solverQuestions\]/);
   assert.match(route, /const boundsSolvedSpotRepeats = !duelPayload\s*&& !isSingleHandRecovery\s*&& !attestationContinuationPrecommit\s*&& !syncedResolution\?\.questions\?\.length;/);
