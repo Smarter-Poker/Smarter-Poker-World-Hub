@@ -25,6 +25,7 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
+import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
 import { clockHeartbeatTick, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
@@ -233,6 +234,7 @@ function TournamentPageExperience({ user, authLoading }) {
     const [reviewSessionId, setReviewSessionId] = useState('');
     const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
     const [bracketFocusToken, setBracketFocusToken] = useState(0);
+    const [eliminationLeak, setEliminationLeak] = useState(null);
 
     const bracketTouchedRef = useRef(false);
     const fieldRequestedForIdRef = useRef(null);
@@ -272,6 +274,19 @@ function TournamentPageExperience({ user, authLoading }) {
             setActiveTab('bracket');
         }
     }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.tab]);
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        const rawRound = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;
+        if (Number.isInteger(rawRound) && rawRound >= 1 && rawRound <= 9) {
+            bracketTouchedRef.current = true;
+            setBracketRound(rawRound);
+            if (!router.query?.tab && !router.query?.clubCode && !router.query?.challenge) {
+                desktopDefaultAppliedRef.current = true;
+                setActiveTab('bracket');
+            }
+        }
+    }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.round, router.query?.tab]);
 
     useEffect(() => {
         journeyTrackerRef.current.track('nightly_tournament', 'impression', {
@@ -418,14 +433,16 @@ function TournamentPageExperience({ user, authLoading }) {
         const payload = await nightlyRequest('schedule', { params: { days: 8 }, signal });
         if (!requestAuthorityRef.current.isCurrent(requestLease)) return null;
         anchorClock(payload);
-        const requestedId = typeof router.query?.tournamentId === 'string' ? router.query.tournamentId : null;
+        const requestedId = typeof router.query?.event === 'string'
+            ? router.query.event
+            : (typeof router.query?.tournamentId === 'string' ? router.query.tournamentId : null);
         const selected = chooseTournamentInstance(payload.instances, requestedId);
         setViewingHistoricalId(null);
         beginTournamentContext(selected?.tournamentId || null);
         setTournament(selected);
         if (!selected) setPageState('ready');
         return selected;
-    }, [anchorClock, beginTournamentContext, router.query?.tournamentId]);
+    }, [anchorClock, beginTournamentContext, router.query?.event, router.query?.tournamentId]);
 
     const loadCore = useCallback(async (id, { signal, quiet = false } = {}) => {
         if (!id || !online) return;
@@ -1266,6 +1283,43 @@ function TournamentPageExperience({ user, authLoading }) {
         () => buildPostRoundRecap({ myRun, summary, receipt }),
         [myRun, receipt, summary],
     );
+
+    // Post-Elimination "Why You Busted" 1-card leak summary (only unlocks once
+    // server settlement opens /api/trivia/session-review for the lost round).
+    useEffect(() => {
+        const lostSessionId = postRoundRecap?.result === 'lost' ? postRoundRecap?.sessionId : null;
+        if (!signedIn || !lostSessionId) {
+            setEliminationLeak(null);
+            return undefined;
+        }
+        const controller = new AbortController();
+        const { signal } = controller;
+        (async () => {
+            try {
+                const res = await authedFetch(
+                    `/api/trivia/session-review?sessionId=${encodeURIComponent(lostSessionId)}`,
+                    { method: 'GET', cache: 'no-store', signal },
+                );
+                if (!res.ok || signal.aborted) return;
+                const payload = await res.json().catch(() => null);
+                if (signal.aborted || !payload?.success || !Array.isArray(payload.items)) return;
+                const missed = payload.items.filter((item) => item && !item.wasCorrect && !item.isCorrect && !item.correct);
+                const breakdown = buildPvpCategoryBreakdown(payload.items);
+                const weakest = breakdown[0] || null;
+                setEliminationLeak({
+                    sessionId: lostSessionId,
+                    roundNumber: postRoundRecap.roundNumber,
+                    missedCount: missed.length,
+                    totalQuestions: payload.items.length,
+                    weakestCategory: weakest,
+                    decidedReason: postRoundRecap.decidedReason || null,
+                });
+            } catch (_err) {
+                // Non-blocking leak summary; recap card stays authoritative.
+            }
+        })();
+        return () => controller.abort();
+    }, [postRoundRecap?.decidedReason, postRoundRecap?.result, postRoundRecap?.roundNumber, postRoundRecap?.sessionId, signedIn]);
     const myBracketFocus = useMemo(
         () => findMyBracketFocus({ myRun }),
         [myRun],
@@ -1368,6 +1422,7 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         return (
             <TournamentBracketViewport
+                tournamentId={tournamentId}
                 bracket={bracket}
                 summary={summary}
                 myRun={myRun}
@@ -1590,6 +1645,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         onPlay={() => { void openOrResume('open'); }}
                                         opponentPulse={opponentPulse}
                                         postRoundRecap={postRoundRecap}
+                                        eliminationLeak={eliminationLeak}
                                         myBracketFocus={myBracketFocus}
                                         onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
                                         onReviewSession={setReviewSessionId}

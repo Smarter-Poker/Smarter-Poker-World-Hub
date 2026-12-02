@@ -20,18 +20,57 @@ function getCtx() {
 // sound flag should delegate here (isMuted/setMuted) rather than maintaining
 // a parallel switch, otherwise muting in one mode leaves another mode loud.
 export const MUTE_KEY = 'trivia_audio_muted';
+export const SHOT_CLOCK_TICKS_KEY = 'trivia_shot_clock_ticks';
 let _muted = false;
-try { if (typeof window !== 'undefined') _muted = localStorage.getItem(MUTE_KEY) === 'true'; } catch (e) { console.warn('[App] Handled exception:', e); }
+let _shotClockTicksEnabled = true;
+try {
+    if (typeof window !== 'undefined') {
+        _muted = localStorage.getItem(MUTE_KEY) === 'true';
+        const rawTicks = localStorage.getItem(SHOT_CLOCK_TICKS_KEY);
+        if (rawTicks === 'false') {
+            _shotClockTicksEnabled = false;
+        } else if (rawTicks === null) {
+            const rawSettings = localStorage.getItem('trivia_settings');
+            if (rawSettings && JSON.parse(rawSettings)?.shotClockTicks === false) {
+                _shotClockTicksEnabled = false;
+            }
+        }
+    }
+} catch (e) { console.warn('[App] Handled exception:', e); }
 
 const _muteListeners = new Set();
+const _tickListeners = new Set();
 
 function _emitMuteChange() {
     for (const fn of _muteListeners) {
-        try { fn(_muted); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+        try { fn(_muted); } catch (e) { console.warn('[App] Handled exception:', e); }
+    }
+}
+
+function _emitShotClockTicksChange() {
+    for (const fn of _tickListeners) {
+        try { fn(_shotClockTicksEnabled); } catch (e) { console.warn('[App] Handled exception:', e); }
     }
 }
 
 export function isMuted() { return _muted; }
+
+export function isShotClockTicksEnabled() { return _shotClockTicksEnabled; }
+
+export function setShotClockTicksEnabled(value) {
+    const next = value !== false;
+    if (next === _shotClockTicksEnabled) return _shotClockTicksEnabled;
+    _shotClockTicksEnabled = next;
+    try { localStorage.setItem(SHOT_CLOCK_TICKS_KEY, String(_shotClockTicksEnabled)); } catch (e) { console.warn('[App] Handled exception:', e); }
+    _emitShotClockTicksChange();
+    return _shotClockTicksEnabled;
+}
+
+export function onShotClockTicksChange(fn) {
+    if (typeof fn !== 'function') return () => {};
+    _tickListeners.add(fn);
+    return () => _tickListeners.delete(fn);
+}
 
 /**
  * Set mute state explicitly (lets a settings checkbox bind directly).
@@ -65,11 +104,20 @@ export function onMuteChange(fn) {
 // Keep mute state coherent across open tabs.
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', (event) => {
-        if (!event || event.key !== MUTE_KEY) return;
-        const next = event.newValue === 'true';
-        if (next === _muted) return;
-        _muted = next;
-        _emitMuteChange();
+        if (!event) return;
+        if (event.key === MUTE_KEY) {
+            const next = event.newValue === 'true';
+            if (next === _muted) return;
+            _muted = next;
+            _emitMuteChange();
+            return;
+        }
+        if (event.key === SHOT_CLOCK_TICKS_KEY) {
+            const next = event.newValue !== 'false';
+            if (next === _shotClockTicksEnabled) return;
+            _shotClockTicksEnabled = next;
+            _emitShotClockTicksChange();
+        }
     });
 }
 
@@ -228,14 +276,15 @@ export function cashOutKaChing() {
     setTimeout(() => playTone(3000, 0.4, 'sine', 0.3), 350);
 }
 
-/** Timer tick — subtle clock tick for urgency */
+/** Timer tick - subtle clock tick for urgency */
 export function timerTick() {
+    if (isMuted() || !isShotClockTicksEnabled()) return;
     playTone(1000, 0.03, 'square', 0.12);
 }
 
-/** Rising 5-second Millionaire heartbeat pulse — crisp low thump + rising harmonic tick */
+/** Rising 5-second Millionaire heartbeat pulse - crisp low thump + rising harmonic tick */
 export function clockHeartbeatTick(secondsLeft) {
-    if (isMuted()) return;
+    if (isMuted() || !isShotClockTicksEnabled()) return;
     const secs = Number(secondsLeft);
     if (!Number.isFinite(secs) || secs > 5 || secs < 1) return;
     const ctx = getCtx();
@@ -248,7 +297,7 @@ export function clockHeartbeatTick(secondsLeft) {
     playTone(lowFreq, 0.09, 'triangle', lowVol);
     playTone(highFreq, 0.045, 'sine', highVol);
     setTimeout(() => {
-        if (isMuted()) return;
+        if (isMuted() || !isShotClockTicksEnabled()) return;
         playTone(lowFreq * 1.12, 0.07, 'sine', lowVol * 0.72);
     }, 115);
 }

@@ -132,11 +132,23 @@ function extractPotOrBlinds(raw) {
     return null;
 }
 
+function extractStreetOrFormatChip(raw) {
+    if (/\bfinal\s+table\b/i.test(raw)) return { key: 'street', label: 'Stage', value: 'Final Table' };
+    if (/\b(?:money\s+|stone\s+|icm\s+)bubble\b/i.test(raw)) return { key: 'street', label: 'Stage', value: 'ICM Bubble' };
+    if (/\b4[\s-]?bet\s+pot\b/i.test(raw)) return { key: 'street', label: 'Pot Type', value: '4-Bet Pot' };
+    if (/\b3[\s-]?bet\s+pot\b/i.test(raw)) return { key: 'street', label: 'Pot Type', value: '3-Bet Pot' };
+    if (/\bon\s+the\s+river\b|\briver\s+(?:card|bet|shove|check|decision)\b/i.test(raw)) return { key: 'street', label: 'Street', value: 'River' };
+    if (/\bon\s+the\s+turn\b|\bturn\s+(?:card|bet|shove|check|decision)\b/i.test(raw)) return { key: 'street', label: 'Street', value: 'Turn' };
+    if (/\bon\s+the\s+flop\b|\bflop\s+(?:comes|is|texture|c-?bet|bet)\b/i.test(raw)) return { key: 'street', label: 'Street', value: 'Flop' };
+    return null;
+}
+
 /**
  * Pure parser extracting up to 3 crisp context chips from structured poker scenarios:
  *   1. Hero Position (Button, Cutoff, Hijack, Big Blind, Small Blind, Under The Gun, Middle Position)
  *   2. Effective Stack (e.g. 80BB Effective, 20BB Effective)
  *   3. Pot Size Or Blinds (e.g. Pot 12BB, Blinds 500/1000)
+ *   4. Street / Format fallback (Flop, Turn, River, 3-Bet Pot, Final Table, ICM Bubble) when < 3 chips found
  */
 export function extractSpotContextChips(text) {
     const raw = String(text ?? '').trim();
@@ -156,6 +168,11 @@ export function extractSpotContextChips(text) {
     const potOrBlinds = extractPotOrBlinds(raw);
     if (potOrBlinds) {
         chips.push(potOrBlinds);
+    }
+
+    if (chips.length > 0 && chips.length < 3) {
+        const streetChip = extractStreetOrFormatChip(raw);
+        if (streetChip) chips.push(streetChip);
     }
 
     return chips.slice(0, 3);

@@ -1250,3 +1250,44 @@ test('a promo rule violation leads the email as a Needs Your Attention item', as
     assert.equal(item.severity, 'critical');
     assert.match(buildText(digest), /NEEDS YOUR ATTENTION[\s\S]*1 promo payment broke a promo rule/);
 });
+
+test('daily digest skips before 7 AM Central and catches up any later same-day hour after an outage (incident 02393f0f)', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const { shouldSkipDailyDigest, DAILY_DIGEST_START_HOUR_CT } = await import('../src/lib/dailyDigest/schedule.mjs');
+
+    assert.equal(DAILY_DIGEST_START_HOUR_CT, 7);
+    for (let h = 0; h < 7; h++) {
+        assert.match(shouldSkipDailyDigest({ hour: h }), /before 7 AM Central/, `hour ${h} must skip`);
+        assert.equal(shouldSkipDailyDigest({ hour: h, manualDay: '2026-12-01' }), null, `manual day overrides hour ${h}`);
+    }
+    for (let h = 7; h <= 23; h++) {
+        assert.equal(shouldSkipDailyDigest({ hour: h }), null, `hour ${h} must stay eligible for 7 AM send or same-day catch-up`);
+    }
+
+    const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const routeSrc = fs.readFileSync(path.join(root, 'pages/api/cron/daily-digest.js'), 'utf8');
+    assert.match(routeSrc, /shouldSkipDailyDigest/, 'route must delegate schedule gating to shouldSkipDailyDigest');
+    assert.doesNotMatch(routeSrc, /now\.hour\s*!==\s*7/, 'route must never revert to the 7-AM-only gate that stranded Dec 2 digest');
+
+    const vercelCfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+    const cron = (vercelCfg.crons || []).find((c) => c.path === '/api/cron/daily-digest');
+    assert.ok(cron, '/api/cron/daily-digest must be scheduled in vercel.json');
+    const hourField = cron.schedule.trim().split(/\s+/)[1];
+    const coveredUtcHours = new Set();
+    for (const part of hourField.split(',')) {
+        if (part === '*') {
+            for (let h = 0; h < 24; h++) coveredUtcHours.add(h);
+        } else if (part.includes('-')) {
+            const [lo, hi] = part.split('-').map(Number);
+            for (let h = lo; h <= hi; h++) coveredUtcHours.add(h);
+        } else {
+            coveredUtcHours.add(Number(part));
+        }
+    }
+    // 12..23 UTC + 0..5 UTC covers 07:00..23:59 Central in both CST (UTC-6) and CDT (UTC-5).
+    for (const utcHour of [12, 13, 14, 17, 20, 23, 0, 3, 5]) {
+        assert.ok(coveredUtcHours.has(utcHour), `vercel.json daily-digest schedule "${cron.schedule}" must cover UTC hour ${utcHour}`);
+    }
+});
