@@ -245,12 +245,13 @@ export function parseCanonicalCashGame(gameName, buyinRange = null) {
  * @param {{ family?: string, maxBigBlind?: number, minBigBlind?: number, bombPotOnly?: boolean }} filter
  */
 export function matchesCanonicalGameFilter(gameOrParsed, filter = {}) {
+  const opts = typeof filter === 'string' ? { family: filter } : (filter || {});
   const parsed = typeof gameOrParsed === 'string'
     ? parseCanonicalCashGame(gameOrParsed)
     : (gameOrParsed?.family ? gameOrParsed : parseCanonicalCashGame(gameOrParsed?.game || gameOrParsed?.game_name || '', gameOrParsed?.buyin || gameOrParsed?.buyin_range || null));
 
-  if (filter.family && filter.family !== 'all') {
-    const key = String(filter.family).toLowerCase().trim();
+  if (opts.family && opts.family !== 'all') {
+    const key = String(opts.family).toLowerCase().trim();
     const allowed = FILTER_FAMILY_MAP[key];
     if (allowed) {
       if (!allowed.has(parsed.family)) return false;
@@ -258,13 +259,13 @@ export function matchesCanonicalGameFilter(gameOrParsed, filter = {}) {
       return false;
     }
   }
-  if (filter.minBigBlind != null && Number.isFinite(Number(filter.minBigBlind))) {
-    if (parsed.bigBlind == null || parsed.bigBlind < Number(filter.minBigBlind)) return false;
+  if (opts.minBigBlind != null && Number.isFinite(Number(opts.minBigBlind))) {
+    if (parsed.bigBlind == null || parsed.bigBlind < Number(opts.minBigBlind)) return false;
   }
-  if (filter.maxBigBlind != null && Number.isFinite(Number(filter.maxBigBlind))) {
-    if (parsed.bigBlind == null || parsed.bigBlind > Number(filter.maxBigBlind)) return false;
+  if (opts.maxBigBlind != null && Number.isFinite(Number(opts.maxBigBlind))) {
+    if (parsed.bigBlind == null || parsed.bigBlind > Number(opts.maxBigBlind)) return false;
   }
-  if (filter.bombPotOnly && !parsed.isBombPot) return false;
+  if (opts.bombPotOnly && !parsed.isBombPot) return false;
   return true;
 }
 

@@ -707,7 +707,7 @@ export default async function handler(req, res) {
       const wantGame = String(gameParam).trim();
       outputVenues = outputVenues
         .map((v) => {
-          const matchedGames = (v.games || []).filter((g) => matchesCanonicalGameFilter(g.game || g.canonical?.raw || '', wantGame));
+          const matchedGames = (v.games || []).filter((g) => matchesCanonicalGameFilter(g.canonical || g.game || '', { family: wantGame }));
           return matchedGames.length > 0 ? { ...v, games: matchedGames } : null;
         })
         .filter(Boolean);

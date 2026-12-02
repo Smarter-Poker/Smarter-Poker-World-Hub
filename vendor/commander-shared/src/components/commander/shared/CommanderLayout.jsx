@@ -790,7 +790,8 @@ export default function CommanderLayout({ children, title }) {
         }
 
         /* Shared approved chrome/leather presentation; this sticky wrapper stays
-           in normal flow, so its native height reserves the page's header space. */
+           in normal flow, so its native height reserves the page's header space.
+           Opaque backing includes the safe-area band, matching UniversalHeader. */
         .cmd-approved-header {
           position: sticky;
           top: 0;
@@ -801,7 +802,7 @@ export default function CommanderLayout({ children, title }) {
           padding-left: env(safe-area-inset-left, 0px);
           padding-right: env(safe-area-inset-right, 0px);
           overflow: hidden;
-          background: transparent;
+          background: #000000;
           line-height: 0;
           isolation: isolate;
         }

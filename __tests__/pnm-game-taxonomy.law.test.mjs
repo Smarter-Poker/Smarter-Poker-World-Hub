@@ -50,6 +50,9 @@ test('matchesCanonicalGameFilter and discoverySearch handle formatting variants 
   assert.equal(matchesCanonicalGameFilter('2/5 Big O', { family: 'plo' }), true);
   assert.equal(matchesCanonicalGameFilter('2/5 PLO Bomb Pot', { family: 'plo', bombPotOnly: true }), true);
   assert.equal(matchesCanonicalGameFilter('2/5 PLO', { family: 'plo', bombPotOnly: true }), false);
+  // Shorthand string filter also restricts by family (prevents filter-all footgun)
+  assert.equal(matchesCanonicalGameFilter('1/2 NLH', 'PLO'), false);
+  assert.equal(matchesCanonicalGameFilter('1/2 PLO', 'PLO'), true);
 
   assert.deepEqual(stakesOfGame('2-5 NL'), [2, 5]);
   const entry = {

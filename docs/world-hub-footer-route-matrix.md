@@ -3,14 +3,14 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 212.**
+**Total applicable physical routes: 214.**
 
 ## Coverage summary
 
 | Product family | Routes | Approved artwork | Desktop | Mobile |
 | --- | ---: | --- | --- | --- |
 | Personal Assistant | 4 | `footer-personal-assistant-v2.png` | PASS | PASS |
-| Training Games | 103 | `footer-training-games-v2.png` | PASS | PASS |
+| Training Games | 105 | `footer-training-games-v2.png` | PASS | PASS |
 | Poker News | 3 | `footer-poker-news-v2.png` | PASS | PASS |
 | Poker Trivia | 17 | `footer-poker-trivia-v2.png` | PASS | PASS |
 | Social Media | 20 | `footer-social-media-v2.png` | PASS | PASS |
@@ -57,6 +57,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training/custom-solve` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/daily-challenge` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/daily-goals` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/diagnostic` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/drill-builder` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/equity-calculator` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/ev-heatmap` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
@@ -117,6 +118,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training/short-deck-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/skill-tree` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/solutions` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/spot-lab` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/spot-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/spr-trainer` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/streaks` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |

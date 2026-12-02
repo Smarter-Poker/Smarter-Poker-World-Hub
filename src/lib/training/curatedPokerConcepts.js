@@ -11,7 +11,15 @@
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
-import { buildComboCountingDrill, buildLateRegIcmDrill } from './deterministicMathGames.mjs';
+import {
+  buildComboCountingDrill,
+  buildLateRegIcmDrill,
+  buildPreflopBlueprintDrill,
+  buildClockManagementDrill,
+  buildMultiwayPostflopDrill,
+  buildPlo4CashMathDrill,
+  buildPlo4MttMathDrill,
+} from './deterministicMathGames.mjs';
 
 const FACTS = {
   rfi: {
@@ -384,13 +392,25 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
-    // Exact analytical math drills for adv-013 (Combo Counting) and mtt-023
-    // (Registration Edge) when running standard NLH without a fixed-limit override.
-    const exactMathDrill = !isPloVariant && !isFixedLimit && gIdLower === 'adv-013'
+    // Exact analytical math & canonical chart drills covering all 7 non-Pio/non-Nash-chart
+    // games (107/107 exact coverage: adv-013, mtt-023, cash-001, mtt-022, cash-016, cash-005, mtt-018).
+    // Respect explicit variant switches (e.g. NLH / PLO5 / PLO6 / PLO8) and explicit targetStreet leak filters.
+    const allowExactMath = !isFixedLimit && !forcedStreet;
+    const exactMathDrill = allowExactMath && gIdLower === 'adv-013' && effectiveVariant === 'nlh'
       ? buildComboCountingDrill(index, level)
-      : !isPloVariant && !isFixedLimit && gIdLower === 'mtt-023'
+      : allowExactMath && gIdLower === 'mtt-023' && effectiveVariant === 'nlh'
         ? buildLateRegIcmDrill(index, level)
-        : null;
+        : allowExactMath && gIdLower === 'cash-001' && effectiveVariant === 'nlh'
+          ? buildPreflopBlueprintDrill(index, level)
+          : allowExactMath && gIdLower === 'mtt-022' && effectiveVariant === 'nlh'
+            ? buildClockManagementDrill(index, level)
+            : allowExactMath && gIdLower === 'cash-016' && effectiveVariant === 'nlh'
+              ? buildMultiwayPostflopDrill(index, level)
+              : allowExactMath && gIdLower === 'cash-005' && effectiveVariant === 'plo4'
+                ? buildPlo4CashMathDrill(index, level)
+                : allowExactMath && gIdLower === 'mtt-018' && effectiveVariant === 'plo4'
+                  ? buildPlo4MttMathDrill(index, level)
+                  : null;
 
     // The horse brain plays hands; it does not know the solved answer to
     // one. It used to supply the answer key here whenever a session named
@@ -510,7 +530,7 @@ export function generateCuratedPokerConceptBatch({
       correctAnswer: finalCorrectAnswer,
       correctAnswerText: finalAnswerText,
       explanation: exactMathDrill
-        ? exactMathDrill.explanation
+        ? `${exactMathDrill.explanation} This answer comes from the curated concept curriculum.`
         : useBrainActionChoices
           ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
           : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
