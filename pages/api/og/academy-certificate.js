@@ -307,7 +307,7 @@ export default async function handler(req) {
                   FREE PLAY-CREDIT ACCESS
                 </div>
                 <div style={{ display: 'flex', fontSize: '18px', color: '#F8FAFC', fontWeight: 800 }}>
-                  smarter.poker/hub/training/academy
+                  Smarter.Poker/Hub/Training/Academy
                 </div>
               </div>
             </div>

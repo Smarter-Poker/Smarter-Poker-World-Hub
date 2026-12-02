@@ -742,7 +742,7 @@ export default function JarvisBeginnerTutor({
                     fontWeight: 600,
                   }}
                 >
-                  Jarvis Coach is thinking...
+                  Jarvis Coach Is Thinking...
                 </div>
               )}
             </div>

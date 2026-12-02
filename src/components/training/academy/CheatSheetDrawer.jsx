@@ -737,14 +737,14 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: '2px solid #0F172A', paddingBottom: 8, marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: '0.02em' }}>
-              Smarter.Poker Zero-to-Hero Poker Academy
+              Smarter.Poker Zero-To-Hero Poker Academy
             </div>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
               Pocket Poker Cheat Card · Fold &amp; Keep At Your Home Game Or Study Desk
             </div>
           </div>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
-            smarter.poker/hub/training/academy
+            Smarter.Poker/Hub/Training/Academy
           </div>
         </div>
 
@@ -766,7 +766,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
             <div>
               <h4 style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 900, textTransform: 'uppercase', borderBottom: '1px solid #94A3B8', paddingBottom: 3 }}>
-                Rule Of 2 &amp; 4 (Flop x4 / Turn x2)
+                Rule Of 2 &amp; 4 (Flop X4 / Turn X2)
               </h4>
               <div style={{ display: 'grid', gap: 2, fontSize: 11 }}>
                 {OUTS_ROWS.map((r) => (
@@ -809,7 +809,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
         <div style={{ marginTop: 12, paddingTop: 6, borderTop: '1px solid #94A3B8', fontSize: 10, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
           <span>Suits Never Break Ties · Best 5-Card Hand Always Wins</span>
-          <span>Smarter.Poker Zero-to-Hero Poker Academy · Free Play-Credit Education</span>
+          <span>Smarter.Poker Zero-To-Hero Poker Academy · Free Play-Credit Education</span>
         </div>
       </div>
 
@@ -1092,7 +1092,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                   </span>
                 </div>
                 <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. Best 5-Card Hold&apos;em Hand Wins.
+                  Test Iconic Beginner Tie-Breakers Or Tap Any Card Below To Build Your Own Showdown. Best 5-Card Hold&apos;Em Hand Wins.
                 </p>
 
                 {/* 4 Iconic Beginner Presets */}

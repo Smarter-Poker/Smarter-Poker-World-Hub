@@ -990,8 +990,8 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   assert.match(academyIndex, /AcademyDailyHandCard/);
   assert.match(academyIndex, /FirstNightCasinoWalkthrough/);
   assert.match(academyIndex, /AcademyWidgetErrorBoundary/);
-  assert.match(academyIndex, /Start Today&apos;s 5-Min Smart Session/);
-  assert.match(academyIndex, /Add 30-Day Reminder \(\.ics\)/);
+  assert.match(academyIndex, /Start 5-Min Smart Session/);
+  assert.match(academyIndex, /Add 30-Day Calendar Reminder \(ICS\)/);
   assert.match(academyIndex, /Coaching Dossier/);
   assert.match(academyIndex, /syncGuestProgressToAccount/);
   assert.match(academyIndex, /inboundDuelCode/);

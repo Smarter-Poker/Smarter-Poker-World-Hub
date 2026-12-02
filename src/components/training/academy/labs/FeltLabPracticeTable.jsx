@@ -3849,7 +3849,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     Ready For Real Opponents? Play Free Play-Credit Tables In Club Arena
                   </div>
                   <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-                    Take your Felt Lab habits to live 6-Max and Heads-Up social tables using free play credits.
+                    Take Your Felt Lab Habits To Live 6-Max And Heads-Up Social Tables Using Free Play Credits.
                   </div>
                 </div>
               </div>

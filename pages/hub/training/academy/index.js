@@ -1012,7 +1012,7 @@ export default function PokerAcademyCommandCenter() {
                     }}
                   >
                     <Zap size={16} color="#4ADE80" aria-hidden="true" />
-                    <span>Start Today&apos;s 5-Min Smart Session</span>
+                    <span>Start 5-Min Smart Session</span>
                   </button>
 
                   <button
@@ -1610,7 +1610,7 @@ export default function PokerAcademyCommandCenter() {
                   }}
                 >
                   <CalendarPlus size={14} aria-hidden="true" />
-                  <span>Add 30-Day Reminder (.ics)</span>
+                  <span>Add 30-Day Calendar Reminder (ICS)</span>
                 </button>
                 <button
                   type="button"

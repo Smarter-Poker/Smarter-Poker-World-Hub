@@ -468,7 +468,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
           </div>
 
           <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-            You now know how to join a waitlist at the podium, stack chips cleanly with big chips in front, wait for the Big Blind, protect raises verbally, guard your cards, and tip or color up like a seasoned regular.
+            You Now Know How To Join A Waitlist At The Podium, Stack Chips Cleanly With Big Chips In Front, Wait For The Big Blind, Protect Raises Verbally, Guard Your Cards, And Tip Or Color Up Like A Seasoned Regular.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
