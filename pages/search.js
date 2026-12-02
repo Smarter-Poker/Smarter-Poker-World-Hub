@@ -1289,7 +1289,7 @@ export default function UniversalPokerSearchPage() {
 
         {visibleGroups.map((group) => {
           const isUnfilteredOverview = !query.trim() && activeCategory === 'All Categories' && !expandedGroups[group.category];
-          const displayItems = isUnfilteredOverview ? group.items.slice(0, 12) : group.items;
+          const displayItems = isUnfilteredOverview ? group.items.slice(0, 8) : group.items;
           const hiddenCount = group.items.length - displayItems.length;
           return (
           <section key={group.category} style={styles.groupPlate}>

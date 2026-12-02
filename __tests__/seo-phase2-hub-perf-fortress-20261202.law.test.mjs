@@ -20,21 +20,23 @@ test('1. /hub/events-calendar wires Edge CDN caching on healthy responses and co
   assert.match(src, /const compactEvents = Array\.isArray\(data\.events\)/);
 });
 
-test('2. /hub/poker-tours trims internal scraper columns from SSR props and tours/series emit dynamic OG cards', () => {
+test('2. /hub/poker-tours trims internal scraper columns and ops notes from SSR props and tours/series emit dynamic OG cards', () => {
   const tours = read('pages/hub/poker-tours.js');
   assert.match(tours, /function sanitizeTourForSsr\(/);
   assert.match(tours, /function sanitizeTourStopForSsr\(/);
   assert.match(tours, /scrape_method:/);
+  assert.match(tours, /notes:/);
+  assert.match(tours, /schedule_source:/);
   assert.match(tours, /property="og:image" content="https:\/\/smarter\.poker\/api\/og\/tool-card\?tool=series/);
 
   const series = read('pages/hub/poker-series.js');
   assert.match(series, /property="og:image" content="https:\/\/smarter\.poker\/api\/og\/tool-card\?tool=series/);
 });
 
-test('3. /search caps unfiltered SSR category grids to top 12 cards with an explicit Show All expansion button', () => {
+test('3. /search caps unfiltered SSR category grids to top 8 cards with an explicit Show All expansion button', () => {
   const src = read('pages/search.js');
   assert.match(src, /const \[expandedGroups, setExpandedGroups\] = useState\(\{\}\)/);
-  assert.match(src, /group\.items\.slice\(0, 12\)/);
+  assert.match(src, /group\.items\.slice\(0, 8\)/);
   assert.match(src, /Show All \{group\.items\.length\} \{group\.category\}/);
 });
 
@@ -59,6 +61,7 @@ test('5. Feeds, oEmbed, video watch Vary: Accept, and static discovery Cache-Con
     const src = read(rel);
     assert.match(src, /public, max-age=300, s-maxage=3600, stale-while-revalidate=86400/, `${rel} must set max-age=300`);
   }
+  assert.match(read('pages/feed.xml.js'), /cacheControl:\s*'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'/);
   const watchSrc = read('pages/hub/video-library/watch/[videoId]/[[...slug]].js');
   assert.match(watchSrc, /res\.setHeader\('Vary', 'Accept'\);\s*res\.setHeader\('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600'\);\s*const indexable/);
 

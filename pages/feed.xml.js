@@ -910,7 +910,7 @@ export async function getServerSideProps({ req, res }) {
     res.setHeader('Content-Type', 'text/xml');
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
     sendSitemapXmlResponse(req, res, xml, {
-        cacheControl: 'public, s-maxage=3600, stale-while-revalidate=86400',
+        cacheControl: 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
         lastModified: new Date(latestTime).toUTCString(),
     });
     return { props: {} };
