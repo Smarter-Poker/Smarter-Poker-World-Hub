@@ -53,6 +53,7 @@ import {
   buildBeginnerAnswer,
   buildDays31To60Roadmap,
   computeBeginnerLeakRadar,
+  computeConceptBreakdown,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
   computeUpdatedStreak,
@@ -667,4 +668,85 @@ test('Phase 6 Final Completion & Forensic Hardening: 10/10 lab-run parity, SSR d
     assert.match(src, /\/hub\/training\/academy/, `${rel} must link to /hub/training/academy`);
     assert.match(src, /getAccessToken/, `${rel} must guard Academy progress fetch behind getAccessToken()`);
   }
+});
+
+test('6-Phase Master Elevation: 10 inline sandboxes across Phases 1-5, 10/10 lab hotkeys, Felt Lab street telemetry, Jarvis 10-domain tutor, exam navigator & dynamic modal splitting', () => {
+  // 1. Executable Jarvis Beginner Tutor proof across all 5 new Phase 3-5 domains
+  assert.match(buildBeginnerAnswer({ question: 'What is the main rule of PLO?', currentPhase: 5 }).reply, /EXACTLY TWO/i);
+  assert.match(buildBeginnerAnswer({ question: 'Explain SPR stack to pot ratio', currentPhase: 4 }).reply, /Stack-To-Pot Ratio/i);
+  assert.match(buildBeginnerAnswer({ question: 'How should I play multiway limped pots?', currentPhase: 4 }).reply, /Isolation Raise/i);
+  assert.match(buildBeginnerAnswer({ question: 'How many buy-ins do I need for variance and tilt?', currentPhase: 5 }).reply, /25-30 buy-ins/i);
+  assert.match(buildBeginnerAnswer({ question: 'When should I semi-bluff or c-bet on the flop?', currentPhase: 4 }).reply, /Semi-Bluff/i);
+
+  // 2. Executable computeConceptBreakdown + gradeAssessment integration
+  const c11 = getAssessmentQuestions('course_quiz', 'course-1-1');
+  const graded = gradeAssessment({
+    assessmentType: 'course_quiz',
+    targetId: 'course-1-1',
+    questions: c11,
+    submittedAnswers: c11.map((q, idx) => ({
+      questionId: q.id,
+      selectedOptionId: idx < 8 ? q.correctOptionId : q.options.find((o) => o.id !== q.correctOptionId).id,
+    })),
+  });
+  assert.ok(Array.isArray(graded.conceptBreakdown) && graded.conceptBreakdown.length > 0);
+  const sampleBreakdown = computeConceptBreakdown(graded.results);
+  assert.equal(sampleBreakdown.length, graded.conceptBreakdown.length);
+  assert.ok(sampleBreakdown[0].accuracyPct <= sampleBreakdown[sampleBreakdown.length - 1].accuracyPct, 'conceptBreakdown must sort weakest-first');
+
+  // 3. All 10 contextual inline sandboxes exist in AcademyInlineWidgets and are wired into LessonCanvas across Phases 1-5
+  const widgets = read('src/components/training/academy/AcademyInlineWidgets.jsx');
+  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  for (const name of [
+    'SvgOvalPokerTable',
+    'InlineHandRankingsExplorer',
+    'InlineBetSizingSimulator',
+    'InlineVerbalActionSimulator',
+    'InlineFirstCasinoWalkthrough',
+    'InlineMatchupVisualizer',
+    'InlinePotOddsSandbox',
+    'InlineBoardTextureClassifier',
+    'InlineExploitAndPloWidget',
+    'InlineVarianceSimulator',
+  ]) {
+    assert.match(widgets, new RegExp(`export function ${name}`), `missing ${name} export`);
+    assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
+  }
+
+  // 4. All 10 interactive labs support keyboard shortcuts + Felt Lab Street-by-Street scorecard
+  const allLabFiles = [
+    'src/components/training/academy/labs/ShowdownJudgeLab.jsx',
+    'src/components/training/academy/labs/TableFlowSimulatorLab.jsx',
+    'src/components/training/academy/labs/PositionRadarLab.jsx',
+    'src/components/training/academy/labs/LingoDecoderLab.jsx',
+    'src/components/training/academy/labs/FloorRulingLab.jsx',
+    'src/components/training/academy/labs/HandMatrixTierLab.jsx',
+    'src/components/training/academy/labs/PotOddsOutsLab.jsx',
+    'src/components/training/academy/labs/BoardTextureActionLab.jsx',
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
+  ];
+  for (const rel of allLabFiles) {
+    assert.match(read(rel), /keydown/, `${rel} must support keyboard ergonomics`);
+  }
+  const feltLab = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltLab, /Preflop/);
+  assert.match(feltLab, /River/);
+
+  // 5. Exam Runner, Placement Quiz, Mistake Vault, AcademyHubBanner & dynamic modal code-splitting
+  const examSrc = read('pages/hub/training/academy/exam/[examId].js');
+  assert.match(examSrc, /flaggedIds/);
+  assert.match(examSrc, /conceptBreakdown/);
+  const placementSrc = read('src/components/training/academy/PlacementQuizModal.jsx');
+  assert.match(placementSrc, /getAccessToken/);
+  assert.match(placementSrc, /Diagnostic Breakdown|Study Recommended/);
+  const warmupSrc = read('src/components/training/academy/MistakeVaultWarmup.jsx');
+  assert.match(warmupSrc, /dueReviews/);
+  assert.match(warmupSrc, /Box 1|leitner_box/);
+  const bannerSrc = read('src/components/training/academy/AcademyHubBanner.jsx');
+  assert.match(bannerSrc, /10 Interactive Labs/);
+  assert.match(bannerSrc, /getAccessToken/);
+  assert.match(read('pages/hub/training/academy/index.js'), /next\/dynamic/);
+  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /next\/dynamic/);
+  assert.match(read('pages/hub/training/academy/felt-lab.js'), /next\/dynamic/);
 });

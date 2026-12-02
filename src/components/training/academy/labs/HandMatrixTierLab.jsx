@@ -814,6 +814,49 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
   const finalScorePct = Math.round((correctCount / QUIZ_HANDS.length) * 100);
   const snapAccuracyPct = snapAnswered > 0 ? Math.round((snapScore / snapAnswered) * 100) : 0;
 
+  const keyHandlerRef = useRef(null);
+  keyHandlerRef.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      e.target &&
+      (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+    ) {
+      return;
+    }
+    const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+
+    if (mode === 'quiz' && !quizFinished) {
+      if (selectedAnswer === null) {
+        if (e.key in idxMap && QUIZ_OPTIONS[idxMap[e.key]]) {
+          e.preventDefault();
+          handleQuizSelect(QUIZ_OPTIONS[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleQuizNext();
+      }
+      return;
+    }
+
+    if (mode === 'snap') {
+      if (snapChoice === null) {
+        if (e.key in idxMap && SNAP_DRILL_OPTIONS[idxMap[e.key]]) {
+          e.preventDefault();
+          handleSnapSelect(SNAP_DRILL_OPTIONS[idxMap[e.key]].id);
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSnapNext();
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => keyHandlerRef.current?.(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="sp-hm-root">
       <style dangerouslySetInnerHTML={{ __html: `
@@ -1457,7 +1500,7 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
 
             {/* Classification Buttons */}
             <div className="sp-hm-quiz-options">
-              {QUIZ_OPTIONS.map((opt) => {
+              {QUIZ_OPTIONS.map((opt, idx) => {
                 const isChosen = selectedAnswer === opt.id;
                 const isCorrectOpt = currentQuestion.correct === opt.id;
                 let borderColor = 'var(--sp-border, #2f2f44)';
@@ -1483,7 +1526,10 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
                     style={{ borderColor, background: bg }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>{opt.label}</span>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                        {opt.label}
+                      </span>
                       {selectedAnswer !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
                       {selectedAnswer !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
@@ -1491,6 +1537,24 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
                   </button>
                 );
               })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  background: '#06101F',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  color: '#94A3B8',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Keys: 1-3 Pick Tier · Enter / Right Arrow Next
+              </span>
             </div>
 
             {/* Instant Reverse Implied Odds Feedback */}
@@ -1741,7 +1805,7 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
             </div>
 
             <div className="sp-hm-snap-options" role="group" aria-label="169-hand snap drill decisions">
-              {SNAP_DRILL_OPTIONS.map((opt) => {
+              {SNAP_DRILL_OPTIONS.map((opt, idx) => {
                 const isChosen = snapChoice === opt.id;
                 const isCorrectOpt = snapSpot.correct === opt.id;
                 let borderColor = '#283654';
@@ -1767,7 +1831,10 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
                     style={{ borderColor, background: bg }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>{opt.label}</span>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: opt.color }}>
+                        <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 6 }}>[{idx + 1}]</span>
+                        {opt.label}
+                      </span>
                       {snapChoice !== null && isCorrectOpt && <CheckCircle2 size={17} color="#4ADE80" />}
                       {snapChoice !== null && isChosen && !isCorrectOpt && <XCircle size={17} color="#F87171" />}
                     </div>
@@ -1775,6 +1842,24 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
                   </button>
                 );
               })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  background: '#06101F',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  color: '#94A3B8',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Keys: 1-4 Pick Action · Enter / Right Arrow Next
+              </span>
             </div>
 
             {snapChoice !== null && (

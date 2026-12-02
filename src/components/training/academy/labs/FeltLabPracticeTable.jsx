@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -1465,8 +1465,55 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     const correct = decisionLog.filter((d) => d.isCorrect).length;
     const pctScore = total > 0 ? Math.round((correct / total) * 100) : 0;
     const badBeatHandsCorrect = decisionLog.filter((d) => d.hadBadBeat && d.isCorrect).length;
-    return { total, correct, pctScore, badBeatHandsCorrect };
+    const streetBreakdown = STREET_ORDER.map((st) => {
+      const entries = decisionLog.filter((d) => (d.street || 'preflop') === st);
+      const stCorrect = entries.filter((d) => d.isCorrect).length;
+      const stTotal = entries.length;
+      const stPct = stTotal > 0 ? Math.round((stCorrect / stTotal) * 100) : null;
+      const label = st.charAt(0).toUpperCase() + st.slice(1);
+      return { id: st, label, correct: stCorrect, total: stTotal, pct: stPct };
+    });
+    return { total, correct, pctScore, badBeatHandsCorrect, streetBreakdown };
   }, [decisionLog]);
+
+  const keyHandlerRef = useRef(null);
+  keyHandlerRef.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      e.target &&
+      (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+    ) {
+      return;
+    }
+    if (matchFinished) return;
+
+    const lower = e.key.toLowerCase();
+    if (street !== 'showdown' && streetCfg) {
+      if (lower === 'f') {
+        e.preventDefault();
+        handleHeroAction('fold');
+      } else if (lower === 'c') {
+        e.preventDefault();
+        handleHeroAction(streetCfg.facingBet > 0 ? 'call' : 'check');
+      } else if (lower === 'r') {
+        e.preventDefault();
+        handleHeroAction(streetCfg.facingBet > 0 ? 'raise' : 'bet');
+      }
+    } else if (street === 'showdown' && handOutcome) {
+      if (e.key === 'Enter' || lower === 'n') {
+        e.preventDefault();
+        setCopiedHandLog(false);
+        setSavedToNotes(false);
+        handleContinueAfterHand();
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => keyHandlerRef.current?.(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Visibility flags strictly controlled by Phase Tier (Phase 5 = ZERO wheels!)
   const showPhase1Wheels = tier === 1;
@@ -1563,6 +1610,16 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         @media (max-width: 600px) {
           .sp-fl-actions-row {
             grid-template-columns: minmax(0, 1fr);
+          }
+        }
+        .sp-fl-street-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+        }
+        @media (max-width: 600px) {
+          .sp-fl-street-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
         .sp-fl-action-btn {
@@ -2195,6 +2252,25 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                   )}
                 </div>
 
+                {/* Keyboard Shortcuts Legend Pill */}
+                <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      background: '#06101F',
+                      border: '1px solid rgba(148, 163, 184, 0.28)',
+                      color: '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Keys: F Fold · C Call/Check · R Raise · Enter Next
+                  </span>
+                </div>
+
                 {/* Live Coach Feedback (Phases 1-4 only; Hidden in Phase 5 Wheels OFF!) */}
                 {lastFeedback && !isWheelsOff && (
                   <div
@@ -2511,6 +2587,109 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                 <div style={{ fontSize: 18, fontWeight: 900, color: heroStack >= STARTING_STACK ? '#4ADE80' : '#60A5FA' }}>
                   ${heroStack} ({heroStack >= STARTING_STACK ? '+' : ''}${heroStack - STARTING_STACK})
                 </div>
+              </div>
+            </div>
+
+            {/* Street-By-Street Accuracy Breakdown */}
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: '#00D4FF',
+                  }}
+                >
+                  Street-By-Street Accuracy Breakdown
+                </span>
+                <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                  Spot Which Street Needs Practice
+                </span>
+              </div>
+              <div className="sp-fl-street-grid" aria-label="Street-By-Street Accuracy Breakdown">
+                {scorecardStats.streetBreakdown.map((st) => {
+                  const accent =
+                    st.pct === null
+                      ? '#94A3B8'
+                      : st.pct >= 80
+                      ? '#4ADE80'
+                      : st.pct >= 50
+                      ? '#38BDF8'
+                      : '#F87171';
+                  const borderTint =
+                    st.pct === null
+                      ? 'rgba(148, 163, 184, 0.25)'
+                      : st.pct >= 80
+                      ? 'rgba(74, 222, 128, 0.45)'
+                      : st.pct >= 50
+                      ? 'rgba(56, 189, 248, 0.45)'
+                      : 'rgba(248, 113, 113, 0.45)';
+                  return (
+                    <div
+                      key={st.id}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 6,
+                        background: '#0B1220',
+                        border: `1px solid ${borderTint}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: '#CBD5E1',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        {st.label}
+                      </span>
+                      <span style={{ fontSize: 15, fontWeight: 900, color: accent }}>
+                        {st.total > 0 ? `${st.correct}/${st.total} (${st.pct}%)` : '0/0 (-)'}
+                      </span>
+                      <div
+                        style={{
+                          height: 6,
+                          borderRadius: 4,
+                          background: 'rgba(148, 163, 184, 0.16)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${st.pct !== null ? st.pct : 0}%`,
+                            background: accent,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

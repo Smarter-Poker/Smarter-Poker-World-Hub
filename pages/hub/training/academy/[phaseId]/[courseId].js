@@ -14,6 +14,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -49,12 +50,22 @@ import { getLessonContent } from '../../../../../src/content/academy/lessonsInde
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
-import CheatSheetDrawer from '../../../../../src/components/training/academy/CheatSheetDrawer';
-import LingoEncyclopediaModal from '../../../../../src/components/training/academy/LingoEncyclopediaModal';
-import FirstSessionChecklist from '../../../../../src/components/training/academy/FirstSessionChecklist';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+const CheatSheetDrawer = dynamic(
+  () => import('../../../../../src/components/training/academy/CheatSheetDrawer'),
+  { ssr: false }
+);
+const LingoEncyclopediaModal = dynamic(
+  () => import('../../../../../src/components/training/academy/LingoEncyclopediaModal'),
+  { ssr: false }
+);
+const FirstSessionChecklist = dynamic(
+  () => import('../../../../../src/components/training/academy/FirstSessionChecklist'),
+  { ssr: false }
+);
 
 export default function AcademyCoursePlayerPage() {
   const router = useRouter();
@@ -369,7 +380,7 @@ export default function AcademyCoursePlayerPage() {
                   style={{
                     minHeight: 44,
                     padding: '0 16px',
-                    borderRadius: 10,
+                    borderRadius: 8,
                     background: '#38BDF8',
                     color: '#06101F',
                     fontWeight: 800,
@@ -422,7 +433,7 @@ export default function AcademyCoursePlayerPage() {
                 style={{
                   minHeight: 44,
                   padding: '0 16px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: activeTab === 'lesson' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
                   background: activeTab === 'lesson' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
                   color: activeTab === 'lesson' ? '#E0F2FE' : '#CBD5E1',
@@ -439,7 +450,7 @@ export default function AcademyCoursePlayerPage() {
                 style={{
                   minHeight: 44,
                   padding: '0 16px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: activeTab === 'lab' ? '1px solid #4ADE80' : '1px solid rgba(148,163,184,0.22)',
                   background: activeTab === 'lab' ? 'rgba(74, 222, 128, 0.16)' : 'rgba(255,255,255,0.03)',
                   color: activeTab === 'lab' ? '#86EFAC' : '#CBD5E1',
@@ -472,7 +483,7 @@ export default function AcademyCoursePlayerPage() {
                 style={{
                   minHeight: 44,
                   padding: '0 16px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   background: '#00D4FF',
                   color: '#06101F',
                   fontWeight: 800,
@@ -523,7 +534,7 @@ export default function AcademyCoursePlayerPage() {
                       style={{
                         minHeight: 48,
                         padding: '10px 12px',
-                        borderRadius: 10,
+                        borderRadius: 8,
                         border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.14)',
                         background: selected ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255,255,255,0.02)',
                         color: '#F1F5F9',
@@ -783,8 +794,12 @@ export default function AcademyCoursePlayerPage() {
         </main>
       </HubPageShell>
 
-      <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
-      <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+      {cheatSheetOpen && (
+        <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      )}
+      {lingoOpen && (
+        <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
+      )}
     </PageTransition>
   );
 }

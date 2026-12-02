@@ -17,15 +17,18 @@ import {
   ShieldCheck,
   Flame,
   Play,
+  Brain,
+  Trophy,
 } from 'lucide-react';
-import { authedFetch } from '../../../lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 export default function AcademyHubBanner({ authUser }) {
   const [progress, setProgress] = useState(null);
 
   useEffect(() => {
     let active = true;
-    if (!authUser?.id) return undefined;
+    if (!authUser?.id || typeof getAccessToken !== 'function' || !getAccessToken()) return undefined;
     authedFetch('/api/training/academy/progress')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -42,6 +45,8 @@ export default function AcademyHubBanner({ authUser }) {
   const pct = progress?.summary?.overallCompletionPct || 0;
   const currentDay = progress?.enrollment?.currentDay || 1;
   const streakDays = progress?.enrollment?.streakDays || 0;
+  const dueWarmupCount = progress?.summary?.dueWarmupCount || 0;
+  const feltLabTiersClearedCount = progress?.summary?.feltLabTiersClearedCount || 0;
   const graduated = Boolean(progress?.enrollment?.graduatedAt);
   const nextLesson = progress?.nextLesson || null;
 
@@ -121,8 +126,8 @@ export default function AcademyHubBanner({ authUser }) {
               maxWidth: 640,
             }}
           >
-            Learn Every Rule, Hand Ranking, 100+ Table Lingo Terms, Live Casino Etiquette, Core Math,
-            And Winning Preflop &amp; Postflop Strategy Across 20 Interactive Courses, 8 Hands-On Labs,
+            Learn Every Rule, Hand Ranking, 120+ Table Lingo Terms, Live Casino Etiquette, Core Math,
+            And Winning Preflop &amp; Postflop Strategy Across 20 Interactive Courses, 10 Interactive Labs,
             And Our Guided Felt Lab Practice Table.
           </p>
 
@@ -139,7 +144,7 @@ export default function AcademyHubBanner({ authUser }) {
               <BookOpen size={13} color="#00D4FF" aria-hidden="true" /> 100 Micro-Lessons
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={13} color="#38BDF8" aria-hidden="true" /> 8 Interactive Labs + Felt Table
+              <Sparkles size={13} color="#38BDF8" aria-hidden="true" /> 10 Interactive Labs + Felt Table
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" /> Up To 300 Diamonds In Milestones
@@ -147,6 +152,16 @@ export default function AcademyHubBanner({ authUser }) {
             {streakDays > 0 && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#60A5FA', fontWeight: 700 }}>
                 <Flame size={13} aria-hidden="true" /> {streakDays}-Day Streak
+              </span>
+            )}
+            {dueWarmupCount > 0 && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#38BDF8', fontWeight: 700 }}>
+                <Brain size={13} aria-hidden="true" /> {countLabel(dueWarmupCount, 'Vault Card')} Due
+              </span>
+            )}
+            {feltLabTiersClearedCount > 0 && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#4ADE80', fontWeight: 700 }}>
+                <Trophy size={13} aria-hidden="true" /> Felt Lab {feltLabTiersClearedCount}/5 Tiers
               </span>
             )}
           </div>

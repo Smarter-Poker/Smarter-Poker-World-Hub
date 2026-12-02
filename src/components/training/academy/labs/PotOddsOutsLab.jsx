@@ -706,6 +706,73 @@ export default function PotOddsOutsLab({ onComplete }) {
     setFinishedAll(false);
   };
 
+  const keyHandlerRef = useRef(null);
+  keyHandlerRef.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      e.target &&
+      (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
+    ) {
+      return;
+    }
+
+    const lower = e.key.toLowerCase();
+    if (activeTab === 'endless') {
+      if (procAction === null) {
+        if (lower === 'c' || e.key === '1') {
+          e.preventDefault();
+          handleProcActionPick('call');
+        } else if (lower === 'f' || e.key === '2') {
+          e.preventDefault();
+          handleProcActionPick('fold');
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextProcedural();
+      }
+      return;
+    }
+
+    if (activeTab === 'trainer' && !finishedAll) {
+      if (step === 1) {
+        if (outsPicked === null) {
+          const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+          if (e.key in idxMap && scenario.outsOptions[idxMap[e.key]] !== undefined) {
+            e.preventDefault();
+            handleOutsPick(scenario.outsOptions[idxMap[e.key]]);
+          }
+        } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          setStep(2);
+        }
+      } else if (step === 2) {
+        if (e.key === 'Enter' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          setStep(3);
+        }
+      } else if (step === 3) {
+        if (actionPicked === null) {
+          if (lower === 'c' || e.key === '1') {
+            e.preventDefault();
+            handleActionPick('call');
+          } else if (lower === 'f' || e.key === '2') {
+            e.preventDefault();
+            handleActionPick('fold');
+          }
+        } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNextScenario();
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => keyHandlerRef.current?.(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="sp-po-root">
       <style dangerouslySetInnerHTML={{ __html: `
@@ -1166,6 +1233,24 @@ export default function PotOddsOutsLab({ onComplete }) {
                 </button>
               </div>
 
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: '#06101F',
+                    border: '1px solid rgba(148, 163, 184, 0.28)',
+                    color: '#94A3B8',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  Keys: C / 1 +EV Call · F / 2 -EV Fold · Enter / Right Arrow Next
+                </span>
+              </div>
+
               {procAction !== null && (
                 <div
                   style={{
@@ -1353,7 +1438,7 @@ export default function PotOddsOutsLab({ onComplete }) {
                 </div>
 
                 <div className="sp-po-outs-grid">
-                  {scenario.outsOptions.map((opt) => {
+                  {scenario.outsOptions.map((opt, idx) => {
                     const isPicked = outsPicked === opt;
                     const isCorrect = opt === scenario.cleanOuts;
                     let borderColor = 'var(--sp-border, #2f2f44)';
@@ -1378,12 +1463,31 @@ export default function PotOddsOutsLab({ onComplete }) {
                         onClick={() => handleOutsPick(opt)}
                         style={{ borderColor, background: bg }}
                       >
+                        <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800 }}>[{idx + 1}]</span>
                         <span>{opt} Outs</span>
                         {outsPicked !== null && isCorrect && <CheckCircle2 size={16} color="#4ADE80" />}
                         {outsPicked !== null && isPicked && !isCorrect && <XCircle size={16} color="#F87171" />}
                       </button>
                     );
                   })}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      background: '#06101F',
+                      border: '1px solid rgba(148, 163, 184, 0.28)',
+                      color: '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Keys: 1-4 Pick Outs · Enter / Right Arrow Next
+                  </span>
                 </div>
 
                 {outsPicked !== null && (
@@ -1577,6 +1681,24 @@ export default function PotOddsOutsLab({ onComplete }) {
                     <TrendingDown size={18} />
                     <span>Disciplined Fold (-EV)</span>
                   </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      background: '#06101F',
+                      border: '1px solid rgba(148, 163, 184, 0.28)',
+                      color: '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Keys: C / 1 Call (+EV) · F / 2 Fold (-EV) · Enter / Right Arrow Next
+                  </span>
                 </div>
 
                 {actionPicked !== null && (
