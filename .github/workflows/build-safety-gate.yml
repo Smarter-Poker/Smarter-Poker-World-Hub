@@ -1019,7 +1019,7 @@ jobs:
           # (zero-downtime expand-and-contract law, 2026-12-02).
           BASE_REF="origin/main"
           if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
-            BASE_REF="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+            BASE_REF="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}"
           fi
           node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
 
