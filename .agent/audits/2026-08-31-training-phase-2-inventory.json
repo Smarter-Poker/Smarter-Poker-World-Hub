@@ -121264,7 +121264,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs"
+      ]
     },
     {
       "file": "pages/api/training/log-request.js",
