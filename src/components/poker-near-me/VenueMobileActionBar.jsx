@@ -34,6 +34,17 @@ export default function VenueMobileActionBar({
           Directions
         </a>
       )}
+      {(navLinks?.uber || navLinks?.lyft) && (
+        <a
+          href={navLinks.uber || navLinks.lyft}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="venue-mobile-sticky-btn"
+          aria-label="Request Ride To Room"
+        >
+          {navLinks.uber ? 'Uber' : 'Lyft'}
+        </a>
+      )}
       {phoneDigits && (
         <a href={`tel:${phoneDigits}`} className="venue-mobile-sticky-btn">
           Call Room

@@ -15,6 +15,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   Bookmark,
@@ -711,7 +712,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   const totalAccounted = mainPot + sidePot1 + uncalledReturned;
   const isPotConserved = totalAccounted === totalCommitted;
 
-  return (
+  const drawerNode = (
     <div
       className="sp-cheat-sheet-backdrop"
       role="dialog"
@@ -720,7 +721,9 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1200,
+        zIndex: 10120,
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        boxSizing: 'border-box',
         background: 'rgba(3, 7, 18, 0.72)',
         display: 'flex',
         justifyContent: 'flex-end',
@@ -2458,4 +2461,9 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(drawerNode, document.body);
+  }
+  return drawerNode;
 }
