@@ -903,7 +903,11 @@ export default async function handler(req, res) {
                           || (!isChartQuestion && !q.scenario?.brainEvaluation?.engineModule))) {
                       return false;
                   }
-                  if (requiresExploitScenarioTelemetry && (!Number.isFinite(Number(q.scenario?.villainStats?.vpip)) || !q.scenario?.brainEvaluation?.engineModule)) {
+                  const isSolverExactNodelock = String(row.source_classification || '') === 'SOLVER_EXACT'
+                      && Boolean(q.scenario?.nodelockProfile);
+                  if (requiresExploitScenarioTelemetry
+                      && !isSolverExactNodelock
+                      && (!Number.isFinite(Number(q.scenario?.villainStats?.vpip)) || !q.scenario?.brainEvaluation?.engineModule)) {
                       return false;
                   }
                   return true;

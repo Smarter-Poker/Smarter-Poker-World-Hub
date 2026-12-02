@@ -21,6 +21,7 @@ const R8 = 'horse-v31-public215-cash-r8-20261107';
 const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
 const WAVE2 = 'training-wave2-pio380-20261201';
 const WAVE4 = 'training-wave4-spin-pio380-20261202';
+const WAVE5 = 'training-wave5-pio380-20261202';
 
 export const PIO_V31_LEVELS = 10;
 export const PIO_V31_QUESTIONS_PER_LEVEL = 60;
@@ -59,6 +60,8 @@ export function pioV31SpotMeta(liteRow) {
     format: servableFamily?.catalogFormat || servableFamily?.format || null,
     wave2Family: context.wave2_family || null,
     wave4Family: context.wave4_family || null,
+    wave5Family: context.wave5_family || null,
+    nodelockProfile: context.nodelock_profile || null,
     street: state.street,
     tableSize: Number(state.table_size),
     stackDepth: Number(liteRow.stack_depth) || (cpb > 0 ? Math.round(effBehindChips / cpb) : null),
@@ -409,6 +412,31 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     formats: Object.freeze(['cash', 'mtt', 'spins']),
     acceptsSpot: () => true,
   }),
+  'cash-008': Object.freeze({
+    title: '4-Bet Wars',
+    formats: Object.freeze(['cash_wave5']),
+    acceptsSpot: (spot) => spot.dataset === WAVE5 && spot.wave5Family === 'cash_4bet' && spot.potType === '4bet',
+  }),
+  'mtt-019': Object.freeze({
+    title: 'Stop & Go',
+    formats: Object.freeze(['mtt_wave5']),
+    acceptsSpot: (spot) => spot.dataset === WAVE5 && spot.wave5Family === 'mtt_stop_go',
+  }),
+  'adv-003': Object.freeze({
+    title: 'Node Locking',
+    formats: Object.freeze(['nodelock_wave5']),
+    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+  }),
+  'adv-015': Object.freeze({
+    title: 'Population Reads',
+    formats: Object.freeze(['nodelock_wave5']),
+    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+  }),
+  'adv-016': Object.freeze({
+    title: 'Exploit Ladder',
+    formats: Object.freeze(['nodelock_wave5']),
+    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+  }),
   'study-group': Object.freeze({
     title: 'Study Group',
     formats: Object.freeze(['cash', 'mtt']),
@@ -422,6 +450,7 @@ export function pioV31GamesForSpot(spot) {
     spot.potType !== 'srp'
     && !(spot.potType === '3bet' && spot.format === 'cash_wave2')
     && !(spot.potType === 'limped' && spot.format === 'spins_wave4')
+    && !(spot.potType === '4bet' && spot.format === 'cash_wave5')
   ) return [];
   if (spot.objective === 'icm' && !spot.icmModelId) return [];
   return Object.entries(PIO_V31_GAME_CATALOG)

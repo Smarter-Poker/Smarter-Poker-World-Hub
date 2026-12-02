@@ -12,6 +12,7 @@ directory turns them into SOLVER_EXACT Training questions.
 | `horse-v31-public215-independent-20261030-r7-corrected-r1` (cash, 9-handed) | 780 | 9-handed | 40 BB behind at the flop |
 | `training-wave2-pio380-20261201` (`gto_v31_training_cash`) | 751 | 6-handed cash (3-bet, 200 BB deep, 125%–200% overbet, 2 BB UTG live straddle) | 89–197.5 BB behind at the flop |
 | `training-wave4-spin-pio380-20261202` (`gto_v31_training_spin`) | 555 | 3-handed Spin limped pots (185 BTN limp, 179 SB complete) & Heads-Up Spin 20 BB SRP (191) | 18–19 BB behind at the flop |
+| `training-wave5-pio380-20261202` (`gto_v31_training_cash` / `mtt` / `nodelock` / `cash_raked`) | 568 | 6-max 100 BB 4-Bet Pots (`156`), 9-max 12 BB BBA Stop & Go (`141`), Node-Locked Exploitative trees (`78`), and 5% 2 BB-cap Raked Cash (`193`) | 10–97.5 BB behind at the flop |
 
 From the r7-corrected run the spin solves (3-handed, 20 BB behind, chip EV),
 the 6-handed tournament chip-EV solves (40 BB behind, counted in tenths of a
