@@ -1363,6 +1363,75 @@ class WsopScheduleCardTests(unittest.TestCase):
             scraper.extract_stops(card, url, self.TODAY, 'BORGATA', diagnostics=notes)
         self.assertTrue(any('Winter Poker Open: schedule PDF unreadable' in n for n in notes), notes)
 
+    def test_borgata_single_two_column_series_weekday_certified_and_unlinked_showcase_not_guessed(self):
+        """Regression for 2026-11-24..12-02 BORGATA 8-day scrape_status='error':
+        Borgata moved December Deep Stack Week into a SingleTwoColumn block with
+        a Contentstack PDF using 'Mon, Dec 7' punctuation while leaving the
+        upcoming Winter Poker Open showcase card without a PDF link yet.
+        """
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        today = date(2026, 12, 2)
+        page = (
+            '<div><h2 data-testid="typography">Bad Beat Jackpot</h2>'
+            '<p>Progressive jackpot.</p>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://static.mgmresorts.com/bad-beat-rules.pdf">View Rules</a></div>'
+            '<div><h2 data-testid="typography">SATURDAY SERIES</h2>'
+            '<p>April 4 | June 6 | August 8 | October 10 | December 12</p>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://assets.contentstack.io/v3/assets/x/y/sat.pdf">View Structure</a></div>'
+            '<div><h2 data-testid="typography"> December Deep Stack Week</h2>'
+            '<div data-testid="markdown-container"><p>$750 Deep Stack: December 7-9<br>'
+            '$1,500 Deep Stack: December 10-12</p></div>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://assets.contentstack.io/v3/assets/x/y/deepstack_combine.pdf">View Structures</a></div>'
+            '<div data-testid="showcase"><div data-testid="showcase-item-0">'
+            '<h3 data-testid="showcase-item-title">Winter Poker Open</h3>'
+            '<p data-testid="showcase-item-subtitle">January 5 - 21</p></div>'
+            '<div data-testid="showcase-item-1">'
+            '<h3 data-testid="showcase-item-title">Frequently Asked Questions</h3></div></div>'
+        )
+        pdf_text = (
+            'Day 1A: Mon, Dec 7 @ 11:15 AM | Day 1B: Tue, Dec 8 @ 11:15 AM | Day 2: Wed, Dec 9\n'
+            'Day 1A: Thu, Dec 10 @ 11:15 AM | Day 1B: Fri, Dec 11 @ 11:15 AM | Day 2: Sat, Dec 12\n'
+        )
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value=pdf_text) as mock_pdf:
+            stops = scraper.extract_stops(page, url, today, 'BORGATA', diagnostics=notes)
+        self.assertEqual(
+            stops,
+            [{
+                'stop_name': 'December Deep Stack Week',
+                'start': '2026-12-07',
+                'end': '2026-12-12',
+                'source_scope': 'weekday-certified schedule',
+            }],
+        )
+        # Only December Deep Stack Week had multi-day ranges; Bad Beat & Saturday Series were skipped.
+        mock_pdf.assert_called_once_with('https://assets.contentstack.io/v3/assets/x/y/deepstack_combine.pdf')
+        # Yearless Winter Poker Open without a PDF link is NEVER guessed and names why.
+        self.assertTrue(any('Winter Poker Open: schedule PDF link not published yet' in n for n in notes), notes)
+
+    def test_borgata_single_two_column_rejects_conflicting_years_and_missing_boundary_dates(self):
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        today = date(2026, 12, 2)
+        block = (
+            '<div><h2 data-testid="typography">December Deep Stack Week</h2>'
+            '<p>$750 Deep Stack: December 7-9<br>$1,500 Deep Stack: December 10-12</p>'
+            '<a href="https://assets.contentstack.io/v3/assets/x/y/deepstack.pdf" '
+            'data-testid="single-two-column-primary-cta">View Structures</a></div>'
+        )
+        # Conflicting weekday years (Mon Dec 7 = 2026, Tue Dec 7 = 2027) must fail closed
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value='Mon, Dec 7\nTue, Dec 7\nSat, Dec 12'):
+            self.assertEqual(scraper.extract_stops(block, url, today, 'BORGATA', diagnostics=notes), [])
+        self.assertTrue(any('certify no single year' in n for n in notes), notes)
+        # Missing end day in PDF must fail closed
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value='Mon, Dec 7\nTue, Dec 8\nWed, Dec 9'):
+            self.assertEqual(scraper.extract_stops(block, url, today, 'BORGATA', diagnostics=notes), [])
+        self.assertTrue(any('does not list start/end dates' in n for n in notes), notes)
+
 
 if __name__ == "__main__":
     unittest.main()
