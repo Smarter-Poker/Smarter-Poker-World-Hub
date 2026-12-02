@@ -85,8 +85,16 @@ export default async function handler(req, res) {
     if (!ALLOWED_TYPES.has(assessmentType)) {
       return res.status(400).json({ success: false, error: 'Invalid assessmentType' });
     }
-    if (!submittedAnswers || (Array.isArray(submittedAnswers) && submittedAnswers.length === 0)) {
+    const answerEntryCount = Array.isArray(submittedAnswers)
+      ? submittedAnswers.length
+      : submittedAnswers && typeof submittedAnswers === 'object'
+        ? Object.keys(submittedAnswers).length
+        : 0;
+    if (!submittedAnswers || answerEntryCount === 0) {
       return res.status(400).json({ success: false, error: 'answers are required' });
+    }
+    if (answerEntryCount > 40) {
+      return res.status(400).json({ success: false, error: 'Too many answers submitted' });
     }
 
     // Ensure enrollment exists
@@ -121,9 +129,29 @@ export default async function handler(req, res) {
     // Resolve authoritative question set
     let questions = null;
     if (assessmentType === 'warmup') {
-      const submittedIds = Array.isArray(submittedAnswers)
-        ? submittedAnswers.map((a) => a?.questionId).filter(Boolean)
-        : Object.keys(submittedAnswers || {});
+      const rawSubmittedIds = Array.isArray(submittedAnswers)
+        ? submittedAnswers.map((a) => a?.questionId).filter((id) => typeof id === 'string' && id.trim())
+        : Object.keys(submittedAnswers || {}).filter((id) => typeof id === 'string' && id.trim());
+      const submittedIds = [...new Set(rawSubmittedIds)].slice(0, 15);
+      if (submittedIds.length === 0) {
+        return res.status(400).json({ success: false, error: 'Valid warmup questionIds are required' });
+      }
+      // Security boundary: warmup can ONLY grade questions already owned in the caller's academy_review_queue
+      const { data: ownedRows, error: ownedErr } = await supabase
+        .from('academy_review_queue')
+        .select('question_id')
+        .eq('user_id', user.id)
+        .limit(400);
+      if (ownedErr) throw ownedErr;
+      const ownedSet = new Set((ownedRows || []).map((r) => r.question_id));
+      const unauthorizedIds = submittedIds.filter((id) => !ownedSet.has(id));
+      if (unauthorizedIds.length > 0) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACADEMY_WARMUP_UNOWNED_QUESTION',
+          error: 'Warm-up can only grade questions from your own Mistake Vault review queue.',
+        });
+      }
       questions = getQuestionsByIds(submittedIds);
     } else {
       if (assessmentType === 'course_quiz') {
@@ -136,7 +164,7 @@ export default async function handler(req, res) {
       } else if (assessmentType === 'phase_exam') {
         const phase = getPhaseById(targetId);
         if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
-        if (phase.number > Math.max(2, highestUnlocked)) {
+        if (phase.number > highestUnlocked) {
           return res.status(403).json({ success: false, code: 'ACADEMY_PHASE_LOCKED', error: 'Phase exam is locked' });
         }
       } else if (assessmentType === 'capstone' && highestUnlocked < 5) {
@@ -212,9 +240,10 @@ export default async function handler(req, res) {
     }
 
     if (queueUpserts.length > 0) {
-      await supabase
+      const { error: queueErr } = await supabase
         .from('academy_review_queue')
         .upsert(queueUpserts, { onConflict: 'user_id,question_id' });
+      if (queueErr) throw queueErr;
     }
 
     // 3. Streak update + placement/unlock/graduation updates
@@ -299,7 +328,7 @@ export default async function handler(req, res) {
             }
           }
 
-          await supabase.from('academy_milestones').upsert(
+          const { error: milestoneUpsertErr } = await supabase.from('academy_milestones').upsert(
             {
               user_id: user.id,
               milestone_key: milestone.milestoneKey,
@@ -310,6 +339,7 @@ export default async function handler(req, res) {
             },
             { onConflict: 'user_id,milestone_key' }
           );
+          if (milestoneUpsertErr) throw milestoneUpsertErr;
 
           milestoneAwarded = {
             milestoneKey: milestone.milestoneKey,

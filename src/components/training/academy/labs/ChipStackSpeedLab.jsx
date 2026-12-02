@@ -387,9 +387,12 @@ const DRILLS = [
   },
 ];
 
-export default function ChipStackSpeedLab({ onComplete, soundEnabled = true }) {
+const VALID_CHIP_MODES = new Set(['all', 'stack', 'bb', 'pot']);
+
+export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, soundEnabled = true }) {
   const { tap, success, error: hapticError } = useHaptics();
-  const [mode, setMode] = useState('all');
+  const safeInitMode = VALID_CHIP_MODES.has(initialMode) ? initialMode : 'all';
+  const [mode, setMode] = useState(safeInitMode);
   const [index, setIndex] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [answered, setAnswered] = useState(0);
@@ -400,6 +403,14 @@ export default function ChipStackSpeedLab({ onComplete, soundEnabled = true }) {
   const [completedSent, setCompletedSent] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
 
+  useEffect(() => {
+    if (VALID_CHIP_MODES.has(initialMode)) {
+      setMode(initialMode);
+      setIndex(0);
+      setSelectedId(null);
+    }
+  }, [initialMode]);
+
   const filteredDrills = useMemo(
     () => (mode === 'all' ? DRILLS : DRILLS.filter((d) => d.mode === mode)),
     [mode]
@@ -409,12 +420,14 @@ export default function ChipStackSpeedLab({ onComplete, soundEnabled = true }) {
   const isRevealed = selectedId !== null;
   const isCorrect = selectedId === drill.correctId;
 
+  // Pause stopwatch automatically while reading feedback so explanation review never inflates speed time
   useEffect(() => {
+    if (isRevealed) return undefined;
     const id = setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [isRevealed]);
 
   const handleSelect = useCallback(
     (optId) => {

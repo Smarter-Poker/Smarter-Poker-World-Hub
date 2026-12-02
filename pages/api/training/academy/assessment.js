@@ -130,12 +130,11 @@ export default async function handler(req, res) {
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
-      // Allow Test-Out on Phase 1 and Phase 2; require prior unlock for Phase 3-5
-      if (phase.number > Math.max(2, highestUnlockedPhase)) {
+      if (phase.number > highestUnlockedPhase) {
         return res.status(403).json({
           success: false,
           code: 'ACADEMY_PHASE_LOCKED',
-          error: `Pass Phase ${phase.number - 1} Boss Exam first to unlock Phase ${phase.number} Exam.`,
+          error: `Pass Phase ${phase.number - 1} Boss Exam (or Placement Check) first to unlock Phase ${phase.number} Exam.`,
         });
       }
       title = phase.examTitle;

@@ -121,6 +121,7 @@ export default function AcademyExamPage() {
   const [certificate, setCertificate] = useState(null);
   const [focusMode, setFocusMode] = useState(true);
   const [focusIdx, setFocusIdx] = useState(0);
+  const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'missed'
 
   useEffect(() => {
     setAuthUser(getAuthUser());
@@ -139,6 +140,7 @@ export default function AcademyExamPage() {
     setGradedPayload(null);
     setAnswers({});
     setFocusIdx(0);
+    setReviewFilter('all');
 
     authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
       .then((res) => res.json())
@@ -449,12 +451,55 @@ export default function AcademyExamPage() {
 
               {certificate && <GraduationCertificateCard certificate={certificate} />}
 
-              <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
-                Detailed Answer Review (Missed Items Added To Your Mistake Vault)
-              </h2>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
+                  Detailed Answer Review (Missed Items Added To Your Mistake Vault)
+                </h2>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    aria-pressed={reviewFilter === 'all'}
+                    onClick={() => setReviewFilter('all')}
+                    style={{
+                      minHeight: 38,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: reviewFilter === 'all' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
+                      background: reviewFilter === 'all' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                      color: reviewFilter === 'all' ? '#E0F2FE' : '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    All ({gradedPayload.graded.results.length})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={reviewFilter === 'missed'}
+                    onClick={() => setReviewFilter('missed')}
+                    style={{
+                      minHeight: 38,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: reviewFilter === 'missed' ? '1px solid #F87171' : '1px solid rgba(148,163,184,0.25)',
+                      background: reviewFilter === 'missed' ? 'rgba(248, 113, 113, 0.16)' : 'rgba(255,255,255,0.03)',
+                      color: reviewFilter === 'missed' ? '#FCA5A5' : '#94A3B8',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Missed Only ({gradedPayload.graded.results.filter((item) => !item.isCorrect).length})
+                  </button>
+                </div>
+              </div>
 
               <div style={{ display: 'grid', gap: 12 }}>
-                {gradedPayload.graded.results.map((r, idx) => {
+                {gradedPayload.graded.results
+                  .map((r, idx) => ({ r, idx }))
+                  .filter(({ r }) => reviewFilter === 'all' || !r.isCorrect)
+                  .map(({ r, idx }) => {
                   const reviewMeta = r.reviewLessonId ? getLessonMetaById(r.reviewLessonId) : null;
                   const correctOpt = r.options.find((o) => o.id === r.correctOptionId);
                   const chosenOpt = r.options.find((o) => o.id === r.selectedOptionId);

@@ -6,9 +6,23 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bot, Send, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { authedFetch } from '../../../lib/authUtils';
+
+function renderFormattedText(text) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} style={{ color: '#F8FAFC', fontWeight: 800 }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 const DEFAULT_PROMPTS_BY_PHASE = {
   1: [
@@ -46,6 +60,13 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
   const [suggested, setSuggested] = useState(
     DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]
   );
+
+  // Sync suggested prompts & clear stale messages when navigating across lessons or phases
+  useEffect(() => {
+    setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
+    setMessages([]);
+    setQuestion('');
+  }, [lessonId, phaseNumber]);
 
   async function askJarvis(promptText) {
     const text = String(promptText || question).trim();
@@ -177,7 +198,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                     whiteSpace: 'pre-line',
                   }}
                 >
-                  {m.text}
+                  {renderFormattedText(m.text)}
                   {m.meta && (
                     <div style={{ marginTop: 6, fontSize: 12, color: '#94A3B8' }}>{m.meta}</div>
                   )}
