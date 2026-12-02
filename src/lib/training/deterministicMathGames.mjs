@@ -126,3 +126,102 @@ export function exactSymmetricLateRegIcmEquity({
     placeProbs: placeProbs.map((p) => +p.toFixed(6)),
   };
 }
+
+const COMBO_DRILL_SPOTS = Object.freeze([
+  { heroCards: ['Kh', 'Qh'], boardCards: ['As', 'Kd', '7c'], range: ['AA', 'KK', 'AKs', 'AKo'], street: 'flop', heroPosition: 'BTN', villainPosition: 'BB' },
+  { heroCards: ['As', 'Jd'], boardCards: ['Ac', 'Kc', '8s', '2d'], range: ['AA', 'KK', '88', 'AKs'], street: 'turn', heroPosition: 'CO', villainPosition: 'BB' },
+  { heroCards: ['Qh', 'Jh'], boardCards: ['Ks', 'Qd', '9s', '5c', '2h'], range: ['KK', 'QQ', '99', 'JTs'], street: 'river', heroPosition: 'BTN', villainPosition: 'SB' },
+  { heroCards: ['Ts', '9s'], boardCards: ['Jc', 'Td', '4s'], range: ['JJ', 'TT', '44', 'JTs', 'JTo'], street: 'flop', heroPosition: 'BB', villainPosition: 'BTN' },
+  { heroCards: ['Ad', 'Qd'], boardCards: ['Kd', 'Td', '6c', '3h'], range: ['KK', 'TT', '66', 'AQo', 'KQs'], street: 'turn', heroPosition: 'BTN', villainPosition: 'CO' },
+  { heroCards: ['8h', '8d'], boardCards: ['As', '8c', '7d', '6s', '2c'], range: ['AA', '77', '66', 'T9s', '54s'], street: 'river', heroPosition: 'BB', villainPosition: 'BTN' },
+  { heroCards: ['Ks', 'Js'], boardCards: ['Qc', 'Jh', '5s'], range: ['QQ', 'JJ', '55', 'KQs', 'QJs'], street: 'flop', heroPosition: 'HJ', villainPosition: 'BB' },
+  { heroCards: ['Ah', '5h'], boardCards: ['9h', '6h', '2d', 'Kc'], range: ['KK', '99', '66', 'A9s', 'K9s'], street: 'turn', heroPosition: 'BTN', villainPosition: 'BB' },
+]);
+
+const LATE_REG_DRILL_SPOTS = Object.freeze([
+  { heroStack: 10000, opponentCount: 9, opponentStack: 25000, payouts: [500, 300, 200], label: '10-Left Bubble Late Reg' },
+  { heroStack: 10000, opponentCount: 11, opponentStack: 22000, payouts: [600, 360, 240, 150], label: '12-Left Shallow Late Reg' },
+  { heroStack: 15000, opponentCount: 8, opponentStack: 30000, payouts: [450, 275, 175], label: '9-Left Final-Table Bubble Late Reg' },
+  { heroStack: 12000, opponentCount: 14, opponentStack: 28000, payouts: [700, 420, 280, 180, 120], label: '15-Left Mid-Stage Late Reg' },
+  { heroStack: 8000, opponentCount: 7, opponentStack: 20000, payouts: [400, 250, 150], label: '8-Left Turbo Late Reg' },
+  { heroStack: 10000, opponentCount: 19, opponentStack: 30000, payouts: [800, 500, 320, 220, 160], label: '20-Left Max-Late-Reg Entry' },
+]);
+
+/**
+ * Deterministic exact combinatorics drill for adv-013 (Combo Counting).
+ */
+export function buildComboCountingDrill(index = 0, level = 1) {
+  const spot = COMBO_DRILL_SPOTS[Math.abs(index) % COMBO_DRILL_SPOTS.length];
+  const dead = [...spot.heroCards, ...spot.boardCards];
+  const exact = exactRangeComboCount(spot.range, dead);
+  if (!exact) return null;
+
+  const ans = exact.total;
+  const distractorSet = new Set([ans]);
+  const candidates = [ans + 2, ans + 4, Math.max(1, ans - 2), ans + 3, Math.max(1, ans - 3), ans + 6, ans + 1];
+  for (const c of candidates) {
+    if (distractorSet.size >= 4) break;
+    if (c > 0 && !distractorSet.has(c)) distractorSet.add(c);
+  }
+  const values = [...distractorSet];
+  const shift = (index + level) % values.length;
+  const rotated = [...values.slice(shift), ...values.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((v, i) => ({
+    id: labels[i],
+    text: `${v} Combos`,
+    label: `${v} Combos`,
+  }));
+  const correctIdx = rotated.indexOf(ans);
+  const breakdownText = exact.breakdown.map((b) => `${b.handClass}: ${b.count}`).join(', ');
+  const answerText = `${ans} Combos`;
+
+  return {
+    question: `Holding ${spot.heroCards.join(' ')} on ${spot.boardCards.join(' ')}, how many exact combinations of {${spot.range.join(', ')}} remain in Villain's range after card removal?`,
+    heroCards: [...spot.heroCards],
+    boardCards: [...spot.boardCards],
+    street: spot.street,
+    heroPosition: spot.heroPosition,
+    villainPosition: spot.villainPosition,
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: answerText,
+    explanation: `Exact card-removal count is ${ans} combos (${breakdownText}). Accounting for Hero's ${spot.heroCards.join(' ')} and the ${spot.boardCards.join(' ')} board removes blocked combinations analytically.`,
+    exactMetrics: exact,
+  };
+}
+
+/**
+ * Deterministic exact Malmuth-Harville ICM late-registration drill for mtt-023.
+ */
+export function buildLateRegIcmDrill(index = 0, level = 1) {
+  const spot = LATE_REG_DRILL_SPOTS[Math.abs(index) % LATE_REG_DRILL_SPOTS.length];
+  const eq = exactSymmetricLateRegIcmEquity(spot);
+  if (!eq) return null;
+
+  const ansPct = Math.round(eq.icmEdgePct);
+  const ansText = `+${eq.icmEdgePct.toFixed(1)}% ICM Edge ($${eq.heroEquity.toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
+  const d1 = `+${(eq.icmEdgePct + 4.5).toFixed(1)}% ICM Edge ($${(eq.heroEquity * 1.045).toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
+  const d2 = `0.0% ICM Edge ($${eq.chipEv.toFixed(2)} ICM Equals $${eq.chipEv.toFixed(2)} Chip EV)`;
+  const d3 = `-${Math.max(1.5, Math.abs(ansPct) * 0.4).toFixed(1)}% Negative ICM Edge ($${(eq.chipEv * 0.96).toFixed(2)} ICM Vs $${eq.chipEv.toFixed(2)} Chip EV)`;
+  const raw = [ansText, d1, d2, d3];
+  const shift = (index + level) % raw.length;
+  const rotated = [...raw.slice(shift), ...raw.slice(0, shift)];
+  const labels = ['a', 'b', 'c', 'd'];
+  const options = rotated.map((text, i) => ({ id: labels[i], text, label: text }));
+  const correctIdx = rotated.indexOf(ansText);
+
+  return {
+    question: `${spot.label}: You late-register with ${spot.heroStack.toLocaleString()} chips against ${spot.opponentCount} remaining opponents averaging ${spot.opponentStack.toLocaleString()} chips (payouts $${spot.payouts.join(' / $')}). What is your exact Malmuth-Harville ICM registration premium over chip EV?`,
+    heroCards: ['As', 'Ks'],
+    boardCards: [],
+    street: 'preflop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    options,
+    correctAnswer: labels[correctIdx],
+    correctAnswerText: ansText,
+    explanation: `Malmuth-Harville ICM gives $${eq.heroEquity.toFixed(2)} prize equity (${eq.itmProbPct}% ITM probability) versus $${eq.chipEv.toFixed(2)} linear chip EV, producing an exact +${eq.icmEdgePct.toFixed(1)}% immediate late-registration ICM premium.`,
+    exactMetrics: eq,
+  };
+}

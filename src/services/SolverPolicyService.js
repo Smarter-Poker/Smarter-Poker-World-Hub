@@ -250,12 +250,14 @@ export const CHART_GAME_TYPES = Object.freeze([
   'Tournament_9max_bba',
   'Tournament_6max_bba',
   'Tournament_6max_pko_bba',
+  'Tournament_6max_pko_late_bba',
   'Tournament_3max_bba',
 ]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
 export const TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_bba';
+export const TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_late_bba';
 export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze(
-  CHART_GAME_TYPES.filter((type) => /^Tournament_(?:\d+max_(?:pko_)?)?bba$/.test(type))
+  CHART_GAME_TYPES.filter((type) => /^Tournament_(?:\d+max_(?:pko_(?:late_)?)?)?bba$/.test(type))
 );
 // First-in jams for seats with several players still to act, solved with
 // overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
@@ -311,6 +313,7 @@ const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze({
     ])
   ),
   [TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE]: 6,
+  [TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE]: 6,
 });
 const CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE = Object.freeze({
   9: new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN']),
@@ -367,7 +370,8 @@ export function assertValidChartPolicyRow(chart) {
   const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
   const expectedAction = jamOpener ? 'call' : 'push';
   const multiwayOpeners =
-    chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE
+    chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE ||
+    chart.game_type === TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE
       ? CHART_PKO_6MAX_JAM_OPENERS
       : CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
   // A re-jam chart is the six-handed ante solve, the hero a seat behind the raiser.
@@ -1474,7 +1478,9 @@ export class SolverPolicyService {
           ? ['no_postflop_use', 'no_unmodeled_action_lines', 'replies_to_raise_all_in_or_fold']
           : chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE
             ? ['no_postflop_use', 'no_unmodeled_action_lines', 'pko_equal_stacks_quarter_starting_bounty']
-            : ['no_postflop_use', 'no_unmodeled_action_lines'],
+            : chart.game_type === TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE
+              ? ['no_postflop_use', 'no_unmodeled_action_lines', 'pko_equal_stacks_half_accumulated_bounty']
+              : ['no_postflop_use', 'no_unmodeled_action_lines'],
       },
       confidence: 0.92,
       fallbackReason: options.fallbackReason || null,

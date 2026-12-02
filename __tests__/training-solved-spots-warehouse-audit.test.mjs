@@ -19,7 +19,7 @@ test('warehouse audit reads exactly 21 Training Pio family/stack contracts', () 
   assert.ok(contracts.some(({ family, stack }) => family === 'postflop_complete' && stack === 100));
   assert.ok(contracts.some(({ family, stack }) => family === 'spin_3max_icm' && stack === 20));
   const hu100 = contracts.find(({ family, stack }) => family === 'hu_cash' && stack === 100);
-  assert.deepEqual(hu100.preflopGames, ['cash-001', 'cash-008']);
+  assert.deepEqual(hu100.preflopGames, ['cash-001']);
   assert.equal(hu100.games.length, 20);
 });
 

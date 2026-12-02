@@ -23,15 +23,16 @@ import sys
 import time
 import numpy as np
 
-WT_NASH = '/Volumes/SmarterWork/agent-work/extreme-capacity/ag-training-next-0cdd1b9a/wt/scripts/nash-pushfold'
-sys.path.insert(0, WT_NASH)
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 from build_facing_jam_migration import CLASSES  # noqa: E402
 from solver_nway import N, COMBOS, strategy_from_regret, sweep, _share_table  # noqa: E402
 
 SEATS6 = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']
 SB_SEAT, BB_SEAT = 4, 5
 ANTE = 1.0
-BOUNTY_FACTOR = 0.25  # +0.25 * S BB-equivalent instant cash bounty per KO
+BOUNTY_FACTOR = float(os.environ.get('PKO_BOUNTY_FACTOR', '0.25'))  # +0.25 * S BB-equivalent (or 0.50 for late-stage multi-way PKO)
 
 
 class GamePKO:
@@ -371,8 +372,9 @@ def cmd_solve(pool_dir, out_path, depths=(6, 8, 10, 12, 15), workers=20, n_train
         print(f'[{time.time() - t0:6.1f}s] {msg}', flush=True)
 
     runner = RunnerPKO(pool_dir, seeds, workers)
+    model_name = os.environ.get('PKO_MODEL_NAME', 'jam_fold_nash_pko_6max_bb_ante_v1')
     results = json.load(open(out_path)) if os.path.exists(out_path) else dict(
-        model='jam_fold_nash_pko_6max_bb_ante_v1',
+        model=model_name,
         table_size=6,
         ante_bb=ANTE,
         bounty_cash_factor=BOUNTY_FACTOR,

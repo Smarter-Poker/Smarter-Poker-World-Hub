@@ -22,6 +22,7 @@ const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
 const WAVE2 = 'training-wave2-pio380-20261201';
 const WAVE4 = 'training-wave4-spin-pio380-20261202';
 const WAVE5 = 'training-wave5-pio380-20261202';
+const WAVE6 = 'training-wave6-pio380-20261202';
 
 export const PIO_V31_LEVELS = 10;
 export const PIO_V31_QUESTIONS_PER_LEVEL = 60;
@@ -437,6 +438,16 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     formats: Object.freeze(['nodelock_wave5']),
     acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
   }),
+  'mtt-010': Object.freeze({
+    title: 'Squeeze Master',
+    formats: Object.freeze(['mtt_wave6']),
+    acceptsSpot: (spot) => spot.dataset === WAVE6 && spot.potType === 'squeeze',
+  }),
+  'adv-019': Object.freeze({
+    title: 'Solver Scripts',
+    formats: Object.freeze(['cash', 'cash_wave2']),
+    acceptsSpot: (spot) => (spot.dataset === WAVE2 || spot.dataset === R8) && spot.street === 'flop',
+  }),
   'study-group': Object.freeze({
     title: 'Study Group',
     formats: Object.freeze(['cash', 'mtt']),
@@ -451,6 +462,7 @@ export function pioV31GamesForSpot(spot) {
     && !(spot.potType === '3bet' && spot.format === 'cash_wave2')
     && !(spot.potType === 'limped' && spot.format === 'spins_wave4')
     && !(spot.potType === '4bet' && spot.format === 'cash_wave5')
+    && !(spot.potType === 'squeeze' && spot.format === 'mtt_wave6')
   ) return [];
   if (spot.objective === 'icm' && !spot.icmModelId) return [];
   return Object.entries(PIO_V31_GAME_CATALOG)

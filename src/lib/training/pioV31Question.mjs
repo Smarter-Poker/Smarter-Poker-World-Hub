@@ -140,6 +140,20 @@ export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
       }),
     }),
   }),
+  // Training Wave 6 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // 9-Max 30 BB & 40 BB BBA 3-Bet Squeeze Pots (mtt-010 Squeeze Master).
+  'training-wave6-pio380-20261202': Object.freeze({
+    label: 'Wave 6',
+    families: Object.freeze({
+      gto_v31_training_mtt: Object.freeze({
+        tableSizes: Object.freeze([9]),
+        format: 'mtt',
+        catalogFormat: 'mtt_wave6',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['chip_ev']),
+      }),
+    }),
+  }),
 });
 
 /** The serving rule for one row's dataset and family, or null. */
@@ -259,6 +273,15 @@ export function reconstructPioV31Preflop(read) {
       }
       actions.push({ street: 'preflop', actor: explicit.fourBettor, action: 'raise', amountChips: explicit.fourBetChips });
       actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.fourBetChips });
+    } else if (explicit.potType === 'squeeze') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
+        else if (seat === explicit.flatCaller) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: explicit.openChips });
+        else if (seat === explicit.threeBettor) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.threeBetChips });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+      actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.threeBetChips });
+      actions.push({ street: 'preflop', actor: explicit.flatCaller, action: 'fold', amountChips: null });
     } else if (explicit.potType === '3bet') {
       for (const seat of order) {
         if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
@@ -289,6 +312,7 @@ export function reconstructPioV31Preflop(read) {
       openerSeat: explicit.opener,
       openChips: explicit.openChips,
       openBb: explicit.openChips / chipsPerBb,
+      flatCallerSeat: explicit.flatCaller || null,
       threeBettorSeat: explicit.threeBettor,
       threeBetChips: explicit.threeBetChips,
       threeBetBb: explicit.threeBetChips ? explicit.threeBetChips / chipsPerBb : null,
@@ -716,6 +740,18 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       ? 'you call'
       : `the ${seatWords(preflop.callerSeat)} calls`;
     preflopLine = `Preflop: ${openPart}${foldedWords}, ${threeBetPart}, ${fourBetPart}, and ${callPart}.`;
+  } else if (preflop.potType === 'squeeze') {
+    const openPart = preflop.openerSeat === heroSeat
+      ? `You raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`
+      : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.openBb)} BB`;
+    const flatPart = `the ${seatWords(preflop.flatCallerSeat)} calls`;
+    const squeezePart = preflop.threeBettorSeat === heroSeat
+      ? `you squeeze to ${formatBb(preflop.threeBetBb)} BB from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.threeBettorSeat)} squeezes to ${formatBb(preflop.threeBetBb)} BB`;
+    const callPart = preflop.callerSeat === heroSeat
+      ? 'you call'
+      : `the ${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${openPart}, ${flatPart}, ${squeezePart}, ${callPart}, and the ${seatWords(preflop.flatCallerSeat)} folds.`;
   } else if (preflop.potType === '3bet') {
     const openPart = preflop.openerSeat === heroSeat
       ? `You raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`

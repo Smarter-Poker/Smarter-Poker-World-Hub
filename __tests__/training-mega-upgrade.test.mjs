@@ -33,7 +33,10 @@ const {
   exactRemainingCombos,
   exactRangeComboCount,
   exactSymmetricLateRegIcmEquity,
+  buildComboCountingDrill,
+  buildLateRegIcmDrill,
 } = await load('src/lib/training/deterministicMathGames.mjs');
+const { generateCuratedPokerConceptBatch } = await load('src/lib/training/curatedPokerConcepts.js');
 
 function makeSyntheticRiverSpot() {
   const zero = () => new Array(1326).fill(0);
@@ -243,4 +246,29 @@ test('4. UI & API mega-upgrade wiring invariants remain intact', () => {
 
   const pfLib = read('pages/api/training/pushfold-chart-library.js');
   assert.match(pfLib, /from\('memory_charts_gold'\)/);
+
+  const rakeApi = read('pages/api/training/rake-comparison.js');
+  assert.match(rakeApi, /overbet100_btn_bb_%/, 'rake-comparison must query exact 100 BB BTN vs BB SRP zero-rake twin');
+});
+
+test('5. Wave 6 exact analytical math drills wire adv-013 Combo Counting and mtt-023 Registration Edge', () => {
+  const combo = buildComboCountingDrill(0, 1);
+  assert.ok(combo && combo.options.length === 4);
+  assert.equal(combo.exactMetrics.total, 10);
+  assert.equal(combo.correctAnswerText, '10 Combos');
+
+  const icm = buildLateRegIcmDrill(0, 1);
+  assert.ok(icm && icm.options.length === 4);
+  assert.ok(icm.exactMetrics.icmEdgePct > 0);
+  assert.match(icm.correctAnswerText, /^\+\d+\.\d+% ICM Edge/);
+
+  const advBatch = generateCuratedPokerConceptBatch({ gameId: 'adv-013', count: 3, level: 1 });
+  assert.equal(advBatch.length, 3);
+  assert.match(advBatch[0].question, /exact combinations/i);
+  assert.ok(advBatch[0].scenario.exactMathMetrics);
+
+  const regBatch = generateCuratedPokerConceptBatch({ gameId: 'mtt-023', count: 3, level: 1 });
+  assert.equal(regBatch.length, 3);
+  assert.match(regBatch[0].question, /Malmuth-Harville ICM/i);
+  assert.ok(regBatch[0].scenario.exactMathMetrics.icmEdgePct > 0);
 });

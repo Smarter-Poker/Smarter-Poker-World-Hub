@@ -45,6 +45,12 @@ export function chartAnswerSource(question) {
       caveat: 'It is a jam-or-fold PKO equilibrium for equal stacks with starting bounties, not a full-game postflop solve.',
     };
   }
+  if (gameType === 'Tournament_6max_pko_late_bba') {
+    return {
+      subject: 'The computed 6-handed late-stage multi-way PKO push/fold equilibrium (1 BB ante, equal stacks, +0.50x accumulated cash bounty per knockout)',
+      caveat: 'It is a jam-or-fold late-stage PKO equilibrium for equal stacks with doubled accumulated bounties, not a full-game postflop solve.',
+    };
+  }
   const firstIn = /^Tournament_(\d+)max_bba$/.exec(gameType);
   if (firstIn) {
     return {

@@ -60,6 +60,7 @@ export const PUSHFOLD_GAMES = Object.freeze([
   Object.freeze({ gameId: 'mtt-009', minStackBb: 12, maxStackBb: 25, playerCount: 6, tableChip: '6-Max', facingRaise: true, raiseToBb: 2 }),
   Object.freeze({ gameId: 'mtt-005', minStackBb: 6, maxStackBb: 12, playerCount: 6, tableChip: '6-Max' }),
   Object.freeze({ gameId: 'mtt-011', minStackBb: 8, maxStackBb: 13, playerCount: 9, tableChip: '9-Max' }),
+  Object.freeze({ gameId: 'mtt-020', minStackBb: 6, maxStackBb: 15, playerCount: 6, tableChip: '6-Max' }),
 ]);
 
 const PROMPT_SEATS = Object.freeze([
