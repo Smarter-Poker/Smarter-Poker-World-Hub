@@ -3,6 +3,8 @@ import { useRouter } from 'next/router';
 import TriviaConsole from '../console/TriviaConsole';
 import {
     deriveCompetitiveLobbyState,
+    formatLobbyHorseMetric,
+    getLobbyPrizePoolDisplay,
     getRegistrationLabel,
     getTournamentClock,
     getTournamentHeadline,
@@ -481,15 +483,23 @@ export default function CompetitiveLobbyBriefing({
         && authState === 'authenticated'
         && pvpResource.status === 'ready'
         && !showResume;
+    const firstNightlyFree = Boolean(
+        featuredTournament?.viewer?.firstNightlyFree === true
+        && !featuredTournament?.viewer?.entered
+        && ['scheduled', 'registration'].includes(featuredTournament?.state),
+    );
+    const prizePoolDisplay = getLobbyPrizePoolDisplay(featuredTournament);
     const tournamentActionLabel = scheduleResource.status === 'stale'
         ? 'Verify Tournament'
         : featuredTournament?.viewer?.entered
             ? 'Open My Run'
-            : featuredTournament?.state === 'live'
-                ? 'View Live Bracket'
-                : featuredTournament?.state === 'settled'
-                    ? 'View Results'
-                    : 'View Tournament';
+            : firstNightlyFree
+                ? 'Enter Free'
+                : featuredTournament?.state === 'live'
+                    ? 'View Live Bracket'
+                    : featuredTournament?.state === 'settled'
+                        ? 'View Results'
+                        : 'View Tournament';
 
     return (
         <section
@@ -531,7 +541,7 @@ export default function CompetitiveLobbyBriefing({
                         <dl className={`${styles.readout} ${styles.tournamentReadout}`}>
                             <div className={styles.readoutRow}>
                                 <dt>Entry</dt>
-                                <dd>{formatDiamondMetric(featuredTournament?.entryFee)}</dd>
+                                <dd>{firstNightlyFree ? 'Free (First Nightly)' : formatDiamondMetric(featuredTournament?.entryFee)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Rake</dt>
@@ -543,20 +553,22 @@ export default function CompetitiveLobbyBriefing({
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Smarter Horses</dt>
-                                <dd>{formatMetric(featuredTournament?.horsesEntered)}</dd>
+                                <dd>{formatLobbyHorseMetric(featuredTournament)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>Human Seats Open</dt>
                                 <dd>{formatMetric(featuredTournament?.humanSeatsRemaining)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>Prize Pool</dt>
-                                <dd>{formatDiamondMetric(featuredTournament?.estimatedPrizePool)}</dd>
+                                <dt>{prizePoolDisplay.label}</dt>
+                                <dd>{formatDiamondMetric(prizePoolDisplay.amount)}</dd>
                             </div>
                         </dl>
                         <p className={styles.zoneDetail}>
                             {featuredTournament
-                                ? 'Single elimination. Human and Smarter Horse entries are disclosed before play.'
+                                ? firstNightlyFree
+                                    ? 'Your First Nightly Is Free. Single elimination. Human and Smarter Horse entries are disclosed before play.'
+                                    : 'Single elimination. Human and Smarter Horse entries are disclosed before play.'
                                 : tournamentsEnabled
                                     ? 'Waiting for the official nightly event to be posted.'
                                     : 'Nightly tournament upgrades are in progress.'}

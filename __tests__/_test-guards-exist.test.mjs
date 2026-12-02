@@ -1173,6 +1173,10 @@ import './trivia-server-hardening-20261130.test.mjs';
 // 2026-12-01: Nightly acquisition - projected prize pool, noon and 7:30 PM
 // invites, first Nightly free, Daily to Nightly links.
 import './trivia-nightly-acquisition.test.mjs';
+// 2026-12-01: Trivia hardening continuation - lobby projected pool & first
+// Nightly free, Web Push TTLs for reminder/round-live/invites, entered-player
+// device-push CTA, and v3-aware daily cron health.
+import './trivia-nightly-hardening-20261201.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';

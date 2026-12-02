@@ -51,7 +51,12 @@ function sanitizeTournamentInstance(raw) {
         ? {
             entered: raw.viewer.entered === true,
             entryState: safeString(raw.viewer.entryState, 40),
+            freeEntry: raw.viewer.freeEntry === true,
+            firstNightlyFree: raw.viewer.firstNightlyFree === true,
         }
+        : null;
+    const prizePoolBasis = raw.prizePoolBasis === 'projected' || raw.prizePoolBasis === 'actual'
+        ? raw.prizePoolBasis
         : null;
 
     return {
@@ -71,8 +76,55 @@ function sanitizeTournamentInstance(raw) {
         humansEntered: safeInteger(raw.humansEntered),
         humanSeatsRemaining: safeInteger(raw.humanSeatsRemaining),
         estimatedPrizePool: safeInteger(raw.estimatedPrizePool),
+        projectedEntrants: safeInteger(raw.projectedEntrants),
+        projectedPrizePool: safeInteger(raw.projectedPrizePool),
+        prizePoolBasis,
         viewer,
     };
+}
+
+/**
+ * Resolves the Nightly prize pool display for the lobby briefing from
+ * server-published fields only (never computed client-side). Before the field
+ * locks, leads with the server's projected pool instead of 0 Diamonds.
+ */
+export function getLobbyPrizePoolDisplay(tournament) {
+    if (!tournament) {
+        return { label: 'Prize Pool', amount: null, isProjected: false };
+    }
+    if (
+        tournament.prizePoolBasis === 'projected'
+        && Number.isInteger(tournament.projectedPrizePool)
+        && tournament.projectedPrizePool > 0
+    ) {
+        return {
+            label: 'Projected Prize Pool',
+            amount: tournament.projectedPrizePool,
+            isProjected: true,
+        };
+    }
+    return {
+        label: 'Prize Pool',
+        amount: Number.isInteger(tournament.estimatedPrizePool) ? tournament.estimatedPrizePool : null,
+        isProjected: false,
+    };
+}
+
+/**
+ * Formats the lobby Smarter Horses count so an unopened field shows its
+ * server-published target (e.g. "0 / 112 Target") rather than a bare "0".
+ */
+export function formatLobbyHorseMetric(tournament) {
+    if (!tournament || !Number.isInteger(tournament.horsesEntered)) return 'Pending';
+    if (
+        tournament.horsesEntered === 0
+        && Number.isInteger(tournament.horseTarget)
+        && tournament.horseTarget > 0
+        && ['scheduled', 'registration'].includes(tournament.state)
+    ) {
+        return `0 / ${tournament.horseTarget.toLocaleString('en-US')} Target`;
+    }
+    return tournament.horsesEntered.toLocaleString('en-US');
 }
 
 export function sanitizeNightlySchedule(raw) {
