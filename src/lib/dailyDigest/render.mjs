@@ -414,21 +414,38 @@ export function attentionHtml(digest) {
         return `<tr><td style="padding:14px 16px;border:1px solid ${C.line};border-radius:10px;background:${C.row};color:${C.green};font-size:14px;font-weight:600;">Nothing needs your attention.</td></tr>`;
     }
     const s = digest.attention_status || {};
-    const head = `<div style="color:${C.red};font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Needs Your Attention (${items.length})</div>`
+    const openItems = items.filter((it) => it.status !== 'fixed');
+    const fixedItems = items.filter((it) => it.status === 'fixed');
+    const allFixed = openItems.length === 0 && fixedItems.length > 0;
+    const borderColor = allFixed ? C.green : C.red;
+    const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
+    const titleColor = allFixed ? C.green : C.red;
+    const head = `<div style="color:${titleColor};font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Needs Your Attention (${items.length})</div>`
         + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
-    const list = items
-        .map((it) => {
-            const color = it.severity === 'critical' ? C.red : C.amber;
-            const status = STATUS_LABEL[it.status] || 'Not Yet Picked Up';
-            const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
-            return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
-                + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
-                + `<div style="margin:3px 0 0 16px;font-size:11px;color:${sColor};">${esc(status)}${it.resolution ? ` - ${esc(cleanClip(it.resolution, 200))}` : ''}</div>`
-                + alertFixLines(it).map((line) => `<div style="margin:2px 0 0 16px;font-size:11px;color:${C.muted};">${esc(line)}</div>`).join('')
-                + `</td></tr>`;
-        })
-        .join('');
-    return `<tr><td style="padding:16px;border:1px solid ${C.red};border-radius:10px;background:#1a0d10;">${head}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">${list}</table></td></tr>`;
+    const renderItem = (it) => {
+        const color = it.status === 'fixed' ? C.green : it.severity === 'critical' ? C.red : C.amber;
+        const status = STATUS_LABEL[it.status] || 'Not Yet Picked Up';
+        const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
+        return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
+            + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
+            + `<div style="margin:3px 0 0 16px;font-size:11px;color:${sColor};">${esc(status)}${it.resolution ? ` - ${esc(cleanClip(it.resolution, 200))}` : ''}</div>`
+            + alertFixLines(it).map((line) => `<div style="margin:2px 0 0 16px;font-size:11px;color:${C.muted};">${esc(line)}</div>`).join('')
+            + `</td></tr>`;
+    };
+    const subhead = (label, color) => `<tr><td style="padding:8px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${color};">${esc(label)}</td></tr>`;
+    let list = '';
+    if (openItems.length && fixedItems.length) {
+        list = subhead(`Still Open (${openItems.length})`, C.amber)
+            + openItems.map(renderItem).join('')
+            + subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
+            + fixedItems.map(renderItem).join('');
+    } else if (allFixed) {
+        list = subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
+            + fixedItems.map(renderItem).join('');
+    } else {
+        list = openItems.map(renderItem).join('');
+    }
+    return `<tr><td style="padding:16px;border:1px solid ${borderColor};border-radius:10px;background:${bgColor};">${head}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">${list}</table></td></tr>`;
 }
 
 function listCard(title, rows) {
@@ -1302,9 +1319,24 @@ export function buildText(digest, opts = {}) {
     }
     const items = digest.attention || [];
     lines.push(items.length ? `NEEDS YOUR ATTENTION (${items.length})` : 'Nothing needs your attention.');
-    for (const it of items) {
-        lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
-        for (const line of alertFixLines(it)) lines.push(`    ${line}`);
+    const openItems = items.filter((it) => it.status !== 'fixed');
+    const fixedItems = items.filter((it) => it.status === 'fixed');
+    const pushItemLines = (list) => {
+        for (const it of list) {
+            lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
+            for (const line of alertFixLines(it)) lines.push(`    ${line}`);
+        }
+    };
+    if (openItems.length && fixedItems.length) {
+        lines.push(`Still Open (${openItems.length}):`);
+        pushItemLines(openItems);
+        lines.push(`Resolved / Verified (${fixedItems.length}):`);
+        pushItemLines(fixedItems);
+    } else if (!openItems.length && fixedItems.length) {
+        lines.push(`Resolved / Verified (${fixedItems.length}):`);
+        pushItemLines(fixedItems);
+    } else {
+        pushItemLines(openItems);
     }
     const periods = updatePeriodTitles(digest);
     lines.push('', periods.day.toUpperCase());

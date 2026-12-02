@@ -78,3 +78,45 @@ def record_alert(source, message, batch_id, supabase_url, service_key):
         'p_source': source, 'p_event_key': event_key,
         'p_alertname': 'ScraperFailure', 'p_status': 'firing',
         'p_severity': 'critical', 'p_payload': evidence})
+
+
+def record_local_runtime_alert(
+    source, event_key, alertname, severity, payload,
+    supabase_url, service_key, opener=None,
+):
+    """Record a firing local-runtime operational alert addressed to the fleet."""
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError('source is required')
+    if not isinstance(event_key, str) or not event_key.strip():
+        raise ValueError('event_key is required')
+    return deliver(supabase_url, service_key, {
+        'p_source': source,
+        'p_event_key': event_key,
+        'p_alertname': alertname,
+        'p_status': 'firing',
+        'p_severity': severity,
+        'p_payload': dict(payload or {}),
+    }, opener=opener)
+
+
+def resolve_local_runtime_alert(
+    source, event_key, alertname, resolved_at, payload,
+    supabase_url, service_key, opener=None,
+):
+    """Emit the matching :resolved twin verified by fn_sp_original_alert_proof."""
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError('source is required')
+    if not isinstance(event_key, str) or not event_key.strip():
+        raise ValueError('event_key is required')
+    base_key = event_key[:-9] if event_key.endswith(':resolved') else event_key
+    body = dict(payload or {})
+    body['resolves'] = base_key
+    body['resolved_at'] = resolved_at
+    return deliver(supabase_url, service_key, {
+        'p_source': source,
+        'p_event_key': base_key + ':resolved',
+        'p_alertname': alertname,
+        'p_status': 'resolved',
+        'p_severity': 'info',
+        'p_payload': body,
+    }, opener=opener)

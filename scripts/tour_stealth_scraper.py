@@ -1781,6 +1781,118 @@ def write_heartbeat(**kw):
         pass
 
 
+TOUR_RUNTIME_ALERT_SOURCE = "local.tour-scraper-runtime"
+LAYOUT_DRIFT_CONSECUTIVE_ERRORS = 2
+SERIES_KEYWORDS_RE = re.compile(
+    r"\b(poker\s+open|deep\s*stack|championship|circuit|main\s+event|poker\s+series|poker\s+tour)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_pending_unlinked_cards(parser_notes: list) -> list:
+    """Extract announced yearless/unlinked cards reported by tour parsers (e.g. Borgata Winter Poker Open)."""
+    pending = []
+    for note in parser_notes or []:
+        text = str(note or "")
+        low = text.lower()
+        if ("yearless" in low or "no pdf" in low or "unlinked" in low
+                or "not published yet" in low):
+            pending.append(text[:160])
+    return pending
+
+
+def detect_layout_drift(valid_page: bool, stops: list, html: str, prior_error_count: int) -> bool:
+    """Flag early layout drift when a valid poker page returns 0 stops on 2+ consecutive runs."""
+    if not valid_page or stops:
+        return False
+    if int(prior_error_count or 0) + 1 < LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+        return False
+    return bool(SERIES_KEYWORDS_RE.search(html or ""))
+
+
+def load_tour_health_map() -> dict:
+    """Read current scrape_status, error_count, and scrape_selectors per tour_code."""
+    rows = sb_get(
+        "tour_source_registry",
+        "?select=tour_code,scrape_status,error_count,scrape_selectors&is_active=eq.true",
+    )
+    out = {}
+    for r in rows or []:
+        code = str(r.get("tour_code") or "").strip().upper()
+        if code:
+            out[code] = {
+                "scrape_status": str(r.get("scrape_status") or "").strip().lower(),
+                "error_count": int(r.get("error_count") or 0),
+                "scrape_selectors": r.get("scrape_selectors") if isinstance(r.get("scrape_selectors"), dict) else {},
+            }
+    return out
+
+
+def sync_tour_source_alerts(
+    code: str,
+    status: str,
+    prior_status: str,
+    prior_error_count: int,
+    layout_drift: bool,
+    detail: dict,
+    now_iso: str,
+    *,
+    supabase_url: str = "",
+    service_key: str = "",
+    opener=None,
+) -> list:
+    """Emit firing or :resolved local-runtime operational alerts for tour source health."""
+    url = supabase_url or SUPABASE_URL
+    key = service_key or SUPABASE_KEY
+    if not url or not key:
+        return []
+    import operational_alerts
+    emitted = []
+    stale_key = f"tour-source-stale:{code}"
+    drift_key = f"tour-layout-drift:{code}"
+    if status == "error":
+        payload = {"tour_code": code, "consecutive_errors": int(prior_error_count or 0) + 1, **dict(detail or {})}
+        operational_alerts.record_local_runtime_alert(
+            TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
+            "warning", payload, url, key, opener=opener,
+        )
+        emitted.append(("firing", stale_key))
+        if layout_drift:
+            operational_alerts.record_local_runtime_alert(
+                TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
+                "warning", payload, url, key, opener=opener,
+            )
+            emitted.append(("firing", drift_key))
+    elif status in {"active", "pending"} and (prior_status == "error" or int(prior_error_count or 0) > 0):
+        payload = {"tour_code": code, "scrape_status": status, **dict(detail or {})}
+        operational_alerts.resolve_local_runtime_alert(
+            TOUR_RUNTIME_ALERT_SOURCE, stale_key, "DailyDigest.tour_sources_stale",
+            now_iso, payload, url, key, opener=opener,
+        )
+        emitted.append(("resolved", stale_key + ":resolved"))
+        if int(prior_error_count or 0) >= LAYOUT_DRIFT_CONSECUTIVE_ERRORS:
+            operational_alerts.resolve_local_runtime_alert(
+                TOUR_RUNTIME_ALERT_SOURCE, drift_key, "TourLayoutDriftSuspected",
+                now_iso, payload, url, key, opener=opener,
+            )
+            emitted.append(("resolved", drift_key + ":resolved"))
+    return emitted
+
+
+def update_tour_registry_diagnostics(
+    code: str,
+    error_count: int,
+    last_error: str = None,
+    scrape_selectors: dict = None,
+) -> bool:
+    """Persist non-blocking diagnostic telemetry (error_count, last_error, pending cards)."""
+    filt = f"tour_code=eq.{urllib.parse.quote(code)}"
+    body = {"error_count": int(error_count), "last_error": last_error}
+    if scrape_selectors is not None:
+        body["scrape_selectors"] = scrape_selectors
+    return sb_patch("tour_source_registry", filt, body)
+
+
 def update_tour_registry(code: str, checked_at: str, status: str,
                          events_count: int) -> bool:
     """Persist registry health without stamping success before it is proven."""
@@ -1831,6 +1943,7 @@ def main():
         raise SystemExit(2)
 
     tours = load_tours()
+    prior_health = {} if args.dry_run else load_tour_health_map()
     if args.tour:
         tours = [t for t in tours if t[0] == args.tour.upper()]
     if not tours:
@@ -2055,9 +2168,43 @@ def main():
             # tour_source_registry is the authoritative registry loaded above.
             # The older tour_scrape_registry contains a different 13-code seed
             # and silently matched no row for half of the active tour catalog.
+            prior = prior_health.get(code, {})
+            prior_status = prior.get("scrape_status", "")
+            prior_err_cnt = int(prior.get("error_count", 0))
+            pending_cards = extract_pending_unlinked_cards(parser_notes)
+            layout_drift = detect_layout_drift(valid_page, stops, html, prior_err_cnt)
+            next_err_cnt = 0 if status in {"active", "pending"} else prior_err_cnt + 1
+            err_summary = None
+            if status == "error":
+                prefix = "layout_drift_suspected: " if layout_drift else ""
+                err_summary = (prefix + ("; ".join(parser_notes[:4]) or source_context_reason or "0 stops extracted"))[:400]
+            selectors = dict(prior.get("scrape_selectors") or {})
+            if pending_cards:
+                selectors["pending_unlinked_cards"] = pending_cards
+                selectors["pending_unlinked_observed_at"] = now_iso
+            elif "pending_unlinked_cards" in selectors:
+                selectors.pop("pending_unlinked_cards", None)
+                selectors.pop("pending_unlinked_observed_at", None)
             if not update_tour_registry(code, now_iso, status, found):
                 source_errors += 1
                 write_errors += 1
+            else:
+                try:
+                    update_tour_registry_diagnostics(
+                        code, next_err_cnt, err_summary,
+                        selectors if (pending_cards or "pending_unlinked_cards" in (prior.get("scrape_selectors") or {})) else None,
+                    )
+                except Exception:
+                    pass
+                try:
+                    sync_tour_source_alerts(
+                        code, status, prior_status, prior_err_cnt, layout_drift,
+                        {"url": final_url or url, "events_count": found, "last_error": err_summary,
+                         "pending_unlinked_cards": pending_cards},
+                        now_iso,
+                    )
+                except Exception as exc:
+                    log(f"    [ALERT] runtime alert sync failed for {code}: {exc}")
         heartbeat_status = "degraded" if source_errors else "running"
         write_heartbeat(status=heartbeat_status, tours_done=i + 1, stops_found=total_stops,
                         records_attempted=total_attempted, records_written=total_written,

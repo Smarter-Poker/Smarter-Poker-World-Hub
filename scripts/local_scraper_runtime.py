@@ -34,7 +34,8 @@ INPUTS = ('pokeratlas-slug-map.json',)
 COMPONENTS = {
     'pokeratlas': (FILES, INPUTS),
     'tours': (('scripts/tour_stealth_scraper.py', 'scripts/scraper_data_truth.py',
-               'scripts/browser_heal.py', 'scripts/supervised_runtime.py'), ()),
+               'scripts/browser_heal.py', 'scripts/supervised_runtime.py',
+               'scripts/operational_alerts.py'), ()),
     'tournaments': (('scripts/tournament-schedule-daemon.py',
                      'scripts/scraper_data_truth.py', 'scripts/browser_heal.py',
                      'scripts/supervised_runtime.py'),
@@ -77,6 +78,50 @@ RESOLVE_RETRY_SECONDS = 5 * 60
 # build when a maintained plist does not.
 STOP_GRACE_SECONDS = 10
 LAUNCHD_EXIT_TIMEOUT_SECONDS = 30
+# External storage headroom threshold (2026-12-02): warn before a work or
+# runtime volume runs out of free space and breaks installs or collector logs.
+MIN_FREE_STORAGE_BYTES = 5 * 1024 * 1024 * 1024
+
+
+def check_storage_headroom(path, min_free_bytes=MIN_FREE_STORAGE_BYTES):
+    """Inspect free bytes on the volume backing path without mutating anything."""
+    target = Path(path).resolve()
+    probe = target if target.exists() else target.parent
+    stat = os.statvfs(probe)
+    free_bytes = int(stat.f_bavail) * int(stat.f_frsize)
+    return {
+        'path': str(target),
+        'free_bytes': free_bytes,
+        'min_free_bytes': int(min_free_bytes),
+        'low_space': free_bytes < int(min_free_bytes),
+    }
+
+
+def check_runtime_drift(manifest, repository, ref='origin/main'):
+    """Compare the installed release revision against repository ref for this component."""
+    installed_sha = str(manifest.get('revision') or '')
+    component = manifest.get('component', 'pokeratlas')
+    files, _ = COMPONENTS.get(component, ((), ()))
+    repo_sha = subprocess.check_output(
+        ['git', '-C', str(repository), 'rev-parse', '--verify', ref],
+        stderr=subprocess.DEVNULL,
+    ).decode().strip()
+    changed = []
+    if installed_sha and installed_sha != repo_sha and files:
+        diff_out = subprocess.check_output(
+            ['git', '-C', str(repository), 'diff', '--name-only',
+             f'{installed_sha}..{repo_sha}', '--', *files],
+            stderr=subprocess.DEVNULL,
+        ).decode().splitlines()
+        changed = [line.strip() for line in diff_out if line.strip()]
+    return {
+        'component': component,
+        'installed_sha': installed_sha,
+        'repo_sha': repo_sha,
+        'ref': ref,
+        'component_files_changed': changed,
+        'behind': bool(changed),
+    }
 
 
 class RuntimeFault(RuntimeError):
@@ -634,6 +679,15 @@ def run_logged(root, log_maintenance=None):
             revision = manifest['revision']
             component = manifest.get('component', 'pokeratlas')
             auth = credentials(credential_root(root))
+            try:
+                headroom = check_storage_headroom(root)
+                if headroom['low_space']:
+                    report(
+                        f"storage_low_headroom free_bytes={headroom['free_bytes']} "
+                        f"min_free_bytes={headroom['min_free_bytes']} path={headroom['path']}"
+                    )
+            except OSError:
+                pass
             env = dict(os.environ)
             env.pop('SUPABASE_KEY', None)
             env.update({'NEXT_PUBLIC_SUPABASE_URL': auth['url'],
@@ -696,9 +750,18 @@ def main():
                              args.component, args.credential_store)
             print(json.dumps({'installed_revision': result['revision'], 'files': len(result['files'])}))
         elif args.action == 'check':
-            _, manifest, _ = inspect_release(args.root.resolve())
-            credentials(credential_root(args.root.resolve()))
-            print(json.dumps({'revision': manifest['revision'], 'files': len(manifest['files']), 'ok': True}))
+            resolved_root = args.root.resolve()
+            _, manifest, _ = inspect_release(resolved_root)
+            credentials(credential_root(resolved_root))
+            payload = {
+                'revision': manifest['revision'],
+                'files': len(manifest['files']),
+                'ok': True,
+                'storage_headroom': check_storage_headroom(resolved_root),
+            }
+            if args.repository:
+                payload['runtime_drift'] = check_runtime_drift(manifest, args.repository)
+            print(json.dumps(payload))
         elif args.action == 'flush':
             flush_outbox(args.root.resolve())
         else:
