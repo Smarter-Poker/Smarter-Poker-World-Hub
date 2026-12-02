@@ -7,6 +7,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -288,7 +289,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     setRequeueNotice('Mastery progress reset. Fresh deck ready.');
   }
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
@@ -300,12 +301,14 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1260,
+        zIndex: 10140,
         background: 'rgba(3, 7, 18, 0.82)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 14,
+        paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))',
+        boxSizing: 'border-box',
       }}
     >
       <div
@@ -945,4 +948,9 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalNode, document.body);
+  }
+  return modalNode;
 }
