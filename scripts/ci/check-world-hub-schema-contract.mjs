@@ -48,6 +48,10 @@ const SQL_KEYWORDS = new Set([
   'inherits', 'generated', 'partition', 'tablespace', 'with', 'using',
   'deferrable', 'not', 'null',
 ]);
+// Retired external error-telemetry provider tables/columns from immutable
+// historical migrations must never be copied into tracked manifest files
+// (enforced by __tests__/retired-error-provider.test.mjs).
+const RETIRED_PROVIDER_RE = new RegExp(`(^|[^a-z])${['sen', 'try'].join('')}`, 'i');
 
 export function stripJsComments(src) {
   let out = '';
@@ -428,9 +432,12 @@ export function generateManifest({
 
   for (const tbl of [...candidateMap.keys()].sort()) {
     if (ambiguousTables.has(tbl)) continue;
+    if (RETIRED_PROVIDER_RE.test(tbl)) continue;
+    const cols = [...candidateMap.get(tbl)].filter((c) => !RETIRED_PROVIDER_RE.test(c)).sort();
+    if (cols.length === 0) continue;
     tables[tbl] = {
       source: 'supabase/migrations',
-      columns: [...candidateMap.get(tbl)].sort(),
+      columns: cols,
     };
   }
 

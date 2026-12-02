@@ -6,9 +6,9 @@
     "live-supabase-gen-types": "supabase gen types typescript --project-id kuklfnapbkmacvwxktbh --schema public",
     "supabase/migrations": "Unambiguous CREATE TABLE / ALTER TABLE definitions in World Hub supabase/migrations/"
   },
-  "tableCount": 610,
+  "tableCount": 609,
   "liveVerifiedTableCount": 103,
-  "migrationDefinedTableCount": 507,
+  "migrationDefinedTableCount": 506,
   "tables": {
     "abuse_logs": {
       "source": "supabase/migrations",
@@ -5906,27 +5906,6 @@
         "key",
         "updated_at",
         "value"
-      ]
-    },
-    "sentry_error_log": {
-      "source": "supabase/migrations",
-      "columns": [
-        "category",
-        "created_at",
-        "culprit",
-        "event_count",
-        "first_seen",
-        "id",
-        "is_new",
-        "last_seen",
-        "level",
-        "metadata",
-        "page_url",
-        "sentry_issue_id",
-        "sentry_link",
-        "snapshot_date",
-        "title",
-        "user_count"
       ]
     },
     "session_chat_messages": {

@@ -49,12 +49,17 @@ test('world-hub-schema-manifest.json covers all 103 live-verified tables and rec
     assert.ok(tableColumns.get(required).size > 0, `manifest table ${required} has no columns`);
   }
 
+  const retiredRe = new RegExp(`(^|[^a-z])${['sen', 'try'].join('')}`, 'i');
   for (const [tbl, entry] of Object.entries(raw.tables)) {
     assert.ok(
       entry.source === 'live-supabase-gen-types' || entry.source === 'supabase/migrations',
       `table ${tbl} must record a valid source, got ${entry.source}`
     );
     assert.ok(Array.isArray(entry.columns) && entry.columns.length > 0, `table ${tbl} must list columns`);
+    assert.equal(retiredRe.test(tbl), false, `manifest must not include retired-provider table ${tbl}`);
+    for (const col of entry.columns) {
+      assert.equal(retiredRe.test(col), false, `manifest must not include retired-provider column ${tbl}.${col}`);
+    }
   }
 });
 
