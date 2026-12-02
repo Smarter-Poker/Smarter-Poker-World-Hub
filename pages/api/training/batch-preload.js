@@ -929,13 +929,24 @@ export default async function handler(req, res) {
                   return targetPositions.includes(heroPos);
               })
               : rows;
+          // One solved spot gives a batch at most a few hands, however many
+          // of its hands the shared cache has collected across sessions. A
+          // fixed selection (duel, synced hand, one-hand recovery, attestation
+          // cohort) is served exactly as it was fixed.
+          const boundsSolvedSpotRepeats = !duelPayload
+              && !isSingleHandRecovery
+              && !attestationContinuationPrecommit
+              && !syncedResolution?.questions?.length;
           // The arena's default preset names a hero seat (the button) for
           // every cash game. A validated Pio catalog game deals the seats its
-          // solves were run from; when the named seat cannot fill a round,
-          // the round is dealt from every seat rather than topped up with
-          // concept questions.
+          // solves were run from; when the named seat cannot fill a round even
+          // after per-spot repeat capping (capHandsPerSolvedSpot), widen to
+          // every solved seat rather than topping up with concept questions.
+          const seatCandidateCount = boundsSolvedSpotRepeats
+              ? capHandsPerSolvedSpot(seatMatchedRows, { questionOf: (row) => row?.question_data }).length
+              : seatMatchedRows.length;
           const positionFilteredRows = declaredCfg?.validatedPioCatalog === true
-              && seatMatchedRows.length < questionCount
+              && seatCandidateCount < questionCount
               ? rows
               : seatMatchedRows;
           const selectableRows = positionFilteredRows.filter((row) => (
@@ -955,14 +966,6 @@ export default async function handler(req, res) {
           // pool before slicing. Sampling four arbitrary rows for a one-hand
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
-          // One solved spot gives a batch at most a few hands, however many
-          // of its hands the shared cache has collected across sessions. A
-          // fixed selection (duel, synced hand, one-hand recovery, attestation
-          // cohort) is served exactly as it was fixed.
-          const boundsSolvedSpotRepeats = !duelPayload
-              && !isSingleHandRecovery
-              && !attestationContinuationPrecommit
-              && !syncedResolution?.questions?.length;
           const cachedQuestions = (boundsSolvedSpotRepeats
               ? capHandsPerSolvedSpot(usable, { questionOf: (row) => row?.question_data })
               : usable
