@@ -76,13 +76,13 @@ export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass
     );
   }
 
-  if (analysis.potOddsPct !== null && (/call|fold|mdf|bluff|odds|defend|catch/.test(qLower) || lines.length < 2)) {
+  if (analysis.potOddsPct != null && (/call|fold|mdf|bluff|odds|defend|catch/.test(qLower) || lines.length < 2)) {
     lines.push(
       `Facing ${matrix.toCallBb} BB into ${matrix.potBb} BB requires ${analysis.potOddsPct}% raw equity; range-wide Minimum Defense Frequency (MDF) is ${analysis.mdfPct}%.`
     );
   }
 
-  if (analysis.topValueBlockedPct !== null && (/block|remov|bluff|value|why/.test(qLower) || lines.length < 3)) {
+  if (analysis.topValueBlockedPct != null && Array.isArray(analysis.holding) && analysis.holding.length > 0 && (/block|remov|bluff|value|why/.test(qLower) || lines.length < 3)) {
     lines.push(
       `Card removal: ${analysis.holding.join(' ')} blocks ${analysis.topValueBlockedPct}% of Villain's top-20% value combos (vs ${analysis.totalBlockedPct}% of total range).`
     );
