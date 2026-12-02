@@ -30,6 +30,7 @@ import {
   hudStatPath,
   renderHudStatDetailMarkdown,
 } from '../../../src/content/learn/hudStats';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function PokerHudStatDetailPage({ statData, allStats = [] }) {
   if (!statData) return null;
@@ -300,6 +301,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       statData,

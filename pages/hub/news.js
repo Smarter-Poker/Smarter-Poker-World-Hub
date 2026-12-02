@@ -1246,6 +1246,8 @@ function NewsHub() {
 
             if (res.ok && body.success) {
                 setSubscribed(true);
+                // Meta Pixel Lead: a newsletter sign-up reached the server.
+                import('../../src/lib/meta/pixel').then((m) => m.trackMetaLead('newsletter')).catch(() => {});
                 if (body.message) setSubscribeMessage(body.message);
             } else {
                 setSubscribeError(body.error || body.message || `Subscription failed (${res.status})`);

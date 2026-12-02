@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
+import { supabase } from '../../../src/lib/supabase';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
@@ -19,6 +20,7 @@ import {
 } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import {
     buildMissDrillQuestions,
+    buildWeakSpotSmartPracticeDeck,
     getLeitnerBoxLabel,
     isItemMastered,
     loadStudyBookmarks,
@@ -166,6 +168,7 @@ export default function TriviaStudyDeck() {
     const [srsState, setSrsState] = useState({});
     const [revengeState, setRevengeState] = useState({});
     const [bookmarkedItems, setBookmarkedItems] = useState([]);
+    const [categoryMastery, setCategoryMastery] = useState([]);
     const [hideMastered, setHideMastered] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -271,6 +274,18 @@ export default function TriviaStudyDeck() {
         setRevengeState(loadRevengeQueueState(resolved.id));
         setBookmarkedItems(loadStudyBookmarks(resolved.id));
         loadDeck(categoryFilter, cancelled);
+        supabase
+            .from('trivia_category_mastery')
+            .select('category, total_answered, correct_count, mastery_level')
+            .eq('user_id', resolved.id)
+            .then(({ data }) => {
+                if (!cancelled() && Array.isArray(data)) {
+                    setCategoryMastery(data);
+                }
+            })
+            .catch(() => {
+                // Non-blocking mastery enrichment; miss density still powers Smart Practice.
+            });
         return () => { stopped = true; };
     }, [avatarLoading, avatarUser?.id, categoryFilter, loadDeck, reloadKey]);
 
@@ -398,6 +413,17 @@ export default function TriviaStudyDeck() {
         return buildMissDrillQuestions(items.length > 0 ? items : filteredBookmarks, srsState, DRILL_QUESTION_LIMIT);
     }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
 
+    const smartPracticeDeck = useMemo(
+        () => buildWeakSpotSmartPracticeDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            categoryMastery,
+            srsState,
+            DRILL_QUESTION_LIMIT,
+        ),
+        [categoryMastery, filteredBookmarks, items, srsState],
+    );
+    const primaryWeakSpot = smartPracticeDeck.topWeakCategories[0] || null;
+
     const weakestCategoryLabel = deckPartition.weakestCategory
         ? (TRAINING_SPOT_MAP[deckPartition.weakestCategory]?.categoryLabel || deckPartition.weakestCategory)
         : null;
@@ -469,6 +495,23 @@ export default function TriviaStudyDeck() {
         setDrillCompleted(false);
         setDrillActive(true);
     }, [filteredBookmarks, items, revengeQueueItems, srsState, studyMode]);
+
+    const handleStartSmartPractice = useCallback(() => {
+        const { questions: selected } = buildWeakSpotSmartPracticeDeck(
+            items.length > 0 ? items : filteredBookmarks,
+            categoryMastery,
+            srsState,
+            DRILL_QUESTION_LIMIT,
+            Date.now(),
+        );
+        if (selected.length === 0) return;
+        setDrillQuestions(selected);
+        setDrillIndex(0);
+        setDrillSelectedOption(null);
+        setDrillResults([]);
+        setDrillCompleted(false);
+        setDrillActive(true);
+    }, [categoryMastery, filteredBookmarks, items, srsState]);
 
     // Auto-start zero-reward local Practice Drill once when arriving from a
     // "Train Your Weakest Spot" deep-link (?category=...&drill=1).
@@ -810,17 +853,31 @@ export default function TriviaStudyDeck() {
                                                 <span className="study-drill-launch-bar__meta">
                                                     Due Today: {formatTriviaDisplayNumber(deckPartition.counts.dueToday)}
                                                     {weakestCategoryLabel ? ` · Weakest: ${weakestCategoryLabel}` : ''}
+                                                    {primaryWeakSpot && primaryWeakSpot.accuracyPct !== null
+                                                        ? ` · Top Leak: ${primaryWeakSpot.label} (${primaryWeakSpot.accuracyPct}%)`
+                                                        : ''}
                                                 </span>
                                             </div>
-                                            <button
-                                                type="button"
-                                                data-start-miss-drill="true"
-                                                disabled={drillCandidates.length === 0}
-                                                className="study-btn study-btn--drill-cta"
-                                                onClick={handleStartMissDrill}
-                                            >
-                                                Quiz My Misses ({drillCandidates.length >= DRILL_QUESTION_LIMIT ? '10 Questions' : `${drillCandidates.length} ${drillCandidates.length === 1 ? 'Question' : 'Questions'}`})
-                                            </button>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                                <button
+                                                    type="button"
+                                                    data-smart-weak-spot-practice="true"
+                                                    disabled={smartPracticeDeck.questions.length === 0}
+                                                    className="study-btn study-btn--flip"
+                                                    onClick={handleStartSmartPractice}
+                                                >
+                                                    Smart Weak-Spot Practice ({smartPracticeDeck.questions.length})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    data-start-miss-drill="true"
+                                                    disabled={drillCandidates.length === 0}
+                                                    className="study-btn study-btn--drill-cta"
+                                                    onClick={handleStartMissDrill}
+                                                >
+                                                    Quiz My Misses ({drillCandidates.length >= DRILL_QUESTION_LIMIT ? '10 Questions' : `${drillCandidates.length} ${drillCandidates.length === 1 ? 'Question' : 'Questions'}`})
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div className="study-mode-tabs" role="tablist" aria-label="Spaced Repetition Study Modes">

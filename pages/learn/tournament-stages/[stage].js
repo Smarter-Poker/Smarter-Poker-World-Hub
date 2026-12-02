@@ -30,6 +30,7 @@ import {
   tournamentStagePath,
   renderTournamentStageDetailMarkdown,
 } from '../../../src/content/learn/tournamentStages';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function TournamentStageDetailPage({ stageData, allStages = [] }) {
   if (!stageData) return null;
@@ -294,6 +295,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       stageData,

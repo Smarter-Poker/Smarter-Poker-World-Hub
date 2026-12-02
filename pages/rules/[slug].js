@@ -47,7 +47,9 @@ export async function getStaticProps({ params }) {
 
   const peerRules = POKER_RULES.filter(
     (r) => r.category === rule.category && r.slug !== rule.slug
-  ).slice(0, 5);
+  )
+    .slice(0, 5)
+    .map(({ slug, title }) => ({ slug, title }));
 
   // A ruling links a glossary term only when /glossary/<slug> exists. The
   // rules named terms the glossary never defined (club-arena, side-pot,

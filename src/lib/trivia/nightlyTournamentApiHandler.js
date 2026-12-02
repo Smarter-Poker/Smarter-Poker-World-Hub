@@ -27,18 +27,28 @@ import { emitTriviaRealtimeBroadcast } from './realtimeBroadcast.mjs';
 
 /** Runs one already-gated nightly action. Exported for the legacy entry alias. */
 export async function runNightlyAction(action, req, res, sb) {
+    const requestStartMs = Date.now();
     const spec = NIGHTLY_ACTIONS[action];
+    const hasAuthHeaders = Boolean(req.headers?.authorization || req.headers?.cookie);
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     const { user } = await getServerUserWithFallback(req, sb).catch(() => ({ user: null }));
     if (spec.auth === 'required' && !user?.id) {
         return res.status(401).json({ success: false, error: 'authentication_required' });
     }
+    const isPublicEdgeCacheable = req.method === 'GET'
+        && spec.auth === 'optional'
+        && !user?.id
+        && !hasAuthHeaders;
     const input = req.method === 'GET' ? (req.query || {}) : (req.body || {});
     const built = buildNightlyRpc(action, input, user?.id || null);
     if (!built.ok) {
         return res.status(nightlyErrorStatus(built.error)).json({ success: false, error: built.error });
     }
+    const rpcStartMs = Date.now();
     const { data, error } = await sb.rpc(built.rpc, built.args);
+    const rpcMs = Math.max(0, Date.now() - rpcStartMs);
+    const totalMs = Math.max(rpcMs, Date.now() - requestStartMs);
+    res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${totalMs}`);
     if (error) {
         console.warn('[trivia nightly] rpc failed:', action, error.message || error);
         return res.status(500).json({ success: false, error: 'internal_error' });
@@ -60,6 +70,10 @@ export async function runNightlyAction(action, req, res, sb) {
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
     const projected = projectNightlyDto(action, data);
+    if (isPublicEdgeCacheable) {
+        res.setHeader('Cache-Control', 'public, s-maxage=3, stale-while-revalidate=10');
+        res.setHeader('Vary', 'Authorization, Cookie');
+    }
     if (action === 'enter' || action === 'play') {
         const tournamentId = built.args?.p_tournament_id || projected?.tournament?.id || null;
         if (tournamentId) {
