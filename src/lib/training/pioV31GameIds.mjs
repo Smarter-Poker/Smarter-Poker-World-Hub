@@ -6,18 +6,18 @@
  * asserts the two lists are the same.
  */
 export const PIO_V31_CATALOG_GAME_IDS = Object.freeze([
-  // Cash postflop (20)
-  'cash-002', 'cash-003', 'cash-004', 'cash-006', 'cash-007', 'cash-009', 'cash-010', 'cash-011',
+  // Cash postflop (21)
+  'cash-002', 'cash-003', 'cash-004', 'cash-006', 'cash-007', 'cash-008', 'cash-009', 'cash-010', 'cash-011',
   'cash-012', 'cash-013', 'cash-014', 'cash-015', 'cash-017', 'cash-018', 'cash-019', 'cash-021',
   'cash-022', 'cash-023', 'cash-024', 'cash-025',
   // Spins chip-EV, limped, HU & ICM (8 — all 10 Spins solved/charted!)
   'spins-001', 'spins-002', 'spins-003', 'spins-005', 'spins-006', 'spins-008', 'spins-009', 'spins-010',
-  // MTT chip-EV & ICM (15)
+  // MTT chip-EV, Stop & Go & ICM (16)
   'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-012', 'mtt-013', 'mtt-014',
-  'mtt-015', 'mtt-017', 'mtt-021', 'mtt-024', 'mtt-025', 'tournament-prep', 'final-table-sim',
-  // Advanced strategy & labs (20)
-  'adv-001', 'adv-002', 'adv-004', 'adv-005', 'adv-006', 'adv-007', 'adv-008', 'adv-009',
-  'adv-010', 'adv-011', 'adv-012', 'adv-014', 'adv-017', 'adv-018', 'adv-020',
+  'mtt-015', 'mtt-017', 'mtt-019', 'mtt-021', 'mtt-024', 'mtt-025', 'tournament-prep', 'final-table-sim',
+  // Advanced strategy, node-locked exploits & labs (23)
+  'adv-001', 'adv-002', 'adv-003', 'adv-004', 'adv-005', 'adv-006', 'adv-007', 'adv-008', 'adv-009',
+  'adv-010', 'adv-011', 'adv-012', 'adv-014', 'adv-015', 'adv-016', 'adv-017', 'adv-018', 'adv-020',
   'hand-lab', 'bluff-catcher', 'mixed-strategy-lab', 'quiz-gauntlet', 'study-group',
 ]);
 

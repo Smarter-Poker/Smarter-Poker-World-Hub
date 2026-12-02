@@ -495,7 +495,55 @@ export default async function handler(req, res) {
           item.drillHref = buildDrillHrefForHand(item, null);
           participantHands.push(item);
         }
-      } catch (_) { /* continue to synced tool records */ }
+      } catch (_) { /* continue to ca_hand_facts & synced tool records */ }
+
+      // Enrich with structured Club Arena dealt-hand facts (`ca_hand_facts`),
+      // which guarantees hero hole_cards, position, and net_bb even on non-showdown hands.
+      try {
+        const { data: factRows } = await supabase
+          .from('ca_hand_facts')
+          .select('hand_id, game_variant, big_blind, position, hole_cards, hand_class, net_bb, rake_paid, had_cbet_flop_opp, cbet_flop, faced_three_bet, folded_to_three_bet, saw_flop, played_at')
+          .eq('user_id', user.id)
+          .order('played_at', { ascending: false })
+          .limit(25);
+
+        const existingIds = new Set(participantHands.map((h) => String(h.id)));
+        for (const f of factRows || []) {
+          const hid = String(f.hand_id || '');
+          if (!hid) continue;
+          const cards = Array.isArray(f.hole_cards) ? f.hole_cards : [];
+          if (existingIds.has(hid)) {
+            const match = participantHands.find((h) => String(h.id) === hid);
+            if (match && (!Array.isArray(match.heroCards) || match.heroCards.length === 0) && cards.length > 0) {
+              match.heroCards = cards;
+            }
+            if (match && f.position) match.heroPosition = f.position;
+            if (match && Number.isFinite(Number(f.net_bb))) match.netBb = Number(f.net_bb);
+            continue;
+          }
+          const suggestedGameId = f.faced_three_bet ? 'cash-007'
+            : f.had_cbet_flop_opp ? 'cash-002'
+            : f.saw_flop ? 'cash-025'
+            : 'cash-001';
+          const item = {
+            id: hid,
+            site: 'Club Arena Live Table',
+            gameType: f.game_variant || 'Cash',
+            stakes: f.big_blind ? `${Number(f.big_blind) / 2}/${Number(f.big_blind)}` : '1/2',
+            heroCards: cards,
+            heroHand: f.hand_class || null,
+            board: [],
+            heroPosition: f.position || 'BTN',
+            netBb: Number.isFinite(Number(f.net_bb)) ? Number(f.net_bb) : null,
+            pot: 0,
+            createdAt: f.played_at,
+            participantUserId: user.id,
+            drillHref: `/hub/training/arena/${suggestedGameId}?level=1&source=club-arena-facts&syncedHandId=${encodeURIComponent(hid)}`,
+          };
+          participantHands.push(item);
+          existingIds.add(hid);
+        }
+      } catch (_) { /* ca_hand_facts optional if empty */ }
 
       try {
         const { data: syncedRows } = await supabase

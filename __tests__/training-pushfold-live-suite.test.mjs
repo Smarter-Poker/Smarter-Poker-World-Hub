@@ -237,7 +237,7 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.equal((spec.match(/\.click\(\)/g) || []).length, 7, 'filters, option, show games, start, fold, then start and one answer per Pio game');
   // The Pio games answer exactly one question each, the first answer shown.
   assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
-  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003', tableSizes: \[6, 9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\];/);
+  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003', tableSizes: \[6, 9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
   assert.match(spec, /toHaveText\('Solver Spots'\)/);
   assert.match(spec, /toMatch\(\/solver\/i\)/);
   // The intro is optional: the arena may go straight to the first question.
