@@ -134,6 +134,7 @@ WATCHDOG_S   = 5400    # 90min no-data watchdog → hard exit
 SKIP_TYPES = {
     "charity","charity_event","charity_game","series","poker_series",
     "tour","poker_tour","traveling_tour","regional_tour","tournament_series",
+    "home_game",
 }
 
 log_path = LOG_DIR / f"daemon_{datetime.now().strftime('%Y%m%d')}.log"
@@ -190,7 +191,9 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
     timestamp. (The watchdog still has to be pointed at this heartbeat path.)
     """
     try:
-        with open(LOG_DIR / "heartbeat.json", "w") as f:
+        hb_path = LOG_DIR / "heartbeat.json"
+        tmp_path = LOG_DIR / f"heartbeat.{os.getpid()}.tmp"
+        with open(tmp_path, "w") as f:
             json.dump({"daemon":"tournament-schedule-daemon","cycle":cycle,
                        "venues_done":venues_done,"records_total":total_rec,
                        "records_saved":total_rec,
@@ -206,6 +209,7 @@ def write_heartbeat(cycle: int, venues_done: int, total_rec: int, batch_id: str,
                        "failure_causes":dict(failure_causes or {}),
                        "probe_outcomes":dict(probe_outcomes or {}),
                        "last_seen":datetime.now(timezone.utc).isoformat()}, f, indent=2)
+        os.replace(tmp_path, hb_path)
     except Exception: pass
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
@@ -429,6 +433,13 @@ MONTHS = {"january":1,"february":2,"march":3,"april":4,"may":5,"june":6,
 
 def parse_date(text: str) -> str | None:
     now = datetime.now(timezone.utc)
+    # Use Pacific time (westernmost contiguous US poker zone) as the floor so
+    # US evening scrapes (after 00:00 UTC / 7 PM ET) never discard tonight's
+    # dated tournaments before per-venue local_today() checks run.
+    try:
+        min_date = now.astimezone(ZoneInfo("America/Los_Angeles")).date()
+    except Exception:
+        min_date = (now - timedelta(hours=8)).date()
     m = re.search(r"\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b", text)
     if m: return m.group(0)
     m2 = re.search(r"\b("+"|".join(MONTHS)+r")\b\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(20\d\d))?", text, re.I)
@@ -439,7 +450,7 @@ def parse_date(text: str) -> str | None:
             # A source that omits the year does not authorize projecting a past
             # date into next year.  That turned an Oct 9 live panel into a
             # plausible-looking Oct 9, 2027 event on Oct 10, 2026.
-            if dt.date() < now.date():
+            if dt.date() < min_date:
                 return None
             return dt.strftime("%Y-%m-%d")
         except ValueError: pass
@@ -451,7 +462,7 @@ def parse_date(text: str) -> str | None:
         if 1<=mo<=12 and 1<=day<=31:
             try:
                 dt = datetime(yr,mo,day,tzinfo=timezone.utc)
-                if dt.date() < now.date():
+                if dt.date() < min_date:
                     return None
                 return dt.strftime("%Y-%m-%d")
             except ValueError: pass
@@ -471,11 +482,16 @@ def normalize_day(text: str) -> str:
     return "Daily"
 
 def normalize_time(raw: str) -> str:
-    m = re.search(r"(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?|\d{1,2}\s*(?:AM|PM|am|pm))", str(raw))
+    m = re.search(
+        r"(\d{1,2}:\d{2}\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b)?|\b(?:1[0-2]|0?[1-9])\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b))",
+        str(raw or ""),
+        re.I,
+    )
     if not m: return ""
-    t = m.group(1).upper().strip()
+    t = re.sub(r"\s+", " ", m.group(1).upper().replace(".", "")).strip()
+    t = re.sub(r"\b([AP])\s*M\b", r"\1M", t)
     if t.endswith("A"): t += "M"
-    if t.endswith("P"): t += "M"
+    elif t.endswith("P"): t += "M"
     return t
 
 
@@ -677,8 +693,10 @@ BUYIN_MAX = 100000
 #   $1099 = tech/software pricing artifact
 #   $2011..$2026 = year numbers scraped as dollar amounts
 #   $387/$229/$241/$202/$4591 = non-poker HTML price artifacts
-KNOWN_CORRUPT_AMOUNTS = {599, 1099, 2026, 2025, 2024, 2023, 2022, 2011,
-                         387, 241, 229, 202, 4591}
+KNOWN_CORRUPT_AMOUNTS = (
+    {599, 1099, 387, 241, 229, 202, 4591}
+    | set(range(2011, datetime.now(timezone.utc).year + 3))
+)
 
 def extract_buyin_from_block(block: str) -> tuple:
     """Extract (buy_in, guaranteed) from a text block, correctly distinguishing the two.
@@ -2097,13 +2115,15 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         gm = re.search(r'class="type"[^>]*>([^<]{1,40})', block)
         game = game_from(gm.group(1).strip() if gm else (tname or (raw_tname if bare_game_title else "NLH")))
 
-        # Days — <li class="active">Mon</li> etc
+        # Days — <li class="active">Mon</li> etc (exact class token so "inactive" never matches)
         active = _PA_DAYS[:]
         dm = re.search(r'class="days"[^>]*>(.*?)(?:</ul>|</div>)', block, re.DOTALL)
         if dm:
             items = re.findall(r'<li[^>]*class="([^"]*)"[^>]*>\s*(\w+)\s*</li>', dm.group(1))
-            a = [_PA_DAYS[i] for i,(cls,_) in enumerate(items) if i<7 and "active" in cls]
-            if a: active = a
+            if items:
+                active = [_PA_DAYS[i] for i, (cls, _) in enumerate(items) if i < 7 and "active" in cls.split()]
+                if not active:
+                    continue
 
         # Guaranteed prize
         gtd = None
@@ -2828,8 +2848,10 @@ def pokeratlas_read_is_complete(html_text: str, *, schedule_rows: int, calendar_
     if fallback_rows or not (schedule_rows or calendar_rows):
         return False   # a fallback guess, or parser silence, proves nothing
     page = str(html_text or "")
-    if pokeratlas_schedule_shape(page).get("schedule_blocks") and not schedule_rows:
-        return False   # the weekly blocks are there but were not read
+    shape = pokeratlas_schedule_shape(page)
+    non_exception_blocks = max(0, int(shape.get("schedule_blocks") or 0) - int(shape.get("exception_blocks") or 0))
+    if non_exception_blocks and not schedule_rows:
+        return False   # non-exception weekly blocks are there but were not read
     return (
         pokeratlas_schedule_section(page) is not None
         and bool(_pa_calendar_sections(page))
@@ -3280,18 +3302,18 @@ def _name_tokens(name:str) -> set:
     # Numeric venue names such as Casino 99 carry their distinguishing identity
     # in a short number. Keep that complete token without accepting generic
     # words, substrings, one-character noise, or dropping the state/URL checks.
-    # Apostrophes are removed, not turned into spaces: "Binion's" must read as
-    # "binions", the way the catalog spells it, not "binion" plus a dropped
-    # "s" (Binion's and Cadillac Jack's failed identity every day until
-    # 2026-11-29).
-    text = re.sub(r"['\u2018\u2019`]", "", (name or "").lower())
+    # Unescape HTML entities first so "Harrah&#39;s" and "Binion&#39;s" become
+    # "harrahs" and "binions" rather than splitting on "39".
+    text = html_lib.unescape(str(name or "")).lower()
+    text = re.sub(r"['\u2018\u2019`]", "", text)
     return {w for w in re.sub(r"[^a-z0-9 ]"," ",text).split()
             if len(w) >= 3 or (w.isdigit() and len(w) >= 2)} - MATCH_STOP_WORDS
 
 
 def _place_tokens(place: str) -> set:
     """Words of a city name, for comparing a room's city with a page's."""
-    text = re.sub(r"['\u2018\u2019`.]", "", (place or "").lower())
+    text = html_lib.unescape(str(place or "")).lower()
+    text = re.sub(r"['\u2018\u2019`.]", "", text)
     return {w for w in re.sub(r"[^a-z0-9 ]", " ", text).split() if w}
 
 
@@ -4295,6 +4317,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
+        "&canonical_venue_id=is.null"
         "&has_tournaments=eq.true"
         "&order=schedule_last_scraped_at.asc.nullsfirst,id.asc&limit=2000"
     )
@@ -4320,6 +4343,7 @@ def load_venues(batch_num: int = 0) -> list | None:
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
+        "&canonical_venue_id=is.null"
         "&has_tournaments=not.is.true"
         # A room PokerAtlas confirms empty is stamped with a fresh read
         # (persist_confirmed_empty_schedules) but keeps has_tournaments as it
@@ -4995,6 +5019,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         "payout_levels,structure_sheet_url,is_recurring,parent_tournament_id,timezone,"
         "id,min_players_to_run,registration_opens,online_registration_url,series_name,"
         "series_event_number,is_special_event,human_verified"
+        "&is_active=eq.true"
         "&scrape_completeness_score=lt.60"
         "&human_verified=eq.false"
         "&order=scrape_completeness_score.asc"

@@ -76,6 +76,31 @@ class StateRegulatorCrossCheckTests(unittest.TestCase):
         self.assertEqual(result["flagged_non_operating"], [])
         self.assertEqual(result["unmatched_count"], 2)
 
+    def test_active_license_beats_historical_non_operating_license(self):
+        rows = [
+            {
+                "regulator": "CA_CGCC",
+                "state": "CA",
+                "license_number": "GEGE-OLD",
+                "name": "Commerce Casino",
+                "status": "Active - Not Operating",
+                "operating": False,
+            },
+            {
+                "regulator": "CA_CGCC",
+                "state": "CA",
+                "license_number": "GEGE-NEW",
+                "name": "Commerce Casino",
+                "status": "Active",
+                "operating": True,
+            },
+        ]
+        venues = [{"id": 1824, "name": "Commerce Casino", "city": "Commerce", "state": "CA", "venue_type": "card_room"}]
+        result = reg.audit_venues_against_regulator(venues, rows, "CA", regulator="CA_CGCC")
+        self.assertEqual(result["regulator"], "CA_CGCC")
+        self.assertEqual(result["operating_matches"], 1)
+        self.assertEqual(result["flagged_non_operating"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

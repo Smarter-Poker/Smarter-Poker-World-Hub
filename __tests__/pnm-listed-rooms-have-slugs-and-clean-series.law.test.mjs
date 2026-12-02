@@ -67,4 +67,42 @@ test('the schema slug trigger and collector dedup/Paris guards remain in place',
   const series = fs.readFileSync(path.join(ROOT, 'scripts/poker_series_scraper.py'), 'utf8');
   assert.match(series, /superseded_fallback\s*=/);
   assert.match(series, /"series_name":\s*html_lib\.unescape\(/);
+  assert.match(series, /sanitize_series_event_name\(html_lib\.unescape\(/);
+});
+
+test('every listed room carries a valid IANA timezone, map coordinates, and http/https website', () => {
+  const payload = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf8'));
+  const venues = Array.isArray(payload?.venues) ? payload.venues : [];
+  assert.ok(venues.length >= 500, `expected >= 500 listed venues in snapshot, got ${venues.length}`);
+
+  const missingTz = [];
+  const missingCoords = [];
+  const badWebsites = [];
+
+  for (const v of venues) {
+    const tz = typeof v.timezone === 'string' ? v.timezone.trim() : '';
+    if (!tz || !/^(America|Pacific|US)\/[A-Za-z0-9_/-]+$/.test(tz)) {
+      missingTz.push(`${v.id}:${v.name}=${tz || 'null'}`);
+    }
+    const lat = Number(v.latitude);
+    const lng = Number(v.longitude);
+    if (v.latitude == null || v.longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      missingCoords.push(`${v.id}:${v.name}`);
+    }
+    if (v.website && String(v.website).trim() !== '' && !/^https?:\/\//i.test(String(v.website).trim())) {
+      badWebsites.push(`${v.id}:${v.website}`);
+    }
+  }
+
+  assert.deepEqual(missingTz, [], `listed rooms missing valid IANA timezone: ${missingTz.join(', ')}`);
+  assert.deepEqual(missingCoords, [], `listed rooms missing coordinates: ${missingCoords.join(', ')}`);
+  assert.deepEqual(badWebsites, [], `listed rooms with scheme-less website: ${badWebsites.join(', ')}`);
+
+  const alertMigration = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/20261202042100_pnm_follow_alerts_series_route_offset.sql'),
+    'utf8',
+  );
+  assert.match(alertMigration, /'\/hub\/series\/' \|\| \(5000000 \+ r\.series_id\)/);
+  assert.match(alertMigration, /revoke all on function public\.pnm_follow_alerts_on_series\(\) from public, anon, authenticated, service_role;/i);
+  assert.match(alertMigration, /revoke all on function public\.pnm_follow_alerts_on_series_events\(\) from public, anon, authenticated, service_role;/i);
 });

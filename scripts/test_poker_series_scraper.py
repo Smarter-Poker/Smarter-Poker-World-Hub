@@ -2015,6 +2015,56 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
             start = source.index(marker)
             self.assertIn("restart_session(session", source[start:start + 300], marker)
 
+    def test_wave3_series_hardening_year_time_entities_and_multiflight_uid(self):
+        # pa_2026-... and 2027 slugs must extract their real year despite leading underscore
+        self.assertEqual(scraper.extract_series_year("pa_2026-spring-classic"), 2026)
+        self.assertEqual(scraper.extract_series_year("pa_2027-winter-open"), 2027)
+        # normalize_time_to_24h handles whole hours, p.m., and bare p
+        self.assertEqual(scraper.normalize_time_to_24h("1:00 p.m."), "13:00:00")
+        self.assertEqual(scraper.normalize_time_to_24h("7 PM"), "19:00:00")
+        self.assertEqual(scraper.normalize_time_to_24h("7:15p"), "19:15:00")
+        self.assertEqual(scraper.normalize_time("1:00 p.m."), "1:00 PM")
+        # HTML entity unescaping in series_identity_name and make_event_rec
+        self.assertEqual(
+            scraper.series_identity_name("Rock &amp; Roll &#39;26"),
+            scraper.series_identity_name("Rock & Roll '26"),
+        )
+        rec = scraper.make_event_rec(
+            series_uid="pa_test-2026",
+            series_name="Test Series",
+            batch_id="batch-1",
+            event_uid="pa_test-2026_e1_deadbeef",
+            event_name="2026 Winnin&#39; O&#39; the Green - $240 Event",
+            event_number=1,
+            buy_in=240,
+            game_type="NLH",
+            fmt="No-Limit Hold'em",
+            guarantee=50000,
+            start_date="2026-12-10",
+            start_time="11:00:00",
+            end_date="2026-12-10",
+            starting_stack=25000,
+            blind_levels=30,
+            fee=None,
+            entries=None,
+            prize_pool=None,
+            day_number=1,
+            flight="1A",
+            late_reg_levels=None,
+            re_entry=True,
+            re_entry_limit=None,
+            unlimited_re_entry=False,
+            venue_name="Bicycle &amp; Casino",
+            city="Bell Gardens",
+            state="CA",
+            source="pokeratlas_html",
+            source_url="https://www.pokeratlas.com/poker-tournament-series/test",
+            html_hash="a" * 64,
+        )
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["event_name"], "2026 Winnin' O' the Green - $240 Event")
+        self.assertEqual(rec["venue_name"], "Bicycle & Casino")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

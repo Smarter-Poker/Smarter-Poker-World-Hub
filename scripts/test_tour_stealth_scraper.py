@@ -1343,6 +1343,26 @@ class WsopScheduleCardTests(unittest.TestCase):
                                                diagnostics=notes), [])
         self.assertIn('no Borgata showcase cards', notes[0])
 
+    def test_wave3_tour_hardening_2027_and_borgata_attr_order_and_reversed_dates(self):
+        # 2027 Seminole & RGPS seasonal schedules match without hardcoded 2026 names
+        self.assertEqual(
+            scraper.seminole_schedule_title("<h1>2027 Lucky Hearts Poker Open Schedule</h1>"),
+            "2027 Lucky Hearts Poker Open Schedule",
+        )
+        # Reversed same-month date typo does not wrap into a 350-day range or crash on leap year
+        bad_html = "<h2>2026 Schedule</h2><h3>Bad Typo Open</h3><p>Oct 20 - Oct 5</p>"
+        self.assertEqual(scraper.extract_stops(bad_html, "https://example.org/schedule", self.TODAY), [])
+        # Borgata card with href before aria-label still matches
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        card = ('<div data-testid="showcase-item-0"><a href="https://assets.contentstack.io/v3/assets/x/y/winter.pdf" '
+                'aria-label="View details for Winter Poker Open">img</a>'
+                '<h3 data-testid="showcase-item-title">Winter Poker Open</h3>'
+                '<p data-testid="showcase-item-subtitle">January 5 - 18</p></div>')
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value=''):
+            scraper.extract_stops(card, url, self.TODAY, 'BORGATA', diagnostics=notes)
+        self.assertTrue(any('Winter Poker Open: schedule PDF unreadable' in n for n in notes), notes)
+
 
 if __name__ == "__main__":
     unittest.main()

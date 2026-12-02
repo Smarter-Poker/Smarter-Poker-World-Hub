@@ -257,6 +257,11 @@ class TourIdentityTests(unittest.TestCase):
         })
         self.assertEqual(source, researched)
 
+    def test_foreign_jsonld_address_country_is_rejected(self):
+        self.assertFalse(is_verified_us_location({"addressRegion": "WA", "addressCountry": "AU"}))
+        self.assertFalse(is_verified_us_location({"addressRegion": "CA", "addressCountry": "CA"}))
+        self.assertTrue(is_verified_us_location({"addressRegion": "NV", "addressCountry": "US"}))
+
 
 if __name__ == "__main__":
     unittest.main()

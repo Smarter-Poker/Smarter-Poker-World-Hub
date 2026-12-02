@@ -165,7 +165,11 @@ def is_verified_us_location(location: Mapping) -> bool:
     state = normalize_venue_label(
         location.get("state") or location.get("addressRegion")
     ).upper()
-    country = location.get("country") or location.get("country_code")
+    country = (
+        location.get("country")
+        or location.get("country_code")
+        or location.get("addressCountry")
+    )
     if isinstance(country, Mapping):
         country = country.get("addressCountry") or country.get("name")
     country = normalize_venue_label(country).upper().replace(".", "")

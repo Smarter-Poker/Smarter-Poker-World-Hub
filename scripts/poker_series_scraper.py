@@ -969,7 +969,7 @@ def series_event_date(month: str, day: str, series_year: int,
 
 def extract_series_year(series_uid: str) -> int:
     """Extract year from a series uid like 'pa_2026-spring-classic' -> 2026."""
-    m = re.search(r"\b(202[3-9])\b", series_uid)
+    m = re.search(r"(?:^|[^0-9])(20[2-9]\d)(?:[^0-9]|$)", str(series_uid or ""))
     if m: return int(m.group(1))
     return 0
 
@@ -982,21 +982,34 @@ def normalize_day(text: str) -> str:
     return "Daily"
 
 def normalize_time(raw: str) -> str:
-    m = re.search(r"(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?|\b[1-9]\d?\s*(?:AM|PM|am|pm|a\.m\.|p\.m\.))\b", str(raw))
+    m = re.search(
+        r"(\d{1,2}:\d{2}\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b)?|\b(?:1[0-2]|0?[1-9])\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|[ap]\b))",
+        str(raw or ""),
+        re.I,
+    )
     if not m: return ""
-    t = m.group(1).upper().strip()
+    t = re.sub(r"\s+", " ", m.group(1).upper().replace(".", "")).strip()
+    t = re.sub(r"\b([AP])\s*M\b", r"\1M", t)
     if t.endswith("A"): t += "M"
-    if t.endswith("P"): t += "M"
+    elif t.endswith("P"): t += "M"
     return t
 
 def normalize_time_to_24h(raw: str) -> Optional[str]:
-    """Convert '11:00am' / '6:00 PM' → '11:00:00' (24h HH:MM:SS for DB)."""
+    """Convert '11:00am' / '6:00 PM' / '7 PM' / '1:00 p.m.' → '11:00:00' (24h HH:MM:SS for DB)."""
     if not raw: return None
-    raw = raw.strip().upper().replace("A.M.","AM").replace("P.M.","PM")
-    m = re.match(r"(\d{1,2}):(\d{2})\s*(AM|PM)?", raw)
+    cleaned = re.sub(r"\s+", " ", str(raw).strip().upper().replace(".", ""))
+    cleaned = re.sub(r"\b([AP])\s*M\b", r"\1M", cleaned)
+    m = re.match(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM|A|P)?\b", cleaned)
     if not m: return None
-    h, mi = int(m.group(1)), int(m.group(2))
+    # Require either :MM or an explicit meridiem so bare integers never parse as times
+    if m.group(2) is None and not m.group(3):
+        return None
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    if not (0 <= h <= 23 and 0 <= mi <= 59):
+        return None
     ampm = m.group(3)
+    if ampm == "A": ampm = "AM"
+    elif ampm == "P": ampm = "PM"
     if ampm == "PM" and h < 12: h += 12
     if ampm == "AM" and h == 12: h = 0
     return f"{h:02d}:{mi:02d}:00"
@@ -1290,7 +1303,7 @@ def series_identity_name(name: object) -> str:
     prefix is kept, so the MSPT Main Event stop inside a festival stays a
     different listing from the festival itself.
     """
-    text = str(name or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    text = html_lib.unescape(str(name or "")).lower().replace("\u2019", "'").replace("\u2018", "'")
     text = re.sub(r"\([^)]*\)", " ", text).replace("'", "")
     tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
     return " ".join(t for t in tokens if not re.fullmatch(r"(?:19|20)\d\d|\d{1,2}", t))
@@ -2037,9 +2050,15 @@ def make_event_rec(series_uid, series_name, batch_id, event_uid,
     extractors that have no per-event state, and is used ONLY for the timezone
     lookup so the `state` column keeps its existing value.
     """
-    clean_event_name = sanitize_series_event_name(event_name)
+    clean_event_name = sanitize_series_event_name(html_lib.unescape(str(event_name or "")))
     if not clean_event_name:
         return None
+    if venue_name:
+        venue_name = html_lib.unescape(str(venue_name)).strip()
+    if city:
+        city = html_lib.unescape(str(city)).strip()
+    if notes:
+        notes = html_lib.unescape(str(notes)).strip()
     ts = datetime.now(timezone.utc).isoformat()
     dq, conf = quality_for(source)
     notes = add_provenance_notes(notes, source_url=source_url,
@@ -2350,19 +2369,19 @@ def extract_pa_next_data(html: str, series_uid: str, series_name: str,
                     st_raw     = str(has_time or "")
                     start_time = normalize_time_to_24h(st_raw) or normalize_time_to_24h(normalize_time(st_raw))
 
-                    # Start date
+                    # Start date — validate ISO YYYY-MM-DD before slicing
                     start_date = None
                     for dk in ("startDate","date","eventDate","start_date"):
                         dv = obj.get(dk)
-                        if isinstance(dv, str) and len(dv) >= 8:
-                            start_date = dv[:10]; break
+                        if isinstance(dv, str) and re.match(r"^\d{4}-\d{2}-\d{2}", dv.strip()):
+                            start_date = dv.strip()[:10]; break
 
-                    # End date
+                    # End date — validate ISO YYYY-MM-DD before slicing
                     end_date = None
                     for dk in ("endDate","end_date"):
                         dv = obj.get(dk)
-                        if isinstance(dv, str) and len(dv) >= 8:
-                            end_date = dv[:10]; break
+                        if isinstance(dv, str) and re.match(r"^\d{4}-\d{2}-\d{2}", dv.strip()):
+                            end_date = dv.strip()[:10]; break
 
                     # Event number
                     event_number = safe_int(obj, ["eventNumber","event_number","number","eventNo"])
@@ -2408,9 +2427,10 @@ def extract_pa_next_data(html: str, series_uid: str, series_name: str,
                     if structure_url: notes_parts.append(f"Structure: {structure_url}")
                     notes = " | ".join(notes_parts) if notes_parts else None
 
-                    # Build unique event_uid
+                    # Build unique event_uid — include start_time and flight so same-day
+                    # multi-flight events/satellites never collide and overwrite each other.
                     event_num_str = str(event_number) if event_number else "0"
-                    uid_seed = f"{series_uid}_{event_name}_{start_date}_{buyin}_{event_num_str}"
+                    uid_seed = f"{series_uid}_{event_name}_{start_date}_{start_time or ''}_{flight or ''}_{buyin}_{event_num_str}"
                     uid_hash = hashlib.md5(uid_seed.encode()).hexdigest()[:8]
                     event_uid = f"{series_uid}_e{event_num_str}_{uid_hash}"
 
@@ -3263,7 +3283,13 @@ def scrape_series(series: dict, session, batch_id: str,
                     existing_uids = {e["event_uid"] for e in result["events"]}
                     new_pdf = [e for e in pdf_events if e["event_uid"] not in existing_uids]
                     if new_pdf:
+                        for ev in new_pdf:
+                            ev["scrape_source"] = "pdf_fallback"
                         result["events"].extend(new_pdf)
+                        if not result["found"]:
+                            result["found"] = True
+                            result["source"] = "pdf_fallback"
+                            result["resolved_url"] = pdf_url
                         log(f"        [PDF] +{len(new_pdf)} events from {pdf_url[:60]}")
     else:
         log(f"        HTTP {status} — SKIPPED (no fabrication)")
@@ -4129,6 +4155,8 @@ def run_daemon():
     while running:
         cycle_started_at = time.time()
         try:
+            global _LISTED_ROOMS_CACHE
+            _LISTED_ROOMS_CACHE = None
             rows_written = main()
             cycle_control = daemon_cycle_control(
                 rows_written,
@@ -4137,6 +4165,22 @@ def run_daemon():
             )
             consecutive_error_cycles = cycle_control["error_streak"]
             sleep_seconds = cycle_control["sleep_seconds"]
+            try:
+                hb_path = LOG_DIR / "series_heartbeat.json"
+                tmp_path = LOG_DIR / f"series_heartbeat.{os.getpid()}.tmp"
+                with open(tmp_path, "w", encoding="utf-8") as hf:
+                    json.dump({
+                        "daemon": "poker-series-scraper",
+                        "pid": os.getpid(),
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "status": "degraded" if cycle_control["degraded"] else "ok",
+                        "rows_written": int(rows_written or 0),
+                        "series_resolved": int(RUN_STATS.get("series_resolved") or 0),
+                        "errors": dict(RUN_ERRORS),
+                    }, hf, indent=2)
+                os.replace(tmp_path, hb_path)
+            except OSError:
+                pass
             if cycle_control["degraded"]:
                 log(
                     f"Run completed with integrity errors {RUN_ERRORS}; "
@@ -4205,7 +4249,7 @@ if __name__ == "__main__":
         # run that resolved nothing, or lost more than half of what it tried,
         # has not and pages.
         ours = (RUN_ERRORS["upsert_failed"] or RUN_ERRORS["rows_lost"]
-                or RUN_ERRORS["patch_failed"])
+                or RUN_ERRORS["patch_failed"] or RUN_ERRORS.get("window_violations", 0))
         resolved = RUN_STATS.get("series_resolved") or 0
         src_errors = RUN_ERRORS["series_errors"]
 

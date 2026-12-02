@@ -2683,5 +2683,60 @@ class TestNamespaceHoldsOnlyTestsTests(unittest.TestCase):
             self.assertIn('if __name__ == "__main__":', text)
 
 
+class Wave3CollectorHardeningTests(unittest.TestCase):
+    def test_normalize_time_handles_short_and_dotted_meridiems(self):
+        self.assertEqual(DAEMON.normalize_time("7:15p"), "7:15PM")
+        self.assertEqual(DAEMON.normalize_time("11:15p"), "11:15PM")
+        self.assertEqual(DAEMON.normalize_time("12:00 p.m."), "12:00 PM")
+        self.assertEqual(DAEMON.normalize_time("7p"), "7PM")
+        self.assertEqual(DAEMON.normalize_time("11:00 a.m."), "11:00 AM")
+
+    def test_name_tokens_unescapes_html_apostrophes(self):
+        self.assertIn("harrahs", DAEMON._name_tokens("Harrah&#39;s Cherokee"))
+        self.assertIn("binions", DAEMON._name_tokens("Binion&#39;s Gambling Hall"))
+        self.assertIn("ballys", DAEMON._name_tokens("Bally&apos;s Atlantic City"))
+        self.assertNotIn("39", DAEMON._name_tokens("Harrah&#39;s Cherokee"))
+
+    def test_parse_date_accepts_tonight_during_us_evening_after_utc_midnight(self):
+        real_datetime = DAEMON.datetime
+
+        class EveningUtcDatetime(real_datetime):
+            @classmethod
+            def now(cls, tz=None):
+                # 2026-12-02 02:00 UTC = 2026-12-01 9:00 PM ET / 6:00 PM PT
+                return cls(2026, 12, 2, 2, 0, tzinfo=DAEMON.timezone.utc)
+
+        with mock.patch.object(DAEMON, "datetime", EveningUtcDatetime):
+            self.assertEqual(DAEMON.parse_date("Dec 1, 2026"), "2026-12-01")
+            self.assertEqual(DAEMON.parse_date("12/01/2026"), "2026-12-01")
+            self.assertIsNone(DAEMON.parse_date("Nov 30, 2026"))
+
+    def test_exception_only_pokeratlas_page_counts_as_complete_when_calendar_loaded(self):
+        html = (
+            '<section class="tournament-schedule">'
+            '<div class="tournament exception">Holiday Exception</div>'
+            '</section>'
+            '<section class="tournament-calendar"><div class="day"></div></section>'
+            f'<section class="{DAEMON.PA_NEXT_MONTH_SECTION_CLASS}"></section>'
+        )
+        self.assertTrue(
+            DAEMON.pokeratlas_read_is_complete(
+                html, schedule_rows=0, calendar_rows=12, fallback_rows=0, confirmed_empty=False
+            )
+        )
+
+    def test_known_corrupt_amounts_cover_next_year_rollover(self):
+        self.assertIn(2027, DAEMON.KNOWN_CORRUPT_AMOUNTS)
+        self.assertIn("home_game", DAEMON.SKIP_TYPES)
+
+    def test_browser_heal_force_bypasses_stale_cache_probe(self):
+        import browser_heal
+        with mock.patch.object(browser_heal, "browser_present", return_value=True), \
+             mock.patch.object(browser_heal.subprocess, "run") as mock_run:
+            mock_run.return_value = mock.MagicMock(returncode=0, stderr="")
+            self.assertTrue(browser_heal.ensure_browser(log=lambda _: None, force=True))
+            self.assertTrue(mock_run.called, "force=True must invoke playwright install even if stale chromium dir exists")
+
+
 if __name__ == "__main__":
     unittest.main()

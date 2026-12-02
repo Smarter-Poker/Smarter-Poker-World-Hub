@@ -784,7 +784,7 @@ def extract_games_from_region(
         )
         buyin = ''
         if buyin_match:
-            buyin = re.sub(r'<[^>]+>', '', buyin_match.group(1)).strip()
+            buyin = normalize_venue_label(re.sub(r'<[^>]+>', '', buyin_match.group(1)))
 
         # Extract runs schedule
         runs_match = re.search(
@@ -793,7 +793,7 @@ def extract_games_from_region(
         )
         runs = ''
         if runs_match:
-            runs = re.sub(r'<[^>]+>', '', runs_match.group(1)).strip()
+            runs = normalize_venue_label(re.sub(r'<[^>]+>', '', runs_match.group(1)))
 
         # Extract players waiting (if present on the page)
         waiting_match = re.search(
@@ -976,8 +976,10 @@ def write_heartbeat(status, extra=None):
         }
         if extra:
             hb.update(extra)
-        with open(HEARTBEAT_FILE, 'w') as f:
+        tmp_hb = f"{HEARTBEAT_FILE}.{os.getpid()}.tmp"
+        with open(tmp_hb, 'w') as f:
             json.dump(hb, f, indent=2)
+        os.replace(tmp_hb, HEARTBEAT_FILE)
     except Exception as e:
         # The watchdog reads this file — a silent failure here blinds it.
         log.error(f'Heartbeat write FAILED ({HEARTBEAT_FILE}): {e}')
@@ -2187,14 +2189,16 @@ def run_scrape_cycle(mgr):
         # compatibility, so source alone is not an evidence boundary.
         observed_bravo_rows = [r for r in bravo_rows if is_observed_bravo_row(r)]
         modeled_excluded = len(bravo_rows) - len(observed_bravo_rows)
+        bravo_slug_wordsets_seen = set()
         for r in observed_bravo_rows:
-            name = r.get('venue_name', '') or ''
+            name = normalize_venue_label(r.get('venue_name', '') or '')
             slug = r.get('bravo_slug', '') or ''
             bravo_names.add(name)
             bravo_names_normalized.add(re.sub(r'[^a-z0-9]', '', name.lower()))
             if slug:
                 words = frozenset(w for w in slug.replace('-', ' ').split() if len(w) > 2)
-                if words:
+                if words and words not in bravo_slug_wordsets_seen:
+                    bravo_slug_wordsets_seen.add(words)
                     bravo_slug_wordsets.append(words)
         dedup_index_ok = True
         log.info(
