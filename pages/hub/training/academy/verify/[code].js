@@ -3,8 +3,10 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * Route: /hub/training/academy/verify/[code]
  *
- * Queries GET /api/training/academy/certificate?code=<code_param> and displays
- * the verified graduation certificate when backed by a real DB graduation row.
+ * Performs server-side verification in getServerSideProps so social crawlers
+ * receive the authentic graduate name, track, and date inside the dynamic
+ * /api/og/academy-certificate OpenGraph image meta tag, with client hydration
+ * fallback via GET /api/training/academy/certificate?code=<code_param>.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -19,16 +21,126 @@ import PageTransition from '../../../../../src/components/transitions/PageTransi
 import { authedFetch } from '../../../../../src/lib/authUtils';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
-export default function VerifyAcademyCertificatePage() {
-  const router = useRouter();
-  const code = typeof router.query.code === 'string' ? router.query.code.trim() : '';
+const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
 
-  const [loading, setLoading] = useState(true);
-  const [certificate, setCertificate] = useState(null);
-  const [error, setError] = useState(null);
+export async function getServerSideProps(context) {
+  const rawCode = typeof context.params?.code === 'string' ? context.params.code.trim().toUpperCase() : '';
+  if (!rawCode || !CODE_RE.test(rawCode)) {
+    return {
+      props: {
+        initialCode: rawCode,
+        initialCertificate: null,
+        initialError: rawCode ? 'Invalid certificate code format.' : null,
+        ssrChecked: Boolean(rawCode),
+      },
+    };
+  }
+
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      return {
+        props: {
+          initialCode: rawCode,
+          initialCertificate: null,
+          initialError: null,
+          ssrChecked: false,
+        },
+      };
+    }
+
+    const { createClient } = await import('../../../../../src/lib/supabaseServerClient');
+    const supabase = createClient(supabaseUrl, serviceKey);
+    const { data: enrollment, error } = await supabase
+      .from('academy_enrollments')
+      .select('user_id, graduated_at, certificate_code, goal_track, best_streak_days, started_at')
+      .eq('certificate_code', rawCode)
+      .not('graduated_at', 'is', null)
+      .maybeSingle();
+
+    if (error || !enrollment) {
+      return {
+        props: {
+          initialCode: rawCode,
+          initialCertificate: null,
+          initialError: error ? null : 'No verified graduation certificate found.',
+          ssrChecked: !error,
+        },
+      };
+    }
+
+    const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('username, display_name')
+        .eq('id', enrollment.user_id)
+        .maybeSingle(),
+      supabase
+        .from('academy_assessment_attempts')
+        .select('score_pct')
+        .eq('user_id', enrollment.user_id)
+        .eq('assessment_type', 'capstone')
+        .eq('passed', true)
+        .order('score_pct', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('academy_milestones')
+        .select('badge_slug')
+        .eq('user_id', enrollment.user_id),
+    ]);
+
+    const profile = profileRes.data || {};
+    const recipientName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
+
+    return {
+      props: {
+        initialCode: rawCode,
+        initialCertificate: {
+          code: enrollment.certificate_code,
+          recipientName,
+          graduatedAt: enrollment.graduated_at,
+          startedAt: enrollment.started_at,
+          goalTrack: enrollment.goal_track,
+          bestStreakDays: enrollment.best_streak_days || 0,
+          capstoneScorePct: capstoneRes.data?.score_pct ?? null,
+          badgesEarned: (milestonesRes.data || []).map((m) => m.badge_slug),
+          issuer: 'Smarter.Poker Training Academy',
+        },
+        initialError: null,
+        ssrChecked: true,
+      },
+    };
+  } catch {
+    return {
+      props: {
+        initialCode: rawCode,
+        initialCertificate: null,
+        initialError: null,
+        ssrChecked: false,
+      },
+    };
+  }
+}
+
+export default function VerifyAcademyCertificatePage({
+  initialCode = '',
+  initialCertificate = null,
+  initialError = null,
+  ssrChecked = false,
+}) {
+  const router = useRouter();
+  const code =
+    initialCode ||
+    (typeof router.query.code === 'string' ? router.query.code.trim().toUpperCase() : '');
+
+  const [loading, setLoading] = useState(!ssrChecked);
+  const [certificate, setCertificate] = useState(initialCertificate);
+  const [error, setError] = useState(initialError);
 
   useEffect(() => {
-    if (!router.isReady || !code) return;
+    if (ssrChecked || !router.isReady || !code) return;
     let active = true;
     setLoading(true);
     setError(null);
@@ -51,11 +163,11 @@ export default function VerifyAcademyCertificatePage() {
     return () => {
       active = false;
     };
-  }, [router.isReady, code]);
+  }, [ssrChecked, router.isReady, code]);
 
   const ogParams = new URLSearchParams();
   if (code) ogParams.set('code', code);
-  if (certificate?.graduateName) ogParams.set('name', certificate.graduateName);
+  if (certificate?.recipientName) ogParams.set('name', certificate.recipientName);
   if (certificate?.graduatedAt) {
     ogParams.set('date', new Date(certificate.graduatedAt).toISOString().slice(0, 10));
   }

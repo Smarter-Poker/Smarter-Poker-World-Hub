@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
@@ -18,7 +18,9 @@ import ShareResultCardModal from '../ShareResultCardModal';
 import {
     applyPvpAnswerReceipt,
     buildPvpCategoryBreakdown,
+    buildPvpRivalryCards,
     computeHeadToHeadSeries,
+    computePvpEloDelta,
     createPvpClientNonce,
     createPvpDtoAuthority,
     createPvpQuoteAuthority,
@@ -407,6 +409,155 @@ function PvpCategoryBreakdownCard({ breakdown, loading }) {
     );
 }
 
+function PvpEloDeltaCard({ eloDelta }) {
+    if (!eloDelta || !Number.isFinite(eloDelta.afterElo)) return null;
+    const hasDelta = Number.isFinite(eloDelta.delta);
+    const deltaInk = !hasDelta
+        ? 'blue'
+        : eloDelta.delta > 0
+            ? 'green'
+            : eloDelta.delta < 0
+                ? 'red'
+                : 'blue';
+    const deltaLabel = hasDelta
+        ? `${eloDelta.delta > 0 ? '+' : ''}${DIAMOND_FORMAT.format(eloDelta.delta)} Elo`
+        : 'Rating Synced';
+    return (
+        <div
+            data-pvp-elo-delta="true"
+            style={{
+                marginBottom: '12px',
+                padding: '10px 12px',
+                border: '1px solid #445e77',
+                borderRadius: '8px',
+                background: '#0a1829',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+            }}
+        >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <span className="tc-label">Ranked PvP Elo Breakdown</span>
+                <strong style={{ color: '#f2f7ff' }}>
+                    {Number.isFinite(eloDelta.beforeElo)
+                        ? `${DIAMOND_FORMAT.format(eloDelta.beforeElo)} To ${DIAMOND_FORMAT.format(eloDelta.afterElo)} Elo`
+                        : `${DIAMOND_FORMAT.format(eloDelta.afterElo)} Elo`}
+                    {eloDelta.tierAfter ? ` (${eloDelta.tierAfter})` : ''}
+                </strong>
+                {eloDelta.tierChanged && eloDelta.tierBefore && eloDelta.tierAfter ? (
+                    <span className="tc-ink--blue" style={{ fontSize: '0.84rem' }}>
+                        Tier Shift: {eloDelta.tierBefore} To {eloDelta.tierAfter}
+                    </span>
+                ) : null}
+            </div>
+            <strong className={`tc-ink--${deltaInk}`}>{deltaLabel}</strong>
+        </div>
+    );
+}
+
+function PvpRivalryCards({ cards, onRematch }) {
+    if (!Array.isArray(cards) || cards.length === 0) return null;
+    return (
+        <section
+            className="trivia-pvp-rivalries"
+            data-pvp-rivalry-cards="true"
+            aria-labelledby="pvp-rivalries-title"
+            style={{
+                marginTop: '14px',
+                padding: '12px',
+                border: '1px solid #445e77',
+                borderRadius: '8px',
+                background: '#0a1829',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+            }}
+        >
+            <div>
+                <p className="tc-label" style={{ margin: 0 }}>Human Opponents Only</p>
+                <h2 id="pvp-rivalries-title" className="trivia-pvp-section-title" style={{ margin: '2px 0 0' }}>
+                    Head-To-Head Rivalries
+                </h2>
+            </div>
+            <ul
+                style={{
+                    listStyle: 'none',
+                    margin: 0,
+                    padding: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '10px',
+                }}
+            >
+                {cards.map((card) => (
+                    <li
+                        key={card.opponentKey}
+                        data-rivalry-opponent={card.opponentKey}
+                        style={{
+                            padding: '10px 12px',
+                            border: '1px solid #445e77',
+                            borderRadius: '8px',
+                            background: '#050607',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                        }}
+                    >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <strong style={{ color: '#f2f7ff' }} data-preserve-case="true">
+                                {card.opponentName}
+                            </strong>
+                            <span className="tc-ink--blue" style={{ fontSize: '0.88rem' }}>
+                                {formatSeriesRecord(card)} ({card.played} {card.played === 1 ? 'Match' : 'Matches'})
+                            </span>
+                            <span className={card.netDiamonds >= 0 ? 'tc-ink--green' : 'tc-ink--red'} style={{ fontSize: '0.86rem' }}>
+                                Net: {formatNet(card.netDiamonds)} Diamonds
+                                {card.lastStake ? ` | Last Stake ${formatDiamonds(card.lastStake)}` : ''}
+                            </span>
+                        </div>
+                        {typeof onRematch === 'function' ? (
+                            <button
+                                type="button"
+                                className="tc-word tc-ink--blue"
+                                data-pvp-rivalry-rematch="true"
+                                data-pvp-rematch="true"
+                                data-pvp-rematch-kind="human"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #86daff',
+                                    borderRadius: '8px',
+                                    background: '#0a1829',
+                                    color: '#f2f7ff',
+                                    cursor: 'pointer',
+                                    alignSelf: 'flex-start',
+                                }}
+                                onClick={() => onRematch({
+                                    stake: card.lastStake,
+                                    opponent: {
+                                        id: card.opponentId,
+                                        displayName: card.opponentName,
+                                        isHorse: false,
+                                    },
+                                    matchType: 'human_human',
+                                    isHorse: false,
+                                })}
+                            >
+                                {card.lastStake
+                                    ? `Rematch (${formatDiamonds(card.lastStake)} Diamonds)`
+                                    : 'Draft Rematch'}
+                            </button>
+                        ) : null}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null, defaultOpen = false }) {
     const items = Array.isArray(history?.items) ? history.items : [];
     const offset = Number(history?.offset || 0);
@@ -541,6 +692,8 @@ export default function PvpCompetitiveExperience({
     pairedMatchId = null,
     settledSessionId = '',
     settledMatch = null,
+    preMatchRating = null,
+    postMatchRating = null,
     headerAction = null,
     friendChallengeSlot = null,
 }) {
@@ -1462,6 +1615,16 @@ export default function PvpCompetitiveExperience({
     const effectiveReviewSessionId = isSettledResult
         ? (match?.mySessionId || serverRun.sessionId || settledSessionId || '')
         : '';
+    const rivalryCards = useMemo(
+        () => buildPvpRivalryCards(history?.items, { maxCards: 4 }),
+        [history?.items],
+    );
+    const settledEloDelta = useMemo(
+        () => (isSettledResult
+            ? computePvpEloDelta({ preMatchRating, postMatchRating, result })
+            : null),
+        [isSettledResult, postMatchRating, preMatchRating, result],
+    );
 
     useEffect(() => {
         if (!isSettledResult || !effectiveReviewSessionId || !user?.id) {
@@ -1922,6 +2085,7 @@ export default function PvpCompetitiveExperience({
                                     </span>
                                 </div>
                             ) : null}
+                            {settledEloDelta ? <PvpEloDeltaCard eloDelta={settledEloDelta} /> : null}
                             <dl className="trivia-pvp-data">
                                 <DataRow label="Your Score" value={formatDiamonds(result.myCorrect)} />
                                 <DataRow label={`${displayOpponent(match)} Score`} value={formatDiamonds(result.opponentCorrect)} />
@@ -2059,6 +2223,9 @@ export default function PvpCompetitiveExperience({
         >
             {body}
             {friendChallengeSlot}
+            {user?.id && bootState === 'ready' && !isActivePvpState(effectiveState) && rivalryCards.length > 0 ? (
+                <PvpRivalryCards cards={rivalryCards} onRematch={handleRematch} />
+            ) : null}
             {user?.id && bootState === 'ready' ? (
                 <PvpHistory
                     history={history}

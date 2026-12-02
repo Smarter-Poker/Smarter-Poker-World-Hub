@@ -1187,6 +1187,7 @@ import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
 // restart & auth-refresh safety, TriviaResult review/voided/authoritative payout, Lobby cache/routing,
 // Achievements/Study/Stats/Leaderboard/Club-Nights/StreakFreeze/Admin-Pool hardening.
 import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
+import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';

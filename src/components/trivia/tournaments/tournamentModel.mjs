@@ -857,3 +857,159 @@ export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
             ? `Projected Prize Pool ${exactDiamonds(projected)} Diamonds` : null,
     };
 }
+
+const OPPONENT_PULSE_PHASES = new Set(['playing', 'waiting_for_opponent', 'deciding', 'countdown']);
+
+/**
+ * Derives a strictly answer-free live progress pulse for the player's current
+ * Nightly Tournament opponent during active play or waiting phases.
+ * Never reads or returns `correct`, `answerTimeMs`, or any grading verdict.
+ */
+export function deriveOpponentProgressPulse({ currentMatch, myRun, session, tournament } = {}) {
+    const current = myRun?.current;
+    if (!current || !OPPONENT_PULSE_PHASES.has(String(current.phase || '').toLowerCase())) {
+        return null;
+    }
+
+    const myEntrantId = String(myRun?.entrant?.entrantId || '').trim();
+    const matchup = currentMatch?.matchup;
+    const matchesCurrent = Boolean(
+        matchup
+        && (!current.matchupId || !matchup.matchupId || matchup.matchupId === current.matchupId),
+    );
+    const matchupSeats = matchesCurrent && Array.isArray(matchup?.seats)
+        ? matchup.seats.filter(Boolean)
+        : [];
+    const opponentFromMatchup = myEntrantId
+        ? matchupSeats.find(seat => String(seat.entrantId || '').trim() && String(seat.entrantId).trim() !== myEntrantId)
+        : null;
+    const oppSeat = opponentFromMatchup || current.opponent || null;
+    if (!oppSeat) return null;
+
+    const seatState = String(oppSeat.state || 'pending').trim().toLowerCase();
+    const rawCount = Number(session?.questionCount || tournament?.format?.questionsPerRound || 10);
+    const questionCount = Number.isFinite(rawCount) && rawCount > 0 ? Math.trunc(rawCount) : 10;
+    const rawAnswered = Number(oppSeat.answered);
+    const answered = Number.isFinite(rawAnswered) && rawAnswered >= 0
+        ? Math.min(questionCount, Math.trunc(rawAnswered))
+        : 0;
+    const progressPct = seatState === 'finished'
+        ? 100
+        : Math.min(100, Math.max(0, Math.round((answered / questionCount) * 100)));
+
+    let statusLabel = 'Waiting To Start';
+    let tone = 'muted';
+    if (seatState === 'finished') {
+        statusLabel = 'Finished Round';
+        tone = 'green';
+    } else if (seatState === 'bye') {
+        statusLabel = 'Bye';
+        tone = 'blue';
+    } else if (seatState === 'no_show') {
+        statusLabel = 'No Show';
+        tone = 'red';
+    } else if (answered > 0) {
+        statusLabel = 'Answering Live';
+        tone = 'blue';
+    } else if (seatState === 'playing' || seatState === 'open' || current.phase === 'playing') {
+        statusLabel = 'In Round';
+        tone = 'blue';
+    }
+
+    return {
+        opponentName: participantLabel(oppSeat, 'Opponent'),
+        isHorse: oppSeat.participantKind === 'horse',
+        answered,
+        questionCount,
+        progressPct,
+        seatState,
+        statusLabel,
+        tone,
+    };
+}
+
+/**
+ * Builds a concise post-round recap from the player's latest resolved Nightly
+ * Tournament round in `myRun.history` (only resolved history carries `correct`).
+ */
+export function buildPostRoundRecap({ myRun, summary, receipt } = {}) {
+    const history = Array.isArray(myRun?.history) ? myRun.history.filter(Boolean) : [];
+    if (history.length === 0) return null;
+
+    const latest = history[history.length - 1];
+    const roundNumber = Number(latest.roundNumber) || history.length;
+    const rawResult = String(latest.result || '').trim().toLowerCase();
+    const result = rawResult === 'won' || rawResult === 'lost' || rawResult === 'bye'
+        ? rawResult
+        : 'resolved';
+    const resultLabel = result === 'won'
+        ? 'Round Won'
+        : result === 'lost'
+            ? 'Eliminated'
+            : result === 'bye'
+                ? 'Advanced By Bye'
+                : 'Round Complete';
+    const resultInk = result === 'lost' ? 'red' : 'green';
+    const roundsWon = history.filter(item => item?.result === 'won' || item?.result === 'bye').length;
+    const totalRounds = Number(summary?.field?.rounds || 0);
+
+    const safeCount = (val) => (
+        val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val))
+            ? Math.max(0, Math.trunc(Number(val)))
+            : null
+    );
+    const decidedReason = typeof latest.decidedReason === 'string' && latest.decidedReason.trim()
+        ? latest.decidedReason.trim().replace(/_/g, ' ')
+        : null;
+
+    return {
+        roundNumber,
+        matchupId: latest.matchupId || null,
+        result,
+        resultLabel,
+        resultInk,
+        opponentName: participantLabel(latest.opponent, result === 'bye' ? 'Bye' : 'Opponent'),
+        opponentIsHorse: latest.opponent?.participantKind === 'horse',
+        myAnswered: safeCount(latest.mine?.answered),
+        myCorrect: safeCount(latest.mine?.correct),
+        opponentCorrect: safeCount(latest.opponent?.correct),
+        decidedReason,
+        sessionId: latest.sessionId || null,
+        roundsWon,
+        totalRounds,
+        nextRoundNumber: Number(myRun?.current?.roundNumber) || null,
+        nextPhase: myRun?.current?.phase || null,
+        payout: Number(receipt?.payout?.amount) > 0 ? Math.trunc(Number(receipt.payout.amount)) : 0,
+    };
+}
+
+/**
+ * Resolves the best bracket round and matchup ID for instant "Jump To My Match"
+ * focus in TournamentBracketViewport.
+ */
+export function findMyBracketFocus({ myRun } = {}) {
+    const current = myRun?.current;
+    if (current?.matchupId && Number(current?.roundNumber) > 0) {
+        const roundNumber = Math.trunc(Number(current.roundNumber));
+        return {
+            roundNumber,
+            matchupId: current.matchupId,
+            label: `Jump To Round ${exactDiamonds(roundNumber)} Match`,
+            isActive: true,
+        };
+    }
+    const history = Array.isArray(myRun?.history) ? myRun.history.filter(Boolean) : [];
+    for (let idx = history.length - 1; idx >= 0; idx -= 1) {
+        const row = history[idx];
+        if (row?.matchupId && Number(row?.roundNumber) > 0) {
+            const roundNumber = Math.trunc(Number(row.roundNumber));
+            return {
+                roundNumber,
+                matchupId: row.matchupId,
+                label: `Jump To Round ${exactDiamonds(roundNumber)} Match`,
+                isActive: false,
+            };
+        }
+    }
+    return null;
+}

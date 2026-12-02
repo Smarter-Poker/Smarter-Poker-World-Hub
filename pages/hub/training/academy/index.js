@@ -5,7 +5,7 @@
  *
  * The flagship beginner-to-winning-player 30-day poker academy inside
  * Smarter.Poker Training Games:
- *   - 5 Phases · 20 Courses · 100 Micro-Lessons · 8 Interactive Mini-Labs
+ *   - 5 Phases · 20 Courses · 100 Micro-Lessons · 10 Interactive Labs
  *   - The Felt Lab Playable 6-Max Training-Wheels Table
  *   - 5-Pillar Readiness Meter + Streak Shield
  *   - 60-Second Diagnostic Placement Check + 4 Goal Tracks
@@ -25,6 +25,7 @@ import {
   BookMarked,
   BookOpen,
   CheckCircle2,
+  Clock,
   Compass,
   Flame,
   Gamepad2,
@@ -43,7 +44,7 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../src/components/transitions/PageTransition';
-import { getAuthUser, authedFetch } from '../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/authUtils';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
   flushOfflineCompletionQueue,
@@ -68,6 +69,15 @@ import GraduationCertificateCard from '../../../../src/components/training/acade
 import BeginnerLeakRadarCard from '../../../../src/components/training/academy/BeginnerLeakRadarCard';
 import PostGraduationRoadmapCard from '../../../../src/components/training/academy/PostGraduationRoadmapCard';
 import ChallengeFriendDuelCard from '../../../../src/components/training/academy/ChallengeFriendDuelCard';
+import AcademyLabArcadeCard from '../../../../src/components/training/academy/AcademyLabArcadeCard';
+import AcademyCurriculumSearch from '../../../../src/components/training/academy/AcademyCurriculumSearch';
+
+const DAILY_PACE_STORAGE_KEY = 'sp_academy_daily_pace_v1';
+const DAILY_PACE_OPTIONS = Object.freeze([
+  { id: '10m', label: '10 Min / Day', lessonsPerDay: 2 },
+  { id: '15m', label: '15 Min / Day', lessonsPerDay: 3 },
+  { id: '30m', label: '30 Min / Day', lessonsPerDay: 6 },
+]);
 
 const ACADEMY_COURSE_SCHEMA = {
   '@context': 'https://schema.org',
@@ -104,6 +114,31 @@ export default function PokerAcademyCommandCenter() {
   const [isOffline, setIsOffline] = useState(false);
   const [syncNotice, setSyncNotice] = useState('');
   const [duelOpen, setDuelOpen] = useState(false);
+  const [dailyPaceId, setDailyPaceId] = useState('15m');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = window.localStorage.getItem(DAILY_PACE_STORAGE_KEY);
+      if (saved && DAILY_PACE_OPTIONS.some((opt) => opt.id === saved)) {
+        setDailyPaceId(saved);
+      }
+    } catch {
+      // Ignore storage read restrictions
+    }
+  }, []);
+
+  function handleSelectDailyPace(paceId) {
+    if (!DAILY_PACE_OPTIONS.some((opt) => opt.id === paceId)) return;
+    setDailyPaceId(paceId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(DAILY_PACE_STORAGE_KEY, paceId);
+      } catch {
+        // Ignore storage write restrictions
+      }
+    }
+  }
 
   const queryChallenge =
     typeof router.query.challenge === 'string' &&
@@ -119,7 +154,7 @@ export default function PokerAcademyCommandCenter() {
   }, [router.isReady, queryChallenge]);
 
   const loadProgress = useCallback(async (user) => {
-    if (!user?.id) {
+    if (!user?.id || !getAccessToken()) {
       setLoading(false);
       return;
     }
@@ -242,6 +277,12 @@ export default function PokerAcademyCommandCenter() {
 
   const selectedPhase = ACADEMY_PHASES.find((p) => p.id === activePhaseId) || ACADEMY_PHASES[0];
   const selectedTrack = GOAL_TRACKS.find((t) => t.id === goalTrackId) || GOAL_TRACKS[0];
+  const totalLessonsCount = progress?.summary?.totalLessonsCount || 100;
+  const remainingLessons = Math.max(0, totalLessonsCount - completedCount);
+  const selectedPace =
+    DAILY_PACE_OPTIONS.find((opt) => opt.id === dailyPaceId) || DAILY_PACE_OPTIONS[1];
+  const estimatedDaysToGraduation =
+    remainingLessons === 0 ? 0 : Math.ceil(remainingLessons / selectedPace.lessonsPerDay);
 
   return (
     <PageTransition disableInitialAnimation>
@@ -571,6 +612,93 @@ export default function PokerAcademyCommandCenter() {
                 )}
               </div>
             </div>
+
+            {/* Daily Study Pace Selector & Estimated Days To Graduation */}
+            <div
+              aria-label="Daily Study Pace Selector"
+              style={{
+                padding: '12px 14px',
+                borderRadius: 8,
+                background: 'rgba(6, 16, 31, 0.84)',
+                border: '1px solid rgba(56, 189, 248, 0.24)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    color: '#BAE6FD',
+                  }}
+                >
+                  <Clock size={14} color="#00D4FF" aria-hidden="true" />
+                  <span>Daily Study Pace:</span>
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Choose Daily Study Pace">
+                  {DAILY_PACE_OPTIONS.map((pace) => {
+                    const active = pace.id === selectedPace.id;
+                    return (
+                      <button
+                        key={pace.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleSelectDailyPace(pace.id)}
+                        style={{
+                          minHeight: 34,
+                          padding: '0 10px',
+                          borderRadius: 6,
+                          border: active
+                            ? '1px solid #00D4FF'
+                            : '1px solid rgba(148, 163, 184, 0.25)',
+                          background: active ? 'rgba(0, 212, 255, 0.16)' : '#0B1220',
+                          color: active ? '#00D4FF' : '#CBD5E1',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {pace.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 12.5,
+                  color: '#E2E8F0',
+                }}
+              >
+                {remainingLessons === 0 ? (
+                  <strong style={{ color: '#4ADE80' }}>
+                    All 100 Lessons Complete - Ready For Graduation Capstone
+                  </strong>
+                ) : (
+                  <>
+                    <span style={{ color: '#94A3B8' }}>Days To Graduation:</span>
+                    <strong style={{ color: '#4ADE80', fontSize: 14 }}>
+                      {countLabel(estimatedDaysToGraduation, 'Day')}
+                    </strong>
+                    <span style={{ color: '#94A3B8', fontSize: 12 }}>
+                      ({countLabel(remainingLessons, 'Lesson')} Remaining At {countLabel(selectedPace.lessonsPerDay, 'Lesson')}/Day)
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
           </section>
 
           {/* Verified Graduate Certificate Banner (when graduated) */}
@@ -691,6 +819,9 @@ export default function PokerAcademyCommandCenter() {
             );
           })()}
 
+          {/* Interactive Lab Arcade (All 10 Labs) */}
+          <AcademyLabArcadeCard labSummary={progress?.labSummary} />
+
           {/* 5-Pillar Winning Player Readiness Meter */}
           <section
             aria-labelledby="pillars-h"
@@ -745,6 +876,9 @@ export default function PokerAcademyCommandCenter() {
             dueWarmupCount={dueWarmupCount}
             highestUnlockedPhase={highestUnlockedPhase}
           />
+
+          {/* Instant Curriculum & Lingo Search */}
+          <AcademyCurriculumSearch />
 
           {/* Interactive 30-Day Calendar */}
           <ThirtyDayCalendarStrip

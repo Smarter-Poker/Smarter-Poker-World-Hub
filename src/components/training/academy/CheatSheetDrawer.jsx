@@ -20,7 +20,10 @@ import {
   Bookmark,
   BookMarked,
   Calculator,
+  Check,
   Compass,
+  Copy,
+  Download,
   ExternalLink,
   Home,
   Layers,
@@ -182,6 +185,7 @@ function loadBookmarksFromStorage() {
 export default function CheatSheetDrawer({ isOpen, onClose }) {
   const [tab, setTab] = useState('rankings');
   const [bookmarks, setBookmarks] = useState([]);
+  const [copiedNotes, setCopiedNotes] = useState(false);
   const [handARank, setHandARank] = useState(5);
   const [handBRank, setHandBRank] = useState(6);
   const [activeTrickyId, setActiveTrickyId] = useState(null);
@@ -219,6 +223,62 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
   function handlePrintReference() {
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print();
+    }
+  }
+
+  function formatBookmarksPlainText(items) {
+    const header = [
+      'SMARTER.POKER ZERO-TO-HERO POKER ACADEMY - MY SAVED STUDY NOTES',
+      `Saved Notes: ${items.length}`,
+      '================================================================',
+      '',
+    ];
+    const body = items.map((item, idx) => {
+      const kind = BOOKMARK_TYPE_LABELS[item.type] || 'Study Note';
+      return `${idx + 1}. [${kind}] ${item.headline || 'Academy Lesson'}\n${item.text || ''}\n`;
+    });
+    return [...header, ...body].join('\n');
+  }
+
+  async function handleCopyAllNotes() {
+    if (bookmarks.length === 0 || typeof window === 'undefined') return;
+    const text = formatBookmarksPlainText(bookmarks);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedNotes(true);
+      window.setTimeout(() => setCopiedNotes(false), 2200);
+    } catch {
+      // Ignore clipboard permission failures gracefully
+    }
+  }
+
+  function handleExportNotesTxt() {
+    if (bookmarks.length === 0 || typeof window === 'undefined') return;
+    try {
+      const text = formatBookmarksPlainText(bookmarks);
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'smarter-poker-academy-study-notes.txt';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore download errors gracefully
     }
   }
 
@@ -530,12 +590,64 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
 
           {tab === 'saved' && (
             <div style={{ display: 'grid', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: 14, color: '#00D4FF' }}>My Saved Study Sheet</strong>
                 <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
                   {countLabel(bookmarks.length, 'Saved Note')}
                 </span>
               </div>
+
+              {bookmarks.length > 0 && (
+                <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={handleCopyAllNotes}
+                    style={{
+                      minHeight: 38,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: copiedNotes
+                        ? '1px solid rgba(74, 222, 128, 0.45)'
+                        : '1px solid rgba(0, 212, 255, 0.35)',
+                      background: copiedNotes
+                        ? 'rgba(74, 222, 128, 0.16)'
+                        : 'rgba(0, 212, 255, 0.12)',
+                      color: copiedNotes ? '#86EFAC' : '#BAE6FD',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedNotes ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                    <span>{copiedNotes ? 'Copied!' : 'Copy All Notes'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportNotesTxt}
+                    style={{
+                      minHeight: 38,
+                      padding: '0 12px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      color: '#E2E8F0',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Download size={14} color="#38BDF8" aria-hidden="true" />
+                    <span>Export .TXT</span>
+                  </button>
+                </div>
+              )}
 
               {bookmarks.length === 0 ? (
                 <div

@@ -15,11 +15,15 @@ import {
     Volume2,
     VolumeX,
     Sparkles,
+    Flame,
+    Zap,
 } from 'lucide-react';
 import Card from '../../Card';
 import Chip from '../../Chip';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 /**
  * TableFlowSimulatorLab - Lab 2: Animated 6-Max Hand Walkthrough & Side-Pot / Chip-Stack Lab
@@ -200,6 +204,314 @@ const DENOM_META = [
 ];
 
 const CHIP_TARGET = 5;
+const BLITZ_MIN_PERSIST = 5;
+const PERSONAL_BEST_STORAGE_KEY = 'sp_academy_table_flow_best_streak';
+const POSTFLOP_ORDER_6MAX = ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'];
+
+function shuffleList(items) {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function buildUniqueDollarOptions(correctValue, candidates) {
+    const seen = new Set([correctValue]);
+    const pool = [correctValue];
+    for (const c of candidates) {
+        if (c > 0 && !seen.has(c)) {
+            seen.add(c);
+            pool.push(c);
+        }
+        if (pool.length === 4) break;
+    }
+    let step = 5;
+    while (pool.length < 4) {
+        const fallback = correctValue + step;
+        if (!seen.has(fallback)) {
+            seen.add(fallback);
+            pool.push(fallback);
+        }
+        step += 5;
+    }
+    return shuffleList(pool).map((v) => `$${v}`);
+}
+
+function generateActionOrderQuestion(roundNum) {
+    const category = roundNum % 4;
+
+    if (category === 0) {
+        // Preflop / Flop / Turn / River Action Order
+        const streets = ['Preflop', 'Flop', 'Turn', 'River'];
+        const street = streets[Math.floor(Math.random() * streets.length)];
+
+        if (street === 'Preflop') {
+            const askLast = Math.random() < 0.45;
+            if (askLast) {
+                const answer = 'BB (Big Blind)';
+                const options = shuffleList([
+                    answer,
+                    'BTN (Dealer Button)',
+                    'SB (Small Blind)',
+                    'UTG (Under The Gun)',
+                ]);
+                return {
+                    id: `tf-blitz-pre-last-${roundNum}`,
+                    category: 'Action Order',
+                    street: 'Preflop',
+                    activeSeats: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'],
+                    prompt: 'Six Players Are Dealt Cards. Everyone Just Limps (Calls The Big Blind) With Zero Raises. Who Acts LAST Preflop?',
+                    options,
+                    answer,
+                    explanation:
+                        'Because the Big Blind already posted a live forced bet, preflop action closes on the BB - who can check for free or raise ("the option").',
+                };
+            }
+            const answer = 'UTG (Under The Gun)';
+            const options = shuffleList([
+                answer,
+                'SB (Small Blind)',
+                'BB (Big Blind)',
+                'BTN (Dealer Button)',
+            ]);
+            return {
+                id: `tf-blitz-pre-first-${roundNum}`,
+                category: 'Action Order',
+                street: 'Preflop',
+                activeSeats: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'],
+                prompt: 'Blinds Are Posted And Hole Cards Are Dealt At A 6-Max Table. Which Seat Makes The FIRST Voluntary Action Preflop?',
+                options,
+                answer,
+                explanation:
+                    'Preflop action always starts immediately clockwise (to the left) of the Big Blind - Under The Gun (UTG).',
+            };
+        }
+
+        const activeSeats = shuffleList(POSTFLOP_ORDER_6MAX).slice(0, 4);
+        const sortedSeats = [...activeSeats].sort(
+            (a, b) => POSTFLOP_ORDER_6MAX.indexOf(a) - POSTFLOP_ORDER_6MAX.indexOf(b)
+        );
+        const askFirst = Math.random() < 0.5;
+        const answer = askFirst ? sortedSeats[0] : sortedSeats[sortedSeats.length - 1];
+        const options = shuffleList(sortedSeats);
+        const chain = sortedSeats.join(' -> ');
+
+        return {
+            id: `tf-blitz-${street.toLowerCase()}-${roundNum}-${askFirst ? 'first' : 'last'}`,
+            category: 'Action Order',
+            street,
+            activeSeats: sortedSeats,
+            prompt: askFirst
+                ? `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts FIRST?`
+                : `On The ${street}, Four Seats Remain Active: ${sortedSeats.join(', ')}. Which Seat Acts LAST (In Position)?`,
+            options,
+            answer,
+            explanation: askFirst
+                ? `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} sits earliest clockwise from D and must act first on the ${street}.`
+                : `Postflop order runs clockwise from the Dealer Button (${chain}). ${answer} acts last on the ${street}, seeing every opponent act first.`,
+        };
+    }
+
+    if (category === 1) {
+        // Blind-Posting & Forced Bets
+        const useSeatRotation = Math.random() < 0.45;
+        if (useSeatRotation) {
+            const btnSeat = 1 + Math.floor(Math.random() * 6);
+            const sbSeat = (btnSeat % 6) + 1;
+            const bbSeat = ((btnSeat + 1) % 6) + 1;
+            const utgSeat = ((btnSeat + 2) % 6) + 1;
+            const coSeat = ((btnSeat + 4) % 6) + 1;
+            const answer = `Seat ${sbSeat} (SB) & Seat ${bbSeat} (BB)`;
+            const options = shuffleList([
+                answer,
+                `Seat ${coSeat} (SB) & Seat ${btnSeat} (BB)`,
+                `Seat ${bbSeat} (SB) & Seat ${utgSeat} (BB)`,
+                `Seat ${btnSeat} (SB) & Seat ${sbSeat} (BB)`,
+            ]);
+            return {
+                id: `tf-blitz-blinds-seat-${roundNum}-${btnSeat}`,
+                category: 'Blind Posting',
+                street: 'Blinds',
+                activeSeats: [`Seat ${btnSeat} [D]`, `Seat ${sbSeat}`, `Seat ${bbSeat}`],
+                prompt: `At A 6-Max Table (Seats 1 To 6 Clockwise), Seat ${btnSeat} Holds The Dealer Button (D). Which Seats Post The Small Blind And Big Blind?`,
+                options,
+                answer,
+                explanation: `Blinds always sit immediately clockwise from the Dealer Button: 1 seat left is Small Blind (Seat ${sbSeat}) and 2 seats left is Big Blind (Seat ${bbSeat}).`,
+            };
+        }
+
+        const stakePairs = [
+            [1, 2],
+            [2, 5],
+            [5, 10],
+            [10, 20],
+        ];
+        const [sb, bb] = stakePairs[Math.floor(Math.random() * stakePairs.length)];
+        const inSb = Math.random() < 0.5;
+        const posted = inSb ? sb : bb;
+        const mult = 3 + Math.floor(Math.random() * 4);
+        const openTotal = bb * mult;
+        const toCall = openTotal - posted;
+        const options = buildUniqueDollarOptions(toCall, [
+            openTotal,
+            openTotal - (inSb ? bb : sb),
+            openTotal + posted,
+            toCall + bb,
+        ]);
+        const seatName = inSb ? 'Small Blind' : 'Big Blind';
+        return {
+            id: `tf-blitz-blind-call-${roundNum}-${sb}-${bb}`,
+            category: 'Blind Posting',
+            street: 'Preflop',
+            activeSeats: [`$${sb}/$${bb}`, seatName, `Open $${openTotal}`],
+            prompt: `Stakes Are $${sb}/$${bb}. You Already Posted The $${posted} ${seatName}. Hijack Opens To $${openTotal}. How Much MORE Do You Add To Call?`,
+            options,
+            answer: `$${toCall}`,
+            explanation: `Your live $${posted} ${seatName} already counts toward the $${openTotal} bet, so you only add $${openTotal} - $${posted} = $${toCall} more to call.`,
+        };
+    }
+
+    if (category === 2) {
+        // Minimum-Raise Math
+        const isPreflop3Bet = Math.random() < 0.45;
+        if (isPreflop3Bet) {
+            const stakePairs = [
+                [1, 2],
+                [2, 5],
+                [5, 10],
+            ];
+            const [sb, bb] = stakePairs[Math.floor(Math.random() * stakePairs.length)];
+            const openMult = 3 + Math.floor(Math.random() * 3);
+            const openAmt = bb * openMult;
+            const raiseInc = openAmt - bb;
+            const min3Bet = openAmt + raiseInc;
+            const options = buildUniqueDollarOptions(min3Bet, [
+                openAmt * 2,
+                openAmt + bb,
+                min3Bet + bb,
+                min3Bet - bb,
+            ]);
+            return {
+                id: `tf-blitz-min3bet-${roundNum}-${openAmt}`,
+                category: 'Minimum Raise',
+                street: 'Preflop',
+                activeSeats: [`Blinds $${sb}/$${bb}`, `Open $${openAmt}`],
+                prompt: `At $${sb}/$${bb} NLH, Cutoff Raises To $${openAmt} (A $${raiseInc} Raise Over The $${bb} Big Blind). What Is The MINIMUM Legal Total For Your 3-Bet?`,
+                options,
+                answer: `$${min3Bet}`,
+                explanation: `A legal re-raise must match at least the prior raise increment ($${openAmt} - $${bb} = $${raiseInc}). Adding $${raiseInc} onto $${openAmt} makes $${min3Bet} the minimum legal 3-bet.`,
+            };
+        }
+
+        const street = ['Flop', 'Turn', 'River'][Math.floor(Math.random() * 3)];
+        const baseBets = [10, 15, 20, 25, 30, 40];
+        const increments = [15, 20, 25, 30, 40, 50];
+        const initialBet = baseBets[Math.floor(Math.random() * baseBets.length)];
+        const raiseInc = increments[Math.floor(Math.random() * increments.length)];
+        const raiseTotal = initialBet + raiseInc;
+        const minReraise = raiseTotal + raiseInc;
+        const options = buildUniqueDollarOptions(minReraise, [
+            raiseTotal * 2,
+            raiseTotal + initialBet,
+            minReraise - 5,
+            minReraise + 10,
+        ]);
+
+        return {
+            id: `tf-blitz-minraise-${roundNum}-${initialBet}-${raiseTotal}`,
+            category: 'Minimum Raise',
+            street,
+            activeSeats: [`Bet $${initialBet}`, `Raise To $${raiseTotal}`],
+            prompt: `On The ${street}, Villain Bets $${initialBet} And Another Player Raises To $${raiseTotal}. What Is The MINIMUM Legal Total For Your Re-Raise?`,
+            options,
+            answer: `$${minReraise}`,
+            explanation: `The previous raise increment was $${raiseTotal} - $${initialBet} = $${raiseInc}. Your minimum legal re-raise must add at least $${raiseInc} on top of $${raiseTotal}, totaling $${minReraise}.`,
+        };
+    }
+
+    // Category 3: Showdown-Order & Side-Pot Rules
+    const showdownVariant = Math.floor(Math.random() * 3);
+    if (showdownVariant === 0) {
+        const pairs = [
+            ['HJ', 'BTN'],
+            ['SB', 'CO'],
+            ['BB', 'BTN'],
+            ['UTG', 'CO'],
+        ];
+        const [aggressor, caller] = pairs[Math.floor(Math.random() * pairs.length)];
+        const betSize = [25, 40, 60, 85, 110][Math.floor(Math.random() * 5)];
+        const answer = `${aggressor} (Last River Aggressor)`;
+        const options = shuffleList([
+            answer,
+            `${caller} (The Player Who Called)`,
+            'Small Blind Seat Always Shows First',
+            'Dealer Button Always Shows First',
+        ]);
+        return {
+            id: `tf-blitz-sd-agg-${roundNum}-${aggressor}`,
+            category: 'Showdown Order',
+            street: 'Showdown',
+            activeSeats: [aggressor, caller, `River Bet $${betSize}`],
+            prompt: `On The River, ${aggressor} Bets $${betSize} And ${caller} Calls. Who Is Required To Table Their Cards FIRST At Showdown?`,
+            options,
+            answer,
+            explanation: `At showdown, the last player to make an aggressive action (bet or raise) on the River must show first. Because ${aggressor} bet and ${caller} called, ${aggressor} tables first.`,
+        };
+    }
+
+    if (showdownVariant === 1) {
+        const pairs = [
+            ['SB', 'BTN'],
+            ['BB', 'CO'],
+            ['UTG', 'BTN'],
+            ['HJ', 'CO'],
+        ];
+        const [firstSeat, secondSeat] = pairs[Math.floor(Math.random() * pairs.length)];
+        const answer = `${firstSeat} (First Clockwise From Button)`;
+        const options = shuffleList([
+            answer,
+            `${secondSeat} (Closer To Button)`,
+            'Whoever Bet The Flop Always Shows First',
+            'Dealer Deals One Extra Card To Break Order',
+        ]);
+        return {
+            id: `tf-blitz-sd-chk-${roundNum}-${firstSeat}`,
+            category: 'Showdown Order',
+            street: 'Showdown',
+            activeSeats: [firstSeat, secondSeat, 'River Checked'],
+            prompt: `On The River, Both ${firstSeat} And ${secondSeat} Check (No River Bet). Who Must Show FIRST At Showdown?`,
+            options,
+            answer,
+            explanation: `When the River checks through with no bet, showdown order follows normal postflop order clockwise from the Dealer Button - so ${firstSeat} shows first.`,
+        };
+    }
+
+    const shortStacks = [20, 30, 40, 50];
+    const deepStacks = [80, 100, 120, 150];
+    const s1 = shortStacks[Math.floor(Math.random() * shortStacks.length)];
+    const s2 = deepStacks[Math.floor(Math.random() * deepStacks.length)];
+    const mainPot = s1 * 3;
+    const sidePot = (s2 - s1) * 2;
+    const answer = `The $${sidePot} Side Pot (Awarded 1st)`;
+    const options = shuffleList([
+        answer,
+        `The $${mainPot} Main Pot (Awarded 1st)`,
+        'Both Pots Are Split Equally Before Turning Cards',
+        'Excess Chips Above The Short Stack Are Refunded',
+    ]);
+    return {
+        id: `tf-blitz-sd-side-${roundNum}-${s1}-${s2}`,
+        category: 'Showdown Order',
+        street: 'Showdown',
+        activeSeats: [`All-In $${s1}`, `All-In $${s2}`, `All-In $${s2}`],
+        prompt: `Three Players Are All-In For $${s1}, $${s2}, And $${s2}. Which Pot Does The Dealer Award FIRST At Showdown?`,
+        options,
+        answer,
+        explanation: `Dealers always resolve the outermost Side Pot FIRST ($${sidePot} between the two $${s2} stacks), then award the $${mainPot} Main Pot last so all three players stay live for the main pot.`,
+    };
+}
 
 function VisualChipPile({ stacks }) {
     return (
@@ -246,7 +558,7 @@ function VisualChipPile({ stacks }) {
                     </div>
                     <span
                         style={{
-                            fontSize: '0.74rem',
+                            fontSize: '0.75rem',
                             fontWeight: 700,
                             color: '#CBD5E1',
                             background: '#18233C',
@@ -265,10 +577,13 @@ function VisualChipPile({ stacks }) {
 
 export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
-    const [activeTab, setActiveTab] = useState('walkthrough'); // 'walkthrough' | 'chips'
+    const [activeTab, setActiveTab] = useState('walkthrough'); // 'walkthrough' | 'chips' | 'blitz'
     const [subMode, setSubMode] = useState('hand'); // 'hand' | 'sidepot'
     const [localSound, setLocalSound] = useState(soundEnabled);
     const completedRef = useRef(false);
+    const walkthroughPersistedRef = useRef(false);
+    const chipPersistedRef = useRef(false);
+    const runStartRef = useRef(Date.now());
     const [labCompleted, setLabCompleted] = useState(false);
 
     // --- Tab A1: 6-Max Hand Walkthrough state ---
@@ -292,10 +607,64 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const [chipChoice, setChipChoice] = useState(null);
     const [chipScore, setChipScore] = useState(0);
     const [chipAnswered, setChipAnswered] = useState(0);
+    const [chipStreak, setChipStreak] = useState(0);
+    const [chipBestStreak, setChipBestStreak] = useState(0);
+
+    // --- Tab C: Endless Action-Order Blitz state ---
+    const [blitzRound, setBlitzRound] = useState(1);
+    const [blitzQ, setBlitzQ] = useState(() => generateActionOrderQuestion(0));
+    const [blitzChoice, setBlitzChoice] = useState(null);
+    const [blitzScore, setBlitzScore] = useState(0);
+    const [blitzAnswered, setBlitzAnswered] = useState(0);
+    const [blitzStreak, setBlitzStreak] = useState(0);
+    const [blitzBestStreak, setBlitzBestStreak] = useState(0);
+    const [personalBestStreak, setPersonalBestStreak] = useState(0);
+    const lastPersistedBlitzRef = useRef(0);
 
     useEffect(() => {
         setLocalSound(soundEnabled);
     }, [soundEnabled]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            if (Number.isFinite(saved) && saved > 0) {
+                setPersonalBestStreak(saved);
+            }
+        } catch (_) {
+            // ignore storage errors
+        }
+    }, []);
+
+    const persistLabRun = useCallback((modeName, correctCount, totalCount, runBestStreak) => {
+        if (totalCount < 1 || !getAccessToken()) return;
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        const durationSec = Math.max(0, Math.round((Date.now() - runStartRef.current) / 1000));
+        authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                labId: 'table-flow',
+                mode: modeName,
+                correctCount,
+                totalCount,
+                accuracyPct,
+                bestStreak: runBestStreak,
+                durationSec,
+            }),
+        }).catch(() => {});
+    }, []);
+
+    const flushPendingBlitzRun = useCallback(
+        (curScore, curAnswered, curBest) => {
+            if (curAnswered >= BLITZ_MIN_PERSIST && curAnswered !== lastPersistedBlitzRef.current) {
+                lastPersistedBlitzRef.current = curAnswered;
+                persistLabRun('endless_action_order_blitz', curScore, curAnswered, curBest);
+            }
+        },
+        [persistLabRun]
+    );
 
     const playSfx = useCallback(
         (name) => {
@@ -322,6 +691,16 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         },
         [onComplete, playSfx]
     );
+
+    const handleTabChange = (nextTab) => {
+        if (nextTab === activeTab) return;
+        haptic('light');
+        if (activeTab === 'blitz') {
+            flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+        }
+        setActiveTab(nextTab);
+        runStartRef.current = Date.now();
+    };
 
     const resetWalkthrough = () => {
         haptic('light');
@@ -481,6 +860,10 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 'Showdown! Both players paired the King, but your Ace kicker (A♠ K♦) dominates HJ\'s Queen kicker (K♣ Q♣). You win the entire pot!'
             );
             markComplete({ mode: 'walkthrough', finalPot });
+            if (!walkthroughPersistedRef.current) {
+                walkthroughPersistedRef.current = true;
+                persistLabRun('walkthrough', 5, 5, 5);
+            }
         }
     };
 
@@ -496,16 +879,26 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         setChipAnswered(nextAnswered);
         setChipScore(nextScore);
 
+        let nextBest = chipBestStreak;
         if (ok) {
+            const nextStreak = chipStreak + 1;
+            setChipStreak(nextStreak);
+            nextBest = Math.max(chipBestStreak, nextStreak);
+            setChipBestStreak(nextBest);
             haptic('success');
             playSfx('correct');
         } else {
+            setChipStreak(0);
             haptic('medium');
             playSfx('incorrect');
         }
 
         if (nextAnswered >= CHIP_TARGET) {
             markComplete({ mode: 'chips', score: nextScore, total: nextAnswered });
+            if (!chipPersistedRef.current) {
+                chipPersistedRef.current = true;
+                persistLabRun('chip_counter', nextScore, nextAnswered, nextBest);
+            }
         }
     };
 
@@ -515,6 +908,72 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         setChipChoice(null);
         setChipIdx((i) => (i + 1) % CHIP_DRILLS.length);
     };
+
+    const handleBlitzAnswer = (opt) => {
+        if (blitzChoice !== null) return;
+        setBlitzChoice(opt);
+        const ok = opt === blitzQ.answer;
+        const nextAnswered = blitzAnswered + 1;
+        const nextScore = ok ? blitzScore + 1 : blitzScore;
+        setBlitzAnswered(nextAnswered);
+        setBlitzScore(nextScore);
+
+        let nextBest = blitzBestStreak;
+        if (ok) {
+            const nextStreak = blitzStreak + 1;
+            setBlitzStreak(nextStreak);
+            nextBest = Math.max(blitzBestStreak, nextStreak);
+            setBlitzBestStreak(nextBest);
+            if (nextBest > personalBestStreak) {
+                setPersonalBestStreak(nextBest);
+                try {
+                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                } catch (_) {
+                    // ignore
+                }
+            }
+            haptic('success');
+            playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+        } else {
+            setBlitzStreak(0);
+            haptic('medium');
+            playSfx('incorrect');
+        }
+
+        if (nextAnswered >= BLITZ_MIN_PERSIST && nextAnswered % 5 === 0) {
+            lastPersistedBlitzRef.current = nextAnswered;
+            persistLabRun('endless_action_order_blitz', nextScore, nextAnswered, nextBest);
+        }
+
+        if (nextAnswered >= BLITZ_MIN_PERSIST) {
+            markComplete({ mode: 'endless_action_order_blitz', score: nextScore, total: nextAnswered });
+        }
+    };
+
+    const handleNextBlitz = () => {
+        haptic('light');
+        playSfx('questionLoad');
+        const nextRound = blitzRound + 1;
+        setBlitzRound(nextRound);
+        setBlitzChoice(null);
+        setBlitzQ(generateActionOrderQuestion(nextRound));
+    };
+
+    const handleResetBlitz = () => {
+        haptic('light');
+        flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+        setBlitzRound(1);
+        setBlitzChoice(null);
+        setBlitzScore(0);
+        setBlitzAnswered(0);
+        setBlitzStreak(0);
+        setBlitzBestStreak(0);
+        lastPersistedBlitzRef.current = 0;
+        runStartRef.current = Date.now();
+        setBlitzQ(generateActionOrderQuestion(0));
+    };
+
+    const blitzAccuracy = blitzAnswered > 0 ? Math.round((blitzScore / blitzAnswered) * 100) : 0;
 
     const visibleBoard =
         streetStep < 2
@@ -536,9 +995,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     max-width: 100%;
                     overflow-x: hidden;
                     background: var(--sp-bg, #0B1220);
-                    color: var(--sp-text-primary, #F1F5F9);
+                    color: var(--sp-text-primary, #F8FAFC);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px;
                     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                 }
@@ -565,7 +1024,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-icon-box {
                     width: 40px;
                     height: 40px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: rgba(0, 212, 255, 0.14);
                     border: 1px solid rgba(0, 212, 255, 0.35);
                     color: #00D4FF;
@@ -586,14 +1045,19 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 }
                 .tf-tabs {
                     display: grid;
-                    grid-template-columns: 1fr 1fr;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
                     gap: 8px;
                     margin-bottom: 14px;
+                }
+                @media (max-width: 600px) {
+                    .tf-tabs {
+                        grid-template-columns: 1fr;
+                    }
                 }
                 .tf-tab-btn {
                     min-height: 46px;
                     padding: 10px 12px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
@@ -620,7 +1084,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-pill {
                     min-height: 44px;
                     padding: 8px 14px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
@@ -642,7 +1106,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     padding: 10px 14px;
                     margin-bottom: 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
@@ -651,20 +1115,20 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 }
                 .tf-streets {
                     display: grid;
-                    grid-template-columns: repeat(3, 1fr);
+                    grid-template-columns: repeat(6, 1fr);
                     gap: 6px;
                     margin-bottom: 14px;
                 }
-                @media (min-width: 560px) {
+                @media (max-width: 600px) {
                     .tf-streets {
-                        grid-template-columns: repeat(6, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                     }
                 }
                 .tf-street-step {
                     padding: 6px 8px;
-                    border-radius: 8px;
+                    border-radius: 6px;
                     text-align: center;
-                    font-size: 0.74rem;
+                    font-size: 0.75rem;
                     font-weight: 700;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
@@ -681,9 +1145,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     color: #4ADE80;
                 }
                 .tf-felt {
-                    background: radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #0A111D 100%);
+                    background: radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%);
                     border: 1px solid rgba(0, 212, 255, 0.25);
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 16px 12px;
                     margin-bottom: 14px;
                 }
@@ -700,7 +1164,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                     padding: 6px 12px;
-                    border-radius: 999px;
+                    border-radius: 6px;
                     background: rgba(56, 189, 248, 0.15);
                     border: 1px solid rgba(56, 189, 248, 0.45);
                     color: #38BDF8;
@@ -716,8 +1180,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 }
                 .tf-mini-seat {
                     padding: 5px 10px;
-                    border-radius: 8px;
-                    font-size: 0.74rem;
+                    border-radius: 6px;
+                    font-size: 0.75rem;
                     font-weight: 700;
                     background: rgba(17, 26, 46, 0.85);
                     border: 1px solid var(--sp-border, #283654);
@@ -750,23 +1214,23 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 0.68rem;
-                    color: #64748B;
+                    font-size: 0.75rem;
+                    color: #94A3B8;
                 }
                 .tf-hands-split {
                     display: grid;
-                    grid-template-columns: 1fr;
+                    grid-template-columns: 1fr 1fr;
                     gap: 10px;
                 }
-                @media (min-width: 540px) {
+                @media (max-width: 600px) {
                     .tf-hands-split {
-                        grid-template-columns: 1fr 1fr;
+                        grid-template-columns: 1fr;
                     }
                 }
                 .tf-hand-panel {
                     background: rgba(17, 26, 46, 0.86);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 12px;
+                    border-radius: 8px;
                     padding: 10px;
                     text-align: center;
                 }
@@ -777,7 +1241,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-note-box {
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 12px;
+                    border-radius: 8px;
                     padding: 12px 14px;
                     margin-bottom: 12px;
                     font-size: 0.86rem;
@@ -790,11 +1254,11 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     background: rgba(59, 130, 246, 0.12);
                     border: 1px solid rgba(59, 130, 246, 0.45);
-                    border-radius: 12px;
+                    border-radius: 8px;
                     padding: 10px 12px;
                     margin-bottom: 12px;
                     font-size: 0.82rem;
-                    color: #93C5FD;
+                    color: #BAE6FD;
                     line-height: 1.45;
                 }
                 .tf-action-bar {
@@ -807,10 +1271,10 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     flex: 1 1 115px;
                     min-height: 48px;
                     padding: 10px 14px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
-                    color: var(--sp-text-primary, #F1F5F9);
+                    color: var(--sp-text-primary, #F8FAFC);
                     font-size: 0.88rem;
                     font-weight: 700;
                     cursor: pointer;
@@ -821,23 +1285,23 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     transition: all 0.15s ease;
                 }
                 .tf-act-btn.primary {
-                    background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
+                    background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%);
                     border-color: #00D4FF;
-                    color: #07101D;
+                    color: #040D18;
                 }
                 .tf-act-btn.green {
                     background: rgba(74, 222, 128, 0.16);
                     border-color: #4ADE80;
                     color: #4ADE80;
                 }
-                .tf-act-btn.amber {
+                .tf-act-btn.cyan {
                     background: rgba(56, 189, 248, 0.16);
                     border-color: #38BDF8;
                     color: #38BDF8;
                 }
                 .tf-act-btn.blocked {
-                    background: rgba(100, 116, 139, 0.14);
-                    border: 1px dashed #64748B;
+                    background: rgba(148, 163, 184, 0.14);
+                    border: 1px dashed #94A3B8;
                     color: #94A3B8;
                 }
                 .tf-act-btn.red {
@@ -848,36 +1312,36 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-log {
                     background: rgba(11, 18, 32, 0.7);
                     border: 1px solid var(--sp-border, #283654);
-                    border-radius: 10px;
+                    border-radius: 8px;
                     padding: 10px 12px;
                     font-size: 0.76rem;
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .tf-sidepot-grid {
                     display: grid;
-                    grid-template-columns: 1fr;
+                    grid-template-columns: repeat(3, 1fr);
                     gap: 10px;
                     margin-bottom: 14px;
                 }
-                @media (min-width: 600px) {
+                @media (max-width: 600px) {
                     .tf-sidepot-grid {
-                        grid-template-columns: repeat(3, 1fr);
+                        grid-template-columns: 1fr;
                     }
                 }
                 .tf-pot-buckets {
                     display: grid;
-                    grid-template-columns: 1fr;
+                    grid-template-columns: 1fr 1fr;
                     gap: 10px;
                     margin-bottom: 14px;
                 }
-                @media (min-width: 520px) {
+                @media (max-width: 600px) {
                     .tf-pot-buckets {
-                        grid-template-columns: 1fr 1fr;
+                        grid-template-columns: 1fr;
                     }
                 }
                 .tf-bucket {
                     padding: 14px;
-                    border-radius: 14px;
+                    border-radius: 8px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                 }
@@ -891,13 +1355,13 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 }
                 .tf-legend {
                     display: grid;
-                    grid-template-columns: repeat(2, 1fr);
+                    grid-template-columns: repeat(4, 1fr);
                     gap: 8px;
                     margin-bottom: 14px;
                 }
-                @media (min-width: 520px) {
+                @media (max-width: 600px) {
                     .tf-legend {
-                        grid-template-columns: repeat(4, 1fr);
+                        grid-template-columns: repeat(2, 1fr);
                     }
                 }
                 .tf-legend-item {
@@ -905,7 +1369,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 10px;
                     padding: 8px 10px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                 }
@@ -915,20 +1379,26 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     gap: 10px;
                     margin-top: 12px;
                 }
+                @media (max-width: 600px) {
+                    .tf-options-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
                 .tf-opt-btn {
                     min-height: 48px;
                     padding: 12px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
-                    color: var(--sp-text-primary, #F1F5F9);
-                    font-size: 1rem;
+                    color: var(--sp-text-primary, #F8FAFC);
+                    font-size: 0.92rem;
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
                     gap: 8px;
+                    text-align: center;
                 }
                 .tf-opt-btn:hover:not(:disabled) {
                     border-color: #00D4FF;
@@ -942,12 +1412,24 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 .tf-opt-btn.wrong {
                     border-color: #F87171;
                     background: rgba(248, 113, 113, 0.16);
-                    color: #F87171;
+                    color: #FCA5A5;
+                }
+                .tf-stat-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 6px 10px;
+                    border-radius: 6px;
+                    background: var(--sp-surface-1, #111A2E);
+                    border: 1px solid var(--sp-border, #283654);
+                    font-size: 0.78rem;
+                    font-weight: 700;
+                    color: #CBD5E1;
                 }
                 .tf-icon-btn {
                     min-width: 44px;
                     min-height: 44px;
-                    border-radius: 10px;
+                    border-radius: 8px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
                     color: var(--sp-text-secondary, #CBD5E1);
@@ -971,7 +1453,23 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {activeTab === 'blitz' && (
+                        <>
+                            <span className="tf-stat-pill">
+                                <Trophy size={14} color="#38BDF8" />
+                                {blitzScore}/{blitzAnswered} ({blitzAccuracy}%)
+                            </span>
+                            <span className="tf-stat-pill">
+                                <Flame size={14} color="#60A5FA" />
+                                {blitzStreak}
+                            </span>
+                            <span className="tf-stat-pill">
+                                <Award size={14} color="#4ADE80" />
+                                Best {personalBestStreak}
+                            </span>
+                        </>
+                    )}
                     <button
                         type="button"
                         className="tf-icon-btn"
@@ -986,7 +1484,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             {labCompleted && (
                 <div className="tf-complete-banner" role="status">
                     <Award size={18} />
-                    Lab Complete! Explore Both Tabs And The All-In Side-Pot Visualizer Anytime.
+                    Lab Complete! Explore All Three Modes And The All-In Side-Pot Visualizer Anytime.
                 </div>
             )}
 
@@ -996,10 +1494,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     role="tab"
                     className="tf-tab-btn"
                     aria-selected={activeTab === 'walkthrough'}
-                    onClick={() => {
-                        haptic('light');
-                        setActiveTab('walkthrough');
-                    }}
+                    onClick={() => handleTabChange('walkthrough')}
                 >
                     <Layers size={16} />
                     6-Max Flow &amp; Side Pots
@@ -1009,13 +1504,20 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     role="tab"
                     className="tf-tab-btn"
                     aria-selected={activeTab === 'chips'}
-                    onClick={() => {
-                        haptic('light');
-                        setActiveTab('chips');
-                    }}
+                    onClick={() => handleTabChange('chips')}
                 >
                     <Coins size={16} />
                     Chip-Stack Counter ({Math.min(chipAnswered, CHIP_TARGET)}/{CHIP_TARGET})
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    className="tf-tab-btn"
+                    aria-selected={activeTab === 'blitz'}
+                    onClick={() => handleTabChange('blitz')}
+                >
+                    <Zap size={16} />
+                    Endless Action-Order Blitz
                 </button>
             </div>
 
@@ -1238,7 +1740,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         </button>
                                         <button
                                             type="button"
-                                            className="tf-act-btn amber"
+                                            className="tf-act-btn cyan"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
                                             Raise To $18
@@ -1299,7 +1801,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         </button>
                                         <button
                                             type="button"
-                                            className="tf-act-btn amber"
+                                            className="tf-act-btn cyan"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
                                             Raise To $45
@@ -1396,7 +1898,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         </div>
                                         <div
                                             style={{
-                                                fontSize: '0.74rem',
+                                                fontSize: '0.75rem',
                                                 color: '#CBD5E1',
                                                 marginTop: 8,
                                             }}
@@ -1407,7 +1909,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             <div
                                                 style={{
                                                     marginTop: 6,
-                                                    fontSize: '0.72rem',
+                                                    fontSize: '0.75rem',
                                                     color: '#F87171',
                                                     fontWeight: 700,
                                                 }}
@@ -1419,7 +1921,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             <div
                                                 style={{
                                                     marginTop: 6,
-                                                    fontSize: '0.72rem',
+                                                    fontSize: '0.75rem',
                                                     color: '#4ADE80',
                                                     fontWeight: 700,
                                                 }}
@@ -1592,13 +2094,13 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 style={{
                                     marginBottom: 12,
                                     padding: '8px 10px',
-                                    borderRadius: 10,
+                                    borderRadius: 8,
                                     background: 'rgba(0, 212, 255, 0.08)',
                                     border: '1px solid rgba(0, 212, 255, 0.28)',
                                     textAlign: 'center',
                                 }}
                             >
-                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#00D4FF' }}>
+                                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#00D4FF' }}>
                                     ALREADY IN FRONT OF YOU
                                 </div>
                                 <VisualChipPile stacks={currentChipDrill.heroPosted} />
@@ -1608,13 +2110,13 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                         <div
                             style={{
                                 padding: '8px 10px',
-                                borderRadius: 10,
+                                borderRadius: 8,
                                 background: 'rgba(17, 26, 46, 0.72)',
                                 border: '1px solid #283654',
                                 textAlign: 'center',
                             }}
                         >
-                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#38BDF8' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#38BDF8' }}>
                                 {currentChipDrill.heroPosted ? 'OPPONENT TOTAL BET' : 'CHIPS ON THE FELT'}
                             </div>
                             <VisualChipPile stacks={currentChipDrill.stacks} />
@@ -1681,6 +2183,126 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                     onClick={handleNextChipDrill}
                                 >
                                     Next Chip Drill
+                                    <ChevronRight size={17} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {activeTab === 'blitz' && (
+                <div>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 12,
+                        }}
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                            <span className="tf-stat-pill" style={{ color: '#00D4FF', borderColor: 'rgba(0, 212, 255, 0.4)' }}>
+                                <Zap size={14} />
+                                Hand {blitzRound} - {blitzQ.category}
+                            </span>
+                            <span className="tf-stat-pill">{blitzQ.street}</span>
+                        </div>
+                        <button
+                            type="button"
+                            className="tf-pill"
+                            onClick={handleResetBlitz}
+                        >
+                            <RotateCcw size={14} />
+                            Reset Blitz ({countLabel(blitzAnswered, 'Hand')})
+                        </button>
+                    </div>
+
+                    <div className="tf-felt">
+                        <div className="tf-seat-strip" aria-label="Spot context">
+                            {blitzQ.activeSeats.map((tag) => (
+                                <span key={tag} className="tf-mini-seat hero">
+                                    {tag}
+                                </span>
+                            ))}
+                        </div>
+                        <p
+                            style={{
+                                margin: 0,
+                                textAlign: 'center',
+                                fontSize: '0.96rem',
+                                fontWeight: 700,
+                                color: '#F8FAFC',
+                                lineHeight: 1.5,
+                            }}
+                        >
+                            {blitzQ.prompt}
+                        </p>
+                    </div>
+
+                    <div className="tf-options-grid" role="group" aria-label="Action order blitz choices">
+                        {blitzQ.options.map((opt) => {
+                            let cls = '';
+                            if (blitzChoice !== null) {
+                                if (opt === blitzQ.answer) cls = 'correct';
+                                else if (opt === blitzChoice) cls = 'wrong';
+                            }
+                            return (
+                                <button
+                                    key={opt}
+                                    type="button"
+                                    className={`tf-opt-btn ${cls}`}
+                                    disabled={blitzChoice !== null}
+                                    onClick={() => handleBlitzAnswer(opt)}
+                                >
+                                    {blitzChoice !== null && opt === blitzQ.answer && (
+                                        <CheckCircle2 size={17} style={{ flexShrink: 0 }} />
+                                    )}
+                                    {blitzChoice !== null &&
+                                        opt === blitzChoice &&
+                                        opt !== blitzQ.answer && (
+                                            <XCircle size={17} style={{ flexShrink: 0 }} />
+                                        )}
+                                    <span>{opt}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {blitzChoice !== null && (
+                        <div
+                            className="tf-note-box"
+                            style={{
+                                marginTop: 12,
+                                borderColor:
+                                    blitzChoice === blitzQ.answer
+                                        ? 'rgba(74, 222, 128, 0.5)'
+                                        : 'rgba(248, 113, 113, 0.5)',
+                            }}
+                            role="status"
+                        >
+                            <div
+                                style={{
+                                    fontWeight: 700,
+                                    color: blitzChoice === blitzQ.answer ? '#4ADE80' : '#F87171',
+                                    marginBottom: 4,
+                                }}
+                            >
+                                {blitzChoice === blitzQ.answer
+                                    ? `Exact Rule - ${blitzQ.answer}!`
+                                    : `Correct Answer: ${blitzQ.answer}`}
+                            </div>
+                            <div>{blitzQ.explanation}</div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                                <button
+                                    type="button"
+                                    className="tf-act-btn primary"
+                                    style={{ flex: '0 0 auto' }}
+                                    onClick={handleNextBlitz}
+                                >
+                                    Next Blitz Spot
                                     <ChevronRight size={17} />
                                 </button>
                             </div>

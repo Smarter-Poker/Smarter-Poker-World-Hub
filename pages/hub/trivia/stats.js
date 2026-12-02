@@ -26,11 +26,13 @@ import {
 import {
     TRIVIA_PERIOD_FILTERS,
     TRIVIA_STATS_MODE_FILTERS,
+    buildCrossModeTelemetry,
     filterTriviaScores,
     summarizeModes,
     summarizeTriviaScores,
     triviaModeLabel,
 } from '../../../src/lib/trivia/progressAccount.mjs';
+import { buildStudyMissDrillHref } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
 
 const SCORE_PAGE_SIZE = 1000;
 const SCORE_PAGE_LIMIT = 20;
@@ -315,6 +317,17 @@ export default function TriviaStats() {
         () => deriveWeakestCategorySpotlight(categoryMastery),
         [categoryMastery],
     );
+    const crossModeTelemetry = useMemo(
+        () => buildCrossModeTelemetry(modeBreakdown, {
+            currentStreak: streakCalendar.currentStreak,
+            bestStreak: streakCalendar.bestStreak,
+            activeDaysIn30: streakCalendar.activeDaysIn30,
+        }),
+        [modeBreakdown, streakCalendar.activeDaysIn30, streakCalendar.bestStreak, streakCalendar.currentStreak],
+    );
+    const weakestStudyHref = weakestSpot
+        ? buildStudyMissDrillHref(weakestSpot.category, { autoDrill: true })
+        : '/hub/trivia/study';
     const signedOut = !isLoading && !userId;
     const noGames = !isLoading && !loadError && userId && summary.gamesPlayed === 0;
     const activeDays = recentTrend.filter((item) => item.games > 0).length;
@@ -549,7 +562,7 @@ export default function TriviaStats() {
                                                 <button
                                                     type="button"
                                                     className="sd-button sd-primary trivia-weakest-spot-cta"
-                                                    onClick={() => router.push('/hub/trivia/study')}
+                                                    onClick={() => router.push(weakestStudyHref)}
                                                 >
                                                     Quiz My Misses
                                                 </button>
@@ -603,6 +616,39 @@ export default function TriviaStats() {
                                                 {modeBreakdown.length > 0 ? (
                                                     <section className="trivia-progress-section trivia-progress-stats-modes" aria-labelledby="trivia-stats-modes">
                                                         <h2 id="trivia-stats-modes" className="trivia-progress-heading">Comparable Mode Desks</h2>
+                                                        {crossModeTelemetry ? (
+                                                            <div
+                                                                className="trivia-cross-mode-telemetry"
+                                                                data-cross-mode-telemetry="true"
+                                                                aria-label="Cross-Mode Accuracy And Streak Telemetry"
+                                                            >
+                                                                <ul className="tc-rows trivia-progress-rows trivia-progress-rows--split" aria-label="Cross-Mode Performance Telemetry">
+                                                                    <StatRow label="Modes Active" value={formatTriviaDisplayNumber(crossModeTelemetry.modesPlayed)} ink="tc-ink--blue" />
+                                                                    <StatRow label="30-Day Consistency" value={`${crossModeTelemetry.consistencyPct}% (${formatTriviaDisplayNumber(crossModeTelemetry.activeDaysIn30)}/30)`} ink="tc-ink--cyan" />
+                                                                    {crossModeTelemetry.strongestMode ? (
+                                                                        <StatRow
+                                                                            label="Strongest Mode"
+                                                                            value={`${crossModeTelemetry.strongestMode.label} (${crossModeTelemetry.strongestMode.accuracy}%)`}
+                                                                            ink="tc-ink--green"
+                                                                        />
+                                                                    ) : null}
+                                                                    {crossModeTelemetry.weakestMode ? (
+                                                                        <StatRow
+                                                                            label="Needs Work Mode"
+                                                                            value={`${crossModeTelemetry.weakestMode.label} (${crossModeTelemetry.weakestMode.accuracy}%)`}
+                                                                            ink="tc-ink--red"
+                                                                        />
+                                                                    ) : null}
+                                                                    {crossModeTelemetry.accuracySpread !== null ? (
+                                                                        <StatRow
+                                                                            label="Accuracy Spread"
+                                                                            value={`${crossModeTelemetry.accuracySpread} Pts`}
+                                                                            ink="tc-ink--blue"
+                                                                        />
+                                                                    ) : null}
+                                                                </ul>
+                                                            </div>
+                                                        ) : null}
                                                         <div className="trivia-progress-table-wrap">
                                                             <table className="trivia-progress-table trivia-progress-table--modes">
                                                                 <caption>Each Row Uses One Game Mode Only</caption>
@@ -851,6 +897,13 @@ export default function TriviaStats() {
                     .trivia-weakest-spot-cta {
                         flex: 1 1 160px;
                         min-height: 44px;
+                    }
+                    .trivia-cross-mode-telemetry {
+                        margin-bottom: 14px;
+                        padding: 10px 12px;
+                        border: 1px solid #445e77;
+                        border-radius: 8px;
+                        background: #040d18;
                     }
                 `}</style>
             </>
