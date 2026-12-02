@@ -51,7 +51,14 @@ function getSupabase() {
   return _supabase;
 }
 
-const ALLOWED_TYPES = new Set(['placement', 'course_quiz', 'phase_exam', 'capstone', 'warmup']);
+const ALLOWED_TYPES = new Set([
+  'placement',
+  'course_quiz',
+  'course_testout',
+  'phase_exam',
+  'capstone',
+  'warmup',
+]);
 
 export default async function handler(req, res) {
   try {
@@ -154,7 +161,7 @@ export default async function handler(req, res) {
       }
       questions = getQuestionsByIds(submittedIds);
     } else {
-      if (assessmentType === 'course_quiz') {
+      if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
         const course = getCourseById(targetId);
         if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
         const phase = getPhaseById(course.phaseId);
@@ -170,7 +177,30 @@ export default async function handler(req, res) {
       } else if (assessmentType === 'capstone' && highestUnlocked < 5) {
         return res.status(403).json({ success: false, code: 'ACADEMY_PHASE_LOCKED', error: 'Unlock Phase 5 first' });
       }
-      questions = getAssessmentQuestions(assessmentType, targetId);
+      const bankQuestions = getAssessmentQuestions(assessmentType, targetId);
+      if (assessmentType === 'course_testout' && Array.isArray(bankQuestions)) {
+        const bankById = new Map(bankQuestions.map((q) => [q.id, q]));
+        const rawSubmittedIds = Array.isArray(submittedAnswers)
+          ? submittedAnswers.map((a) => a?.questionId).filter((id) => typeof id === 'string' && id.trim())
+          : Object.keys(submittedAnswers || {}).filter((id) => typeof id === 'string' && id.trim());
+        const uniqueSubmittedIds = [...new Set(rawSubmittedIds)];
+        if (uniqueSubmittedIds.length < 5) {
+          return res.status(400).json({
+            success: false,
+            error: 'Course Rapid Test-Out requires 5 answered questions from this course.',
+          });
+        }
+        const invalidId = uniqueSubmittedIds.find((id) => !bankById.has(id));
+        if (invalidId) {
+          return res.status(400).json({
+            success: false,
+            error: 'Submitted question does not belong to this course test-out bank.',
+          });
+        }
+        questions = uniqueSubmittedIds.slice(0, 5).map((id) => bankById.get(id));
+      } else {
+        questions = bankQuestions;
+      }
     }
 
     if (!questions || questions.length === 0) {
@@ -277,7 +307,29 @@ export default async function handler(req, res) {
       }
     }
 
-    // 4. Milestone badge + server-only Diamond award via award_diamonds_v2
+    // 4. Course Rapid Test-Out auto-completion + Milestone badge + Diamond award
+    let testedOutLessonIds = [];
+    if (graded.passed && assessmentType === 'course_testout') {
+      const course = getCourseById(targetId);
+      if (course && Array.isArray(course.lessons) && course.lessons.length > 0) {
+        const lessonUpserts = course.lessons.map((lesson) => ({
+          user_id: user.id,
+          phase_id: course.phaseId,
+          course_id: course.id,
+          lesson_id: lesson.id,
+          status: 'completed',
+          lab_completed: true,
+          completed_at: nowIso,
+          updated_at: nowIso,
+        }));
+        const { error: testoutErr } = await supabase
+          .from('academy_lesson_progress')
+          .upsert(lessonUpserts, { onConflict: 'user_id,lesson_id' });
+        if (testoutErr) throw testoutErr;
+        testedOutLessonIds = course.lessons.map((l) => l.id);
+      }
+    }
+
     let milestoneAwarded = null;
     if (graded.passed) {
       const milestone = milestoneForPassedAssessment(assessmentType, targetId);
@@ -368,6 +420,7 @@ export default async function handler(req, res) {
       graded,
       placementResult,
       milestoneAwarded,
+      testedOutLessonIds,
       progress: snapshot,
     });
   } catch (error) {

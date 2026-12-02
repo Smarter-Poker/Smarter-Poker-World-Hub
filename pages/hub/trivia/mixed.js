@@ -153,6 +153,8 @@ export default function MixedModePage() {
     const isStartingRef = useRef(false); // Prevent double-click race
     const initRequestRef = useRef(0); // Retires stale account reads after an auth boundary
     const accountIdentityRef = useRef(null);
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const answerOperationRef = useRef(null);
@@ -277,9 +279,12 @@ export default function MixedModePage() {
             } catch (e) { console.warn('[Mixed] Cap fetch failed:', e); }
 
             // Questions are dealt by the server when a game starts - nothing
-            // to preload here.
+            // to preload here. Never kick an active or settled run back to ready
+            // when a same-identity auth refresh completes in the background.
             if (!isCurrent()) return;
-            setGameState('ready');
+            if (identityChanged || gameStateRef.current === 'loading') {
+                setGameState('ready');
+            }
         }
 
         initialize();

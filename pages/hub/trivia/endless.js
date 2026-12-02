@@ -665,22 +665,9 @@ export default function EndlessModePage() {
         try {
         setLoadError(null);
 
-        // Reset the per-game save pipeline. This is also the "Play Again"
-        // path - a stale phase or settlement from the previous game would
-        // make this game skip its own submit and re-report the old numbers.
-        savePhaseRef.current = 0;
-        serverResultRef.current = null;
-        sessionAnswersRef.current = [];
-        setSaveErrorPayload(null);
-        setSettlementResult(null);
-        setConfirmedNewHighScore(false);
-
-        // Open the server session BEFORE any charge, so a start failure can
-        // never eat an entry fee. The served questions are used VERBATIM -
-        // their options are already permuted into grading order, so
-        // reshuffling them would break the display-index mapping the grader
-        // uses. One session serves the whole run; there are no mid-run
-        // refills any more.
+        // Open the server session BEFORE resetting the prior run's settled
+        // record or charging, so a failed "Play Again" from gameover never
+        // wipes settlementResult into a broken "Retry Record Projection" loop.
         let served;
         setIsLoading(true);
         try {
@@ -708,6 +695,14 @@ export default function EndlessModePage() {
             setLoadError('We Could Not Confirm The Dealt Questions. Retry This Same Entry Request.');
             return;
         }
+
+        // Reset the per-game save pipeline only after the new session is dealt.
+        savePhaseRef.current = 0;
+        serverResultRef.current = null;
+        sessionAnswersRef.current = [];
+        setSaveErrorPayload(null);
+        setSettlementResult(null);
+        setConfirmedNewHighScore(false);
 
         if (Number.isFinite(served.newBalance)) setUserDiamonds(served.newBalance);
         if (served.entryState === 'charged' && served.entryCost > 0) {
@@ -1834,6 +1829,9 @@ export default function EndlessModePage() {
                                 {gameState === 'gameover' && (
                                     <section className="trivia-challenge-state trivia-challenge-state--results" aria-labelledby="endless-results-title">
                                         <h2 id="endless-results-title">Endless Run Complete</h2>
+                                        {loadError && (
+                                            <p className="trivia-challenge-alert" role="alert">{loadError}</p>
+                                        )}
                                         <dl className="trivia-challenge-stats">
                                             <div className="trivia-challenge-stat">
                                                 <dt>Correct Answers</dt>

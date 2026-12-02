@@ -907,6 +907,12 @@
       "sha256": "fd0a7899d1fa7baf5b009a7052eab063699dbadabb890c049559665e88a9088f",
       "installedVersion": "20261202024200",
       "installedName": "training_nash_charts_pko_bounty"
+    },
+    {
+      "path": "supabase/migrations/20261202030000_training_poker_academy_phase4_telemetry.sql",
+      "sha256": "9a9324d88ef5d34e66938e1a2f7992128b738ea826ae10d060590ae73d244691",
+      "installedVersion": "20261202030000",
+      "installedName": "training_poker_academy_phase4_telemetry"
     }
   ]
 }

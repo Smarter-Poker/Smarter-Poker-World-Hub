@@ -13,9 +13,17 @@ import {
     Info,
     Volume2,
     VolumeX,
+    Mic,
+    Clock,
+    Pause,
+    Play,
+    Share2,
+    Check,
 } from 'lucide-react';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 /**
  * FloorRulingLab - Lab 5: TDA Casino Floor Director & Angle-Shoot Ruling Simulator
@@ -256,27 +264,237 @@ const RULINGS = [
     },
 ];
 
+const VERBAL_REHEARSAL_SPOTS = [
+    {
+        id: 'verbal-1',
+        ruleRef: 'TDA Rule 41 & 45 · Oversized Chip Raise',
+        venue: '$1/$3 Live Cash · Flop',
+        title: 'Raise To $45 With A Single $100 Black Chip',
+        incident:
+            'Villain bets $15 on the flop. You hold a single $100 black chip in your hand and want to make the total raise $45. What MUST you say BEFORE touching or moving the chip?',
+        options: [
+            '"Raise to 45" clearly BEFORE moving the $100 chip across the line',
+            'Say nothing and toss the $100 chip in, then tell the dealer "45"',
+            'Say "I call your 15 and raise 30 more" while reaching into your stack',
+            'Say "Raise" without a number and toss the $100 chip forward',
+        ],
+        answerIndex: 0,
+        rationale:
+            'Stating "Raise to 45" BEFORE moving the single $100 chip locks in the exact $45 raise and instructs the dealer to give $55 change. Saying nothing makes it a $15 call; saying only "Raise" makes it a $100 raise.',
+        etiquette:
+            'Voice first, chips second! One crisp phrase ("Raise to 45") eliminates both string-bet rulings and accidental one-chip calls.',
+    },
+    {
+        id: 'verbal-2',
+        ruleRef: 'TDA Rule 41 · Binding Call Declaration',
+        venue: '$2/$5 Live Cash · Turn',
+        title: 'Clean Call Facing A $25 Bet With Change Needed',
+        incident:
+            'Action is on you facing a $25 bet. You only have $100 black chips left in front of you and want to simply CALL $25 with zero confusion at the table.',
+        options: [
+            '"Call" clearly BEFORE placing a single $100 chip in front of you',
+            '"I see your 25 and stay in" while stacking two $100 chips',
+            '"Check-call" and tap the felt twice before tossing chips',
+            '"Raise" then clarify you meant just the $25 bet',
+        ],
+        answerIndex: 0,
+        rationale:
+            'Announcing "Call" cleanly before moving a single $100 chip removes all doubt so the dealer immediately pulls $25 and returns $75 change without pausing the table.',
+        etiquette:
+            'Never say "I see your bet" (Hollywood phrasing confuses dealers) and never drop two oversized chips when intending to call.',
+    },
+    {
+        id: 'verbal-3',
+        ruleRef: 'TDA Rule 41 · All-In Declaration',
+        venue: '$1/$2 Live Cash · Turn',
+        title: 'Moving Your Remaining $73 Short Stack All-In',
+        incident:
+            'Facing a $20 turn bet, you have $73 remaining across mixed $25, $5, and $1 chips and decide to commit your entire stack. What is the cleanest binding phrase?',
+        options: [
+            '"All-in" clearly BEFORE sliding your chips forward',
+            'Push one stack of $25 chips first, then reach back for the rest',
+            'Say "I put you all-in" even though villain covers your stack',
+            'Silently drop a single $25 chip and point at your remaining stack',
+        ],
+        answerIndex: 0,
+        rationale:
+            'Saying "All-in" before touching chips binds your full stack immediately, prevents any string-bet ruling if chips tip over, and signals the dealer to place the All-In button.',
+        etiquette:
+            'Avoid saying "I put you all-in" - you can only declare yourself all-in, and the dealer will count your exact stack.',
+    },
+    {
+        id: 'verbal-4',
+        ruleRef: 'TDA Rule 42 · Avoiding Multi-Stack String Bets',
+        venue: '$1/$2 Live Cash · Flop',
+        title: 'Raising To $35 Using Mixed Chip Denominations',
+        incident:
+            'Villain bets $10 on the flop. You want to raise to $35 using one $25 green chip and two $5 red chips sitting in different stacks behind your rail.',
+        options: [
+            '"Raise to 35" BEFORE gathering the $25 green and two $5 red chips',
+            'Push $10 out first to match the bet, then go back for $25 more',
+            'Say "Call 10, raise 25" in two separate phrases',
+            'Slide the $25 chip across the line first, then toss two $5 chips',
+        ],
+        answerIndex: 0,
+        rationale:
+            'Declaring "Raise to 35" upfront lets you assemble the $35 cleanly from multiple stacks without risking a string-bet penalty. Saying "Call" first locks you into a call!',
+        etiquette:
+            'Never utter the word "Call" if you plan to raise - in live cardrooms, the first binding action word spoken stands.',
+    },
+    {
+        id: 'verbal-5',
+        ruleRef: 'TDA Rule 41 · First To Act Check',
+        venue: '$1/$3 Live Cash · Flop',
+        title: 'Checking Cleanly Out Of Position',
+        incident:
+            'You defended the Big Blind and are first to act on the flop with zero bet in front of you. You want to pass action cleanly without risking an accidental forward motion.',
+        options: [
+            '"Check" (paired with a clean tap on the felt behind your cards)',
+            '"Call" because there is no bet to match yet',
+            'Wave your hand loosely over your chips without speaking',
+            'Say "I check... unless you want to check too"',
+        ],
+        answerIndex: 0,
+        rationale:
+            'A clear spoken "Check" (or unmistakable double-tap on the felt) keeps the game moving smoothly and avoids any ambiguity with conditional talk or hand gestures.',
+        etiquette:
+            'Never say "Call" when facing zero bet, and never make conditional statements like "check in the dark" unless you mean to bind your action.',
+    },
+    {
+        id: 'verbal-6',
+        ruleRef: 'TDA Rule 41 · Full Face-Value Oversized Raise',
+        venue: '$2/$5 Live Cash · Preflop',
+        title: '3-Betting To $100 With One Black Chip',
+        incident:
+            'Cutoff opens to $20. On the Button with Pocket Kings, you want to 3-bet to exactly $100 using one $100 black chip. What is the sharpest verbal phrase?',
+        options: [
+            '"Raise to 100" BEFORE placing the $100 chip across the line',
+            'Toss the $100 chip silently hoping the dealer reads it as a 3-bet',
+            'Say "Make it 80 more" without clarifying the total',
+            'Say "Re-raise" while keeping the chip hidden in your palm',
+        ],
+        answerIndex: 0,
+        rationale:
+            'Always state the TOTAL amount ("Raise to 100") before moving your single chip. "80 more" creates unnecessary arithmetic confusion and a silent single chip is ruled a $20 call.',
+        etiquette:
+            'State totals ("Raise to 100"), not increments ("80 more"), so every seat and the dealer instantly agree on the exact wager.',
+    },
+    {
+        id: 'verbal-7',
+        ruleRef: 'TDA Rule 41 & 65 · Clean Fold Release',
+        venue: '$1/$3 Live Cash · River',
+        title: 'Surrendering Facing A $40 River Bet',
+        incident:
+            'On the river, Villain bets $40 and your draw missed. You decide to fold cleanly without exposing your cards or slowing down the table.',
+        options: [
+            '"Fold" and slide both cards face-down gently toward the dealer',
+            'Toss your cards face-up into the middle of the live pot',
+            'Hold your cards for 30 seconds and say "You got it" without releasing them',
+            'Flash one card to Seat 2 before sliding both cards to the muck',
+        ],
+        answerIndex: 0,
+        rationale:
+            'A clear spoken "Fold" paired with sliding both cards face-down toward the muck protects game integrity, keeps the pot clean, and avoids "Show One, Show All" delays.',
+        etiquette:
+            'Keep folded cards face-down and low to the felt so they never flip over accidentally or disturb live chips.',
+    },
+    {
+        id: 'verbal-8',
+        ruleRef: 'TDA Rule 41 · Opening Bet From Multiple Stacks',
+        venue: '$2/$5 Live Cash · River',
+        title: 'Leading $65 For Value On The River',
+        incident:
+            'Pot is $90 on the river and action is on you first. You want to lead out for $65 using two $25 green chips and three $5 red chips. What should you say first?',
+        options: [
+            '"Bet 65" clearly BEFORE cutting out the green and red chips',
+            '"Raise 65" even though nobody has bet on the river yet',
+            'Slide two $25 chips out first, pause, then add three $5 chips',
+            'Say "Sixty-five" while tossing a single $5 chip to hold your spot',
+        ],
+        answerIndex: 0,
+        rationale:
+            'When opening the action on a street, the exact term is "Bet 65" (not "Raise"). Announcing "Bet 65" before cutting chips prevents any string-bet dispute.',
+        etiquette:
+            'Use "Bet" for the first wager on a street and "Raise to [total]" only when increasing an existing bet.',
+    },
+];
+
 const COMPLETE_TARGET = 6;
+const VERBAL_TIMER_START = 60;
 
 export function FloorRulingLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const [labMode, setLabMode] = useState('rulings'); // 'rulings' | 'verbal'
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
     const [score, setScore] = useState(0);
     const [answered, setAnswered] = useState(0);
     const [streak, setStreak] = useState(0);
+    const [bestStreak, setBestStreak] = useState(0);
     const [localSound, setLocalSound] = useState(soundEnabled);
     const [completedBanner, setCompletedBanner] = useState(false);
     const completedRef = useRef(false);
+    const persistedRulingsRef = useRef(false);
+
+    // Verbal Action Rehearsal state + 60-second timer
+    const [verbalIdx, setVerbalIdx] = useState(0);
+    const [verbalChoice, setVerbalChoice] = useState(null);
+    const [verbalScore, setVerbalScore] = useState(0);
+    const [verbalAnswered, setVerbalAnswered] = useState(0);
+    const [verbalStreak, setVerbalStreak] = useState(0);
+    const [verbalBestStreak, setVerbalBestStreak] = useState(0);
+    const [verbalDone, setVerbalDone] = useState(false);
+    const [timerSec, setTimerSec] = useState(VERBAL_TIMER_START);
+    const [timerPaused, setTimerPaused] = useState(false);
+    const persistedVerbalRef = useRef(false);
+
+    // Challenge A Friend (5 Rulings) link state
+    const [challengeSeed] = useState(() => Math.floor(100000 + Math.random() * 899999));
+    const [challengeCopied, setChallengeCopied] = useState(false);
 
     useEffect(() => {
         setLocalSound(soundEnabled);
     }, [soundEnabled]);
 
-    const ruling = RULINGS[index % RULINGS.length];
-    const isRevealed = choice !== null;
-    const isCorrect = choice === ruling.answerIndex;
-    const accuracy = answered > 0 ? Math.round((score / answered) * 100) : 0;
+    const isVerbal = labMode === 'verbal';
+
+    // 60-second countdown timer for Verbal Action Rehearsal
+    useEffect(() => {
+        if (!isVerbal || timerPaused || verbalDone || timerSec <= 0) return undefined;
+        const id = setInterval(() => {
+            setTimerSec((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(id);
+    }, [isVerbal, timerPaused, verbalDone, timerSec]);
+
+    const persistFloorRun = useCallback((modeName, correctCount, totalCount, runBestStreak, durationSec = 0) => {
+        if (totalCount < 5 || !getAccessToken()) return;
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                labId: 'floor-ruling',
+                mode: modeName,
+                correctCount,
+                totalCount,
+                accuracyPct,
+                bestStreak: runBestStreak,
+                durationSec,
+            }),
+        }).catch(() => {});
+    }, []);
+
+    const activeList = isVerbal ? VERBAL_REHEARSAL_SPOTS : RULINGS;
+    const activeIdx = isVerbal ? verbalIdx : index;
+    const ruling = activeList[activeIdx % activeList.length];
+    const activeChoice = isVerbal ? verbalChoice : choice;
+    const activeScore = isVerbal ? verbalScore : score;
+    const activeAnswered = isVerbal ? verbalAnswered : answered;
+    const activeStreak = isVerbal ? verbalStreak : streak;
+    const isRevealed = activeChoice !== null;
+    const isCorrect = activeChoice === ruling.answerIndex;
+    const accuracy = activeAnswered > 0 ? Math.round((activeScore / activeAnswered) * 100) : 0;
 
     const playSfx = useCallback(
         (name) => {
@@ -294,16 +512,60 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
 
     const handleSelect = (optIdx) => {
         if (isRevealed) return;
-        setChoice(optIdx);
         const ok = optIdx === ruling.answerIndex;
+
+        if (isVerbal) {
+            setVerbalChoice(optIdx);
+            const nextAnswered = verbalAnswered + 1;
+            const nextScore = ok ? verbalScore + 1 : verbalScore;
+            setVerbalAnswered(nextAnswered);
+            setVerbalScore(nextScore);
+            let nextBest = verbalBestStreak;
+            if (ok) {
+                const nextStreak = verbalStreak + 1;
+                setVerbalStreak(nextStreak);
+                nextBest = Math.max(verbalBestStreak, nextStreak);
+                setVerbalBestStreak(nextBest);
+                haptic('success');
+                playSfx(nextStreak >= 3 ? 'streak' : 'correct');
+            } else {
+                setVerbalStreak(0);
+                haptic('medium');
+                playSfx('incorrect');
+            }
+
+            if (nextAnswered >= VERBAL_REHEARSAL_SPOTS.length && !persistedVerbalRef.current) {
+                persistedVerbalRef.current = true;
+                setVerbalDone(true);
+                persistFloorRun(
+                    'verbal_rehearsal',
+                    nextScore,
+                    nextAnswered,
+                    nextBest,
+                    Math.max(1, VERBAL_TIMER_START - timerSec)
+                );
+                if (!completedRef.current) {
+                    completedRef.current = true;
+                    setCompletedBanner(true);
+                    playSfx('mastery');
+                    onComplete?.({ score: nextScore, total: nextAnswered });
+                }
+            }
+            return;
+        }
+
+        setChoice(optIdx);
         const nextAnswered = answered + 1;
         const nextScore = ok ? score + 1 : score;
         setAnswered(nextAnswered);
         setScore(nextScore);
 
+        let nextBest = bestStreak;
         if (ok) {
             const nextStreak = streak + 1;
             setStreak(nextStreak);
+            nextBest = Math.max(bestStreak, nextStreak);
+            setBestStreak(nextBest);
             haptic('success');
             playSfx(nextStreak >= 3 ? 'streak' : 'correct');
         } else {
@@ -318,22 +580,57 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
             playSfx('mastery');
             onComplete?.({ score: nextScore, total: nextAnswered });
         }
+        if (nextAnswered >= COMPLETE_TARGET && !persistedRulingsRef.current) {
+            persistedRulingsRef.current = true;
+            persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0);
+        }
     };
 
     const handleNext = () => {
         haptic('light');
         playSfx('questionLoad');
+        if (isVerbal) {
+            setVerbalChoice(null);
+            setVerbalIdx((i) => (i + 1) % VERBAL_REHEARSAL_SPOTS.length);
+            return;
+        }
         setChoice(null);
         setIndex((i) => (i + 1) % RULINGS.length);
     };
 
     const handleReset = () => {
         haptic('light');
+        if (isVerbal) {
+            setVerbalIdx(0);
+            setVerbalChoice(null);
+            setVerbalScore(0);
+            setVerbalAnswered(0);
+            setVerbalStreak(0);
+            setVerbalBestStreak(0);
+            setVerbalDone(false);
+            setTimerSec(VERBAL_TIMER_START);
+            setTimerPaused(false);
+            persistedVerbalRef.current = false;
+            return;
+        }
         setIndex(0);
         setChoice(null);
         setScore(0);
         setAnswered(0);
         setStreak(0);
+        setBestStreak(0);
+        persistedRulingsRef.current = false;
+    };
+
+    const handleCopyChallenge = () => {
+        haptic('light');
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
+        const url = `${origin}/hub/training/academy?challenge=floor&seed=${challengeSeed}`;
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(url).catch(() => {});
+        }
+        setChallengeCopied(true);
+        setTimeout(() => setChallengeCopied(false), 3000);
     };
 
     return (
@@ -560,7 +857,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                 .fr-next-btn {
                     min-height: 46px;
                     padding: 10px 18px;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #0EA5E9 100%);
                     color: #07101D;
@@ -571,17 +868,81 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     align-items: center;
                     gap: 6px;
                 }
+                .fr-mode-toggle {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                    margin-bottom: 12px;
+                    padding: 4px;
+                    border-radius: 8px;
+                    background: #06101F;
+                    border: 1px solid #283654;
+                }
+                .fr-mode-btn {
+                    min-height: 44px;
+                    padding: 8px 12px;
+                    border-radius: 6px;
+                    border: 1px solid transparent;
+                    background: transparent;
+                    color: #94A3B8;
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 7px;
+                    transition: all 0.15s ease;
+                }
+                .fr-mode-btn[aria-pressed="true"] {
+                    background: rgba(0, 212, 255, 0.15);
+                    border-color: #00D4FF;
+                    color: #00D4FF;
+                }
+                .fr-challenge-btn {
+                    min-height: 44px;
+                    padding: 8px 12px;
+                    border-radius: 6px;
+                    border: 1px solid rgba(56, 189, 248, 0.45);
+                    background: rgba(56, 189, 248, 0.12);
+                    color: #BAE6FD;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .fr-challenge-btn.copied {
+                    border-color: #4ADE80;
+                    background: rgba(74, 222, 128, 0.16);
+                    color: #86EFAC;
+                }
+                .fr-timer-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding: 10px 12px;
+                    margin-bottom: 12px;
+                    border-radius: 8px;
+                    background: #06101F;
+                    border: 1px solid rgba(0, 212, 255, 0.35);
+                }
             ` }} />
 
             <div className="fr-header">
                 <div className="fr-title-row">
                     <div className="fr-icon-box" aria-hidden="true">
-                        <Gavel size={20} />
+                        {isVerbal ? <Mic size={20} /> : <Gavel size={20} />}
                     </div>
                     <div>
                         <h3 className="fr-title">Floor Director &amp; Angle-Shoot Simulator</h3>
                         <p className="fr-subtitle">
-                            Make The Official TDA / Casino Ruling And Protect Yourself From Table Angles.
+                            {isVerbal
+                                ? 'Speak The Exact Binding Casino Phrase Before Touching Your Chips.'
+                                : 'Make The Official TDA / Casino Ruling And Protect Yourself From Table Angles.'}
                         </p>
                     </div>
                 </div>
@@ -589,12 +950,20 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className="fr-stat-pill">
                         <Trophy size={14} color="#38BDF8" />
-                        {score}/{answered} ({accuracy}%)
+                        {activeScore}/{activeAnswered} ({accuracy}%)
                     </span>
                     <span className="fr-stat-pill">
                         <Flame size={14} color="#60A5FA" />
-                        {streak}
+                        {activeStreak}
                     </span>
+                    <button
+                        type="button"
+                        className={`fr-challenge-btn ${challengeCopied ? 'copied' : ''}`}
+                        onClick={handleCopyChallenge}
+                    >
+                        {challengeCopied ? <Check size={14} /> : <Share2 size={14} />}
+                        <span>{challengeCopied ? 'Challenge Link Copied!' : 'Challenge A Friend (5 Rulings)'}</span>
+                    </button>
                     <button
                         type="button"
                         className="fr-icon-btn"
@@ -614,35 +983,138 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                 </div>
             </div>
 
+            <div className="fr-mode-toggle" role="group" aria-label="Floor ruling lab mode">
+                <button
+                    type="button"
+                    className="fr-mode-btn"
+                    aria-pressed={!isVerbal}
+                    onClick={() => {
+                        haptic('light');
+                        setLabMode('rulings');
+                    }}
+                >
+                    <Gavel size={15} />
+                    <span>TDA Rulings</span>
+                </button>
+                <button
+                    type="button"
+                    className="fr-mode-btn"
+                    aria-pressed={isVerbal}
+                    onClick={() => {
+                        haptic('light');
+                        setLabMode('verbal');
+                    }}
+                >
+                    <Mic size={15} />
+                    <span>Verbal Action Rehearsal</span>
+                </button>
+            </div>
+
+            {isVerbal && (
+                <div className="fr-timer-bar" role="timer" aria-live="off">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Clock size={16} color={timerSec <= 10 ? '#F87171' : '#00D4FF'} />
+                        <span
+                            style={{
+                                fontSize: 13,
+                                fontWeight: 800,
+                                color: timerSec <= 10 ? '#F87171' : '#F8FAFC',
+                            }}
+                        >
+                            60-Second Live Action Clock: {timerSec}s Remaining
+                            {timerSec === 0 ? ' (Time Expired - Finish At Your Pace)' : ''}
+                        </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <button
+                            type="button"
+                            onClick={() => setTimerPaused((p) => !p)}
+                            style={{
+                                minHeight: 36,
+                                padding: '4px 10px',
+                                borderRadius: 6,
+                                border: '1px solid #283654',
+                                background: '#111A2E',
+                                color: '#CBD5E1',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                            }}
+                        >
+                            {timerPaused ? <Play size={13} /> : <Pause size={13} />}
+                            <span>{timerPaused ? 'Resume Clock' : 'Pause Clock'}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setTimerSec(VERBAL_TIMER_START);
+                                setTimerPaused(false);
+                            }}
+                            style={{
+                                minHeight: 36,
+                                padding: '4px 10px',
+                                borderRadius: 6,
+                                border: '1px solid #283654',
+                                background: '#111A2E',
+                                color: '#CBD5E1',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                            }}
+                        >
+                            <RotateCcw size={13} />
+                            <span>Reset 60s</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <div className="fr-progress-wrap">
                 <div className="fr-progress-meta">
                     <span>
-                        Dispute {(index % RULINGS.length) + 1} Of {RULINGS.length}
+                        {isVerbal
+                            ? `Rehearsal Spot ${(verbalIdx % VERBAL_REHEARSAL_SPOTS.length) + 1} Of ${VERBAL_REHEARSAL_SPOTS.length}`
+                            : `Dispute ${(index % RULINGS.length) + 1} Of ${RULINGS.length}`}
                     </span>
                     <span>
-                        Goal: {Math.min(answered, COMPLETE_TARGET)}/{COMPLETE_TARGET} Official Rulings
+                        {isVerbal
+                            ? `Completed: ${Math.min(verbalAnswered, VERBAL_REHEARSAL_SPOTS.length)}/${countLabel(VERBAL_REHEARSAL_SPOTS.length, 'Spot')}`
+                            : `Goal: ${Math.min(answered, COMPLETE_TARGET)}/${countLabel(COMPLETE_TARGET, 'Official Ruling')}`}
                     </span>
                 </div>
                 <div className="fr-progress-track">
                     <div
                         className="fr-progress-fill"
-                        style={{ width: `${Math.min(100, (answered / COMPLETE_TARGET) * 100)}%` }}
+                        style={{
+                            width: `${Math.min(
+                                100,
+                                (activeAnswered / (isVerbal ? VERBAL_REHEARSAL_SPOTS.length : COMPLETE_TARGET)) * 100
+                            )}%`,
+                        }}
                     />
                 </div>
             </div>
 
-            {completedBanner && (
+            {(completedBanner || (isVerbal && verbalDone)) && (
                 <div className="fr-complete-banner" role="status">
                     <Award size={18} />
-                    Floor Certification Earned! Complete All {RULINGS.length} Disputes To Cover Every Major Casino Rule.
+                    {isVerbal && verbalDone
+                        ? `Verbal Action Rehearsal Complete! You Scored ${verbalScore}/${VERBAL_REHEARSAL_SPOTS.length} With ${timerSec}s On The Clock.`
+                        : `Floor Certification Earned! Complete All ${countLabel(RULINGS.length, 'Dispute')} To Cover Every Major Casino Rule.`}
                 </div>
             )}
 
             <div className="fr-incident-card">
                 <div className="fr-incident-top">
                     <span className="fr-call-badge">
-                        <AlertTriangle size={13} />
-                        Floor Call!
+                        {isVerbal ? <Mic size={13} /> : <AlertTriangle size={13} />}
+                        {isVerbal ? 'Action On You!' : 'Floor Call!'}
                     </span>
                     <span className="fr-venue-badge">{ruling.venue}</span>
                 </div>
@@ -660,15 +1132,17 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                     letterSpacing: '0.05em',
                 }}
             >
-                You Are The Floor Director - What Is The Official Ruling?
+                {isVerbal
+                    ? 'Speak Before Touching Chips - Choose The Exact Binding Phrase:'
+                    : 'You Are The Floor Director - What Is The Official Ruling?'}
             </div>
 
-            <div className="fr-options" role="group" aria-label="Floor ruling options">
+            <div className="fr-options" role="group" aria-label={isVerbal ? 'Verbal phrase options' : 'Floor ruling options'}>
                 {ruling.options.map((opt, idx) => {
                     let cls = '';
                     if (isRevealed) {
                         if (idx === ruling.answerIndex) cls = 'correct';
-                        else if (idx === choice) cls = 'wrong';
+                        else if (idx === activeChoice) cls = 'wrong';
                     }
                     return (
                         <button
@@ -681,7 +1155,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             {isRevealed && idx === ruling.answerIndex && (
                                 <CheckCircle2 size={18} style={{ flexShrink: 0 }} />
                             )}
-                            {isRevealed && idx === choice && idx !== ruling.answerIndex && (
+                            {isRevealed && idx === activeChoice && idx !== ruling.answerIndex && (
                                 <XCircle size={18} style={{ flexShrink: 0 }} />
                             )}
                             <span>{opt}</span>
@@ -713,11 +1187,17 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             }}
                         >
                             {isCorrect ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
-                            {isCorrect ? 'Correct Floor Ruling!' : 'Official Ruling Overruled Your Call'}
+                            {isVerbal
+                                ? isCorrect
+                                    ? 'Clean Binding Phrase!'
+                                    : 'Risky Phrasing - Review The Exact Verbal Rule'
+                                : isCorrect
+                                ? 'Correct Floor Ruling!'
+                                : 'Official Ruling Overruled Your Call'}
                         </span>
                         <span
                             style={{
-                                fontSize: '0.74rem',
+                                fontSize: 12,
                                 fontWeight: 700,
                                 color: '#38BDF8',
                                 background: 'rgba(56, 189, 248, 0.12)',
@@ -752,7 +1232,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
                         <button type="button" className="fr-next-btn" onClick={handleNext}>
-                            Next Floor Call
+                            {isVerbal ? 'Next Verbal Spot' : 'Next Floor Call'}
                             <ChevronRight size={17} />
                         </button>
                     </div>

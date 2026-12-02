@@ -74,14 +74,16 @@ async function fetchVerifiedScores(userId) {
     return { rows, partial };
 }
 
-function currentStreakForToday(streak, today) {
+function currentStreakForToday(streak, today, streakShields = 0) {
     const value = Math.max(0, Number(streak?.current_streak) || 0);
     const last = String(streak?.last_play_date || '');
     if (!last || !/^\d{4}-\d{2}-\d{2}$/.test(last)) return value;
     const todayDate = new Date(`${today}T12:00:00.000Z`);
     const lastDate = new Date(`${last}T12:00:00.000Z`);
     const days = Math.round((todayDate.getTime() - lastDate.getTime()) / 86400000);
-    return days > 1 ? 0 : value;
+    if (days <= 1) return value;
+    if (days === 2 && Number(streakShields) >= 1) return value;
+    return 0;
 }
 
 function buildTrend(scores, today, days = 30) {
@@ -167,7 +169,7 @@ export default function TriviaStats() {
                 { data: masteryData, error: masteryError },
                 { data: dailyPlaysData, error: dailyPlaysError },
                 { data: freezeData, error: freezeError },
-                { data: shieldItemData },
+                { data: shieldItemData, error: shieldError },
             ] = await Promise.all([
                 supabase
                     .from('trivia_streaks')
@@ -207,10 +209,10 @@ export default function TriviaStats() {
             else setCategoryMastery(masteryData || []);
             if (dailyPlaysError) partial.push('Daily Streak Calendar History Could Not Be Refreshed.');
             else setDailyPlayDates((dailyPlaysData || []).map((row) => row?.played_date).filter(Boolean));
-            if (!freezeError) {
-                setFreezeSavedDates((freezeData || []).map((row) => row?.missed_date).filter(Boolean));
-            }
-            setStreakShieldCount(Math.max(0, Number(shieldItemData?.quantity) || 0));
+            if (freezeError) partial.push('Streak Freeze History Could Not Be Refreshed.');
+            else setFreezeSavedDates((freezeData || []).map((row) => row?.missed_date).filter(Boolean));
+            if (shieldError) partial.push('Streak Shield Count Could Not Be Refreshed.');
+            else setStreakShieldCount(Math.max(0, Number(shieldItemData?.quantity) || 0));
             setPartialReasons(partial);
             setLoadedAt(new Date());
         } catch (error) {
@@ -291,7 +293,7 @@ export default function TriviaStats() {
         [scores, today, validPeriod],
     );
     const recentTrend = useMemo(() => buildTrend(trendScores, today), [trendScores, today]);
-    const currentStreak = currentStreakForToday(streak, today);
+    const currentStreak = currentStreakForToday(streak, today, streakShieldCount);
     const bestStreak = Math.max(0, Number(streak?.best_streak) || 0);
     const mergedDailyPlayedDates = useMemo(() => {
         const scoreDailyDates = scores
@@ -523,6 +525,9 @@ export default function TriviaStats() {
                                             <h2 id="trivia-stats-weakest-spot" className="trivia-progress-heading">
                                                 Weakest Spot Of The Week
                                             </h2>
+                                            <p className="trivia-progress-summary" style={{ marginTop: 0 }}>
+                                                Based On Your All-Time Verified Category Mastery.
+                                            </p>
                                             {weakestSpot ? (
                                                 <div className="trivia-weakest-spot-body">
                                                     <div className="trivia-weakest-spot-metric">

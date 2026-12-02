@@ -1,27 +1,51 @@
 import React from 'react';
-import { FlaskConical } from 'lucide-react';
-import ShowdownJudgeLab from './ShowdownJudgeLab';
-import TableFlowSimulatorLab from './TableFlowSimulatorLab';
-import PositionRadarLab from './PositionRadarLab';
-import LingoDecoderLab from './LingoDecoderLab';
-import FloorRulingLab from './FloorRulingLab';
-import HandMatrixTierLab from './HandMatrixTierLab';
-import PotOddsOutsLab from './PotOddsOutsLab';
-import BoardTextureActionLab from './BoardTextureActionLab';
-import ChipStackSpeedLab from './ChipStackSpeedLab';
-import FeltLabPracticeTable from './FeltLabPracticeTable';
+import dynamic from 'next/dynamic';
+import { FlaskConical, Loader2 } from 'lucide-react';
+
+function LabLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        width: '100%',
+        maxWidth: 760,
+        margin: '0 auto',
+        padding: 28,
+        borderRadius: 8,
+        background: '#0B1220',
+        border: '1px solid rgba(0, 212, 255, 0.28)',
+        color: '#CBD5E1',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        minHeight: 180,
+      }}
+    >
+      <Loader2 size={20} color="#00D4FF" aria-hidden="true" />
+      <span style={{ fontSize: 14, fontWeight: 700 }}>Loading Interactive Lab...</span>
+    </div>
+  );
+}
+
+const dynamicLab = (loader) =>
+  dynamic(loader, {
+    ssr: false,
+    loading: () => <LabLoadingFallback />,
+  });
 
 const LAB_COMPONENTS = {
-  'showdown-judge': ShowdownJudgeLab,
-  'table-flow': TableFlowSimulatorLab,
-  'position-radar': PositionRadarLab,
-  'lingo-decoder': LingoDecoderLab,
-  'floor-ruling': FloorRulingLab,
-  'hand-matrix': HandMatrixTierLab,
-  'pot-odds-outs': PotOddsOutsLab,
-  'board-texture': BoardTextureActionLab,
-  'chip-stack-speed': ChipStackSpeedLab,
-  'felt-lab': FeltLabPracticeTable,
+  'showdown-judge': dynamicLab(() => import('./ShowdownJudgeLab')),
+  'table-flow': dynamicLab(() => import('./TableFlowSimulatorLab')),
+  'position-radar': dynamicLab(() => import('./PositionRadarLab')),
+  'lingo-decoder': dynamicLab(() => import('./LingoDecoderLab')),
+  'floor-ruling': dynamicLab(() => import('./FloorRulingLab')),
+  'hand-matrix': dynamicLab(() => import('./HandMatrixTierLab')),
+  'pot-odds-outs': dynamicLab(() => import('./PotOddsOutsLab')),
+  'board-texture': dynamicLab(() => import('./BoardTextureActionLab')),
+  'chip-stack-speed': dynamicLab(() => import('./ChipStackSpeedLab')),
+  'felt-lab': dynamicLab(() => import('./FeltLabPracticeTable')),
 };
 
 export default function LabDispatcher({
@@ -33,8 +57,9 @@ export default function LabDispatcher({
   ...rest
 }) {
   if (labId === 'felt-lab') {
+    const FeltLabComponent = LAB_COMPONENTS['felt-lab'];
     return (
-      <FeltLabPracticeTable
+      <FeltLabComponent
         initialTier={phaseNumber || 1}
         onComplete={onComplete}
         soundEnabled={soundEnabled}
@@ -55,22 +80,21 @@ export default function LabDispatcher({
           margin: '0 auto',
           padding: 20,
           borderRadius: 8,
-          background: 'var(--sp-surface-1, #131321)',
-          border: '1px solid var(--sp-border, #2f2f44)',
-          color: 'var(--sp-text-secondary, #cbd5e1)',
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          color: '#CBD5E1',
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         }}
       >
-        <FlaskConical size={22} color="#00D4FF" style={{ flexShrink: 0 }} />
+        <FlaskConical size={22} color="#00D4FF" style={{ flexShrink: 0 }} aria-hidden="true" />
         <div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginBottom: 2 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC', marginBottom: 2 }}>
             Interactive Lab Unavailable
           </div>
-          <div style={{ fontSize: 13, color: '#94a3b8' }}>
-            No Interactive Lab Is Registered For identifier{' '}
+          <div style={{ fontSize: 13, color: '#94A3B8' }}>
+            No Interactive Lab Is Registered For Identifier{' '}
             <code style={{ color: '#00D4FF' }}>{String(labId || 'unknown')}</code>.
           </div>
         </div>

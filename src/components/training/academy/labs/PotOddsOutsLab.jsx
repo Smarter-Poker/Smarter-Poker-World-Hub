@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   SlidersHorizontal,
@@ -12,6 +12,9 @@ import {
   AlertTriangle,
   Sparkles,
   Scale,
+  Flame,
+  Infinity as InfinityIcon,
+  Trophy,
 } from 'lucide-react';
 import Card from '../../Card';
 import {
@@ -24,6 +27,8 @@ import {
   ruleOfFour,
   ruleOfTwo,
 } from '../../../../lib/learn/pokerMath';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { countLabel } from '../../../../lib/format/countLabel.mjs';
 
 const SCENARIOS = [
   {
@@ -296,8 +301,230 @@ function computeScenarioMath(scenario) {
   };
 }
 
+// ============================================================================
+// ENDLESS PROCEDURAL POT ODDS & OUTS GENERATOR
+// ============================================================================
+
+const ALL_SUITS = ['s', 'h', 'd', 'c'];
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function shuffledSuits() {
+  const copy = [...ALL_SUITS];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function generateProceduralPotOddsHand(handNum) {
+  const street = Math.random() < 0.55 ? 'flop' : 'turn';
+  const isFlop = street === 'flop';
+  const [s1, s2, s3, s4] = shuffledSuits();
+
+  const archetypes = [
+    () => {
+      const combos = [
+        { h: ['A', '9'], b: ['K', '6', '2', '4'] },
+        { h: ['K', 'T'], b: ['Q', '5', '2', '3'] },
+        { h: ['Q', '9'], b: ['A', '5', '2', '4'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.h[0], suit: s1 },
+        { rank: pick.h[1], suit: s1 },
+      ];
+      const board = [
+        { rank: pick.b[0], suit: s1 },
+        { rank: pick.b[1], suit: s1 },
+        { rank: pick.b[2], suit: s2 },
+        ...(isFlop ? [] : [{ rank: pick.b[3], suit: s3 }]),
+      ];
+      return {
+        drawType: 'Flush Draw',
+        title: `Flush Draw On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: 9,
+        outsNote: 'Four cards of your suit are visible (2 in hand + 2 on board), leaving 9 unseen flush outs.',
+        hero,
+        board,
+      };
+    },
+    () => {
+      const combos = [
+        { h: ['J', 'T'], b: ['9', '8', '2', '4'] },
+        { h: ['T', '9'], b: ['8', '7', '2', 'K'] },
+        { h: ['9', '8'], b: ['7', '6', '2', 'Q'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.h[0], suit: s1 },
+        { rank: pick.h[1], suit: s2 },
+      ];
+      const board = [
+        { rank: pick.b[0], suit: s3 },
+        { rank: pick.b[1], suit: s4 },
+        { rank: pick.b[2], suit: s1 },
+        ...(isFlop ? [] : [{ rank: pick.b[3], suit: s2 }]),
+      ];
+      return {
+        drawType: 'Open-Ended Straight Draw (OESD)',
+        title: `Open-Ended Straight Draw On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: 8,
+        outsNote: 'Either end of your sequence completes a straight (4 + 4 = 8 clean outs on a rainbow texture).',
+        hero,
+        board,
+      };
+    },
+    () => {
+      const combos = [
+        { h: ['9', '8'], b: ['7', '6', '2', 'K'] },
+        { h: ['J', 'T'], b: ['9', '8', '3', '2'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.h[0], suit: s1 },
+        { rank: pick.h[1], suit: s1 },
+      ];
+      const board = [
+        { rank: pick.b[0], suit: s1 },
+        { rank: pick.b[1], suit: s1 },
+        { rank: pick.b[2], suit: s2 },
+        ...(isFlop ? [] : [{ rank: pick.b[3], suit: s3 }]),
+      ];
+      return {
+        drawType: 'Monster Combo Draw (Flush + OESD)',
+        title: `15-Out Combo Draw On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: 15,
+        outsNote: '9 remaining flush cards plus 6 non-flush straight cards (no double-counting) = 15 clean outs.',
+        hero,
+        board,
+      };
+    },
+    () => {
+      const combos = [
+        { h: ['Q', 'J'], b: ['T', '8', '3', '2'] },
+        { h: ['K', 'Q'], b: ['J', '9', '4', '2'] },
+        { h: ['A', 'K'], b: ['Q', 'T', '5', '3'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.h[0], suit: s1 },
+        { rank: pick.h[1], suit: s2 },
+      ];
+      const board = [
+        { rank: pick.b[0], suit: s3 },
+        { rank: pick.b[1], suit: s4 },
+        { rank: pick.b[2], suit: s1 },
+        ...(isFlop ? [] : [{ rank: pick.b[3], suit: s2 }]),
+      ];
+      return {
+        drawType: 'Gutshot Straight Draw',
+        title: `Gutshot Inside Straight On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: 4,
+        outsNote: 'Only one single rank fills the inside gap of your straight (4 unseen cards = 4 clean outs).',
+        hero,
+        board,
+      };
+    },
+    () => {
+      const combos = [
+        { h: ['A', 'K'], b: ['J', '7', '3', '2'] },
+        { h: ['A', 'Q'], b: ['T', '6', '2', '4'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.h[0], suit: s1 },
+        { rank: pick.h[1], suit: s2 },
+      ];
+      const board = [
+        { rank: pick.b[0], suit: s3 },
+        { rank: pick.b[1], suit: s4 },
+        { rank: pick.b[2], suit: s1 },
+        ...(isFlop ? [] : [{ rank: pick.b[3], suit: s2 }]),
+      ];
+      return {
+        drawType: 'Two Clean Overcards',
+        title: `Two Overcards On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: 6,
+        outsNote: 'Against villain top pair, 3 unseen cards for each overcard give 3 + 3 = 6 clean outs.',
+        hero,
+        board,
+      };
+    },
+    () => {
+      const combos = [
+        { p: '8', b: ['K', '4', '2'] },
+        { p: '7', b: ['Q', '5', '2'] },
+        { p: '6', b: ['J', '4', '3'] },
+      ];
+      const pick = pickRandom(combos);
+      const hero = [
+        { rank: pick.p, suit: s1 },
+        { rank: pick.p, suit: s2 },
+      ];
+      const board = [
+        { rank: pick.p, suit: s3 },
+        { rank: pick.b[0], suit: s4 },
+        { rank: pick.b[1], suit: s1 },
+        ...(isFlop ? [] : [{ rank: pick.b[2], suit: s2 }]),
+      ];
+      const outs = isFlop ? 7 : 10;
+      return {
+        drawType: `Set-To-Full-House (${outs} Outs)`,
+        title: `Set Hunting A Full House On The ${isFlop ? 'Flop' : 'Turn'}`,
+        cleanOuts: outs,
+        outsNote: isFlop
+          ? 'Facing a made flush/straight, 1 case card makes Quads and 6 cards pair the other two board ranks (1 + 6 = 7 outs).'
+          : 'On the turn with 3 other unpaired board cards, 1 case card makes Quads and 9 cards pair the board (1 + 9 = 10 outs).',
+        hero,
+        board,
+      };
+    },
+  ];
+
+  const base = pickRandom(archetypes)();
+  const exactEq = isFlop ? hitByRiver(base.cleanOuts) : hitOnRiver(base.cleanOuts);
+
+  // Pick realistic pot ($20-$180, step $10) and bet ($10-$150, step $5) with balanced +EV/-EV decisions
+  const pot = (Math.floor(Math.random() * 17) + 2) * 10;
+  const wantCall = Math.random() < 0.5;
+  let bet = 20;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const candidate = (Math.floor(Math.random() * 29) + 2) * 5; // $10..$150
+    const req = requiredEquity(candidate, pot);
+    const diff = exactEq - req;
+    if (Math.abs(diff) >= 0.018 && (wantCall ? diff > 0 : diff < 0)) {
+      bet = candidate;
+      break;
+    }
+    if (attempt === 24) {
+      // Deterministic clean fallback inside $10..$150
+      const targetMult = wantCall ? 0.25 : 1.1;
+      bet = Math.max(10, Math.min(150, Math.round((pot * targetMult) / 5) * 5));
+    }
+  }
+
+  return {
+    id: `proc-${handNum}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    street,
+    pot,
+    bet,
+    ...base,
+    situation: `Pot is $${pot} before action. Villain bets $${bet} (${Math.round((bet / pot) * 100)}% pot) on the ${
+      isFlop ? 'Flop' : 'Turn'
+    }.`,
+  };
+}
+
+const POT_ODDS_BEST_KEY = 'sp-academy-pot-odds-endless-best';
+
 export default function PotOddsOutsLab({ onComplete }) {
-  const [activeTab, setActiveTab] = useState('trainer'); // 'trainer' | 'sandbox'
+  const [activeTab, setActiveTab] = useState('trainer'); // 'trainer' | 'endless' | 'sandbox'
 
   // Trainer state
   const [index, setIndex] = useState(0);
@@ -309,14 +536,108 @@ export default function PotOddsOutsLab({ onComplete }) {
   const [finishedAll, setFinishedAll] = useState(false);
   const [completionFired, setCompletionFired] = useState(false);
 
+  // Endless Procedural Math state
+  const [procHandNum, setProcHandNum] = useState(1);
+  const [procScenario, setProcScenario] = useState(() => generateProceduralPotOddsHand(1));
+  const [procAction, setProcAction] = useState(null);
+  const [procAnswered, setProcAnswered] = useState(0);
+  const [procCorrect, setProcCorrect] = useState(0);
+  const [procStreak, setProcStreak] = useState(0);
+  const [procBestStreak, setProcBestStreak] = useState(0);
+  const [procPersonalBest, setProcPersonalBest] = useState(0);
+  const lastPersistedProcRef = useRef(0);
+
   // Sandbox state
   const [sbStreet, setSbStreet] = useState('flop');
   const [sbPot, setSbPot] = useState(100);
   const [sbBet, setSbBet] = useState(50);
   const [sbOuts, setSbOuts] = useState(9);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = Number(localStorage.getItem(POT_ODDS_BEST_KEY) || 0);
+      if (Number.isFinite(saved) && saved > 0) setProcPersonalBest(saved);
+    } catch (_) {}
+  }, []);
+
+  const persistEndlessMathRun = useCallback((correctCount, totalCount, bestStreakVal) => {
+    if (totalCount < 5 || totalCount === lastPersistedProcRef.current) return;
+    if (!getAccessToken()) return;
+    lastPersistedProcRef.current = totalCount;
+    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+    authedFetch('/api/training/academy/lab-run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        labId: 'pot-odds-outs',
+        mode: 'endless_procedural',
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+      }),
+    }).catch(() => {});
+  }, []);
+
   const scenario = SCENARIOS[index];
   const math = useMemo(() => computeScenarioMath(scenario), [scenario]);
+  const procMath = useMemo(() => computeScenarioMath(procScenario), [procScenario]);
+
+  const handleProcActionPick = (choice) => {
+    if (procAction !== null) return;
+    setProcAction(choice);
+    const isRight = choice === procMath.correctAction;
+    const nextAnswered = procAnswered + 1;
+    const nextCorrect = isRight ? procCorrect + 1 : procCorrect;
+    setProcAnswered(nextAnswered);
+    setProcCorrect(nextCorrect);
+
+    let nextBest = procBestStreak;
+    if (isRight) {
+      const nextStreak = procStreak + 1;
+      setProcStreak(nextStreak);
+      nextBest = Math.max(procBestStreak, nextStreak);
+      setProcBestStreak(nextBest);
+      if (nextBest > procPersonalBest) {
+        setProcPersonalBest(nextBest);
+        try {
+          localStorage.setItem(POT_ODDS_BEST_KEY, String(nextBest));
+        } catch (_) {}
+      }
+    } else {
+      setProcStreak(0);
+    }
+
+    if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
+      persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
+    }
+    if (nextAnswered >= 6 && !completionFired) {
+      setCompletionFired(true);
+      onComplete?.();
+    }
+  };
+
+  const handleNextProcedural = () => {
+    const nextNum = procHandNum + 1;
+    setProcHandNum(nextNum);
+    setProcAction(null);
+    setProcScenario(generateProceduralPotOddsHand(nextNum));
+  };
+
+  const handleResetProcedural = () => {
+    if (procAnswered >= 5) {
+      persistEndlessMathRun(procCorrect, procAnswered, procBestStreak);
+    }
+    lastPersistedProcRef.current = 0;
+    setProcHandNum(1);
+    setProcScenario(generateProceduralPotOddsHand(1));
+    setProcAction(null);
+    setProcAnswered(0);
+    setProcCorrect(0);
+    setProcStreak(0);
+    setProcBestStreak(0);
+  };
 
   const sandboxMath = useMemo(() => {
     const isFlop = sbStreet === 'flop';
@@ -412,13 +733,18 @@ export default function PotOddsOutsLab({ onComplete }) {
         }
         .sp-po-tabs {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
           background: var(--sp-bg, #0a0a0a);
           padding: 4px;
-          border-radius: 12px;
+          border-radius: 8px;
           border: 1px solid var(--sp-border, #2f2f44);
           margin-bottom: 16px;
+        }
+        @media (max-width: 600px) {
+          .sp-po-tabs {
+            grid-template-columns: minmax(0, 1fr);
+          }
         }
         .sp-po-tab {
           min-height: 44px;
@@ -582,7 +908,18 @@ export default function PotOddsOutsLab({ onComplete }) {
             onClick={() => setActiveTab('trainer')}
           >
             <Calculator size={16} />
-            <span>Speed Trainer (10 Hands)</span>
+            <span>Curated Drills (10)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'endless'}
+            data-active={activeTab === 'endless'}
+            className="sp-po-tab"
+            onClick={() => setActiveTab('endless')}
+          >
+            <InfinityIcon size={16} />
+            <span>Endless Procedural Math</span>
           </button>
           <button
             type="button"
@@ -596,6 +933,309 @@ export default function PotOddsOutsLab({ onComplete }) {
             <span>Pot Odds Sandbox Slider</span>
           </button>
         </div>
+
+        {/* TAB: ENDLESS PROCEDURAL MATH */}
+        {activeTab === 'endless' && (
+          <div>
+            {/* Endless Stats Header */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: procMath.isFlop ? 'rgba(0, 212, 255, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                    color: procMath.isFlop ? '#00D4FF' : '#38BDF8',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {procMath.isFlop ? 'Flop · 2 Cards To Come (Rule Of 4)' : 'Turn · 1 Card To Come (Rule Of 2)'}
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
+                  Hand #{procHandNum}: {procScenario.drawType}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.12)',
+                    color: '#86EFAC',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Trophy size={13} />
+                  {procCorrect}/{procAnswered} (
+                  {procAnswered > 0 ? Math.round((procCorrect / procAnswered) * 100) : 0}%)
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#BAE6FD',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Flame size={13} />
+                  Streak {procStreak}
+                  {Math.max(procBestStreak, procPersonalBest) > 0
+                    ? ` · Best ${Math.max(procBestStreak, procPersonalBest)}`
+                    : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResetProcedural}
+                  aria-label="Reset endless math session"
+                  style={{
+                    minHeight: 36,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: '1px solid #2F2F44',
+                    background: 'var(--sp-surface-2, #1C1C2E)',
+                    color: '#CBD5E1',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>New Run</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Cards Stage */}
+            <div className="sp-po-cards-stage">
+              <div style={{ textAlign: 'center' }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#00D4FF',
+                    textTransform: 'uppercase',
+                    marginBottom: 8,
+                  }}
+                >
+                  Your Hand
+                </div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  {procScenario.hero.map((c) => (
+                    <Card key={`${procScenario.id}-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ textAlign: 'center' }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#CBD5E1',
+                    textTransform: 'uppercase',
+                    marginBottom: 8,
+                  }}
+                >
+                  Community Board ({procMath.isFlop ? 'Flop' : 'Turn'})
+                </div>
+                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {procScenario.board.map((c) => (
+                    <Card key={`${procScenario.id}-b-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Live Math Prompt Box */}
+            <div
+              style={{
+                background: 'var(--sp-surface-2, #1C1C2E)',
+                border: '1px solid var(--sp-border, #2F2F44)',
+                borderRadius: 8,
+                padding: 16,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', marginBottom: 4 }}>
+                Instant Pot Odds Decision · {countLabel(procScenario.cleanOuts, 'Clean Out')}
+              </div>
+              <div style={{ fontSize: 14, color: '#E2E8F0', marginBottom: 12 }}>{procScenario.situation}</div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                  gap: 8,
+                  marginBottom: 14,
+                }}
+              >
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Pot Before Bet</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#F8FAFC' }}>${procScenario.pot}</div>
+                </div>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Facing Bet</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#60A5FA' }}>${procScenario.bet}</div>
+                </div>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Clean Outs</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#00D4FF' }}>
+                    {countLabel(procScenario.cleanOuts, 'Out')}
+                  </div>
+                </div>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(6, 16, 31, 0.72)', border: '1px solid #283654' }}>
+                  <div style={{ fontSize: 12, color: '#94A3B8', textTransform: 'uppercase' }}>Pot Odds Ratio</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8' }}>
+                    {procMath.ratio.toFixed(1)} : 1
+                  </div>
+                </div>
+              </div>
+
+              <div className="sp-po-two-col">
+                <button
+                  type="button"
+                  className="sp-po-choice-btn"
+                  disabled={procAction !== null}
+                  onClick={() => handleProcActionPick('call')}
+                  style={{
+                    minHeight: 54,
+                    borderRadius: 8,
+                    borderColor:
+                      procAction !== null && procMath.correctAction === 'call'
+                        ? '#4ADE80'
+                        : procAction === 'call' && procMath.correctAction !== 'call'
+                        ? '#F87171'
+                        : 'rgba(74, 222, 128, 0.4)',
+                    background:
+                      procAction !== null && procMath.correctAction === 'call'
+                        ? 'rgba(74, 222, 128, 0.2)'
+                        : 'rgba(74, 222, 128, 0.08)',
+                    color: '#4ADE80',
+                  }}
+                >
+                  <TrendingUp size={18} />
+                  <span>+EV Call</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="sp-po-choice-btn"
+                  disabled={procAction !== null}
+                  onClick={() => handleProcActionPick('fold')}
+                  style={{
+                    minHeight: 54,
+                    borderRadius: 8,
+                    borderColor:
+                      procAction !== null && procMath.correctAction === 'fold'
+                        ? '#4ADE80'
+                        : procAction === 'fold' && procMath.correctAction !== 'fold'
+                        ? '#F87171'
+                        : 'rgba(248, 113, 113, 0.4)',
+                    background:
+                      procAction !== null && procMath.correctAction === 'fold'
+                        ? 'rgba(74, 222, 128, 0.2)'
+                        : 'rgba(248, 113, 113, 0.08)',
+                    color: '#F87171',
+                  }}
+                >
+                  <TrendingDown size={18} />
+                  <span>-EV Fold</span>
+                </button>
+              </div>
+
+              {procAction !== null && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    borderRadius: 8,
+                    background:
+                      procAction === procMath.correctAction
+                        ? 'rgba(74, 222, 128, 0.1)'
+                        : 'rgba(248, 113, 113, 0.1)',
+                    border: `1px solid ${
+                      procAction === procMath.correctAction
+                        ? 'rgba(74, 222, 128, 0.45)'
+                        : 'rgba(248, 113, 113, 0.45)'
+                    }`,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    {procAction === procMath.correctAction ? (
+                      <CheckCircle2 size={18} color="#4ADE80" />
+                    ) : (
+                      <AlertTriangle size={18} color="#F87171" />
+                    )}
+                    <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                      {procAction === procMath.correctAction ? 'Exact Math Verified - ' : 'Check The Price - '}
+                      {procMath.correctAction === 'call' ? '+EV Call' : '-EV Fold'}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: 8,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
+                      <div style={{ fontSize: 12, color: '#94A3B8' }}>Required Equity</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: '#38BDF8' }}>{pct(procMath.reqEq)}</div>
+                    </div>
+                    <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
+                      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                        Exact Equity ({procMath.isFlop ? 'By River' : 'On River'})
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: '#00D4FF' }}>{pct(procMath.exactEq)}</div>
+                    </div>
+                    <div style={{ padding: 8, borderRadius: 6, background: 'rgba(6, 16, 31, 0.65)' }}>
+                      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                        {procMath.isFlop ? 'Rule Of 4 Shortcut' : 'Rule Of 2 Shortcut'}
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: '#CBD5E1' }}>{pct(procMath.approxEq)}</div>
+                    </div>
+                  </div>
+
+                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: '#E2E8F0' }}>
+                    {procScenario.outsNote} Calling ${procScenario.bet} Into A ${procScenario.pot} Pot requires{' '}
+                    <strong style={{ color: '#38BDF8' }}>{pct(procMath.reqEq)}</strong> Equity, While Your Draw delivers{' '}
+                    <strong style={{ color: '#00D4FF' }}>{pct(procMath.exactEq)}</strong> ({procMath.exactEq >= procMath.reqEq ? 'profitable +EV call' : 'unprofitable -EV fold'}).
+                  </p>
+
+                  <button type="button" className="sp-po-primary-btn" onClick={handleNextProcedural}>
+                    <span>Deal Next Math Spot</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: SPEED TRAINER */}
         {activeTab === 'trainer' && !finishedAll && (
