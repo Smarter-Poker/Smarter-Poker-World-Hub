@@ -26,9 +26,11 @@ import {
     derivePvpSessionProgress,
     effectivePvpPollDelay,
     formatPvpDuration,
+    formatPvpTimestamp,
     isActivePvpState,
     isAuthoritativePvpQuote,
     isPvpHorseOpponent,
+    pvpDecisionSummary,
     pvpErrorCopy,
     pvpOutcomeInk,
     pvpOutcomeLabel,
@@ -264,7 +266,7 @@ function ResultReceipts({ result, headingId = 'pvp-receipts-title' }) {
             <dl className="trivia-pvp-data">
                 <DataRow label="Stake Entry" value={formatReceiptLabel(result?.stakeReference, 'Stake')} />
                 <DataRow label="Settlement" value={formatReceiptLabel(result?.settlementReference, 'Settlement')} />
-                <DataRow label="Settled" value={result?.settledAt || 'Unavailable'} />
+                <DataRow label="Settled" value={formatPvpTimestamp(result?.settledAt)} />
             </dl>
             {receipts.length > 0 ? (
                 <ol className="trivia-pvp-receipt-list">
@@ -581,6 +583,7 @@ export default function PvpCompetitiveExperience({
     const loadingMatchRef = useRef(null);
     const finishingMatchRef = useRef(null);
     const answerTransitionRef = useRef(null);
+    const deadlineSyncMatchRef = useRef(null);
     const prevEffectiveStateRef = useRef('idle');
     const terminalQuoteRef = useRef(null);
     const historySettlementRef = useRef(null);
@@ -736,6 +739,11 @@ export default function PvpCompetitiveExperience({
         appliedPreferredStakeRef.current = null;
         setBusyAction(null);
         setFinishing(false);
+        if (answerTransitionRef.current) {
+            window.clearTimeout(answerTransitionRef.current);
+            answerTransitionRef.current = null;
+        }
+        deadlineSyncMatchRef.current = null;
         historyRequestSequenceRef.current += 1;
         historySettlementRef.current = null;
         joinNonceRef.current = null;
@@ -1039,6 +1047,10 @@ export default function PvpCompetitiveExperience({
         try {
             const started = await serverRun.start({ matchId: match.id });
             if (!started) return;
+            const currentDto = latestDtoRef.current;
+            if (currentDto?.match?.id !== match.id || !ACTIVE_SESSION_STATES.has(currentDto?.state || '')) {
+                return;
+            }
             const roster = Array.isArray(started.questions) ? started.questions : [];
             if (roster.length === 0) throw new Error('no_questions_available');
             const progress = derivePvpSessionProgress(roster);
@@ -1124,6 +1136,12 @@ export default function PvpCompetitiveExperience({
     }, [dto?.match, dto?.result, dto?.state, loadHistory, onMatchSettled, serverRun.sessionId]);
 
     useEffect(() => {
+        if (showLobby || dto?.state === 'result') {
+            if (answerTransitionRef.current) {
+                window.clearTimeout(answerTransitionRef.current);
+                answerTransitionRef.current = null;
+            }
+        }
         if (showLobby || dto?.state !== 'result') {
             setReviewDrawerOpen(false);
             setShareModalOpen(false);
@@ -1132,7 +1150,7 @@ export default function PvpCompetitiveExperience({
 
     useEffect(() => {
         if (typeof onMatchActiveChange !== 'function') return;
-        const isActive = !showLobby && ACTIVE_SESSION_STATES.has(dto?.state || '');
+        const isActive = !showLobby && isActivePvpState(dto?.state || '');
         onMatchActiveChange(isActive);
     }, [dto?.state, onMatchActiveChange, showLobby]);
 
@@ -1330,7 +1348,12 @@ export default function PvpCompetitiveExperience({
     }, [loadMatchSession, serverRun.reset]);
 
     const handlePlayAgain = useCallback(async () => {
-        if (!TERMINAL_STATES.has(latestDtoRef.current?.state)) return;
+        if (!TERMINAL_STATES.has(latestDtoRef.current?.state)) return null;
+        if (answerTransitionRef.current) {
+            window.clearTimeout(answerTransitionRef.current);
+            answerTransitionRef.current = null;
+        }
+        deadlineSyncMatchRef.current = null;
         setShowLobby(true);
         setReviewDrawerOpen(false);
         setShareModalOpen(false);
@@ -1347,7 +1370,7 @@ export default function PvpCompetitiveExperience({
         loadingMatchRef.current = null;
         finishingMatchRef.current = null;
         serverRun.reset();
-        await loadQuote();
+        return loadQuote();
     }, [loadQuote, serverRun.reset]);
 
     const handleRematch = useCallback(async (target = null) => {
@@ -1356,15 +1379,17 @@ export default function PvpCompetitiveExperience({
         const requestedStake = Number(target.stake);
         const validStake = Number.isInteger(requestedStake) && requestedStake > 0 ? requestedStake : null;
 
+        let freshQuote = null;
         if (TERMINAL_STATES.has(latestDtoRef.current?.state)) {
-            await handlePlayAgain();
+            freshQuote = await handlePlayAgain();
         } else {
             setShowLobby(true);
         }
 
-        if (validStake && isAuthoritativePvpQuote(quote)) {
-            const affordableMatch = quote.stakes.find(
-                (entry) => entry.stake === validStake && entry.stake <= quote.balance,
+        const activeQuote = isAuthoritativePvpQuote(freshQuote) ? freshQuote : quote;
+        if (validStake && isAuthoritativePvpQuote(activeQuote)) {
+            const affordableMatch = activeQuote.stakes.find(
+                (entry) => entry.stake === validStake && entry.stake <= activeQuote.balance,
             );
             if (affordableMatch) {
                 setSelectedStake(validStake);
@@ -1409,6 +1434,15 @@ export default function PvpCompetitiveExperience({
             triggerTriviaHaptic('correct');
         }
     }, [effectiveState]);
+
+    useEffect(() => {
+        if (effectiveState !== 'playing' || matchSeconds !== 0 || !dto?.match?.id) return;
+        if (deadlineSyncMatchRef.current === dto.match.id) return;
+        deadlineSyncMatchRef.current = dto.match.id;
+        void readLatestStatus({ action: 'status' }).catch(() => {
+            // Reconnect banner and poll loop remain active if the sync fails.
+        });
+    }, [dto?.match?.id, effectiveState, matchSeconds, readLatestStatus]);
 
     useEffect(() => {
         if (effectiveState !== 'playing') return;
@@ -1780,6 +1814,11 @@ export default function PvpCompetitiveExperience({
                                     </button>
                                 ))}
                             </div>
+                            {matchSeconds === 0 ? (
+                                <p className="trivia-pvp-notice" data-tone="info" role="status">
+                                    Time Expired - Confirming Final Score From Server.
+                                </p>
+                            ) : null}
                             {answerState === 'sending' ? <p className="trivia-pvp-fine-print" aria-live="polite">Recording This Answer On The Server.</p> : null}
                             {answerState === 'recorded' ? <p className="trivia-pvp-fine-print tc-ink--green" aria-live="polite">Answer Locked. Verdict Stays Sealed Until The Match Closes.</p> : null}
                             {answerState === 'error' ? (
@@ -1859,7 +1898,7 @@ export default function PvpCompetitiveExperience({
                     {result ? (
                         <>
                             <h2 className={`trivia-pvp-result-title tc-ink--${pvpOutcomeInk(result)}`}>{pvpOutcomeLabel(result)}</h2>
-                            <p className="trivia-pvp-copy">{result.decision || 'The Server Recorded The Final Match Decision.'}</p>
+                            <p className="trivia-pvp-copy">{pvpDecisionSummary(result)}</p>
                             {settledH2h && settledH2h.played >= 1 ? (
                                 <div
                                     data-pvp-h2h-series="true"
@@ -1984,7 +2023,7 @@ export default function PvpCompetitiveExperience({
                     <dl className="trivia-pvp-data">
                         <DataRow label="Ticket" value={dto.ticket?.id || 'Unavailable'} />
                         <DataRow label="Status" value={dto.ticket?.status || 'Ended'} />
-                        <DataRow label="Ended" value={dto.ticket?.endedAt || 'Unavailable'} />
+                        <DataRow label="Ended" value={formatPvpTimestamp(dto.ticket?.endedAt)} />
                     </dl>
                 </aside>
             </div>

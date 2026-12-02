@@ -18,6 +18,8 @@ import {
   Target,
   Copy,
   FileText,
+  BookmarkCheck,
+  Trophy,
 } from 'lucide-react';
 import Card from '../../Card';
 import Chip, { ChipStack } from '../../Chip';
@@ -28,6 +30,7 @@ import {
   hitOnRiver,
   pct,
 } from '../../../../lib/learn/pokerMath';
+import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 
 // ============================================================================
 // REAL 5-CARD / 7-CARD TEXAS HOLD'EM HAND EVALUATOR
@@ -1145,6 +1148,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const [matchFinished, setMatchFinished] = useState(false);
   const [completionFired, setCompletionFired] = useState(false);
   const [copiedHandLog, setCopiedHandLog] = useState(false);
+  const [savedToNotes, setSavedToNotes] = useState(false);
+  const [championBadgeAwarded, setChampionBadgeAwarded] = useState(null);
 
   const matchLength = tier === 5 ? 10 : 5;
   const hand = MATCH_HANDS[handIdx % MATCH_HANDS.length];
@@ -1204,6 +1209,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setDecisionLog([]);
     setMatchFinished(false);
     setCompletionFired(false);
+    setCopiedHandLog(false);
+    setSavedToNotes(false);
+    setChampionBadgeAwarded(null);
   };
 
   const loadHandAt = (nextIdx) => {
@@ -1214,6 +1222,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setBetIntent('value');
     setLastFeedback(null);
     setHandOutcome(null);
+    setCopiedHandLog(false);
+    setSavedToNotes(false);
   };
 
   const finishHandToShowdown = (finalPot, reason, winnerOverride = null) => {
@@ -1332,15 +1342,122 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         setCompletionFired(true);
         const totalDecisions = decisionLog.length;
         const decisionsCorrect = decisionLog.filter((d) => d.isCorrect).length;
+        const pctScore = totalDecisions > 0 ? Math.round((decisionsCorrect / totalDecisions) * 100) : 0;
+        let runBestStreak = 0;
+        let curStreak = 0;
+        decisionLog.forEach((d) => {
+          if (d.isCorrect) {
+            curStreak += 1;
+            if (curStreak > runBestStreak) runBestStreak = curStreak;
+          } else {
+            curStreak = 0;
+          }
+        });
+
         onComplete?.({
           handsPlayed: matchLength,
           decisionsCorrect,
           totalDecisions,
         });
+
+        if (getAccessToken()) {
+          authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              labId: 'felt-lab',
+              mode: `tier_${tier}`,
+              tier,
+              correctCount: decisionsCorrect,
+              totalCount: totalDecisions,
+              accuracyPct: pctScore,
+              bestStreak: runBestStreak,
+              metadata: { handsPlayed: matchLength, finalStack: heroStack },
+            }),
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (data?.badgeAwarded) {
+                setChampionBadgeAwarded(data.badgeAwarded);
+              }
+            })
+            .catch(() => {});
+        }
       }
     } else {
       loadHandAt(handIdx + 1);
     }
+  };
+
+  const formatCardListText = (cards) =>
+    (cards || []).map((c) => (typeof c === 'string' ? c : `${c.rank}${c.suit}`)).join(' ');
+
+  const handleSaveToSessionNotes = () => {
+    if (!handOutcome) return;
+    const heroCardsText = formatCardListText(hand.hero);
+    const boardCardsText = formatCardListText(visibleBoard) || 'Preflop Fold';
+    const handDecisions = decisionLog.filter((d) => d.handNumber === handIdx + 1);
+    const handCorrect = handDecisions.filter((d) => d.isCorrect).length;
+    const handPct =
+      handDecisions.length > 0
+        ? Math.round((handCorrect / handDecisions.length) * 100)
+        : scorecardStats.pctScore;
+
+    const wentWell =
+      handOutcome.winner === 'hero'
+        ? `Felt Lab Tier ${tier} (${hand.title}): Won $${handOutcome.finalPot} pot with ${handOutcome.heroLabel} (${heroCardsText}) vs ${villain.name}.`
+        : `Felt Lab Tier ${tier} (${hand.title}): Practiced decision discipline (${heroCardsText}) vs ${villain.name} (${villain.style}).`;
+    const toImprove = handOutcome.processNote || handOutcome.reason;
+    const freeText = [
+      `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} - $1/$2 6-Max`,
+      `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
+      `Hero Hand: ${heroCardsText} | Board: ${boardCardsText}`,
+      `Final Pot: $${handOutcome.finalPot} | Best 5: ${handOutcome.heroLabel}`,
+      `Coach Note: ${toImprove}`,
+    ].join('\n');
+
+    const newNote = {
+      id: `note-${Date.now()}`,
+      wentWell,
+      toImprove,
+      mood: 'focused',
+      freeText,
+      tags: ['Academy', 'Felt Lab'],
+      pinned: false,
+      accuracy: handPct,
+      createdAt: Date.now(),
+    };
+
+    let updated = [newNote];
+    try {
+      const raw = typeof window !== 'undefined' ? localStorage.getItem('session-notes') : null;
+      const existing = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(existing)) {
+        updated = [newNote, ...existing];
+      }
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('session-notes', JSON.stringify(updated));
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+
+    if (getAccessToken()) {
+      authedFetch('/api/training/tool-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool_id: 'session-notes',
+          record_key: 'notes_snapshot',
+          record_type: 'notes_snapshot',
+          title: `Session Notes (${updated.length})`,
+          summary: 'Academy Felt Lab Hand Log',
+          payload: { notes: updated },
+        }),
+      }).catch(() => {});
+    }
+
+    setSavedToNotes(true);
   };
 
   const scorecardStats = useMemo(() => {
@@ -2173,6 +2290,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     className="sp-fl-primary-btn"
                     onClick={() => {
                       setCopiedHandLog(false);
+                      setSavedToNotes(false);
                       handleContinueAfterHand();
                     }}
                   >
@@ -2188,9 +2306,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     type="button"
                     onClick={() => {
                       const summaryText = [
-                        `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} · $1/$2 6-Max`,
-                        `Seat: Hero (${hand.heroPosition || 'BTN'}) vs ${villain.name} (${villain.tag})`,
-                        `Hero Hand: ${(hand.hero || []).join(' ')} | Board: ${(visibleBoard || []).join(' ') || 'Preflop Fold'}`,
+                        `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${tier} - $1/$2 6-Max`,
+                        `Seat: Hero (${hand.heroPos || 'BTN'}) vs ${villain.name} (${villain.style})`,
+                        `Hero Hand: ${formatCardListText(hand.hero)} | Board: ${formatCardListText(visibleBoard) || 'Preflop Fold'}`,
                         `Final Pot: $${handOutcome.finalPot} | Result: ${handOutcome.heroLabel}`,
                         `Coach Note: ${handOutcome.processNote || handOutcome.reason}`,
                       ].join('\n');
@@ -2218,6 +2336,52 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
                     <Copy size={14} aria-hidden="true" />
                     <span>{copiedHandLog ? '15-Sec Log Copied!' : 'Copy 15-Sec Hand Log'}</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveToSessionNotes}
+                    disabled={savedToNotes}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 14px',
+                      borderRadius: 6,
+                      border: savedToNotes ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.45)',
+                      background: savedToNotes ? 'rgba(74, 222, 128, 0.16)' : 'rgba(0, 212, 255, 0.12)',
+                      color: savedToNotes ? '#86EFAC' : '#00D4FF',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: savedToNotes ? 'default' : 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <BookmarkCheck size={14} aria-hidden="true" />
+                    <span>{savedToNotes ? 'Saved To Session Notes' : 'Save To Session Notes'}</span>
+                  </button>
+
+                  {savedToNotes && (
+                    <Link
+                      href="/hub/training/session-notes"
+                      style={{
+                        minHeight: 44,
+                        padding: '0 14px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(74, 222, 128, 0.45)',
+                        background: 'rgba(74, 222, 128, 0.12)',
+                        color: '#86EFAC',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span>View Session Notes</span>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </Link>
+                  )}
 
                   <Link
                     href="/hub/training/hand-history-upload"
@@ -2258,6 +2422,69 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               gap: 16,
             }}
           >
+            {championBadgeAwarded && (
+              <div
+                role="status"
+                style={{
+                  padding: 16,
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.16), rgba(74, 222, 128, 0.16))',
+                  border: '1px solid #4ADE80',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 8,
+                      background: 'rgba(74, 222, 128, 0.2)',
+                      border: '1px solid #4ADE80',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Trophy size={22} color="#4ADE80" />
+                  </div>
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: '#00D4FF',
+                      }}
+                    >
+                      Tier 5 Graduation Mastery Verified
+                    </div>
+                    <div style={{ fontSize: 17, fontWeight: 900, color: '#F8FAFC' }}>
+                      Felt Lab Champion Badge Unlocked
+                    </div>
+                  </div>
+                </div>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(6, 16, 31, 0.72)',
+                    border: '1px solid rgba(74, 222, 128, 0.5)',
+                    color: '#86EFAC',
+                  }}
+                >
+                  {championBadgeAwarded.badgeName || 'Felt Lab Champion'}
+                </span>
+              </div>
+            )}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>

@@ -39,6 +39,12 @@ export function trainingActionPrompt(scenario) {
 // seat with players behind is a jam-or-fold model, and is called one.
 export function chartAnswerSource(question) {
   const gameType = String(question?.scenario?.chartGameType || '');
+  if (gameType === 'Tournament_6max_pko_bba') {
+    return {
+      subject: 'The computed 6-handed PKO push/fold equilibrium (1 BB ante, equal stacks, +0.25x stack cash bounty per knockout)',
+      caveat: 'It is a jam-or-fold PKO equilibrium for equal stacks with starting bounties, not a full-game postflop solve.',
+    };
+  }
   const firstIn = /^Tournament_(\d+)max_bba$/.exec(gameType);
   if (firstIn) {
     return {

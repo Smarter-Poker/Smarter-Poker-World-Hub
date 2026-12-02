@@ -461,6 +461,48 @@ export function pvpOutcomeInk(result) {
     }
 }
 
+export function pvpDecisionSummary(result) {
+    if (!result || typeof result !== 'object') {
+        return 'The Server Recorded The Final Match Decision.';
+    }
+    if (result.forfeit) {
+        if (result.outcome === 'win') {
+            return 'Opponent Forfeited Before Finishing. The Server Awarded The Match.';
+        }
+        if (result.outcome === 'loss') {
+            return 'Match Closed By Forfeit After The Server Deadline.';
+        }
+        return 'Match Closed By Forfeit.';
+    }
+    switch (result.outcome) {
+        case 'win':
+            return 'You Outscored Your Opponent. The Server Awarded The Pot.';
+        case 'loss':
+            return 'Your Opponent Finished Ahead On The Server Scorecard.';
+        case 'tie':
+            return 'Scores Tied On The Server Scorecard. Both Stakes Were Refunded.';
+        case 'refund':
+            return 'Match Closed Without A Result. Your Stake Was Refunded.';
+        case 'void':
+            return 'This Match Was Voided By The Server. Your Stake Was Returned.';
+        default:
+            return 'The Server Recorded The Final Match Decision.';
+    }
+}
+
+export function formatPvpTimestamp(isoValue) {
+    if (typeof isoValue !== 'string' || !isoValue.trim()) return 'Unavailable';
+    const parsed = new Date(isoValue);
+    if (Number.isNaN(parsed.getTime())) return 'Unavailable';
+    return parsed.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+    });
+}
+
 function formatCategoryFallbackLabel(category) {
     if (typeof category !== 'string' || !category.trim()) return 'Poker Trivia';
     return category

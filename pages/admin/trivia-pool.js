@@ -152,11 +152,13 @@ export async function getServerSideProps({ req }) {
             return { props: { requiresClientAuth: true } };
         }
         const [{ data: profile }, { data: opContext }] = await Promise.all([
-            adm.from('profiles').select('is_admin').eq('id', user.id).maybeSingle(),
+            adm.from('profiles').select('is_admin, role').eq('id', user.id).maybeSingle(),
             adm.rpc('trivia_operator_context_v1', { p_operator_id: user.id }),
         ]);
+        const normalizedRole = String(profile?.role || '').trim().toLowerCase();
+        const isRoleAdmin = ['admin', 'superadmin', 'god'].includes(normalizedRole);
         const isOperator = opContext && opContext.allowed === true;
-        if (!profile?.is_admin && !isOperator) return { props: { error: 'Forbidden - admin only' } };
+        if (!profile?.is_admin && !isRoleAdmin && !isOperator) return { props: { error: 'Forbidden - admin only' } };
     }
 
     // Servable supply only: a row counts when trivia_eligible_question_pool_v1 serves it

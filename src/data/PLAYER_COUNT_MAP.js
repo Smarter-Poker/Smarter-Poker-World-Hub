@@ -10,7 +10,7 @@ export const PLAYER_COUNT_MAP = {
     'mtt-002': 9, // ICM Fundamentals
     'mtt-003': 9, // Bubble Pressure
     'mtt-004': 9, // Final Table ICM
-    'mtt-005': 9, // PKO Bounty Hunter
+    'mtt-005': 6, // PKO Bounty Hunter (six-handed PKO push/fold charts, solver_pko.py)
     'mtt-006': 9, // Satellite Survival
     'mtt-007': 9, // Deep Stack MTT
     'mtt-008': 9, // Short Stack Ninja

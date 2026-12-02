@@ -22,8 +22,11 @@ import {
   GOAL_TRACKS,
 } from '../../../../src/content/academy/curriculum';
 import {
+  buildDays31To60Roadmap,
+  computeBeginnerLeakRadar,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
+  summarizeAcademyLabRuns,
 } from '../../../../src/lib/academy/academyEngine.server';
 
 let _supabase = null;
@@ -73,36 +76,50 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     enrollment = inserted;
   }
 
-  const [lessonsRes, attemptsRes, milestonesRes, dueReviewRes] = await Promise.all([
-    supabase
-      .from('academy_lesson_progress')
-      .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
-      .eq('user_id', userId),
-    supabase
-      .from('academy_assessment_attempts')
-      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
-      .eq('user_id', userId)
-      .order('graded_at', { ascending: false })
-      .limit(200),
-    supabase
-      .from('academy_milestones')
-      .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
-      .eq('user_id', userId)
-      .order('awarded_at', { ascending: true }),
-    supabase
-      .from('academy_review_queue')
-      .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
-      .eq('user_id', userId)
-      .is('mastered_at', null)
-      .lte('next_review_at', new Date().toISOString())
-      .order('next_review_at', { ascending: true })
-      .limit(25),
-  ]);
+  const [lessonsRes, attemptsRes, milestonesRes, dueReviewRes, allVaultRes, labRunsRes] =
+    await Promise.all([
+      supabase
+        .from('academy_lesson_progress')
+        .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
+        .eq('user_id', userId),
+      supabase
+        .from('academy_assessment_attempts')
+        .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+        .eq('user_id', userId)
+        .order('graded_at', { ascending: false })
+        .limit(200),
+      supabase
+        .from('academy_milestones')
+        .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
+        .eq('user_id', userId)
+        .order('awarded_at', { ascending: true }),
+      supabase
+        .from('academy_review_queue')
+        .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
+        .eq('user_id', userId)
+        .is('mastered_at', null)
+        .lte('next_review_at', new Date().toISOString())
+        .order('next_review_at', { ascending: true })
+        .limit(25),
+      supabase
+        .from('academy_review_queue')
+        .select('concept_tag, review_lesson_id, miss_count, mastered_at')
+        .eq('user_id', userId)
+        .limit(200),
+      supabase
+        .from('academy_lab_runs')
+        .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(200),
+    ]);
 
   if (lessonsRes.error) throw lessonsRes.error;
   if (attemptsRes.error) throw attemptsRes.error;
   if (milestonesRes.error) throw milestonesRes.error;
   if (dueReviewRes.error) throw dueReviewRes.error;
+  if (allVaultRes.error) throw allVaultRes.error;
+  if (labRunsRes.error && labRunsRes.error.code !== '42P01') throw labRunsRes.error;
 
   const lessonRows = lessonsRes.data || [];
   const completedLessonIds = new Set(
@@ -133,6 +150,12 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     completedLessonIds,
     highestUnlockedPhase: enrollment.highest_unlocked_phase || 1,
   });
+  const labSummary = summarizeAcademyLabRuns(labRunsRes.data || [], milestonesRes.data || []);
+  const beginnerLeakRadar = computeBeginnerLeakRadar({
+    reviewQueueRows: allVaultRes.data || [],
+    attempts: attemptsRes.data || [],
+  });
+  const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
 
   const totalLessons = ALL_LESSONS.length;
   const completedCount = completedLessonIds.size;
@@ -163,6 +186,8 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       totalPhases: ACADEMY_PHASES.length,
       capstonePassed: Boolean(bestScoresByTarget[CAPSTONE_EXAM.id]?.passed),
       dueWarmupCount: (dueReviewRes.data || []).length,
+      feltLabTiersClearedCount: labSummary.feltLabTiersCleared.length,
+      feltLabChampion: labSummary.feltLabChampion,
     },
     completedLessonIds: [...completedLessonIds],
     completedLabCourseIds: [...completedLabCourseIds],
@@ -170,6 +195,9 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     pillars,
     milestones: milestonesRes.data || [],
     dueReviews: dueReviewRes.data || [],
+    labSummary,
+    beginnerLeakRadar,
+    days31To60Roadmap,
     nextLesson,
   };
 }

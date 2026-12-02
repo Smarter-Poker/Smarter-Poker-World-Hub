@@ -356,7 +356,7 @@ async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessi
             .map(q => q?.id)
             .filter(id => typeof id === 'string');
         if (servedIds.length > 0) {
-            recordQuestionsSeen(sb, userId, servedIds, mode)
+            await recordQuestionsSeen(sb, userId, servedIds, mode)
                 .catch(e => console.warn('[trivia session-start] v3 history record failed:', e?.message || e));
         }
     }
@@ -910,8 +910,9 @@ async function startPvpSession(req, res, sb, userId) {
     }
 
     if (!creationReceipt.duplicate) {
-        // Feed the 60-day no-repeat window. Fire-and-forget.
-        recordQuestionsSeen(sb, userId, picked.map(q => q.id), 'pvp')
+        // Feed the 60-day no-repeat window before flushing the serverless response
+        // so Vercel does not freeze the lambda before the write commits.
+        await recordQuestionsSeen(sb, userId, picked.map(q => q.id), 'pvp')
             .catch(e => console.warn('[trivia session-start] pvp history record failed:', e?.message || e));
     }
 

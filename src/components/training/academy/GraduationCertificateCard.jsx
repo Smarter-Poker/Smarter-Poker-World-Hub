@@ -1,16 +1,47 @@
 /**
  * GraduationCertificateCard.jsx
- * ═══════════════════════════════════════════════════════════════════════════
- * Verifiable Zero-to-Hero Poker Academy Graduate Certificate with copyable
- * verification URL (/hub/training/academy/verify/[code]) and direct graduation
- * bridges into Smarter.Poker's 107 GTO Training Games & Club Arena.
- * ═══════════════════════════════════════════════════════════════════════════
+ * ===========================================================================
+ * Verifiable Zero-To-Hero Poker Academy Graduate Certificate with copyable
+ * verification URL (/hub/training/academy/verify/[code]), Print Diploma
+ * support, and direct graduation bridges into Smarter.Poker's 107 GTO
+ * Training Games & Club Arena.
+ * ===========================================================================
  */
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, Check, Copy, ExternalLink, ShieldCheck, Trophy } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, Printer, ShieldCheck, Trophy } from 'lucide-react';
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+
+const DIPLOMA_PRINT_CSS = `
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .sp-academy-diploma-card,
+  .sp-academy-diploma-card * {
+    visibility: visible !important;
+  }
+  .sp-academy-diploma-card {
+    position: fixed !important;
+    inset: 24px !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 3px solid #0B1220 !important;
+    box-shadow: none !important;
+    padding: 32px !important;
+  }
+  .sp-academy-diploma-card * {
+    color: #0F172A !important;
+    background: transparent !important;
+    border-color: #CBD5E1 !important;
+  }
+  .sp-academy-diploma-actions {
+    display: none !important;
+  }
+}
+`;
 
 export default function GraduationCertificateCard({ certificate }) {
   const [copied, setCopied] = useState(false);
@@ -38,8 +69,15 @@ export default function GraduationCertificateCard({ certificate }) {
     }
   }
 
+  function handlePrintDiploma() {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  }
+
   return (
     <div
+      className="sp-academy-diploma-card"
       style={{
         padding: '24px 24px',
         borderRadius: 8,
@@ -50,6 +88,8 @@ export default function GraduationCertificateCard({ certificate }) {
         color: '#F8FAFC',
       }}
     >
+      <style dangerouslySetInnerHTML={{ __html: DIPLOMA_PRINT_CSS }} />
+
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#38BDF8', fontWeight: 800, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
           <Trophy size={16} aria-hidden="true" />
@@ -65,39 +105,63 @@ export default function GraduationCertificateCard({ certificate }) {
         {certificate.recipientName}
       </h2>
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#CBD5E1', lineHeight: 1.55 }}>
-        Has Successfully Completed All 5 Phases, 20 Courses, And The Day 30 Graduation Capstone Of the{' '}
+        Has Successfully Completed All 5 Phases, 20 Courses, And The Day 30 Graduation Capstone Of The{' '}
         <strong>Zero-To-Hero Poker Academy</strong> (Rules, Lingo, TDA Casino Etiquette, Preflop &amp; Poker Math, Postflop Tactics, Exploits &amp; Mindset).
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 18 }}>
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>GRADUATED</div>
           <strong style={{ fontSize: 13.5 }}>{gradDate}</strong>
         </div>
         {certificate.capstoneScorePct != null && (
-          <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+          <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
             <div style={{ fontSize: 12, color: '#94A3B8' }}>CAPSTONE SCORE</div>
             <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{certificate.capstoneScorePct}%</strong>
           </div>
         )}
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>GOAL TRACK</div>
           <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{track.name}</strong>
         </div>
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>BADGES EARNED</div>
-          <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>{(certificate.badgesEarned || []).length} Badges</strong>
+          <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>
+            {countLabel((certificate.badgesEarned || []).length, 'Badge')}
+          </strong>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+      <div className="sp-academy-diploma-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <button
+          type="button"
+          onClick={handlePrintDiploma}
+          style={{
+            minHeight: 44,
+            padding: '0 16px',
+            borderRadius: 8,
+            border: '1px solid rgba(0, 212, 255, 0.45)',
+            background: 'rgba(0, 212, 255, 0.14)',
+            color: '#BAE6FD',
+            fontWeight: 800,
+            fontSize: 13,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <Printer size={15} aria-hidden="true" />
+          <span>Print Diploma</span>
+        </button>
+
         <button
           type="button"
           onClick={copyLink}
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             border: '1px solid rgba(56, 189, 248, 0.45)',
             background: 'rgba(56, 189, 248, 0.14)',
             color: '#BAE6FD',
@@ -118,7 +182,7 @@ export default function GraduationCertificateCard({ certificate }) {
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             border: '1px solid rgba(148,163,184,0.3)',
             background: 'rgba(255,255,255,0.05)',
             color: '#E2E8F0',
@@ -139,7 +203,7 @@ export default function GraduationCertificateCard({ certificate }) {
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             background: '#00D4FF',
             color: '#06101F',
             fontWeight: 800,
@@ -159,7 +223,7 @@ export default function GraduationCertificateCard({ certificate }) {
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             border: '1px solid rgba(74, 222, 128, 0.4)',
             background: 'rgba(74, 222, 128, 0.12)',
             color: '#86EFAC',

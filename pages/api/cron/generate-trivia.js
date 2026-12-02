@@ -1766,7 +1766,9 @@ async function handler(req, res) {
                 }
                 if (r.errors.length) summary.warnings.push(...r.errors.slice(0, 3).map(e => `REFILL: ${e}`));
             } catch (e) {
-                summary.warnings.push(`verified-math refill failed: ${String(e?.message || e).slice(0, 200)}`);
+                const msg = String(e?.message || e).slice(0, 200);
+                summary.refill = { error: msg };
+                summary.warnings.push(`verified-math refill failed: ${msg}`);
             }
         }
 
@@ -1784,13 +1786,14 @@ async function handler(req, res) {
                     `audit skipped - Grok client unavailable: ${String(e?.message || e).slice(0, 200)}`
                 );
             }
-            // While generation is skipped for the backlog, the screen may use the
-            // whole generation budget and several batches; otherwise one batch
-            // inside AUDIT_BUDGET_MS so generation keeps its share.
+            // Measure Phase D's budget from Phase D start (bounded by
+            // generationDeadline) so a slow Phase V math refill cannot starve
+            // the cold-answer screen before it runs a single batch.
+            const auditStarted = Date.now();
             summary.audit = await selfAuditQuestions(
                 supabase,
                 grok,
-                backlogBlocksGeneration ? generationDeadline : Math.min(generationDeadline, started + AUDIT_BUDGET_MS),
+                backlogBlocksGeneration ? generationDeadline : Math.min(generationDeadline, auditStarted + AUDIT_BUDGET_MS),
                 { maxBatches: backlogBlocksGeneration ? AUDIT_MAX_BATCHES_PER_RUN : 1 }
             );
             if (summary.audit.demoted > 0) {
@@ -1932,12 +1935,15 @@ async function handler(req, res) {
             summary.warnings.push(`depth report failed: ${String(e?.message || e).slice(0, 200)}`);
         }
 
-        const refillOk = !summary.refill || !summary.refill.error;
+        const refillErrorCount = Array.isArray(summary.refill?.errors) ? summary.refill.errors.length : 0;
+        const refillReviewErrors = Number(summary.refill?.reviewed?.errors || 0);
+        const refillOk = !summary.refill
+            || (!summary.refill.error && refillErrorCount === 0 && refillReviewErrors === 0);
         const v3DailyOk = summary.v3Daily ? summary.v3Daily.servable === true : true;
         const legacyRosterShortfall = summary.roster.reduce((s, r) => s + (r.shortfall || 0), 0);
         summary.elapsedMs = Date.now() - started;
         summary.ok = refillOk && v3DailyOk && legacyRosterShortfall === 0;
-        if (!refillOk) {
+        if (!refillOk && summary.refill?.error) {
             summary.warnings.push(`REFILL: verified-math refill reported an error: ${summary.refill.error}`);
         }
         if (legacyRosterShortfall > 0) {

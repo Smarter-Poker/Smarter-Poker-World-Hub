@@ -53,3 +53,29 @@ export function friendChallengeAcceptError(code) {
         offerDiamondStore: key === 'accepter_insufficient_diamonds',
     };
 }
+
+const CREATE_ERROR_COPY = Object.freeze({
+    too_many_open_challenges: 'You Already Have 5 Open Challenges. Cancel One Before Creating Another.',
+    challenger_insufficient_diamonds:
+        'You Do Not Have Enough Diamonds To Cover This Challenge Stake. Nothing Was Charged.',
+    challenger_already_in_match:
+        'Finish Your Active Head To Head Match Before Creating A New Challenge.',
+    cannot_challenge_self: 'You Cannot Send A Challenge To Your Own Account.',
+    challenged_user_not_found: 'That Opponent Account Could Not Be Found.',
+    invalid_challenged_user_id: 'That Opponent Account Could Not Be Verified.',
+    invalid_stake_amount: 'Choose One Of The Available Diamond Stakes To Create A Challenge.',
+    pvp_joins_paused: 'New Head To Head Entries Are Paused Right Now. Try Again Shortly.',
+    pvp_temporarily_unavailable: 'Head To Head Is Temporarily Unavailable Right Now. Try Again Shortly.',
+    rules_unavailable: 'The Current Match Rules Could Not Be Verified. Try Again Shortly.',
+    authentication_required: 'Your Sign In Expired. Sign In Again To Create A Challenge.',
+});
+
+const CREATE_FALLBACK = 'Could Not Create Friend Challenge Right Now.';
+
+export function friendChallengeCreateError(code) {
+    const key = typeof code === 'string' ? code : '';
+    return {
+        message: Object.prototype.hasOwnProperty.call(CREATE_ERROR_COPY, key) ? CREATE_ERROR_COPY[key] : CREATE_FALLBACK,
+        offerDiamondStore: key === 'challenger_insufficient_diamonds',
+    };
+}

@@ -17,13 +17,13 @@ export const GAME_CONFIGS = {
     'mtt-002': { players: 9, format: '9-Max Tournament', stackDepth: '15-30BB', gameType: 'tournament', engine: 'PIO' }, // ICM math
     'mtt-003': { players: 9, format: '9-Max Tournament', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Bubble
     'mtt-004': { players: 9, format: 'Final Table (9-Max)', stackDepth: '15-50BB', gameType: 'tournament', engine: 'PIO' }, // ICM
-    'mtt-005': { players: 9, format: '9-Max PKO', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Bounty math
+    'mtt-005': { players: 6, format: '6-Max PKO', stackDepth: '6-12BB', gameType: 'tournament', engine: 'CHART' }, // PKO push/fold charts
     'mtt-006': { players: 9, format: '9-Max Satellite', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Extreme ICM
     'mtt-007': { players: 9, format: '9-Max Tournament', stackDepth: '100-200BB', gameType: 'tournament', engine: 'PIO' }, // Deep stack GTO
     'mtt-008': { players: 9, format: '9-Max Tournament', stackDepth: '10-20BB', gameType: 'tournament', engine: 'PIO' }, // Short stack GTO
     'mtt-009': { players: 6, format: '6-Max Tournament', stackDepth: '12-25BB', gameType: 'tournament', engine: 'CHART' }, // Resteal: re-jam charts
     'mtt-010': { players: 9, format: '9-Max Tournament', stackDepth: '20-40BB', gameType: 'tournament', engine: 'PIO' }, // Squeeze
-    'mtt-011': { players: 9, format: '9-Max Tournament', stackDepth: '15-30BB', gameType: 'tournament', engine: 'PIO' }, // Ante theft
+    'mtt-011': { players: 9, format: '9-Max Tournament', stackDepth: '8-13BB', gameType: 'tournament', engine: 'CHART' }, // Ante theft charts
     'mtt-012': { players: 9, format: '9-Max Tournament', stackDepth: '30-80BB', gameType: 'tournament', engine: 'PIO' }, // Big stack
     'mtt-013': { players: 9, format: 'Final Table (9-Max)', stackDepth: '10-40BB', gameType: 'tournament', engine: 'PIO' }, // Ladder jump
     'mtt-014': { players: 3, format: '3-Max Tournament', stackDepth: '15-40BB', gameType: 'tournament', engine: 'PIO' }, // 3-max GTO

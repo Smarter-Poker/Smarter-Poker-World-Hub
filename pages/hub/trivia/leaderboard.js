@@ -257,6 +257,7 @@ export default function TriviaLeaderboard() {
                 today,
             });
             setRows(rankComparableTriviaScores(filtered));
+            setPvpViewer(null);
             setPartial(result.partial);
             setTournament(null);
             setTournamentSettled(false);
@@ -318,8 +319,13 @@ export default function TriviaLeaderboard() {
             } catch (error) {
                 console.warn('[TriviaLeaderboard] Load failed:', error?.message || error);
                 if (!cancelled) {
+                    if (validBoard === PVP_ELO_BOARD) setPvpViewer(null);
                     if (error?.message === 'offline') setLoadError('You Are Offline. Official Results Need A Live Server Read.');
-                    else if (error?.status === 503) setLoadError('Official Nightly Results Are Not Available Right Now.');
+                    else if (error?.status === 503) {
+                        setLoadError(validBoard === PVP_ELO_BOARD
+                            ? 'Ranked PvP Elo Ratings Are Not Available Right Now.'
+                            : 'Official Nightly Results Are Not Available Right Now.');
+                    }
                     else setLoadError('We Could Not Load This Leaderboard Right Now. Please Try Again.');
                 }
             } finally {
@@ -327,11 +333,24 @@ export default function TriviaLeaderboard() {
             }
         }
 
+        let debounceTimer = null;
+        const scheduleReload = () => {
+            if (cancelled || debounceTimer) return;
+            debounceTimer = window.setTimeout(() => {
+                debounceTimer = null;
+                if (!cancelled) void load();
+            }, 2500);
+        };
+
         load();
         if (validBoard === SOLO_BOARD) {
             channel = supabase
                 .channel(`trivia-leaderboard:${validMode}:${validPeriod}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trivia_scores' }, load)
+                .on(
+                    'postgres_changes',
+                    { event: 'INSERT', schema: 'public', table: 'trivia_scores', filter: `mode=eq.${validMode}` },
+                    scheduleReload,
+                )
                 .subscribe((status) => {
                     if (cancelled) return;
                     if (status === 'SUBSCRIBED') setConnectionState('live');
@@ -341,6 +360,7 @@ export default function TriviaLeaderboard() {
         }
         return () => {
             cancelled = true;
+            if (debounceTimer) window.clearTimeout(debounceTimer);
             if (channel) supabase.removeChannel(channel);
         };
     }, [currentUserId, online, reloadKey, requestPage, validBoard, validMode, validPeriod, validScope]);

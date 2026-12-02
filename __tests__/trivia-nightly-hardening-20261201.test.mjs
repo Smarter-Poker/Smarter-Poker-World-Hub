@@ -167,7 +167,7 @@ test('generate-trivia checks v3 Daily servability once, does not rewrite daily_d
         1,
         'buildDepthReport runs once per cron invocation',
     );
-    assert.match(handler, /const refillOk = !summary\.refill \|\| !summary\.refill\.error;/);
+    assert.match(handler, /const refillOk = !summary\.refill\s*\|\|\s*\(!summary\.refill\.error && refillErrorCount === 0 && refillReviewErrors === 0\);/);
     assert.match(handler, /const v3DailyOk = summary\.v3Daily \? summary\.v3Daily\.servable === true : true;/);
     assert.match(handler, /summary\.ok = refillOk && v3DailyOk && legacyRosterShortfall === 0;/);
 });

@@ -53,12 +53,22 @@ export default function VerifyAcademyCertificatePage() {
     };
   }, [router.isReady, code]);
 
+  const ogParams = new URLSearchParams();
+  if (code) ogParams.set('code', code);
+  if (certificate?.graduateName) ogParams.set('name', certificate.graduateName);
+  if (certificate?.graduatedAt) {
+    ogParams.set('date', new Date(certificate.graduatedAt).toISOString().slice(0, 10));
+  }
+  if (certificate?.goalTrack) ogParams.set('track', certificate.goalTrack.replace(/_/g, ' '));
+  const ogImageUrl = `/api/og/academy-certificate?${ogParams.toString()}`;
+
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
         title={`Verify Certificate ${code || ''} - Smarter.Poker Zero-To-Hero Academy`}
         description="Official Verification Page For Smarter.Poker Zero-To-Hero Poker Academy Graduate Certificates."
         canonical={`/hub/training/academy/verify/${code || ''}`}
+        ogImage={ogImageUrl}
       />
 
       <HubPageShell className="training" maxWidth={860} header={<UniversalHeader />}>
