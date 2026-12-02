@@ -1275,10 +1275,10 @@ export default function LessonCanvas({ lesson, course = null }) {
                 Live Cardroom Graduation Bridge
               </div>
               <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
-                Ready For Your First Live Room? Browse Verified Poker Rooms Near You
+                Ready For Your First Live Room? Browse Listed Poker Rooms Near You
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-                Explore Verified Cardrooms, Live Stakes, And Active Waitlists Before Stepping Onto The Felt.
+                Explore Listed Cardrooms, Live Stakes, And Active Waitlists Before Stepping Onto The Felt.
               </div>
             </div>
           </div>

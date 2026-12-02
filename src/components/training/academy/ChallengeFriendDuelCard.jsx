@@ -611,9 +611,9 @@ export default function ChallengeFriendDuelCard({
       outcome: 'Rematch',
       headline: `Rematch Needed! ${inboundChallenge.name} Leads ${inboundChallenge.score}/${inboundChallenge.total} To Your ${score}/5`,
       detail: `${inboundChallenge.name} took this round on seed ${seed}. Deal a fresh 5-hand seed and challenge them to a rematch!`,
-      border: 'rgba(251, 146, 60, 0.5)',
-      bg: 'rgba(251, 146, 60, 0.14)',
-      color: '#FDBA74',
+      border: 'rgba(248, 113, 113, 0.45)',
+      bg: 'rgba(248, 113, 113, 0.14)',
+      color: '#FCA5A5',
     };
   }, [inboundChallenge, isFinished, score, seed]);
 

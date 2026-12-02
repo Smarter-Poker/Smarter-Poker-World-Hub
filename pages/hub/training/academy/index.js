@@ -1267,14 +1267,14 @@ export default function PokerAcademyCommandCenter() {
                     padding: 12,
                     borderRadius: 8,
                     background: 'rgba(6, 12, 24, 0.78)',
-                    border: '1px solid rgba(251, 146, 60, 0.36)',
-                    color: '#FFEDD5',
+                    border: '1px solid rgba(56, 189, 248, 0.36)',
+                    color: '#E0F2FE',
                     textDecoration: 'none',
                     display: 'grid',
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#FB923C' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#38BDF8' }}>
                     STEP 2 · 2 MIN WEAKEST PILLAR ({weakestPillar.scorePct}%)
                   </span>
                   <strong style={{ fontSize: 13.5 }}>{weakestPillar.label}</strong>

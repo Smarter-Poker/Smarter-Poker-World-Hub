@@ -1840,7 +1840,7 @@ export default function AcademyDailyHandCard() {
                 gap: 8,
                 fontSize: 14,
                 fontWeight: 800,
-                color: isCurrentOptimal ? '#86EFAC' : '#FDBA74',
+                color: isCurrentOptimal ? '#86EFAC' : '#FCA5A5',
               }}
             >
               {isCurrentOptimal ? (

@@ -48,7 +48,7 @@ export default class AcademyWidgetErrorBoundary extends React.Component {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AlertTriangle size={18} color="#F59E0B" aria-hidden="true" />
+            <AlertTriangle size={18} color="#38BDF8" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
                 {label} Paused Safely

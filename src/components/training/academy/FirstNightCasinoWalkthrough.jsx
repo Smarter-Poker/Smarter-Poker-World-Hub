@@ -643,7 +643,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   gap: 8,
                   fontSize: 14,
                   fontWeight: 800,
-                  color: isOptimal ? '#86EFAC' : '#FDBA74',
+                  color: isOptimal ? '#86EFAC' : '#FCA5A5',
                 }}
               >
                 {isOptimal ? (
