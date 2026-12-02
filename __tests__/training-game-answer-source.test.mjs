@@ -113,14 +113,13 @@ test('every library game is classified and the classes add up', async () => {
   assert.deepEqual(reached('cash-004'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
   assert.deepEqual(reached('cash-013'), ['turn_hu_cash_BTN_100bb_2c4c7c2d']);
   // Same family and stack, but a subject the legacy two-spot catalog does not cover
-  // and not on the V31/Wave-2 solver catalog: still concepts.
-  for (const id of ['cash-001', 'cash-008', 'cash-016']) {
+  // and not yet on the V31 solver catalog: still concepts.
+  for (const id of ['cash-001', 'cash-016']) {
     assert.equal(resolve(id).id, ANSWER_SOURCE.CONCEPTS_ONLY, id);
     assert.deepEqual(reached(id), [], id);
   }
-  // Wave 2 PioSOLVER 3.8.0 catalog games (3-Bet Pots, Deep Stack 200 BB, Overbetting, Straddle)
-  // are now SOLVER_SPOTS.
-  for (const id of ['cash-007', 'cash-009', 'cash-015', 'cash-019']) {
+  // Wave 2 & Wave 5 PioSOLVER 3.8.0 catalog games are now SOLVER_SPOTS.
+  for (const id of ['cash-007', 'cash-008', 'cash-009', 'cash-015', 'cash-019', 'mtt-019', 'adv-003', 'adv-015', 'adv-016']) {
     assert.equal(resolve(id).id, ANSWER_SOURCE.SOLVER_SPOTS, id);
   }
 });

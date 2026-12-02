@@ -9,18 +9,18 @@
     "canonicalGames": 107,
     "trainingRouteTemplates": 99,
     "dynamicGameRouteExpansions": 214,
-    "trainingApiRouteTemplates": 63,
+    "trainingApiRouteTemplates": 67,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 506,
+    "dependencyFiles": 515,
     "componentFiles": 108,
     "hookFiles": 17,
-    "ctas": 782,
+    "ctas": 786,
     "dialogs": 35,
-    "persistenceFiles": 121,
+    "persistenceFiles": 123,
     "realtimeFiles": 7,
-    "tests": 249,
+    "tests": 250,
     "markerCandidates": 435,
-    "possibleUnwiredFunctions": 633,
+    "possibleUnwiredFunctions": 645,
     "routeStateCells": 792,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -3389,10 +3389,11 @@
         "success": true,
         "authExpiry": false
       },
-      "ctaCount": 4,
+      "ctaCount": 5,
       "dialogCount": 1,
       "apiReferences": [
-        "/api/training/preflop-ranges"
+        "/api/training/preflop-ranges",
+        "/api/training/pushfold-chart-library"
       ],
       "persistenceWrites": {
         "localStorage": 0,
@@ -3657,18 +3658,20 @@
       },
       "gameExpansions": 0,
       "states": {
-        "loading": false,
+        "loading": true,
         "empty": false,
         "error": false,
         "retry": false,
         "offline": false,
         "stale": false,
-        "success": false,
+        "success": true,
         "authExpiry": false
       },
       "ctaCount": 2,
       "dialogCount": 0,
-      "apiReferences": [],
+      "apiReferences": [
+        "/api/training/rake-comparison"
+      ],
       "persistenceWrites": {
         "localStorage": 0,
         "sessionStorage": 0,
@@ -7659,6 +7662,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
             "src/lib/poker-engine/HandEvaluator.js",
@@ -7824,6 +7828,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -8217,6 +8222,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/ownProfile.js",
@@ -8356,6 +8362,7 @@
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainerEmptyState.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/contexts/AvatarContext.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
@@ -8868,6 +8875,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -9018,6 +9026,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/ReportBugWidget.jsx",
             "src/components/ui/UniversalHeader.js",
@@ -9340,6 +9349,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -9449,6 +9459,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -9724,6 +9735,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -9833,6 +9845,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -12979,6 +12992,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -13088,6 +13102,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -13591,6 +13606,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
@@ -13744,6 +13760,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/ReportBugWidget.jsx",
             "src/components/ui/UniversalHeader.js",
@@ -14483,6 +14500,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -14592,6 +14610,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -15699,6 +15718,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -15808,6 +15828,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -17150,6 +17171,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -17265,6 +17287,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -19098,6 +19121,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -19207,6 +19231,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -19489,6 +19514,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -19614,6 +19640,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -19920,6 +19947,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -20029,6 +20057,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -20582,6 +20611,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -20691,6 +20721,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -21056,6 +21087,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
             "src/lib/poker-engine/HandEvaluator.js",
@@ -21173,6 +21205,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -21897,6 +21930,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -22012,6 +22046,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -22475,6 +22510,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -22584,6 +22620,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -22859,6 +22896,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -22968,6 +23006,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -24422,6 +24461,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -24540,6 +24580,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -25094,6 +25135,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
             "src/lib/poker-engine/HandEvaluator.js",
@@ -25214,6 +25256,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -25334,6 +25377,7 @@
         "src/data/trainingImageHeaders.js",
         "src/hooks/useTrainingBus.js",
         "src/lib/acquisition/firstTouch.mjs",
+        "src/lib/authUtils.js",
         "src/lib/freerolls/freeBuySchedule.mjs",
         "src/lib/images/optimizedSrcSet.mjs",
         "src/lib/research/tournamentDirectoryFacts.mjs",
@@ -25347,21 +25391,24 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js",
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs"
       ],
       "states": {
         "loading": {
-          "status": "not-applicable",
+          "status": "implemented-or-detected",
           "evidence": [
-            "pages/hub/training/rake-solutions.js"
+            "pages/hub/training/rake-solutions.js",
+            "src/lib/authUtils.js"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
-          ],
-          "rationale": "The Explicitly Authored Rake Curve Is Calculated Locally"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
+          ]
         },
         "empty": {
           "status": "implemented-or-detected",
@@ -25376,39 +25423,48 @@
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "error": {
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/seo/SmarterQuickSignupSheet.jsx",
-            "src/lib/supabase.js"
+            "src/lib/authUtils.js",
+            "src/lib/supabase.js",
+            "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "retry": {
           "status": "implemented-or-detected",
           "evidence": [
-            "src/lib/acquisition/firstTouch.mjs"
+            "src/lib/acquisition/firstTouch.mjs",
+            "src/lib/authUtils.js",
+            "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "success": {
           "status": "implemented-or-detected",
           "evidence": [
             "pages/hub/training/rake-solutions.js",
-            "src/components/seo/SmarterQuickSignupSheet.jsx"
+            "src/components/seo/SmarterQuickSignupSheet.jsx",
+            "src/lib/authUtils.js"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "stale": {
@@ -25418,13 +25474,16 @@
             "src/components/seo/SmarterConversionCta.jsx",
             "src/components/seo/SmarterUnlockedWelcomeBanner.jsx",
             "src/lib/acquisition/firstTouch.mjs",
+            "src/lib/authUtils.js",
             "src/lib/seo/seoExperiment.js",
             "src/lib/seo/seoFunnelTelemetry.js",
+            "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "offline": {
@@ -25436,7 +25495,8 @@
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         },
         "authExpiry": {
@@ -25445,17 +25505,21 @@
             "src/components/seo/HubPageSummary.js",
             "src/components/seo/SmarterConversionCta.jsx",
             "src/components/seo/SmarterQuickSignupSheet.jsx",
+            "src/lib/authUtils.js",
+            "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
           "tests": [
             "__tests__/training-authored-model-honesty.test.mjs",
-            "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+            "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs"
           ]
         }
       },
       "existingTests": [
         "__tests__/training-authored-model-honesty.test.mjs",
-        "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs"
       ],
       "uncoveredStates": []
     },
@@ -25655,6 +25719,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -25764,6 +25829,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -27836,6 +27902,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27866,6 +27933,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27894,6 +27962,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27918,6 +27987,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27940,6 +28010,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27969,6 +28040,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -27991,6 +28063,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -28017,6 +28090,7 @@
             "__tests__/training-authored-model-honesty.test.mjs",
             "__tests__/training-bookmark-authority.test.mjs",
             "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+            "__tests__/training-mega-upgrade.test.mjs",
             "__tests__/training-phase-3-adversarial.test.mjs",
             "__tests__/training-reference-is-public-b.test.mjs",
             "__tests__/training-request-deadline.test.mjs",
@@ -28033,6 +28107,7 @@
         "__tests__/training-authored-model-honesty.test.mjs",
         "__tests__/training-bookmark-authority.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
         "__tests__/training-reference-is-public-b.test.mjs",
         "__tests__/training-request-deadline.test.mjs",
@@ -28483,6 +28558,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -28598,6 +28674,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -30119,6 +30196,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -30228,6 +30306,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -32141,6 +32220,7 @@
             "src/engines/LeakDetector.js",
             "src/engines/MultiStreetHandManager.js",
             "src/hooks/useGTOTrainer.js",
+            "src/hooks/useSpacedRepetition.js",
             "src/lib/acquisition/firstTouch.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/poker-engine/ChipBridge.js",
@@ -32250,6 +32330,7 @@
             "src/components/training/SessionHistoryList.jsx",
             "src/components/training/StudyStreakMap.jsx",
             "src/components/training/TrainingQuestionReport.jsx",
+            "src/components/training/games/UniversalDynamicTable.jsx",
             "src/hooks/useGTOTrainer.js",
             "src/hooks/useSpacedRepetition.js",
             "src/lib/authUtils.js",
@@ -32654,6 +32735,10 @@
       "file": "pages/api/training/leaderboard.js"
     },
     {
+      "template": "/api/training/leak-review-queue",
+      "file": "pages/api/training/leak-review-queue.js"
+    },
+    {
       "template": "/api/training/log-request",
       "file": "pages/api/training/log-request.js"
     },
@@ -32662,12 +32747,24 @@
       "file": "pages/api/training/next-street.js"
     },
     {
+      "template": "/api/training/node-range-matrix",
+      "file": "pages/api/training/node-range-matrix.js"
+    },
+    {
       "template": "/api/training/preflop-ranges",
       "file": "pages/api/training/preflop-ranges.js"
     },
     {
       "template": "/api/training/progress",
       "file": "pages/api/training/progress.js"
+    },
+    {
+      "template": "/api/training/pushfold-chart-library",
+      "file": "pages/api/training/pushfold-chart-library.js"
+    },
+    {
+      "template": "/api/training/rake-comparison",
+      "file": "pages/api/training/rake-comparison.js"
     },
     {
       "template": "/api/training/recommendations",
@@ -35985,6 +36082,71 @@
       "markers": []
     },
     {
+      "file": "pages/api/training/leak-review-queue.js",
+      "imports": [
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/sm2LeakQueue.mjs",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": true,
+        "authExpiry": true
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 23,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handler",
+          "line": 33,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "handler"
+      ],
+      "markers": []
+    },
+    {
       "file": "pages/api/training/log-request.js",
       "imports": [
         "src/lib/apiRateLimit.js",
@@ -36125,6 +36287,88 @@
         {
           "name": "handler",
           "line": 86,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "handler"
+      ],
+      "markers": []
+    },
+    {
+      "file": "pages/api/training/node-range-matrix.js",
+      "imports": [
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/pioV31Spot.mjs",
+        "src/lib/training/pioV31WhyEngine.mjs",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": true,
+        "success": true,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 1,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 23,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "setBoundedCache",
+          "line": 33,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "parseHolding",
+          "line": 41,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handler",
+          "line": 58,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -36304,6 +36548,144 @@
         {
           "name": "handler",
           "line": 51,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "handler"
+      ],
+      "markers": []
+    },
+    {
+      "file": "pages/api/training/pushfold-chart-library.js",
+      "imports": [
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/cacheContract.mjs",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": true,
+        "success": true,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 16,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handler",
+          "line": 26,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "handler"
+      ],
+      "markers": []
+    },
+    {
+      "file": "pages/api/training/rake-comparison.js",
+      "imports": [
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/pioV31Spot.mjs",
+        "src/lib/training/pioV31WhyEngine.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": true,
+        "success": true,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "getSupabase",
+          "line": 20,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "summarizeRole",
+          "line": 30,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handler",
+          "line": 91,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -46801,14 +47183,15 @@
         "/hub/training/preflop-charts"
       ],
       "apiReferences": [
-        "/api/training/preflop-ranges"
+        "/api/training/preflop-ranges",
+        "/api/training/pushfold-chart-library"
       ],
       "apiReferencePrefixes": [],
       "ctas": [
         {
           "element": "button",
           "name": "s.desc",
-          "line": 259,
+          "line": 277,
           "handler": "() => {\n                      if (s.value !== 'rfi' && !allowed) {\n                        showUpgradeModal();\n                        return;\n                      }\n                      selectScenario(s.value);\n                    }",
           "destination": null,
           "type": "button",
@@ -46818,7 +47201,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 290,
+          "line": 308,
           "handler": "() => selectPosition(pos)",
           "destination": null,
           "type": "button",
@@ -46828,7 +47211,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 304,
+          "line": 322,
           "handler": "() => {\n                if (!compareMode && !allowed) {\n                  showUpgradeModal();\n                  return;\n                }\n                setCompareMode(!compareMode);\n                if (!compareMode && comparePosition === position) {\n                  const alt = displayedPositions.find((p) => p !== position);\n                  if (alt) setComparePosition(alt);\n                }\n              }",
           "destination": null,
           "type": "button",
@@ -46838,8 +47221,18 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 338,
+          "line": 356,
           "handler": "() => setComparePosition(pos)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 486,
+          "handler": "() => setAuditedChartFamily(fam.id)",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -47689,18 +48082,21 @@
         "src/components/seo/HubPageSummary.js",
         "src/components/seo/SEOHead.js",
         "src/components/training/TrainingPageHead.jsx",
-        "src/hooks/useTrainingBus.js"
+        "src/hooks/useTrainingBus.js",
+        "src/lib/authUtils.js"
       ],
       "links": [
         "/hub/training/rake-solutions"
       ],
-      "apiReferences": [],
+      "apiReferences": [
+        "/api/training/rake-comparison"
+      ],
       "apiReferencePrefixes": [],
       "ctas": [
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 223,
+          "line": 293,
           "handler": "() => setSelectedPosition(p)",
           "destination": null,
           "type": "button",
@@ -47710,7 +48106,7 @@
         {
           "element": "button",
           "name": "%",
-          "line": 288,
+          "line": 358,
           "handler": "() => setSelectedPosition(pos)",
           "destination": null,
           "type": "button",
@@ -47724,13 +48120,13 @@
         "modalComponents": []
       },
       "states": {
-        "loading": false,
+        "loading": true,
         "empty": false,
         "error": false,
         "retry": false,
         "offline": false,
         "stale": false,
-        "success": false,
+        "success": true,
         "authExpiry": false
       },
       "persistenceWrites": {
@@ -47750,7 +48146,7 @@
       "functions": [
         {
           "name": "applyIllustrativeRakeCurve",
-          "line": 96,
+          "line": 97,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47758,7 +48154,7 @@
         },
         {
           "name": "FreqBar",
-          "line": 112,
+          "line": 113,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47766,7 +48162,7 @@
         },
         {
           "name": "RakeSolutionsPage",
-          "line": 133,
+          "line": 134,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -63480,6 +63876,7 @@
         "src/engines/GTOScoreEngine.js",
         "src/engines/StrategyExplainer.js",
         "src/hooks/useGTOWScore.js",
+        "src/lib/authUtils.js",
         "src/lib/clubArenaTheme.js",
         "src/lib/format/countLabel.mjs",
         "src/lib/tableAvatars.js",
@@ -63501,13 +63898,15 @@
         "/hub/training/hand-lab?",
         "/hub/training/pvp-lobby?variant="
       ],
-      "apiReferences": [],
+      "apiReferences": [
+        "/api/training/node-range-matrix"
+      ],
       "apiReferencePrefixes": [],
       "ctas": [
         {
           "element": "button",
           "name": "Result",
-          "line": 1562,
+          "line": 1588,
           "handler": "() => onTogglePeekTable?.(false)",
           "destination": null,
           "type": "button",
@@ -63517,7 +63916,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1584,
+          "line": 1610,
           "handler": "onNextHand",
           "destination": null,
           "type": "button",
@@ -63527,7 +63926,7 @@
         {
           "element": "button",
           "name": "Table",
-          "line": 1702,
+          "line": 1728,
           "handler": "() => onTogglePeekTable?.(true)",
           "destination": null,
           "type": "button",
@@ -63537,7 +63936,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1750,
+          "line": 1776,
           "handler": "() => onChangeTab?.(tab.id)",
           "destination": null,
           "type": "button",
@@ -63546,8 +63945,18 @@
         },
         {
           "element": "button",
+          "name": "13×13 Full Range (G)",
+          "line": 1939,
+          "handler": "() => onChangeTab('range')",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "<dynamic>",
-          "line": 1933,
+          "line": 2006,
           "handler": "onToggleFullRange",
           "destination": null,
           "type": "button",
@@ -63556,8 +63965,18 @@
         },
         {
           "element": "button",
+          "name": "cell ? `${cls}: EV ${cell.evBb >= 0 ? '+' : ''}${cell.evBb} BB` : `${cls}: not in range`",
+          "line": 2057,
+          "handler": "() => setSelectedMatrixHand(cls)",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "Retry",
-          "line": 2112,
+          "line": 2248,
           "handler": "onPracticeAgain",
           "destination": null,
           "type": "button",
@@ -63567,7 +63986,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 2140,
+          "line": 2276,
           "handler": "onNextHand",
           "destination": null,
           "type": "button",
@@ -63577,7 +63996,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6358,
+          "line": 6497,
           "handler": "() => setCustomizeOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -63587,7 +64006,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6406,
+          "line": 6545,
           "handler": "() => handleSelectVariant(v.id)",
           "destination": null,
           "type": "button",
@@ -63597,7 +64016,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6445,
+          "line": 6584,
           "handler": "() => handleSelectBettingStructure(bs.id)",
           "destination": null,
           "type": "button",
@@ -63607,7 +64026,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6507,
+          "line": 6646,
           "handler": "() => handleSelectGameFormat(fmt.id)",
           "destination": null,
           "type": "button",
@@ -63617,7 +64036,7 @@
         {
           "element": "button",
           "name": "Toggle Display Units Toolbar",
-          "line": 6548,
+          "line": 6687,
           "handler": "handleToggleDisplayUnit",
           "destination": null,
           "type": "button",
@@ -63627,7 +64046,7 @@
         {
           "element": "button",
           "name": "!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG On' : 'RNG Off')",
-          "line": 6572,
+          "line": 6711,
           "handler": "() => {\n                                    if (solverFrequencyVerified) setRngMode((v) => !v);\n                                }",
           "destination": null,
           "type": "button",
@@ -63636,8 +64055,18 @@
         },
         {
           "element": "button",
+          "name": "`RNG Polarity: ${rngHighLow === 'low' ? 'Low rolls favor primary action' : 'High rolls favor primary action'}`",
+          "line": 6736,
+          "handler": "() => setRngHighLow((prev) => (prev === 'low' ? 'high' : 'low'))",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "Toggle Display Units Settings",
-          "line": 6642,
+          "line": 6804,
           "handler": "handleToggleDisplayUnit",
           "destination": null,
           "type": "button",
@@ -63647,7 +64076,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6672,
+          "line": 6834,
           "handler": "handleToggleAudioMute",
           "destination": null,
           "type": "button",
@@ -63657,7 +64086,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6690,
+          "line": 6852,
           "handler": "handleCycleAudioPack",
           "destination": null,
           "type": "button",
@@ -63667,7 +64096,7 @@
         {
           "element": "button",
           "name": "Restart Scenario",
-          "line": 6707,
+          "line": 6869,
           "handler": "handleRestartScenario",
           "destination": null,
           "type": "button",
@@ -63677,7 +64106,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6724,
+          "line": 6886,
           "handler": "handleToggleVoiceCoach",
           "destination": null,
           "type": "button",
@@ -63687,7 +64116,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6783,
+          "line": 6945,
           "handler": "handleToggleIcmPkoPreview",
           "destination": null,
           "type": "button",
@@ -63697,7 +64126,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6803,
+          "line": 6965,
           "handler": "handleToggleShotClock",
           "destination": null,
           "type": "button",
@@ -63707,7 +64136,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6841,
+          "line": 7003,
           "handler": "() => handleSelectTableRule(rl.id)",
           "destination": null,
           "type": "button",
@@ -63717,7 +64146,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6866,
+          "line": 7028,
           "handler": "handleToggleContinuousSession",
           "destination": null,
           "type": "button",
@@ -63727,7 +64156,7 @@
         {
           "element": "button",
           "name": "Rotate Dealer Button",
-          "line": 6886,
+          "line": 7048,
           "handler": "handleRotateDealerButton",
           "destination": null,
           "type": "button",
@@ -63737,7 +64166,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6903,
+          "line": 7065,
           "handler": "handleToggleHandHistoryDrawer",
           "destination": null,
           "type": "button",
@@ -63747,7 +64176,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6931,
+          "line": 7093,
           "handler": "toggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -63757,7 +64186,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 6949,
+          "line": 7111,
           "handler": "cycleFeltTheme",
           "destination": null,
           "type": "button",
@@ -63767,7 +64196,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7140,
+          "line": 7302,
           "handler": "() => handleSelectVillainProfile(prof.key)",
           "destination": null,
           "type": "button",
@@ -63777,7 +64206,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7271,
+          "line": 7433,
           "handler": "() => handleContinuationFeltAction(act.key, act.label, act.addBb)",
           "destination": null,
           "type": "button",
@@ -63787,7 +64216,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7319,
+          "line": 7481,
           "handler": "() => setChoreographyFastForward((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63797,7 +64226,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7340,
+          "line": 7502,
           "handler": "handleToggleCoachingTiming",
           "destination": null,
           "type": "button",
@@ -63807,7 +64236,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7378,
+          "line": 7540,
           "handler": "() => setActiveHudSeatPosition((prev) => (prev ? null : (villainPosition || 'BB')))",
           "destination": null,
           "type": "button",
@@ -63817,7 +64246,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7397,
+          "line": 7559,
           "handler": "() => {\n                                    setRabbitHuntRevealed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
           "destination": null,
           "type": "button",
@@ -63827,7 +64256,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7441,
+          "line": 7603,
           "handler": "() => {\n                                    const modes = ['standard', 'dramatic_peel', 'corner_squeeze'];\n                                    setCardPresentationMode((prev) => modes[(modes.indexOf(prev) + 1) % modes.length]);\n                                    setRiverCardSqueezed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
           "destination": null,
           "type": "button",
@@ -63837,7 +64266,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7467,
+          "line": 7629,
           "handler": "handleCycleKillPotMode",
           "destination": null,
           "type": "button",
@@ -63847,7 +64276,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7495,
+          "line": 7657,
           "handler": "handleUseTimebankChip",
           "destination": null,
           "type": "button",
@@ -63857,7 +64286,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7516,
+          "line": 7678,
           "handler": "handleCycleCardBackStyle",
           "destination": null,
           "type": "button",
@@ -63867,7 +64296,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7555,
+          "line": 7717,
           "handler": "handleCycleRealismHudMode",
           "destination": null,
           "type": "button",
@@ -63877,7 +64306,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7575,
+          "line": 7737,
           "handler": "handleCycleMultiwayCount",
           "destination": null,
           "type": "button",
@@ -63887,7 +64316,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7597,
+          "line": 7759,
           "handler": "() => setFoldProtectionEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63897,7 +64326,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7619,
+          "line": 7781,
           "handler": "handleLightningNextHand",
           "destination": null,
           "type": "button",
@@ -63907,7 +64336,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7639,
+          "line": 7801,
           "handler": "() => setAutoTopUpEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63917,7 +64346,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7662,
+          "line": 7824,
           "handler": "() => setBbjPlateVisible((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63927,7 +64356,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7710,
+          "line": 7872,
           "handler": "() => setVillainColorTag(tagColor)",
           "destination": null,
           "type": "button",
@@ -63937,7 +64366,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7763,
+          "line": 7925,
           "handler": "() => setArmedPreAction((prev) => (prev === pa.id ? null : pa.id))",
           "destination": null,
           "type": "button",
@@ -63947,7 +64376,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7811,
+          "line": 7973,
           "handler": "() => setRangePainterRevealed((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63957,7 +64386,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7836,
+          "line": 7998,
           "handler": "() => handleTogglePaintedRangeCell(cell)",
           "destination": null,
           "type": "button",
@@ -63967,7 +64396,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7896,
+          "line": 8058,
           "handler": "() => setCoopBroadcastVote(vOpt.id)",
           "destination": null,
           "type": "button",
@@ -63977,7 +64406,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7916,
+          "line": 8078,
           "handler": "() => setCoopVerdictRevealed((p) => !p)",
           "destination": null,
           "type": "button",
@@ -63987,7 +64416,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 7933,
+          "line": 8095,
           "handler": "handleCopyCoopRoomPermalink",
           "destination": null,
           "type": "button",
@@ -63997,7 +64426,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 8001,
+          "line": 8163,
           "handler": "() => setAdaptiveVillainEnabled((p) => !p)",
           "destination": null,
           "type": "button",
@@ -64007,7 +64436,7 @@
         {
           "element": "button",
           "name": "trainerConfig ? `Custom: ${trainerConfig.label || 'Custom'}` : 'Configure Trainer'",
-          "line": 8141,
+          "line": 8303,
           "handler": "onConfigClick",
           "destination": null,
           "type": null,
@@ -64017,7 +64446,7 @@
         {
           "element": "button",
           "name": "!showFeedback && (mode.id === 'range' || mode.id === 'strategy') ? 'Available After You Answer' : undefined",
-          "line": 9555,
+          "line": 9717,
           "handler": "() => {\n                            if (!showFeedback && (mode.id === 'range' || mode.id === 'strategy')) return;\n                            setActiveMode(mode.id);\n                        }",
           "destination": null,
           "type": "button",
@@ -64027,7 +64456,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9627,
+          "line": 9789,
           "handler": "() => {\n                                                handleSelectVillainProfile(prof.key);\n                                                answerSubmittedRef.current = false;\n                                                setRetryActive(true);\n                                                setSelectedAnswer(null);\n                                                setFeedbackCollapsed(false);\n                                                if (onNextHand) {\n                                                    onNextHand({\n                                                        retry: true,\n                                                        retryQuestion: lastQuestionRef.current || question,\n                                                        archetype: prof.key,\n                                                    });\n                                                }\n                                            }",
           "destination": null,
           "type": "button",
@@ -64037,7 +64466,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9665,
+          "line": 9827,
           "handler": "toggleBookmark",
           "destination": null,
           "type": "button",
@@ -64047,7 +64476,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9684,
+          "line": 9846,
           "handler": "handleShareTrainingSpot",
           "destination": null,
           "type": "button",
@@ -64057,7 +64486,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9703,
+          "line": 9865,
           "handler": "handleChallengeSpotDuel",
           "destination": null,
           "type": "button",
@@ -64067,7 +64496,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 9722,
+          "line": 9884,
           "handler": "handleExportHandHistory",
           "destination": null,
           "type": "button",
@@ -64077,7 +64506,7 @@
         {
           "element": "button",
           "name": "Drill Similar Spot →",
-          "line": 9741,
+          "line": 9903,
           "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(drillSimilarSpotHref);\n                                    }\n                                }",
           "destination": null,
           "type": "button",
@@ -64087,7 +64516,7 @@
         {
           "element": "button",
           "name": "Fix Session Mistakes",
-          "line": 9764,
+          "line": 9926,
           "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(sessionMistakeTarget.href);\n                                    }\n                                }",
           "destination": null,
           "type": "button",
@@ -64097,7 +64526,7 @@
         {
           "element": "button",
           "name": "·",
-          "line": 9921,
+          "line": 10083,
           "handler": "() => setSelectedRunoutCard(candidate.card)",
           "destination": null,
           "type": "button",
@@ -64107,7 +64536,7 @@
         {
           "element": "button",
           "name": "Play Out Next Street On Felt",
-          "line": 9950,
+          "line": 10112,
           "handler": "handlePlayNextStreetOnFelt",
           "destination": null,
           "type": "button",
@@ -64117,7 +64546,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10000,
+          "line": 10162,
           "handler": "() => handleSelectVillainBucket(bucket.key)",
           "destination": null,
           "type": "button",
@@ -64127,7 +64556,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10059,
+          "line": 10221,
           "handler": "handleToggleRunItTwice",
           "destination": null,
           "type": "button",
@@ -64137,7 +64566,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10144,
+          "line": 10306,
           "handler": "() => setInsuranceDecisionChoice(choice)",
           "destination": null,
           "type": "button",
@@ -64147,7 +64576,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10196,
+          "line": 10358,
           "handler": "() => setRewoundStreetTarget(stEval.street)",
           "destination": null,
           "type": "button",
@@ -64157,7 +64586,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10222,
+          "line": 10384,
           "handler": "() => setActiveLineBranch(br.branchId)",
           "destination": null,
           "type": "button",
@@ -64167,7 +64596,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10245,
+          "line": 10407,
           "handler": "() => handlePlayRewoundBranchOnFelt()",
           "destination": null,
           "type": "button",
@@ -64177,7 +64606,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10343,
+          "line": 10505,
           "handler": "handleShareTrainingSpot",
           "destination": null,
           "type": "button",
@@ -64187,7 +64616,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10362,
+          "line": 10524,
           "handler": "handleChallengeSpotDuel",
           "destination": null,
           "type": "button",
@@ -64197,7 +64626,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10381,
+          "line": 10543,
           "handler": "handleExportHandHistory",
           "destination": null,
           "type": "button",
@@ -64207,7 +64636,7 @@
         {
           "element": "button",
           "name": "Drill Similar Spot (10 Hands) →",
-          "line": 10400,
+          "line": 10562,
           "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(drillSimilarSpotHref);\n                                        }\n                                    }",
           "destination": null,
           "type": "button",
@@ -64217,7 +64646,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 10422,
+          "line": 10584,
           "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(sessionMistakeTarget.href);\n                                        }\n                                    }",
           "destination": null,
           "type": "button",
@@ -64227,7 +64656,7 @@
         {
           "element": "button",
           "name": "Prev",
-          "line": 10547,
+          "line": 10711,
           "handler": "() => setMistakeReviewIndex(i => Math.max(0, i - 1))",
           "destination": null,
           "type": null,
@@ -64237,7 +64666,7 @@
         {
           "element": "button",
           "name": "Next",
-          "line": 10554,
+          "line": 10718,
           "handler": "() => setMistakeReviewIndex(i => Math.min(mistakes.length - 1, i + 1))",
           "destination": null,
           "type": null,
@@ -64247,7 +64676,7 @@
         {
           "element": "button",
           "name": "Close",
-          "line": 10561,
+          "line": 10725,
           "handler": "() => setShowMistakeReview(false)",
           "destination": null,
           "type": null,
@@ -64269,7 +64698,7 @@
         "retry": true,
         "offline": true,
         "stale": true,
-        "success": false,
+        "success": true,
         "authExpiry": false
       },
       "persistenceWrites": {
@@ -64289,7 +64718,7 @@
       "functions": [
         {
           "name": "ClassificationSVGIcon",
-          "line": 121,
+          "line": 122,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64297,7 +64726,7 @@
         },
         {
           "name": "classifyBoardTexture",
-          "line": 143,
+          "line": 144,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64305,7 +64734,7 @@
         },
         {
           "name": "explanationMatchesScenario",
-          "line": 412,
+          "line": 413,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64313,7 +64742,7 @@
         },
         {
           "name": "rangeActionMetadata",
-          "line": 476,
+          "line": 477,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -64321,7 +64750,7 @@
         },
         {
           "name": "RangeMatrixViewer",
-          "line": 480,
+          "line": 481,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64329,7 +64758,7 @@
         },
         {
           "name": "formatSolverActionLabel",
-          "line": 640,
+          "line": 641,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64337,7 +64766,7 @@
         },
         {
           "name": "StreakToast",
-          "line": 660,
+          "line": 661,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64345,7 +64774,7 @@
         },
         {
           "name": "SeatAvatar",
-          "line": 745,
+          "line": 746,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64353,7 +64782,7 @@
         },
         {
           "name": "getTablePortraitSrc",
-          "line": 789,
+          "line": 790,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64361,7 +64790,7 @@
         },
         {
           "name": "getCardPath",
-          "line": 796,
+          "line": 797,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64369,7 +64798,7 @@
         },
         {
           "name": "formatShortClubAction",
-          "line": 819,
+          "line": 820,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64377,7 +64806,7 @@
         },
         {
           "name": "evaluateHandStrength",
-          "line": 853,
+          "line": 854,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64385,7 +64814,7 @@
         },
         {
           "name": "buildCandidateRunoutCards",
-          "line": 891,
+          "line": 892,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64393,7 +64822,7 @@
         },
         {
           "name": "getHeroSeatIndex",
-          "line": 998,
+          "line": 999,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64401,7 +64830,7 @@
         },
         {
           "name": "positionSeatIndex",
-          "line": 1056,
+          "line": 1057,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64409,7 +64838,7 @@
         },
         {
           "name": "CountdownTimer",
-          "line": 1082,
+          "line": 1083,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64417,7 +64846,7 @@
         },
         {
           "name": "detectActionType",
-          "line": 1226,
+          "line": 1227,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64425,7 +64854,7 @@
         },
         {
           "name": "getClubArenaChipStyle",
-          "line": 1242,
+          "line": 1243,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64433,7 +64862,7 @@
         },
         {
           "name": "LoadingSkeleton",
-          "line": 1312,
+          "line": 1313,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64441,7 +64870,7 @@
         },
         {
           "name": "FrequencyBar",
-          "line": 1416,
+          "line": 1417,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64449,7 +64878,7 @@
         },
         {
           "name": "TrainingResultPopupModal",
-          "line": 1460,
+          "line": 1461,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64457,7 +64886,7 @@
         },
         {
           "name": "UniversalDynamicTable",
-          "line": 2184,
+          "line": 2320,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64465,7 +64894,7 @@
         },
         {
           "name": "normalizeToken",
-          "line": 892,
+          "line": 893,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -64473,7 +64902,7 @@
         },
         {
           "name": "isAvailable",
-          "line": 905,
+          "line": 906,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64481,15 +64910,23 @@
         },
         {
           "name": "pickFirst",
-          "line": 933,
+          "line": 934,
           "references": 5,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "famColor",
+          "line": 2029,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "getFeedbackQuestion",
-          "line": 2396,
+          "line": 2532,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64497,15 +64934,15 @@
         },
         {
           "name": "check",
-          "line": 2426,
-          "references": 38,
+          "line": 2562,
+          "references": 39,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "onKeyDown",
-          "line": 2661,
+          "line": 2797,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64513,15 +64950,15 @@
         },
         {
           "name": "rng",
-          "line": 2828,
-          "references": 2,
+          "line": 2964,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "chartFeltPosition",
-          "line": 2848,
+          "line": 2984,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64529,7 +64966,7 @@
         },
         {
           "name": "pickFromPool",
-          "line": 4355,
+          "line": 4491,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64537,7 +64974,7 @@
         },
         {
           "name": "handleModeKey",
-          "line": 4881,
+          "line": 5017,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64545,7 +64982,7 @@
         },
         {
           "name": "dealerButtonSeatIndex",
-          "line": 4976,
+          "line": 5112,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64553,7 +64990,7 @@
         },
         {
           "name": "isBinary",
-          "line": 5260,
+          "line": 5396,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64561,7 +64998,7 @@
         },
         {
           "name": "handleKeyDown",
-          "line": 5449,
+          "line": 5585,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64569,7 +65006,7 @@
         },
         {
           "name": "getActionButtonStyle",
-          "line": 5632,
+          "line": 5771,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64577,7 +65014,7 @@
         },
         {
           "name": "normalizeActionForPosition",
-          "line": 5811,
+          "line": 5950,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64585,7 +65022,7 @@
         },
         {
           "name": "isFiniteMetric",
-          "line": 6276,
+          "line": 6415,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -64593,7 +65030,7 @@
         },
         {
           "name": "handleSelectVariant",
-          "line": 6294,
+          "line": 6433,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -64601,7 +65038,7 @@
         },
         {
           "name": "entryMatchesSeat",
-          "line": 8279,
+          "line": 8441,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64609,7 +65046,7 @@
         },
         {
           "name": "isFiniteSeatMetric",
-          "line": 8498,
+          "line": 8660,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -64617,7 +65054,7 @@
         },
         {
           "name": "pick",
-          "line": 9197,
+          "line": 9359,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -64625,7 +65062,7 @@
         },
         {
           "name": "getRank",
-          "line": 860,
+          "line": 861,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64633,7 +65070,7 @@
         },
         {
           "name": "getSuit",
-          "line": 861,
+          "line": 862,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -64644,7 +65081,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 1041,
+          "line": 1042,
           "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -64653,7 +65090,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2345,
+          "line": 2481,
           "excerpt": "// Fallback: standard Supabase key pattern",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -64662,7 +65099,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2353,
+          "line": 2489,
           "excerpt": "} catch { /* silent fallback */ }",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -64671,7 +65108,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 3183,
+          "line": 3319,
           "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -64679,7 +65116,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 5079,
+          "line": 5215,
           "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -64688,7 +65125,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 8957,
+          "line": 9119,
           "excerpt": "The denominator counts the dealing placeholder too --",
           "disposition": "poker-normalization-or-ui-state",
           "review": "accepted",
@@ -64696,7 +65133,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 8973,
+          "line": 9135,
           "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -64704,7 +65141,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 9911,
+          "line": 10073,
           "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -73886,7 +74323,7 @@
         },
         {
           "name": "finalizePersistedAnswer",
-          "line": 1799,
+          "line": 1822,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -73894,7 +74331,7 @@
         },
         {
           "name": "postAttempt",
-          "line": 2760,
+          "line": 2799,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73902,7 +74339,7 @@
         },
         {
           "name": "handleOnlineFlush",
-          "line": 3439,
+          "line": 3478,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -73947,7 +74384,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1213,
+          "line": 1233,
           "excerpt": "// single-question fallback. That fallback intentionally requests one",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -73956,7 +74393,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1213,
+          "line": 1233,
           "excerpt": "// single-question fallback. That fallback intentionally requests one",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -73965,7 +74402,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 2941,
+          "line": 2980,
           "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -73974,7 +74411,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 3030,
+          "line": 3069,
           "excerpt": "// Fallback to single-question mode",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -73983,7 +74420,7 @@
         },
         {
           "kind": "SIMULATION",
-          "line": 3930,
+          "line": 3969,
           "excerpt": "// ═══ PHASE 229: Runout simulation ═══",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -74471,9 +74908,13 @@
     },
     {
       "file": "src/hooks/useSpacedRepetition.js",
-      "imports": [],
+      "imports": [
+        "src/lib/authUtils.js"
+      ],
       "links": [],
-      "apiReferences": [],
+      "apiReferences": [
+        "/api/training/leak-review-queue"
+      ],
       "apiReferencePrefixes": [],
       "ctas": [],
       "dialogs": {
@@ -74483,7 +74924,7 @@
       },
       "states": {
         "loading": true,
-        "empty": false,
+        "empty": true,
         "error": true,
         "retry": false,
         "offline": false,
@@ -74508,7 +74949,7 @@
       "functions": [
         {
           "name": "useSpacedRepetition",
-          "line": 10,
+          "line": 12,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -91824,6 +92265,141 @@
       "markers": []
     },
     {
+      "file": "src/lib/training/pioV31Equity.mjs",
+      "imports": [
+        "src/lib/training/pioV31Spot.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "cardCode",
+          "line": 23,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "straightHigh",
+          "line": 34,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "kickers",
+          "line": 41,
+          "references": 8,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handValue",
+          "line": 48,
+          "references": 8,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "opponentRange",
+          "line": 101,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "showdownShare",
+          "line": 116,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pioV31HoldingEquity",
+          "line": 125,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handClassKey",
+          "line": 164,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pioV31BlockerSensitivity",
+          "line": 179,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pioV31RangeMetrics",
+          "line": 234,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "STRAIGHT_MASKS",
+          "line": 27,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "pioV31HoldingEquity",
+        "pioV31BlockerSensitivity",
+        "pioV31RangeMetrics"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/training/pioV31GameIds.mjs",
       "imports": [],
       "links": [
@@ -91899,6 +92475,324 @@
         "isPioV31CatalogGame",
         "trainThisHandHref"
       ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/training/pioV31IcmModels.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 1,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "parseVerifiedModel",
+          "line": 97,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolveVerifiedPioV31IcmModel",
+          "line": 133,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "resolveVerifiedPioV31IcmModel"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/training/pioV31Spot.mjs",
+      "imports": [
+        "src/lib/training/pioV31IcmModels.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": true,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "fail",
+          "line": 41,
+          "references": 35,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "isObject",
+          "line": 45,
+          "references": 13,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "finite",
+          "line": 49,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardIndex",
+          "line": 53,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "parsePioV31Board",
+          "line": 61,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pioV31ComboIndex",
+          "line": 70,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "vectorIsComplete",
+          "line": 80,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "sameKeys",
+          "line": 84,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "verifyExplicitPreflopLine",
+          "line": 90,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "servingBlockersFor",
+          "line": 247,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "readPioV31Spot",
+          "line": 271,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pioV31AnswerForHolding",
+          "line": 411,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "gradePioV31Action",
+          "line": 461,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "readPioV31Spot",
+        "pioV31AnswerForHolding",
+        "gradePioV31Action"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/training/pioV31WhyEngine.mjs",
+      "imports": [
+        "src/lib/training/pioV31Equity.mjs",
+        "src/lib/training/pioV31Spot.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "cardCode",
+          "line": 37,
+          "references": 12,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "handClassOf",
+          "line": 41,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "actionIdFromSpec",
+          "line": 50,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "formatBb",
+          "line": 60,
+          "references": 6,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "actionLabelFromSpec",
+          "line": 64,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildPioV31RangeMatrix",
+          "line": 82,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "computeBlockerAndRangeEdge",
+          "line": 207,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildPioV31WhyAnalysis",
+          "line": 318,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [],
       "markers": []
     },
     {
@@ -93365,6 +94259,57 @@
         "deriveTrainingSessionAccuracy",
         "projectTrainingSessionEvidence",
         "projectTrainingLevelHistory"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/training/sm2LeakQueue.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "computeSm2LeakSchedule",
+          "line": 10,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "computeSm2LeakSchedule"
       ],
       "markers": []
     },
@@ -99318,6 +100263,26 @@
       "to": "src/utils/trainingApiUtils.js"
     },
     {
+      "from": "pages/api/training/leak-review-queue.js",
+      "to": "src/lib/apiErrorHandler.js"
+    },
+    {
+      "from": "pages/api/training/leak-review-queue.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/leak-review-queue.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/leak-review-queue.js",
+      "to": "src/lib/training/sm2LeakQueue.mjs"
+    },
+    {
+      "from": "pages/api/training/leak-review-queue.js",
+      "to": "src/utils/trainingApiUtils.js"
+    },
+    {
       "from": "pages/api/training/log-request.js",
       "to": "src/lib/apiRateLimit.js"
     },
@@ -99382,6 +100347,30 @@
       "to": "src/utils/trainingApiUtils.js"
     },
     {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/lib/apiErrorHandler.js"
+    },
+    {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/lib/training/pioV31Spot.mjs"
+    },
+    {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/lib/training/pioV31WhyEngine.mjs"
+    },
+    {
+      "from": "pages/api/training/node-range-matrix.js",
+      "to": "src/utils/trainingApiUtils.js"
+    },
+    {
       "from": "pages/api/training/preflop-ranges.js",
       "to": "src/config/solverRanges.js"
     },
@@ -99420,6 +100409,46 @@
     {
       "from": "pages/api/training/progress.js",
       "to": "src/utils/trainingApiUtils.js"
+    },
+    {
+      "from": "pages/api/training/pushfold-chart-library.js",
+      "to": "src/lib/apiErrorHandler.js"
+    },
+    {
+      "from": "pages/api/training/pushfold-chart-library.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/pushfold-chart-library.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/pushfold-chart-library.js",
+      "to": "src/lib/training/cacheContract.mjs"
+    },
+    {
+      "from": "pages/api/training/pushfold-chart-library.js",
+      "to": "src/utils/trainingApiUtils.js"
+    },
+    {
+      "from": "pages/api/training/rake-comparison.js",
+      "to": "src/lib/apiErrorHandler.js"
+    },
+    {
+      "from": "pages/api/training/rake-comparison.js",
+      "to": "src/lib/apiRateLimit.js"
+    },
+    {
+      "from": "pages/api/training/rake-comparison.js",
+      "to": "src/lib/supabaseServerClient.js"
+    },
+    {
+      "from": "pages/api/training/rake-comparison.js",
+      "to": "src/lib/training/pioV31Spot.mjs"
+    },
+    {
+      "from": "pages/api/training/rake-comparison.js",
+      "to": "src/lib/training/pioV31WhyEngine.mjs"
     },
     {
       "from": "pages/api/training/recommendations.js",
@@ -101694,6 +102723,10 @@
       "to": "src/hooks/useTrainingBus.js"
     },
     {
+      "from": "pages/hub/training/rake-solutions.js",
+      "to": "src/lib/authUtils.js"
+    },
+    {
       "from": "pages/hub/training/range-advisor.js",
       "to": "src/components/training/TrainingGameEntry.jsx"
     },
@@ -103147,6 +104180,10 @@
     },
     {
       "from": "src/components/training/games/UniversalDynamicTable.jsx",
+      "to": "src/lib/authUtils.js"
+    },
+    {
+      "from": "src/components/training/games/UniversalDynamicTable.jsx",
       "to": "src/lib/clubArenaTheme.js"
     },
     {
@@ -104066,6 +105103,10 @@
       "to": "src/lib/supabase.js"
     },
     {
+      "from": "src/hooks/useSpacedRepetition.js",
+      "to": "src/lib/authUtils.js"
+    },
+    {
       "from": "src/hooks/useTrainingFavorites.js",
       "to": "src/lib/authUtils.js"
     },
@@ -104542,6 +105583,22 @@
       "to": "src/lib/training/difficultyQuestionContract.mjs"
     },
     {
+      "from": "src/lib/training/pioV31Equity.mjs",
+      "to": "src/lib/training/pioV31Spot.mjs"
+    },
+    {
+      "from": "src/lib/training/pioV31Spot.mjs",
+      "to": "src/lib/training/pioV31IcmModels.mjs"
+    },
+    {
+      "from": "src/lib/training/pioV31WhyEngine.mjs",
+      "to": "src/lib/training/pioV31Equity.mjs"
+    },
+    {
+      "from": "src/lib/training/pioV31WhyEngine.mjs",
+      "to": "src/lib/training/pioV31Spot.mjs"
+    },
+    {
       "from": "src/lib/training/practiceSession.js",
       "to": "src/lib/authUtils.js"
     },
@@ -104992,6 +106049,7 @@
     "__tests__/training-legacy-windows-ingest-retirement.test.mjs",
     "__tests__/training-level-launch-authority.test.mjs",
     "__tests__/training-level-progress-failclosed.test.mjs",
+    "__tests__/training-mega-upgrade.test.mjs",
     "__tests__/training-memory-games-authored-reference.test.mjs",
     "__tests__/training-memory-practice-authority.test.mjs",
     "__tests__/training-milestone-reward-authority.test.mjs",
@@ -105261,6 +106319,17 @@
         "inserts": 2,
         "updates": 0,
         "deletes": 0,
+        "rpc": 0
+      }
+    },
+    {
+      "file": "pages/api/training/node-range-matrix.js",
+      "writes": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 1,
         "rpc": 0
       }
     },
@@ -106328,6 +107397,17 @@
         "inserts": 0,
         "updates": 0,
         "deletes": 4,
+        "rpc": 0
+      }
+    },
+    {
+      "file": "src/lib/training/pioV31IcmModels.mjs",
+      "writes": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 1,
+        "deletes": 0,
         "rpc": 0
       }
     },
@@ -108851,11 +109931,11 @@
       "effectRef": "pages/hub/training/position-mastery.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:259:1",
+      "id": "pages/hub/training/preflop-charts.js:277:1",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "s.desc",
-      "line": 259,
+      "line": 277,
       "handler": "() => {\n                      if (s.value !== 'rfi' && !allowed) {\n                        showUpgradeModal();\n                        return;\n                      }\n                      selectScenario(s.value);\n                    }",
       "destination": null,
       "type": "button",
@@ -108864,11 +109944,11 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:290:2",
+      "id": "pages/hub/training/preflop-charts.js:308:2",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 290,
+      "line": 308,
       "handler": "() => selectPosition(pos)",
       "destination": null,
       "type": "button",
@@ -108877,11 +109957,11 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:304:3",
+      "id": "pages/hub/training/preflop-charts.js:322:3",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 304,
+      "line": 322,
       "handler": "() => {\n                if (!compareMode && !allowed) {\n                  showUpgradeModal();\n                  return;\n                }\n                setCompareMode(!compareMode);\n                if (!compareMode && comparePosition === position) {\n                  const alt = displayedPositions.find((p) => p !== position);\n                  if (alt) setComparePosition(alt);\n                }\n              }",
       "destination": null,
       "type": "button",
@@ -108890,12 +109970,25 @@
       "effectRef": "pages/hub/training/preflop-charts.js"
     },
     {
-      "id": "pages/hub/training/preflop-charts.js:338:4",
+      "id": "pages/hub/training/preflop-charts.js:356:4",
       "file": "pages/hub/training/preflop-charts.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 338,
+      "line": 356,
       "handler": "() => setComparePosition(pos)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "pages/hub/training/preflop-charts.js"
+    },
+    {
+      "id": "pages/hub/training/preflop-charts.js:486:5",
+      "file": "pages/hub/training/preflop-charts.js",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 486,
+      "handler": "() => setAuditedChartFamily(fam.id)",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -109072,11 +110165,11 @@
       "effectRef": "pages/hub/training/qre-explorer.js"
     },
     {
-      "id": "pages/hub/training/rake-solutions.js:223:1",
+      "id": "pages/hub/training/rake-solutions.js:293:1",
       "file": "pages/hub/training/rake-solutions.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 223,
+      "line": 293,
       "handler": "() => setSelectedPosition(p)",
       "destination": null,
       "type": "button",
@@ -109085,11 +110178,11 @@
       "effectRef": "pages/hub/training/rake-solutions.js"
     },
     {
-      "id": "pages/hub/training/rake-solutions.js:288:2",
+      "id": "pages/hub/training/rake-solutions.js:358:2",
       "file": "pages/hub/training/rake-solutions.js",
       "element": "button",
       "name": "%",
-      "line": 288,
+      "line": 358,
       "handler": "() => setSelectedPosition(pos)",
       "destination": null,
       "type": "button",
@@ -114597,11 +115690,11 @@
       "effectRef": "src/components/training/console/TrainingConsoleStates.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1562:1",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1588:1",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Result",
-      "line": 1562,
+      "line": 1588,
       "handler": "() => onTogglePeekTable?.(false)",
       "destination": null,
       "type": "button",
@@ -114610,11 +115703,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1584:2",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1610:2",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1584,
+      "line": 1610,
       "handler": "onNextHand",
       "destination": null,
       "type": "button",
@@ -114623,11 +115716,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1702:3",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1728:3",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Table",
-      "line": 1702,
+      "line": 1728,
       "handler": "() => onTogglePeekTable?.(true)",
       "destination": null,
       "type": "button",
@@ -114636,11 +115729,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1750:4",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1776:4",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1750,
+      "line": 1776,
       "handler": "() => onChangeTab?.(tab.id)",
       "destination": null,
       "type": "button",
@@ -114649,11 +115742,24 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:1933:5",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:1939:5",
+      "file": "src/components/training/games/UniversalDynamicTable.jsx",
+      "element": "button",
+      "name": "13×13 Full Range (G)",
+      "line": 1939,
+      "handler": "() => onChangeTab('range')",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
+    },
+    {
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2006:6",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1933,
+      "line": 2006,
       "handler": "onToggleFullRange",
       "destination": null,
       "type": "button",
@@ -114662,11 +115768,24 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:2112:6",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2057:7",
+      "file": "src/components/training/games/UniversalDynamicTable.jsx",
+      "element": "button",
+      "name": "cell ? `${cls}: EV ${cell.evBb >= 0 ? '+' : ''}${cell.evBb} BB` : `${cls}: not in range`",
+      "line": 2057,
+      "handler": "() => setSelectedMatrixHand(cls)",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
+    },
+    {
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2248:8",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Retry",
-      "line": 2112,
+      "line": 2248,
       "handler": "onPracticeAgain",
       "destination": null,
       "type": "button",
@@ -114675,11 +115794,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:2140:7",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:2276:9",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 2140,
+      "line": 2276,
       "handler": "onNextHand",
       "destination": null,
       "type": "button",
@@ -114688,11 +115807,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6358:8",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6497:10",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6358,
+      "line": 6497,
       "handler": "() => setCustomizeOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -114701,11 +115820,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6406:9",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6545:11",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6406,
+      "line": 6545,
       "handler": "() => handleSelectVariant(v.id)",
       "destination": null,
       "type": "button",
@@ -114714,11 +115833,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6445:10",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6584:12",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6445,
+      "line": 6584,
       "handler": "() => handleSelectBettingStructure(bs.id)",
       "destination": null,
       "type": "button",
@@ -114727,11 +115846,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6507:11",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6646:13",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6507,
+      "line": 6646,
       "handler": "() => handleSelectGameFormat(fmt.id)",
       "destination": null,
       "type": "button",
@@ -114740,11 +115859,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6548:12",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6687:14",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Toggle Display Units Toolbar",
-      "line": 6548,
+      "line": 6687,
       "handler": "handleToggleDisplayUnit",
       "destination": null,
       "type": "button",
@@ -114753,11 +115872,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6572:13",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6711:15",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "!rngAvailable ? 'RNG Requires A Signed Solver Hand' : (rngMode ? 'RNG On' : 'RNG Off')",
-      "line": 6572,
+      "line": 6711,
       "handler": "() => {\n                                    if (solverFrequencyVerified) setRngMode((v) => !v);\n                                }",
       "destination": null,
       "type": "button",
@@ -114766,11 +115885,24 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6642:14",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6736:16",
+      "file": "src/components/training/games/UniversalDynamicTable.jsx",
+      "element": "button",
+      "name": "`RNG Polarity: ${rngHighLow === 'low' ? 'Low rolls favor primary action' : 'High rolls favor primary action'}`",
+      "line": 6736,
+      "handler": "() => setRngHighLow((prev) => (prev === 'low' ? 'high' : 'low'))",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
+    },
+    {
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6804:17",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Toggle Display Units Settings",
-      "line": 6642,
+      "line": 6804,
       "handler": "handleToggleDisplayUnit",
       "destination": null,
       "type": "button",
@@ -114779,11 +115911,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6672:15",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6834:18",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6672,
+      "line": 6834,
       "handler": "handleToggleAudioMute",
       "destination": null,
       "type": "button",
@@ -114792,11 +115924,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6690:16",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6852:19",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6690,
+      "line": 6852,
       "handler": "handleCycleAudioPack",
       "destination": null,
       "type": "button",
@@ -114805,11 +115937,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6707:17",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6869:20",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Restart Scenario",
-      "line": 6707,
+      "line": 6869,
       "handler": "handleRestartScenario",
       "destination": null,
       "type": "button",
@@ -114818,11 +115950,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6724:18",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6886:21",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6724,
+      "line": 6886,
       "handler": "handleToggleVoiceCoach",
       "destination": null,
       "type": "button",
@@ -114831,11 +115963,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6783:19",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6945:22",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6783,
+      "line": 6945,
       "handler": "handleToggleIcmPkoPreview",
       "destination": null,
       "type": "button",
@@ -114844,11 +115976,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6803:20",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:6965:23",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6803,
+      "line": 6965,
       "handler": "handleToggleShotClock",
       "destination": null,
       "type": "button",
@@ -114857,11 +115989,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6841:21",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7003:24",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6841,
+      "line": 7003,
       "handler": "() => handleSelectTableRule(rl.id)",
       "destination": null,
       "type": "button",
@@ -114870,11 +116002,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6866:22",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7028:25",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6866,
+      "line": 7028,
       "handler": "handleToggleContinuousSession",
       "destination": null,
       "type": "button",
@@ -114883,11 +116015,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6886:23",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7048:26",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Rotate Dealer Button",
-      "line": 6886,
+      "line": 7048,
       "handler": "handleRotateDealerButton",
       "destination": null,
       "type": "button",
@@ -114896,11 +116028,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6903:24",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7065:27",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6903,
+      "line": 7065,
       "handler": "handleToggleHandHistoryDrawer",
       "destination": null,
       "type": "button",
@@ -114909,11 +116041,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6931:25",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7093:28",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6931,
+      "line": 7093,
       "handler": "toggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -114922,11 +116054,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:6949:26",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7111:29",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 6949,
+      "line": 7111,
       "handler": "cycleFeltTheme",
       "destination": null,
       "type": "button",
@@ -114935,11 +116067,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7140:27",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7302:30",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7140,
+      "line": 7302,
       "handler": "() => handleSelectVillainProfile(prof.key)",
       "destination": null,
       "type": "button",
@@ -114948,11 +116080,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7271:28",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7433:31",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7271,
+      "line": 7433,
       "handler": "() => handleContinuationFeltAction(act.key, act.label, act.addBb)",
       "destination": null,
       "type": "button",
@@ -114961,11 +116093,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7319:29",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7481:32",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7319,
+      "line": 7481,
       "handler": "() => setChoreographyFastForward((p) => !p)",
       "destination": null,
       "type": "button",
@@ -114974,11 +116106,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7340:30",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7502:33",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7340,
+      "line": 7502,
       "handler": "handleToggleCoachingTiming",
       "destination": null,
       "type": "button",
@@ -114987,11 +116119,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7378:31",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7540:34",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7378,
+      "line": 7540,
       "handler": "() => setActiveHudSeatPosition((prev) => (prev ? null : (villainPosition || 'BB')))",
       "destination": null,
       "type": "button",
@@ -115000,11 +116132,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7397:32",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7559:35",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7397,
+      "line": 7559,
       "handler": "() => {\n                                    setRabbitHuntRevealed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
       "destination": null,
       "type": "button",
@@ -115013,11 +116145,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7441:33",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7603:36",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7441,
+      "line": 7603,
       "handler": "() => {\n                                    const modes = ['standard', 'dramatic_peel', 'corner_squeeze'];\n                                    setCardPresentationMode((prev) => modes[(modes.indexOf(prev) + 1) % modes.length]);\n                                    setRiverCardSqueezed((prev) => !prev);\n                                    soundManager?.play('deal');\n                                }",
       "destination": null,
       "type": "button",
@@ -115026,11 +116158,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7467:34",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7629:37",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7467,
+      "line": 7629,
       "handler": "handleCycleKillPotMode",
       "destination": null,
       "type": "button",
@@ -115039,11 +116171,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7495:35",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7657:38",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7495,
+      "line": 7657,
       "handler": "handleUseTimebankChip",
       "destination": null,
       "type": "button",
@@ -115052,11 +116184,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7516:36",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7678:39",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7516,
+      "line": 7678,
       "handler": "handleCycleCardBackStyle",
       "destination": null,
       "type": "button",
@@ -115065,11 +116197,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7555:37",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7717:40",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7555,
+      "line": 7717,
       "handler": "handleCycleRealismHudMode",
       "destination": null,
       "type": "button",
@@ -115078,11 +116210,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7575:38",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7737:41",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7575,
+      "line": 7737,
       "handler": "handleCycleMultiwayCount",
       "destination": null,
       "type": "button",
@@ -115091,11 +116223,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7597:39",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7759:42",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7597,
+      "line": 7759,
       "handler": "() => setFoldProtectionEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115104,11 +116236,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7619:40",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7781:43",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7619,
+      "line": 7781,
       "handler": "handleLightningNextHand",
       "destination": null,
       "type": "button",
@@ -115117,11 +116249,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7639:41",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7801:44",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7639,
+      "line": 7801,
       "handler": "() => setAutoTopUpEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115130,11 +116262,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7662:42",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7824:45",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7662,
+      "line": 7824,
       "handler": "() => setBbjPlateVisible((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115143,11 +116275,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7710:43",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7872:46",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7710,
+      "line": 7872,
       "handler": "() => setVillainColorTag(tagColor)",
       "destination": null,
       "type": "button",
@@ -115156,11 +116288,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7763:44",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7925:47",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7763,
+      "line": 7925,
       "handler": "() => setArmedPreAction((prev) => (prev === pa.id ? null : pa.id))",
       "destination": null,
       "type": "button",
@@ -115169,11 +116301,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7811:45",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7973:48",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7811,
+      "line": 7973,
       "handler": "() => setRangePainterRevealed((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115182,11 +116314,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7836:46",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:7998:49",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7836,
+      "line": 7998,
       "handler": "() => handleTogglePaintedRangeCell(cell)",
       "destination": null,
       "type": "button",
@@ -115195,11 +116327,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7896:47",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8058:50",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7896,
+      "line": 8058,
       "handler": "() => setCoopBroadcastVote(vOpt.id)",
       "destination": null,
       "type": "button",
@@ -115208,11 +116340,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7916:48",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8078:51",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7916,
+      "line": 8078,
       "handler": "() => setCoopVerdictRevealed((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115221,11 +116353,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:7933:49",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8095:52",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 7933,
+      "line": 8095,
       "handler": "handleCopyCoopRoomPermalink",
       "destination": null,
       "type": "button",
@@ -115234,11 +116366,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:8001:50",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8163:53",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 8001,
+      "line": 8163,
       "handler": "() => setAdaptiveVillainEnabled((p) => !p)",
       "destination": null,
       "type": "button",
@@ -115247,11 +116379,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:8141:51",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:8303:54",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "trainerConfig ? `Custom: ${trainerConfig.label || 'Custom'}` : 'Configure Trainer'",
-      "line": 8141,
+      "line": 8303,
       "handler": "onConfigClick",
       "destination": null,
       "type": null,
@@ -115260,11 +116392,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9555:52",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9717:55",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "!showFeedback && (mode.id === 'range' || mode.id === 'strategy') ? 'Available After You Answer' : undefined",
-      "line": 9555,
+      "line": 9717,
       "handler": "() => {\n                            if (!showFeedback && (mode.id === 'range' || mode.id === 'strategy')) return;\n                            setActiveMode(mode.id);\n                        }",
       "destination": null,
       "type": "button",
@@ -115273,11 +116405,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9627:53",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9789:56",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9627,
+      "line": 9789,
       "handler": "() => {\n                                                handleSelectVillainProfile(prof.key);\n                                                answerSubmittedRef.current = false;\n                                                setRetryActive(true);\n                                                setSelectedAnswer(null);\n                                                setFeedbackCollapsed(false);\n                                                if (onNextHand) {\n                                                    onNextHand({\n                                                        retry: true,\n                                                        retryQuestion: lastQuestionRef.current || question,\n                                                        archetype: prof.key,\n                                                    });\n                                                }\n                                            }",
       "destination": null,
       "type": "button",
@@ -115286,11 +116418,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9665:54",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9827:57",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9665,
+      "line": 9827,
       "handler": "toggleBookmark",
       "destination": null,
       "type": "button",
@@ -115299,11 +116431,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9684:55",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9846:58",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9684,
+      "line": 9846,
       "handler": "handleShareTrainingSpot",
       "destination": null,
       "type": "button",
@@ -115312,11 +116444,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9703:56",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9865:59",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9703,
+      "line": 9865,
       "handler": "handleChallengeSpotDuel",
       "destination": null,
       "type": "button",
@@ -115325,11 +116457,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9722:57",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9884:60",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 9722,
+      "line": 9884,
       "handler": "handleExportHandHistory",
       "destination": null,
       "type": "button",
@@ -115338,11 +116470,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9741:58",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9903:61",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Drill Similar Spot →",
-      "line": 9741,
+      "line": 9903,
       "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(drillSimilarSpotHref);\n                                    }\n                                }",
       "destination": null,
       "type": "button",
@@ -115351,11 +116483,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9764:59",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:9926:62",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Fix Session Mistakes",
-      "line": 9764,
+      "line": 9926,
       "handler": "() => {\n                                    if (typeof window !== 'undefined') {\n                                        window.location.assign(sessionMistakeTarget.href);\n                                    }\n                                }",
       "destination": null,
       "type": "button",
@@ -115364,11 +116496,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9921:60",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10083:63",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "·",
-      "line": 9921,
+      "line": 10083,
       "handler": "() => setSelectedRunoutCard(candidate.card)",
       "destination": null,
       "type": "button",
@@ -115377,11 +116509,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:9950:61",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10112:64",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Play Out Next Street On Felt",
-      "line": 9950,
+      "line": 10112,
       "handler": "handlePlayNextStreetOnFelt",
       "destination": null,
       "type": "button",
@@ -115390,11 +116522,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10000:62",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10162:65",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10000,
+      "line": 10162,
       "handler": "() => handleSelectVillainBucket(bucket.key)",
       "destination": null,
       "type": "button",
@@ -115403,11 +116535,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10059:63",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10221:66",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10059,
+      "line": 10221,
       "handler": "handleToggleRunItTwice",
       "destination": null,
       "type": "button",
@@ -115416,11 +116548,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10144:64",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10306:67",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10144,
+      "line": 10306,
       "handler": "() => setInsuranceDecisionChoice(choice)",
       "destination": null,
       "type": "button",
@@ -115429,11 +116561,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10196:65",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10358:68",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10196,
+      "line": 10358,
       "handler": "() => setRewoundStreetTarget(stEval.street)",
       "destination": null,
       "type": "button",
@@ -115442,11 +116574,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10222:66",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10384:69",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10222,
+      "line": 10384,
       "handler": "() => setActiveLineBranch(br.branchId)",
       "destination": null,
       "type": "button",
@@ -115455,11 +116587,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10245:67",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10407:70",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10245,
+      "line": 10407,
       "handler": "() => handlePlayRewoundBranchOnFelt()",
       "destination": null,
       "type": "button",
@@ -115468,11 +116600,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10343:68",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10505:71",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10343,
+      "line": 10505,
       "handler": "handleShareTrainingSpot",
       "destination": null,
       "type": "button",
@@ -115481,11 +116613,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10362:69",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10524:72",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10362,
+      "line": 10524,
       "handler": "handleChallengeSpotDuel",
       "destination": null,
       "type": "button",
@@ -115494,11 +116626,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10381:70",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10543:73",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10381,
+      "line": 10543,
       "handler": "handleExportHandHistory",
       "destination": null,
       "type": "button",
@@ -115507,11 +116639,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10400:71",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10562:74",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Drill Similar Spot (10 Hands) →",
-      "line": 10400,
+      "line": 10562,
       "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(drillSimilarSpotHref);\n                                        }\n                                    }",
       "destination": null,
       "type": "button",
@@ -115520,11 +116652,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10422:72",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10584:75",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 10422,
+      "line": 10584,
       "handler": "() => {\n                                        if (typeof window !== 'undefined') {\n                                            window.location.assign(sessionMistakeTarget.href);\n                                        }\n                                    }",
       "destination": null,
       "type": "button",
@@ -115533,11 +116665,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10547:73",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10711:76",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Prev",
-      "line": 10547,
+      "line": 10711,
       "handler": "() => setMistakeReviewIndex(i => Math.max(0, i - 1))",
       "destination": null,
       "type": null,
@@ -115546,11 +116678,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10554:74",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10718:77",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Next",
-      "line": 10554,
+      "line": 10718,
       "handler": "() => setMistakeReviewIndex(i => Math.min(mistakes.length - 1, i + 1))",
       "destination": null,
       "type": null,
@@ -115559,11 +116691,11 @@
       "effectRef": "src/components/training/games/UniversalDynamicTable.jsx"
     },
     {
-      "id": "src/components/training/games/UniversalDynamicTable.jsx:10561:75",
+      "id": "src/components/training/games/UniversalDynamicTable.jsx:10725:78",
       "file": "src/components/training/games/UniversalDynamicTable.jsx",
       "element": "button",
       "name": "Close",
-      "line": 10561,
+      "line": 10725,
       "handler": "() => setShowMistakeReview(false)",
       "destination": null,
       "type": null,
@@ -117655,6 +118787,7 @@
       "realtime": [],
       "tests": [
         "__tests__/leak-engine-wiring.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-reconciled-workflows.test.mjs"
       ]
     },
@@ -119541,6 +120674,33 @@
       ]
     },
     {
+      "file": "pages/api/training/leak-review-queue.js",
+      "reachableFiles": [
+        "pages/api/training/leak-review-queue.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/sm2LeakQueue.mjs",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "pages/api/training/log-request.js",
       "reachableFiles": [
         "pages/api/training/log-request.js",
@@ -119899,6 +121059,58 @@
       ]
     },
     {
+      "file": "pages/api/training/node-range-matrix.js",
+      "reachableFiles": [
+        "pages/api/training/node-range-matrix.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/pioV31Equity.mjs",
+        "src/lib/training/pioV31IcmModels.mjs",
+        "src/lib/training/pioV31Spot.mjs",
+        "src/lib/training/pioV31WhyEngine.mjs",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "pages/api/training/node-range-matrix.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": []
+    },
+    {
       "file": "pages/api/training/preflop-ranges.js",
       "reachableFiles": [
         "pages/api/training/preflop-ranges.js",
@@ -119984,6 +121196,79 @@
         "__tests__/training-simplification-mtt-design.test.mjs",
         "__tests__/training-verified-report-authority.test.mjs"
       ]
+    },
+    {
+      "file": "pages/api/training/pushfold-chart-library.js",
+      "reachableFiles": [
+        "pages/api/training/pushfold-chart-library.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/cacheContract.mjs",
+        "src/lib/training/cacheTruthContract.mjs",
+        "src/lib/training/declaredStreet.js",
+        "src/lib/training/solverDecisionEvidence.js",
+        "src/lib/training/solverPolicyContract.js",
+        "src/utils/trainingApiUtils.js"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs"
+      ]
+    },
+    {
+      "file": "pages/api/training/rake-comparison.js",
+      "reachableFiles": [
+        "pages/api/training/rake-comparison.js",
+        "src/lib/apiErrorHandler.js",
+        "src/lib/apiRateLimit.js",
+        "src/lib/supabaseServerClient.js",
+        "src/lib/training/pioV31Equity.mjs",
+        "src/lib/training/pioV31IcmModels.mjs",
+        "src/lib/training/pioV31Spot.mjs",
+        "src/lib/training/pioV31WhyEngine.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/apiRateLimit.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 1
+          }
+        },
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": []
     },
     {
       "file": "pages/api/training/recommendations.js",
@@ -124023,7 +125308,9 @@
         "/api/training/get-question",
         "/api/training/get-sessions",
         "/api/training/leaderboard",
+        "/api/training/leak-review-queue",
         "/api/training/next-street",
+        "/api/training/node-range-matrix",
         "/api/training/record-question",
         "/api/training/reissue-questions",
         "/api/training/report-question",
@@ -124465,7 +125752,9 @@
         "/api/training/get-question",
         "/api/training/get-sessions",
         "/api/training/leaderboard",
+        "/api/training/leak-review-queue",
         "/api/training/next-street",
+        "/api/training/node-range-matrix",
         "/api/training/record-question",
         "/api/training/reissue-questions",
         "/api/training/report-question",
@@ -131651,7 +132940,9 @@
         "/api/training/get-question",
         "/api/training/get-sessions",
         "/api/training/leaderboard",
+        "/api/training/leak-review-queue",
         "/api/training/next-street",
+        "/api/training/node-range-matrix",
         "/api/training/record-question",
         "/api/training/reissue-questions",
         "/api/training/report-question",
@@ -133072,6 +134363,7 @@
         "/api/training/challenges",
         "/api/training/chart-study",
         "/api/training/preflop-ranges",
+        "/api/training/pushfold-chart-library",
         "/api/training/save-session",
         "/api/training/tool-records",
         "/api/user/get-header-stats",
@@ -134187,7 +135479,9 @@
         "/api/training/get-question",
         "/api/training/get-sessions",
         "/api/training/leaderboard",
+        "/api/training/leak-review-queue",
         "/api/training/next-street",
+        "/api/training/node-range-matrix",
         "/api/training/record-question",
         "/api/training/reissue-questions",
         "/api/training/report-question",
@@ -134767,6 +136061,7 @@
         "src/data/trainingImageHeaders.js",
         "src/hooks/useTrainingBus.js",
         "src/lib/acquisition/firstTouch.mjs",
+        "src/lib/authUtils.js",
         "src/lib/freerolls/freeBuySchedule.mjs",
         "src/lib/images/optimizedSrcSet.mjs",
         "src/lib/research/tournamentDirectoryFacts.mjs",
@@ -134780,12 +136075,17 @@
         "src/lib/seo/summarySchema.js",
         "src/lib/seo/wikidataRegistry.mjs",
         "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js",
         "src/lib/venueClaims.mjs",
         "src/lib/venueCount.mjs",
         "src/lib/venueStatsContext.mjs"
       ],
       "apiReferences": [
         "/api/poker/platform-counts",
+        "/api/training/challenges",
+        "/api/training/rake-comparison",
+        "/api/training/save-session",
         "/api/training/tool-records"
       ],
       "persistence": [
@@ -134812,6 +136112,17 @@
           }
         },
         {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/seo/seoFunnelTelemetry.js",
           "writes": {
             "localStorage": 0,
@@ -134821,12 +136132,24 @@
             "deletes": 0,
             "rpc": 0
           }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
         }
       ],
       "realtime": [],
       "tests": [
         "__tests__/training-authored-model-honesty.test.mjs",
-        "__tests__/training-global-smarterdesign-click-cards.test.mjs"
+        "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs"
       ]
     },
     {
@@ -136010,6 +137333,7 @@
         "__tests__/training-authored-model-honesty.test.mjs",
         "__tests__/training-bookmark-authority.test.mjs",
         "__tests__/training-global-smarterdesign-click-cards.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
         "__tests__/training-reference-is-public-b.test.mjs",
         "__tests__/training-request-deadline.test.mjs",
@@ -140222,6 +141546,7 @@
       ],
       "apiReferences": [
         "/api/training/challenges",
+        "/api/training/node-range-matrix",
         "/api/training/report-question",
         "/api/training/save-session"
       ],
@@ -140534,7 +141859,9 @@
         "/api/training/get-question",
         "/api/training/get-sessions",
         "/api/training/leaderboard",
+        "/api/training/leak-review-queue",
         "/api/training/next-street",
+        "/api/training/node-range-matrix",
         "/api/training/record-question",
         "/api/training/reissue-questions",
         "/api/training/report-question",
@@ -142646,6 +143973,7 @@
       ],
       "apiReferences": [
         "/api/training/challenges",
+        "/api/training/node-range-matrix",
         "/api/training/report-question",
         "/api/training/save-session"
       ],
@@ -142831,6 +144159,7 @@
         "__tests__/training-has-no-sizing-bar.law.test.mjs",
         "__tests__/training-hub-progressive-grid.test.mjs",
         "__tests__/training-immersive-gameplay.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
         "__tests__/training-pio-v31-serving.test.mjs",
         "__tests__/training-postflop-heuristic-provenance.test.mjs",
@@ -145732,6 +147061,7 @@
         "__tests__/training-blind-grading-boundary.test.mjs",
         "__tests__/training-client-endpoint-wiring.test.mjs",
         "__tests__/training-level-launch-authority.test.mjs",
+        "__tests__/training-mega-upgrade.test.mjs",
         "__tests__/training-phase-2-adversarial.test.mjs",
         "__tests__/training-phase-3-adversarial.test.mjs",
         "__tests__/training-pushfold-live-suite.test.mjs",
@@ -145874,12 +147204,45 @@
     {
       "file": "src/hooks/useSpacedRepetition.js",
       "reachableFiles": [
-        "src/hooks/useSpacedRepetition.js"
+        "src/hooks/useSpacedRepetition.js",
+        "src/lib/authUtils.js",
+        "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js"
       ],
-      "apiReferences": [],
-      "persistence": [],
+      "apiReferences": [
+        "/api/training/challenges",
+        "/api/training/leak-review-queue",
+        "/api/training/save-session"
+      ],
+      "persistence": [
+        {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        }
+      ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs"
+      ]
     },
     {
       "file": "src/hooks/useTrainingBus.js",
@@ -149409,6 +150772,32 @@
       ]
     },
     {
+      "file": "src/lib/training/pioV31Equity.mjs",
+      "reachableFiles": [
+        "src/lib/training/pioV31Equity.mjs",
+        "src/lib/training/pioV31IcmModels.mjs",
+        "src/lib/training/pioV31Spot.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-pio-v31-serving.test.mjs"
+      ]
+    },
+    {
       "file": "src/lib/training/pioV31GameIds.mjs",
       "reachableFiles": [
         "src/lib/training/pioV31GameIds.mjs"
@@ -149419,6 +150808,81 @@
       "tests": [
         "__tests__/training-game-answer-source.test.mjs",
         "__tests__/training-hardening-invariants.law.test.mjs"
+      ]
+    },
+    {
+      "file": "src/lib/training/pioV31IcmModels.mjs",
+      "reachableFiles": [
+        "src/lib/training/pioV31IcmModels.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/lib/training/pioV31Spot.mjs",
+      "reachableFiles": [
+        "src/lib/training/pioV31IcmModels.mjs",
+        "src/lib/training/pioV31Spot.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs",
+        "__tests__/training-pio-v31-serving.test.mjs"
+      ]
+    },
+    {
+      "file": "src/lib/training/pioV31WhyEngine.mjs",
+      "reachableFiles": [
+        "src/lib/training/pioV31Equity.mjs",
+        "src/lib/training/pioV31IcmModels.mjs",
+        "src/lib/training/pioV31Spot.mjs",
+        "src/lib/training/pioV31WhyEngine.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [
+        {
+          "file": "src/lib/training/pioV31IcmModels.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs"
       ]
     },
     {
@@ -149607,6 +151071,18 @@
         "__tests__/training-legacy-consumer-authority.test.mjs",
         "__tests__/training-projection-authority-package-c.test.mjs",
         "__tests__/training-verified-report-authority.test.mjs"
+      ]
+    },
+    {
+      "file": "src/lib/training/sm2LeakQueue.mjs",
+      "reachableFiles": [
+        "src/lib/training/sm2LeakQueue.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/training-mega-upgrade.test.mjs"
       ]
     },
     {
@@ -151748,7 +153224,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 1041,
+        "line": 1042,
         "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -151758,7 +153234,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2345,
+        "line": 2481,
         "excerpt": "// Fallback: standard Supabase key pattern",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -151768,7 +153244,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2353,
+        "line": 2489,
         "excerpt": "} catch { /* silent fallback */ }",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -151778,7 +153254,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 3183,
+        "line": 3319,
         "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -151787,7 +153263,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 5079,
+        "line": 5215,
         "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -151797,7 +153273,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8957,
+        "line": 9119,
         "excerpt": "The denominator counts the dealing placeholder too --",
         "disposition": "poker-normalization-or-ui-state",
         "review": "accepted",
@@ -151806,7 +153282,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8973,
+        "line": 9135,
         "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -151815,7 +153291,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 9911,
+        "line": 10073,
         "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -152760,7 +154236,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1213,
+        "line": 1233,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -152770,7 +154246,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1213,
+        "line": 1233,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -152780,7 +154256,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 2941,
+        "line": 2980,
         "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -152790,7 +154266,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3030,
+        "line": 3069,
         "excerpt": "// Fallback to single-question mode",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -152800,7 +154276,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "SIMULATION",
-        "line": 3930,
+        "line": 3969,
         "excerpt": "// ═══ PHASE 229: Runout simulation ═══",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -154976,6 +156452,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/leak-review-queue.js",
+        "name": "handler",
+        "line": 33,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/log-request.js",
         "name": "handler",
         "line": 38,
@@ -155002,6 +156491,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/node-range-matrix.js",
+        "name": "handler",
+        "line": 58,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/preflop-ranges.js",
         "name": "handler",
         "line": 143,
@@ -155018,6 +156520,32 @@
         "file": "pages/api/training/progress.js",
         "name": "handler",
         "line": 51,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "pages/api/training/pushfold-chart-library.js",
+        "name": "handler",
+        "line": 26,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "pages/api/training/rake-comparison.js",
+        "name": "handler",
+        "line": 91,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -156306,7 +157834,7 @@
       {
         "file": "pages/hub/training/rake-solutions.js",
         "name": "RakeSolutionsPage",
-        "line": 133,
+        "line": 134,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -159491,7 +161019,7 @@
       {
         "file": "src/hooks/useSpacedRepetition.js",
         "name": "useSpacedRepetition",
-        "line": 10,
+        "line": 12,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -163370,6 +164898,54 @@
         ]
       },
       {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31HoldingEquity",
+        "line": 125,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31BlockerSensitivity",
+        "line": 179,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31RangeMetrics",
+        "line": 234,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
         "line": 24,
@@ -163399,6 +164975,73 @@
         "externalReferenceFiles": [
           "pages/hub/training/hand-history-upload.js",
           "pages/hub/training/live-hud-sync.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31IcmModels.mjs",
+        "name": "resolveVerifiedPioV31IcmModel",
+        "line": 133,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/lib/training/pioV31Catalog.mjs",
+          "src/lib/training/pioV31Spot.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "readPioV31Spot",
+        "line": 271,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs",
+          "__tests__/training-pio-v31-serving.test.mjs",
+          "pages/api/training/node-range-matrix.js",
+          "pages/api/training/rake-comparison.js",
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31Question.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "pioV31AnswerForHolding",
+        "line": 411,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs",
+          "src/lib/training/pioV31Question.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "gradePioV31Action",
+        "line": 461,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs"
         ]
       },
       {
@@ -163682,6 +165325,21 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/training/get-sessions.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/sm2LeakQueue.mjs",
+        "name": "computeSm2LeakSchedule",
+        "line": 10,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/api/training/leak-review-queue.js"
         ]
       },
       {
@@ -165187,7 +166845,10 @@
           "pages/api/training/get-sessions.js",
           "pages/api/training/gto-reports.js",
           "pages/api/training/leaderboard.js",
+          "pages/api/training/leak-review-queue.js",
+          "pages/api/training/node-range-matrix.js",
           "pages/api/training/progress.js",
+          "pages/api/training/pushfold-chart-library.js",
           "pages/api/training/reissue-questions.js",
           "pages/api/training/report-question.js",
           "pages/api/training/smart-practice.js",
@@ -165257,9 +166918,11 @@
           "pages/api/training/health.js",
           "pages/api/training/icm-calc.js",
           "pages/api/training/leaderboard.js",
+          "pages/api/training/leak-review-queue.js",
           "pages/api/training/next-street.js",
           "pages/api/training/preflop-ranges.js",
           "pages/api/training/progress.js",
+          "pages/api/training/pushfold-chart-library.js",
           "pages/api/training/recommendations.js",
           "pages/api/training/record-question.js",
           "pages/api/training/reissue-questions.js",
@@ -166548,7 +168211,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 1041,
+        "line": 1042,
         "excerpt": "* getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -166558,7 +168221,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2345,
+        "line": 2481,
         "excerpt": "// Fallback: standard Supabase key pattern",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -166568,7 +168231,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 2353,
+        "line": 2489,
         "excerpt": "} catch { /* silent fallback */ }",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -166578,7 +168241,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 3183,
+        "line": 3319,
         "excerpt": "// When preflop (0 board cards), seed a deterministic 3-card flop disjoint from heroCards for simulation",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -166587,7 +168250,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "FALLBACK",
-        "line": 5079,
+        "line": 5215,
         "excerpt": "// not fabricate one from a fallback answer: it both hints the result",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -166597,7 +168260,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8957,
+        "line": 9119,
         "excerpt": "The denominator counts the dealing placeholder too --",
         "disposition": "poker-normalization-or-ui-state",
         "review": "accepted",
@@ -166606,7 +168269,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "PLACEHOLDER",
-        "line": 8973,
+        "line": 9135,
         "excerpt": "{/* PREFLOP: Deck placeholder when no board cards */}",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -166615,7 +168278,7 @@
       {
         "file": "src/components/training/games/UniversalDynamicTable.jsx",
         "kind": "SIMULATION",
-        "line": 9911,
+        "line": 10073,
         "excerpt": "Next-Street Runout What-If Explorer ({nextStreet.toUpperCase()} Simulation)",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -167560,7 +169223,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1213,
+        "line": 1233,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -167570,7 +169233,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 1213,
+        "line": 1233,
         "excerpt": "// single-question fallback. That fallback intentionally requests one",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -167580,7 +169243,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 2941,
+        "line": 2980,
         "excerpt": "// fallback. Keep the persisted verdict and manual Next on screen so a",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -167590,7 +169253,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "FALLBACK",
-        "line": 3030,
+        "line": 3069,
         "excerpt": "// Fallback to single-question mode",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -167600,7 +169263,7 @@
       {
         "file": "src/hooks/useGTOTrainer.js",
         "kind": "SIMULATION",
-        "line": 3930,
+        "line": 3969,
         "excerpt": "// ═══ PHASE 229: Runout simulation ═══",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -169776,6 +171439,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/leak-review-queue.js",
+        "name": "handler",
+        "line": 33,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/log-request.js",
         "name": "handler",
         "line": 38,
@@ -169802,6 +171478,19 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "pages/api/training/node-range-matrix.js",
+        "name": "handler",
+        "line": 58,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
         "file": "pages/api/training/preflop-ranges.js",
         "name": "handler",
         "line": 143,
@@ -169818,6 +171507,32 @@
         "file": "pages/api/training/progress.js",
         "name": "handler",
         "line": 51,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "pages/api/training/pushfold-chart-library.js",
+        "name": "handler",
+        "line": 26,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "api-entrypoint",
+        "review": "accepted",
+        "rationale": "Next.js API default export is invoked by the router.",
+        "externalReferenceFiles": []
+      },
+      {
+        "file": "pages/api/training/rake-comparison.js",
+        "name": "handler",
+        "line": 91,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -171106,7 +172821,7 @@
       {
         "file": "pages/hub/training/rake-solutions.js",
         "name": "RakeSolutionsPage",
-        "line": 133,
+        "line": 134,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -174291,7 +176006,7 @@
       {
         "file": "src/hooks/useSpacedRepetition.js",
         "name": "useSpacedRepetition",
-        "line": 10,
+        "line": 12,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -178170,6 +179885,54 @@
         ]
       },
       {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31HoldingEquity",
+        "line": 125,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31BlockerSensitivity",
+        "line": 179,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Equity.mjs",
+        "name": "pioV31RangeMetrics",
+        "line": 234,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31WhyEngine.mjs"
+        ]
+      },
+      {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
         "line": 24,
@@ -178199,6 +179962,73 @@
         "externalReferenceFiles": [
           "pages/hub/training/hand-history-upload.js",
           "pages/hub/training/live-hud-sync.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31IcmModels.mjs",
+        "name": "resolveVerifiedPioV31IcmModel",
+        "line": 133,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/lib/training/pioV31Catalog.mjs",
+          "src/lib/training/pioV31Spot.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "readPioV31Spot",
+        "line": 271,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs",
+          "__tests__/training-pio-v31-serving.test.mjs",
+          "pages/api/training/node-range-matrix.js",
+          "pages/api/training/rake-comparison.js",
+          "scripts/training-pio-v31/materialize.mjs",
+          "src/lib/training/pioV31Question.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "pioV31AnswerForHolding",
+        "line": 411,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs",
+          "src/lib/training/pioV31Question.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/training/pioV31Spot.mjs",
+        "name": "gradePioV31Action",
+        "line": 461,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/pio-v31-spot-reader.test.mjs"
         ]
       },
       {
@@ -178482,6 +180312,21 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/training/get-sessions.js"
+        ]
+      },
+      {
+        "file": "src/lib/training/sm2LeakQueue.mjs",
+        "name": "computeSm2LeakSchedule",
+        "line": 10,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/api/training/leak-review-queue.js"
         ]
       },
       {
@@ -179987,7 +181832,10 @@
           "pages/api/training/get-sessions.js",
           "pages/api/training/gto-reports.js",
           "pages/api/training/leaderboard.js",
+          "pages/api/training/leak-review-queue.js",
+          "pages/api/training/node-range-matrix.js",
           "pages/api/training/progress.js",
+          "pages/api/training/pushfold-chart-library.js",
           "pages/api/training/reissue-questions.js",
           "pages/api/training/report-question.js",
           "pages/api/training/smart-practice.js",
@@ -180057,9 +181905,11 @@
           "pages/api/training/health.js",
           "pages/api/training/icm-calc.js",
           "pages/api/training/leaderboard.js",
+          "pages/api/training/leak-review-queue.js",
           "pages/api/training/next-street.js",
           "pages/api/training/preflop-ranges.js",
           "pages/api/training/progress.js",
+          "pages/api/training/pushfold-chart-library.js",
           "pages/api/training/recommendations.js",
           "pages/api/training/record-question.js",
           "pages/api/training/reissue-questions.js",

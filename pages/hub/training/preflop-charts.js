@@ -101,6 +101,24 @@ export default function PreflopCharts() {
   const [compareActions, setCompareActions] = useState([]);
   const [loadingCompare, setLoadingCompare] = useState(false);
 
+  // Live audited tournament & PKO chart library from memory_charts_gold
+  const [auditedChartFamily, setAuditedChartFamily] = useState('Tournament_9max_bba');
+  const [auditedCharts, setAuditedCharts] = useState([]);
+  const [auditedChartsLoading, setAuditedChartsLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAuditedChartsLoading(true);
+    authedFetch(`/api/training/pushfold-chart-library?gameType=${encodeURIComponent(auditedChartFamily)}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.charts)) setAuditedCharts(data.charts);
+      })
+      .catch(() => { /* non-blocking audited chart library preview */ })
+      .finally(() => setAuditedChartsLoading(false));
+    return () => controller.abort();
+  }, [auditedChartFamily]);
+
   // Horse Brain Calibration Panel state
 
   // Displayed positions depend on scenario
@@ -454,6 +472,37 @@ export default function PreflopCharts() {
 
           {/* Chart study reward (gto_chart_study): server-recorded, signed-in only */}
           <ChartStudyProgress chartKey={chartKeyFor(scenario, position)} />
+
+          {/* Live Audited Nash Push/Fold & PKO Charts from public.memory_charts_gold */}
+          <section className={`sd-panel ${at.panel} ${at.tight}`} aria-labelledby="pc-audited-library-title" data-training-audited-chart-library="true">
+            <h2 id="pc-audited-library-title" className={at.sectionTitle}>Live Audited Tournament &amp; PKO Push/Fold Charts</h2>
+            <div className={at.segmented} style={{ marginBottom: 10 }}>
+              {[
+                { id: 'Tournament_9max_bba', label: '9-Max BBA' },
+                { id: 'Tournament_6max_bba', label: '6-Max BBA' },
+                { id: 'Tournament_6max_pko_bba', label: '6-Max PKO' },
+                { id: 'Tournament_3max_bba', label: '3-Max Spin' },
+              ].map((fam) => (
+                <button
+                  key={fam.id}
+                  type="button"
+                  className="sd-button"
+                  aria-pressed={auditedChartFamily === fam.id}
+                  onClick={() => setAuditedChartFamily(fam.id)}
+                >
+                  {fam.label}
+                </button>
+              ))}
+            </div>
+            {auditedChartsLoading ? (
+              <p className={at.copy}>Loading audited Nash charts from memory_charts_gold…</p>
+            ) : (
+              <p className={at.copy}>
+                {auditedCharts.length} verified Nash equilibrium charts loaded for{' '}
+                <strong>{auditedChartFamily}</strong> ({[...new Set(auditedCharts.map((c) => `${c.stack_depth}BB`))].slice(0, 8).join(', ')}).
+              </p>
+            )}
+          </section>
 
           {/* ●●● Scenario Description ●●●●●●●●●●●●●●●●●●●●●●●●●●●● */}
           <section className={`sd-panel ${at.panel} ${at.tight}`} aria-labelledby="pc-about-title">

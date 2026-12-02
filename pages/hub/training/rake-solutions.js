@@ -9,12 +9,13 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH5-45 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { authedFetch } from '../../../src/lib/authUtils';
 
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -157,17 +158,86 @@ export default function RakeSolutionsPage() {
     return result;
   }, [compareRake]);
 
+  const [liveRakeData, setLiveRakeData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoading(true);
+    authedFetch('/api/training/rake-comparison', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success) setLiveRakeData(data);
+      })
+      .catch(() => { /* non-blocking live solver comparison */ })
+      .finally(() => setIsLoading(false));
+    return () => controller.abort();
+  }, []);
+
   return (
     <>
       <SEOHead
         title="Poker Rake Sensitivity Explorer"
-        description="Visualize How Pot Percentage Rake And Dollar Caps Shift Preflop Opening, Cold-Calling, And Three-Betting Sensitivity Curves On Smarter.Poker."
+        description="Compare Verified PioSOLVER 3.8.0 5% (2 BB Cap) Raked Vs. Zero-Rake Cash Solutions And Explore Rake Sensitivity Curves On Smarter.Poker."
         canonical="/hub/training/rake-solutions"
       />
       <div className={at.shell}>
         <TrainingPageHead slug="training-rake-solutions" note="Authored Toy Curve • Not Solver Or Strategy Data" />
 
         <div className={at.page}>
+          {isLoading && !liveRakeData && (
+            <section className={`sd-panel ${at.panel}`} aria-busy="true">
+              <div className={at.small}>Loading verified PioSOLVER 5% rake vs. zero-rake comparison…</div>
+            </section>
+          )}
+          {liveRakeData?.comparisons?.length > 0 && (
+            <section
+              className={`sd-panel ${at.panel}`}
+              data-training-authority="solver-exact-rake-comparison"
+              aria-labelledby="rs-live-solver-title"
+            >
+              <h2 id="rs-live-solver-title" className={at.sectionTitle}>
+                Verified PioSOLVER 3.8.0: {liveRakeData.rakeStructure?.label || '5% Rake (2 BB Cap)'} vs. Zero Rake
+              </h2>
+              <p className={at.small} style={{ marginBottom: 10 }}>
+                Measured across {liveRakeData.rakeStructure?.rakedNodesAnalyzed || 0} raked nodes and{' '}
+                {liveRakeData.rakeStructure?.zeroRakeNodesAnalyzed || 0} zero-rake 6-Max 100 BB nodes from{' '}
+                <code>solved_spots_gold</code>.
+              </p>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {liveRakeData.comparisons.map((row) => (
+                  <div
+                    key={row.role}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(6, 18, 32, 0.75)',
+                      border: '1px solid rgba(134, 218, 255, 0.22)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{row.label}</div>
+                      <div className={at.small}>{row.rakedSpots} raked solver nodes</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 14, fontSize: 12, fontWeight: 700 }}>
+                      <span>Raked Bet: {row.raked.betPct}%</span>
+                      <span>Check: {row.raked.checkPct}%</span>
+                      {row.zeroRake && (
+                        <span style={{ color: '#7dd3fc' }}>
+                          Zero-Rake Bet: {row.zeroRake.betPct}% ({row.deltaBetPct >= 0 ? '+' : ''}{row.deltaBetPct}%)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <div role="note" data-training-authority="authored-toy-model" className={`sd-panel ${at.note}`}>
             This Page Applies A Disclosed Toy Curve To Authored Reference Numbers. It Does Not
             Run A Solver, Measure A Player Pool, Calculate EV, Or Recommend A Poker Strategy.

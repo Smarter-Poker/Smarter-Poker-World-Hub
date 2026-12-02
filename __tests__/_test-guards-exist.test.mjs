@@ -439,6 +439,7 @@ import './training-reference-is-public-a.test.mjs';
 import './training-hub-progressive-grid.test.mjs';
 import './training-arena-lobby-ui.test.mjs';
 import './training-global-smarterdesign-click-cards.test.mjs';
+import './training-mega-upgrade.test.mjs';
 import './preflop-charts-smarterdesign.law.test.mjs';
 import './training-surface-inventory.test.mjs';
 // Training reference pages open to everyone (Dan, 2026-10-12: "THEY SHOULD
