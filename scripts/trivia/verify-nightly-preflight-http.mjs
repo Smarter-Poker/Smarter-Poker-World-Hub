@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+/**
+ * Read-Only 7:50 PM CT Live HTTP Pre-Flight Verification CLI for Smarter.Poker Trivia.
+ *
+ * Strictly GET-only: never submits answers, never enters tournaments, never
+ * mutates wallets or sessions. Verifies live production endpoints, status codes,
+ * Nightly 100-Diamond pricing, Server-Timing instrumentation, ICS calendar feed,
+ * and public SEO quiz availability.
+ *
+ * Usage:
+ *   node scripts/trivia/verify-nightly-preflight-http.mjs --base=https://smarter.poker
+ */
+
+export const DEFAULT_PREFLIGHT_BASE = 'https://smarter.poker';
+
+export function parsePreflightArgs(argv = []) {
+    let base = DEFAULT_PREFLIGHT_BASE;
+    let timeoutMs = 15000;
+    for (const arg of argv) {
+        if (typeof arg !== 'string') continue;
+        if (arg.startsWith('--base=')) {
+            const candidate = arg.slice('--base='.length).trim().replace(/\/+$/, '');
+            if (!/^https?:\/\/[^/\s]+/i.test(candidate)) {
+                throw new Error(`Invalid --base URL: ${candidate}`);
+            }
+            base = candidate;
+        } else if (arg.startsWith('--timeoutMs=')) {
+            const parsed = Number.parseInt(arg.slice('--timeoutMs='.length), 10);
+            if (Number.isFinite(parsed) && parsed >= 1000 && parsed <= 60000) {
+                timeoutMs = parsed;
+            }
+        }
+    }
+    return { base, timeoutMs };
+}
+
+export function buildPreflightSpecs(base = DEFAULT_PREFLIGHT_BASE) {
+    const root = String(base || DEFAULT_PREFLIGHT_BASE).replace(/\/+$/, '');
+    return [
+        {
+            id: 'health',
+            url: `${root}/api/health`,
+            validate: async (res) => {
+                const body = await res.json().catch(() => null);
+                const sha = body?.commitSha || body?.version?.sha || null;
+                return {
+                    passed: res.status === 200 && Boolean(sha),
+                    detail: sha ? `HTTP 200 | SHA ${String(sha).slice(0, 12)}` : `HTTP ${res.status} | Missing commitSha`,
+                };
+            },
+        },
+        {
+            id: 'tournaments_page',
+            url: `${root}/hub/trivia/tournaments`,
+            validate: async (res) => {
+                const text = await res.text();
+                return {
+                    passed: res.status === 200 && /Nightly/i.test(text),
+                    detail: `HTTP ${res.status} | ${text.length} bytes`,
+                };
+            },
+        },
+        {
+            id: 'nightly_schedule',
+            url: `${root}/api/trivia/nightly/schedule?days=7`,
+            validate: async (res) => {
+                const serverTiming = res.headers.get('server-timing') || '';
+                const cacheControl = res.headers.get('cache-control') || '';
+                const body = await res.json().catch(() => null);
+                const instances = Array.isArray(body?.instances) ? body.instances : [];
+                const upcoming = instances.find((ev) => ev && !['settled', 'cancelled'].includes(ev.state)) || instances[0] || null;
+                const feeOk = upcoming ? Number(upcoming.entryFee) === 100 : false;
+                const timingOk = /total;dur=/i.test(serverTiming);
+                return {
+                    passed: res.status === 200 && body?.success === true && feeOk && timingOk,
+                    detail: `HTTP ${res.status} | Fee=${upcoming?.entryFee ?? 'none'} | Server-Timing=${serverTiming || 'missing'} | Cache=${cacheControl}`,
+                };
+            },
+        },
+        {
+            id: 'pvp_ratings',
+            url: `${root}/api/trivia/pvp/ratings?limit=10`,
+            validate: async (res) => {
+                const body = await res.json().catch(() => null);
+                return {
+                    passed: res.status === 200 && body?.success === true && Array.isArray(body?.leaderboard),
+                    detail: `HTTP ${res.status} | Leaderboard=${Array.isArray(body?.leaderboard) ? body.leaderboard.length : 0}`,
+                };
+            },
+        },
+        {
+            id: 'nightly_calendar_ics',
+            url: `${root}/api/trivia/nightly-calendar.ics`,
+            validate: async (res) => {
+                const contentType = res.headers.get('content-type') || '';
+                const text = await res.text();
+                const ok = res.status === 200 && /text\/calendar/i.test(contentType) && text.includes('BEGIN:VCALENDAR') && text.includes('RRULE:FREQ=DAILY');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | Content-Type=${contentType}`,
+                };
+            },
+        },
+        {
+            id: 'seo_quiz_topic',
+            url: `${root}/hub/trivia/quiz/icm-bubble-basics`,
+            validate: async (res) => {
+                const text = await res.text();
+                const ok = res.status === 200 && text.includes('application/ld+json');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | JSON-LD=${text.includes('application/ld+json')}`,
+                };
+            },
+        },
+    ];
+}
+
+export async function runPreflightChecks({ base = DEFAULT_PREFLIGHT_BASE, timeoutMs = 15000, fetchImpl = fetch } = {}) {
+    const specs = buildPreflightSpecs(base);
+    const results = [];
+    for (const spec of specs) {
+        const startedAt = Date.now();
+        try {
+            const res = await fetchImpl(spec.url, {
+                method: 'GET',
+                headers: { Accept: 'application/json, text/html, text/calendar;q=0.9' },
+                signal: AbortSignal.timeout(timeoutMs),
+            });
+            const outcome = await spec.validate(res);
+            results.push({
+                id: spec.id,
+                url: spec.url,
+                passed: Boolean(outcome.passed),
+                durationMs: Date.now() - startedAt,
+                detail: outcome.detail,
+            });
+        } catch (err) {
+            results.push({
+                id: spec.id,
+                url: spec.url,
+                passed: false,
+                durationMs: Date.now() - startedAt,
+                detail: `Request Failed: ${err?.message || String(err)}`,
+            });
+        }
+    }
+    const passedCount = results.filter((r) => r.passed).length;
+    return {
+        ok: passedCount === results.length,
+        passedCount,
+        totalCount: results.length,
+        checkedAt: new Date().toISOString(),
+        results,
+    };
+}
+
+async function main() {
+    const opts = parsePreflightArgs(process.argv.slice(2));
+    const report = await runPreflightChecks(opts);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) {
+        process.exitCode = 1;
+    }
+}
+
+const isDirectRun = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/^.*\//, ''));
+if (isDirectRun) {
+    main().catch((err) => {
+        console.error(err?.message || err);
+        process.exit(1);
+    });
+}

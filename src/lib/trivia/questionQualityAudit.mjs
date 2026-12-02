@@ -289,6 +289,35 @@ function getNumericOrFallback(raw, fallback) {
  * @param {string[]} [opts.thinCategories=THIN_CATEGORY_PRIORITY]
  * @param {boolean} [opts.thinFirst=true]
  */
+export const MAX_MOBILE_QUESTION_LENGTH = 220;
+export const MAX_MOBILE_OPTION_LENGTH = 95;
+
+/**
+ * Pure mobile shot-clock readability guard: flags verbose stems or answer
+ * options that force scrolling on 390px mobile screens during a 15s clock.
+ * Kept separate from auditTriviaQuestionStructure so existing structural
+ * pass/score contracts remain untouched.
+ */
+export function auditMobileShotClockReadability(
+    row = {},
+    { maxQuestionChars = MAX_MOBILE_QUESTION_LENGTH, maxOptionChars = MAX_MOBILE_OPTION_LENGTH } = {},
+) {
+    const questionText = String(row?.question || '').trim();
+    const rawOptions = Array.isArray(row?.options) ? row.options : [];
+    const questionLength = questionText.length;
+    const optionLengths = rawOptions.map((opt) => String(opt || '').trim().length);
+    const maxOptionLength = optionLengths.length > 0 ? Math.max(...optionLengths) : 0;
+    const warnings = [];
+    if (questionLength > maxQuestionChars) warnings.push('verbose_mobile_stem');
+    if (maxOptionLength > maxOptionChars) warnings.push('verbose_mobile_option');
+    return {
+        compact: warnings.length === 0,
+        questionLength,
+        maxOptionLength,
+        warnings,
+    };
+}
+
 export function rankCurationCandidates(rows = [], opts = {}) {
     const safeRows = Array.isArray(rows) ? rows : [];
     const thinList = Array.isArray(opts.thinCategories) && opts.thinCategories.length > 0
@@ -300,11 +329,13 @@ export function rankCurationCandidates(rows = [], opts = {}) {
 
     const annotated = safeRows.map((row) => {
         const qualityAudit = auditTriviaQuestionStructure(row, { eligiblePromptHashes });
+        const mobileReadability = auditMobileShotClockReadability(row);
         const thin = thinIndexMap.has(row?.category);
         return {
             ...row,
             isThinCategory: thin,
             qualityAudit,
+            mobileReadability,
         };
     });
 

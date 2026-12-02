@@ -585,6 +585,82 @@ export default function TriviaPoolDashboard({
     const categoryDepthAlerts = useMemo(() => workbenchData?.categoryDepthAlerts || [], [workbenchData]);
     const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+    const highConfidenceReTiers = useMemo(
+        () => calibrationOutliers.filter((row) => (
+            row?.question_id
+            && Number(row.shown_count) >= 100
+            && ['easy', 'medium', 'hard'].includes(row.suggested_difficulty)
+            && row.suggested_difficulty !== row.difficulty
+        )),
+        [calibrationOutliers]
+    );
+
+    const runHighConfidenceReTiers = async () => {
+        if (highConfidenceReTiers.length === 0) {
+            setActionFeedback({ kind: 'error', text: 'No High-Confidence Re-Tiers (Shown >= 100) Are Available.' });
+            return;
+        }
+        const trimmedReason = String(calibrationReason || '').trim() || 'Empirical High-Confidence Difficulty Re-Tier (Shown >= 100)';
+        if (trimmedReason.length < 8) {
+            setActionFeedback({ kind: 'error', text: 'Enter An Audit Reason Of At Least 8 Characters.' });
+            return;
+        }
+        setActionBusy(true);
+        setActionFeedback(null);
+        try {
+            const grouped = { easy: [], medium: [], hard: [] };
+            for (const row of highConfidenceReTiers) {
+                grouped[row.suggested_difficulty].push(row.question_id);
+            }
+            let totalUpdated = 0;
+            const receipts = [];
+            for (const [tier, ids] of Object.entries(grouped)) {
+                if (ids.length === 0) continue;
+                const action = `set_difficulty_${tier}`;
+                const { response: resp, unauthenticated } = await fetchPoolWithTokenRefresh('/api/admin/trivia-pool-curate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ questionIds: ids.slice(0, 100), action, reason: trimmedReason }),
+                });
+                if (unauthenticated || !resp) {
+                    redirectToPoolLogin();
+                    return;
+                }
+                const payload = await resp.json().catch(() => null);
+                if (resp.status === 403 && payload?.requiresMfa === true) {
+                    setActionFeedback({
+                        kind: 'mfa',
+                        text: payload.requiresEnrollment
+                            ? 'Admin MFA Enrollment Is Required Before Bulk Re-Tiers.'
+                            : 'Verify Your Admin MFA Session Before Bulk Re-Tiers.',
+                        requiresEnrollment: payload.requiresEnrollment === true,
+                        stepUpUrl: payload.stepUpUrl || '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool',
+                    });
+                    return;
+                }
+                if (!resp.ok || !payload?.success) {
+                    setActionFeedback({ kind: 'error', text: payload?.error || `Bulk Re-Tier (${tier}) Failed` });
+                    return;
+                }
+                totalUpdated += Number(payload.updatedCount || 0);
+                if (payload.receiptId) receipts.push(String(payload.receiptId));
+            }
+            setActionFeedback({
+                kind: 'success',
+                text: `Re-Tiered ${totalUpdated} High-Confidence Questions. Receipts: ${receipts.join(', ') || 'Recorded'}`,
+            });
+            try {
+                await loadWorkbench();
+            } catch (_refreshError) {
+                // Keep confirmed bulk re-tier receipt visible even if refresh fails.
+            }
+        } catch (_err) {
+            setActionFeedback({ kind: 'error', text: 'Bulk High-Confidence Re-Tier Request Failed.' });
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
     const toggleSelectId = useCallback((id) => {
         setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
     }, []);
@@ -1457,9 +1533,28 @@ export default function TriviaPoolDashboard({
                                     type="button"
                                     onClick={() => loadWorkbench({ mode: queueMode, category: queueCategory, min: minShown })}
                                     disabled={workbenchLoading}
-                                    style={{ padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(56,189,248,0.22)', color: '#e0f2fe', border: '1px solid #38bdf8' }}
+                                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(56,189,248,0.22)', color: '#e0f2fe', border: '1px solid #38bdf8' }}
                                 >
                                     {workbenchLoading ? 'Analyzing' : 'Run Calibration Report'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-approve-high-confidence-retiers="true"
+                                    onClick={runHighConfidenceReTiers}
+                                    disabled={actionBusy || workbenchLoading || highConfidenceReTiers.length === 0}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 6,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: highConfidenceReTiers.length > 0 ? 'pointer' : 'default',
+                                        background: highConfidenceReTiers.length > 0 ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: highConfidenceReTiers.length > 0 ? '#bbf7d0' : '#bdd0e2',
+                                        border: highConfidenceReTiers.length > 0 ? '1px solid #4ade80' : '1px solid rgba(189, 208, 226, 0.28)',
+                                    }}
+                                >
+                                    Approve All High-Confidence Re-Tiers ({highConfidenceReTiers.length})
                                 </button>
                             </div>
                         </div>
@@ -1969,6 +2064,57 @@ export default function TriviaPoolDashboard({
                                                 ))}
                                             </div>
                                         )}
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.horseAndFunnel ? (
+                                    <div className={consoleStyles.tableWell} data-ops-horse-funnel="true" tabIndex={0} role="region" aria-label="Smarter Horse Realism And 7-Day Conversion Funnel">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Smarter Horse Realism And 7-Day Conversion Funnel
+                                            </span>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80' }}>
+                                                {watchdogData.horseAndFunnel.horseRealism?.status === 'review'
+                                                    ? 'Calibration Review Suggested'
+                                                    : watchdogData.horseAndFunnel.horseRealism?.status === 'healthy'
+                                                        ? 'Realism Balanced'
+                                                        : 'Awaiting 7-Day PvP Sample'}
+                                            </span>
+                                        </div>
+                                        <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, padding: 12 }}>
+                                            <Card
+                                                title="Avg PvP Elo (Human Vs Horse)"
+                                                value={watchdogData.horseAndFunnel.horseRealism?.humanAvgElo !== null
+                                                    ? `${watchdogData.horseAndFunnel.horseRealism.humanAvgElo} / ${watchdogData.horseAndFunnel.horseRealism.horseAvgElo ?? 'N/A'}`
+                                                    : 'No Sample'}
+                                                subtitle={`${watchdogData.horseAndFunnel.horseRealism?.humanRatedCount || 0} Humans | ${watchdogData.horseAndFunnel.horseRealism?.horseRatedCount || 0} Smarter Horses`}
+                                                color="#86daff"
+                                            />
+                                            <Card
+                                                title="Human Win Rate Vs Horses (7d)"
+                                                value={watchdogData.horseAndFunnel.horseRealism?.humanWinRateVsHorsesPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.horseRealism.humanWinRateVsHorsesPct}%`
+                                                    : 'No Matches'}
+                                                subtitle={`${watchdogData.horseAndFunnel.horseRealism?.humanWinsVsHorse7d || 0} Of ${watchdogData.horseAndFunnel.horseRealism?.humanVsHorseSettled7d || 0} Settled | ${watchdogData.horseAndFunnel.horseRealism?.humanVsHumanSettled7d || 0} Human Vs Human`}
+                                                color={watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80'}
+                                            />
+                                            <Card
+                                                title="7-Day Daily To PvP Funnel"
+                                                value={watchdogData.horseAndFunnel.funnel7d?.dailyToPvpPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.funnel7d.dailyToPvpPct}%`
+                                                    : '0%'}
+                                                subtitle={`${watchdogData.horseAndFunnel.funnel7d?.dailyToPvpOverlap || 0} Of ${watchdogData.horseAndFunnel.funnel7d?.dailyHumanPlayers || 0} Daily Humans Played PvP (${watchdogData.horseAndFunnel.funnel7d?.pvpHumanPlayers || 0} Total PvP Humans)`}
+                                                color="#45adff"
+                                            />
+                                            <Card
+                                                title="7-Day Daily To Nightly Funnel"
+                                                value={watchdogData.horseAndFunnel.funnel7d?.dailyToNightlyPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.funnel7d.dailyToNightlyPct}%`
+                                                    : '0%'}
+                                                subtitle={`${watchdogData.horseAndFunnel.funnel7d?.dailyToNightlyOverlap || 0} Of ${watchdogData.horseAndFunnel.funnel7d?.dailyHumanPlayers || 0} Daily Humans Entered Nightly (${watchdogData.horseAndFunnel.funnel7d?.nightlyHumanPlayers || 0} Humans | ${watchdogData.horseAndFunnel.funnel7d?.nightlyHorseEntries || 0} Horse Entries)`}
+                                                color="#4ade80"
+                                            />
+                                        </div>
                                     </div>
                                 ) : null}
                             </div>

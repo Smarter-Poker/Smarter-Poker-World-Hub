@@ -52,7 +52,12 @@ function readGameSettings() {
 function applyGameSettings(preferences) {
     if (typeof window === 'undefined') return;
     let audioApplied = true;
-    try { triviaAudio.setMuted(!preferences.soundEffects); }
+    try {
+        triviaAudio.setMuted(!preferences.soundEffects);
+        if (typeof triviaAudio.setShotClockTicksEnabled === 'function') {
+            triviaAudio.setShotClockTicksEnabled(preferences.shotClockTicks !== false);
+        }
+    }
     catch (error) {
         audioApplied = false;
         console.warn('[TriviaSettings] Could Not Apply Audio:', error?.message || error);
@@ -63,6 +68,7 @@ function applyGameSettings(preferences) {
             ...current,
             audio: preferences.soundEffects === true,
             soundEffects: preferences.soundEffects === true,
+            shotClockTicks: preferences.shotClockTicks !== false,
             timerEnabled: preferences.timerEnabled === true,
             autoAdvanceOnCorrect: preferences.autoAdvanceOnCorrect === true,
             haptics: preferences.haptics === true,
@@ -449,6 +455,7 @@ export default function TriviaSettings() {
 
                                         <SettingsSection id="trivia-settings-feedback" title="Feedback">
                                             <SettingRow title="Sound Effects" description="Countdown And Answer Feedback Audio" status={messageKey === 'soundEffects' ? statusMessage : null}><NativeToggle id="trivia-setting-sound" label="Sound Effects" checked={preferences.soundEffects} disabled={locked} onChange={(value) => update('soundEffects', value)} /></SettingRow>
+                                            <SettingRow title="Shot-Clock Ticks" description="Final 5-Second Heartbeat Ticks During Live Play" status={messageKey === 'shotClockTicks' ? statusMessage : null}><NativeToggle id="trivia-setting-shot-clock-ticks" label="Shot-Clock Ticks" checked={preferences.shotClockTicks !== false} disabled={locked} onChange={(value) => update('shotClockTicks', value)} /></SettingRow>
                                             <SettingRow title="Haptic Vibration" description="Mobile Vibration During Time Pressure" status={messageKey === 'haptics' ? statusMessage : null}><NativeToggle id="trivia-setting-haptics" label="Haptic Vibration" checked={preferences.haptics} disabled={locked} onChange={(value) => update('haptics', value)} /></SettingRow>
                                             <SettingRow title="Screen Shake" description="Board Motion During Final Countdown" status={messageKey === 'screenShake' ? statusMessage : null}><NativeToggle id="trivia-setting-shake" label="Screen Shake" checked={preferences.screenShake} disabled={locked} onChange={(value) => update('screenShake', value)} /></SettingRow>
                                             <SettingRow title="Feedback Intensity" description="Strength Of Audio, Haptic, And Motion Cues" status={messageKey === 'intensity' ? statusMessage : null} stacked><ChoiceRow label="Feedback Intensity" options={INTENSITY_OPTIONS} value={preferences.intensity} disabled={locked} onSelect={(value) => update('intensity', value)} /></SettingRow>
