@@ -6,19 +6,20 @@
    v19.1 — Baked-in Assets Standard (no duplicate labels)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { Suspense, useMemo, useState, useEffect } from 'react';
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 import { useRouter } from 'next/router';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
 import * as THREE from 'three';
 import { CarouselEngine } from './carousel/CarouselEngine';
-import { recordCardVisit, triggerHaptic, setLastCarouselIndex, getHiddenCardIds, hydrateHiddenCardIds } from '../state/userPreferences';
+import { triggerHaptic, setLastCarouselIndex, getHiddenCardIds, hydrateHiddenCardIds } from '../state/userPreferences';
+import { useRecentWorldVisits } from '../hooks/useRecentWorldVisits';
 import { getAuthUser } from '../lib/authUtils';
 import { openClubCommander } from '../lib/commander/openClubCommander';
-import { getOwnerOnlyHiddenCardIds } from '../config/ownerOnlyHubCards';
+import { getOwnerOnlyHiddenCardIds, getRecentWorldHiddenCardIds } from '../config/ownerOnlyHubCards';
 import { useWorldStore } from '../state/worldStore';
 import { COMMANDER_ORB, POKER_IQ_ORBS, TOKE_TRACKER_ORB, PINNED_ORB_IDS, POKER_ARENA_ORB } from '../orbs/manifest/registry';
-import { pinPokerArenaFirst } from '../orbs/manifest/hubCardOrder';
+import { orderWorldHubCards } from '../orbs/manifest/hubCardOrder';
 import { NeuronLights } from './components/NeuronLights';
 import { useLaunchAnimation } from './components/LaunchPad';
 import { useCinematicIntro } from './components/CinematicIntro';
@@ -26,6 +27,8 @@ import { useReturnBurst } from './components/ReturnBurst';
 import { HubErrorBoundary } from '../components/ui/HubErrorBoundary';
 import { hasHubGraphics } from './hubGraphics';
 import { HubCardNavigation } from './HubCardNavigation';
+import { RecentWorldCards } from './RecentWorldCards';
+import styles from './WorldHubLayout.module.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 📱 MOBILE DETECTION HOOK
@@ -44,6 +47,50 @@ function useIsMobile() {
     }, []);
 
     return isMobile;
+}
+
+// Reserve the existing guest banner without changing any global chrome.
+function useGuestBannerHeight() {
+    const [height, setHeight] = useState(0);
+
+    useLayoutEffect(() => {
+        const selector = '[data-testid="guest-conversion-bar"]';
+        let banner = null;
+        const measure = () => setHeight(Math.ceil(banner?.getBoundingClientRect().height || 0));
+        const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        const bindBanner = () => {
+            const next = document.querySelector(selector);
+            if (next !== banner) {
+                if (banner) resizeObserver?.unobserve(banner);
+                banner = next;
+                if (banner) resizeObserver?.observe(banner);
+            }
+            measure();
+        };
+
+        // The banner can disappear after auth initializes or the guest dismisses it.
+        // React mounts/removes it outside this page, so observe only those changes.
+        const mutations = new MutationObserver((records) => {
+            if (banner && !banner.isConnected) {
+                bindBanner();
+                return;
+            }
+            const addedBanner = records.some((record) => Array.from(record.addedNodes).some((node) =>
+                node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))
+            ));
+            if (addedBanner) bindBanner();
+        });
+        mutations.observe(document.body, { childList: true, subtree: true });
+        window.addEventListener('resize', measure);
+        bindBanner();
+        return () => {
+            mutations.disconnect();
+            resizeObserver?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, []);
+
+    return height;
 }
 
 // UI Components
@@ -228,6 +275,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
     // Mobile detection
     const isMobile = useIsMobile();
+    const guestBannerHeight = useGuestBannerHeight();
     const [graphicsAvailable, setGraphicsAvailable] = useState(false);
     useEffect(() => { setGraphicsAvailable(hasHubGraphics()); }, []);
 
@@ -348,9 +396,18 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         const visible = effectiveHiddenIds.length > 0
             ? orbs.filter(o => !effectiveHiddenIds.includes(o.id) || PINNED_ORB_IDS.includes(o.id))
             : orbs;
-        // FINAL ORDER (Dan, 2026-10-11): Poker Arena is ALWAYS card zero.
-        return pinPokerArenaFirst(visible, { arena: POKER_ARENA_ORB });
+        // Enforce the approved circular neighbors after preferences and injections.
+        return orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });
     }, [hasCommanderAccount, effectiveHiddenIds]);
+
+    const recentWorldOptions = useMemo(() => {
+        const hidden = getRecentWorldHiddenCardIds(avatarUser?.id);
+        return [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, ...(hasCommanderAccount ? [COMMANDER_ORB] : [])]
+            .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
+    }, [avatarUser?.id, hasCommanderAccount]);
+    const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
+    const { cardIds: recentCardIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
+    const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
 
     // Fetch user profile data including avatar + Commander account detection via Supabase
     useEffect(() => {
@@ -485,7 +542,6 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     const handleOrbSelect = (orbId: string) => {
         console.log(`Main card selected: ${orbId}`);
         triggerHaptic('heavy');
-        recordCardVisit(orbId);
         selectOrb(orbId as any);
 
         const targetRoute = `/hub/${orbId}`;
@@ -500,6 +556,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         // stale) and hands it to the one-time SSO endpoint. Pinned by
         // __tests__/commander-orb-sso.test.mjs.
         if (orbId === 'club-commander') {
+            recordRecentWorldVisit(orbId);
             openClubCommander();
             return;
         }
@@ -558,7 +615,8 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
             </HubErrorBoundary>
 
 
-            <div style={{
+            <div className={styles.shell} data-hub-world-shell style={{
+                '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,
                 left: 0,
@@ -623,6 +681,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 3D SPATIAL LAYER — Camera for massive main card
                 z-index: 5 puts cards ABOVE background but BELOW HUD (z-index: 10)
                 ═══════════════════════════════════════════════════════════════ */}
+                <div className={styles.carouselStage} data-hub-carousel-stage>
                 <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} />}>
                     {graphicsAvailable ? <Canvas
                         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5 }}
@@ -678,6 +737,9 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                         </Suspense>
                     </Canvas> : <HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} />}
                 </HubErrorBoundary>
+                </div>
+
+                <RecentWorldCards cards={recentCards} onOrbSelect={handleOrbSelect} />
 
 
                 {/* Keyframe animations for shine, pedestal, and holographic inner effects */}

@@ -131,6 +131,12 @@ jobs:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
+      - name: Verify World Hub order and recent cards on desktop and mobile
+        run: node scripts/qualification/worldHubLayoutBrowser.mjs
+        env:
+          WORLD_HUB_BROWSER_WORK_ROOT: ${{ runner.temp }}
+          WORLD_HUB_BROWSER_EVIDENCE: ${{ github.workspace }}/test-results/world-hub-layout
+
       # `npm run build` runs the V31 scalar export contracts first, so the
       # pinned numerical runtime is needed here too.
       - name: Setup pinned Python for V31 scalar export contracts

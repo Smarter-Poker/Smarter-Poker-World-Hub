@@ -7,18 +7,49 @@
    The hub builds its card lists from several sources that each have their own
    idea of order: the registry, the Toke Tracker and Club Commander injections,
    the reader's hidden-card list (localStorage + profiles.hub_preferences), the
-   "last visited / most visited" history that drives the quick-launch row, and
-   the carousel position remembered between visits. Editing a default array
-   was never enough, because every one of those runs after it.
+   carousel position remembered between visits. Editing a default array
+   was never enough, because those steps run after it.
 
-   So the order is enforced at the END of each pipeline, by this one function,
-   immediately before the list is rendered. It is plain JavaScript with no
+   The primary carousel order is enforced at the END of its pipeline. The
+   separate recent-pages row intentionally excludes Poker Arena. These helpers
+   are plain JavaScript with no
    imports so node:test can exercise it directly
    (__tests__/poker-arena-is-always-first.law.test.mjs).
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /** The registry id of the Poker Arena card (the product at /hub/club-arena). */
 export const POKER_ARENA_ORB_ID = 'club-arena';
+
+// With Arena at index zero, the last two cards wrap around to its left.
+// Apply this order after special-card injection and visibility filtering.
+const RIGHT_OF_ARENA = ['social-media', 'bankroll-manager'];
+const LEFT_OF_ARENA = ['poker-tools', 'training'];
+
+/**
+ * Preserve every available card while fixing the five opening positions:
+ * Odds Calculator, Training, Poker Arena, Social Media, Bankroll Manager.
+ * Other cards keep their relative order, and the input is never mutated.
+ *
+ * @template {{id: string}} T
+ * @param {T[]} cards
+ * @param {{arena?: T}} [options]
+ * @returns {T[]}
+ */
+export function orderWorldHubCards(cards, options = {}) {
+    const list = pinPokerArenaFirst(cards, { arena: options?.arena });
+    const byId = new Map();
+    for (const card of list) {
+        if (!byId.has(card.id)) byId.set(card.id, card);
+    }
+    const anchors = new Set([POKER_ARENA_ORB_ID, ...RIGHT_OF_ARENA, ...LEFT_OF_ARENA]);
+    const orderedIds = [
+        POKER_ARENA_ORB_ID,
+        ...RIGHT_OF_ARENA,
+        ...[...byId.keys()].filter(id => !anchors.has(id)),
+        ...LEFT_OF_ARENA,
+    ];
+    return orderedIds.map(id => byId.get(id)).filter(Boolean);
+}
 
 /**
  * Return `cards` with Poker Arena at index 0.

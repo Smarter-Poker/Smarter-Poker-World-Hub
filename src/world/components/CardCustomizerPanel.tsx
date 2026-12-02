@@ -159,7 +159,7 @@ export function CardCustomizerPanel({ isOpen, onClose, unlockedSpecialIds = [] }
                 <div style={s.list}>
                     {visibleCards.map(orb => {
                         const isPinned = PINNED_ORB_IDS.includes(orb.id);
-                        const isHidden = hidden.includes(orb.id);
+                        const isHidden = !isPinned && hidden.includes(orb.id);
                         const isSpecial = orb.id === 'club-commander';
 
                         return (
