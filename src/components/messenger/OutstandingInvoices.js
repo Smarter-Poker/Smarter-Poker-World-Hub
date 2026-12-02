@@ -1,0 +1,114 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
+import { INVOICE_TONES, canMarkInvoicePaid, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
+    invoiceHeadline, invoiceReceiptLine, invoiceSubline, isAwaitingConfirmation, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+import { receivablesRequest } from './invoiceReceivablesClient';
+
+const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+
+function InvoiceRow({ row, theme: C, busy, onMarkPaid, settled = false }) {
+    const headline = invoiceHeadline(row) || row.title;
+    const partial = !settled && finite(row.paid) && Number(row.paid) > 0 && finite(row.owed);
+    const lastReceipt = Array.isArray(row.receipts) && row.receipts.length ? row.receipts[row.receipts.length - 1] : null;
+    return <li data-invoice-row={row.id} style={{ listStyle: 'none', borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+            <strong style={{ fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>{headline}</strong>
+            <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(settled ? row.owed : row.remaining)}</span>
+        </div>
+        <div style={{ fontSize: 12, color: C.textSec, marginTop: 3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{[row.title, invoiceSubline(row)].filter(Boolean).join(' · ')}</div>
+        {partial && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>Paid {formatInvoiceAmount(row.paid)} Of {formatInvoiceAmount(row.owed)}</div>}
+        {settled && lastReceipt && <div style={{ fontSize: 12, color: C.textSec, marginTop: 2, overflowWrap: 'anywhere' }}>{invoiceReceiptLine(lastReceipt)}</div>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <InvoiceStatusPill row={row} />
+            {!settled && canMarkInvoicePaid(row) ? <div style={{ marginLeft: 'auto', maxWidth: '100%' }}>
+                <MarkPaidControl theme={C} disabled={busy} confirmLabel={invoiceConfirmLabel(row)} onConfirm={() => onMarkPaid([row])} />
+            </div> : !settled && isAwaitingConfirmation(row) ? <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: INVOICE_TONES.warning, textAlign: 'right' }}>{invoiceAwaitingLabel(row)}</span> : null}
+        </div>
+    </li>;
+}
+
+function Section({ title, total, rows, theme: C, busy, onMarkPaid, bulk = false }) {
+    const markable = rows.filter(canMarkInvoicePaid);
+    return <section aria-label={title} style={{ marginTop: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</h3>
+            <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceChips(total)}</span>
+        </div>
+        <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>{rows.length === 1 ? '1 Open Invoice' : `${rows.length} Open Invoices`}</div>
+        {bulk && markable.length > 1 && <div style={{ marginTop: 10 }}>
+            <MarkPaidControl theme={C} block disabled={busy} label={`Mark All Paid (${markable.length})`}
+                confirmLabel={`Confirm ${markable.length} Invoices Received · ${formatInvoiceChips(sumRemaining(markable))}`} onConfirm={() => onMarkPaid(markable)} />
+        </div>}
+        <ul style={{ padding: 0, margin: '10px 0 0' }}>{rows.map(row => <InvoiceRow key={row.id} row={row} theme={C} busy={busy} onMarkPaid={onMarkPaid} />)}</ul>
+    </section>;
+}
+
+// The Invoices folder's always-visible list of every open invoice for this
+// club (or union), all weeks, oldest due first, with one-tap Mark As Paid.
+// Marking paid records a payment received outside the app; no chips move.
+export default function OutstandingInvoices({ clubId, clubName = '', userId = null, theme: C }) {
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
+    const [busy, setBusy] = useState(false);
+    const generation = useRef(0);
+    const pending = useRef(new Map());
+    const load = async ({ quiet = false } = {}) => {
+        const ticket = ++generation.current;
+        if (!quiet) setLoading(true);
+        setError('');
+        try {
+            const { ok, data: result } = await receivablesRequest({ action: 'outstanding', clubId });
+            if (!ok || !result?.success) throw new Error('Unavailable');
+            if (ticket === generation.current) setData(result);
+        } catch {
+            if (ticket === generation.current) setError('Invoices Could Not Be Loaded.');
+        } finally {
+            if (ticket === generation.current) setLoading(false);
+        }
+    };
+    useEffect(() => {
+        setData(null); setNotice(''); pending.current = new Map();
+        void load();
+        return () => { generation.current++; };
+    }, [clubId, userId]);
+    const markPaid = async rows => {
+        setBusy(true); setNotice('');
+        try {
+            await submitMarkPaid(rows, { send: receivablesRequest, pending: pending.current });
+            setNotice(rows.length > 1 ? `${rows.length} Invoices Marked Paid.` : rows[0].number ? `Invoice ${rows[0].number} Marked Paid.` : 'Invoice Marked Paid.');
+            await load({ quiet: true });
+        } catch (failure) {
+            if (failure?.kind === 'conflict') { setNotice(failure.message); await load({ quiet: true }); }
+            throw failure;
+        } finally { setBusy(false); }
+    };
+    const name = data?.club?.name || clubName || 'This Club';
+    const owed = Array.isArray(data?.owed_to_club) ? data.owed_to_club : [];
+    const owes = Array.isArray(data?.club_owes) ? data.club_owes : [];
+    const paid = Array.isArray(data?.recently_paid) ? data.recently_paid : [];
+    const payees = [...new Set(owed.map(row => row.payee_name).filter(Boolean))];
+    const owedName = data?.club?.is_union && payees.length === 1 ? payees[0] : name;
+    const link = { background: 'transparent', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 13, padding: 4 };
+    return <section aria-label="Outstanding Invoices" data-outstanding-invoices="" style={{ padding: '12px 12px 16px', borderBottom: `1px solid ${C.border}`, color: C.text, maxWidth: '100%', boxSizing: 'border-box', overflowWrap: 'anywhere' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Outstanding Invoices</h2>
+            <button type="button" style={link} disabled={loading || busy} onClick={() => { setNotice(''); void load(); }}>Refresh</button>
+        </div>
+        <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>Mark An Invoice Paid When The Payment Arrives Outside The App. This Records The Payment Only; No Chips Move.</p>
+        {notice && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, fontWeight: 600 }}>{notice}</p>}
+        {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13 }}>{error} <button type="button" style={link} onClick={() => void load()}>Retry</button></p>}
+        {loading && !data && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: C.textSec }}>Loading Invoices...</p>}
+        {data && owed.length === 0 && owes.length === 0 && <div style={{ marginTop: 14, padding: '14px 12px', border: `1px solid ${C.border}`, borderRadius: 10, background: C.card, textAlign: 'center' }}>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>No Outstanding Invoices</div>
+            <div style={{ fontSize: 12, color: C.textSec, marginTop: 4 }}>Every Invoice For {name} Is Settled.</div>
+        </div>}
+        {owed.length > 0 && <Section title={`Owed To ${owedName}`} total={data?.totals?.owed_to_club ?? sumRemaining(owed)} rows={owed} theme={C} busy={busy} onMarkPaid={markPaid} bulk />}
+        {owes.length > 0 && <Section title={`${name} Owes`} total={data?.totals?.club_owes ?? sumRemaining(owes)} rows={owes} theme={C} busy={busy} onMarkPaid={markPaid} />}
+        {paid.length > 0 && <details style={{ marginTop: 14 }}>
+            <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>Recently Paid ({paid.length})</summary>
+            <ul style={{ padding: 0, margin: '6px 0 0' }}>{paid.map(row => <InvoiceRow key={row.id} row={row} theme={C} busy={busy} onMarkPaid={markPaid} settled />)}</ul>
+        </details>}
+    </section>;
+}

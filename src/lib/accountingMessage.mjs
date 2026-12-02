@@ -1,3 +1,7 @@
+// Payable invoice display (week, due time, who owes whom) shares this module's
+// import path so every accounting card reads one display library.
+export * from './invoiceDisplay.mjs';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CASHIER_ROLES = new Set(['owner', 'co_owner', 'admin', 'super_agent', 'agent', 'sub_agent']);
 const REQUESTER_ROLES = new Set(['player', 'member', ...CASHIER_ROLES]);
