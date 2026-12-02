@@ -438,9 +438,12 @@ for (const game of PUSHFOLD_GAMES) {
 // strategy for the hand. Answering writes ordinary training progress only.
 const SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
+  { gameId: 'cash-007', tableSizes: [6] },
   { gameId: 'cash-010', tableSizes: [9] },
   { gameId: 'cash-004', tableSizes: [2, 6, 9] },
   { gameId: 'spins-010', tableSizes: [3] },
+  { gameId: 'mtt-003', tableSizes: [6, 9] },
+  { gameId: 'spins-002', tableSizes: [3] },
 ];
 // The answer button appends its key hint and chip amount to the label
 // ("Check2", "Call 7.5 BB17.5 BB"), so only the leading word is read.
@@ -483,7 +486,7 @@ for (const game of SOLVER_GAMES) {
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
       const shown = question.actions.filter((action) => action.visible);
       const problems: string[] = [];
-      if (shown.length < 2 || shown.length > 3) problems.push(`${shown.length} answers shown; a solved node here has two or three`);
+      if (shown.length < 2 || shown.length > 4) problems.push(`${shown.length} answers shown; a solved node here has two to four`);
       for (const action of shown) {
         if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
       }

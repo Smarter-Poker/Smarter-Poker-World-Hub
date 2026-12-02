@@ -252,8 +252,13 @@ function canonicalSolverPolicyMatchesQuestion(question) {
 function exactSolverDisclosureFor(question) {
   const policy = question?.solverPolicy;
   if (policy?.sourceArtifact?.system !== V31_SOLVER_SYSTEM) return EXACT_SOLVER_DISCLOSURE;
-  const byAction = policy?.chipEv?.byAction || {};
-  const measured = policy?.chipEv?.measuredByAction === true
+  const evBlock = policy?.chipEv?.measuredByAction === true
+    ? policy.chipEv
+    : policy?.tournamentUtilityEv?.measuredByAction === true
+      ? policy.tournamentUtilityEv
+      : null;
+  const byAction = evBlock?.byAction || {};
+  const measured = Boolean(evBlock)
     && (policy.actions || []).every((action) => Number.isFinite(byAction[action?.id]));
   return measured ? V31_EXACT_SOLVER_DISCLOSURE : null;
 }

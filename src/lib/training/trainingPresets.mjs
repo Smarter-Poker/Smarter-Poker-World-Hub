@@ -586,7 +586,7 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
       format: 'mtt',
       title: 'PLO4 MTT Button Warfare (9-Max)',
     };
-  } else if (['cash-005', 'cash-015'].includes(gameId)) {
+  } else if (gameId === 'cash-005') {
     basePreset = TRAINING_PRESETS.plo4_pot_limit_cash;
   } else if (['mtt-001', 'mtt-008', 'mtt-009', 'mtt-016'].includes(gameId)) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;

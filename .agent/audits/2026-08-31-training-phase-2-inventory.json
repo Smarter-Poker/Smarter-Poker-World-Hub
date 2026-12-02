@@ -88360,7 +88360,7 @@
       "functions": [
         {
           "name": "isPioV31CatalogGame",
-          "line": 15,
+          "line": 24,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -88368,7 +88368,7 @@
         },
         {
           "name": "pioV31DrillGameForStreet",
-          "line": 24,
+          "line": 33,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -88376,7 +88376,7 @@
         },
         {
           "name": "streetOfHand",
-          "line": 29,
+          "line": 38,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -88384,7 +88384,7 @@
         },
         {
           "name": "trainThisHandHref",
-          "line": 38,
+          "line": 47,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91279,7 +91279,7 @@
         },
         {
           "name": "canonicalCuratedPolicyMatchesQuestion",
-          "line": 261,
+          "line": 266,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -91287,7 +91287,7 @@
         },
         {
           "name": "canonicalChartPolicyMatchesQuestion",
-          "line": 270,
+          "line": 275,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -91295,7 +91295,7 @@
         },
         {
           "name": "trainingQuestionCampaignEligibility",
-          "line": 303,
+          "line": 308,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -91303,7 +91303,7 @@
         },
         {
           "name": "isTrainingQuestionCampaignEligible",
-          "line": 397,
+          "line": 402,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91311,7 +91311,7 @@
         },
         {
           "name": "trainingAttemptConfigHash",
-          "line": 401,
+          "line": 406,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -91319,7 +91319,7 @@
         },
         {
           "name": "buildTrainingQuestionSnapshot",
-          "line": 405,
+          "line": 410,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -91327,7 +91327,7 @@
         },
         {
           "name": "trainingQuestionSnapshotMatchesIdentity",
-          "line": 437,
+          "line": 442,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -91335,7 +91335,7 @@
         },
         {
           "name": "unwrapRpcData",
-          "line": 456,
+          "line": 461,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -91343,7 +91343,7 @@
         },
         {
           "name": "trainingAttemptDecisionServeKey",
-          "line": 462,
+          "line": 467,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -91351,7 +91351,7 @@
         },
         {
           "name": "authorizeTrainingAttemptDecisionAnswer",
-          "line": 466,
+          "line": 471,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91359,7 +91359,7 @@
         },
         {
           "name": "promoteLegacySignedTrainingAttemptDecision",
-          "line": 498,
+          "line": 503,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91367,7 +91367,7 @@
         },
         {
           "name": "normalizedAttemptIdentity",
-          "line": 529,
+          "line": 534,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -91375,7 +91375,7 @@
         },
         {
           "name": "startTrainingAttempt",
-          "line": 556,
+          "line": 561,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -91383,7 +91383,7 @@
         },
         {
           "name": "assertManifestSnapshots",
-          "line": 589,
+          "line": 594,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -91391,7 +91391,7 @@
         },
         {
           "name": "deliverManifestSnapshots",
-          "line": 617,
+          "line": 622,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -91399,7 +91399,7 @@
         },
         {
           "name": "recordTrainingQuestionsServedForAttempt",
-          "line": 663,
+          "line": 668,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91407,7 +91407,7 @@
         },
         {
           "name": "readTrainingAttemptContinuation",
-          "line": 746,
+          "line": 751,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -91415,7 +91415,7 @@
         },
         {
           "name": "registerTrainingAttemptContinuation",
-          "line": 783,
+          "line": 788,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91423,7 +91423,7 @@
         },
         {
           "name": "recoverTrainingAttemptHand",
-          "line": 840,
+          "line": 845,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91431,7 +91431,7 @@
         },
         {
           "name": "prepareTrainingAttemptDelivery",
-          "line": 932,
+          "line": 937,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -91439,7 +91439,7 @@
         },
         {
           "name": "isTrainingAttemptContractError",
-          "line": 1073,
+          "line": 1078,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -141530,7 +141530,8 @@
       "tests": [
         "__tests__/horse-phase3-training-cache-truth.test.mjs",
         "__tests__/training-attestation-continuation-real-geometry.test.mjs",
-        "__tests__/training-next-street-authority.test.mjs"
+        "__tests__/training-next-street-authority.test.mjs",
+        "__tests__/training-pio-v31-serving.test.mjs"
       ]
     },
     {
@@ -155974,7 +155975,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 15,
+        "line": 24,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -155990,7 +155991,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 38,
+        "line": 47,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156480,7 +156481,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingQuestionCampaignEligible",
-        "line": 397,
+        "line": 402,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156498,7 +156499,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "authorizeTrainingAttemptDecisionAnswer",
-        "line": 466,
+        "line": 471,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156513,7 +156514,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "promoteLegacySignedTrainingAttemptDecision",
-        "line": 498,
+        "line": 503,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156528,7 +156529,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recordTrainingQuestionsServedForAttempt",
-        "line": 663,
+        "line": 668,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156549,7 +156550,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "registerTrainingAttemptContinuation",
-        "line": 783,
+        "line": 788,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156565,7 +156566,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recoverTrainingAttemptHand",
-        "line": 840,
+        "line": 845,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156582,7 +156583,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "prepareTrainingAttemptDelivery",
-        "line": 932,
+        "line": 937,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -156602,7 +156603,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingAttemptContractError",
-        "line": 1073,
+        "line": 1078,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170420,7 +170421,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "isPioV31CatalogGame",
-        "line": 15,
+        "line": 24,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170436,7 +170437,7 @@
       {
         "file": "src/lib/training/pioV31GameIds.mjs",
         "name": "trainThisHandHref",
-        "line": 38,
+        "line": 47,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170926,7 +170927,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingQuestionCampaignEligible",
-        "line": 397,
+        "line": 402,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170944,7 +170945,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "authorizeTrainingAttemptDecisionAnswer",
-        "line": 466,
+        "line": 471,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170959,7 +170960,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "promoteLegacySignedTrainingAttemptDecision",
-        "line": 498,
+        "line": 503,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170974,7 +170975,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recordTrainingQuestionsServedForAttempt",
-        "line": 663,
+        "line": 668,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -170995,7 +170996,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "registerTrainingAttemptContinuation",
-        "line": 783,
+        "line": 788,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -171011,7 +171012,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "recoverTrainingAttemptHand",
-        "line": 840,
+        "line": 845,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -171028,7 +171029,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "prepareTrainingAttemptDelivery",
-        "line": 932,
+        "line": 937,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -171048,7 +171049,7 @@
       {
         "file": "src/lib/training/trainingAttemptDelivery.mjs",
         "name": "isTrainingAttemptContractError",
-        "line": 1073,
+        "line": 1078,
         "references": 1,
         "exported": true,
         "defaultExport": false,

@@ -316,7 +316,9 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
 
   const byAction = policy?.chipEv?.measuredByAction === true
     ? policy.chipEv.byAction || {}
-    : {};
+    : policy?.tournamentUtilityEv?.measuredByAction === true
+      ? policy.tournamentUtilityEv.byAction || {}
+      : {};
   const selectedEvEntry = Object.entries(byAction)
     .find(([id]) => upper(id) === selected);
   const finiteEvs = Object.values(byAction).map(finite).filter((value) => value !== null);
