@@ -123,6 +123,11 @@ test('2. Audited tournament chart hash guard and API cache isolation cover PKO a
     /requiresPkoScenarioTelemetry[\s\S]{0,200}!isChartQuestion && !q\.scenario\?\.brainEvaluation\?\.engineModule/,
     'batch-preload must not reject CHART_AUDITED PKO rows for lacking horse-brain brainEvaluation.engineModule',
   );
+  assert.match(
+    batchSrc,
+    /seatCandidateCount\s*=\s*boundsSolvedSpotRepeats[\s\S]{0,180}capHandsPerSolvedSpot\(seatMatchedRows/,
+    'batch-preload must measure seatMatchedRows AFTER capHandsPerSolvedSpot before refusing to widen validatedPioCatalog seats',
+  );
 });
 
 test('3. filterCachedRowsForGame fails closed on chartGameType, stack bounds, chartNodes, and chartPositions', () => {
