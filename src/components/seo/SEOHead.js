@@ -231,6 +231,61 @@ import Head from 'next/head';
 import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
 import { normalizeEventStructuredData } from '../../lib/seo/eventSchemaHelpers.mjs';
 
+const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
+  { prefix: '/tools', tool: 'tools', statLabel: 'POKER TOOL', statValue: '100% FREE' },
+  { prefix: '/learn', tool: 'learn', statLabel: 'STRATEGY GUIDE', statValue: 'GTO AUDITED' },
+  { prefix: '/research', tool: 'research', statLabel: 'EMPIRICAL STUDY', statValue: '2026 DATA' },
+  { prefix: '/rules', tool: 'rules', statLabel: 'OFFICIAL RULES', statValue: 'VERIFIED' },
+  { prefix: '/games', tool: 'games', statLabel: 'POKER VARIANT', statValue: 'FULL GUIDE' },
+  { prefix: '/glossary', tool: 'glossary', statLabel: 'POKER GLOSSARY', statValue: 'DEFINED' },
+  { prefix: '/poker-rooms', tool: 'pnm', statLabel: 'LIVE POKER', statValue: 'VERIFIED' },
+  { prefix: '/poker-series', tool: 'series', statLabel: 'TOURNAMENT GUIDE', statValue: '2026 SERIES' },
+  { prefix: '/compare', tool: 'compare', statLabel: '2026 AUDIT', statValue: 'VERIFIED' },
+  { prefix: '/authors', tool: 'about', statLabel: 'AUDIT DESK', statValue: 'E-E-A-T' },
+  { prefix: '/facts', tool: 'about', statLabel: 'FACT SHEET', statValue: 'VERIFIED' },
+  { prefix: '/press', tool: 'about', statLabel: 'PRESS ROOM', statValue: 'OFFICIAL' },
+  { prefix: '/verification-methodology', tool: 'about', statLabel: 'METHODOLOGY', statValue: 'AUDITED' },
+  { prefix: '/editorial-standards', tool: 'about', statLabel: 'STANDARDS', statValue: 'E-E-A-T' },
+]);
+
+/**
+ * Synthesize a tailored, Edge-cached 1200x630 /api/og/tool-card URL for public
+ * SEO vertical pages that do not explicitly name an ogImage, replacing the
+ * generic static fallback while leaving homepage, hub, auth, and noindex routes
+ * untouched.
+ */
+export function resolvePublicSeoOgImage({ pathname = '', canonical = '', title = '', description = '', noindex = false } = {}) {
+  if (noindex) return undefined;
+  let routePath = '';
+  if (typeof canonical === 'string' && canonical.trim()) {
+    routePath = canonical.trim().replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+  } else if (typeof pathname === 'string' && pathname.trim()) {
+    routePath = pathname.trim().split(/[?#]/)[0];
+  }
+  if (!routePath || routePath === '/') return undefined;
+  const hit = PUBLIC_DYNAMIC_OG_VERTICALS.find(
+    ({ prefix }) => routePath === prefix || routePath.startsWith(`${prefix}/`)
+  );
+  if (!hit) return undefined;
+  const cleanTitle = String(title || '')
+    .replace(/\s*\|\s*Smarter\.Poker\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 72);
+  if (!cleanTitle) return undefined;
+  const cleanSub = String(description || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
+  const params = new URLSearchParams();
+  params.set('tool', hit.tool);
+  params.set('title', cleanTitle);
+  if (cleanSub) params.set('subtitle', cleanSub);
+  params.set('statLabel', hit.statLabel);
+  params.set('statValue', hit.statValue);
+  return `https://smarter.poker/api/og/tool-card?${params.toString()}`;
+}
+
 export default function SEOHead(props) {
   const pathname = usePathname();
   let routerQuery = {};
@@ -264,7 +319,16 @@ export default function SEOHead(props) {
     }
   }
   const baseOgImage = props.ogImage || productOgImage(pathname);
-  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage);
+  const autoDynamicOgImage = !baseOgImage && !solvedSpotOgImage
+    ? resolvePublicSeoOgImage({
+        pathname,
+        canonical: props.canonical,
+        title: props.title,
+        description: props.description,
+        noindex: Boolean(props.noindex),
+      })
+    : undefined;
+  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage || autoDynamicOgImage);
   const imageMetadata = shareImageMetadata(ogImage);
   const { geoRegion, geoPlacename, geoPosition, markdownUrl, calendarUrl } = props;
 

@@ -36,6 +36,8 @@ test('robots.txt declares sitemap_index.xml first and lists all specialized sub-
     'https://smarter.poker/sitemap_index.xml',
     'https://smarter.poker/sitemap.xml',
     'https://smarter.poker/sitemap-core.xml',
+    'https://smarter.poker/sitemap-tools.xml',
+    'https://smarter.poker/sitemap-authority.xml',
     'https://smarter.poker/sitemap-venues.xml',
     'https://smarter.poker/sitemap-tournaments.xml',
     'https://smarter.poker/sitemap-series.xml',
