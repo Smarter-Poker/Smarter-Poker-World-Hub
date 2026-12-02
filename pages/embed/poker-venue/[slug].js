@@ -7,7 +7,7 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
  * upcoming daily tournaments for any Poker Near Me venue.
  *
  * Embed snippet:
- *   <iframe src="https://smarter.poker/embed/poker-venue/<slug>" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
+ *   <iframe src="https://smarter.poker/embed/poker-venue/bellagio-poker-room" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
  */
 export default function PokerVenueEmbedPage({ initialSlug }) {
   const [venue, setVenue] = useState(null);
