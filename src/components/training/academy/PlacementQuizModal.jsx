@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { authedFetch, getAccessToken, getAuthUser } from '../../../lib/authUtils';
@@ -134,7 +135,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
     }
   }
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
@@ -142,12 +143,14 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1250,
+        zIndex: 10130,
         background: 'rgba(3, 7, 18, 0.78)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 16,
+        paddingTop: 'calc(16px + env(safe-area-inset-top, 0px))',
+        boxSizing: 'border-box',
       }}
       onClick={onClose}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}
@@ -425,4 +428,9 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalNode, document.body);
+  }
+  return modalNode;
 }

@@ -20,7 +20,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByText('Test Your Poker Instinct')).toBeVisible();
     await expect(page.getByText('Interactive Lab Arcade')).toBeVisible();
     await expect(page.getByText('Live Table Readiness')).toBeVisible();
-    await expect(page.getByText(/Daily Academy Hand Of The Day/i)).toBeVisible();
+    await expect(page.getByText(/Daily Academy Hand #\d+/i)).toBeVisible();
 
     const search = page.locator('input[placeholder*="Search 100 Lessons"]').first();
     await search.fill('pot odds');
