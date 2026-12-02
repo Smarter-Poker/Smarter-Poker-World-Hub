@@ -155,12 +155,16 @@ test('1. pioV31WhyEngine builds exact 169-class 13x13 matrix and deterministic W
 });
 
 test('2. SM-2 spaced-repetition scheduler advances intervals on clean reviews, resets on miss, and graduates after 2 clean solves', () => {
+  const leakSrc = fs.readFileSync(path.join(ROOT, 'pages/api/training/leak-review-queue.js'), 'utf8');
+  assert.ok(leakSrc.includes('answered_at'), 'leak-review-queue.js must use real training_answers.answered_at column');
+  assert.ok(!/\bcreated_at\b/.test(leakSrc), 'leak-review-queue.js must never reference phantom training_answers.created_at');
+
   const day = 86_400_000;
   const t0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 
   // Missed once -> due immediately (interval 0d)
   const missedOnce = computeSm2LeakSchedule([
-    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, classification: 'mistake', created_at: new Date(t0).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, classification: 'mistake', answered_at: new Date(t0).toISOString() },
   ], t0 + 1000);
   assert.equal(missedOnce.isDue, true);
   assert.equal(missedOnce.intervalDays, 0);
@@ -168,24 +172,24 @@ test('2. SM-2 spaced-repetition scheduler advances intervals on clean reviews, r
 
   // Reviewed cleanly once -> interval becomes 1 day (not due at +12h, due at +25h)
   const cleanOnceEarly = computeSm2LeakSchedule([
-    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, created_at: new Date(t0).toISOString() },
-    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, created_at: new Date(t0 + 1000).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, answered_at: new Date(t0).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, answered_at: new Date(t0 + 1000).toISOString() },
   ], t0 + 12 * 3600_000);
   assert.equal(cleanOnceEarly.isDue, false);
   assert.equal(cleanOnceEarly.intervalDays, 1);
   assert.equal(cleanOnceEarly.consecutiveClean, 1);
 
   const cleanOnceDue = computeSm2LeakSchedule([
-    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, created_at: new Date(t0).toISOString() },
-    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, created_at: new Date(t0 + 1000).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, answered_at: new Date(t0).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, answered_at: new Date(t0 + 1000).toISOString() },
   ], t0 + day + 5000);
   assert.equal(cleanOnceDue.isDue, true);
 
   // Two consecutive clean reviews -> graduated (returns null)
   const graduated = computeSm2LeakSchedule([
-    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, created_at: new Date(t0).toISOString() },
-    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, created_at: new Date(t0 + 1000).toISOString() },
-    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, created_at: new Date(t0 + day + 2000).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: false, ev_loss: 0.45, answered_at: new Date(t0).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, answered_at: new Date(t0 + 1000).toISOString() },
+    { game_id: 'cash-008', question_id: 'q1', is_correct: true, ev_loss: 0, answered_at: new Date(t0 + day + 2000).toISOString() },
   ], t0 + 2 * day);
   assert.equal(graduated, null);
 });

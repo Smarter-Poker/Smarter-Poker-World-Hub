@@ -58,9 +58,9 @@ export default async function handler(req, res) {
 
     let query = supabase
       .from('training_answers')
-      .select('game_id, question_id, is_correct, ev_loss, classification, evidence_metadata, created_at')
+      .select('game_id, question_id, is_correct, ev_loss, classification, hero_position, street, evidence_metadata, answered_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
+      .order('answered_at', { ascending: false })
       .limit(500);
 
     if (gameIdFilter) {

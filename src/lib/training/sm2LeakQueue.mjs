@@ -20,7 +20,7 @@ export function computeSm2LeakSchedule(historyAsc, nowMs = Date.now()) {
   let meta = { street: null, position: null, gameId: null, questionId: null };
 
   for (const row of historyAsc) {
-    const ts = Date.parse(row.created_at || row.answered_at || '') || nowMs;
+    const ts = Date.parse(row.answered_at || row.created_at || '') || nowMs;
     const evLoss = Number(row.ev_loss);
     const measuredEvLoss = Number.isFinite(evLoss) ? Math.max(0, evLoss) : 0;
     const isLeak = row.is_correct === false
