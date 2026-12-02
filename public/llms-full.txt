@@ -11,12 +11,17 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Official Website: https://smarter.poker
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
+- Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Full Sitemap: https://smarter.poker/sitemap.xml
+- Calculators & Preflop Odds Sitemap: https://smarter.poker/sitemap-tools.xml
+- Authority Guides, Rules, Games, Desks & Research Sitemap: https://smarter.poker/sitemap-authority.xml
 - Venues & Home Games Sitemap: https://smarter.poker/sitemap-venues.xml
 - Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml
 - News & Articles Sitemap (Google News): https://smarter.poker/sitemap-news.xml
 - Video Library Sitemap: https://smarter.poker/sitemap-videos.xml
 - Arena Sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
+- RSS / XML Syndication Feed: https://smarter.poker/feed.xml
+- Preflop Hand Matchup Odds Library (150 Matchups): https://smarter.poker/tools/odds/aa-vs-kk | https://smarter.poker/tools/odds/qq-vs-aks | https://smarter.poker/tools/odds/jj-vs-ako
 - Terms of Service: https://smarter.poker/terms
 - Privacy Policy: https://smarter.poker/privacy
 - Daily Freerolls Hub: https://smarter.poker/freerolls

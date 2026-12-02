@@ -1372,6 +1372,15 @@ const nextConfig = {
           },
         ],
       },
+      {
+        source: '/.well-known/:file(mcp-registry.json|mcp.json|ai-plugin.json|ai-facts.json|agent.json)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
+          },
+        ],
+      },
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -1398,6 +1407,8 @@ const nextConfig = {
   // Club Arena pages are served directly from this deployment (no external proxy)
   async redirects() {
     return [
+      // Standard RSS alias -> canonical syndication feed
+      { source: '/rss.xml', destination: '/feed.xml', permanent: true },
       // Legacy Club Arena "Analyze with Jarvis" links point at /hub/jarvis;
       // route them cleanly into Personal Assistant Leak Finder (preserving query params).
       { source: '/hub/jarvis', destination: '/hub/personal-assistant/leaks', permanent: false },
@@ -2310,6 +2321,70 @@ const nextConfig = {
           source: '/learn/poker-as-a-business',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/hub-tool-markdown?path=/learn/poker-as-a-business',
+        },
+        {
+          source: '/rules',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/rules',
+        },
+        {
+          source: '/rules/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/rules/:slug',
+        },
+        {
+          source: '/games',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/games',
+        },
+        {
+          source: '/games/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/games/:slug',
+        },
+        {
+          source: '/glossary',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/glossary-markdown?slug=index',
+        },
+        {
+          source: '/glossary/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/glossary-markdown?slug=:slug',
+        },
+        {
+          source: '/poker-rooms/guides',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/guides',
+        },
+        {
+          source: '/poker-rooms/guides/:city',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/guides/:city',
+        },
+        {
+          source: '/poker-series/guides',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-series/guides',
+        },
+        {
+          source: '/poker-series/guides/:slug',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/poker-series/guides/:slug',
+        },
+        {
+          source: '/tools/odds/:matchup.md',
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/tools/odds/:matchup',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
+        },
+        {
+          source: '/tools/odds/:matchup',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/tools/odds/:matchup',
         },
         {
           source: '/poker-rooms/international',

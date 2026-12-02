@@ -30,6 +30,7 @@ import {
   leakPath,
   renderLeakDetailMarkdown,
 } from '../../../src/content/learn/leaks';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function PokerLeakDetailPage({ leak, allLeaks = [] }) {
   if (!leak) return null;
@@ -290,6 +291,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       leak,

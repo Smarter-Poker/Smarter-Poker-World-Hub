@@ -71,9 +71,9 @@ export async function getServerSideProps({ req, res }) {
     try {
         const videos = await fetchPokerVideos();
         res.setHeader('Content-Type', 'text/xml');
-        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+        res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
         sendSitemapXmlResponse(req, res, buildVideoSitemapXml(videos), {
-            cacheControl: 'public, s-maxage=300, stale-while-revalidate=1800',
+            cacheControl: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
         });
         return { props: {} };
     } catch (error) {

@@ -41,7 +41,7 @@ test('1. robots.txt allows /api/og/ across all crawler groups while keeping /api
   assert.equal(allowOgCount, userAgentCount, 'every robots.txt group must include Allow: /api/og/');
 
   const ogSrc = read('pages/api/og/tool-card.js');
-  assert.match(ogSrc, /'Cache-Control':\s*'public, s-maxage=86400, stale-while-revalidate=604800'/);
+  assert.match(ogSrc, /'Cache-Control':\s*'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400'/);
 });
 
 test('2. High-value editorial, compare, and author pages emit tailored /api/og/tool-card ogImage URLs', () => {

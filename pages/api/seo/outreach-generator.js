@@ -17,8 +17,16 @@ import { LESSONS } from '../../../src/content/learn/lessons.js';
 import { GLOSSARY_TERMS } from '../../../src/content/glossary/terms.js';
 import { withVenueStats } from '../../../src/lib/venueClaims.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import { getIndexNowKey } from '../../../src/lib/seo/indexNowPing.mjs';
 
 export const INDEXNOW_PRIORITY_URLS = [
+  'https://smarter.poker/authors',
+  'https://smarter.poker/authors/quantitative-solver-desk',
+  'https://smarter.poker/authors/live-venue-intelligence-team',
+  'https://smarter.poker/authors/tournament-icm-research-group',
+  'https://smarter.poker/authors/ai-mcp-protocol-engineering',
+  'https://smarter.poker/compare/decision-matrix',
+  'https://smarter.poker/tools/odds/aa-vs-kk',
   'https://smarter.poker/tools',
   'https://smarter.poker/tools/poker-odds-calculator',
   'https://smarter.poker/tools/icm-calculator',
@@ -258,10 +266,11 @@ export const OPENSEARCH_SUGGESTION_INDEX = [
 ];
 
 export function buildIndexNowPayload() {
+  const activeKey = getIndexNowKey() || 'smarterpoker2026indexnowkey';
   return {
     host: 'smarter.poker',
-    key: 'smarterpoker2026indexnowkey',
-    keyLocation: 'https://smarter.poker/api/seo/indexnow',
+    key: activeKey,
+    keyLocation: `https://smarter.poker/${activeKey}.txt`,
     urlCount: INDEXNOW_PRIORITY_URLS.length,
     urlList: INDEXNOW_PRIORITY_URLS,
   };

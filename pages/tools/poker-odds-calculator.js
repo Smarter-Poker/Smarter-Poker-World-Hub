@@ -9,6 +9,7 @@
 import PokerToolsPage from '../hub/poker-tools';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
@@ -58,6 +59,10 @@ export default function PokerOddsCalculatorLander() {
                         variant="calculator-pro"
                         context="tools-poker-odds-calculator"
                         redirectPath="/tools/poker-odds-calculator"
+                    />
+                    <CitationBacklinkBox
+                        title="Poker Odds Calculator"
+                        canonicalPath="/tools/poker-odds-calculator"
                     />
                 </div>
             </section>

@@ -54501,8 +54501,32 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "resolveEditorialDeskEntity",
+          "line": 318,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "enrichEditorialNode",
+          "line": 393,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "enrichEditorialAuthorityJsonLd",
+          "line": 431,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "SEOHead",
-          "line": 289,
+          "line": 447,
           "references": 5,
           "exported": true,
           "defaultExport": true,
@@ -54510,8 +54534,8 @@
         },
         {
           "name": "safeMarkdownFallback",
-          "line": 338,
-          "references": 12,
+          "line": 496,
+          "references": 13,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
@@ -166266,6 +166290,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs",
+          "pages/api/hub-tool-markdown.js",
           "pages/tools/odds/[matchup].js",
           "src/components/training/academy/AcademyInlineWidgets.jsx"
         ]
@@ -181395,6 +181420,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/gsc-next-phase-indexing-authority-fortress-20261201.law.test.mjs",
+          "pages/api/hub-tool-markdown.js",
           "pages/tools/odds/[matchup].js",
           "src/components/training/academy/AcademyInlineWidgets.jsx"
         ]
