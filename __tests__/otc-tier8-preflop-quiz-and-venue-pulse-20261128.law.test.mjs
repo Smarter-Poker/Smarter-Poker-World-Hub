@@ -164,6 +164,12 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
           default: (props) => React.createElement('div', { 'data-testid': 'mock-unlock-gate', ...props }),
         };
       }
+      if (name.endsWith('CitationBacklinkBox')) {
+        return {
+          __esModule: true,
+          default: (props) => React.createElement('div', { 'data-testid': 'mock-citation-box', ...props }),
+        };
+      }
       if (name.endsWith('SmarterQuickSignupSheet')) {
         return { openQuickSignup: (detail) => signupCalls.push(detail) };
       }
