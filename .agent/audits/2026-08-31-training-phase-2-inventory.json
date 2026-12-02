@@ -39724,7 +39724,7 @@
         {
           "element": "link",
           "name": "Back To Training Games",
-          "line": 483,
+          "line": 478,
           "handler": null,
           "destination": "/hub/training",
           "type": null,
@@ -39734,7 +39734,7 @@
         {
           "element": "button",
           "name": "Lingo Vault (120)",
-          "line": 501,
+          "line": 496,
           "handler": "() => setLingoOpen(true)",
           "destination": null,
           "type": "button",
@@ -39744,7 +39744,7 @@
         {
           "element": "button",
           "name": "Pocket Cheat Sheet",
-          "line": 523,
+          "line": 518,
           "handler": "() => setCheatSheetOpen(true)",
           "destination": null,
           "type": "button",
@@ -39754,7 +39754,7 @@
         {
           "element": "button",
           "name": "5-Hand Friend Duel",
-          "line": 545,
+          "line": 540,
           "handler": "() => setDuelOpen((prev) => !prev)",
           "destination": null,
           "type": "button",
@@ -39764,7 +39764,7 @@
         {
           "element": "link",
           "name": "The Felt Lab Table",
-          "line": 571,
+          "line": 566,
           "handler": null,
           "destination": "/hub/training/academy/felt-lab",
           "type": null,
@@ -39774,7 +39774,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 672,
+          "line": 667,
           "handler": null,
           "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
           "type": null,
@@ -39784,7 +39784,7 @@
         {
           "element": "button",
           "name": "60-Sec Placement Check",
-          "line": 692,
+          "line": 687,
           "handler": "() => {\n                      if (!authUser?.id) {\n                        window.location.href = '/auth/login?redirect=/hub/training/academy';\n                        return;\n                      }\n                      setPlacementOpen(true);\n                    }",
           "destination": null,
           "type": "button",
@@ -39794,7 +39794,7 @@
         {
           "element": "link",
           "name": "Sign In",
-          "line": 781,
+          "line": 776,
           "handler": null,
           "destination": "/auth/login?redirect=/hub/training/academy",
           "type": null,
@@ -39804,7 +39804,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 823,
+          "line": 818,
           "handler": "() => handleSelectDailyPace(pace.id)",
           "destination": null,
           "type": "button",
@@ -39814,7 +39814,7 @@
         {
           "element": "link",
           "name": "Play Felt Lab",
-          "line": 978,
+          "line": 973,
           "handler": null,
           "destination": "/hub/training/academy/phase-5/course-5-4?tab=lab",
           "type": null,
@@ -39824,7 +39824,7 @@
         {
           "element": "button",
           "name": "Print 30-Day Wall Tracker",
-          "line": 1103,
+          "line": 1098,
           "handler": "handlePrintWallTracker",
           "destination": null,
           "type": "button",
@@ -39834,7 +39834,7 @@
         {
           "element": "button",
           "name": "PHASE · / Lessons · + ◆",
-          "line": 1204,
+          "line": 1199,
           "handler": "() => setActivePhaseId(phase.id)",
           "destination": null,
           "type": "button",
@@ -39844,7 +39844,7 @@
         {
           "element": "link",
           "name": "Felt Lab Tier",
-          "line": 1265,
+          "line": 1260,
           "handler": null,
           "destination": "`/hub/training/academy/felt-lab?tier=${selectedPhase.feltLabTier}`",
           "type": null,
@@ -39854,7 +39854,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1286,
+          "line": 1281,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${selectedPhase.examId}`",
           "type": null,
@@ -39864,7 +39864,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1436,
+          "line": 1431,
           "handler": null,
           "destination": "`/hub/training/academy/${selectedPhase.id}/${course.id}`",
           "type": null,
@@ -39874,7 +39874,7 @@
         {
           "element": "link",
           "name": "Quiz",
-          "line": 1460,
+          "line": 1455,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${course.id}`",
           "type": null,
@@ -39884,7 +39884,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1516,
+          "line": 1511,
           "handler": "() => handleSelectGoalTrack(track.id)",
           "destination": null,
           "type": "button",
@@ -39894,7 +39894,7 @@
         {
           "element": "link",
           "name": "→",
-          "line": 1546,
+          "line": 1541,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${gid}`",
           "type": null,
@@ -39904,7 +39904,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1593,
+          "line": 1588,
           "handler": null,
           "destination": "/hub/training/academy/exam/capstone",
           "type": null,
@@ -39947,7 +39947,7 @@
       "functions": [
         {
           "name": "PokerAcademyCommandCenter",
-          "line": 253,
+          "line": 248,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -39955,7 +39955,7 @@
         },
         {
           "name": "handleSelectDailyPace",
-          "line": 281,
+          "line": 276,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -39963,7 +39963,7 @@
         },
         {
           "name": "handleSelectGoalTrack",
-          "line": 387,
+          "line": 382,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -39971,7 +39971,7 @@
         },
         {
           "name": "handleOffline",
-          "line": 359,
+          "line": 354,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -39979,7 +39979,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 360,
+          "line": 355,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -39987,7 +39987,7 @@
         },
         {
           "name": "cleanup",
-          "line": 418,
+          "line": 413,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -40000,7 +40000,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 375,
+          "line": 370,
           "excerpt": "// Fallback to normal progress reload",
           "disposition": "visible-ui-resilience",
           "review": "accepted",
@@ -110082,11 +110082,11 @@
       "effectRef": "pages/hub/training/academy/felt-lab.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:483:1",
+      "id": "pages/hub/training/academy/index.js:478:1",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Back To Training Games",
-      "line": 483,
+      "line": 478,
       "handler": null,
       "destination": "/hub/training",
       "type": null,
@@ -110095,11 +110095,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:501:2",
+      "id": "pages/hub/training/academy/index.js:496:2",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Lingo Vault (120)",
-      "line": 501,
+      "line": 496,
       "handler": "() => setLingoOpen(true)",
       "destination": null,
       "type": "button",
@@ -110108,11 +110108,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:523:3",
+      "id": "pages/hub/training/academy/index.js:518:3",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Pocket Cheat Sheet",
-      "line": 523,
+      "line": 518,
       "handler": "() => setCheatSheetOpen(true)",
       "destination": null,
       "type": "button",
@@ -110121,11 +110121,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:545:4",
+      "id": "pages/hub/training/academy/index.js:540:4",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "5-Hand Friend Duel",
-      "line": 545,
+      "line": 540,
       "handler": "() => setDuelOpen((prev) => !prev)",
       "destination": null,
       "type": "button",
@@ -110134,11 +110134,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:571:5",
+      "id": "pages/hub/training/academy/index.js:566:5",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "The Felt Lab Table",
-      "line": 571,
+      "line": 566,
       "handler": null,
       "destination": "/hub/training/academy/felt-lab",
       "type": null,
@@ -110147,11 +110147,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:672:6",
+      "id": "pages/hub/training/academy/index.js:667:6",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 672,
+      "line": 667,
       "handler": null,
       "destination": "`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`",
       "type": null,
@@ -110160,11 +110160,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:692:7",
+      "id": "pages/hub/training/academy/index.js:687:7",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "60-Sec Placement Check",
-      "line": 692,
+      "line": 687,
       "handler": "() => {\n                      if (!authUser?.id) {\n                        window.location.href = '/auth/login?redirect=/hub/training/academy';\n                        return;\n                      }\n                      setPlacementOpen(true);\n                    }",
       "destination": null,
       "type": "button",
@@ -110173,11 +110173,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:781:8",
+      "id": "pages/hub/training/academy/index.js:776:8",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Sign In",
-      "line": 781,
+      "line": 776,
       "handler": null,
       "destination": "/auth/login?redirect=/hub/training/academy",
       "type": null,
@@ -110186,11 +110186,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:823:9",
+      "id": "pages/hub/training/academy/index.js:818:9",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 823,
+      "line": 818,
       "handler": "() => handleSelectDailyPace(pace.id)",
       "destination": null,
       "type": "button",
@@ -110199,11 +110199,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:978:10",
+      "id": "pages/hub/training/academy/index.js:973:10",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Play Felt Lab",
-      "line": 978,
+      "line": 973,
       "handler": null,
       "destination": "/hub/training/academy/phase-5/course-5-4?tab=lab",
       "type": null,
@@ -110212,11 +110212,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1103:11",
+      "id": "pages/hub/training/academy/index.js:1098:11",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "Print 30-Day Wall Tracker",
-      "line": 1103,
+      "line": 1098,
       "handler": "handlePrintWallTracker",
       "destination": null,
       "type": "button",
@@ -110225,11 +110225,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1204:12",
+      "id": "pages/hub/training/academy/index.js:1199:12",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "PHASE · / Lessons · + ◆",
-      "line": 1204,
+      "line": 1199,
       "handler": "() => setActivePhaseId(phase.id)",
       "destination": null,
       "type": "button",
@@ -110238,11 +110238,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1265:13",
+      "id": "pages/hub/training/academy/index.js:1260:13",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Felt Lab Tier",
-      "line": 1265,
+      "line": 1260,
       "handler": null,
       "destination": "`/hub/training/academy/felt-lab?tier=${selectedPhase.feltLabTier}`",
       "type": null,
@@ -110251,11 +110251,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1286:14",
+      "id": "pages/hub/training/academy/index.js:1281:14",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1286,
+      "line": 1281,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${selectedPhase.examId}`",
       "type": null,
@@ -110264,11 +110264,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1436:15",
+      "id": "pages/hub/training/academy/index.js:1431:15",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1436,
+      "line": 1431,
       "handler": null,
       "destination": "`/hub/training/academy/${selectedPhase.id}/${course.id}`",
       "type": null,
@@ -110277,11 +110277,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1460:16",
+      "id": "pages/hub/training/academy/index.js:1455:16",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "Quiz",
-      "line": 1460,
+      "line": 1455,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${course.id}`",
       "type": null,
@@ -110290,11 +110290,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1516:17",
+      "id": "pages/hub/training/academy/index.js:1511:17",
       "file": "pages/hub/training/academy/index.js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1516,
+      "line": 1511,
       "handler": "() => handleSelectGoalTrack(track.id)",
       "destination": null,
       "type": "button",
@@ -110303,11 +110303,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1546:18",
+      "id": "pages/hub/training/academy/index.js:1541:18",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "→",
-      "line": 1546,
+      "line": 1541,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${gid}`",
       "type": null,
@@ -110316,11 +110316,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/index.js:1593:19",
+      "id": "pages/hub/training/academy/index.js:1588:19",
       "file": "pages/hub/training/academy/index.js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1593,
+      "line": 1588,
       "handler": null,
       "destination": "/hub/training/academy/exam/capstone",
       "type": null,
@@ -155503,7 +155503,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 375,
+        "line": 370,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -160195,7 +160195,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "PokerAcademyCommandCenter",
-        "line": 253,
+        "line": 248,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -170602,7 +170602,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "kind": "FALLBACK",
-        "line": 375,
+        "line": 370,
         "excerpt": "// Fallback to normal progress reload",
         "disposition": "visible-ui-resilience",
         "review": "accepted",
@@ -175294,7 +175294,7 @@
       {
         "file": "pages/hub/training/academy/index.js",
         "name": "PokerAcademyCommandCenter",
-        "line": 253,
+        "line": 248,
         "references": 1,
         "exported": true,
         "defaultExport": true,
