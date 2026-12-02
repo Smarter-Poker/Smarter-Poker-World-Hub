@@ -6,7 +6,7 @@
    v19.1 — Baked-in Assets Standard (no duplicate labels)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { Suspense, useMemo, useState, useEffect } from 'react';
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 import { useRouter } from 'next/router';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
@@ -47,6 +47,50 @@ function useIsMobile() {
     }, []);
 
     return isMobile;
+}
+
+// Reserve the existing guest banner without changing any global chrome.
+function useGuestBannerHeight() {
+    const [height, setHeight] = useState(0);
+
+    useLayoutEffect(() => {
+        const selector = '[data-testid="guest-conversion-bar"]';
+        let banner = null;
+        const measure = () => setHeight(Math.ceil(banner?.getBoundingClientRect().height || 0));
+        const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        const bindBanner = () => {
+            const next = document.querySelector(selector);
+            if (next !== banner) {
+                if (banner) resizeObserver?.unobserve(banner);
+                banner = next;
+                if (banner) resizeObserver?.observe(banner);
+            }
+            measure();
+        };
+
+        // The banner can disappear after auth initializes or the guest dismisses it.
+        // React mounts/removes it outside this page, so observe only those changes.
+        const mutations = new MutationObserver((records) => {
+            if (banner && !banner.isConnected) {
+                bindBanner();
+                return;
+            }
+            const addedBanner = records.some((record) => Array.from(record.addedNodes).some((node) =>
+                node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector))
+            ));
+            if (addedBanner) bindBanner();
+        });
+        mutations.observe(document.body, { childList: true, subtree: true });
+        window.addEventListener('resize', measure);
+        bindBanner();
+        return () => {
+            mutations.disconnect();
+            resizeObserver?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, []);
+
+    return height;
 }
 
 // UI Components
@@ -231,6 +275,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
     // Mobile detection
     const isMobile = useIsMobile();
+    const guestBannerHeight = useGuestBannerHeight();
     const [graphicsAvailable, setGraphicsAvailable] = useState(false);
     useEffect(() => { setGraphicsAvailable(hasHubGraphics()); }, []);
 
@@ -571,6 +616,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
 
 
             <div className={styles.shell} data-hub-world-shell style={{
+                '--hub-guest-banner-height': `${guestBannerHeight}px`,
                 position: 'fixed',
                 top: 0,
                 left: 0,

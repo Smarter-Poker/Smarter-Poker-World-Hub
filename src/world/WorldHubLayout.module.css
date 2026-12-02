@@ -9,7 +9,7 @@
 
 .carouselStage {
     position: absolute;
-    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + 8px);
+    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + var(--hub-guest-banner-height, 0px) + 8px);
     right: 0;
     bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance));
     left: 0;
