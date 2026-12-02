@@ -839,6 +839,7 @@ export default function UniversalPokerSearchPage() {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All Categories');
+  const [expandedGroups, setExpandedGroups] = useState({});
 
   useEffect(() => {
     if (router.isReady && typeof router.query.q === 'string') {
@@ -1286,7 +1287,11 @@ export default function UniversalPokerSearchPage() {
           )}
         </div>
 
-        {visibleGroups.map((group) => (
+        {visibleGroups.map((group) => {
+          const isUnfilteredOverview = !query.trim() && activeCategory === 'All Categories' && !expandedGroups[group.category];
+          const displayItems = isUnfilteredOverview ? group.items.slice(0, 12) : group.items;
+          const hiddenCount = group.items.length - displayItems.length;
+          return (
           <section key={group.category} style={styles.groupPlate}>
             <div style={styles.groupHeaderRow}>
               <h2 style={styles.h2}>{group.category}</h2>
@@ -1294,7 +1299,7 @@ export default function UniversalPokerSearchPage() {
             </div>
 
             <div style={styles.cardGrid}>
-              {group.items.map((item) => (
+              {displayItems.map((item) => (
                 <Link key={item.href} href={item.href} style={styles.resultCard}>
                   <div style={styles.cardMetaRow}>
                     <span style={styles.itemBadge}>{item.badge}</span>
@@ -1305,8 +1310,34 @@ export default function UniversalPokerSearchPage() {
                 </Link>
               ))}
             </div>
+
+            {hiddenCount > 0 && (
+              <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  data-testid={`search-expand-${group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  onClick={() =>
+                    setExpandedGroups((prev) => ({ ...prev, [group.category]: true }))
+                  }
+                  style={{
+                    minHeight: 40,
+                    padding: '8px 18px',
+                    background: '#0d1f33',
+                    color: '#38bdf8',
+                    border: '1px solid #304d6b',
+                    borderRadius: 0,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Show All {group.items.length} {group.category}
+                </button>
+              </div>
+            )}
           </section>
-        ))}
+          );
+        })}
 
         <div style={{ margin: '28px 0' }}>
           <SmarterAccountUnlockGate

@@ -246,6 +246,13 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/press', tool: 'about', statLabel: 'PRESS ROOM', statValue: 'OFFICIAL' },
   { prefix: '/verification-methodology', tool: 'about', statLabel: 'METHODOLOGY', statValue: 'AUDITED' },
   { prefix: '/editorial-standards', tool: 'about', statLabel: 'STANDARDS', statValue: 'E-E-A-T' },
+  { prefix: '/search', tool: 'tools', statLabel: 'KNOWLEDGE BASE', statValue: '750+ PAGES' },
+  { prefix: '/hub/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
+  { prefix: '/hub/events-calendar', tool: 'series', statLabel: 'EVENTS CALENDAR', statValue: 'US POKER' },
+  { prefix: '/hub/tours', tool: 'series', statLabel: 'POKER TOUR', statValue: '2026 STOPS' },
+  { prefix: '/hub/video-library', tool: 'learn', statLabel: 'VIDEO LIBRARY', statValue: '1,600+ CLIPS' },
+  { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
+  { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
 ]);
 
 /**

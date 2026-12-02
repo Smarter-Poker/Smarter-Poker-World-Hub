@@ -16,6 +16,7 @@
  */
 
 import SEOHead from '../../src/components/seo/SEOHead';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import Link from 'next/link';
 import { useState, useEffect, useRef, useMemo, memo, useDeferredValue } from 'react';
 import { useRouter } from 'next/router';
@@ -549,7 +550,21 @@ export async function getServerSideProps(context) {
     // [B3 FIX] Match server-side default (week) to client useState default ('week') to prevent layout shift
     const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=200&sort=date`;
     const data = await fetchJsonWithDeadline(url, { timeoutMs: 5_000 });
-    return { props: { fallbackData: data?.success ? data : null, initialDateKey } };
+    if (data?.success) {
+      setPublicSeoHtmlCache(context.res, { sMaxAge: 300, staleWhileRevalidate: 1800, varyAccept: false });
+      const compactEvents = Array.isArray(data.events)
+        ? data.events.map((ev) => {
+            if (!ev || typeof ev !== 'object') return ev;
+            const out = {};
+            for (const [k, v] of Object.entries(ev)) {
+              if (v !== null && v !== undefined && v !== '') out[k] = v;
+            }
+            return out;
+          })
+        : data.events;
+      return { props: { fallbackData: { ...data, events: compactEvents }, initialDateKey } };
+    }
+    return { props: { fallbackData: null, initialDateKey } };
   } catch (err) {
     return { props: { fallbackData: null, initialDateKey } };
   }
