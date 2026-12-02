@@ -1,15 +1,152 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import styles from './HubCardNavigation.module.css';
 
-// The same filtered cards and navigation handler as the spatial carousel.
-// Devices without a GPU must still be able to enter every available product.
-export function HubCardNavigation({ orbs, onOrbSelect }) {
+// The same filtered cards and real navigation handler as the spatial carousel.
+// This carousel fills its assigned area; WorldHub owns header/rail clearance.
+export function HubCardNavigation({ orbs = [], onOrbSelect }) {
+    const [activeId, setActiveId] = useState(() => orbs[0]?.id ?? null);
+    const cardRefs = useRef(new Map());
+    const focusAfterMove = useRef(false);
+    const gesture = useRef(null);
+    const suppressClick = useRef(false);
+    const activeIndex = Math.max(0, orbs.findIndex(orb => orb.id === activeId));
+    const activeOrb = orbs[activeIndex];
+
+    useEffect(() => {
+        if (activeId !== (activeOrb?.id ?? null)) setActiveId(activeOrb?.id ?? null);
+        if (focusAfterMove.current) {
+            cardRefs.current.get(activeOrb?.id)?.focus({ preventScroll: true });
+            focusAfterMove.current = false;
+        }
+    }, [activeId, activeOrb?.id]);
+
+    const showCard = (index, focus = false) => {
+        if (!orbs.length) return;
+        const next = orbs[((index % orbs.length) + orbs.length) % orbs.length];
+        focusAfterMove.current = focus;
+        if (focus && next.id === activeOrb?.id) {
+            cardRefs.current.get(next.id)?.focus({ preventScroll: true });
+            focusAfterMove.current = false;
+        }
+        setActiveId(next.id);
+    };
+
+    const handleKeyDown = event => {
+        suppressClick.current = false;
+        const targets = {
+            ArrowLeft: activeIndex - 1,
+            ArrowRight: activeIndex + 1,
+            Home: 0,
+            End: orbs.length - 1,
+        };
+        if (!(event.key in targets)) return;
+        event.preventDefault();
+        showCard(targets[event.key], true);
+    };
+
+    const handlePointerDown = event => {
+        if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        suppressClick.current = false;
+        gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    };
+
+    const handlePointerMove = event => {
+        const start = gesture.current;
+        if (!start || start.id !== event.pointerId) return;
+        const x = Math.abs(event.clientX - start.x);
+        const y = Math.abs(event.clientY - start.y);
+        if (x > 8 && x > y) {
+            start.moved = true;
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            if (event.cancelable) event.preventDefault();
+        }
+    };
+
+    const handlePointerUp = event => {
+        const start = gesture.current;
+        if (!start || start.id !== event.pointerId) return;
+        gesture.current = null;
+        const x = event.clientX - start.x;
+        const y = event.clientY - start.y;
+        suppressClick.current = start.moved || Math.abs(x) > 8;
+        if (Math.abs(x) >= 32 && Math.abs(x) > Math.abs(y)) {
+            showCard(activeIndex + (x < 0 ? 1 : -1));
+        }
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+    };
+
+    if (!activeOrb) return null;
+
     return (
-        <nav aria-label="Hub Cards" data-hub-card-navigation style={{ position: 'absolute', inset: '90px 0 80px', zIndex: 5, display: 'flex', alignItems: 'center', gap: 24, overflowX: 'auto', padding: '24px max(24px, calc(50vw - 160px))', scrollSnapType: 'x mandatory' }}>
-            {orbs.map(orb => (
-                <button key={orb.id} type="button" aria-label={orb.label} onClick={() => onOrbSelect(orb.id)} style={{ flex: '0 0 min(320px, 75vw)', border: 0, padding: 0, borderRadius: 0, background: orb.imageUrl ? 'transparent' : orb.color, cursor: 'pointer', scrollSnapAlign: 'center' }}>
-                    {orb.imageUrl ? <img src={orb.imageUrl} alt={orb.label} style={{ display: 'block', width: '100%', height: 'auto' }} /> : orb.label}
+        <nav
+            aria-label="Hub Cards"
+            aria-roledescription="carousel"
+            data-hub-card-navigation
+            className={styles.root}
+            onKeyDown={handleKeyDown}
+            onPointerDownCapture={() => { suppressClick.current = false; }}
+            onClickCapture={event => {
+                if (!suppressClick.current) return;
+                suppressClick.current = false;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+        >
+            <div
+                className={styles.stage}
+                data-hub-card-stage
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={() => { gesture.current = null; suppressClick.current = false; }}
+            >
+                {orbs.map((orb, index) => {
+                    let offset = ((index - activeIndex) % orbs.length + orbs.length) % orbs.length;
+                    if (offset > orbs.length / 2) offset -= orbs.length;
+                    const depth = Math.abs(offset);
+                    const isActive = offset === 0;
+                    const isVisible = depth <= 2;
+                    return (
+                        <button
+                            key={orb.id}
+                            ref={element => {
+                                if (element) cardRefs.current.set(orb.id, element);
+                                else cardRefs.current.delete(orb.id);
+                            }}
+                            type="button"
+                            aria-label={orb.label}
+                            aria-current={isActive ? 'true' : undefined}
+                            tabIndex={isActive ? 0 : -1}
+                            hidden={!isVisible}
+                            data-hub-card={orb.id}
+                            data-hub-offset={offset}
+                            data-active={isActive ? 'true' : undefined}
+                            className={styles.card}
+                            style={{ '--offset': offset, '--depth': depth, '--scale': 1 - depth * 0.18, zIndex: 10 - depth }}
+                            onClick={() => isActive ? onOrbSelect?.(orb.id) : showCard(index)}
+                        >
+                            {orb.imageUrl ? (
+                                <img src={orb.imageUrl} alt="" draggable={false} width={1024} height={1536} />
+                            ) : (
+                                <span className={styles.missingArt} style={{ background: orb.color }}>{orb.label}</span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className={styles.controls}>
+                <button type="button" className={styles.arrow} aria-label="Previous world" disabled={orbs.length < 2} onClick={() => showCard(activeIndex - 1)}>
+                    <span aria-hidden="true">‹</span>
                 </button>
-            ))}
+                <span className={styles.position} role="status" aria-live="polite" aria-atomic="true">
+                    <span className={styles.srOnly}>{activeOrb.label}, </span>{activeIndex + 1} / {orbs.length}
+                </span>
+                <button type="button" className={styles.arrow} aria-label="Next world" disabled={orbs.length < 2} onClick={() => showCard(activeIndex + 1)}>
+                    <span aria-hidden="true">›</span>
+                </button>
+            </div>
         </nav>
     );
 }

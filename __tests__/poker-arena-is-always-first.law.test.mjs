@@ -6,21 +6,28 @@
  *
  * The hub's card lists are assembled from the registry, then reshaped by the
  * Toke Tracker and Club Commander injections, the reader's hidden cards
- * (localStorage + profiles.hub_preferences), the last/most visited history
- * that orders the quick-launch row, and a remembered carousel position. Any
- * one of those could put another card first, so the order is enforced at the
- * end of each pipeline by pinPokerArenaFirst. This file pins the function and
- * the wiring.
+ * (localStorage + profiles.hub_preferences), and a remembered carousel
+ * position. Enforce the requested five opening positions at the end of the
+ * primary carousel pipeline. The separate recent-pages row excludes Arena.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { getOwnerOnlyHiddenCardIds, HUB_CARD_OWNER_USER_IDS } from '../src/config/ownerOnlyHubCards.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const { pinPokerArenaFirst, POKER_ARENA_ORB_ID } = await import('../src/orbs/manifest/hubCardOrder.js');
+const { pinPokerArenaFirst, orderWorldHubCards, POKER_ARENA_ORB_ID } = await import('../src/orbs/manifest/hubCardOrder.js');
+
+const registryModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(read('src/orbs/manifest/registry.ts'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText, { module: registryModule, exports: registryModule.exports });
+const { POKER_IQ_ORBS, TOKE_TRACKER_ORB, COMMANDER_ORB, PINNED_ORB_IDS, POKER_ARENA_ORB } = registryModule.exports;
 
 const card = (id) => ({ id });
 const ids = (list) => list.map((c) => c.id);
@@ -52,9 +59,9 @@ test('a list without Poker Arena (visit history, an old hidden preference) gets 
 });
 
 test('bounded card lists keep Toke Tracker and lead with Poker Arena', () => {
-  // A reader whose history is all other cards: last visited trivia, Toke Tracker injected first.
-  const footer = ['toke-tracker', 'trivia', 'news', 'training', 'marketplace', 'video-library'].map(card);
-  const out = pinPokerArenaFirst(footer, { arena: ARENA, limit: 6, keepIds: ['toke-tracker'] });
+  // Generic bounded-list behavior, not the recent-pages rail (which excludes Arena).
+  const cards = ['toke-tracker', 'trivia', 'news', 'training', 'marketplace', 'video-library'].map(card);
+  const out = pinPokerArenaFirst(cards, { arena: ARENA, limit: 6, keepIds: ['toke-tracker'] });
   assert.equal(out.length, 6);
   assert.equal(out[0].id, 'club-arena');
   assert.ok(ids(out).includes('toke-tracker'));
@@ -69,23 +76,54 @@ test('an arena argument that is not Poker Arena is never inserted, and empty inp
   assert.deepEqual(ids(pinPokerArenaFirst([null, card('club-arena')])), ['club-arena']);
 });
 
-test('the World Hub pins Poker Arena at the final step of every card list it renders', () => {
+test('the World Hub enforces its opening arrangement after injection and filtering', () => {
   const hub = read('src/world/WorldHub.tsx');
-  assert.match(hub, /import \{ pinPokerArenaFirst \} from '\.\.\/orbs\/manifest\/hubCardOrder';/);
-  // Carousel: the memo returns the pinned list.
+  assert.match(hub, /import \{ orderWorldHubCards \} from '\.\.\/orbs\/manifest\/hubCardOrder';/);
   const carousel = hub.slice(hub.indexOf('const carouselOrbs = useMemo'), hub.indexOf('}, [hasCommanderAccount, effectiveHiddenIds]);'));
-  assert.match(carousel, /return pinPokerArenaFirst\(visible, \{ arena: POKER_ARENA_ORB \}\);\s*$/);
-  // The footer row was removed by the owner's October 22 cleanup request.
-  assert.doesNotMatch(hub, /footerCards|<FooterCard/);
-  // The remaining carousel opens on card zero, not a remembered index.
+  assert.match(carousel, /return orderWorldHubCards\(visible, \{ arena: POKER_ARENA_ORB \}\);\s*$/);
+  // Every entry opens on Arena, regardless of the old remembered index.
   assert.match(hub, /orbs=\{carouselOrbs\}/);
   assert.match(hub, /initialIndex=\{0\}/);
   assert.doesNotMatch(hub, /initialIndex=\{getLastCarouselIndex\(\)\}/);
 });
 
+test('guests, members and Commander owners get the exact five opening positions despite old hidden preferences', () => {
+  const anchors = ['club-arena', 'social-media', 'bankroll-manager', 'poker-tools', 'training'];
+  for (const id of anchors) assert.ok(PINNED_ORB_IDS.includes(id), `${id} must survive an old hidden preference`);
+  for (const { userId, commander } of [
+    { userId: null, commander: false },
+    { userId: 'ordinary-member', commander: false },
+    { userId: HUB_CARD_OWNER_USER_IDS[0], commander: false },
+    { userId: HUB_CARD_OWNER_USER_IDS[0], commander: true },
+  ]) {
+    const injected = [...POKER_IQ_ORBS];
+    injected.splice(2, 0, TOKE_TRACKER_ORB);
+    if (commander) injected.splice(1, 0, COMMANDER_ORB);
+    const hidden = [...anchors, 'marketplace', ...getOwnerOnlyHiddenCardIds(userId)];
+    const visible = injected.filter(orb => !hidden.includes(orb.id) || PINNED_ORB_IDS.includes(orb.id));
+    const ordered = orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });
+    assert.deepEqual(ids([...ordered.slice(-2), ...ordered.slice(0, 3)]),
+      ['poker-tools', 'training', 'club-arena', 'social-media', 'bankroll-manager']);
+    assert.deepEqual(new Set(ids(ordered)), new Set(ids(visible)), 'no other available card is lost or injected');
+    assert.equal(ordered.length, visible.length, 'special-card injection creates no duplicates');
+  }
+});
+
+test('entry ordering preserves card objects and other cards while ignoring duplicate or invalid inputs', () => {
+  const input = ['news', 'training', 'club-arena', 'social-media', 'preflop-charts', 'poker-tools', 'bankroll-manager'].map(card);
+  const before = [...input];
+  const ordered = orderWorldHubCards([...input, input[0], null]);
+  assert.deepEqual(ids(ordered), ['club-arena', 'social-media', 'bankroll-manager', 'news', 'preflop-charts', 'poker-tools', 'training']);
+  assert.deepEqual(input, before);
+  for (const item of ordered) assert.ok(input.includes(item), 'the original artwork/config object is retained');
+  assert.deepEqual(orderWorldHubCards(undefined), []);
+  assert.deepEqual(ids(orderWorldHubCards([card('news')], { arena: ARENA })), ['club-arena', 'news']);
+});
+
 test('the Customize My Hub list and the hub menu grid also lead with Poker Arena', () => {
   const panel = read('src/world/components/CardCustomizerPanel.tsx');
   assert.match(panel, /const ALL_CUSTOMIZABLE = pinPokerArenaFirst\(\[/);
+  assert.match(panel, /const isHidden = !isPinned && hidden\.includes\(orb\.id\)/, 'new pins display as visible even with old hidden preferences');
   const menus = read('src/config/hamburgerMenus.js');
   const hubHome = menus.slice(menus.indexOf("'hub-home': (user, state, handlers) => ({"));
   const grid = hubHome.slice(hubHome.indexOf('createMenuItem.grid(['));

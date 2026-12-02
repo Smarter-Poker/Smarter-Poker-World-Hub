@@ -229,14 +229,18 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
         return result.sort((a, b) => Math.abs(b.offset) - Math.abs(a.offset));
     }, [scrollPosition, allOrbs, TOTAL_ORBS]);
 
-    // Calculate viewport-based positioning
-    const halfVW = viewport.width / 2;
-
-    // Mobile-aware layout constants
-    const maxScale       = isMobile ? 8 : 8;      // mobile: match desktop size (10 was too large, 5.5 too small)
-    const minScale       = isMobile ? 3.5 : 3.5;  // adjacent cards still visible but smaller
-    const spacing        = isMobile ? 4.5 : 5.5;  // tight enough that edge cards are cut off, but center has space
-    const verticalOffset = isMobile ? 2.0 : 2.8;  // centered vertically on mobile
+    // Fit the complete 2:3 art inside the area between the unchanged header
+    // and recent row. Use the same pixel limits as the DOM carousel fallback.
+    const cardWidth = Math.max(1, Math.min(
+        isMobile ? 240 : 320,
+        size.width * (isMobile ? 0.6 : 0.34),
+        size.height * 0.5,
+        (size.height - 80) / 1.5,
+    ));
+    const maxScale = cardWidth * viewport.width / Math.max(size.width, 1);
+    const minScale = maxScale * 0.4375;
+    const spacing = maxScale * (isMobile ? 0.5625 : 0.6875);
+    const verticalOffset = 32 * viewport.height / Math.max(size.height, 1);
 
     return (
         <group ref={groupRef} position={[0, verticalOffset, 0]}>
