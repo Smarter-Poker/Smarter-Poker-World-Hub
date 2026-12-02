@@ -70,15 +70,17 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, leaders: [], totalCheckins: 0 });
         }
 
-        // Aggregate by user_id (skip anon)
+        // Aggregate by user_id (skip anon / non-UUID)
+        // Rows arrive ordered created_at DESC, so keep the FIRST (newest) non-empty user_name.
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const userMap = {};
         for (const c of checkins) {
-            if (!c.user_id || c.user_id.startsWith('anon-')) continue;
+            if (!c.user_id || c.user_id.startsWith('anon-') || !UUID_RE.test(String(c.user_id))) continue;
             if (!userMap[c.user_id]) {
-                userMap[c.user_id] = { user_id: c.user_id, user_name: c.user_name, count: 0 };
+                userMap[c.user_id] = { user_id: c.user_id, user_name: c.user_name || null, count: 0 };
             }
             userMap[c.user_id].count++;
-            if (c.user_name) userMap[c.user_id].user_name = c.user_name;
+            if (!userMap[c.user_id].user_name && c.user_name) userMap[c.user_id].user_name = c.user_name;
         }
 
         const sorted = Object.values(userMap || {})

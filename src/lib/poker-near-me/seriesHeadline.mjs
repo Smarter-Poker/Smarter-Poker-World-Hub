@@ -42,7 +42,7 @@ function eventView(event) {
   const name = String(event.event_name || event.tournament_name || event.name || '').trim();
   if (!name) return null;
   const flight = String(event.flight || '').trim();
-  const hasFlightToken = /\b(?:day|flight)\s*\d+\s*[a-z]?\b/i.test(name) || Boolean(flight);
+  const hasFlightToken = /\b(?:day|flight)\s*\d+\s*[a-z]?\b|\bflight\s*[a-z]\b/i.test(name) || Boolean(flight);
   const core = name.replace(FLIGHT_TOKEN, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   return {
     name,

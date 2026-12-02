@@ -64,14 +64,15 @@ export function buildSeriesIcs(series, options = {}) {
   const uid = `series-${series.id || 'poker'}@smarter.poker`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const title = cleanIcsText(series.name);
-  const location = cleanIcsText([series.venue, series.city, series.state].filter(Boolean).join(', '));
+  const rawLocation = [series.venue, series.city, series.state].filter(Boolean).join(', ');
+  const location = cleanIcsText(rawLocation);
   const url = series.canonicalId || series.id
     ? `https://smarter.poker/hub/series/${encodeURIComponent(series.canonicalId || series.id)}`
     : 'https://smarter.poker/hub/poker-series';
 
   const descriptionLines = [
     series.name,
-    location ? `Location: ${location}` : '',
+    rawLocation ? `Location: ${rawLocation}` : '',
     series.total_events || series.events_count ? `Events: ${series.total_events || series.events_count}` : '',
     series.main_event_guaranteed ? `Guaranteed: $${Number(series.main_event_guaranteed).toLocaleString('en-US')}` : '',
     `Full Schedule & Live Updates: ${url}`,
@@ -174,7 +175,7 @@ export function buildFreerollsIcs() {
     'METHOD:PUBLISH',
     'X-WR-CALNAME:Smarter.Poker Daily Freerolls',
     'X-WR-TIMEZONE:America/Chicago',
-    `X-WR-CALDESC:${FREE_BUY_SUMMARY}`,
+    `X-WR-CALDESC:${cleanIcsText(FREE_BUY_SUMMARY)}`,
     'BEGIN:VTIMEZONE',
     'TZID:America/Chicago',
     'BEGIN:STANDARD',

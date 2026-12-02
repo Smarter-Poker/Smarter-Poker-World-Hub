@@ -60,10 +60,11 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, leaders: [], truncated });
         }
 
-        // Group by user
+        // Group by user (skip anon / non-UUID so profiles.in('id', ...) never hits 22P02)
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const userMap = {};
         for (const c of checkins) {
-            if (!c.user_id) continue;
+            if (!c.user_id || String(c.user_id).startsWith('anon-') || !UUID_RE.test(String(c.user_id))) continue;
             if (!userMap[c.user_id]) {
                 userMap[c.user_id] = { user_id: c.user_id, user_name: c.user_name || 'Anonymous', dates: new Set() };
             }
@@ -75,6 +76,7 @@ export default async function handler(req, res) {
         const leaders = [];
         for (const [userId, data] of Object.entries(userMap || {})) {
             const sorted = Array.from(data.dates).sort();
+            if (sorted.length === 0) continue;
             let longestStreak = 1;
             let currentStreak = 1;
             for (let i = 1; i < sorted.length; i++) {

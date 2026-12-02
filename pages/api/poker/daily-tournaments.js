@@ -400,7 +400,7 @@ async function handler(req, res) {
               for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
                   const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id, state, city, timezone, address, zip, source, data_quality'))
+                      .select('id, state, city, timezone, address, zip, source, data_quality, logo_url, profile_photo_url'))
                       .in('id', scheduleVenueIds.slice(i, i + CHUNK));
                   if (pvError) throw pvError;
                   // The room's street address and ZIP travel with its rows so
@@ -698,7 +698,7 @@ async function handler(req, res) {
                           )
                       `)
                       .eq('format', 'tournament')
-                      .in('status', ['scheduled', 'in_progress'])
+                      .in('status', ['scheduled', 'confirmed', 'in_progress'])
                       .eq('group.is_private', false)
                       .eq('group.is_active', true);
                   // `day=all` means all scheduled dates. A concrete weekday or
@@ -855,47 +855,45 @@ async function handler(req, res) {
           }
 
           // ═══════════════════════════════════════════════════════════
-          // VENUE LOGO ENRICHMENT: Batch-fetch logo_url from poker_venues
-          // Attach to each tournament so the frontend can render venue logos
+          // VENUE LOGO ENRICHMENT: Reuse already-fetched chunked poker_venues rows
+          // and only query any remaining uncached numeric IDs in bounded chunks.
           // ═══════════════════════════════════════════════════════════
-          const numericVenueIds = [...new Set(
+          const logoMap = new Map();
+          dbVenueInfoById.forEach((v, id) => {
+              const img = safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null;
+              if (img) logoMap.set(id, img);
+          });
+          const missingLogoVenueIds = [...new Set(
               tournaments
                   .map(t => t.venue_id)
                   .filter(id => id && !isNaN(Number(id)) && Number(id) > 0)
                   .map(id => Number(id))
+                  .filter(id => !dbVenueInfoById.has(id))
           )];
-          if (numericVenueIds.length > 0) {
+          if (missingLogoVenueIds.length > 0) {
               try {
-                  const { data: venueLogos, error: venueLogoError } = await getSupabase()
-                      .from('poker_venues')
-                      .select('id, logo_url, profile_photo_url')
-                      .in('id', numericVenueIds);
-                  if (venueLogoError) throw venueLogoError;
-                  if (venueLogos && venueLogos.length > 0) {
-                      const logoMap = new Map();
-                      // A FIELD NAMED logo_url MUST HOLD A LOGO WE CAN SERVE (2026-09-30).
-                      //
-                      // This fell back to profile_photo_url, which is a casino's own
-                      // domain for 185 of the 194 venues that carry one, and then
-                      // emitted it under the logo_url key. Every reader downstream
-                      // trusted that name, so an unmirrored URL travelled as though
-                      // it were mirrored art. Unservable candidates are dropped here
-                      // and the card draws its monogram instead.
-                      venueLogos.forEach(v => logoMap.set(
-                          v.id,
+                  const LOGO_CHUNK = 200;
+                  for (let i = 0; i < missingLogoVenueIds.length; i += LOGO_CHUNK) {
+                      const { data: venueLogos, error: venueLogoError } = await getSupabase()
+                          .from('poker_venues')
+                          .select('id, logo_url, profile_photo_url')
+                          .in('id', missingLogoVenueIds.slice(i, i + LOGO_CHUNK));
+                      if (venueLogoError) throw venueLogoError;
+                      (venueLogos || []).forEach(v => logoMap.set(
+                          Number(v.id),
                           safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null,
                       ));
-                      tournaments = tournaments.map(t => ({
-                          ...t,
-                          // Keep any logo already set (home games carry the group's photo);
-                          // Number('home_game_<uuid>') is NaN, which used to null them out.
-                          logo_url: logoMap.get(Number(t.venue_id)) || safeImageUrl(t.logo_url) || null,
-                      }));
                   }
               } catch (logoErr) {
                   sourceWarnings.push('venue_logo_enrichment_unavailable');
                   console.warn('[daily-tournaments] Logo batch-fetch failed (non-fatal):', logoErr.message);
               }
+          }
+          if (logoMap.size > 0) {
+              tournaments = tournaments.map(t => ({
+                  ...t,
+                  logo_url: logoMap.get(Number(t.venue_id)) || safeImageUrl(t.logo_url) || null,
+              }));
           }
 
           // Sort by chosen field
@@ -937,14 +935,23 @@ async function handler(req, res) {
               if (t.last_scraped && (!lastUpdated || t.last_scraped > lastUpdated)) lastUpdated = t.last_scraped;
           }
 
-          if (sourceWarnings.length > 0) {
+          // Routine data-hygiene suppression counts stay in meta.warnings for
+          // observability, but only real source failures or scan truncations
+          // mark the response degraded and disable CDN caching.
+          const ROUTINE_HYGIENE_WARNINGS = new Set([
+              'stale_recurring_schedules_suppressed',
+              'unverified_morning_schedules_suppressed',
+              'unsafe_tournament_text_suppressed',
+          ]);
+          const hasDegradedWarning = sourceWarnings.some(w => !ROUTINE_HYGIENE_WARNINGS.has(w));
+          if (hasDegradedWarning) {
               res.setHeader('Cache-Control', 'private, no-store');
           }
           return res.status(200).json({
               success: true,
               meta: {
                   generatedAt: new Date().toISOString(),
-                  degraded: sourceWarnings.length > 0,
+                  degraded: hasDegradedWarning,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,

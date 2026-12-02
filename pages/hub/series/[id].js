@@ -819,15 +819,37 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       // ignore
     }
 
-    // BUG FIX: Read token from all known Supabase storage key patterns
-    const tokenKey = Object.keys(localStorage || {}).find(k =>
-      k.includes('auth-token') || k.includes('supabase.auth.token') || k.startsWith('sb-')
-    );
+    // Read canonical smarter-poker-auth token first, then fall back to sb-* keys
     let storedToken = null;
-    if (tokenKey) {
-      try { storedToken = JSON.parse(localStorage.getItem(tokenKey) || '{}')?.access_token; } catch (e) { console.warn('[App] Handled exception:', e); }
-    }
+    try {
+      storedToken = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}')?.access_token || null;
+      if (!storedToken) {
+        const tokenKey = Object.keys(localStorage || {}).find(k =>
+          k.includes('auth-token') || k.includes('supabase.auth.token') || k.startsWith('sb-')
+        );
+        if (tokenKey) {
+          storedToken = JSON.parse(localStorage.getItem(tokenKey) || '{}')?.access_token || null;
+        }
+      }
+    } catch (e) { console.warn('[App] Handled exception:', e); }
     const token = typeof window !== 'undefined' && (window.__supabaseToken || storedToken);
+
+    const rollbackFollow = (message) => {
+      if (!isMountedRef.current) return;
+      setIsFollowing(!newState);
+      if (swrData) mutate({ ...swrData, followerCount: countAtCall }, false);
+      try {
+        const followed = JSON.parse(localStorage.getItem('followed-series') || '[]');
+        const reverted = !newState
+          ? (followed.includes(sid) ? followed : [...followed, sid])
+          : followed.filter(x => x !== sid);
+        localStorage.setItem('followed-series', JSON.stringify(reverted));
+      } catch (e) { console.warn('[App] Handled exception:', e); }
+      if (message) {
+        setShareMessage(message);
+        if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+      }
+    };
 
     if (token) {
       fetch('/api/poker/follow', {
@@ -843,26 +865,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       .then(data => {
         if (!data.success) throw new Error(data.error || 'Failed to update follow status');
       })
-      .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); })
+      .catch(e => {
+        console.warn('[App] Handled promise rejection:', e?.message || e);
+        rollbackFollow('Could Not Update Follow Status. Please Try Again.');
+      })
       .finally(() => { if (isMountedRef.current) setFollowPending(false); });
     } else {
-      // BUG FIX: silently dropped before — now show clear sign-in prompt
-      // localStorage follow saved for this session, but alert user server won't persist
       if (isMountedRef.current) {
         setFollowPending(false);
-        // Rollback the optimistic update so UI reflects truth (not saved to server)
-        setIsFollowing(!newState);
-        if (swrData) mutate({ ...swrData, followerCount: countAtCall }, false);
-        try {
-          const followed = JSON.parse(localStorage.getItem('followed-series') || '[]');
-          const reverted = !newState
-            ? (followed.includes(sid) ? followed : [...followed, sid])
-            : followed.filter(x => x !== sid);
-          localStorage.setItem('followed-series', JSON.stringify(reverted));
-        } catch (e) { console.warn('[App] Handled exception:', e); }
-        // Update share message display to guide user
-        setShareMessage('Sign in to follow series');
-        if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+        rollbackFollow('Sign In To Follow Series');
         shareTimeoutRef.current = setTimeout(() => { if (isMountedRef.current) setShareMessage(''); }, 3000);
       }
     }
@@ -1501,7 +1512,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                             )}
                           </td>
                           <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in) : 'TBD'}</td>
-                          <td className="event-gtd">{evt.guarantee ? formatMoney(evt.guarantee) : '--'}</td>
+                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed) : '--'}</td>
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>

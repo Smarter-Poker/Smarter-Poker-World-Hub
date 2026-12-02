@@ -146,6 +146,7 @@ try {
             .select('id, status, created_at, user_id')
             .eq('page_type', page_type)
             .eq('page_id', pageIdStr)
+            .in('status', ['pending', 'approved', 'verified'])
             .order('created_at', { ascending: false })
             .limit(1);
 

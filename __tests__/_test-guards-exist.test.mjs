@@ -61,6 +61,8 @@ import './first-touch-attribution.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
+import './pnm-backend-hardening.law.test.mjs';
+import './pnm-frontend-wiring-hardening.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';

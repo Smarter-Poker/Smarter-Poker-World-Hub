@@ -578,9 +578,14 @@ export default async function handler(req, res) {
               seriesCountByTour[s.tour] = (seriesCountByTour[s.tour] || 0) + 1;
           });
 
+          if (scheduleDegraded) {
+              res.setHeader('Cache-Control', 'private, no-store');
+          }
+          const parsedTourLimit = parseInt(limit, 10);
+          const safeTourLimit = Math.min(Math.max(Number.isFinite(parsedTourLimit) && parsedTourLimit > 0 ? parsedTourLimit : 50, 1), 100);
           return res.status(200).json({
               success: true,
-              data: tours.slice(0, Math.min(parseInt(limit, 10) || 50, 100)),
+              data: tours.slice(0, safeTourLimit),
               total: tours.length,
               summary: {
                   total_tours: tours.length,
@@ -601,6 +606,7 @@ export default async function handler(req, res) {
 
       } catch (error) {
           console.warn('Tours API error:', error);
+          res.setHeader('Cache-Control', 'private, no-store');
           const tours = getToursFromRegistry();
           return res.status(200).json({
               success: true,

@@ -491,8 +491,8 @@ export default function VenueReviews({ venueId, venueName, userId, userName, aut
                                         {/* WIRING FIX: the API enriches each review with
                                             profile.avatar_url; it was ignored in favour of a letter
                                             monogram for everyone. */}
-                                        {r.profile?.avatar_url ? (
-                                            <img src={r.profile.avatar_url} alt="" className="pnm-reviews__avatar" loading="lazy" />
+                                        {r.profile?.avatar_url && /^https?:\/\//i.test(String(r.profile.avatar_url)) ? (
+                                            <img src={r.profile.avatar_url} alt="" className="pnm-reviews__avatar" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                                         ) : (
                                             <span className="pnm-reviews__avatar pnm-reviews__avatar--initial" aria-hidden="true">
                                                 {(r.reviewer_name || '?')[0].toUpperCase()}

@@ -78,9 +78,12 @@ function haversineMiles(lat1, lng1, lat2, lng2) {
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, DELETE, OPTIONS', headers: 'Content-Type, Authorization' })) return;
+    res.setHeader('Cache-Control', 'private, no-store');
 try {
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
           if (!applyRateLimit(req, res, LIMITS.write)) return;
+      } else if (req.method === 'GET') {
+          if (!applyRateLimit(req, res, LIMITS.read)) return;
       }
 
       // Auth: verify JWT identity

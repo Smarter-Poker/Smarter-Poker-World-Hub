@@ -355,7 +355,9 @@ try {
           for (const row of rows) {
             const entry = venues[String(row.venue_id)];
             if (!entry || entry.checkins.length >= VENUE_ROWS_MAX) continue;
-            entry.checkins.push(row);
+            // Strip raw user_id UUID from public unauthenticated venue presence feeds.
+            const { user_id: _redactedUserId, ...publicRow } = row;
+            entry.checkins.push(publicRow);
             entry.count = entry.checkins.length;
           }
           res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
@@ -469,10 +471,11 @@ try {
             return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
+          const publicRows = (data || []).map(({ user_id: _redactedUserId, ...publicRow }) => publicRow);
           return res.status(200).json({
             success: true,
-            checkins: data || [],
-            count: data ? data.length : 0,
+            checkins: publicRows,
+            count: publicRows.length,
           });
         }
 
@@ -530,6 +533,7 @@ try {
           // Enrich with venue names from poker_venues
           const enriched = await withVenueNames(getSupabase(), data || []);
 
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(200).json({ success: true, checkins: enriched });
         }
 

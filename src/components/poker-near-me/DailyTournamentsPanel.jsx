@@ -372,6 +372,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
               alt={t.venue_name || ''}
               className="ev-logo-img"
               loading="lazy"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           ) : (
             <div className="ev-logo-fallback" style={{ background: `linear-gradient(135deg, ${initialsColor.text}40, rgba(15,23,42,0.9))` }}>

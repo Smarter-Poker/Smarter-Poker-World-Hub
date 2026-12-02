@@ -25,6 +25,11 @@ export default async function handler(req, res) {
       return res.status(410).json({ success: false, error: 'Series has been removed' });
     }
 
+    if (status === 'unavailable') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(503).json({ success: false, error: 'Series calendar temporarily unavailable' });
+    }
+
     if (!series || status === 'not-found') {
       res.setHeader('Cache-Control', 'public, s-maxage=60');
       return res.status(404).json({ success: false, error: 'Series not found' });

@@ -22,7 +22,7 @@ export async function getServerSideProps({ params, req, res }) {
   if (`/hub/poker-near-me/in/${params.state}/games/${params.game}` !== canonicalPath) {
     return { redirect: { destination: canonicalPath, permanent: true } };
   }
-  const result = await fetchPokerVenueLocation({ state: state.code });
+  const result = await fetchPokerVenueLocation({ req, state: state.code });
   const rooms = roomsForGame(result.venues, state.code, game);
   if (rooms.length < MIN_GAME_ROOMS) {
     if (result.degraded) {

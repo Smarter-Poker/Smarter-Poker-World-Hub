@@ -18,10 +18,12 @@ function getSupabase() {
 // setCorsHeaders was an empty leftover from the applyCors migration — removed.
 
 export default async function handler(req, res) {
-    if (!applyCors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, x-user-id' })) return;
+    if (!applyCors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, x-user-id, Authorization, x-admin-secret' })) return;
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
+    } else if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
     }
 
       try {
@@ -143,6 +145,7 @@ async function handleGet(req, res) {
 
         if (jsonError) {
             console.warn('[Tournament Results API] GET player_name (json) error:', jsonError);
+            res.setHeader('Cache-Control', 'private, no-store');
             // Fall back to winner-only results if the json query fails
             return res.status(200).json({ success: true, data: winnerRows });
         }
@@ -155,7 +158,8 @@ async function handleGet(req, res) {
 
     // --- Latest results across all ----------------------------------------
     if (latest === 'true') {
-        const rowLimit = Math.min(parseInt(limit, 10) || 20, 100);
+        const parsedRowLimit = parseInt(limit, 10);
+        const rowLimit = Math.min(Math.max(Number.isFinite(parsedRowLimit) && parsedRowLimit > 0 ? parsedRowLimit : 20, 1), 100);
 
         const { data, error } = await getSupabase()
             .from('tournament_results')

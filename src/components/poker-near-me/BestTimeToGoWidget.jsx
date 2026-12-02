@@ -43,13 +43,15 @@ export default function BestTimeToGoWidget({ venueId, venueName, onAvailabilityC
     if (!venueId) return;
     let mounted = true;
 
-    const fetchAllData = () => {
-      setLoading(true);
+    let lastRefreshAt = 0;
+    const fetchAllData = ({ silent = false } = {}) => {
+      if (!silent) setLoading(true);
+      lastRefreshAt = Date.now();
       const gameTypePart = selectedGame ? `&game_type=${encodeURIComponent(selectedGame)}` : '';
 
       Promise.all([
         fetch(`/api/poker/game-predictions?venue_id=${venueId}`).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`/api/poker/peak-activity?venue=${encodeURIComponent(venueName || '')}${gameTypePart}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(`/api/poker/peak-activity?venue_id=${encodeURIComponent(venueId)}&venue=${encodeURIComponent(venueName || '')}${gameTypePart}`).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(`/api/poker/venue-predictions-batch?venue_ids=${venueId}`).then(r => r.ok ? r.json() : null).catch(() => null),
       ]).then(([predData, heatData, batchData]) => {
         if (!mounted) return;
@@ -72,10 +74,10 @@ export default function BestTimeToGoWidget({ venueId, venueName, onAvailabilityC
 
     fetchAllData();
 
-    // Listen for live data mutations via global bus
+    // Listen for live data mutations via global bus (throttled to 5 min & silent so no spinner flash)
     const unsub = eventBus.on(EventType.DATA_MUTATED, (e) => {
-      if (e?.payload?.entity === 'live_tables') {
-        fetchAllData();
+      if (e?.payload?.entity === 'live_tables' && Date.now() - lastRefreshAt >= 5 * 60 * 1000) {
+        fetchAllData({ silent: true });
       }
     });
 

@@ -743,11 +743,12 @@ async function handler(req, res) {
         seriesData = merged;
       } catch (dbErr) {
         degraded = true;
+        seriesData = [];
         sourceWarnings.push('database_query_failed');
         console.warn('[App] Handled exception:', dbErr?.message || dbErr);
       }
 
-      let decodedSeriesData = seriesData.map(decodeSeriesPayload).filter(Boolean);
+      let decodedSeriesData = (Array.isArray(seriesData) ? seriesData : []).map(decodeSeriesPayload).filter(Boolean);
       if (venueFilterId) {
         const { data: venueRow, error: venueError } = await getSupabase()
           .from('poker_venues')

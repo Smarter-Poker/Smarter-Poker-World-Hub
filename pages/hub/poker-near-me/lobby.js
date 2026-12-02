@@ -419,7 +419,9 @@ export default function PokerNearMeLobby() {
   pageRef.current = page;
 
   const applyWideVenueFetch = useCallback((url, data) => {
-    const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+    const commercial = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+    const homeGroups = Array.isArray(data?.home_groups) ? data.home_groups : [];
+    const newVenues = homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial;
     wideVenueFetchRef.current = { url, limit: WIDE_VENUE_LIMIT };
     setVenues(newVenues);
     setHasMore(newVenues.length >= WIDE_VENUE_LIMIT);
@@ -1915,8 +1917,9 @@ export default function PokerNearMeLobby() {
           
           setLoading(true);
           cachedFetch(apiUrl).then(data => {
-            const newVenues = data?.data || data?.venues || (Array.isArray(data) ? data : []);
-            setPodSearchVenues(newVenues);
+            const commercial = data?.data || data?.venues || (Array.isArray(data) ? data : []);
+            const homeGroups = Array.isArray(data?.home_groups) ? data.home_groups : [];
+            setPodSearchVenues(homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial);
           }).catch(err => console.warn('Search fetch failed:', err))
           .finally(() => setLoading(false));
         };
@@ -2104,7 +2107,6 @@ export default function PokerNearMeLobby() {
               radiusMiles={filters.nmRadius}
               enableViewportSearch
               viewportState={mapStateFilter === 'all' ? '' : mapStateFilter}
-              onVenueSelect={(v) => { setSelectedVenueForReview(null); router.push(`/hub/venues/${v.id}`); }}
             />
           </div>
         );
@@ -2136,7 +2138,7 @@ export default function PokerNearMeLobby() {
       }
 
       case 'daily':
-        if (dailyTournaments.length === 0 && !loading) {
+        if (loading && dailyTournaments.length === 0) {
           component = (
             <div style={{ display: 'grid', gap: 10 }}>
               {[1,2,3,4,5].map(n => (
@@ -2158,13 +2160,22 @@ export default function PokerNearMeLobby() {
         break;
 
       case 'calendar':
-        // [WIRING FIX] `dailyTournaments` was passed but SeasonalCalendar's
-        // signature is ({ series, tours, onEventClick }) — the array was
-        // accepted and silently dropped, which read as if daily tournaments
-        // were on the calendar when they never were. Prop removed rather than
-        // left as a false signal; folding daily tournaments into the calendar
-        // needs a change inside SeasonalCalendar itself.
-        component = <SeasonalCalendar series={series} tours={tours} />;
+        component = (
+          <SeasonalCalendar
+            series={series}
+            tours={tours}
+            onEventClick={(ev) => {
+              if (!ev) return;
+              if (ev.eventType === 'tour_stop' && ev.tour_code) {
+                router.push(`/hub/tours/${encodeURIComponent(ev.tour_code)}`);
+              } else if (ev.id) {
+                router.push(`/hub/series/${encodeURIComponent(ev.id)}`);
+              } else if (ev.tour_code) {
+                router.push(`/hub/tours/${encodeURIComponent(ev.tour_code)}`);
+              }
+            }}
+          />
+        );
         break;
 
       case 'roadtrip':
@@ -2243,7 +2254,9 @@ export default function PokerNearMeLobby() {
               id: rawId,
               name: match?.name || match?.series_name || match?.tour_name || (isSeries ? 'Saved Series' : 'Saved Tour'),
               subtitle: [match?.city, match?.state].filter(Boolean).join(', '),
-              href: isSeries ? '/hub/poker-near-me/series' : '/hub/poker-tours',
+              href: isSeries
+                ? `/hub/series/${encodeURIComponent(rawId)}`
+                : `/hub/tours/${encodeURIComponent(match?.tour_code || rawId)}`,
             };
           });
 
@@ -2331,7 +2344,7 @@ export default function PokerNearMeLobby() {
         break;
 
       case 'alerts':
-        component = <TournamentAlerts dailyTournaments={dailyTournaments} userId={userId} userLocation={userLocation} />;
+        component = <TournamentAlerts dailyTournaments={dailyTournaments} venues={venues} userId={userId} userLocation={userLocation} />;
         break;
 
       case 'tripcost':

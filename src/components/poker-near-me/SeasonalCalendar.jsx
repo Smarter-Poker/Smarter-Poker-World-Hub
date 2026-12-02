@@ -68,7 +68,9 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
     const [selectedDay, setSelectedDay] = useState(null);
     const [filterType, setFilterType] = useState('All');
     const [filterBuyin, setFilterBuyin] = useState('All');
-    const [expandedMonth, setExpandedMonth] = useState(today.getMonth());
+    // months[0] is always the current month; using today.getMonth() (0..11) expanded
+    // months[11] (next year) in December instead of the current month.
+    const [expandedMonth, setExpandedMonth] = useState(0);
 
     // Build event list combining series + tours
     const allEvents = useMemo(() => {
@@ -89,16 +91,17 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
             }
         });
 
-        // Type filter
+        // Type filter — /api/poker/series emits `series_type`, tours emit `tour_type`
         if (filterType !== 'All') {
             const typeKey = filterType.toLowerCase().replace(' ', '_');
-            events = events.filter(e => (e.type || e.tour_type || '').toLowerCase().includes(typeKey));
+            events = events.filter(e => String(e.series_type || e.type || e.tour_type || '').toLowerCase().includes(typeKey));
         }
 
-        // Buy-in filter
+        // Buy-in filter — /api/poker/series emits `main_event_buyin`
         if (filterBuyin !== 'All') {
             events = events.filter(e => {
-                const buyin = e.buy_in || e.buyin || 0;
+                const buyin = Number(e.main_event_buyin || e.buy_in || e.buyin || 0);
+                if (!Number.isFinite(buyin) || buyin <= 0) return false;
                 if (filterBuyin === 'Under $300') return buyin < 300;
                 if (filterBuyin === '$300-$1000') return buyin >= 300 && buyin <= 1000;
                 if (filterBuyin === '$1000+') return buyin > 1000;
@@ -345,7 +348,9 @@ export default function SeasonalCalendar({ series = [], tours = [], onEventClick
                                         {ev.venue_name && <span>{ev.venue_name}</span>}
                                         {ev.start_date && <span> · {ev.start_date}{ev.end_date ? ` - ${ev.end_date}` : ''}</span>}
                                     </div>
-                                    {ev.guaranteed && <div className="sc-ev-gtd">${Number(ev.guaranteed).toLocaleString()} GTD</div>}
+                                    {(ev.main_event_guaranteed || ev.total_guaranteed || ev.guaranteed) && (
+                                        <div className="sc-ev-gtd">${Number(ev.main_event_guaranteed || ev.total_guaranteed || ev.guaranteed).toLocaleString()} GTD</div>
+                                    )}
                                 </div>
                             );
                         })}
