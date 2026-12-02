@@ -12390,7 +12390,9 @@
             "pages/hub/training/diagnostic.js",
             "src/lib/authUtils.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "empty": {
           "status": "implemented-or-detected",
@@ -12403,7 +12405,9 @@
             "src/lib/seo/hubPageSchema.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "error": {
           "status": "implemented-or-detected",
@@ -12413,7 +12417,9 @@
             "src/lib/supabase.js",
             "src/lib/training/boundedTrainingFetch.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "retry": {
           "status": "implemented-or-detected",
@@ -12422,7 +12428,9 @@
             "src/lib/authUtils.js",
             "src/lib/training/boundedTrainingFetch.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "success": {
           "status": "implemented-or-detected",
@@ -12431,7 +12439,9 @@
             "src/components/seo/SmarterQuickSignupSheet.jsx",
             "src/lib/authUtils.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "stale": {
           "status": "implemented-or-detected",
@@ -12446,7 +12456,9 @@
             "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "offline": {
           "status": "implemented-or-detected",
@@ -12455,7 +12467,9 @@
             "src/components/seo/SmarterQuickSignupSheet.jsx",
             "src/data/trainingImageHeaders.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "authExpiry": {
           "status": "implemented-or-detected",
@@ -12467,10 +12481,14 @@
             "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         }
       },
-      "existingTests": [],
+      "existingTests": [
+        "__tests__/bottom-nav-clearance.test.mjs"
+      ],
       "uncoveredStates": []
     },
     {
@@ -28520,7 +28538,9 @@
           "evidence": [
             "src/lib/authUtils.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "empty": {
           "status": "implemented-or-detected",
@@ -28533,7 +28553,9 @@
             "src/lib/seo/hubPageSchema.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "error": {
           "status": "implemented-or-detected",
@@ -28543,7 +28565,9 @@
             "src/lib/supabase.js",
             "src/lib/training/boundedTrainingFetch.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "retry": {
           "status": "implemented-or-detected",
@@ -28552,7 +28576,9 @@
             "src/lib/authUtils.js",
             "src/lib/training/boundedTrainingFetch.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "success": {
           "status": "implemented-or-detected",
@@ -28561,7 +28587,9 @@
             "src/components/seo/SmarterQuickSignupSheet.jsx",
             "src/lib/authUtils.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "stale": {
           "status": "implemented-or-detected",
@@ -28576,7 +28604,9 @@
             "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "offline": {
           "status": "implemented-or-detected",
@@ -28585,7 +28615,9 @@
             "src/components/seo/SmarterQuickSignupSheet.jsx",
             "src/data/trainingImageHeaders.js"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         },
         "authExpiry": {
           "status": "implemented-or-detected",
@@ -28597,10 +28629,14 @@
             "src/lib/supabaseKeys.js",
             "src/lib/venueCount.mjs"
           ],
-          "tests": []
+          "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs"
+          ]
         }
       },
-      "existingTests": [],
+      "existingTests": [
+        "__tests__/bottom-nav-clearance.test.mjs"
+      ],
       "uncoveredStates": []
     },
     {

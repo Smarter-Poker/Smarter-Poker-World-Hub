@@ -2018,7 +2018,7 @@ function TrainingResultPopupModal({
                                                     borderRadius: 6,
                                                     border: '1px solid rgba(192, 132, 252, 0.45)',
                                                     background: showAskJarvis ? 'rgba(168, 85, 247, 0.24)' : 'rgba(168, 85, 247, 0.12)',
-                                                    color: '#e9d5ff',
+                                                    color: '#f8fafc',
                                                     fontSize: 11,
                                                     fontWeight: 700,
                                                     cursor: 'pointer',
@@ -2078,7 +2078,7 @@ function TrainingResultPopupModal({
                                                 background: 'rgba(22, 10, 42, 0.9)',
                                                 border: '1px solid rgba(192, 132, 252, 0.35)',
                                                 fontSize: 12,
-                                                color: '#f3e8ff',
+                                                color: '#f8fafc',
                                                 display: 'flex',
                                                 flexDirection: 'column',
                                                 gap: 6,
@@ -2096,7 +2096,7 @@ function TrainingResultPopupModal({
                                                             borderRadius: 5,
                                                             border: '1px solid rgba(192, 132, 252, 0.4)',
                                                             background: 'rgba(168, 85, 247, 0.16)',
-                                                            color: '#e9d5ff',
+                                                            color: '#e2e8f0',
                                                             fontSize: 11,
                                                             cursor: 'pointer',
                                                         }}
@@ -2142,7 +2142,7 @@ function TrainingResultPopupModal({
                                                 </button>
                                             </div>
                                             {askJarvisReply?.answer && (
-                                                <div style={{ lineHeight: 1.45, color: '#e9d5ff' }}>
+                                                <div style={{ lineHeight: 1.45, color: '#f8fafc' }}>
                                                     {askJarvisReply.answer}
                                                 </div>
                                             )}
@@ -7039,7 +7039,7 @@ function UniversalDynamicTable({
                                     cursor: 'pointer',
                                     border: '1px solid rgba(251, 191, 36, 0.42)',
                                     background: speedGrindMode ? 'rgba(245, 158, 11, 0.24)' : 'rgba(255,255,255,0.04)',
-                                    color: speedGrindMode ? '#fde68a' : '#94a3b8',
+                                    color: speedGrindMode ? '#f8fafc' : '#94a3b8',
                                 }}
                             >
                                 {speedGrindMode ? 'Speed On' : 'Speed'}

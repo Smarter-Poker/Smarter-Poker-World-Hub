@@ -394,19 +394,21 @@ export function generateCuratedPokerConceptBatch({
 
     // Exact analytical math & canonical chart drills covering all 7 non-Pio/non-Nash-chart
     // games (107/107 exact coverage: adv-013, mtt-023, cash-001, mtt-022, cash-016, cash-005, mtt-018).
-    const exactMathDrill = !isFixedLimit && gIdLower === 'adv-013' && !isPloVariant
+    // Respect explicit variant switches (e.g. NLH / PLO5 / PLO6 / PLO8) and explicit targetStreet leak filters.
+    const allowExactMath = !isFixedLimit && !forcedStreet;
+    const exactMathDrill = allowExactMath && gIdLower === 'adv-013' && effectiveVariant === 'nlh'
       ? buildComboCountingDrill(index, level)
-      : !isFixedLimit && gIdLower === 'mtt-023' && !isPloVariant
+      : allowExactMath && gIdLower === 'mtt-023' && effectiveVariant === 'nlh'
         ? buildLateRegIcmDrill(index, level)
-        : !isFixedLimit && gIdLower === 'cash-001' && !isPloVariant
+        : allowExactMath && gIdLower === 'cash-001' && effectiveVariant === 'nlh'
           ? buildPreflopBlueprintDrill(index, level)
-          : !isFixedLimit && gIdLower === 'mtt-022' && !isPloVariant
+          : allowExactMath && gIdLower === 'mtt-022' && effectiveVariant === 'nlh'
             ? buildClockManagementDrill(index, level)
-            : !isFixedLimit && gIdLower === 'cash-016' && !isPloVariant
+            : allowExactMath && gIdLower === 'cash-016' && effectiveVariant === 'nlh'
               ? buildMultiwayPostflopDrill(index, level)
-              : !isFixedLimit && gIdLower === 'cash-005'
+              : allowExactMath && gIdLower === 'cash-005' && effectiveVariant === 'plo4'
                 ? buildPlo4CashMathDrill(index, level)
-                : !isFixedLimit && gIdLower === 'mtt-018'
+                : allowExactMath && gIdLower === 'mtt-018' && effectiveVariant === 'plo4'
                   ? buildPlo4MttMathDrill(index, level)
                   : null;
 
