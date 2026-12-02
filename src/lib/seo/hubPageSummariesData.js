@@ -943,17 +943,17 @@ export const HUB_PAGE_SUMMARIES = {
   'training-diagnostic': {
     heading: 'About The GTO Skill Diagnostic And 14-Day Study Plan',
     lead:
-      'The GTO Skill Diagnostic Calibrates Your Game Across Five Core Solver Pillars Using Audited PioSOLVER And Converged Nash Spots, Computes A Real BB/100 Leak Index By Position And Street From Your Verified Training History, And Generates A Focused 14-Day Study Plan. Free Skill Assessment.',
+      'The GTO Skill Diagnostic Calibrates Your Poker Strategy Across Five Core Solver Pillars Using Audited PioSOLVER 3.8.0 Postflop Solutions And Converged Nash Equilibrium Spots, Computes A Real BB/100 EV-Loss Leak Index By Seat Position And Street Directly From Your Verified Training History, And Generates A Focused 14-Day Personalized Study Plan. Free Skill Assessment.',
     links: [
       { name: 'GTO Training Hub', href: '/hub/training', text: 'Launch Verified Solver And Nash Training Games.' },
-      { name: 'GTO Spot Lab', href: '/hub/training/spot-lab', text: 'Inspect Node-Locked Exploits, Board Texture Aggregates, And Range Painting.' },
+      { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Inspect Audited PioSOLVER Postflop Matrices And Hand-Class EV.' },
       { name: 'Weakness Scanner', href: '/hub/training/weakness-scanner', text: 'Review Measured Positional And Street Accuracy.' },
     ],
   },
   'training-spot-lab': {
     heading: 'About The GTO Spot Lab, Node-Lock Diff, And Texture Aggregate',
     lead:
-      'The GTO Spot Lab Compares Audited PioSOLVER 3.8.0 Baseline Frequencies Against Five Exploitative Node-Locked Pool Archetypes, Aggregates C-Bet And Check Strategies Across Dry, Wet, Monotone, And Paired Textures, And Includes An Interactive 13x13 Range Painting Drill. Free Solver Study Lab.',
+      'The GTO Spot Lab Compares Audited PioSOLVER 3.8.0 Equilibrium Frequencies Against Five Exploitative Node-Locked Pool Archetypes Side By Side, Aggregates C-Bet And Check Strategies Across Dry, Wet, Monotone, And Paired Board Textures, And Includes An Interactive 13x13 Range Painting And Indifferent Combo Study Drill. Free Solver Study Lab.',
     links: [
       { name: 'Solutions Library', href: '/hub/training/solutions', text: 'Browse Validated PioSOLVER Postflop Matrices.' },
       { name: 'Custom Solve Studio', href: '/hub/training/custom-solve', text: 'Inspect Audited Matrices Or Queue On-Demand PioSOLVER 3.8.0 Solves.' },
