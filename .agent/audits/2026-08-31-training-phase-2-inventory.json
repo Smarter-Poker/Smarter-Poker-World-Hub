@@ -126473,7 +126473,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-wave7-wave8.test.mjs"
+      ]
     },
     {
       "file": "pages/api/training/audit-hand-history.js",
@@ -129378,7 +129380,8 @@
       ],
       "realtime": [],
       "tests": [
-        "__tests__/training-mega-upgrade.test.mjs"
+        "__tests__/training-mega-upgrade.test.mjs",
+        "__tests__/training-wave7-wave8.test.mjs"
       ]
     },
     {

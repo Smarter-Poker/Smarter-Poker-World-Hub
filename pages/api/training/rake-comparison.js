@@ -132,8 +132,8 @@ export default async function handler(req, res) {
     };
     for (const r of allRakedRows) {
       const h = String(r.scenario_hash || '');
-      if (h.includes('cash_raked_5pct_4bb')) tierBuckets.micro.rows.push(r);
-      else if (h.includes('cash_raked_25pct_1bb')) tierBuckets.high.rows.push(r);
+      if (h.includes('wave8-rake-micro-') || h.includes('cash_raked_5pct_4bb')) tierBuckets.micro.rows.push(r);
+      else if (h.includes('wave8-rake-high-') || h.includes('cash_raked_25pct_1bb')) tierBuckets.high.rows.push(r);
       else tierBuckets.mid.rows.push(r);
     }
 

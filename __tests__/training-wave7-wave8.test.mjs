@@ -120,6 +120,20 @@ test('3. Matrix-grounded Ask Jarvis Q&A derives answers strictly from solver mat
   assert.match(out.answer, /82%/);
   assert.match(out.answer, /27% suit-blocker shift/);
   assert.match(out.answer, /54\.2%/);
+
+  // Null-holding / undefined-metric callers must never throw a TypeError
+  const noHoldingOut = buildGroundedMatrixAnswer(
+    { ...fakeAnalysis, holding: null, handClass: null, topValueBlockedPct: undefined, potOddsPct: undefined },
+    'Suit Blocker Shift'
+  );
+  assert.equal(noHoldingOut.groundedAuthority, 'SOLVER_EXACT_MATRIX_PACKET');
+  assert.ok(noHoldingOut.answer.length > 0);
+
+  const rakeSrc = readText('pages/api/training/rake-comparison.js');
+  assert.match(rakeSrc, /wave8-rake-micro-/);
+  assert.match(rakeSrc, /wave8-rake-high-/);
+  const askSrc = readText('pages/api/training/ask-matrix.js');
+  assert.match(askSrc, /body\.heroCards/);
 });
 
 test('4. Diagnostic bb/100 leak index and PvP Elo K=32 math are exact', () => {
