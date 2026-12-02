@@ -1,0 +1,101 @@
+import React, { useMemo } from 'react';
+import { computePokerPassport } from '../../lib/poker-near-me/passport.mjs';
+
+/**
+ * Poker Room Passport & Milestones Card.
+ * Tracks unique rooms and states saved/checked into and highlights earned badges.
+ */
+export default function PokerPassportCard({ venues = [], checkins = null }) {
+  const passport = useMemo(() => {
+    const venueMap = new Map();
+    const fallbackEntries = [];
+    for (const v of venues || []) {
+      if (!v || v.id == null) continue;
+      venueMap.set(String(v.id), v);
+      fallbackEntries.push({
+        venue_id: v.id,
+        venue_name: v.name,
+        city: v.city,
+        state: v.state,
+      });
+    }
+    const sourceRows = Array.isArray(checkins) && checkins.length > 0 ? checkins : fallbackEntries;
+    return computePokerPassport(sourceRows, venueMap);
+  }, [venues, checkins]);
+
+  if (passport.uniqueRooms === 0) return null;
+
+  return (
+    <section
+      aria-label="Poker Room Passport"
+      data-testid="poker-passport-card"
+      style={{
+        padding: '14px 16px',
+        marginBottom: '16px',
+        borderRadius: '12px',
+        border: '1px solid rgba(56, 189, 248, 0.25)',
+        background: 'rgba(15, 23, 42, 0.78)',
+        color: '#f8fafc',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          marginBottom: '10px',
+        }}
+      >
+        <div>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700 }}>
+            Poker Room Passport
+          </h3>
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#94a3b8' }}>
+            {passport.uniqueRooms} {passport.uniqueRooms === 1 ? 'Room' : 'Rooms'} Across{' '}
+            {passport.uniqueStates} {passport.uniqueStates === 1 ? 'State' : 'States'}
+            {passport.statesList.length > 0 ? ` (${passport.statesList.join(', ')})` : ''}
+          </p>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: '999px',
+            background: 'rgba(37, 99, 235, 0.22)',
+            border: '1px solid rgba(59, 130, 246, 0.45)',
+            fontSize: '12px',
+            fontWeight: 600,
+            color: '#93c5fd',
+          }}
+        >
+          {passport.earnedCount}/{passport.badges.length} Badges
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+        {passport.badges.map((badge) => (
+          <span
+            key={badge.id}
+            style={{
+              padding: '4px 9px',
+              borderRadius: '999px',
+              fontSize: '12px',
+              fontWeight: 600,
+              border: badge.earned
+                ? '1px solid rgba(34, 197, 94, 0.45)'
+                : '1px solid rgba(148, 163, 184, 0.2)',
+              background: badge.earned
+                ? 'rgba(22, 163, 74, 0.18)'
+                : 'rgba(30, 41, 59, 0.45)',
+              color: badge.earned ? '#86efac' : '#94a3b8',
+            }}
+            title={badge.requirement}
+          >
+            {badge.earned ? '✓ ' : ''}{badge.label}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}

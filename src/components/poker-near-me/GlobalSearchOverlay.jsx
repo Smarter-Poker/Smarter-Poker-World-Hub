@@ -12,6 +12,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { resolveNicknameQuery } from '../../lib/poker-near-me/smartSearch.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -931,10 +932,12 @@ export default function GlobalSearchOverlay({
     }
   }, [onSearchChange, matchTours, matchSeries, cachedFetch, userLocation]);
 
-  // Full search on submit — supports natural language queries
+  // Full search on submit — supports natural language queries and popular room nicknames
   const handleSubmit = useCallback(async (e, overrideQuery) => {
     e?.preventDefault?.();
-    const rawQuery = (overrideQuery ?? localQuery).trim();
+    const submittedRaw = (overrideQuery ?? localQuery).trim();
+    const nicknameResolved = resolveNicknameQuery(submittedRaw);
+    const rawQuery = nicknameResolved.resolved || submittedRaw;
     if (!rawQuery && !savedSearchRef.current) return;
     if (savedSearchRef.current?.invalid) { setSearchError(true); setIsLoading(false); return; }
     inputRef.current?.blur();
@@ -1422,6 +1425,42 @@ export default function GlobalSearchOverlay({
           {/* INPUT phase — suggestions */}
           {phase === 'input' && (
             <div id="gso-suggestions" className="gso-console-list">
+
+              {/* One-tap quick discovery chips */}
+              {!localQuery.trim() && (
+                <div className="gso-section" data-testid="gso-quick-filter-chips">
+                  <SectionHeader icon="search" label="Quick Filters" count={6} />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '4px 0 6px' }}>
+                    {[
+                      'PLO Cash Games',
+                      'Tournaments Under $150',
+                      'GTD $10K+',
+                      'Las Vegas',
+                      'Texas Card Clubs',
+                      'Open 24 Hours',
+                    ].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => handleSuggestionClick(chip)}
+                        style={{
+                          minHeight: '36px',
+                          padding: '6px 12px',
+                          borderRadius: '999px',
+                          border: '1px solid rgba(56, 189, 248, 0.3)',
+                          background: 'rgba(15, 23, 42, 0.72)',
+                          color: '#e2e8f0',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Recent searches */}
               {!localQuery.trim() && recentSearches.length > 0 && (

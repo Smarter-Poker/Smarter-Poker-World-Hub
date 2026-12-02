@@ -24,6 +24,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import tournamentVenues from '../../../data/tournament-venues.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { normalizeTournamentGuarantee } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   combineDailyTournamentQueryResults,
@@ -567,6 +568,10 @@ async function handler(req, res) {
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };
               }).filter(Boolean);
+              tournaments = tournaments.map((t) => ({
+                  ...t,
+                  guaranteed: normalizeTournamentGuarantee(t.guaranteed, t.buy_in, t.tournament_name),
+              }));
           }
           if (error) {
               sourceWarnings.push(error.code === '57014' ? 'schedule_query_timeout' : 'schedule_query_unavailable');

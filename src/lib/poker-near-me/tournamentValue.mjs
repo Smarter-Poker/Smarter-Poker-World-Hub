@@ -236,3 +236,140 @@ export function buildVenueNavigationLinks(venue) {
       : null,
   };
 }
+
+/**
+ * Normalize a tournament guarantee value so legacy buy-in echoes (e.g., buy_in=60,
+ * guaranteed=60 on "$1K Gtd. NLH") are repaired into the real stated prize pool.
+ */
+export function normalizeTournamentGuarantee(guaranteed, buyIn, tournamentName = '') {
+  const bi = Number(buyIn);
+  const rawGtd = Number(guaranteed);
+  const name = String(tournamentName || '');
+
+  let parsedNameGtd = null;
+  const kmMatch = name.match(/\$\s*(\d+(?:\.\d+)?)\s*([KkMm])\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
+  if (kmMatch) {
+    const mult = kmMatch[2].toLowerCase() === 'm' ? 1_000_000 : 1_000;
+    parsedNameGtd = Math.round(Number.parseFloat(kmMatch[1]) * mult);
+  } else {
+    const numMatch = name.match(/\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
+    if (numMatch) {
+      parsedNameGtd = Number.parseInt(numMatch[1].replace(/,/g, ''), 10);
+    }
+  }
+
+  let effective = Number.isFinite(rawGtd) && rawGtd >= 100 ? Math.round(rawGtd) : null;
+  if (parsedNameGtd && parsedNameGtd >= 100 && parsedNameGtd <= 50_000_000) {
+    if (effective === null || (Number.isFinite(bi) && effective === bi && effective < parsedNameGtd)) {
+      effective = parsedNameGtd;
+    }
+  } else if (
+    effective !== null
+    && Number.isFinite(bi)
+    && effective === bi
+    && effective < 500
+  ) {
+    effective = null;
+  }
+  return effective;
+}
+
+/**
+ * Detect same-day / overlapping start-time conflicts in a player's personal festival itinerary.
+ */
+export function detectItineraryConflicts(events = []) {
+  const list = Array.isArray(events) ? events : [];
+  const byDate = new Map();
+  const conflictIds = new Set();
+  const conflictPairs = [];
+
+  for (let i = 0; i < list.length; i += 1) {
+    const evt = list[i];
+    const dateKey = String(evt?.start_date || evt?.event_date || '').slice(0, 10);
+    if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    if (!byDate.has(dateKey)) byDate.set(dateKey, []);
+    byDate.get(dateKey).push(evt);
+  }
+
+  for (const [dateKey, dayEvents] of byDate.entries()) {
+    if (dayEvents.length < 2) continue;
+    for (let i = 0; i < dayEvents.length; i += 1) {
+      for (let j = i + 1; j < dayEvents.length; j += 1) {
+        const a = dayEvents[i];
+        const b = dayEvents[j];
+        const ma = parseTimeToMinutes(a.start_time);
+        const mb = parseTimeToMinutes(b.start_time);
+        const overlap = ma === null || mb === null || Math.abs(ma - mb) < 180;
+        if (overlap) {
+          if (a.id != null) conflictIds.add(String(a.id));
+          if (b.id != null) conflictIds.add(String(b.id));
+          conflictPairs.push({
+            date: dateKey,
+            a: a.event_name || a.name || a.tournament_name || 'Event A',
+            b: b.event_name || b.name || b.tournament_name || 'Event B',
+          });
+        }
+      }
+    }
+  }
+
+  return { conflictIds, conflictPairs, hasConflicts: conflictPairs.length > 0 };
+}
+
+/**
+ * Generate a standalone RFC 5545 .ics string for a player's personal festival itinerary.
+ */
+export function buildItineraryIcs(title, events = []) {
+  const clean = (s) => String(s || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n')
+    .trim();
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Smarter.Poker//Festival Itinerary//EN',
+    'CALSCALE:GREGORIAN',
+    `X-WR-CALNAME:${clean(title || 'My Poker Festival Itinerary')}`,
+  ];
+  const dtstamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+
+  for (let idx = 0; idx < (events || []).length; idx += 1) {
+    const evt = events[idx];
+    const dateKey = String(evt?.start_date || evt?.event_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    const ymd = dateKey.replace(/-/g, '');
+    const mins = parseTimeToMinutes(evt.start_time);
+    const summary = evt.event_name || evt.tournament_name || evt.name || 'Poker Event';
+    const location = evt.venue_name || evt.venue || evt.location || '';
+    const buyinPart = evt.buy_in ? `Buy-In: $${Number(evt.buy_in).toLocaleString('en-US')}` : '';
+    const gtdVal = evt.guarantee || evt.guaranteed;
+    const gtdPart = gtdVal ? `Guaranteed: $${Number(gtdVal).toLocaleString('en-US')}` : '';
+    const desc = [buyinPart, gtdPart, evt.game_type ? `Game: ${evt.game_type}` : ''].filter(Boolean).join(' | ');
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:itinerary-${clean(evt.id || idx)}-${ymd}@smarter.poker`);
+    lines.push(`DTSTAMP:${dtstamp}`);
+    if (mins !== null) {
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      const endMins = Math.min(23 * 60 + 59, mins + 240);
+      const eh = String(Math.floor(endMins / 60)).padStart(2, '0');
+      const em = String(endMins % 60).padStart(2, '0');
+      lines.push(`DTSTART:${ymd}T${hh}${mm}00`);
+      lines.push(`DTEND:${ymd}T${eh}${em}00`);
+    } else {
+      lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+      lines.push(`DTEND;VALUE=DATE:${ymd}`);
+    }
+    lines.push(`SUMMARY:${clean(summary)}`);
+    if (location) lines.push(`LOCATION:${clean(location)}`);
+    if (desc) lines.push(`DESCRIPTION:${clean(desc)}`);
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}

@@ -230,7 +230,11 @@ export default function ReportGameModal({
               })
             : [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         if (!q) return sorted.slice(0, 20);
-        return sorted.filter(v => (v.name || '').toLowerCase().includes(q)).slice(0, 15);
+        return sorted.filter(v => (
+            (v.name || '').toLowerCase().includes(q)
+            || (v.city || '').toLowerCase().includes(q)
+            || (v.state || '').toLowerCase().includes(q)
+        )).slice(0, 15);
     }, [allVenues, venueSearch, userLocation]);
 
     // ─── Reset on open ───
@@ -342,6 +346,11 @@ export default function ReportGameModal({
             // 401 with no recovery path. getFreshAccessToken decodes exp and
             // refreshes when needed.
             const token = (await getFreshAccessToken()) || '';
+            if (!token) {
+                setError('Please Sign In To Report A Live Game.');
+                setSubmitting(false);
+                return;
+            }
 
             // ── Step 1: Report the live game ──────────────────────────────────
             // Skipped when a previous attempt already reported it and only the

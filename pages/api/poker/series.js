@@ -188,12 +188,19 @@ const TOUR_EVENT_DATA = {
   VENETIAN: venetianEvents,
 };
 
-// Build venue name → ID lookup for cross-linking
+// Build venue name → ID and ID → venue lookups for cross-linking
 const venuesList = Array.isArray(allVenuesData) ? allVenuesData : allVenuesData.venues || [];
 const venueNameLookup = {};
+const venueByIdLookup = new Map();
 venuesList.forEach(v => {
+  if (v.id != null) venueByIdLookup.set(String(v.id), v);
   if (v.name && v.id) venueNameLookup[v.name.toLowerCase()] = v.id;
 });
+
+function lookupVenueById(venueId) {
+  if (venueId == null || venueId === '') return null;
+  return venueByIdLookup.get(String(venueId)) || null;
+}
 
 function findVenueId(venueName) {
   if (!venueName) return null;
@@ -308,6 +315,7 @@ async function handler(req, res) {
         end_date,
         limit = 70,
         include_events,
+        include_unscheduled,
         venue_id,
       } = req.query;
 
@@ -323,6 +331,7 @@ async function handler(req, res) {
       end_date = safeString(end_date);
       limit = safeString(limit);
       include_events = safeString(include_events);
+      include_unscheduled = safeString(include_unscheduled);
       // ?venue_id= scopes the list to one room (the venue page's Related
       // Series). A malformed id is refused rather than silently ignored,
       // which would answer with the national list.
@@ -434,6 +443,11 @@ async function handler(req, res) {
               // Normalize poker_series fields to match tournament_series shape.
               // Echo back the id exactly as the caller sent it so the detail
               // page's follow/activity/results keys stay stable.
+              const resolvedSingleVenueId = ps.venue_id ?? findVenueId(ps.venue_name);
+              const linkedSingleVenue = lookupVenueById(resolvedSingleVenueId);
+              const resolvedSingleVenueName = (ps.venue_name && String(ps.venue_name).trim())
+                ? ps.venue_name
+                : (linkedSingleVenue?.name || ps.venue_name || '');
               singleSeries = {
                 id: numericId,
                 source_table: 'poker_series',
@@ -443,10 +457,12 @@ async function handler(req, res) {
                 series_uid: ps.series_uid,
                 tour: ps.tour,
                 tour_code: ps.tour,
-                venue: ps.venue_name,
-                venue_id: findVenueId(ps.venue_name),
-                city: ps.city,
-                state: ps.state,
+                venue: resolvedSingleVenueName,
+                venue_name: resolvedSingleVenueName,
+                venue_id: resolvedSingleVenueId,
+                venue_slug: linkedSingleVenue?.slug || null,
+                city: ps.city || linkedSingleVenue?.city || null,
+                state: ps.state || linkedSingleVenue?.state || null,
                 start_date: ps.start_date,
                 end_date: ps.end_date,
                 total_events: ps.event_count,
@@ -698,6 +714,11 @@ async function handler(req, res) {
           // New series — add it. The id is namespaced (see
           // POKER_SERIES_ROUTE_ID_OFFSET) so /api/poker/series?id=<this> cannot
           // resolve to an unrelated tournament_series row with the same int4 pk.
+          const resolvedVenueId = ps.venue_id ?? findVenueId(ps.venue_name);
+          const linkedVenue = lookupVenueById(resolvedVenueId);
+          const resolvedVenueName = (ps.venue_name && String(ps.venue_name).trim())
+            ? ps.venue_name
+            : (linkedVenue?.name || ps.venue_name || '');
           const newEntry = {
             id: toPokerSeriesRouteId(ps.id),
             source_table: 'poker_series',
@@ -707,10 +728,12 @@ async function handler(req, res) {
             short_name: ps.tour,
             series_uid: uid,
             tour: ps.tour,
-            venue: ps.venue_name,
-            venue_name: ps.venue_name,
-            city: ps.city,
-            state: ps.state,
+            venue: resolvedVenueName,
+            venue_name: resolvedVenueName,
+            venue_id: resolvedVenueId,
+            venue_slug: linkedVenue?.slug || null,
+            city: ps.city || linkedVenue?.city || null,
+            state: ps.state || linkedVenue?.state || null,
             start_date: ps.start_date,
             end_date: ps.end_date,
             total_events: ps.event_count,
@@ -733,9 +756,22 @@ async function handler(req, res) {
           if (uid && !uidMap.has(uid)) uidMap.set(uid, newEntry);
         }
 
-        const merged = [...mergedMap.values()].sort((a, b) =>
-          (a.start_date || '').localeCompare(b.start_date || '')
-        );
+        // Hydrate venue_slug on tournament_series rows too when venue_id is known
+        for (const entry of mergedMap.values()) {
+          if (!entry.venue_slug && entry.venue_id != null) {
+            const lv = lookupVenueById(entry.venue_id);
+            if (lv?.slug) entry.venue_slug = lv.slug;
+          }
+        }
+
+        // Sort dated series chronologically first; push undated rows to the end.
+        // Omit undated zero-event stubs from the default feed unless requested.
+        const includeUnscheduled = include_unscheduled === 'true';
+        const merged = [...mergedMap.values()]
+          .filter((s) => includeUnscheduled || Boolean(s.start_date || s.end_date || Number(s.event_count || s.total_events) > 0))
+          .sort((a, b) =>
+            (a.start_date || '9999-99-99').localeCompare(b.start_date || '9999-99-99')
+          );
 
         // A complete zero-row read is authoritative. Bundled files are build
         // snapshots without current provenance and cannot revive parents that

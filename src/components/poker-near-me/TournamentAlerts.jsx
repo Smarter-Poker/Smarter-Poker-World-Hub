@@ -143,7 +143,32 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
         const saved = loadPrefs();
         if (saved) setPrefs(prev => ({ ...prev, ...saved }));
         hydratedPrefsRef.current = true;
-    }, []);
+
+        // Hydrate cross-device server preferences when signed in (was write-only)
+        let token = authToken;
+        if (!token) {
+            try { token = getAccessToken(); } catch { token = null; }
+        }
+        if (!token) return;
+        let cancelled = false;
+        fetch('/api/poker/tournament-alerts', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+                if (cancelled || !json?.preferences) return;
+                const sp = json.preferences;
+                setPrefs((prev) => ({
+                    ...prev,
+                    gameTypes: Array.isArray(sp.preferred_formats) && sp.preferred_formats.length > 0 ? sp.preferred_formats : prev.gameTypes,
+                    minBuyin: sp.min_buyin != null ? sp.min_buyin : prev.minBuyin,
+                    maxBuyin: sp.max_buyin != null ? sp.max_buyin : prev.maxBuyin,
+                    pushEnabled: typeof sp.notify_via_push === 'boolean' ? sp.notify_via_push : prev.pushEnabled,
+                }));
+            })
+            .catch(() => { /* keep local device prefs cleanly */ });
+        return () => { cancelled = true; };
+    }, [authToken]);
 
     const [matches, setMatches] = useState([]);
     const [showSetup, setShowSetup] = useState(false);
@@ -353,10 +378,15 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     <div className="ta-pref-group">
                         <label>Distance</label>
                         <div className="ta-chips">
-                            {[25, 50, 100, 250].map(d => (
+                            {[25, 50, 100, 150].map(d => (
                                 <button type="button" key={d} className={'ta-chip' + (prefs.distanceMi === d ? ' active' : '')} aria-pressed={prefs.distanceMi === d} onClick={() => setPrefs(p => ({ ...p, distanceMi: d }))}>{d} Mi</button>
                             ))}
                         </div>
+                        {!userLocation && (
+                            <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#94a3b8' }}>
+                                Enable Location To Filter Alert Matches By Distance.
+                            </p>
+                        )}
                     </div>
 
                     <div className="ta-pref-group">
@@ -384,14 +414,30 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     {matches.slice(0, 10).map((t, i) => (
                         <div key={i} className="ta-match-card">
                             <div className="ta-match-header">
-                                <span className="ta-match-name">{t.name || t.tournament_name || 'Tournament'}</span>
+                                {t.venue_id ? (
+                                    <a href={`/hub/venues/${encodeURIComponent(String(t.venue_id))}`} className="ta-match-name" style={{ textDecoration: 'none', color: 'inherit' }}>
+                                        {t.name || t.tournament_name || 'Tournament'}
+                                    </a>
+                                ) : (
+                                    <span className="ta-match-name">{t.name || t.tournament_name || 'Tournament'}</span>
+                                )}
                                 {t.buy_in > 0 && <span className="ta-match-buyin">${t.buy_in}</span>}
                             </div>
-                            <div className="ta-match-details">
-                                {t.venue_name && <span>{t.venue_name}</span>}
-                                {t.game_type && <span> · {t.game_type}</span>}
-                                {t.start_time && <span> · {t.start_time}</span>}
-                                {t.day_of_week && <span> · {t.day_of_week}</span>}
+                            <div className="ta-match-details" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <span>
+                                    {t.venue_name && <span>{t.venue_name}</span>}
+                                    {t.game_type && <span> · {t.game_type}</span>}
+                                    {t.start_time && <span> · {t.start_time}</span>}
+                                    {t.day_of_week && <span> · {t.day_of_week}</span>}
+                                </span>
+                                {t.venue_id && /^\d+$/.test(String(t.venue_id)) && (
+                                    <a
+                                        href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
+                                        style={{ fontSize: '12px', fontWeight: 600, color: '#38bdf8', textDecoration: 'none' }}
+                                    >
+                                        Calendar (ICS)
+                                    </a>
+                                )}
                             </div>
                         </div>
                     ))}
