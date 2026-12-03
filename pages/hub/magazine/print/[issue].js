@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MagazinePageSheet } from '../../../../src/components/magazine/MagazineSpreadRenderer.js';
 import {
     computeSaddleStitchSpreads,
@@ -15,11 +15,24 @@ import {
 
 const SLUG_SHAPE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
+const PRINT_ISSUE_COLUMNS =
+    'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json';
+
+/**
+ * Draft issues (`review` / `accumulating`) stay private until an administrator
+ * publishes them. A browser never attaches an Authorization header to a
+ * document navigation, so this server render can only ever prove "published":
+ * it reads published rows only. An admin's `?preview=1` proof is upgraded in
+ * the browser by `useAdminMagazinePreview`, which asks the admin-gated
+ * `/api/news/magazine?includeReview=1` endpoint with the signed-in bearer token.
+ * Everyone else gets the published-only behaviour (a draft-only issue is not found).
+ */
 export async function getServerSideProps({ params, query, res }) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
     const rawParam = String(params?.issue || '').trim();
     const lowerParam = rawParam.toLowerCase();
+    const wantsPreview = query?.preview === '1' || query?.preview === 'true';
     const initialBleed = query?.bleed === '1' || query?.bleed === 'true';
     const initialImposition =
         String(query?.imposition || '').trim().toLowerCase() === 'booklet' ? 'booklet' : 'reader';
@@ -33,20 +46,29 @@ export async function getServerSideProps({ params, query, res }) {
         return { notFound: true };
     }
 
+    const previewSelector = wantsPreview ? (isLatest ? 'latest' : lowerParam) : '';
+    const previewShell = {
+        props: {
+            issueStatus: 'published',
+            initialBleed,
+            initialImposition,
+            manifest: null,
+            previewSelector,
+        },
+    };
+
     try {
         const { createClient } = await import('../../../../src/lib/supabaseServerClient.js');
         const sb = createClient();
 
         let queryBuilder = sb
             .from('magazine_issues')
-            .select(
-                'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json'
-            )
-            // in-list: bounded to 3 magazine issue statuses for print proof and press export
-            .in('status', ['published', 'review', 'accumulating']);
+            .select(PRINT_ISSUE_COLUMNS)
+            // Published only: drafts are served to verified admins by the API, never by SSR.
+            .eq('status', 'published');
 
         if (isLatest) {
-            queryBuilder = queryBuilder.order('issue_number', { ascending: false }).limit(4);
+            queryBuilder = queryBuilder.order('issue_number', { ascending: false }).limit(1);
         } else if (isPeriod) {
             queryBuilder = queryBuilder.eq('issue_period', lowerParam).order('issue_number', { ascending: false }).limit(2);
         } else if (isNumeric) {
@@ -62,35 +84,104 @@ export async function getServerSideProps({ params, query, res }) {
         if ((!rows || rows.length === 0) && isPeriod) {
             const alt = await sb
                 .from('magazine_issues')
-                .select(
-                    'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json'
-                )
-                // in-list: bounded to 3 magazine issue statuses
-                .in('status', ['published', 'review', 'accumulating'])
+                .select(PRINT_ISSUE_COLUMNS)
+                .eq('status', 'published')
                 .eq('slug', lowerParam)
                 .limit(1);
             rows = alt.data || [];
         }
 
-        if (!Array.isArray(rows) || rows.length === 0) {
-            return { notFound: true };
+        // Defence in depth: a draft row never reaches the server render.
+        const publishedRows = Array.isArray(rows) ? rows.filter((r) => r && r.status === 'published') : [];
+        if (publishedRows.length === 0) {
+            return wantsPreview ? previewShell : { notFound: true };
         }
 
-        const chosen = rows.find((r) => r.status === 'published') || rows[0];
+        const chosen = publishedRows[0];
         const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
 
         return {
             props: {
-                issueStatus: String(chosen.status || 'published'),
+                issueStatus: 'published',
                 initialBleed,
                 initialImposition,
                 manifest: JSON.parse(JSON.stringify(manifest)),
+                previewSelector,
             },
         };
     } catch (err) {
         console.warn('[magazine/print/[issue]] SSR error:', err?.message || err);
-        return { notFound: true };
+        return wantsPreview ? previewShell : { notFound: true };
     }
+}
+
+/**
+ * Admin-only draft proof. Asks the admin-gated magazine API with the signed-in
+ * bearer token; the API answers 401 to anyone who is not an administrator, and
+ * then the page keeps its published-only behaviour.
+ */
+function useAdminMagazinePreview(previewSelector) {
+    const [state, setState] = useState(() => ({ status: previewSelector ? 'checking' : 'idle', issue: null }));
+
+    useEffect(() => {
+        if (!previewSelector || typeof window === 'undefined') {
+            setState({ status: 'idle', issue: null });
+            return undefined;
+        }
+        let cancelled = false;
+        setState({ status: 'checking', issue: null });
+        (async () => {
+            try {
+                const { authedFetch, getAccessToken } = await import('../../../../src/lib/authUtils.js');
+                if (!getAccessToken()) {
+                    if (!cancelled) setState({ status: 'denied', issue: null });
+                    return;
+                }
+                const res = await authedFetch(
+                    `/api/news/magazine?issue=${encodeURIComponent(previewSelector)}&includeReview=1`,
+                    { method: 'GET', cache: 'no-store' }
+                );
+                const data = res.ok ? await res.json().catch(() => null) : null;
+                const row = data?.issue || null;
+                if (cancelled) return;
+                if (!data?.success || !row || !data?.manifest) {
+                    setState({ status: 'denied', issue: null });
+                    return;
+                }
+                setState({
+                    status: 'granted',
+                    issue: {
+                        status: String(row.status || 'published'),
+                        manifest: normalizeIssueManifest(data.manifest, row),
+                    },
+                });
+            } catch {
+                if (!cancelled) setState({ status: 'denied', issue: null });
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [previewSelector]);
+
+    return state;
+}
+
+/** Downloads an admin-only draft PDF with the bearer token (a plain link carries no Authorization header). */
+async function downloadAdminDraftPdf(href, filename) {
+    const { authedFetch } = await import('../../../../src/lib/authUtils.js');
+    const res = await authedFetch(href, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    return true;
 }
 
 const DARK_BLEED_PAGE_KINDS = new Set([
@@ -261,6 +352,79 @@ export default function SmarterPokerMagazinePrintSheetPage({
     issueStatus = 'published',
     initialBleed = false,
     initialImposition = 'reader',
+    manifest = null,
+    previewSelector = '',
+}) {
+    const preview = useAdminMagazinePreview(previewSelector);
+    const draft = preview.status === 'granted' ? preview.issue : null;
+
+    if (draft) {
+        return (
+            <MagazinePrintSheet
+                key={`preview:${draft.manifest?.slug || ''}:${draft.status}`}
+                issueStatus={draft.status}
+                initialBleed={initialBleed}
+                initialImposition={initialImposition}
+                manifest={draft.manifest}
+            />
+        );
+    }
+    if (!manifest) {
+        return <MagazinePreviewAccessNotice checking={preview.status === 'checking'} />;
+    }
+    return (
+        <MagazinePrintSheet
+            issueStatus={issueStatus}
+            initialBleed={initialBleed}
+            initialImposition={initialImposition}
+            manifest={manifest}
+        />
+    );
+}
+
+function MagazinePreviewAccessNotice({ checking }) {
+    return (
+        <>
+            <Head>
+                <title>{`${checking ? 'Checking Preview Access' : 'Issue Not Found'} | ${MAGAZINE_MASTHEAD}`}</title>
+                <meta name="robots" content="noindex,nofollow" />
+            </Head>
+            <div
+                style={{
+                    minHeight: '60vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '14px',
+                    padding: '40px 20px',
+                    background: '#05070a',
+                    color: '#ffffff',
+                    textAlign: 'center',
+                }}
+            >
+                <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 900 }}>
+                    {checking ? 'Checking Preview Access...' : 'Issue Not Found'}
+                </h1>
+                {!checking && (
+                    <p style={{ margin: 0, fontSize: '14.5px', color: '#9fb3c8', maxWidth: '460px' }}>
+                        This issue is not published yet. Browse every published issue in the magazine archive.
+                    </p>
+                )}
+                {!checking && (
+                    <Link href="/hub/magazine" style={{ color: '#4fc1b3', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}>
+                        &larr; All Issues
+                    </Link>
+                )}
+            </div>
+        </>
+    );
+}
+
+function MagazinePrintSheet({
+    issueStatus = 'published',
+    initialBleed = false,
+    initialImposition = 'reader',
     manifest,
 }) {
     const [showBleed, setShowBleed] = useState(Boolean(initialBleed));
@@ -305,7 +469,17 @@ export default function SmarterPokerMagazinePrintSheetPage({
     ].join('\n');
 
     const flipbookHref = `/hub/magazine/${safeManifest.slug}${issueStatus !== 'published' ? '?preview=1' : ''}`;
-    const pdfDownloadHref = `/api/news/magazine-pdf?issue=${encodeURIComponent(safeManifest.slug)}&download=1${issueStatus !== 'published' ? '&preview=1' : ''}`;
+    const isDraftProof = issueStatus !== 'published';
+    const pdfDownloadHref = `/api/news/magazine-pdf?issue=${encodeURIComponent(safeManifest.slug)}&download=1${isDraftProof ? '&preview=1' : ''}`;
+    const handlePdfDownloadClick = useCallback(
+        (e) => {
+            // A draft PDF is admin-only, and a plain link carries no Authorization header.
+            if (!isDraftProof) return;
+            e.preventDefault();
+            downloadAdminDraftPdf(pdfDownloadHref, `Smarter-Poker-Magazine-${safeManifest.slug}.pdf`).catch(() => {});
+        },
+        [isDraftProof, pdfDownloadHref, safeManifest.slug]
+    );
 
     return (
         <>
@@ -433,6 +607,7 @@ export default function SmarterPokerMagazinePrintSheetPage({
 
                         <a
                             href={pdfDownloadHref}
+                            onClick={handlePdfDownloadClick}
                             style={{
                                 background: '#102131',
                                 border: '1px solid #4fc1b3',
