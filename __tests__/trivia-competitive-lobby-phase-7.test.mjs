@@ -237,7 +237,7 @@ test('the briefing remains reachable in lobby Help and keeps its truthful mobile
     assert.match(BRIEFING, /import TriviaConsole from '\.\.\/console\/TriviaConsole'/);
     assert.match(BRIEFING, /title=\{getTournamentHeadline\(featuredTournament, scheduleNow\)\}/);
     assert.match(BRIEFING, /America\/Chicago \/ Official Nightly/);
-    assert.match(BRIEFING, />Smarter Horses</);
+    assert.match(BRIEFING, />House Players</);
     assert.match(BRIEFING, />Entry</);
     assert.match(BRIEFING, />Rake</);
     assert.match(BRIEFING, /Start 1 V 1/);

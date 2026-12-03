@@ -41,7 +41,7 @@ export default function NightlyInviteCard() {
     return (
         <section className={styles.nightlyInvite} aria-labelledby="daily-nightly-invite" data-testid="daily-nightly-invite">
             <h2 id="daily-nightly-invite" className="tc-label">Tonight’s Nightly Trivia</h2>
-            <p>8 PM CT. Single Elimination Against Players And Smarter Horses.</p>
+            <p>8 PM CT. Single Elimination. A Full 256-Seat Bracket.</p>
             {invite?.projectedLine ? <p className="tc-ink--blue">{invite.projectedLine}</p> : null}
             {invite?.firstNightlyFree ? <p className="tc-ink--green" data-testid="daily-nightly-free">Your First Nightly Is Free</p> : null}
             <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">Play Tonight’s Nightly</a>

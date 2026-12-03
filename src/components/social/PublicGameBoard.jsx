@@ -14,29 +14,23 @@
  */
 
 import { useRouter } from 'next/router';
-import React, { useState, useEffect } from 'react';
-
-// God-Mode Stack
-
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getAccessToken } from '../../../src/lib/authUtils';
-
-import dynamic from 'next/dynamic';
-const SharePostModal = dynamic(() => import('../../../src/components/social/SharePostModal'), {
-  ssr: false,
-});
-const ShareStreakLeaderboard = dynamic(
-  () => import('../../../src/components/social/ShareStreakLeaderboard'),
-  { ssr: false }
-);
+import { supabase } from '../../../src/lib/supabase';
+import ClubWaitlistModal from './ClubWaitlistModal';
 // Shared utilities — single source of truth (extracted from this file)
 import { SOCIAL_COLORS as C } from '../../../src/lib/socialHelpers';
 
 function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
   const router = useRouter();
   const [games, setGames] = useState([]);
+  const [waitlists, setWaitlists] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [gameSource, setGameSource] = useState(null); // 'commander' or null
+  const [gameSource, setGameSource] = useState(null); // 'commander' | 'social' | 'hybrid' | null
   const [commanderVenueId, setCommanderVenueId] = useState(null);
+  const [waitlistModalOpen, setWaitlistModalOpen] = useState(false);
+  const [waitlistInitialGame, setWaitlistInitialGame] = useState(null);
+  const debounceRef = useRef(null);
   const [playerName, setPlayerName] = useState(userName || '');
   // Sync playerName when userName prop updates (arrives async after auth)
   useEffect(() => {
@@ -78,31 +72,56 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
     setFollowLoading(false);
   };
 
-  const fetchGames = async () => {
+  const fetchGames = useCallback(async () => {
+    if (!pageId) return;
     try {
-      const res = await fetch(`/api/social/pages/games?page_id=${pageId}`);
+      const res = await fetch(`/api/social/pages/games?page_id=${pageId}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const json = await res.json();
       if (json.success) {
         setGames(json.data || []);
+        setWaitlists(json.waitlists || []);
         setTimerTick(0);
-        if (json.source === 'commander' && json.venue_id) {
-          setGameSource('commander');
-          setCommanderVenueId(json.venue_id);
-        }
+        if (json.source) setGameSource(json.source);
+        if (json.venue_id) setCommanderVenueId(json.venue_id);
       }
     } catch (e) {
       console.warn('Public games fetch error:', e);
     }
     setLoading(false);
-  };
+  }, [pageId]);
 
   useEffect(() => {
     checkFollowStatus();
     fetchGames();
-    const interval = setInterval(fetchGames, 15000);
+    const interval = setInterval(fetchGames, 20000);
     return () => clearInterval(interval);
-  }, [pageId]);
+  }, [pageId, fetchGames]);
+
+  // Supabase Realtime updates for Commander tables/sessions/waitlist & social games/seats
+  useEffect(() => {
+    if (!pageId) return;
+    const schedule = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => fetchGames(), 600);
+    };
+    let ch = supabase
+      .channel(`public-game-board:${pageId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games', filter: `page_id=eq.${pageId}` }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_game_seats' }, schedule);
+
+    if (commanderVenueId) {
+      ch = ch
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${commanderVenueId}` }, schedule)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${commanderVenueId}` }, schedule)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${commanderVenueId}` }, schedule);
+    }
+    ch.subscribe();
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      supabase.removeChannel(ch);
+    };
+  }, [pageId, commanderVenueId, fetchGames]);
 
   const showMsg = (msg) => {
     setActionMsg(msg);
@@ -184,42 +203,15 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
     }
   };
 
-  const handleJoinWaitlist = async (gameId) => {
-    if (!playerName.trim()) {
-      showMsg('Please enter your name first');
+  const handleJoinWaitlist = async (game) => {
+    // Open inline ClubWaitlistModal for Commander games (no follow-gate or redirect away!)
+    if (game?.source === 'commander' || (gameSource === 'commander' && commanderVenueId)) {
+      setWaitlistInitialGame(game ? { game_type: game.game_type, stakes: game.stakes, source: 'commander' } : null);
+      setWaitlistModalOpen(true);
       return;
     }
-    // Commander games: navigate to the Commander waitlist page
-    if (gameSource === 'commander' && commanderVenueId) {
-      router.push(`/hub/commander/waitlist/${commanderVenueId}`);
-      return;
-    }
-    try {
-      const token = getAccessToken();
-      const res = await fetch('/api/social/pages/games', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          action: 'join_waitlist',
-          game_id: gameId,
-          player_id: userId || null,
-          player_name: playerName.trim(),
-        }),
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const json = await res.json();
-      if (json.success) {
-        showMsg(`Added to waitlist (position #${json.position})`);
-        fetchGames();
-      } else {
-        showMsg(json.error || 'Could not join waitlist');
-      }
-    } catch (e) {
-      showMsg('Error joining waitlist');
-    }
+    setWaitlistInitialGame(game ? { game_id: game.id, game_type: game.game_type, stakes: game.stakes, source: 'social' } : null);
+    setWaitlistModalOpen(true);
   };
 
   const handleLeave = async (gameId) => {
@@ -341,14 +333,13 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
             style={{
               padding: '10px 14px',
               borderRadius: 8,
-              background: 'rgba(245,158,11,0.2)',
-              border: '1px solid rgba(245,158,11,0.5)',
+              background: 'rgba(34,211,238,0.16)',
+              border: '1px solid rgba(34,211,238,0.45)',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700 }}>⏳ Follow Request Pending</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#22D3EE' }}>Follow Request Pending</div>
             <div style={{ fontSize: 12, opacity: 0.85 }}>
-              The Host Needs To Approve Your Request Before You Can Sign Up For Games. Check Back
-              Soon!
+              The Host Needs To Approve Your Request Before You Can Reserve Social Club Seats.
             </div>
           </div>
         ) : (
@@ -557,21 +548,21 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
 
                 {/* Follow-gate / My seat status — above table */}
                 <div style={{ padding: '0 16px' }}>
-                  {!canInteract && (
+                  {!canInteract && game.source !== 'commander' && (
                     <div
                       style={{
                         padding: '8px 12px',
                         borderRadius: 8,
-                        background: 'rgba(245,158,11,0.15)',
-                        border: '1px solid rgba(245,158,11,0.3)',
+                        background: 'rgba(34,211,238,0.14)',
+                        border: '1px solid rgba(34,211,238,0.35)',
                         marginBottom: 8,
                         textAlign: 'center',
                       }}
                     >
-                      <span style={{ fontSize: 12, fontWeight: 600, color: '#fbbf24' }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: '#22D3EE' }}>
                         {followStatus === 'pending'
-                          ? '⏳ Approval pending - you can view but not join yet'
-                          : '🔒 Follow this page to sign up for games'}
+                          ? 'Approval pending — you can view games while waiting'
+                          : 'Follow this club page to reserve seats'}
                       </span>
                     </div>
                   )}
@@ -584,9 +575,9 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                         borderRadius: 8,
                         background:
                           myReservation.status === 'waitlist'
-                            ? 'rgba(245,158,11,0.15)'
+                            ? 'rgba(34,211,238,0.16)'
                             : 'rgba(34,197,94,0.15)',
-                        border: `1px solid ${myReservation.status === 'waitlist' ? 'rgba(245,158,11,0.3)' : 'rgba(34,197,94,0.3)'}`,
+                        border: `1px solid ${myReservation.status === 'waitlist' ? 'rgba(34,211,238,0.4)' : 'rgba(34,197,94,0.3)'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -812,7 +803,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                               : isCritical
                                 ? '#ef4444'
                                 : isLow
-                                  ? '#f59e0b'
+                                  ? '#f97316'
                                   : '#22c55e';
                             if (isExpired) timerText = 'EXPIRED';
                           } else {
@@ -820,7 +811,7 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                             const hrs = Math.floor(elapsed / 3600);
                             const mins = Math.floor((elapsed % 3600) / 60);
                             timerText = `${hrs}:${String(mins).padStart(2, '0')}`;
-                            timerColor = '#a78bfa';
+                            timerColor = '#38bdf8';
                           }
                         }
                       }
@@ -962,46 +953,54 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                   </div>
                 </div>
 
-                {/* Waitlist info */}
-                {waitlist.length > 0 && (
-                  <div style={{ padding: '6px 16px', fontSize: 11, color: '#a1a1aa' }}>
-                    <span style={{ fontWeight: 600, color: '#1877F2' }}>
-                      📋 Waitlist: {waitlist.map((w) => w.player_name?.split(' ')[0]).join(', ')}
+                {/* Waitlist info — real Commander + social waitlists */}
+                {((game.waitlist_players && game.waitlist_players.length > 0) || waitlist.length > 0) && (
+                  <div style={{ padding: '8px 16px', fontSize: 12, color: '#CBD5E1', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                    <span style={{ fontWeight: 700, color: '#22D3EE' }}>
+                      Waitlist ({game.waitlist_players?.length || waitlist.length}):
                     </span>
+                    {(game.waitlist_players?.length ? game.waitlist_players : waitlist).map((w, wi) => (
+                      <span
+                        key={w.id || wi}
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: 6,
+                          background: '#0F172A',
+                          border: '1px solid #334155',
+                          color: '#F8FAFC',
+                          fontSize: 11,
+                          fontWeight: 600,
+                        }}
+                      >
+                        #{wi + 1} {w.player_name}
+                      </span>
+                    ))}
                   </div>
                 )}
 
-                {/* ── Join Waitlist — Large Centered Button ── */}
-                {canInteract && !myReservation && (
+                {/* ── Join Waitlist — Always available for Commander clubs & approved social members ── */}
+                {(game.source === 'commander' || (canInteract && !myReservation)) && (
                   <div style={{ padding: '12px 16px 16px' }}>
                     <button
-                      onClick={() => handleJoinWaitlist(game.id)}
+                      type="button"
+                      onClick={() => handleJoinWaitlist(game)}
                       style={{
                         width: '100%',
-                        padding: '16px 24px',
+                        padding: '14px 20px',
                         borderRadius: 12,
                         border: 'none',
                         background: 'linear-gradient(135deg, #1877F2 0%, #1565c0 100%)',
-                        color: '#fff',
-                        fontSize: 18,
+                        color: '#FFFFFF',
+                        fontSize: 16,
                         fontWeight: 800,
                         cursor: 'pointer',
                         fontFamily: 'inherit',
-                        letterSpacing: 1,
+                        letterSpacing: 0.6,
                         textTransform: 'uppercase',
                         boxShadow: '0 4px 14px rgba(24,119,242,0.4)',
-                        transition: 'transform 0.1s, box-shadow 0.1s',
-                      }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.transform = 'scale(1.02)';
-                        e.currentTarget.style.boxShadow = '0 6px 20px rgba(24,119,242,0.5)';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.boxShadow = '0 4px 14px rgba(24,119,242,0.4)';
                       }}
                     >
-                      Join Waitlist
+                      Put Name On Waitlist {game.waitlist_count > 0 ? `(${game.waitlist_count} Waiting)` : ''}
                     </button>
                   </div>
                 )}
@@ -1010,6 +1009,78 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
           })}
         </div>
       )}
+
+      {/* Standalone Forming Waitlists (games with 0 running tables yet) */}
+      {waitlists.filter((w) => w.forming).length > 0 && (
+        <div
+          style={{
+            marginTop: 14,
+            background: '#0F172A',
+            borderRadius: 12,
+            border: '1px solid #334155',
+            padding: 14,
+            color: '#F8FAFC',
+          }}
+        >
+          <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8, color: '#22D3EE' }}>
+            Forming Waitlists
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {waitlists
+              .filter((w) => w.forming)
+              .map((wl) => (
+                <div
+                  key={wl.key}
+                  style={{
+                    padding: 10,
+                    borderRadius: 10,
+                    background: '#1E293B',
+                    border: '1px solid #334155',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>{wl.label}</div>
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                      {wl.count} Waiting: {(wl.players || []).map((p) => p.player_name).join(', ')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaitlistInitialGame({ game_type: wl.game_type, stakes: wl.stakes, game_id: wl.game_id || null, source: wl.source || 'commander' });
+                      setWaitlistModalOpen(true);
+                    }}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: '#1877F2',
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Join List
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      <ClubWaitlistModal
+        isOpen={waitlistModalOpen}
+        onClose={() => setWaitlistModalOpen(false)}
+        club={{ id: pageId, name: pageName, linked_venue_id: commanderVenueId }}
+        initialGame={waitlistInitialGame}
+        onUpdated={fetchGames}
+      />
+
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );

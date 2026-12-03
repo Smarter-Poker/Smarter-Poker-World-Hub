@@ -1,8 +1,10 @@
 /**
  * TrendingVenues.jsx — Widget showing venues with the most check-ins today.
- * Rendered in the social media feed to encourage check-in engagement.
+ * Rendered in the social media feed to encourage check-in engagement AND
+ * provide direct navigation to each venue's Club Social Page / live tables.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { eventBus, EventType } from '../../engine/EventBus';
 
 const C = {
@@ -25,8 +27,6 @@ export default function TrendingVenues({ onCheckIn }) {
         try {
             const res = await fetch('/api/poker/checkins/trending?limit=5');
             const data = await res.json();
-            // No bare `return` here: it skipped the setLoading(false) below and
-            // pinned `loading` true forever on a success:false response.
             if (data.success && isMountedRef.current) setVenues(data.venues || []);
         } catch { /* silent */ }
         finally {
@@ -47,7 +47,6 @@ export default function TrendingVenues({ onCheckIn }) {
     // Auto-refresh when a check-in is created
     useEffect(() => {
         const unsub = eventBus.on(EventType.VENUE_CHECKIN_CREATED, () => {
-            // Delay slightly to let the DB write settle
             setTimeout(() => fetchTrending(), 1000);
         });
         return unsub;
@@ -75,8 +74,8 @@ export default function TrendingVenues({ onCheckIn }) {
                     </span>
                 </div>
                 <span style={{
-                    fontSize: 11, fontWeight: 600, color: '#E65100',
-                    padding: '2px 8px', borderRadius: 10, background: '#FFF3E0',
+                    fontSize: 11, fontWeight: 700, color: '#059669',
+                    padding: '2px 8px', borderRadius: 10, background: '#ECFDF5',
                 }}>
                     LIVE
                 </span>
@@ -84,69 +83,80 @@ export default function TrendingVenues({ onCheckIn }) {
 
             {/* Venue List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {venues.map((v, i) => (
-                    <button
-                        key={v.venue_id}
-                        onClick={() => onCheckIn?.({
-                            id: v.venue_id,
-                            name: v.venue_name,
-                            city: v.city,
-                            state: v.state,
-                        })}
-                        style={{
-                            display: 'flex', alignItems: 'center', gap: 10,
-                            padding: '8px 10px', border: 'none', background: 'transparent',
-                            borderRadius: 8, cursor: 'pointer', textAlign: 'left',
-                            transition: 'background 0.15s', width: '100%',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = C.bg}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    >
-                        {/* Rank Badge */}
-                        <div style={{
-                            width: 26, height: 26, borderRadius: '50%',
-                            background: i === 0 ? '#FFD700' : i === 1 ? '#C0C0C0' : i === 2 ? '#CD7F32' : C.bg,
-                            color: i < 3 ? '#fff' : C.text,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 12, fontWeight: 800, flexShrink: 0,
-                        }}>
-                            {i + 1}
-                        </div>
-
-                        {/* Venue Info */}
-                        <div style={{ flex: 1, minWidth: 0 }}>
+                {venues.map((v, i) => {
+                    const clubPageHref = v.social_page_slug
+                        ? `/hub/social-pages/${v.social_page_slug}?tab=games`
+                        : `/club/${v.venue_id}`;
+                    return (
+                        <div
+                            key={v.venue_id}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: 10,
+                                padding: '8px 10px', borderRadius: 8,
+                                transition: 'background 0.15s',
+                            }}
+                            onMouseEnter={e => e.currentTarget.style.background = C.bg}
+                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        >
+                            {/* Rank Badge */}
                             <div style={{
-                                fontSize: 13, fontWeight: 600, color: C.text,
-                                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                width: 26, height: 26, borderRadius: '50%',
+                                background: i === 0 ? '#1877F2' : i === 1 ? '#0EA5E9' : i === 2 ? '#10B981' : C.bg,
+                                color: i < 3 ? '#FFFFFF' : C.text,
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                fontSize: 12, fontWeight: 800, flexShrink: 0,
                             }}>
-                                {v.venue_name}
+                                {i + 1}
                             </div>
-                            <div style={{ fontSize: 11, color: C.textSec }}>
-                                {[v.city, v.state].filter(Boolean).join(', ')}
-                            </div>
-                        </div>
 
-                        {/* Count Badge + Trend */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                            {v.trend === 'rising' && (
-                                <span style={{ fontSize: 11, color: '#22c55e', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 2 }}>
-                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="3"><path d="M7 17l5-5 5 5"/><path d="M7 12l5-5 5 5"/></svg>
-                                </span>
-                            )}
-                            {v.trend === 'hot' && (
-                                <span style={{ fontSize: 12 }} title="Hot venue">🔥</span>
-                            )}
-                            <div style={{
-                                padding: '3px 8px', borderRadius: 12,
-                                background: v.trend === 'rising' ? '#ECFDF5' : '#FFF3E0',
-                                color: v.trend === 'rising' ? '#059669' : '#E65100',
-                                fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
-                            }}>
-                                {v.count} {v.count === 1 ? 'check-in' : 'check-ins'}
+                            {/* Venue Info — direct link to Club Page & Live Tables */}
+                            <Link
+                                href={clubPageHref}
+                                style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}
+                            >
+                                <div style={{
+                                    fontSize: 13, fontWeight: 700, color: C.text,
+                                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                }}>
+                                    {v.venue_name}
+                                </div>
+                                <div style={{ fontSize: 11, color: C.textSec }}>
+                                    {[v.city, v.state].filter(Boolean).join(', ')}
+                                    {' · '}
+                                    <span style={{ color: C.blue, fontWeight: 600 }}>Live Tables &amp; Club Page</span>
+                                </div>
+                            </Link>
+
+                            {/* Count Badge + Check-In Button */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                <div style={{
+                                    padding: '3px 8px', borderRadius: 12,
+                                    background: v.trend === 'rising' ? '#ECFDF5' : '#EFF6FF',
+                                    color: v.trend === 'rising' ? '#059669' : '#1877F2',
+                                    fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
+                                }}>
+                                    {v.count} {v.count === 1 ? 'check-in' : 'check-ins'}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => onCheckIn?.({
+                                        id: v.venue_id,
+                                        name: v.venue_name,
+                                        city: v.city,
+                                        state: v.state,
+                                    })}
+                                    style={{
+                                        padding: '4px 9px', borderRadius: 8, border: `1px solid ${C.border}`,
+                                        background: C.card, color: C.text, fontSize: 11, fontWeight: 700,
+                                        cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    Check In
+                                </button>
                             </div>
                         </div>
-                    </button>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );

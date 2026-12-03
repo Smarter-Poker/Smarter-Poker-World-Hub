@@ -245,9 +245,10 @@ test('history opens the selected event summary and receipt without the eight-day
     assert.doesNotMatch(action, /nightlyRequest\('schedule'/);
 });
 
-test('every horse and current bracket path is disclosed exactly', () => {
-    assert.equal(participantLabel({ displayName: 'RiverBot', participantKind: 'horse' }), 'RiverBot (Smarter Horse)');
-    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'Smarter Horse');
+test('no opponent is ever named or labelled Horse, and the bracket path is exact', () => {
+    assert.equal(participantLabel({ displayName: 'RiverBot', participantKind: 'horse' }), 'RiverBot');
+    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'House Player');
+    assert.equal(participantLabel({ displayName: 'Horse 014', participantKind: 'horse' }), 'House Player');
     assert.deepEqual([...currentPathMatchupIds({ history: [{ matchupId: 'past' }], current: { matchupId: 'now' } })], ['past', 'now']);
     assert.match(sections, /participantLabel\(seat\)/);
     assert.match(sections, /participantLabel\(opponent\)/);

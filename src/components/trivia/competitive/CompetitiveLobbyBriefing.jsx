@@ -552,7 +552,7 @@ export default function CompetitiveLobbyBriefing({
                                 <dd>{formatMetric(featuredTournament?.humansEntered)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>Smarter Horses</dt>
+                                <dt>House Players</dt>
                                 <dd>{formatLobbyHorseMetric(featuredTournament)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
@@ -567,8 +567,8 @@ export default function CompetitiveLobbyBriefing({
                         <p className={styles.zoneDetail}>
                             {featuredTournament
                                 ? firstNightlyFree
-                                    ? 'Your First Nightly Is Free. Single elimination. Human and Smarter Horse entries are disclosed before play.'
-                                    : 'Single elimination. Human and Smarter Horse entries are disclosed before play.'
+                                    ? 'Your First Nightly Is Free. Single elimination. A full 256-seat bracket every night.'
+                                    : 'Single elimination. A full 256-seat bracket every night.'
                                 : tournamentsEnabled
                                     ? 'Waiting for the official nightly event to be posted.'
                                     : 'Nightly tournament upgrades are in progress.'}

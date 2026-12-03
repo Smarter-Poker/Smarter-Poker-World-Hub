@@ -5,14 +5,18 @@
  *   - `?list=1`                          -> Published issues list (`status = 'published'`)
  *   - `?issue=latest|<slug>|<number>`    -> Single published issue + normalized 44-page manifest
  *   - Admin/Cron with `?includeReview=1` -> Includes `accumulating`/`review` issues + `vaultSummary`
- *   - Cron `GET ?action=monthly_publish` -> 1st-of-month OpenClaw automated compile + publish
+ *   - Cron `GET ?action=monthly_draft`   -> 1st-of-month OpenClaw autopilot: harvest + compile the month
+ *                                           just ended into a private `review` draft, run the quality gate
+ *                                           and bell the admins. It never publishes (MAG LAW 38).
  *
  * Admin / Cron POST:
  *   - `action: 'harvest'`                -> Harvests current/target `issuePeriod` vault
  *   - `action: 'compile'`                -> Compiles 44-page Card Player manifest into `review`
  *   - `action: 'publish'`                -> Publishes online, pings IndexNow, inserts Bell notifications,
  *                                           and optionally dispatches Cover-Reveal email once atomically
- *   - `action: 'monthly_publish'`        -> Harvests + compiles `previousIssuePeriod()` + publishes
+ *   - `action: 'monthly_draft'`          -> Harvests + compiles `previousIssuePeriod()` into a gated draft
+ *   - `action: 'monthly_publish'`        -> Old name of `monthly_draft` (still drafts only, never publishes)
+ *   - Publishing refuses an issue that fails the quality gate; only a signed-in admin can override it.
  *   - `action: 'pin_item'` / `'exclude_item'` -> Editorial vault item controls
  *   - `action: 'test_email'`             -> Dispatches `[TEST]` Cover-Reveal email & returns `htmlPreview`
  */
@@ -45,6 +49,7 @@ import {
     compileMonthlyMagazineIssue,
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
+import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -453,7 +458,106 @@ async function dispatchCoverRevealBroadcast(sb, { issue, manifest, siteUrl, crea
     };
 }
 
-async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUrl, createdBy = null }) {
+/** Thrown when an issue fails the quality gate at publish time; carries the report. */
+export class MagazineQualityGateError extends Error {
+    constructor(report) {
+        const first = report?.blocking?.[0]?.message || 'The issue failed the quality gate.';
+        super(`Magazine Issue Failed The Quality Gate: ${first}`);
+        this.name = 'MagazineQualityGateError';
+        this.report = report;
+    }
+}
+
+async function loadIssueVaultItems(sb, period) {
+    try {
+        const { data } = await sb.from('magazine_vault_items').select('*').eq('issue_period', period).limit(1000);
+        return Array.isArray(data) ? data : [];
+    } catch {
+        return [];
+    }
+}
+
+/** An override is honoured only from a signed-in administrator who typed the confirmation. */
+export function isQualityGateOverride(auth, body = {}) {
+    return (
+        auth?.kind === 'admin' &&
+        Boolean(auth?.userId) &&
+        body?.overrideQualityGate === true &&
+        String(body?.confirmOverride || '').trim() === 'PUBLISH_DESPITE_QUALITY_GATE'
+    );
+}
+
+/**
+ * Bells every administrator that a new issue draft is waiting for its final
+ * check. In-app only (`_push: 'none'`), never members, never email.
+ */
+async function notifyAdminsDraftReady(sb, { issue, manifest, qualityGate }) {
+    try {
+        const { data: admins } = await sb
+            .from('profiles')
+            .select('id, role, is_admin')
+            // in-list: bounded 3 admin role constants
+            .in('role', ADMIN_ROLES.slice(0, 3))
+            .limit(50);
+        const { data: flagged } = await sb.from('profiles').select('id').eq('is_admin', true).limit(50);
+        const ids = [...new Set([...(admins || []), ...(flagged || [])].map((p) => p?.id).filter(Boolean).map(String))];
+        if (!ids.length) return 0;
+        const blockingCount = Array.isArray(qualityGate?.blocking) ? qualityGate.blocking.length : 0;
+        const label = manifest?.periodLabel || issue?.issue_period || 'This Month';
+        const message = qualityGate?.passed
+            ? `The ${label} draft passed every layout and fact check and is ready for your final look.`
+            : `The ${label} draft needs ${blockingCount} fix${blockingCount === 1 ? '' : 'es'} before it can publish.`;
+        await sb.from('notifications').insert(
+            ids.map((uid) => ({
+                user_id: uid,
+                type: 'monthly_magazine_draft_ready',
+                title: stripMagazineDashes(`Magazine Draft Ready: ${label}`),
+                message: stripMagazineDashes(message),
+                action_url: '/admin/newsletter',
+                link: '/admin/newsletter',
+                data: {
+                    kind: 'monthly_magazine_draft',
+                    issuePeriod: issue?.issue_period || manifest?.issuePeriod || '',
+                    passed: Boolean(qualityGate?.passed),
+                    blocking: blockingCount,
+                    url: '/admin/newsletter',
+                    link: '/admin/newsletter',
+                    action_url: '/admin/newsletter',
+                    _push: 'none',
+                },
+                read: false,
+                is_read: false,
+            }))
+        );
+        return ids.length;
+    } catch {
+        return 0;
+    }
+}
+
+/**
+ * The monthly autopilot: harvest the month, compile a private `review` draft,
+ * run the quality gate and tell the admins. It never publishes.
+ */
+async function draftMonthlyIssue(sb, { issuePeriod, siteUrl }) {
+    await harvestMonthlyMagazineVault(sb, {
+        issuePeriod,
+        externalBudgetMs: 18_000,
+    });
+    const compiled = await compileMonthlyMagazineIssue(sb, {
+        issuePeriod,
+        siteUrl,
+    });
+    const qualityGate = compiled.qualityGate || compiled.manifest?.meta?.qualityGate || null;
+    const isNewDraft =
+        !compiled.editorialLocked && !compiled.blockedByQualityGate && compiled.issue?.status !== 'published';
+    const notifiedAdmins = isNewDraft
+        ? await notifyAdminsDraftReady(sb, { issue: compiled.issue, manifest: compiled.manifest, qualityGate })
+        : 0;
+    return { ...compiled, qualityGate, notifiedAdmins };
+}
+
+async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUrl, createdBy = null, overrideQualityGate = false }) {
     let existingRows = [];
     try {
         const { data } = await sb
@@ -471,15 +575,40 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
     let manifest;
 
     if (!issue || !issue.manifest_json) {
+        // Nothing compiled yet: compile a private draft first, then gate it.
         const compiled = await compileMonthlyMagazineIssue(sb, {
             issuePeriod,
-            status: 'published',
             siteUrl,
         });
         issue = compiled.issue;
         manifest = compiled.manifest;
     } else {
         manifest = normalizeIssueManifest(issue.manifest_json, issue);
+    }
+
+    // The quality gate (MAG LAW 38): an issue goes public only when it passes,
+    // checked again here against what will actually print. An issue that is
+    // already live is a refresh and is not re-gated.
+    if (!wasAlreadyPublished) {
+        const vaultItems = await loadIssueVaultItems(sb, issuePeriod);
+        const report = auditMagazineManifest(manifest, { vaultItems, now: new Date() });
+        const nextMeta = {
+            ...(manifest.meta || {}),
+            qualityGate: { ...report, repairs: manifest.meta?.qualityGate?.repairs || [] },
+            ...(overrideQualityGate && !report.passed
+                ? { qualityGateOverride: { by: createdBy, at: new Date().toISOString(), blocking: report.blocking.length } }
+                : {}),
+        };
+        manifest = { ...manifest, meta: nextMeta };
+        if (issue?.id) {
+            await sb
+                .from('magazine_issues')
+                .update({ manifest_json: manifest, updated_at: new Date().toISOString() })
+                .eq('id', issue.id);
+        }
+        if (!report.passed && !overrideQualityGate) {
+            throw new MagazineQualityGateError(report);
+        }
     }
 
     const nowIso = new Date().toISOString();
@@ -610,7 +739,7 @@ export default async function handler(req, res) {
     const siteUrl = String(process.env.NEXT_PUBLIC_SITE_URL || MAGAZINE_SITE_URL).replace(/\/+$/, '');
 
     try {
-        // ── 1. Public / Admin GET (unless GET carries a cron action like `?action=monthly_publish`) ──
+        // ── 1. Public / Admin GET (unless GET carries a cron action like `?action=monthly_draft`) ──
         if (req.method === 'GET' && !isActionGet) {
             const wantsReview = ['1', 'true', 'yes'].includes(safeQ(req.query?.includeReview).toLowerCase());
             const auth = wantsReview ? await authorizeAdminOrCron(req, sb) : null;
@@ -692,7 +821,7 @@ export default async function handler(req, res) {
             });
         }
 
-        // ── 2. Authorized Admin / Cron Actions (`POST` or `GET ?action=monthly_publish`) ──
+        // ── 2. Authorized Admin / Cron Actions (`POST` or `GET ?action=monthly_draft`) ──
         res.setHeader('Cache-Control', 'private, no-store');
         const auth = await authorizeAdminOrCron(req, sb);
         if (!auth) {
@@ -842,6 +971,7 @@ export default async function handler(req, res) {
                 action: 'compile',
                 issue: compiled.issue,
                 manifest: compiled.manifest,
+                qualityGate: compiled.qualityGate || compiled.manifest?.meta?.qualityGate || null,
                 htmlPreview: emailPreview.html,
                 subjectPreview: emailPreview.subject,
                 vaultSummary,
@@ -851,12 +981,26 @@ export default async function handler(req, res) {
         if (action === 'publish') {
             const period = rawPeriod || currentIssuePeriod();
             const sendEmail = body.sendEmail === true;
-            const published = await publishCompiledIssue(sb, {
-                issuePeriod: period,
-                sendEmail,
-                siteUrl,
-                createdBy: auth.userId,
-            });
+            let published;
+            try {
+                published = await publishCompiledIssue(sb, {
+                    issuePeriod: period,
+                    sendEmail,
+                    siteUrl,
+                    createdBy: auth.userId,
+                    overrideQualityGate: isQualityGateOverride(auth, body),
+                });
+            } catch (gateErr) {
+                if (gateErr instanceof MagazineQualityGateError) {
+                    return res.status(409).json({
+                        success: false,
+                        action: 'publish',
+                        error: gateErr.message,
+                        qualityGate: gateErr.report,
+                    });
+                }
+                throw gateErr;
+            }
             return res.status(200).json({
                 success: true,
                 action: 'publish',
@@ -865,41 +1009,25 @@ export default async function handler(req, res) {
                 emailOutcome: published.emailOutcome,
                 emailCampaignId: published.issue?.email_campaign_id || null,
                 htmlPreview: published.htmlPreview,
+                qualityGate: published.manifest?.meta?.qualityGate || null,
             });
         }
 
-        if (action === 'monthly_publish') {
+        // The monthly autopilot drafts only. `monthly_publish` is its old name,
+        // kept so a scheduler still on the old URL drafts instead of publishing.
+        if (action === 'monthly_draft' || action === 'monthly_publish') {
             const period = rawPeriod || previousIssuePeriod();
-            await harvestMonthlyMagazineVault(sb, {
-                issuePeriod: period,
-                externalBudgetMs: 18_000,
-            });
-            await compileMonthlyMagazineIssue(sb, {
-                issuePeriod: period,
-                siteUrl,
-            });
-            const wantEmail =
-                typeof body.sendEmail === 'boolean'
-                    ? body.sendEmail
-                    : req.query?.sendEmail !== undefined
-                      ? ['1', 'true', 'yes'].includes(safeQ(req.query.sendEmail).toLowerCase())
-                      : Boolean(resendApiKey());
-
-            const published = await publishCompiledIssue(sb, {
-                issuePeriod: period,
-                sendEmail: wantEmail,
-                siteUrl,
-                createdBy: auth.userId,
-            });
-
+            const drafted = await draftMonthlyIssue(sb, { issuePeriod: period, siteUrl });
             return res.status(200).json({
                 success: true,
-                action: 'monthly_publish',
+                action: 'monthly_draft',
                 issuePeriod: period,
-                issue: published.issue,
-                manifest: published.manifest,
-                emailOutcome: published.emailOutcome,
-                emailCampaignId: published.issue?.email_campaign_id || null,
+                status: drafted.issue?.status || null,
+                editorialLocked: Boolean(drafted.editorialLocked),
+                blockedByQualityGate: Boolean(drafted.blockedByQualityGate),
+                qualityGate: drafted.qualityGate,
+                notifiedAdmins: drafted.notifiedAdmins,
+                published: false,
             });
         }
 
@@ -1018,7 +1146,7 @@ export default async function handler(req, res) {
 
         return res.status(400).json({
             success: false,
-            error: 'Unsupported Action. Expected harvest, compile, publish, monthly_publish, pin_item, exclude_item, Or test_email.',
+            error: 'Unsupported Action. Expected harvest, compile, publish, monthly_draft, pin_item, exclude_item, Or test_email.',
         });
     } catch (error) {
         try {

@@ -184,7 +184,7 @@ export default function MonthlyChampionshipPanel() {
                         return (
                             <li key={`${row.participantId}-${row.rank}`} className="tc-row">
                                 <span className="tc-row__label">
-                                    #{row.rank} {row.displayName}{row.participantKind === 'horse' ? ' (Smarter Horse)' : ''}{isQualified ? ` [Top ${qualifierCutoff} Qualifier]` : ''}
+                                    #{row.rank} {row.displayName}{isQualified ? ` [Top ${qualifierCutoff} Qualifier]` : ''}
                                 </span>
                                 <span className="tc-row__value tc-ink--blue">
                                     {exactDiamonds(row.points)} Pts | {row.wins}W | {row.cashes} Cash | {exactDiamonds(row.totalPayout)} Diamonds

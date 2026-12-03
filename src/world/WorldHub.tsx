@@ -382,27 +382,29 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         return () => window.removeEventListener('hub-cards-hidden-changed', handleCardsHiddenChanged);
     }, []);
 
-    // Build carousel orbs — inject Toke Tracker (always) and Commander card
+    // Build carousel orbs — inject Toke Tracker and Club Commander for every
+    // account (Dan, 2026-12-02: "NOTHING SHOULD BE HIDDEN ANYMORE"). Commander
+    // used to appear only for accounts with a Commander login.
     const carouselOrbs = useMemo(() => {
         const orbs = [...POKER_IQ_ORBS];
         // Always inject Toke Tracker at index 2 (third card in the base list)
         if (!orbs.find(o => o.id === 'toke-tracker')) {
             orbs.splice(2, 0, TOKE_TRACKER_ORB);
         }
-        if (hasCommanderAccount) orbs.splice(1, 0, COMMANDER_ORB);
+        orbs.splice(1, 0, COMMANDER_ORB);
         // Filter out user-hidden and owner-only cards — PINNED cards are immune to filtering
         const visible = effectiveHiddenIds.length > 0
             ? orbs.filter(o => !effectiveHiddenIds.includes(o.id) || PINNED_ORB_IDS.includes(o.id))
             : orbs;
         // Enforce the approved circular neighbors after preferences and injections.
         return orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });
-    }, [hasCommanderAccount, effectiveHiddenIds]);
+    }, [effectiveHiddenIds]);
 
     const recentWorldOptions = useMemo(() => {
         const hidden = getRecentWorldHiddenCardIds(avatarUser?.id);
-        return [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, ...(hasCommanderAccount ? [COMMANDER_ORB] : [])]
+        return [...POKER_IQ_ORBS, TOKE_TRACKER_ORB, COMMANDER_ORB]
             .filter((orb) => orb.id !== 'club-arena' && !hidden.includes(orb.id));
-    }, [avatarUser?.id, hasCommanderAccount]);
+    }, [avatarUser?.id]);
     const recentWorldIds = useMemo(() => recentWorldOptions.map((orb) => orb.id), [recentWorldOptions]);
     const { cardIds: recentCardIds, recordVisit: recordRecentWorldVisit } = useRecentWorldVisits(recentWorldIds);
     const recentCards = recentCardIds.map((id) => recentWorldOptions.find((orb) => orb.id === id)).filter(Boolean);
