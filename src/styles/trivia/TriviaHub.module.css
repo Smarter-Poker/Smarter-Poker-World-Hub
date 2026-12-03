@@ -10,9 +10,6 @@
     min-height: 100vh;
     margin: 0 auto;
     padding-bottom: 70px;
-    /* overflow-x: clip computes overflow-y to auto. WebKit then scrolls this
-       shell instead of the document, and the footer never hides on the way
-       down. Horizontal overflow is already bounded by max-width. */
     background: var(--tc-black, #000);
     font-family: Inter, -apple-system, sans-serif;
 }
@@ -28,6 +25,10 @@
 .content {
     position: relative;
     padding: 15px 0 40px;
+    /* Clip horizontal overflow here, not on .page. overflow-x: clip computes
+       overflow-y to auto, and on the page shell WebKit then scrolls that
+       shell instead of the document, so the footer never hides. */
+    overflow-x: clip;
 }
 
 .loading {
