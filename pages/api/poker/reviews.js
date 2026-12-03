@@ -53,7 +53,11 @@ try {
           return res.status(400).json({ success: false, error: 'Missing required fields: venue_id, rating' });
         }
 
-        const venueIdStr = String(venue_id);
+        const venueIdStr = String(venue_id).trim();
+        if (!/^\d+$/.test(venueIdStr)) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(400).json({ success: false, error: 'venue_id must be a numeric venue ID' });
+        }
         const ratingNum = parseInt(rating, 10);
         if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 5) {
           return res.status(400).json({ success: false, error: 'Rating must be an integer between 1 and 5' });
@@ -288,7 +292,11 @@ try {
           return res.status(400).json({ success: false, error: 'venue_id is required' });
         }
 
-        const venueIdStr = String(venue_id);
+        const venueIdStr = String(venue_id).trim();
+        if (!/^\d+$/.test(venueIdStr)) {
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(400).json({ success: false, error: 'venue_id must be a numeric venue ID' });
+        }
         const limitNum = Math.min(parseInt(limit, 10) || 20, 100);
         const offsetNum = parseInt(offset, 10) || 0;
 
