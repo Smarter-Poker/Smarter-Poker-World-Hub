@@ -31,7 +31,10 @@ export const approvedHeaderCss = `
   --sp-header-surface-height: ${approvedHeaderSurfaceHeight};
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 32fr) minmax(0, 28fr) minmax(0, 40fr);
+  /* The side tracks are equal, so the wordmark's centre is the header's
+     centre at every width (owner, 2026-12-02: "Smarter.Poker should be
+     directly in the middle", with larger left controls). */
+  grid-template-columns: minmax(0, 36fr) minmax(0, 28fr) minmax(0, 36fr);
   grid-template-rows: minmax(44px, 1fr);
   align-items: center;
   width: 100%;
@@ -216,7 +219,7 @@ export const approvedHeaderCss = `
 }
 @media (max-width: 599px) {
   .sp-header-frame {
-    grid-template-columns: minmax(0, 30fr) minmax(0, 26fr) minmax(0, 44fr);
+    grid-template-columns: minmax(0, 38fr) minmax(0, 24fr) minmax(0, 38fr);
     border-radius: 14px;
     background-size: 240px 240px, auto;
   }
@@ -225,7 +228,7 @@ export const approvedHeaderCss = `
     padding-right: 2px;
     gap: 1px;
   }
-  .sp-header-brand { padding: 0 8%; height: 72%; }
+  .sp-header-brand { padding: 0 7%; height: 72%; }
   .sp-header-brand::before { width: 3px; left: 2%; }
   .sp-header-brand::after { width: 3px; right: 2%; }
   .sp-header-actions { padding-left: 2px; gap: 1px; }
