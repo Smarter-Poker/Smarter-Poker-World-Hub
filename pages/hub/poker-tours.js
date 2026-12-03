@@ -803,7 +803,11 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 <title>Poker Tours: Series And Circuits | Smarter.Poker</title>
                 <meta name="description" content="Browse all major poker tours including WSOP, WPT, MSPT, RGPS and more. Find upcoming series, tour stops, and schedules." />
                 <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-tours" />
+                <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/hub/poker-tours" />
+                <link key="hreflang-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/hub/poker-tours" />
                 <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-tours.md" />
+                <link key="alternate-rss" rel="alternate" type="application/rss+xml" title="Smarter.Poker RSS Feed" href="https://smarter.poker/feed.xml" />
+                <link key="alternate-llms" rel="alternate" type="text/plain" title="LLMs Index" href="https://smarter.poker/llms.txt" />
                 <meta key="og-title" property="og:title" content="Poker Tours Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Browse traveling poker tours, upcoming stops, and tournament circuits in one national directory." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-tours" />

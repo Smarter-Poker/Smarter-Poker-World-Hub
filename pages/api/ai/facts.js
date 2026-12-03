@@ -169,7 +169,7 @@ export default async function handler(req, res) {
   const accept = String(req.headers?.accept || '');
 
   const facts = buildCanonicalFacts(await getVenueStats());
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
 

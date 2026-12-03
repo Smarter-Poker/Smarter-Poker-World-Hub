@@ -788,7 +788,11 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 <title>Live Poker Series Directory | Smarter.Poker</title>
                 <meta name="description" content="Browse all live and upcoming poker tournament series. Filter by tour (WSOP, WPT, MSPT, RGPS), date, buy-in, and location." />
                 <link key="canonical" rel="canonical" href="https://smarter.poker/hub/poker-series" />
+                <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/hub/poker-series" />
+                <link key="hreflang-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/hub/poker-series" />
                 <link key="alternate-markdown" rel="alternate" type="text/markdown" title="Markdown" href="https://smarter.poker/hub/poker-series.md" />
+                <link key="alternate-rss" rel="alternate" type="application/rss+xml" title="Smarter.Poker RSS Feed" href="https://smarter.poker/feed.xml" />
+                <link key="alternate-llms" rel="alternate" type="text/plain" title="LLMs Index" href="https://smarter.poker/llms.txt" />
                 <meta key="og-title" property="og:title" content="Poker Series Directory | Smarter.Poker" />
                 <meta key="og-description" property="og:description" content="Live and upcoming poker series tracked in real-time. Find your next big tournament." />
                 <meta key="og-url" property="og:url" content="https://smarter.poker/hub/poker-series" />

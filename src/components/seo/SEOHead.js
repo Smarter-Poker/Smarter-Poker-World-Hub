@@ -253,6 +253,9 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/hub/video-library', tool: 'learn', statLabel: 'VIDEO LIBRARY', statValue: '1,600+ CLIPS' },
   { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
   { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
+  { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
+  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },
 ]);
 
 /**

@@ -1751,24 +1751,61 @@ const nextConfig = {
   },
 
   async rewrites() {
-    return {
-      // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
-      // repo's public/ tree. It is published by its own repo to a static
-      // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
-      // rewrite proxies it: the player is still on smarter.poker - the browser
-      // never sees the origin's hostname, so the shared Supabase session
-      // (localStorage key smarter-poker-auth) is untouched - but Vercel fetches
-      // the bytes from the origin instead of from a 1,383-file copy that had
-      // to be committed here and rebuilt (4-5 minutes) on every Club Arena
-      // merge. The origin does SPA fallback itself (an extension-less path
-      // gets index.html; a missing asset is a real 404), and sets the same
-      // Cache-Control the headers() block above sets, so caching is preserved
-      // at both Vercel's edge and the browser.
-      //
-      // afterFiles, not beforeFiles: a native Next.js page or public/ file
-      // under /hub/club-arena/ would still win, and none is meant to exist -
-      // tests/club-arena-is-a-rewrite.test.mjs pins that the tree is gone.
-      beforeFiles: [
+    /**
+     * Guarantee 100% 1:1 parity and exact precedence between HTTP
+     * `Accept: text/markdown` and `?format=md` beforeFiles rewrites.
+     *
+     * Why this exists (2026-12-03 forensic hardening): hand-maintaining a second
+     * `?format=md` list caused 55 routes to drift out of parity AND placed
+     * `/compare/:slug` ahead of `/compare/decision-matrix`, returning HTTP 404
+     * for `/compare/decision-matrix?format=md`. Generating every `?format=md`
+     * twin directly from the ordered `Accept: text/markdown` rules eliminates
+     * both drift and wildcard shadowing permanently.
+     */
+    const normalizeSourceShape = (src) => String(src || '').replace(/:[^/]+/g, ':*');
+    const isAcceptMarkdownRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'header' &&
+      String(rule.has[0]?.key || '').toLowerCase() === 'accept' &&
+      String(rule.has[0]?.value || '').includes('text/markdown');
+    const isFormatMdQueryRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'query' &&
+      rule.has[0]?.key === 'format' &&
+      rule.has[0]?.value === 'md';
+    const withFormatMdParity = (rules) => {
+      const acceptShapes = new Set(
+        rules.filter(isAcceptMarkdownRule).map((r) => normalizeSourceShape(r.source))
+      );
+      const emittedQueryShapes = new Set();
+      const out = [];
+      for (const rule of rules) {
+        if (isFormatMdQueryRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (acceptShapes.has(shape) || emittedQueryShapes.has(shape)) continue;
+          emittedQueryShapes.add(shape);
+          out.push(rule);
+          continue;
+        }
+        out.push(rule);
+        if (isAcceptMarkdownRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (!emittedQueryShapes.has(shape)) {
+            emittedQueryShapes.add(shape);
+            out.push({
+              source: rule.source,
+              has: [{ type: 'query', key: 'format', value: 'md' }],
+              destination: rule.destination,
+            });
+          }
+        }
+      }
+      return out;
+    };
+
+    const rawBeforeFiles = [
         /* [AEO Phase 35] Universal HTTP Accept: text/markdown Content Negotiation
            Routes any AI agent sending `Accept: text/markdown` on static/ISR pages
            directly to the clean Markdown renderer without touching middleware.ts. */
@@ -2427,6 +2464,11 @@ const nextConfig = {
           destination: '/api/compare-markdown?slug=index',
         },
         {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
+        },
+        {
           source: '/compare/:slug',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/compare-markdown?slug=:slug',
@@ -2681,7 +2723,26 @@ const nextConfig = {
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/search',
         },
-      ],
+    ];
+
+    return {
+      // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
+      // repo's public/ tree. It is published by its own repo to a static
+      // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
+      // rewrite proxies it: the player is still on smarter.poker - the browser
+      // never sees the origin's hostname, so the shared Supabase session
+      // (localStorage key smarter-poker-auth) is untouched - but Vercel fetches
+      // the bytes from the origin instead of from a 1,383-file copy that had
+      // to be committed here and rebuilt (4-5 minutes) on every Club Arena
+      // merge. The origin does SPA fallback itself (an extension-less path
+      // gets index.html; a missing asset is a real 404), and sets the same
+      // Cache-Control the headers() block above sets, so caching is preserved
+      // at both Vercel's edge and the browser.
+      //
+      // afterFiles, not beforeFiles: a native Next.js page or public/ file
+      // under /hub/club-arena/ would still win, and none is meant to exist -
+      // tests/club-arena-is-a-rewrite.test.mjs pins that the tree is gone.
+      beforeFiles: withFormatMdParity(rawBeforeFiles),
       afterFiles: [
         /* Clean Root OpenAPI & Knowledge Graph Aliases for AI crawlers */
         { source: '/openapi.json', destination: '/api/openapi.json' },

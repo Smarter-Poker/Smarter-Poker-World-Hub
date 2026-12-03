@@ -277,6 +277,115 @@ export async function runPhase2LiveSeoCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 3 Forensic Hardening Live Canary (checks 16-20)
+ * Pins every production bug discovered and permanently hardened on 2026-12-03:
+ *  16. ?format=md parity + non-shadowing (/compare/decision-matrix, /search, /learn/matchups/*, /hub/events-calendar, /tools/rake-calculator)
+ *  17. XML sitemaps emit max-age=300 (sendSitemapXmlResponse default never clobbers)
+ *  18. /api/openapi.json (max-age=3600, never no-store), /api/ai/facts + /api/ai/knowledge-graph (max-age=300), /api/og/hand-card (max-age=86400)
+ *  19. Raw-Head Hub directories (/hub/poker-tours, /hub/poker-series) emit RSS + hreflang="en"
+ *  20. Remaining public verticals (/hub/tournaments/this-weekend, /features, /sitemap) emit dynamic /api/og/ cards
+ */
+export async function runPhase3ForensicSeoCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 16. ?format=md parity & non-shadowing across previously broken/missing routes
+  const mdRoutes = [
+    '/compare/decision-matrix?format=md',
+    '/search?format=md',
+    '/learn/matchups/aa-vs-kk?format=md',
+    '/hub/events-calendar?format=md',
+    '/tools/rake-calculator?format=md',
+  ];
+  let mdAllOk = true;
+  const mdDetails = [];
+  for (const p of mdRoutes) {
+    const r = await fetchImpl(`${base}${p}`);
+    const ct = r.headers.get('content-type') || '';
+    const ok = r.status === 200 && ct.includes('text/markdown');
+    if (!ok) mdAllOk = false;
+    mdDetails.push(`${p.split('?')[0]}:${r.status}:${ct.split(';')[0]}`);
+  }
+  record('forensic-format-md-parity', mdAllOk, mdDetails.join(' | '));
+
+  // 17. XML sitemaps emit max-age=300 (never overwritten to bare public)
+  const sitemaps = [
+    '/sitemap_index.xml',
+    '/sitemap.xml',
+    '/sitemap-core.xml',
+    '/sitemap-authority.xml',
+    '/sitemap-venues.xml',
+    '/sitemap-learn.xml',
+    '/sitemap-news.xml',
+  ];
+  let smAllOk = true;
+  const smDetails = [];
+  for (const p of sitemaps) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes('max-age=300') && !cc.includes('no-store');
+    if (!ok) smAllOk = false;
+    smDetails.push(`${p}:${r.status}:${cc}`);
+  }
+  record('forensic-sitemap-cache', smAllOk, smDetails.join(' | '));
+
+  // 18. OpenAPI, AI discovery endpoints, and hand-card OG carry strong Cache-Control
+  const apiSpecs = [
+    { path: '/api/openapi.json', expect: 'max-age=3600' },
+    { path: '/api/ai/facts', expect: 'max-age=300' },
+    { path: '/api/ai/knowledge-graph', expect: 'max-age=300' },
+    { path: '/api/og/hand-card?hand=AA', expect: 'max-age=86400' },
+  ];
+  let apiAllOk = true;
+  const apiDetails = [];
+  for (const spec of apiSpecs) {
+    const r = await fetchImpl(`${base}${spec.path}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes(spec.expect) && !cc.includes('no-store');
+    if (!ok) apiAllOk = false;
+    apiDetails.push(`${spec.path.split('?')[0]}:${r.status}:${cc}`);
+  }
+  record('forensic-openapi-ai-og-cache', apiAllOk, apiDetails.join(' | '));
+
+  // 19. /hub/poker-tours & /hub/poker-series emit RSS + hreflang discovery links
+  let headAllOk = true;
+  const headDetails = [];
+  for (const p of ['/hub/poker-tours', '/hub/poker-series']) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const hasRss = /rel=["']alternate["'][^>]+type=["']application\/rss\+xml["']/i.test(html);
+    const hasHreflang = /rel=["']alternate["'][^>]+hreflang=["']en["']/i.test(html);
+    const ok = r.status === 200 && hasRss && hasHreflang;
+    if (!ok) headAllOk = false;
+    headDetails.push(`${p}:rss=${hasRss},hreflang=${hasHreflang}`);
+  }
+  record('forensic-hub-discovery-links', headAllOk, headDetails.join(' | '));
+
+  // 20. Remaining public verticals emit dynamic /api/og/ cards
+  let dynOgOk = true;
+  const dynOgDetails = [];
+  for (const p of ['/hub/tournaments/this-weekend', '/features', '/sitemap']) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const img = m ? m[1] : 'NONE';
+    const ok = r.status === 200 && img.includes('/api/og/') && !img.endsWith('/og-card.jpg');
+    if (!ok) dynOgOk = false;
+    dynOgDetails.push(`${p}:${ok}`);
+  }
+  record('forensic-dynamic-og-remaining', dynOgOk, dynOgDetails.join(' | '));
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -291,16 +400,17 @@ if (isCli) {
   Promise.all([
     runLiveSeoCanary({ origin, expectedSha }),
     runPhase2LiveSeoCanary({ origin }),
+    runPhase3ForensicSeoCanary({ origin }),
   ])
-    .then(([p1, p2]) => {
-      const all = [...p1.results, ...p2.results];
+    .then(([p1, p2, p3]) => {
+      const all = [...p1.results, ...p2.results, ...p3.results];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed;
-      const total = p1.total + p2.total;
+      const passed = p1.passed + p2.passed + p3.passed;
+      const total = p1.total + p2.total + p3.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);
