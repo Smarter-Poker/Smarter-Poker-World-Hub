@@ -52,6 +52,7 @@ try {
     writeFileSync(readerOriginal,rollback.slice(rollback.indexOf('CREATE OR REPLACE FUNCTION'),rollback.lastIndexOf('COMMIT;')));
     run('psql',[...connection,'-X','-v','ON_ERROR_STOP=1','-d','payments','-f','__tests__/sql/messenger-balance-readers.sql','-f',readerOriginal,'-f',readerPath,'-f','__tests__/sql/messenger-balance-readers-assert.sql']);
     const sharedPath='supabase/migrations/20261203210509_union_statements_share_messenger_receipts.sql';
+    const conflictPath='supabase/migrations/20261203212655_stale_invoice_payments_return_conflict.sql';
     const sharedSource=readFileSync(path.join(root,sharedPath),'utf8');
     const legacySource=sharedSource.slice(sharedSource.lastIndexOf('CREATE OR REPLACE FUNCTION public.ca_union_set_statement_paid'),sharedSource.lastIndexOf('COMMIT;'));
     const legacy=path.join(dir,'statement-legacy.sql');
@@ -59,7 +60,7 @@ try {
     run('psql',[...connection,'-X','-v','ON_ERROR_STOP=1','-d','payments','-f',legacy,
         '-f','supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql',
         '-f','supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql',
-        '-f','__tests__/sql/union-shared-receipts-setup.sql','-f',sharedPath,'-f','__tests__/sql/union-shared-receipts.sql']);
+        '-f','__tests__/sql/union-shared-receipts-setup.sql','-f',sharedPath,'-f',conflictPath,'-f','__tests__/sql/union-shared-receipts.sql']);
     const sharedInvoice='00000000-0000-4000-8000-000000000084';
     const concurrent=await Promise.all([
         runPayment(`SET test.actor='${actor}'; SELECT ca_union_set_statement_paid('${sharedInvoice}',true);`),
@@ -68,6 +69,10 @@ try {
     if (concurrent.some(r=>r.code!==0 && !r.out.includes('Invoice changed')) ||
         sql(`SELECT count(*)||':'||sum(amount) FROM accounting_received_payments WHERE invoice_id='${sharedInvoice}'`)!=='1:58.00')
         throw Error('Concurrent cross-surface receipts failed: '+JSON.stringify(concurrent));
+    const conflictRollback=path.join(dir,'receipt-conflict-rollback.sql');
+    const conflictSource=readFileSync(path.join(root,conflictPath),'utf8');
+    writeFileSync(conflictRollback,conflictSource.split('-- Rollback as a new migration.')[1].split('/*')[1].split('*/')[0]);
+    run('psql',[...connection,'-X','-v','ON_ERROR_STOP=1','-d','payments','-f',conflictRollback]);
     const restored=path.join(dir,'shared-receipt-rollback.sql');
     writeFileSync(restored,sharedSource.split('-- Rollback as a new migration.')[1].split('/*')[1].split('*/')[0]);
     run('psql',[...connection,'-X','-v','ON_ERROR_STOP=1','-d','payments','-f',restored]);

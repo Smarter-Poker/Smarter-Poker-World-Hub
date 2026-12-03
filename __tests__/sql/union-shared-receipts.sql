@@ -25,7 +25,21 @@ SET test.service='true';
 DO $$ DECLARE actor uuid:='00000000-0000-4000-8000-000000000001'; inv uuid:='00000000-0000-4000-8000-000000000083'; r jsonb; BEGIN
  r:=fn_accounting_record_received_payment(actor,inv,gen_random_uuid(),31,100,'cash receipt 001');
  IF r->>'duplicate' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Messenger replayed a CA receipt'; END IF;
+ BEGIN
+   PERFORM fn_accounting_mark_invoices_paid(actor,jsonb_build_array(jsonb_build_object(
+     'invoice_id',inv,'operation_id',gen_random_uuid(),'expected_remaining',100)));
+   RAISE EXCEPTION 'Stale balance accepted';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  r:=fn_accounting_record_received_payment(actor,inv,gen_random_uuid(),69,69,'Messenger final');
+ BEGIN
+   PERFORM fn_accounting_mark_invoices_paid(actor,jsonb_build_array(jsonb_build_object(
+     'invoice_id',inv,'operation_id',gen_random_uuid(),'expected_remaining',69)));
+   RAISE EXCEPTION 'Closed invoice accepted';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ IF (SELECT count(*) FROM accounting_received_payments WHERE invoice_id=inv)<>2 THEN
+   RAISE EXCEPTION 'Conflicting requests changed receipts';
+ END IF;
+
  IF r->>'status' IS DISTINCT FROM 'paid' OR (SELECT sum(amount) FROM accounting_received_payments WHERE invoice_id=inv)<>100 THEN RAISE EXCEPTION 'Incorrect shared total'; END IF;
  IF (ca_union_statement_payment_actions(inv)->>'reopen')::boolean THEN RAISE EXCEPTION 'Immutable receipt can be reopened'; END IF;
  BEGIN PERFORM ca_union_set_statement_paid(inv,false); RAISE EXCEPTION 'Reopened immutable receipt'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
