@@ -334,3 +334,21 @@ test('the celebration names the event with its time zone', async () => {
     });
     assert.equal(model.eyebrow, 'Tonight At 8 PM CT - Trivia Nightly Dec 2, 2026');
 });
+
+test('desktop is one screen: deck and My Run on the left, the open view on the right', () => {
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const start = css.indexOf('@media (min-width: 900px) and (min-height: 620px) {');
+    assert.ok(start > 0, 'the framed desktop layout exists');
+    const frame = css.slice(start, css.indexOf('@media (min-width: 900px) and (min-height: 1000px)'));
+    assert.match(frame, /height: calc\(100dvh - var\(--active-world-footer-height, 61px\) - var\(--tt-frame-top, 0px\)\);/);
+    assert.match(frame, /\.tt-stage \{\s*display: grid;\s*flex: 1 1 auto;\s*grid-template-columns: minmax\(340px, 0\.82fr\) minmax\(0, 1\.18fr\);/);
+    assert.match(frame, /\.tt-stage > \.tt-deck \{\s*grid-area: 1 \/ 1 \/ 3 \/ 2;/);
+    assert.match(frame, /grid-area: 4 \/ 1 \/ 5 \/ 2;\s*min-height: 0;\s*overflow-y: auto;/, 'My Run scrolls inside the left column');
+    assert.match(frame, /\.tt-stage :is\(\.tt-center, \.tt-ledger\) \{\s*grid-area: 2 \/ 2 \/ 5 \/ 3;\s*min-height: 0;\s*overflow-y: auto;/);
+    assert.match(frame, /\.tt-stage > \[data-art\] \{\s*display: none;/, 'the intro art yields to the frame on ordinary screens');
+    // Below desktop, and on short desktop windows, the stage dissolves and the older layouts apply.
+    assert.match(css, /\.trivia-tournaments-page \.tt-stage \{\s*display: contents;\s*\}/);
+    const page = read('pages/hub/trivia/tournaments.js');
+    const stage = page.indexOf('<div className="tt-stage" data-tournament-stage="true">');
+    assert.ok(stage > 0 && stage < page.indexOf('<TournamentCommandDeck') && page.indexOf('<TournamentCommandDeck') < page.indexOf('<div className="tt-console-grid"'));
+});
