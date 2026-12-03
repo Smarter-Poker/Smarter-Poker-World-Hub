@@ -1,37 +1,18 @@
 /**
- * ClubPagesView — The Club Pages browser: search, category filter, follow/unfollow, and the create-page modal.
+ * ClubPagesView — Live Club Pages browser inside Social Media.
  *
- * This file used to open with a verbatim copy of the social-media feed page's
- * "PROTECTED FILE" banner, followed by ~3,000 lines of that page's code:
- * LinkPreviewCard and the whole PostCard component, none of it reachable from
- * here (ClubPagesView never rendered a PostCard). The banner described features that
- * live in pages/hub/social-media/index.js, not in this component, and it
- * carried that page's line numbers - which were wrong even there.
- *
- * Removed 2026-09-08 along with the imports the dead code was the only
- * consumer of. If you need the feed's behaviour, import from the feed's
- * modules; do not copy this file again.
+ * - Fetches public clubs & Commander venues from /api/social/pages?include_live=true
+ * - Persists Follow/Unfollow via POST /api/social/pages/follow with Bearer JWT
+ * - Displays live tables running, seated players, open seats, and waitlist counts
+ * - Provides direct "Club Page", "Live Look", and instant "Join List" modal actions
+ * - Subscribes to Supabase Realtime for live table & waitlist updates
  */
-
 import { useRouter } from 'next/router';
-import React, { useState, useEffect } from 'react';
-
-import { getAuthUser } from '../../../src/lib/authUtils';
-
-// God-Mode Stack
-
-import { getAccessToken } from '../../../src/lib/authUtils';
-
-import dynamic from 'next/dynamic';
-const SharePostModal = dynamic(() => import('../../../src/components/social/SharePostModal'), {
-  ssr: false,
-});
-const ShareStreakLeaderboard = dynamic(
-  () => import('../../../src/components/social/ShareStreakLeaderboard'),
-  { ssr: false }
-);
-// Shared utilities — single source of truth (extracted from this file)
-import { SOCIAL_COLORS as C } from '../../../src/lib/socialHelpers';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { supabase } from '../../../src/lib/supabase';
+import ClubWaitlistModal from './ClubWaitlistModal';
 
 const CATEGORY_LABELS = {
   poker_room: 'Poker Room',
@@ -42,6 +23,16 @@ const CATEGORY_LABELS = {
   home_game: 'Home Game',
   other: 'Other',
 };
+
+const TYPE_COLORS = {
+  venue: { bg: '#1877F2', light: '#E7F3FF' },
+  club: { bg: '#0EA5E9', light: '#F0F9FF' },
+  charity: { bg: '#10B981', light: '#ECFDF5' },
+  group: { bg: '#16A34A', light: '#F0FDF4' },
+  community: { bg: '#0284C7', light: '#F0F9FF' },
+  brand: { bg: '#EA580C', light: '#FFF7ED' },
+};
+
 function ClubPagesView({
   C,
   pages,
@@ -60,106 +51,125 @@ function ClubPagesView({
   const router = useRouter();
   const [searchInput, setSearchInput] = useState(search);
   const [showFollowedOnly, setShowFollowedOnly] = useState(false);
-  // Hydration-safe: read localStorage only on the client after mount
   const [isStaff, setIsStaff] = useState(false);
+  const [waitlistClub, setWaitlistClub] = useState(null);
+  const [followBusyId, setFollowBusyId] = useState(null);
+  const debounceRef = useRef(null);
+
   useEffect(() => {
     try {
       setIsStaff(!!JSON.parse(localStorage.getItem('commander_staff') || 'null'));
     } catch (e) {
-      console.warn('[App] Handled exception:', e);
+      console.warn('[ClubPagesView] staff check error:', e);
     }
   }, []);
 
-  function getAnonUserId() {
-    try {
-      let uid = localStorage.getItem('sp-anon-uid');
-      if (!uid) {
-        uid = 'anon-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-        localStorage.setItem('sp-anon-uid', uid);
-      }
-      return uid;
-    } catch {
-      return 'anon-fallback';
-    }
-  }
-
-  // Fetch pages data — only home_games, charity, clubs (no venues/tours/series)
-  useEffect(() => {
-    const fetchClubPages = async () => {
-      setLoading(true);
+  const fetchClubPages = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
       try {
-        // 2026-08-15 audit: this sent getAnonUserId() ("anon-…", not a UUID)
-        // with no bearer token, so the API's follow lookup never ran —
-        // is_following was false on every card and "Show Following" always
-        // filtered everything out. Send the real user + token instead.
         const authedUser = getAuthUser();
-        const accessToken = getAccessToken();
-        const baseParams = { sort: 'popular', limit: '80' };
-        if (search) baseParams.search = search;
-        if (authedUser?.id && accessToken) baseParams.user_id = authedUser.id;
-        if (showFollowedOnly && baseParams.user_id) baseParams.followed_only = 'true';
-        const fetchHeaders = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-
-        let allPages = [];
-        if (category === 'all') {
-          // Fetch home_games, charity, clubs in parallel
-          const [hgRes, charRes, clubRes] = await Promise.all(
-            ['home_games', 'charity', 'clubs'].map((cat) =>
-              fetch(
-                `/api/poker/pages?${new URLSearchParams({ ...baseParams, category: cat })}`,
-                { headers: fetchHeaders }
-              ).then((r) => r.json())
-            )
-          );
-          if (hgRes.success) allPages.push(...(hgRes.data || []));
-          if (charRes.success) allPages.push(...(charRes.data || []));
-          if (clubRes.success) allPages.push(...(clubRes.data || []));
-        } else {
-          const res = await fetch(
-            `/api/poker/pages?${new URLSearchParams({ ...baseParams, category })}`,
-            { headers: fetchHeaders }
-          );
-          if (!res.ok) throw new Error(`Request failed (${res.status})`);
-          const json = await res.json();
-          if (json.success) allPages = json.data || [];
-        }
-
-        setPages(allPages);
-        const fSet = new Set();
-        allPages.forEach((p) => {
-          if (p.is_following) fSet.add(`${p.page_type}:${p.page_id}`);
+        const params = new URLSearchParams({
+          include_live: 'true',
+          limit: '80',
         });
-        setFollowingIds(fSet);
+        if (category === 'venues') params.set('page_type', 'venue');
+        else if (category === 'clubs') params.set('page_type', 'club');
+        else if (category === 'charity') params.set('page_type', 'charity');
+        else if (category === 'groups') params.set('page_type', 'group');
+
+        if (search) params.set('search', search);
+        if (authedUser?.id) params.set('user_id', authedUser.id);
+        if (showFollowedOnly && authedUser?.id) params.set('followed_only', 'true');
+
+        const res = await fetch(`/api/social/pages?${params.toString()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        const json = await res.json();
+        if (json.success) {
+          const rows = (json.data || []).sort((a, b) => {
+            const ta = a.live_summary?.tables_running || 0;
+            const tb = b.live_summary?.tables_running || 0;
+            if (tb !== ta) return tb - ta;
+            const wa = a.live_summary?.total_waiting || 0;
+            const wb = b.live_summary?.total_waiting || 0;
+            if (wb !== wa) return wb - wa;
+            return (b.follower_count || 0) - (a.follower_count || 0);
+          });
+          setPages(rows);
+          const fSet = new Set();
+          rows.forEach((p) => {
+            if (p.is_following) fSet.add(p.id);
+          });
+          setFollowingIds(fSet);
+        }
       } catch (e) {
         console.warn('Club pages fetch error:', e);
+      } finally {
+        if (!silent) setLoading(false);
       }
-      setLoading(false);
-    };
-    fetchClubPages();
-  }, [category, search, showFollowedOnly]);
+    },
+    [category, search, showFollowedOnly, setLoading, setPages, setFollowingIds]
+  );
 
-  // Debounce search
+  useEffect(() => {
+    fetchClubPages(false);
+  }, [fetchClubPages]);
+
+  // Supabase Realtime refresh for live table & waitlist counts
+  useEffect(() => {
+    const schedule = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => fetchClubPages(true), 1200);
+    };
+    const ch = supabase
+      .channel('club-pages-view-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, schedule)
+      .subscribe();
+
+    const poll = setInterval(() => fetchClubPages(true), 30000);
+    return () => {
+      clearInterval(poll);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      supabase.removeChannel(ch);
+    };
+  }, [fetchClubPages]);
+
+  // Debounce search input
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput), 300);
     return () => clearTimeout(t);
-  }, [searchInput]);
+  }, [searchInput, setSearch]);
 
-  const handlePageFollow = async (pageType, pageId) => {
-    const key = `${pageType}:${pageId}`;
-    const isNowFollowing = !followingIds.has(key);
+  const handlePageFollow = async (page) => {
+    const pageId = page.id || page.page_id;
+    const token = getAccessToken();
+    const authedUser = getAuthUser();
+    if (!token || !authedUser?.id) {
+      router.push(`/auth/login?redirect=${encodeURIComponent('/hub/social-media?view=club-pages')}`);
+      return;
+    }
+    if (followBusyId === pageId) return;
+
+    const currentlyFollowing = followingIds.has(pageId);
+    const nextFollowing = !currentlyFollowing;
+    setFollowBusyId(pageId);
+
     setFollowingIds((prev) => {
       const next = new Set(prev);
-      if (isNowFollowing) next.add(key);
-      else next.delete(key);
+      if (nextFollowing) next.add(pageId);
+      else next.delete(pageId);
       return next;
     });
     setPages((prev) =>
       prev.map((p) => {
-        if (p.page_type === pageType && p.page_id === pageId) {
+        if ((p.id || p.page_id) === pageId) {
           return {
             ...p,
-            is_following: isNowFollowing,
-            follower_count: isNowFollowing
+            is_following: nextFollowing,
+            follower_count: nextFollowing
               ? (p.follower_count || 0) + 1
               : Math.max(0, (p.follower_count || 0) - 1),
           };
@@ -167,80 +177,75 @@ function ClubPagesView({
         return p;
       })
     );
+
     try {
-      const storageKey = `followed-${pageType === 'venue' ? 'venues' : pageType === 'tour' ? 'tours' : 'series'}`;
-      const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      if (isNowFollowing) {
-        if (!stored.includes(pageId)) stored.push(pageId);
-      } else {
-        const idx = stored.indexOf(pageId);
-        if (idx !== -1) stored.splice(idx, 1);
-      }
-      localStorage.setItem(storageKey, JSON.stringify(stored));
-    } catch (e) {
-      console.warn('[App] Handled exception:', e);
-    }
-    try {
-      const _token = getAccessToken();
-      if (!_token) return; // Anonymous users: localStorage-only follow (no server persistence)
-      // Only venue/tour/series supported by /api/poker/follow — home_game/charity/club skip server persist
-      if (!['venue', 'tour', 'series'].includes(pageType)) return;
-      await fetch('/api/poker/follow', {
+      const res = await fetch('/api/social/pages/follow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + _token },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          page_type: pageType,
           page_id: pageId,
-          action: isNowFollowing ? 'follow' : 'unfollow',
+          user_id: authedUser.id,
+          action: nextFollowing ? 'follow' : 'unfollow',
         }),
       });
+      if (!res.ok) throw new Error(`Follow failed (${res.status})`);
     } catch (e) {
-      console.warn('[App] Handled exception:', e);
+      console.warn('[ClubPagesView] Follow persist error:', e);
+      // Roll back optimistic state on real failure
+      setFollowingIds((prev) => {
+        const next = new Set(prev);
+        if (currentlyFollowing) next.add(pageId);
+        else next.delete(pageId);
+        return next;
+      });
+      setPages((prev) =>
+        prev.map((p) => {
+          if ((p.id || p.page_id) === pageId) {
+            return {
+              ...p,
+              is_following: currentlyFollowing,
+              follower_count: currentlyFollowing
+                ? (p.follower_count || 0) + 1
+                : Math.max(0, (p.follower_count || 0) - 1),
+            };
+          }
+          return p;
+        })
+      );
+    } finally {
+      setFollowBusyId(null);
     }
   };
 
   const cats = [
-    { key: 'all', label: 'All' },
-    { key: 'home_games', label: 'Home Games' },
-    { key: 'charity', label: 'Charity' },
+    { key: 'all', label: 'All Clubs & Rooms' },
+    { key: 'venues', label: 'Poker Rooms' },
     { key: 'clubs', label: 'Clubs' },
+    { key: 'charity', label: 'Charity' },
+    { key: 'groups', label: 'Groups' },
   ];
-
-  const typeColors = {
-    venue: { bg: '#1877F2', light: '#E7F3FF' },
-    tour: { bg: '#E74C3C', light: '#FDEDEC' },
-    series: { bg: '#F39C12', light: '#FEF5E7' },
-    home_game: { bg: '#22C55E', light: '#F0FDF4' },
-    charity: { bg: '#A855F7', light: '#FAF5FF' },
-    club: { bg: '#0EA5E9', light: '#F0F9FF' },
-  };
 
   return (
     <div style={{ paddingBottom: 8 }}>
       {/* Header */}
-      <div
-        style={{ background: C.card, borderRadius: 12, padding: '16px 16px 12px', marginBottom: 8 }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 12,
-          }}
-        >
+      <div style={{ background: C.card, borderRadius: 12, padding: '16px 16px 12px', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: C.text }}>Club Pages</h2>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: C.text }}>Live Club Pages</h2>
             <p style={{ margin: '2px 0 0', fontSize: 13, color: C.textSec }}>
-              Follow Home Games, Charity Clubs & More
+              Live Poker Floors, Waitlists &amp; Club Social Pages
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {isStaff && (
               <button
+                type="button"
                 onClick={() => (window.top.location.href = '/hub/commander')}
                 style={{
-                  background: 'linear-gradient(135deg, #1a1a2e, #0f0f0f)',
+                  background: '#0F172A',
                   border: '1px solid #22D3EE',
                   borderRadius: 20,
                   padding: '8px 14px',
@@ -248,19 +253,14 @@ function ClubPagesView({
                   fontWeight: 700,
                   cursor: 'pointer',
                   color: '#22D3EE',
-                  fontFamily: "'Orbitron', sans-serif",
-                  letterSpacing: 1,
                   textTransform: 'uppercase',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 0 8px rgba(34,211,238,0.2)',
                 }}
               >
                 Commander
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
               style={{
                 background: '#E4E6EB',
@@ -283,7 +283,7 @@ function ClubPagesView({
         <div style={{ position: 'relative', marginBottom: 10 }}>
           <input
             type="text"
-            placeholder="Search Pages..."
+            placeholder="Search Clubs & Rooms..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             style={{
@@ -301,6 +301,7 @@ function ClubPagesView({
           />
           {searchInput && (
             <button
+              type="button"
               onClick={() => {
                 setSearchInput('');
                 setSearch('');
@@ -326,6 +327,7 @@ function ClubPagesView({
         <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
           {cats.map((c) => (
             <button
+              type="button"
               key={c.key}
               onClick={() => setCategory(c.key)}
               style={{
@@ -333,7 +335,7 @@ function ClubPagesView({
                 borderRadius: 20,
                 border: 'none',
                 background: category === c.key ? '#1877F2' : '#E4E6EB',
-                color: category === c.key ? '#fff' : C.text,
+                color: category === c.key ? '#FFFFFF' : C.text,
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -347,6 +349,7 @@ function ClubPagesView({
 
         {/* Following Filter */}
         <button
+          type="button"
           onClick={() => setShowFollowedOnly(!showFollowedOnly)}
           style={{
             display: 'inline-flex',
@@ -363,16 +366,6 @@ function ClubPagesView({
             fontFamily: 'inherit',
           }}
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill={showFollowedOnly ? 'currentColor' : 'none'}
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
           {showFollowedOnly ? 'Following Only' : 'Show Following'}
         </button>
       </div>
@@ -391,335 +384,229 @@ function ClubPagesView({
               margin: '0 auto 12px',
             }}
           />
-          <p>Loading Pages...</p>
+          <p>Loading Live Club Pages...</p>
         </div>
       ) : pages.length === 0 ? (
         <div style={{ background: C.card, borderRadius: 12, padding: 40, textAlign: 'center' }}>
           <p style={{ fontSize: 16, fontWeight: 600, color: C.text, margin: '0 0 4px' }}>
-            {showFollowedOnly ? 'No followed pages' : 'No pages found'}
+            {showFollowedOnly ? 'No followed pages' : 'No club pages found'}
           </p>
           <p style={{ fontSize: 13, color: C.textSec, margin: 0 }}>
-            {showFollowedOnly
-              ? 'Follow some pages to see them here.'
-              : 'Try a different search or category.'}
+            {showFollowedOnly ? 'Follow some clubs to see them here.' : 'Try a different search or category.'}
           </p>
-          {showFollowedOnly && (
-            <button
-              onClick={() => setShowFollowedOnly(false)}
-              style={{
-                marginTop: 12,
-                padding: '8px 20px',
-                background: '#1877F2',
-                border: 'none',
-                borderRadius: 20,
-                color: '#fff',
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
-              Browse All Pages
-            </button>
-          )}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {pages.map((page) => {
-            const tc = typeColors[page.page_type] || typeColors.venue;
-            const isFollowing = followingIds.has(`${page.page_type}:${page.page_id}`);
+            const pageId = page.id || page.page_id;
+            const tc = TYPE_COLORS[page.page_type] || TYPE_COLORS.club;
+            const isFollowing = followingIds.has(pageId);
+            const live = page.live_summary || {};
+            const tablesRunning = Number(live.tables_running || 0);
+            const totalSeated = Number(live.total_seated || 0);
+            const openSeats = Number(live.open_seats || 0);
+            const totalWaiting = Number(live.total_waiting || 0);
+            const pageHref = `/hub/social-pages/${page.slug || pageId}`;
+
             return (
               <div
-                key={`${page.page_type}-${page.page_id}`}
+                key={pageId}
                 style={{
                   background: C.card,
-                  borderRadius: 10,
-                  border: '1px solid #E4E6EB',
+                  borderRadius: 12,
+                  border: tablesRunning > 0 ? '1px solid #10B981' : '1px solid #E4E6EB',
                   overflow: 'hidden',
                 }}
               >
-                {/* Banner */}
+                {/* Top Strip */}
                 <div
                   style={{
-                    background: tc.bg,
+                    background: tablesRunning > 0 ? '#0F172A' : tc.bg,
                     padding: '6px 12px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 8,
                   }}
                 >
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: 'rgba(255,255,255,0.9)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.5px',
-                    }}
-                  >
-                    {page.page_type === 'venue'
-                      ? 'Venue'
-                      : page.page_type === 'tour'
-                        ? 'Tour'
-                        : page.page_type === 'series'
-                          ? 'Series'
-                          : page.page_type === 'home_game'
-                            ? 'Home Game'
-                            : page.page_type === 'charity'
-                              ? 'Charity'
-                              : page.page_type === 'club'
-                                ? 'Club'
-                                : page.page_type}
+                  <span style={{ fontSize: 10, fontWeight: 800, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    {page.page_type === 'venue' ? 'Poker Room' : page.page_type || 'Club'}
                   </span>
-                  {page.follower_count > 0 && (
-                    <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>
-                      {page.follower_count} follower{page.follower_count !== 1 ? 's' : ''}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {tablesRunning > 0 && (
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#34D399' }}>
+                        ● {tablesRunning} Table{tablesRunning === 1 ? '' : 's'} Live · {totalSeated} Seated
+                        {openSeats > 0 ? ` · ${openSeats} Open` : ''}
+                      </span>
+                    )}
+                    {totalWaiting > 0 && (
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#22D3EE' }}>
+                        {totalWaiting} Waiting
+                      </span>
+                    )}
+                    {tablesRunning === 0 && totalWaiting === 0 && (
+                      <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }}>
+                        {page.follower_count || 0} follower{(page.follower_count || 0) === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Body */}
-                <div style={{ padding: '10px 12px' }}>
+                <div style={{ padding: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                     {page.avatar_url ? (
                       <img
                         src={page.avatar_url}
-                        alt=""
-                        style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }}
+                        alt={page.name}
+                        style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
                       />
                     ) : (
                       <div
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: '50%',
-                          background: tc.light,
+                          width: 42,
+                          height: 42,
+                          borderRadius: 10,
+                          background: tc.bg,
+                          color: '#FFFFFF',
+                          fontWeight: 800,
+                          fontSize: 16,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: tc.bg,
                           flexShrink: 0,
                         }}
                       >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          {page.page_type === 'venue' && (
-                            <>
-                              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                              <circle cx="12" cy="10" r="3" />
-                            </>
-                          )}
-                          {page.page_type === 'tour' && (
-                            <>
-                              <circle cx="12" cy="12" r="10" />
-                              <line x1="2" y1="12" x2="22" y2="12" />
-                              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                            </>
-                          )}
-                          {page.page_type === 'series' && (
-                            <>
-                              <rect x="3" y="4" width="18" height="18" rx="2" />
-                              <line x1="16" y1="2" x2="16" y2="6" />
-                              <line x1="8" y1="2" x2="8" y2="6" />
-                              <line x1="3" y1="10" x2="21" y2="10" />
-                            </>
-                          )}
-                          {page.page_type === 'home_game' && (
-                            <>
-                              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                              <polyline points="9 22 9 12 15 12 15 22" />
-                            </>
-                          )}
-                          {page.page_type === 'charity' && (
-                            <>
-                              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                            </>
-                          )}
-                          {page.page_type === 'club' && (
-                            <>
-                              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                              <circle cx="9" cy="7" r="4" />
-                              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                            </>
-                          )}
-                        </svg>
+                        {(page.name || 'C')[0].toUpperCase()}
                       </div>
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div
-                        onClick={() => {
-                          if (page.is_social_page) {
-                            onViewLiveGames &&
-                              onViewLiveGames({ id: page.page_id, name: page.name });
-                          } else if (page.detail_url) {
-                            router.push(page.detail_url);
-                          }
-                        }}
+                      <Link
+                        href={pageHref}
                         style={{
-                          fontSize: 14,
-                          fontWeight: 700,
+                          fontSize: 15,
+                          fontWeight: 800,
                           color: C.text,
-                          cursor: 'pointer',
+                          textDecoration: 'none',
+                          display: 'block',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
                         }}
                       >
                         {page.name}
-                      </div>
+                      </Link>
                       <div style={{ fontSize: 12, color: C.textSec }}>
-                        {CATEGORY_LABELS[page.category] || page.category}
+                        {CATEGORY_LABELS[page.category] || page.category || 'Poker Club'}
+                        {(page.location_city || page.location_state) &&
+                          ` · ${[page.location_city, page.location_state].filter(Boolean).join(', ')}`}
+                        {` · ${page.follower_count || 0} followers`}
                       </div>
-                      {(page.location_city || page.location_state) && (
-                        <div
-                          style={{
-                            fontSize: 11,
-                            color: C.textSec,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 3,
-                          }}
-                        >
-                          <svg
-                            width="10"
-                            height="10"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          >
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                          {[page.location_city, page.location_state].filter(Boolean).join(', ')}
-                        </div>
-                      )}
                     </div>
                   </div>
 
-                  {page.subtitle && (
-                    <p style={{ fontSize: 12, color: C.textSec, margin: '0 0 8px' }}>
-                      {page.subtitle}
-                    </p>
+                  {/* Live Games Summary Chips */}
+                  {Array.isArray(live.games_summary) && live.games_summary.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
+                      {live.games_summary.slice(0, 4).map((gs) => (
+                        <span
+                          key={gs.key}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: '#0F172A',
+                            color: '#F8FAFC',
+                          }}
+                        >
+                          {gs.label}
+                          {gs.tables_running > 0 ? ` (${gs.tables_running}T)` : ' (Forming)'}
+                          {gs.waitlist_count > 0 ? ` · ${gs.waitlist_count}W` : ''}
+                        </span>
+                      ))}
+                    </div>
                   )}
 
-                  {/* Meta tags */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
-                    {page.page_type === 'venue' && page.has_tournaments && (
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 10,
-                          fontWeight: 600,
-                          background: '#E7F3FF',
-                          color: '#1877F2',
-                        }}
-                      >
-                        Tournaments
-                      </span>
-                    )}
-                    {page.page_type === 'series' && page.total_events && (
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 10,
-                          fontWeight: 600,
-                          background: '#FFF4E5',
-                          color: '#E67E22',
-                        }}
-                      >
-                        {page.total_events} Events
-                      </span>
-                    )}
-                    {page.page_type === 'series' && page.start_date && (
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 10,
-                          fontWeight: 600,
-                          background: '#E8EAF6',
-                          color: '#303F9F',
-                        }}
-                      >
-                        {new Date(page.start_date + 'T00:00:00').toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </span>
-                    )}
-                    {page.page_type === 'tour' && page.established && (
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 10,
-                          fontWeight: 600,
-                          background: '#F3E5F5',
-                          color: '#7B1FA2',
-                        }}
-                      >
-                        Est. {page.established}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Actions */}
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  {/* Actions: Follow, Club Page, Live Look, Join List */}
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button
-                      onClick={() => handlePageFollow(page.page_type, page.page_id)}
+                      type="button"
+                      disabled={followBusyId === pageId}
+                      onClick={() => handlePageFollow(page)}
                       style={{
-                        flex: 1,
-                        padding: '8px 12px',
-                        borderRadius: 20,
+                        flex: '1 1 88px',
+                        padding: '8px 10px',
+                        borderRadius: 8,
                         border: 'none',
                         background: isFollowing ? '#E4E6EB' : '#1877F2',
-                        color: isFollowing ? C.text : '#fff',
-                        fontSize: 13,
-                        fontWeight: 600,
+                        color: isFollowing ? C.text : '#FFFFFF',
+                        fontSize: 12,
+                        fontWeight: 700,
                         cursor: 'pointer',
                         fontFamily: 'inherit',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
                       }}
                     >
                       {isFollowing ? 'Following' : 'Follow'}
                     </button>
+                    <Link
+                      href={pageHref}
+                      style={{
+                        flex: '1 1 88px',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid #CCD0D5',
+                        background: '#FFFFFF',
+                        color: C.text,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        textAlign: 'center',
+                      }}
+                    >
+                      Club Page
+                    </Link>
                     <button
+                      type="button"
                       onClick={() => {
-                        if (page.is_social_page) {
-                          onViewLiveGames && onViewLiveGames({ id: page.page_id, name: page.name });
-                        } else if (page.detail_url) {
-                          router.push(page.detail_url);
+                        if (onViewLiveGames) {
+                          onViewLiveGames({ id: pageId, name: page.name });
+                        } else {
+                          router.push(`${pageHref}?tab=games`);
                         }
                       }}
                       style={{
-                        flex: 1,
-                        padding: '8px 12px',
-                        borderRadius: 20,
+                        flex: '1 1 88px',
+                        padding: '8px 10px',
+                        borderRadius: 8,
                         border: 'none',
-                        background: '#E4E6EB',
-                        color: C.text,
-                        fontSize: 13,
-                        fontWeight: 600,
+                        background: '#0F172A',
+                        color: '#22D3EE',
+                        fontSize: 12,
+                        fontWeight: 700,
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                       }}
                     >
-                      {page.is_social_page ? 'Live Games' : 'View Page'}
+                      Live Look
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWaitlistClub(page)}
+                      style={{
+                        flex: '1 1 88px',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: 'none',
+                        background: '#16A34A',
+                        color: '#FFFFFF',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                      }}
+                    >
+                      Join List
                     </button>
                   </div>
                 </div>
@@ -727,32 +614,34 @@ function ClubPagesView({
             );
           })}
 
-          <div style={{ textAlign: 'center', padding: '16px 0' }}>
-            <button
-              onClick={() => router.push('/hub/pages')}
+          <div style={{ textAlign: 'center', padding: '14px 0' }}>
+            <Link
+              href="/hub/social-pages"
               style={{
+                display: 'inline-block',
                 padding: '10px 24px',
                 background: '#E4E6EB',
-                border: 'none',
                 borderRadius: 20,
                 color: C.text,
                 fontSize: 14,
                 fontWeight: 600,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
+                textDecoration: 'none',
               }}
             >
-              View All Pages
-            </button>
+              Browse Full Social Pages Directory
+            </Link>
           </div>
         </div>
       )}
 
-      <style>{`
-                @keyframes spin {
-                    to { transform: rotate(360deg); }
-                }
-            `}</style>
+      <ClubWaitlistModal
+        isOpen={Boolean(waitlistClub)}
+        onClose={() => setWaitlistClub(null)}
+        club={waitlistClub}
+        onUpdated={() => fetchClubPages(true)}
+      />
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }

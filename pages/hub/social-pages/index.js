@@ -18,6 +18,9 @@ import { spKeyActivate } from '../../../src/lib/keyboardActivate';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { swrFallback, catalogueCacheHeaders } from '../../../src/lib/seo/swrFallback.mjs';
 import { originFrom } from '../../../src/lib/poker-near-me/seriesSeo.mjs';
+import { supabase } from '../../../src/lib/supabase';
+import dynamic from 'next/dynamic';
+const ClubWaitlistModal = dynamic(() => import('../../../src/components/social/ClubWaitlistModal'), { ssr: false });
 
 const C = SOCIAL_COLORS;
 
@@ -49,11 +52,17 @@ const CATEGORIES = [
 
 
 
-function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
-    const typeLabel = { venue: 'Venue', group: 'Group', community: 'Community', brand: 'Brand' };
-    const typeColor = { venue: C.blue, group: C.green, community: '#8b5cf6', brand: C.orange };
+function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followBusy }) {
+    const typeLabel = { venue: 'Venue', group: 'Group', community: 'Community', brand: 'Brand', club: 'Club' };
+    const typeColor = { venue: C.blue, group: C.green, community: '#0EA5E9', brand: '#EA580C', club: '#0284C7' };
     // #3: Featured detection
     const isFeatured = page.metadata?.featured || page.is_verified;
+    const live = page.live_summary || null;
+    const tablesRunning = Number(live?.tables_running || 0);
+    const totalSeated = Number(live?.total_seated || 0);
+    const openSeats = Number(live?.open_seats || 0);
+    const totalWaiting = Number(live?.total_waiting || 0);
+    const hasLiveFloor = Boolean(tablesRunning > 0 || totalWaiting > 0 || page.linked_venue_id || live?.venue_id);
 
     return (
         <motion.div
@@ -61,9 +70,9 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
             animate={{ opacity: 1, y: 0 }}
             style={{
                 background: C.card, borderRadius: 12,
-                border: isFeatured ? '2px solid #F5A623' : `1px solid ${C.border}`,
+                border: tablesRunning > 0 ? '2px solid #10B981' : isFeatured ? '2px solid #1877F2' : `1px solid ${C.border}`,
                 overflow: 'hidden', cursor: 'pointer',
-                boxShadow: isFeatured ? '0 4px 16px rgba(245,166,35,0.15)' : 'none',
+                boxShadow: tablesRunning > 0 ? '0 4px 16px rgba(16,185,129,0.14)' : 'none',
                 position: 'relative',
             }}
             onClick={onView}
@@ -72,7 +81,7 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
             {isFeatured && (
                 <div style={{
                     position: 'absolute', top: 0, right: 0, zIndex: 5,
-                    background: 'linear-gradient(135deg, #F5A623, #FF8C00)', color: '#fff',
+                    background: 'linear-gradient(135deg, #1877F2, #0EA5E9)', color: '#fff',
                     padding: '4px 10px 4px 14px', fontSize: 10, fontWeight: 800,
                     borderBottomLeftRadius: 10, letterSpacing: 0.5,
                     display: 'flex', alignItems: 'center', gap: 3,
@@ -84,7 +93,7 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
             {/* Cover */}
             <div style={{
                 height: 100, background: page.cover_url
-                    ? `url(${page.cover_url}) center/cover` : `linear-gradient(135deg, ${typeColor[page.page_type] || C.blue}, #8b5cf6)`,
+                    ? `url(${page.cover_url}) center/cover` : `linear-gradient(135deg, ${typeColor[page.page_type] || C.blue}, #0F172A)`,
                 position: 'relative',
             }}>
                 <span style={{
@@ -95,9 +104,19 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
                 }}>
                     {typeLabel[page.page_type] || page.page_type}
                 </span>
+                {tablesRunning > 0 && (
+                    <span style={{
+                        position: 'absolute', bottom: 8, right: 8,
+                        padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800,
+                        background: 'rgba(15,23,42,0.9)', color: '#34D399',
+                        border: '1px solid rgba(52,211,153,0.5)',
+                    }}>
+                        ● {tablesRunning} Table{tablesRunning === 1 ? '' : 's'} Live
+                    </span>
+                )}
                 {page.is_verified && (
                     <span style={{
-                        position: 'absolute', top: 8, right: isFeatured ? 'auto' : 8, left: isFeatured ? 8 : 'auto', top: isFeatured ? 'auto' : 8, bottom: isFeatured ? 8 : 'auto',
+                        position: 'absolute', right: isFeatured ? 'auto' : 8, left: isFeatured ? 8 : 'auto', top: isFeatured ? 'auto' : 8, bottom: isFeatured ? 8 : 'auto',
                         padding: '3px 8px', borderRadius: 4, fontSize: 11, fontWeight: 700,
                         background: C.blue, color: '#fff',
                     }}>Verified</span>
@@ -145,20 +164,42 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
                     </p>
                 )}
 
-                <div style={{ display: 'flex', gap: 12, margin: '8px 0', fontSize: 12, color: C.textSec }}>
+                <div style={{ display: 'flex', gap: 12, margin: '8px 0', fontSize: 12, color: C.textSec, flexWrap: 'wrap' }}>
                     <span>{page.follower_count || 0} Followers</span>
                     <span>{page.post_count || 0} Posts</span>
                     {page.location_city && <span>{page.location_city}, {page.location_state}</span>}
                 </div>
 
+                {/* Live Floor Pills */}
+                {(tablesRunning > 0 || totalSeated > 0 || totalWaiting > 0) && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
+                        {tablesRunning > 0 && (
+                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#0F172A', color: '#34D399' }}>
+                                {tablesRunning} Running · {totalSeated} Seated
+                            </span>
+                        )}
+                        {openSeats > 0 && (
+                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#ECFDF5', color: '#059669' }}>
+                                {openSeats} Open
+                            </span>
+                        )}
+                        {totalWaiting > 0 && (
+                            <span style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: '#0F172A', color: '#22D3EE' }}>
+                                {totalWaiting} Waiting
+                            </span>
+                        )}
+                    </div>
+                )}
+
                 {/* Actions */}
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
                     <button
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); onFollow(); }}
                         disabled={followBusy}
                         style={{
-                            flex: 1, padding: '8px 12px', borderRadius: 8,
-                            fontSize: 13, fontWeight: 600, cursor: followBusy ? 'default' : 'pointer',
+                            flex: 1, padding: '8px 10px', borderRadius: 8,
+                            fontSize: 12, fontWeight: 700, cursor: followBusy ? 'default' : 'pointer',
                             border: 'none', fontFamily: 'inherit',
                             background: isFollowing ? '#E4E6EB' : C.blue,
                             color: isFollowing ? C.text : '#fff',
@@ -170,16 +211,32 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
                             <div style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', animation: 'spin 0.6s linear infinite' }} />
                         ) : isFollowing ? 'Following' : 'Follow'}
                     </button>
+                    {hasLiveFloor && onJoinWaitlist && (
+                        <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onJoinWaitlist(page); }}
+                            style={{
+                                flex: 1, padding: '8px 10px', borderRadius: 8,
+                                fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                border: 'none', fontFamily: 'inherit',
+                                background: '#16A34A', color: '#FFFFFF',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            Join Waitlist
+                        </button>
+                    )}
                     <button
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); onView(); }}
                         style={{
-                            flex: 1, padding: '8px 12px', borderRadius: 8,
-                            fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                            flex: 1, padding: '8px 10px', borderRadius: 8,
+                            fontSize: 12, fontWeight: 700, cursor: 'pointer',
                             border: 'none', fontFamily: 'inherit',
                             background: '#E4E6EB', color: C.text,
                         }}
                     >
-                        View Page
+                        {tablesRunning > 0 ? 'Live Look' : 'View Page'}
                     </button>
                 </div>
             </div>
@@ -189,7 +246,7 @@ function PageCard({ page, isFollowing, onFollow, onView, followBusy }) {
 
 // The first Discover batch a signed-out visitor sees, with the default
 // filters. Same query the browser's first fetchBatch(0) sends.
-const FIRST_BATCH_PATH = '/api/social/pages?limit=20&offset=0';
+const FIRST_BATCH_PATH = '/api/social/pages?limit=20&offset=0&include_live=true';
 
 // Only what a PageCard shows. The API row also carries the owner's user id,
 // contact email and phone; none of that is serialised into the HTML.
@@ -207,6 +264,8 @@ function toPublicCard(p) {
         post_count: Number(p.post_count || 0),
         location_city: p.location_city || null,
         location_state: p.location_state || null,
+        linked_venue_id: p.linked_venue_id || p.metadata?.linked_venue_id || null,
+        live_summary: p.live_summary || null,
         is_verified: p.is_verified === true,
         metadata: p.metadata?.featured ? { featured: true } : null,
     };
@@ -244,6 +303,9 @@ export default function SocialPagesHub({ initialPages = [] }) {
     const [searchInput, setSearchInput] = useState('');
     const [followingIds, setFollowingIds] = useState(new Set());
     const [followLoading, setFollowLoading] = useState(new Set());
+    const [waitlistModalClub, setWaitlistModalClub] = useState(null);
+    const liveDebounceRef = useRef(null);
+    const pagesRef = useRef(initialPages);
 
     // #1: Trending pages state
     const [trendingPages, setTrendingPages] = useState([]);
@@ -270,7 +332,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
 
     // Build query params (without offset — that's handled per-fetch)
     const buildParams = useCallback((off = 0) => {
-        const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(off) });
+        const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(off), include_live: 'true' });
         if (typeFilter !== 'all') p.set('page_type', typeFilter);
         if (search) p.set('search', search);
         if (user?.id) p.set('user_id', user.id);
@@ -278,6 +340,47 @@ export default function SocialPagesHub({ initialPages = [] }) {
         if (tab === 'managed' && user?.id) p.set('owner_id', user.id);
         return p;
     }, [typeFilter, search, user, tab]);
+
+    useEffect(() => {
+        pagesRef.current = pages;
+    }, [pages]);
+
+    const refreshLiveSnapshots = useCallback(async () => {
+        const ids = (pagesRef.current || []).map(p => p.id).filter(Boolean).slice(0, 50);
+        if (ids.length === 0) return;
+        try {
+            const res = await fetch(`/api/social/live-clubs?page_ids=${encodeURIComponent(ids.join(','))}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json.success && json.snapshots) {
+                setPages(prev => prev.map(p => (
+                    Object.prototype.hasOwnProperty.call(json.snapshots, p.id)
+                        ? { ...p, live_summary: json.snapshots[p.id] }
+                        : p
+                )));
+            }
+        } catch { /* silent */ }
+    }, []);
+
+    useEffect(() => {
+        const schedule = () => {
+            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
+            liveDebounceRef.current = setTimeout(() => refreshLiveSnapshots(), 1200);
+        };
+        const ch = supabase
+            .channel('social-pages-directory-live')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables' }, schedule)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions' }, schedule)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist' }, schedule)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, schedule)
+            .subscribe();
+        const poll = setInterval(refreshLiveSnapshots, 30000);
+        return () => {
+            clearInterval(poll);
+            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
+            supabase.removeChannel(ch);
+        };
+    }, [refreshLiveSnapshots]);
 
     // Fetch a batch of pages
     const fetchBatch = useCallback(async (off, append = false) => {
@@ -681,7 +784,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
                                         isFollowing={followingIds.has(page.id)}
                                         followBusy={followLoading.has(page.id)}
                                         onFollow={() => handleFollow(page.id)}
-                                        onView={() => router.push(`/hub/social-pages/${page.slug || page.id}`)}
+                                        onJoinWaitlist={(pg) => setWaitlistModalClub(pg)}
+                                        onView={() => router.push(`/hub/social-pages/${page.slug || page.id}${page.live_summary?.tables_running > 0 ? '?tab=games' : ''}`)}
                                     />
                                 ))}
                             </AnimatePresence>
@@ -748,6 +852,13 @@ export default function SocialPagesHub({ initialPages = [] }) {
                 </div>
 
             </div>
+
+            <ClubWaitlistModal
+                isOpen={Boolean(waitlistModalClub)}
+                onClose={() => setWaitlistModalClub(null)}
+                club={waitlistModalClub}
+                onUpdated={refreshLiveSnapshots}
+            />
 
             <style>{`
                 @keyframes spin { to { transform: rotate(360deg); } }

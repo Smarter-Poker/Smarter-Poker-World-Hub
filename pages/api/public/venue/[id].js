@@ -9,6 +9,8 @@ import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
 import { isPublicCanonicalVenue } from '../../../../src/lib/poker-near-me/venueIntegrity';
 import { readVenueTournamentRows, isServableDailyTournamentRow } from '../../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { orderDiscoverySchedules } from '../../../../src/lib/poker-near-me/scheduleDiscovery.mjs';
+import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { fetchLiveClubFloorDetail } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -224,26 +226,27 @@ export default async function handler(req, res) {
         const commanderEnabled = linkedVenue?.commander_enabled || false;
         const venueIdForCommander = linkedVenueId;
 
+        if (commanderEnabled && venueIdForCommander) {
+          res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        }
+
         // ── PARALLEL FAN-OUT (social_pages path) ────────────────────────
-        // Live games, tournaments and the waitlist head-count all key off the
-        // same linked venue id and none depends on the others' results, so
-        // they run together instead of as three sequential round trips.
-        const [liveGames, commanderTournaments, waitingCount] = await Promise.all([
+        // Live floor uses authoritative commander_tables + commander_table_sessions
+        // + commander_waitlist + commander_dealer_rotations (never legacy commander_games).
+        const [liveFloor, commanderTournaments] = await Promise.all([
           (async () => {
-            if (!commanderEnabled || !venueIdForCommander) return [];
+            if (!commanderEnabled || !venueIdForCommander) return null;
             try {
-              const { data: games } = await getSupabase()
-                .from('commander_games')
-                .select('id, game_type, stakes, current_players, max_players, status, started_at')
-                .eq('venue_id', venueIdForCommander)
-                .in('status', ['running', 'waiting'])
-                .order('started_at', { ascending: false })
-                .limit(100);
-              return games || [];
+              return await fetchLiveClubFloorDetail(getSupabase(), {
+                id: socialPage.id,
+                linked_venue_id: venueIdForCommander,
+                linked_entity_type: socialPage.linked_entity_type,
+                linked_entity_id: socialPage.linked_entity_id,
+              });
             } catch (cmdErr) {
-              console.warn('[venue-detail] Commander live games query failed:', cmdErr.message);
+              console.warn('[venue-detail] Commander live floor query failed:', cmdErr.message);
               reportApiError(cmdErr, req);
-              return [];
+              return null;
             }
           })(),
           (async () => {
@@ -263,23 +266,11 @@ export default async function handler(req, res) {
               return [];
             }
           })(),
-          (async () => {
-            if (!commanderEnabled || !venueIdForCommander) return null;
-            try {
-              const { count } = await getSupabase()
-                .from('commander_waitlist')
-                .select('*', { count: 'exact', head: true })
-                .eq('venue_id', venueIdForCommander)
-                .eq('status', 'waiting')
-                .limit(100);
-              return count || 0;
-            } catch (cmdErr) {
-              console.warn('[venue-detail] Waitlist query failed (sp path):', cmdErr.message);
-              reportApiError(cmdErr, req);
-              return 0;
-            }
-          })(),
         ]);
+
+        const liveGames = liveFloor?.games || [];
+        const liveWaitlists = liveFloor?.waitlists || [];
+        const waitingCount = liveFloor?.summary?.total_waiting ?? (commanderEnabled ? 0 : null);
 
         let upcomingTournaments = commanderTournaments;
 
@@ -418,6 +409,10 @@ export default async function handler(req, res) {
               social_links: meta.social_links || {},
             },
             live_games: liveGames,
+            waitlists: liveWaitlists,
+            live_summary: liveFloor?.summary || null,
+            high_hands: liveFloor?.high_hands || [],
+            room_open: liveFloor?.room_open ?? liveGames.length > 0,
             upcoming_tournaments: upcomingTournaments.length > 0 ? upcomingTournaments : hgTournaments,
             daily_schedule: [],
             promotions: [],
@@ -433,46 +428,32 @@ export default async function handler(req, res) {
       }
 
       // ── PARALLEL FAN-OUT (pv path) ────────────────────────────────────
-      // None of these six reads depends on any of the others, and this is the
-      // most-hit public endpoint on the site. They used to be awaited one
-      // after another: six sequential Supabase round trips stacked into the
-      // response time of every venue page view. Each keeps its own try/catch
-      // so one failing table still degrades to an empty section instead of
-      // taking the whole payload down.
+      // Live Commander rooms must never serve stale cached floor/waitlist state.
+      if (venue.commander_enabled) {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      }
+
       let dailyScheduleUnavailable = false;
       const [
-        liveGames,
+        liveFloor,
         tournaments,
         dailyTournaments,
         promotions,
         venueNews,
-        waitingCount,
       ] = await Promise.all([
-        // Active games, if Commander is enabled
+        // Active floor, if Commander is enabled (authoritative commander_tables + commander_table_sessions + commander_waitlist)
         (async () => {
-          if (!venue.commander_enabled) return [];
+          if (!venue.commander_enabled) return null;
           try {
-            const { data: games, error: gamesError } = await getSupabase()
-              .from('commander_games')
-              .select(`
-                id,
-                game_type,
-                stakes,
-                current_players,
-                max_players,
-                status,
-                started_at
-              `)
-              .eq('venue_id', id)
-              .in('status', ['running', 'waiting'])
-              .order('started_at', { ascending: false })
-              .limit(100);
-            if (gamesError) console.warn('[venue-detail] Commander live games query error (pv path):', gamesError.message);
-            return games || [];
+            return await fetchLiveClubFloorDetail(getSupabase(), {
+              id: null,
+              linked_venue_id: venue.id,
+              commander_enabled: true,
+            });
           } catch (cmdErr) {
-            console.warn('[venue-detail] Commander live games query failed (pv path):', cmdErr.message);
+            console.warn('[venue-detail] Commander live floor query failed (pv path):', cmdErr.message);
             reportApiError(cmdErr, req);
-            return [];
+            return null;
           }
         })(),
 
@@ -575,27 +556,11 @@ export default async function handler(req, res) {
             return [];
           }
         })(),
-
-        // Waitlist head-count. Only the DERIVED stats below need liveGames,
-        // the count itself does not — so it runs in the same wave.
-        (async () => {
-          if (!venue.commander_enabled) return null;
-          try {
-            const { count } = await getSupabase()
-              .from('commander_waitlist')
-              .select('*', { count: 'exact', head: true })
-              .eq('venue_id', id)
-              .eq('status', 'waiting')
-              .limit(100);
-            return count || 0;
-          } catch (cmdErr) {
-            console.warn('[venue-detail] Waitlist stats query failed (pv path):', cmdErr.message);
-            reportApiError(cmdErr, req);
-            // Still return partial stats from the live games we already have
-            return 0;
-          }
-        })(),
       ]);
+
+      const liveGames = liveFloor?.games || [];
+      const liveWaitlists = liveFloor?.waitlists || [];
+      const waitingCount = liveFloor?.summary?.total_waiting ?? 0;
 
       const waitlistStats = venue.commander_enabled
         ? {
@@ -608,8 +573,12 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         data: {
-          venue,
+          venue: redactPublicVenue(venue),
           live_games: liveGames,
+          waitlists: liveWaitlists,
+          live_summary: liveFloor?.summary || null,
+          high_hands: liveFloor?.high_hands || [],
+          room_open: liveFloor?.room_open ?? liveGames.length > 0,
           upcoming_tournaments: tournaments || [],
           daily_schedule: dailyTournaments || [],
           daily_schedule_unavailable: dailyScheduleUnavailable,

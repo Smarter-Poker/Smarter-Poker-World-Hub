@@ -1,0 +1,1018 @@
+/**
+ * Authoritative Batched Live Club Snapshot Aggregator
+ *
+ * Single source of truth for live poker floor state across:
+ *   - Club Commander venues (commander_tables, commander_table_sessions,
+ *     commander_dealer_rotations, commander_waitlist, commander_tournaments,
+ *     commander_high_hands, commander_venue_settings, venue_checkins)
+ *   - Social-native club pages (club_live_games, club_game_seats)
+ *   - Club Arena clubs (tables when linked_entity_type === 'club')
+ *
+ * Security & Privacy:
+ *   - All Commander seated player names, waitlist player names, and dealer
+ *     names are redacted server-side via redactName() to "First L." format.
+ *   - Never exposes player_id, player_phone, email, or full last names from
+ *     venue member tables.
+ *   - Auto-excludes expired un-checked-in web waitlist entries (> 60 minutes).
+ *   - All batch reads execute in parallel (zero N+1 queries).
+ */
+
+const ACTIVE_SESSION_STATUSES = ['active', 'paused', 'meal_break'];
+const ACTIVE_WAITLIST_STATUSES = ['waiting', 'called'];
+const ACTIVE_TOURNAMENT_STATUSES = [
+    'running',
+    'registering',
+    'registration',
+    'scheduled',
+    'paused',
+    'break',
+    'hand_for_hand',
+    'final_table',
+];
+const WEB_WAITLIST_EXPIRY_MS = 60 * 60 * 1000; // 60 minutes
+
+/**
+ * Redact a full name to "First L." for public display surfaces.
+ * Never exposes full last names.
+ */
+export function redactName(name) {
+    if (!name || typeof name !== 'string' || !name.trim()) return 'Player';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
+}
+
+/**
+ * Identify tournament tables so they are never mixed into the cash floor.
+ */
+export function isTournamentTable(table) {
+    if (!table) return false;
+    return (
+        (table.mode || table.table_purpose || 'cash') === 'tournament' ||
+        table.table_purpose === 'tournament' ||
+        Boolean(table.tournament_id)
+    );
+}
+
+/**
+ * Normalize (game_type, stakes) into a stable grouping key so waitlists
+ * and running tables align even when stakes have/omit '$' or NLH vs NLHE.
+ */
+export function normalizeGameKey(gameType, stakes) {
+    const rawGame = String(gameType || 'NLH').trim().toUpperCase();
+    const normGame = rawGame === 'NLHE' || rawGame === 'HOLDEM' || rawGame === 'NO LIMIT HOLDEM'
+        ? 'NLH'
+        : rawGame;
+    const normStakes = String(stakes || '')
+        .trim()
+        .replace(/^\$/, '')
+        .replace(/\s+/g, '');
+    return `${normGame}::${normStakes}`;
+}
+
+export function formatGameLabel(gameType, stakes) {
+    const g = String(gameType || 'NLH').trim().toUpperCase();
+    const s = String(stakes || '').trim();
+    if (!s) return g;
+    const stakesDisplay = s.startsWith('$') ? s : `$${s}`;
+    return `${g} ${stakesDisplay}`;
+}
+
+/**
+ * Parse a positive integer Commander venue_id from a social_page or venue record.
+ */
+export function extractLinkedVenueId(page) {
+    if (!page || typeof page !== 'object') return null;
+    const raw =
+        page.linked_venue_id ??
+        page.metadata?.linked_venue_id ??
+        (page.commander_enabled ? page.id : null);
+    if (raw === null || raw === undefined || raw === '') return null;
+    const parsed = parseInt(String(raw), 10);
+    if (!Number.isFinite(parsed) || parsed <= 0 || String(parsed) !== String(raw).trim()) {
+        return null;
+    }
+    return parsed;
+}
+
+/**
+ * Determine whether a waitlist row is an expired un-checked-in web entry (> 60m).
+ */
+export function isExpiredWebWaitlistEntry(entry, nowMs = Date.now()) {
+    if (!entry) return true;
+    if (entry.expires_at) {
+        const expMs = Date.parse(entry.expires_at);
+        if (Number.isFinite(expMs) && expMs < nowMs) return true;
+    }
+    const method = String(entry.signup_method || entry.source || '').toLowerCase();
+    const isWeb = method === 'web' || method === 'online' || method === 'app';
+    if (!isWeb) return false;
+    if (entry.checked_in_at) return false;
+    const createdMs = Date.parse(entry.created_at || '');
+    if (!Number.isFinite(createdMs)) return false;
+    return nowMs - createdMs > WEB_WAITLIST_EXPIRY_MS;
+}
+
+async function safeQuery(fn, fallback = []) {
+    try {
+        const result = await fn();
+        if (result && result.error) {
+            return fallback;
+        }
+        return result?.data ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function startOfTodayIso(nowMs = Date.now()) {
+    const d = new Date(nowMs);
+    d.setUTCHours(0, 0, 0, 0);
+    return d.toISOString();
+}
+
+function emptyLiveSummary(pageId, venueId = null, nowIso = new Date().toISOString()) {
+    return {
+        page_id: pageId,
+        venue_id: venueId,
+        source: venueId ? 'commander' : null,
+        room_open: false,
+        tables_running: 0,
+        total_seated: 0,
+        open_seats: 0,
+        total_waiting: 0,
+        checkins_24h: 0,
+        games_summary: [],
+        waitlists: [],
+        active_tournaments_count: 0,
+        high_hands_count: 0,
+        updated_at: nowIso,
+    };
+}
+
+function buildCommanderWaitlistGroups(waitlistRows, nowMs) {
+    const valid = (waitlistRows || []).filter(
+        (w) => ACTIVE_WAITLIST_STATUSES.includes(w.status) && !isExpiredWebWaitlistEntry(w, nowMs)
+    );
+    const byKey = new Map();
+    for (const row of valid) {
+        const key = normalizeGameKey(row.game_type, row.stakes);
+        if (!byKey.has(key)) {
+            byKey.set(key, {
+                key,
+                game_type: (row.game_type || 'NLH').toUpperCase(),
+                stakes: row.stakes || '',
+                label: formatGameLabel(row.game_type, row.stakes),
+                players: [],
+            });
+        }
+        const bucket = byKey.get(key);
+        bucket.players.push({
+            id: row.id,
+            position: row.position || bucket.players.length + 1,
+            player_name: redactName(row.player_name),
+            status: row.status || 'waiting',
+            created_at: row.created_at || null,
+        });
+    }
+    return byKey;
+}
+
+function buildSummaryForEntities({
+    pageId,
+    venueId,
+    cashTables,
+    sessions,
+    waitlistRows,
+    tournaments,
+    highHands,
+    venueSetting,
+    checkins24hCount,
+    socialGames,
+    socialSeatsByGame,
+    arenaTables,
+    nowMs,
+}) {
+    const nowIso = new Date(nowMs).toISOString();
+    const wlByKey = buildCommanderWaitlistGroups(waitlistRows, nowMs);
+
+    // Count sessions per table_number
+    const sessionsByTable = new Map();
+    for (const s of sessions || []) {
+        const tn = s.table_number;
+        if (tn === null || tn === undefined) continue;
+        if (!sessionsByTable.has(tn)) sessionsByTable.set(tn, []);
+        sessionsByTable.get(tn).push(s);
+    }
+
+    // Group games_summary by normalized game key
+    const groupMap = new Map();
+    const ensureGroup = (gameType, stakes, source) => {
+        const key = normalizeGameKey(gameType, stakes);
+        if (!groupMap.has(key)) {
+            groupMap.set(key, {
+                key,
+                game_type: String(gameType || 'NLH').toUpperCase(),
+                stakes: String(stakes || ''),
+                label: formatGameLabel(gameType, stakes),
+                tables_running: 0,
+                seated_count: 0,
+                max_seats: 0,
+                open_seats: 0,
+                waitlist_count: 0,
+                forming: false,
+                source,
+            });
+        }
+        return groupMap.get(key);
+    };
+
+    let tablesRunning = 0;
+    let totalSeated = 0;
+    let openSeats = 0;
+
+    // 1. Commander cash tables
+    for (const t of cashTables || []) {
+        const maxSeats = Number(t.max_seats) || 9;
+        const seated = (sessionsByTable.get(t.table_number) || []).length;
+        const open = Math.max(0, maxSeats - seated);
+        tablesRunning += 1;
+        totalSeated += seated;
+        openSeats += open;
+        const grp = ensureGroup(t.game_type, t.stakes, 'commander');
+        grp.tables_running += 1;
+        grp.seated_count += seated;
+        grp.max_seats += maxSeats;
+        grp.open_seats += open;
+    }
+
+    // Attach Commander waitlist counts (including forming games with 0 running tables)
+    let totalWaiting = 0;
+    const waitlists = [];
+    for (const [key, wl] of wlByKey.entries()) {
+        const count = wl.players.length;
+        totalWaiting += count;
+        const grp = ensureGroup(wl.game_type, wl.stakes, 'commander');
+        grp.waitlist_count += count;
+        if (grp.tables_running === 0) grp.forming = true;
+        waitlists.push({
+            key,
+            game_type: wl.game_type,
+            stakes: wl.stakes,
+            label: wl.label,
+            count,
+            tables_running: grp.tables_running,
+            forming: grp.tables_running === 0,
+            source: 'commander',
+            players: wl.players,
+        });
+    }
+
+    // 2. Social-native club_live_games
+    for (const g of socialGames || []) {
+        const seats = socialSeatsByGame.get(g.id) || [];
+        const seatedSeats = seats.filter((s) => s.status !== 'waitlist');
+        const wlSeats = seats
+            .filter((s) => s.status === 'waitlist')
+            .sort((a, b) => (a.waitlist_position || 0) - (b.waitlist_position || 0));
+        const maxSeats = Number(g.max_seats) || 9;
+        const seated = seatedSeats.length;
+        const open = Math.max(0, maxSeats - seated);
+        const wlCount = wlSeats.length;
+        const isRunning = g.status === 'running' || seated > 0;
+        if (isRunning) tablesRunning += 1;
+        totalSeated += seated;
+        openSeats += open;
+        totalWaiting += wlCount;
+
+        const grp = ensureGroup(g.game_type || 'NLH', g.stakes || '', 'social');
+        if (isRunning) grp.tables_running += 1;
+        grp.seated_count += seated;
+        grp.max_seats += maxSeats;
+        grp.open_seats += open;
+        grp.waitlist_count += wlCount;
+        if (grp.tables_running === 0 && wlCount > 0) grp.forming = true;
+
+        if (wlCount > 0) {
+            waitlists.push({
+                key: `${grp.key}::social::${g.id}`,
+                game_id: g.id,
+                game_type: grp.game_type,
+                stakes: grp.stakes,
+                label: g.game_name || grp.label,
+                count: wlCount,
+                tables_running: isRunning ? 1 : 0,
+                forming: !isRunning,
+                source: 'social',
+                players: wlSeats.map((s, idx) => ({
+                    id: s.id,
+                    position: s.waitlist_position || idx + 1,
+                    player_name: redactName(s.player_name),
+                    status: 'waiting',
+                    created_at: s.created_at || null,
+                })),
+            });
+        }
+    }
+
+    // 3. Club Arena tables
+    for (const at of arenaTables || []) {
+        const maxSeats = Number(at.max_players) || 9;
+        const seated = Number(at.current_players) || 0;
+        const open = Math.max(0, maxSeats - seated);
+        const stakesStr = at.stakes || (at.small_blind && at.big_blind ? `${at.small_blind}/${at.big_blind}` : '');
+        tablesRunning += 1;
+        totalSeated += seated;
+        openSeats += open;
+        const grp = ensureGroup(at.game_type || 'NLH', stakesStr, 'club_arena');
+        grp.tables_running += 1;
+        grp.seated_count += seated;
+        grp.max_seats += maxSeats;
+        grp.open_seats += open;
+    }
+
+    const gamesSummary = Array.from(groupMap.values()).sort((a, b) => {
+        if (b.tables_running !== a.tables_running) return b.tables_running - a.tables_running;
+        if (b.waitlist_count !== a.waitlist_count) return b.waitlist_count - a.waitlist_count;
+        return a.label.localeCompare(b.label);
+    });
+
+    const hasCommander = (cashTables || []).length > 0 || (waitlistRows || []).length > 0 || Boolean(venueId);
+    const hasSocial = (socialGames || []).length > 0;
+    const hasArena = (arenaTables || []).length > 0;
+    const source =
+        hasCommander && hasSocial
+            ? 'hybrid'
+            : hasCommander
+              ? 'commander'
+              : hasArena
+                ? 'club_arena'
+                : hasSocial
+                  ? 'social'
+                  : null;
+
+    const activeTournamentsCount = (tournaments || []).length;
+    const highHandsCount = (highHands || []).length;
+    const roomOpen =
+        venueSetting?.room_open === true ||
+        tablesRunning > 0 ||
+        totalWaiting > 0 ||
+        activeTournamentsCount > 0;
+
+    return {
+        page_id: pageId,
+        venue_id: venueId || null,
+        source,
+        room_open: roomOpen,
+        tables_running: tablesRunning,
+        total_seated: totalSeated,
+        open_seats: openSeats,
+        total_waiting: totalWaiting,
+        checkins_24h: checkins24hCount || 0,
+        games_summary: gamesSummary,
+        waitlists,
+        active_tournaments_count: activeTournamentsCount,
+        high_hands_count: highHandsCount,
+        updated_at: nowIso,
+    };
+}
+
+/**
+ * Batch-fetch live club snapshots for an array of social_pages (or venue objects).
+ * Executes all database queries in parallel with zero N+1 round trips.
+ *
+ * @param {object} supabase - Supabase server client
+ * @param {Array<object>} pages - Array of social_page rows
+ * @param {object} [options] - Optional { nowMs }
+ * @returns {Promise<Map<string, object>>} Map keyed by page.id (or String(page.page_id))
+ */
+export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) {
+    const result = new Map();
+    if (!supabase || typeof supabase.from !== 'function' || !Array.isArray(pages) || pages.length === 0) {
+        return result;
+    }
+
+    const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const todayIso = startOfTodayIso(nowMs);
+    const twentyFourHoursAgoIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+
+    const normalizedPages = pages
+        .filter((p) => p && (p.id || p.page_id))
+        .map((p) => ({
+            raw: p,
+            id: String(p.id || p.page_id),
+            venueId: extractLinkedVenueId(p),
+            clubId: p.linked_entity_type === 'club' && p.linked_entity_id ? String(p.linked_entity_id) : null,
+        }));
+
+    if (normalizedPages.length === 0) return result;
+
+    const pageIds = [...new Set(normalizedPages.map((p) => p.id))];
+    const venueIds = [...new Set(normalizedPages.map((p) => p.venueId).filter(Boolean))];
+    const venueIdStrings = venueIds.map(String);
+    const clubIds = [...new Set(normalizedPages.map((p) => p.clubId).filter(Boolean))];
+
+    const [
+        cmdTables,
+        cmdSessions,
+        cmdWaitlist,
+        cmdTournaments,
+        cmdHighHands,
+        cmdSettings,
+        recentCheckins,
+        socialGames,
+        arenaTables,
+    ] = await Promise.all([
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_tables')
+                      .select('id, venue_id, table_number, table_name, max_seats, status, mode, table_purpose, game_type, stakes, tournament_id')
+                      .in('venue_id', venueIds)
+                      .eq('status', 'in_use')
+                      .limit(1000)
+              )
+            : Promise.resolve([]),
+
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_table_sessions')
+                      .select('id, venue_id, table_number, seat_number, player_name, started_at, status, time_allocated_minutes, time_added_minutes')
+                      .in('venue_id', venueIds)
+                      .in('status', ACTIVE_SESSION_STATUSES)
+                      .limit(2000)
+              )
+            : Promise.resolve([]),
+
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_waitlist')
+                      .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position')
+                      .in('venue_id', venueIds)
+                      .in('status', ACTIVE_WAITLIST_STATUSES)
+                      .order('created_at', { ascending: true })
+                      .limit(2000)
+              )
+            : Promise.resolve([]),
+
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_tournaments')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, players_remaining')
+                      .in('venue_id', venueIds)
+                      .in('status', ACTIVE_TOURNAMENT_STATUSES)
+                      .order('scheduled_start', { ascending: true })
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_high_hands')
+                      .select('id, venue_id, player_name, hand_description, prize_amount, status, created_at')
+                      .in('venue_id', venueIds)
+                      .gte('created_at', todayIso)
+                      .order('created_at', { ascending: false })
+                      .limit(200)
+              )
+            : Promise.resolve([]),
+
+        venueIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_venue_settings')
+                      .select('venue_id, room_open, venue_type, show_player_names_on_display')
+                      .in('venue_id', venueIds)
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        venueIdStrings.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('venue_checkins')
+                      .select('venue_id, user_id, created_at')
+                      .in('venue_id', venueIdStrings)
+                      .gte('created_at', twentyFourHoursAgoIso)
+                      .limit(2000)
+              )
+            : Promise.resolve([]),
+
+        pageIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('club_live_games')
+                      .select('id, page_id, game_name, game_type, stakes, max_seats, status, table_number, notes, started_at, created_at')
+                      .in('page_id', pageIds)
+                      .in('status', ['open', 'running'])
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        clubIds.length > 0
+            ? safeQuery(() =>
+                  supabase
+                      .from('tables')
+                      .select('id, club_id, name, game_type, stakes, small_blind, big_blind, max_players, current_players, status')
+                      .in('club_id', clubIds)
+                      .in('status', ['active', 'running', 'open', 'playing'])
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+    ]);
+
+    // Fetch club_game_seats in one batch if any social games exist
+    const socialGameIds = (socialGames || []).map((g) => g.id).filter(Boolean);
+    const socialSeats =
+        socialGameIds.length > 0
+            ? await safeQuery(() =>
+                  supabase
+                      .from('club_game_seats')
+                      .select('id, game_id, seat_number, player_id, player_name, status, waitlist_position, created_at')
+                      .in('game_id', socialGameIds)
+                      .limit(1000)
+              )
+            : [];
+
+    // Index all datasets by venue_id / page_id / club_id / game_id
+    const tablesByVenue = new Map();
+    for (const t of cmdTables || []) {
+        if (isTournamentTable(t)) continue;
+        const vid = Number(t.venue_id);
+        if (!tablesByVenue.has(vid)) tablesByVenue.set(vid, []);
+        tablesByVenue.get(vid).push(t);
+    }
+
+    const sessionsByVenue = new Map();
+    for (const s of cmdSessions || []) {
+        const vid = Number(s.venue_id);
+        if (!sessionsByVenue.has(vid)) sessionsByVenue.set(vid, []);
+        sessionsByVenue.get(vid).push(s);
+    }
+
+    const waitlistByVenue = new Map();
+    for (const w of cmdWaitlist || []) {
+        const vid = Number(w.venue_id);
+        if (!waitlistByVenue.has(vid)) waitlistByVenue.set(vid, []);
+        waitlistByVenue.get(vid).push(w);
+    }
+
+    const tourneysByVenue = new Map();
+    for (const tr of cmdTournaments || []) {
+        const vid = Number(tr.venue_id);
+        if (!tourneysByVenue.has(vid)) tourneysByVenue.set(vid, []);
+        tourneysByVenue.get(vid).push(tr);
+    }
+
+    const highHandsByVenue = new Map();
+    for (const hh of cmdHighHands || []) {
+        const vid = Number(hh.venue_id);
+        if (!highHandsByVenue.has(vid)) highHandsByVenue.set(vid, []);
+        highHandsByVenue.get(vid).push(hh);
+    }
+
+    const settingsByVenue = new Map();
+    for (const st of cmdSettings || []) {
+        settingsByVenue.set(Number(st.venue_id), st);
+    }
+
+    const checkinsByVenue = new Map();
+    for (const ci of recentCheckins || []) {
+        const vid = parseInt(String(ci.venue_id), 10);
+        if (!Number.isFinite(vid)) continue;
+        if (!checkinsByVenue.has(vid)) checkinsByVenue.set(vid, new Set());
+        checkinsByVenue.get(vid).add(ci.user_id || `${vid}-${checkinsByVenue.get(vid).size}`);
+    }
+
+    const socialGamesByPage = new Map();
+    for (const g of socialGames || []) {
+        const pid = String(g.page_id);
+        if (!socialGamesByPage.has(pid)) socialGamesByPage.set(pid, []);
+        socialGamesByPage.get(pid).push(g);
+    }
+
+    const socialSeatsByGame = new Map();
+    for (const s of socialSeats || []) {
+        if (!socialSeatsByGame.has(s.game_id)) socialSeatsByGame.set(s.game_id, []);
+        socialSeatsByGame.get(s.game_id).push(s);
+    }
+
+    const arenaTablesByClub = new Map();
+    for (const at of arenaTables || []) {
+        const cid = String(at.club_id);
+        if (!arenaTablesByClub.has(cid)) arenaTablesByClub.set(cid, []);
+        arenaTablesByClub.get(cid).push(at);
+    }
+
+    for (const item of normalizedPages) {
+        const vid = item.venueId;
+        const summary = buildSummaryForEntities({
+            pageId: item.id,
+            venueId: vid,
+            cashTables: vid ? tablesByVenue.get(vid) || [] : [],
+            sessions: vid ? sessionsByVenue.get(vid) || [] : [],
+            waitlistRows: vid ? waitlistByVenue.get(vid) || [] : [],
+            tournaments: vid ? tourneysByVenue.get(vid) || [] : [],
+            highHands: vid ? highHandsByVenue.get(vid) || [] : [],
+            venueSetting: vid ? settingsByVenue.get(vid) || null : null,
+            checkins24hCount: vid ? checkinsByVenue.get(vid)?.size || 0 : 0,
+            socialGames: socialGamesByPage.get(item.id) || [],
+            socialSeatsByGame,
+            arenaTables: item.clubId ? arenaTablesByClub.get(item.clubId) || [] : [],
+            nowMs,
+        });
+        result.set(item.id, summary || emptyLiveSummary(item.id, vid, nowIso));
+    }
+
+    return result;
+}
+
+/**
+ * Fetch complete live floor detail for a single club page or Commander venue.
+ * Merges Commander tables + social-native club_live_games + Club Arena tables
+ * (never lets a stale club_live_games row hide active Commander tables).
+ * Redacts all Commander seated players, waitlist names, and dealer names to "First L.".
+ */
+export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
+    const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const todayIso = startOfTodayIso(nowMs);
+    const twentyFourHoursAgoIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+
+    const pageId = page?.id ? String(page.id) : null;
+    const venueId = extractLinkedVenueId(page);
+    const clubId = page?.linked_entity_type === 'club' && page?.linked_entity_id ? String(page.linked_entity_id) : null;
+
+    if (!supabase || typeof supabase.from !== 'function') {
+        return {
+            games: [],
+            waitlists: [],
+            summary: emptyLiveSummary(pageId, venueId, nowIso),
+            high_hands: [],
+            active_tournaments: [],
+            room_open: false,
+            source: venueId ? 'commander' : null,
+            venue_id: venueId,
+            venue_type: 'texas',
+            show_player_names: true,
+            checkins_24h: 0,
+        };
+    }
+
+    const [
+        socialGames,
+        cmdTables,
+        cmdSessions,
+        cmdRotations,
+        cmdWaitlist,
+        cmdTournaments,
+        cmdHighHands,
+        cmdSettingsRows,
+        recentCheckins,
+        arenaTables,
+    ] = await Promise.all([
+        pageId
+            ? safeQuery(() =>
+                  supabase
+                      .from('club_live_games')
+                      .select('*')
+                      .eq('page_id', pageId)
+                      .in('status', ['open', 'running'])
+                      .order('created_at', { ascending: false })
+                      .limit(100)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_tables')
+                      .select('id, venue_id, table_number, table_name, max_seats, status, mode, table_purpose, game_type, stakes, tournament_id')
+                      .eq('venue_id', venueId)
+                      .eq('status', 'in_use')
+                      .order('table_number', { ascending: true })
+                      .limit(100)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_table_sessions')
+                      .select('id, table_number, seat_number, player_name, started_at, status, time_allocated_minutes, time_added_minutes')
+                      .eq('venue_id', venueId)
+                      .in('status', ACTIVE_SESSION_STATUSES)
+                      .order('seat_number', { ascending: true })
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_dealer_rotations')
+                      .select('table_number, dealer_name, started_at')
+                      .eq('venue_id', venueId)
+                      .is('ended_at', null)
+                      .order('started_at', { ascending: false })
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_waitlist')
+                      .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position')
+                      .eq('venue_id', venueId)
+                      .in('status', ACTIVE_WAITLIST_STATUSES)
+                      .order('created_at', { ascending: true })
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_tournaments')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, players_remaining')
+                      .eq('venue_id', venueId)
+                      .in('status', ACTIVE_TOURNAMENT_STATUSES)
+                      .order('scheduled_start', { ascending: true })
+                      .limit(50)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_high_hands')
+                      .select('id, venue_id, player_name, hand_description, prize_amount, status, created_at')
+                      .eq('venue_id', venueId)
+                      .gte('created_at', todayIso)
+                      .order('created_at', { ascending: false })
+                      .limit(20)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('commander_venue_settings')
+                      .select('venue_id, room_open, venue_type, show_player_names_on_display')
+                      .eq('venue_id', venueId)
+                      .limit(1)
+              )
+            : Promise.resolve([]),
+
+        venueId
+            ? safeQuery(() =>
+                  supabase
+                      .from('venue_checkins')
+                      .select('venue_id, user_id, created_at')
+                      .eq('venue_id', String(venueId))
+                      .gte('created_at', twentyFourHoursAgoIso)
+                      .limit(500)
+              )
+            : Promise.resolve([]),
+
+        clubId
+            ? safeQuery(() =>
+                  supabase
+                      .from('tables')
+                      .select('id, club_id, name, game_type, stakes, small_blind, big_blind, max_players, current_players, status')
+                      .eq('club_id', clubId)
+                      .in('status', ['active', 'running', 'open', 'playing'])
+                      .limit(100)
+              )
+            : Promise.resolve([]),
+    ]);
+
+    const venueSetting = Array.isArray(cmdSettingsRows) ? cmdSettingsRows[0] || null : cmdSettingsRows || null;
+    const venueType = venueSetting?.venue_type || 'texas';
+    const showPlayerNames = venueSetting?.show_player_names_on_display !== false;
+
+    // Fetch club_game_seats + avatars for social-native games
+    const socialGameIds = (socialGames || []).map((g) => g.id).filter(Boolean);
+    let socialSeats = [];
+    let socialProfilePicMap = {};
+    if (socialGameIds.length > 0) {
+        socialSeats = await safeQuery(() =>
+            supabase
+                .from('club_game_seats')
+                .select('*')
+                .in('game_id', socialGameIds)
+                .order('seat_number', { ascending: true, nullsFirst: false })
+                .limit(500)
+        );
+        const socialPlayerIds = [...new Set(socialSeats.map((s) => s.player_id).filter(Boolean))];
+        if (socialPlayerIds.length > 0) {
+            const profiles = await safeQuery(() =>
+                supabase.from('profiles').select('id, avatar_url').in('id', socialPlayerIds).limit(200)
+            );
+            for (const p of profiles || []) {
+                socialProfilePicMap[p.id] = p.avatar_url || null;
+            }
+        }
+    }
+
+    const socialSeatsByGame = new Map();
+    for (const s of socialSeats || []) {
+        if (!socialSeatsByGame.has(s.game_id)) socialSeatsByGame.set(s.game_id, []);
+        socialSeatsByGame.get(s.game_id).push(s);
+    }
+
+    // Dealer rotation map (most recent active rotation per table_number)
+    const dealerRotationMap = {};
+    for (const r of cmdRotations || []) {
+        if (r.dealer_name && r.table_number !== null && r.table_number !== undefined && dealerRotationMap[r.table_number] === undefined) {
+            dealerRotationMap[r.table_number] = r.dealer_name;
+        }
+    }
+
+    const cashTables = (cmdTables || []).filter((t) => !isTournamentTable(t));
+    const wlByKey = buildCommanderWaitlistGroups(cmdWaitlist, nowMs);
+
+    // Map Commander cash tables
+    const commanderGames = cashTables.map((t) => {
+        const tableSessions = (cmdSessions || []).filter((s) => s.table_number === t.table_number);
+        const rawDealerName = dealerRotationMap[t.table_number] || null;
+        const dealerName = rawDealerName && rawDealerName.trim() ? redactName(rawDealerName) : null;
+        const gameKey = normalizeGameKey(t.game_type, t.stakes);
+        const wlGroup = wlByKey.get(gameKey);
+
+        const mappedSessions = tableSessions.map((s) => {
+            const totalAllocatedSeconds = ((s.time_allocated_minutes || 0) + (s.time_added_minutes || 0)) * 60;
+            const elapsedSeconds = s.started_at ? Math.max(0, Math.floor((nowMs - Date.parse(s.started_at)) / 1000)) : 0;
+            const timeRemaining = Math.max(0, totalAllocatedSeconds - elapsedSeconds);
+            return {
+                seat_number: s.seat_number,
+                player_name: showPlayerNames ? redactName(s.player_name) : 'Seated Player',
+                started_at: s.started_at,
+                status: s.status || 'active',
+                time_allocated_minutes: s.time_allocated_minutes || 0,
+                time_added_minutes: s.time_added_minutes || 0,
+                time_remaining: timeRemaining,
+                elapsed_seconds: elapsedSeconds,
+                is_low: timeRemaining <= 900 && timeRemaining > 0,
+                is_critical: timeRemaining <= 300 && timeRemaining > 0,
+                is_expired: totalAllocatedSeconds > 0 && timeRemaining <= 0,
+            };
+        });
+
+        const mappedSeats = tableSessions
+            .filter((s) => s.seat_number !== null && s.seat_number !== undefined)
+            .map((s) => ({
+                id: s.id,
+                game_id: t.id,
+                seat_number: s.seat_number,
+                player_name: s.player_name ? (showPlayerNames ? redactName(s.player_name) : 'Seated Player') : null,
+                player_id: null,
+                avatar_url: null,
+                status: s.status === 'meal_break' ? 'meal_break' : 'reserved',
+            }));
+
+        const startedAt = tableSessions.reduce((earliest, s) => {
+            if (!s.started_at) return earliest;
+            return !earliest || s.started_at < earliest ? s.started_at : earliest;
+        }, null);
+
+        const tableName = t.table_name || `Table ${t.table_number}`;
+        const maxSeats = Number(t.max_seats) || 9;
+
+        return {
+            id: t.id,
+            venue_id: venueId,
+            game_name: formatGameLabel(t.game_type || 'NLH', t.stakes || ''),
+            game_type: (t.game_type || 'NLH').toUpperCase(),
+            stakes: t.stakes || '',
+            max_seats: maxSeats,
+            max_players: maxSeats,
+            current_players: mappedSeats.length,
+            player_count: mappedSeats.length,
+            open_seats: Math.max(0, maxSeats - mappedSeats.length),
+            status: 'running',
+            started_at: startedAt,
+            source: 'commander',
+            table_number: tableName,
+            raw_table_number: t.table_number,
+            seats: mappedSeats,
+            seated_count: mappedSeats.length,
+            waitlist_count: wlGroup ? wlGroup.players.length : 0,
+            waitlist_players: wlGroup ? wlGroup.players : [],
+            dealer_name: dealerName,
+            venue_type: venueType,
+            sessions: mappedSessions,
+        };
+    });
+
+    // Map social-native club_live_games
+    const enrichedSocialGames = (socialGames || []).map((g) => {
+        const seats = (socialSeatsByGame.get(g.id) || []).map((s) => ({
+            ...s,
+            avatar_url: s.player_id ? socialProfilePicMap[s.player_id] || null : null,
+        }));
+        const seatedSeats = seats.filter((s) => s.status !== 'waitlist');
+        const wlSeats = seats
+            .filter((s) => s.status === 'waitlist')
+            .sort((a, b) => (a.waitlist_position || 0) - (b.waitlist_position || 0));
+        const maxSeats = Number(g.max_seats) || 9;
+        return {
+            ...g,
+            source: 'social',
+            max_seats: maxSeats,
+            max_players: maxSeats,
+            current_players: seatedSeats.length,
+            player_count: seatedSeats.length,
+            open_seats: Math.max(0, maxSeats - seatedSeats.length),
+            seats,
+            seated_count: seatedSeats.length,
+            waitlist_count: wlSeats.length,
+            waitlist_players: wlSeats.map((s, idx) => ({
+                id: s.id,
+                position: s.waitlist_position || idx + 1,
+                player_name: redactName(s.player_name),
+                status: 'waiting',
+                created_at: s.created_at || null,
+            })),
+        };
+    });
+
+    // Map Club Arena tables
+    const enrichedArenaTables = (arenaTables || []).map((at) => {
+        const maxSeats = Number(at.max_players) || 9;
+        const seated = Number(at.current_players) || 0;
+        const stakesStr = at.stakes || (at.small_blind && at.big_blind ? `${at.small_blind}/${at.big_blind}` : '');
+        return {
+            id: at.id,
+            club_id: at.club_id,
+            game_name: at.name || formatGameLabel(at.game_type || 'NLH', stakesStr),
+            game_type: String(at.game_type || 'NLH').toUpperCase(),
+            stakes: stakesStr,
+            max_seats: maxSeats,
+            max_players: maxSeats,
+            current_players: seated,
+            player_count: seated,
+            open_seats: Math.max(0, maxSeats - seated),
+            status: 'running',
+            source: 'club_arena',
+            table_number: at.name || 'Club Arena Table',
+            seats: [],
+            seated_count: seated,
+            waitlist_count: 0,
+            waitlist_players: [],
+            dealer_name: null,
+        };
+    });
+
+    // Merge Commander tables FIRST, then social-native games, then Club Arena tables
+    const mergedGames = [...commanderGames, ...enrichedSocialGames, ...enrichedArenaTables];
+
+    // Check-in count (distinct users in last 24h)
+    const uniqueCheckins = new Set((recentCheckins || []).map((c) => c.user_id || c.created_at));
+    const checkins24h = uniqueCheckins.size;
+
+    const summary = buildSummaryForEntities({
+        pageId,
+        venueId,
+        cashTables,
+        sessions: cmdSessions,
+        waitlistRows: cmdWaitlist,
+        tournaments: cmdTournaments,
+        highHands: cmdHighHands,
+        venueSetting,
+        checkins24hCount: checkins24h,
+        socialGames,
+        socialSeatsByGame,
+        arenaTables,
+        nowMs,
+    });
+
+    const redactedHighHands = (cmdHighHands || []).map((hh) => ({
+        id: hh.id,
+        player_name: redactName(hh.player_name),
+        hand_description: hh.hand_description || null,
+        prize_amount: hh.prize_amount ?? null,
+        status: hh.status || 'active',
+        created_at: hh.created_at || null,
+    }));
+
+    return {
+        games: mergedGames,
+        waitlists: summary.waitlists,
+        summary,
+        high_hands: redactedHighHands,
+        active_tournaments: cmdTournaments || [],
+        room_open: summary.room_open,
+        source: summary.source,
+        venue_id: venueId,
+        venue_type: venueType,
+        show_player_names: showPlayerNames,
+        checkins_24h: checkins24h,
+    };
+}
