@@ -20,6 +20,7 @@ import {
     MAGAZINE_STORAGE_BUCKET,
     currentIssuePeriod,
     isValidIssuePeriod,
+    magazineVaultObjectPaths,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 
@@ -316,6 +317,10 @@ async function uploadToMagazineBucket(client, objectPath, buffer) {
  * Vaults an editorial or cover image for Smarter.Poker Magazine.
  *
  * Returns `{ vaultedImageUrl, vaultedMasterUrl, storagePath, width, height, usedFallback }`.
+ * When the source photo cannot be fetched or decoded, the stored picture is the
+ * generated Vanguard editorial plate under `<period>/plate-<hash>-web.jpg` and
+ * `-master.jpg` (`usedFallback: true`); callers record that flag in the vault
+ * row's metadata as `usedFallbackImage`.
  */
 export async function vaultMagazineImage(
     sb,
@@ -340,6 +345,10 @@ export async function vaultMagazineImage(
     let sourceWidth = 0;
     let sourceHeight = 0;
     let usedFallback = false;
+    // True when the stored picture is the generated editorial plate, never a
+    // real photo. Plates are stored as `plate-<hash>` so they stay
+    // recognizable once their URL is copied into an issue manifest.
+    let renderedPlate = false;
 
     if (sourceUrl && typeof sourceUrl === 'string' && sourceUrl.trim()) {
         try {
@@ -423,6 +432,7 @@ export async function vaultMagazineImage(
 
     if (!decodedBuffer || !masterBuffer || !webBuffer) {
         usedFallback = true;
+        renderedPlate = true;
         contentHashHex = crypto
             .createHash('sha256')
             .update(`vanguard-plate:${period}:${seedLabel}`)
@@ -458,8 +468,7 @@ export async function vaultMagazineImage(
     }
 
     const hashPrefix = contentHashHex.slice(0, 24);
-    const masterPath = `${period}/${hashPrefix}-master.jpg`;
-    const webPath = `${period}/${hashPrefix}-web.jpg`;
+    const { masterPath, webPath } = magazineVaultObjectPaths(period, hashPrefix, { plate: renderedPlate });
 
     const [uploadedMasterUrl, uploadedWebUrl] = await Promise.all([
         uploadToMagazineBucket(client, masterPath, masterBuffer),
