@@ -512,7 +512,8 @@ export default function AuthCallback() {
                     inviteJoinPath = safeClubArenaPath(user.user_metadata?.club_join_path) || null;
                 }
 
-                await Promise.all([redeemDone, growthDone]);
+                await redeemDone;
+                await growthDone;
 
                 // ── 7. Decide where to send the user ──
                 let isCommanderOrigin = false;
