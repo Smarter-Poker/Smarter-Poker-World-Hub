@@ -474,7 +474,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
             ? safeQuery(() =>
                   supabase
                       .from('commander_high_hands')
-                      .select('id, venue_id, player_name, hand_description, prize_amount, status, created_at')
+                      .select('id, venue_id, player_name, hand_rank, notes, prize_amount, status, created_at')
                       .in('venue_id', venueIds.slice(0, 100))
                       .gte('created_at', todayIso)
                       .order('created_at', { ascending: false })
@@ -533,7 +533,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
             ? await safeQuery(() =>
                   supabase
                       .from('club_game_seats')
-                      .select('id, game_id, seat_number, player_id, player_name, status, waitlist_position, created_at')
+                      .select('id, game_id, seat_number, player_id, player_name, status, waitlist_position')
                       .in('game_id', socialGameIds.slice(0, 100))
                       .limit(1000)
               )
@@ -752,7 +752,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_high_hands')
-                      .select('id, venue_id, player_name, hand_description, prize_amount, status, created_at')
+                      .select('id, venue_id, player_name, hand_rank, notes, prize_amount, status, created_at')
                       .eq('venue_id', venueId)
                       .gte('created_at', todayIso)
                       .order('created_at', { ascending: false })
@@ -996,7 +996,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const redactedHighHands = (cmdHighHands || []).map((hh) => ({
         id: hh.id,
         player_name: redactName(hh.player_name),
-        hand_description: hh.hand_description || null,
+        hand_description: hh.hand_description || hh.notes || hh.hand_rank || null,
         prize_amount: hh.prize_amount ?? null,
         status: hh.status || 'active',
         created_at: hh.created_at || null,
