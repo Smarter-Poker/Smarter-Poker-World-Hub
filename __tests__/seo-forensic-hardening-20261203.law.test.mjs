@@ -184,11 +184,11 @@ test('LAW 3: vercel.json overrides /api/(.*) no-store for /api/openapi.json and 
     'pages/api/og/venue-card.js',
     'pages/api/og/series-card.js',
     'pages/api/og/corridor-card.js',
-    'pages/api/og/hand-card.js',
   ]) {
     const src = read(rel);
     assert.match(src, /max-age=86400/, `${rel} must set max-age=86400`);
   }
+  assert.match(read('pages/api/og/hand-card.js'), /public, max-age=3600, s-maxage=86400/);
 });
 
 test('LAW 4: /api/poker/events-calendar runs 5 source fetches concurrently via Promise.all with 5m Edge TTL while /hub/events-calendar keeps its bounded 5s SSR deadline', () => {
@@ -234,7 +234,7 @@ test('LAW 6: Phase 3 Forensic Live SEO Canary validates all 5 forensic productio
       return { status: 200, headers: mockHeaders({ 'cache-control': 'public, max-age=3600, s-maxage=86400' }), text: async () => '{}' };
     }
     if (u.pathname === '/api/og/hand-card') {
-      return { status: 200, headers: mockHeaders({ 'cache-control': 'public, max-age=86400' }), text: async () => '' };
+      return { status: 200, headers: mockHeaders({ 'cache-control': 'public, max-age=3600' }), text: async () => '' };
     }
     if (u.pathname.startsWith('/api/ai/')) {
       return { status: 200, headers: mockHeaders({ 'cache-control': 'public, max-age=300' }), text: async () => '{}' };

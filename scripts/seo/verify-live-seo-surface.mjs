@@ -339,7 +339,7 @@ export async function runPhase3ForensicSeoCanary({
     { path: '/api/openapi.json', expect: 'max-age=3600' },
     { path: '/api/ai/facts', expect: 'max-age=300' },
     { path: '/api/ai/knowledge-graph', expect: 'max-age=300' },
-    { path: '/api/og/hand-card?hand=AA', expect: 'max-age=86400' },
+    { path: '/api/og/hand-card?hand=AA', expect: 'max-age=3600' },
   ];
   let apiAllOk = true;
   const apiDetails = [];
