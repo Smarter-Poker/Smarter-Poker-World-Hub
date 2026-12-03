@@ -124,8 +124,8 @@ function matchesTournamentFilters(t, f, includeState) {
   if (!dayOfWeekMatches(t.day_of_week, f.selectedDay)) return false;
   if (!gameTypeMatches(t.game_type, f.gameType)) return false;
   if (includeState && f.selectedState && f.selectedState !== 'all' && (t.venue_state || t.state) !== f.selectedState) return false;
-  if (f.minBuyin && t.buy_in < parseInt(f.minBuyin, 10)) return false;
-  if (f.maxBuyin && t.buy_in > parseInt(f.maxBuyin, 10)) return false;
+  if (f.minBuyin && !(Number(t.buy_in) > 0 && Number(t.buy_in) >= parseInt(f.minBuyin, 10))) return false;
+  if (f.maxBuyin && !(Number(t.buy_in) > 0 && Number(t.buy_in) <= parseInt(f.maxBuyin, 10))) return false;
   if (f.minGuaranteed && (t.guaranteed || 0) < parseInt(f.minGuaranteed, 10)) return false;
   return true;
 }

@@ -24,11 +24,13 @@ export async function getServerSideProps({ req, res, query }) {
         resultCount: result.venues.length,
       });
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
       res.setHeader('Vary', 'Accept');
       res.write(mdContent);
       res.end();
       return { props: {} };
     }
+    res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', result.degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=1800');
     return { props: {
       venueStats: await getVenueStatsProps(),

@@ -293,7 +293,12 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               <div>
                 <h1>Venue Integrity Operations</h1>
                 <p>Quarantined Map Signals, Missing Coordinates And Duplicate Identities-Resolved Through One Auditable Control Surface.</p>
-                <a href="/admin/venue-contributions">Review Venue Claims And Corrections</a>
+                <nav className={styles.opsNav} aria-label="Venue Operations Navigation">
+                  <a className={`${styles.opsNavLink} ${styles.opsNavActive}`} href="/admin/venue-integrity" aria-current="page">Venue Integrity</a>
+                  <a className={styles.opsNavLink} href="/admin/venue-reports">Venue Reports &amp; Hygiene</a>
+                  <a className={styles.opsNavLink} href="/admin/venue-contributions">Venue Contributions</a>
+                  <a className={styles.opsNavLink} href="/hub/poker-near-me/map">Live Map</a>
+                </nav>
               </div>
               <div className={styles.livePlate} data-queue-health={summary.actionable ? 'attention' : 'clear'}>
                 <span className={styles.liveDot} />

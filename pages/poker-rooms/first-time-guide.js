@@ -18,7 +18,16 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
-import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
+import { getVenueStats, venueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../src/lib/server/venueStats.mjs';
+
+export async function getStaticProps() {
+  const stats = await getVenueStats();
+  return {
+    props: { venueStats: venueStatsProps(stats) },
+    revalidate: VENUE_STATS_REVALIDATE_S,
+  };
+}
 
 const CHECKIN_STEPS = [
   {
@@ -169,7 +178,8 @@ const FIRST_TIME_FAQS = [
   },
 ];
 
-export default function FirstTimeCasinoPokerGuidePage() {
+function FirstTimeCasinoPokerGuidePage() {
+  const roomLabel = useRoomLabel();
   const [bigBlind, setBigBlind] = useState(3);
   const [handsPerHour, setHandsPerHour] = useState(28);
   const [potsWonPerHour, setPotsWonPerHour] = useState(3.2);
@@ -180,7 +190,8 @@ export default function FirstTimeCasinoPokerGuidePage() {
     const bb = Math.max(1, Number(bigBlind) || 3);
     const hph = Math.max(10, Number(handsPerHour) || 28);
     const pwh = Math.max(0.5, Number(potsWonPerHour) || 3.2);
-    const tip = Math.max(0, Number(tipPerPot) || 1.25);
+    const parsedTip = Number(tipPerPot);
+    const tip = tipPerPot === '' || !Number.isFinite(parsedTip) ? 1.25 : Math.max(0, parsedTip);
     const hrs = Math.max(1, Number(sessionHours) || 5);
 
     const hourlyTipCost = pwh * tip;
@@ -243,6 +254,7 @@ export default function FirstTimeCasinoPokerGuidePage() {
         title="First-Time Casino Live Poker Room Guide"
         description="Interactive First-Time Live Casino Poker Room Guide With Dealer Tipping Calculator, Chip-Buying Etiquette, Table Rules, And Check-In Workflow."
         canonical="/poker-rooms/first-time-guide"
+        ogImage="/api/og/tool-card?tool=poker-rooms&title=First-Time%20Casino%20Live%20Poker%20Guide&statLabel=Onboarding&statValue=Check-In%20%26%20Tipping"
         jsonLd={jsonLd}
       />
 
@@ -299,6 +311,12 @@ export default function FirstTimeCasinoPokerGuidePage() {
             </Link>
             <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
               Find Live Rooms Near Me
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Live Poker Rooms
+            </Link>
+            <Link href="/hub/daily-tournaments" style={styles.crossBtnOutline}>
+              Daily Poker Tournaments
             </Link>
           </div>
         </header>
@@ -503,12 +521,12 @@ export default function FirstTimeCasinoPokerGuidePage() {
           <SmarterConversionCta
             eyebrow="Free Live Poker Starter Account"
             title="Practice Preflop Strategy & Find Your First Live Room Free"
-            description={`Create A Free Smarter.Poker Account To Drill 107 GTO Training Games Before Sitting Down, Browse ${VENUE_COUNT_LABEL} Poker Rooms, And Track Your First Session.`}
+            description={`Create A Free Smarter.Poker Account To Drill 107 GTO Training Games Before Sitting Down, Browse ${roomLabel} Poker Rooms, And Track Your First Session.`}
             primaryLabel="Create Free Account"
             primaryHref="/auth/signup?redirect=%2Fpoker-rooms%2Ffirst-time-guide&src=first-time-guide"
             secondaryLabel="Sign In"
             secondaryHref="/auth/login?redirect=%2Fpoker-rooms%2Ffirst-time-guide"
-            highlights={['100% Free Account', '107 GTO Drills', `${VENUE_COUNT_LABEL} Poker Rooms`]}
+            highlights={['100% Free Account', '107 GTO Drills', `${roomLabel} Poker Rooms`]}
           />
         </div>
 
@@ -765,7 +783,7 @@ const styles = {
   },
   stepGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
     gap: '16px',
     marginTop: '14px',
   },
@@ -881,3 +899,5 @@ const styles = {
     margin: 0,
   },
 };
+
+export default withPageVenueStats(FirstTimeCasinoPokerGuidePage);

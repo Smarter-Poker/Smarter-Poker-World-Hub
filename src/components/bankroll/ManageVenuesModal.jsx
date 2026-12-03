@@ -18,6 +18,7 @@ export default function ManageVenuesModal({ userId, onClose, onUpdate }) {
     const [editName, setEditName] = useState('');
     const [confirmDeleteId, setConfirmDeleteId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
+    const [savingRename, setSavingRename] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
     // Phone back gesture closes the sheet (mobile phase 0a). Mounted only while
     // open, so isOpen is constant; the hook pops our history entry on unmount
@@ -25,6 +26,12 @@ export default function ManageVenuesModal({ userId, onClose, onUpdate }) {
     useModalHistory(true, onClose);
     // Tap outside closes; a drag that merely ends outside does not.
     const scrim = useScrimDismiss(onClose);
+
+    useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
 
     useEffect(() => { loadVenues(); }, []);
 
@@ -43,8 +50,10 @@ export default function ManageVenuesModal({ userId, onClose, onUpdate }) {
     };
 
     const handleRename = async (venueId) => {
+        if (savingRename) return;
         if (!editName.trim()) { toast.error('Enter A Venue Name'); return; }
         if (!requireOnlineNow(toast)) return;
+        setSavingRename(true);
         try {
             await renameLocation(userId, venueId, editName.trim());
             toast.success('Venue Renamed');
@@ -54,10 +63,13 @@ export default function ManageVenuesModal({ userId, onClose, onUpdate }) {
             onUpdate?.();
         } catch (err) {
             toast.error('Failed To Rename Venue. Please Try Again.');
+        } finally {
+            setSavingRename(false);
         }
     };
 
     const handleDelete = async (venueId) => {
+        if (deletingId) return;
         if (!requireOnlineNow(toast)) return;
         setDeletingId(venueId);
         try {
@@ -79,15 +91,17 @@ export default function ManageVenuesModal({ userId, onClose, onUpdate }) {
                 }
             }
 
-            // Delete the location directly via Supabase
-            const { error } = await supabase
+            // Delete the location directly via Supabase and verify a row was actually deleted
+            const { data: deleted, error } = await supabase
                 .from('bankroll_locations')
                 .delete()
                 .eq('id', venueId)
-                .eq('user_id', userId);
+                .eq('user_id', userId)
+                .select('id')
+                .maybeSingle();
 
-            if (error) {
-                console.warn('[ManageVenues] Delete error:', error);
+            if (error || !deleted) {
+                console.warn('[ManageVenues] Delete error:', error || 'not found');
                 toast.error('Failed To Delete Venue. Please Try Again.');
                 return;
             }

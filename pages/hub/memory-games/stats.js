@@ -85,7 +85,7 @@ export default function MemoryGamesStats() {
     <>
       <SEOHead title="Preflop Charts Local Practice History" description="Review Your Legacy Preflop Charts Local-Practice Archive On Smarter.Poker: What You Drilled And How It Scored, With No Ranked Standing And No Reward Claim Attached To Any Of It." canonical="/hub/preflop-charts/stats" />
       <PreflopSubpageShell eyebrow="PERSONAL TELEMETRY // LOCAL ARCHIVE" title="Local Practice History" description="Review historical Range Lab practice signals. These browser-originated rows are not verified scores, ranks, rewards, or account progression." metric={metrics.count ? `${metrics.average.toFixed(0)}%` : null} metricLabel="Average Accuracy">
-        {!user?.id ? <div className="preflop-subpage-empty preflop-auth-gate"><Target size={30} aria-hidden /><h2>Sign In To View Your Archive</h2><p>Signing In Reveals Your Historical Local-Practice Rows. New Local Drills Do Not Publish Ranked Or Rewarded Results.</p><Link href="/login?redirect=/hub/preflop-charts/stats">Sign In <ArrowRight size={16} aria-hidden /></Link></div> : <>
+        {!user?.id ? <div className="preflop-subpage-empty preflop-auth-gate"><Target size={30} aria-hidden /><h2>Sign In To View Your Archive</h2><p>Signing In Reveals Your Historical Local-Practice Rows. New Local Drills Do Not Publish Ranked Or Rewarded Results.</p><Link href="/auth/login?redirect=/hub/preflop-charts/stats">Sign In <ArrowRight size={16} aria-hidden /></Link></div> : <>
           {error && <div className="preflop-subpage-error" role="alert"><span>{error}</span><button type="button" onClick={fetchStats}><RefreshCw size={15} aria-hidden /> Retry</button></div>}
           <section className="preflop-daily-signal" aria-label="Local archive authority notice">
             <Archive size={22} aria-hidden />
@@ -93,13 +93,13 @@ export default function MemoryGamesStats() {
             <Link href="/hub/preflop-charts">Practice Locally <ArrowRight size={14} aria-hidden /></Link>
           </section>
           <section className="preflop-stat-grid" aria-label="Training summary">
-            <Stat icon={Crosshair} label="Archived Runs" value={metrics.count} detail="local-practice rows" />
-            <Stat icon={Gauge} label="Local Average" value={`${metrics.average.toFixed(1)}%`} detail="all archived modes" />
-            <Stat icon={ShieldCheck} label="Local Best" value={metrics.best.toLocaleString()} detail={`${metrics.perfect} perfect local run${metrics.perfect === 1 ? '' : 's'}`} />
-            <Stat icon={Clock3} label="Average Time" value={`${Math.round(metrics.averageTime)}s`} detail="per archived drill" />
+            <Stat icon={Crosshair} label="Archived Runs" value={metrics.count} detail="Local-Practice Rows" />
+            <Stat icon={Gauge} label="Local Average" value={`${metrics.average.toFixed(1)}%`} detail="All Archived Modes" />
+            <Stat icon={ShieldCheck} label="Local Best" value={metrics.best.toLocaleString()} detail={`${metrics.perfect} Perfect Local ${metrics.perfect === 1 ? 'Run' : 'Runs'}`} />
+            <Stat icon={Clock3} label="Average Time" value={`${Math.round(metrics.averageTime)}s`} detail="Per Archived Drill" />
             <Stat icon={Sigma} label="Local Score Total" value={metrics.totalScore.toLocaleString()} detail="not a ranked score" />
-            <Stat icon={Layers3} label="Highest Local Level" value={metrics.highestLevel ? `L${metrics.highestLevel}` : '-'} detail="furthest archived station" />
-            <Stat icon={TrendingUp} label="Recent Trend" value={`${performance.delta >= 0 ? '+' : ''}${performance.delta.toFixed(1)}%`} detail="recent half vs prior half" />
+            <Stat icon={Layers3} label="Highest Local Level" value={metrics.highestLevel ? `L${metrics.highestLevel}` : '-'} detail="Furthest Archived Station" />
+            <Stat icon={TrendingUp} label="Recent Trend" value={`${performance.delta >= 0 ? '+' : ''}${performance.delta.toFixed(1)}%`} detail="Recent Half Vs Prior Half" />
           </section>
 
           <div className="preflop-analytics-layout">
@@ -115,7 +115,7 @@ export default function MemoryGamesStats() {
 
           <div className="preflop-analytics-layout">
             <section className="preflop-subpage-panel" aria-labelledby="level-accuracy-title"><div className="preflop-panel-heading"><div><span>Levels 1 To 10</span><h2 id="level-accuracy-title">Accuracy By Level</h2></div></div><div className="preflop-level-telemetry">{levels.map((level) => <div key={level.level} data-empty={level.attempts === 0 || undefined}><span>L{level.level}</span><div><i style={{ '--level-accuracy': `${level.accuracy}%` }} /></div><strong>{level.attempts ? `${level.accuracy.toFixed(1)}%` : '-'}</strong><small>{`${level.attempts} ${level.attempts === 1 ? 'Run' : 'Runs'}`}</small></div>)}</div></section>
-            <section className="preflop-subpage-panel" aria-labelledby="mode-title"><div className="preflop-panel-heading"><div><span>Mode Distribution</span><h2 id="mode-title">Training Mix</h2></div></div>{modes.length ? <div className="preflop-mode-metrics">{modes.map((mode) => <div key={mode.key}><span>{MODE_LABELS[mode.key] || mode.key.replaceAll('_', ' ')}</span><strong>{mode.average.toFixed(1)}%</strong><small>{countLabel(mode.attempts, 'Session')} · Best {mode.best}%</small></div>)}</div> : <EmptyInline />}</section>
+            <section className="preflop-subpage-panel" aria-labelledby="mode-title"><div className="preflop-panel-heading"><div><span>Mode Distribution</span><h2 id="mode-title">Training Mix</h2></div></div>{modes.length ? <div className="preflop-mode-metrics">{modes.map((mode) => <div key={mode.key}><span>{MODE_LABELS[mode.key] || mode.key.replaceAll('_', ' ')}</span><strong>{mode.average.toFixed(1)}%</strong><small>{countLabel(mode.attempts, 'Session')} · Best Score {mode.best.toLocaleString()}</small></div>)}</div> : <EmptyInline />}</section>
           </div>
 
           <section className="preflop-subpage-panel" aria-labelledby="recent-title"><div className="preflop-panel-heading"><div><span>Recent Local Signals</span><h2 id="recent-title">Last 10 Archived Runs</h2></div>{loading && <span>Loading…</span>}</div>{sessions.length ? <div className="preflop-session-list">{sessions.slice(0, 10).map((session) => <article key={session.id}><div><span>{MODE_LABELS[session.game_mode] || session.game_mode || 'Range Lab'}</span><small>{new Date(session.created_at).toLocaleDateString()} · Level {session.level || 1}</small></div><strong data-pass={session.accuracyPercent >= 85}>{session.accuracyPercent.toFixed(1)}%</strong><span className="preflop-session-time">{`${session.time_taken || 0}s`}</span></article>)}</div> : !loading && <EmptyInline />}</section>

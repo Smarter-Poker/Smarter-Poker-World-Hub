@@ -117,6 +117,16 @@ const VenuePlayerNotes = dynamic(
   { ssr: false }
 );
 
+const LiveClubFloorPanel = dynamic(
+  () => import('../../../src/components/social/LiveClubFloorPanel'),
+  { ssr: false }
+);
+
+const ClubWaitlistModal = dynamic(
+  () => import('../../../src/components/social/ClubWaitlistModal'),
+  { ssr: false }
+);
+
 const SITE_ORIGIN = 'https://smarter.poker';
 
 // ── SEO helpers (shared by getServerSideProps output and the render) ────────
@@ -962,6 +972,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Live Games state
   const [liveGames, setLiveGames] = useState([]);
+  const [commanderFloor, setCommanderFloor] = useState(null);
+  const [commanderFloorLoading, setCommanderFloorLoading] = useState(false);
+  const [commanderWaitlistOpen, setCommanderWaitlistOpen] = useState(false);
+  const [commanderWaitlistGame, setCommanderWaitlistGame] = useState(null);
+  const [selectedFloorVibes, setSelectedFloorVibes] = useState([]);
   const [showReportGame, setShowReportGame] = useState(false);
   const [reportForm, setReportForm] = useState({
     game_type: 'NL Holdem',
@@ -1327,6 +1342,40 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     };
   }, [id, venue?.commander_enabled]);
 
+  // Fetch unified Commander live floor for LiveClubFloorPanel when venue is Commander-enabled
+  const fetchCommanderFloor = useCallback(async () => {
+    if (!id || !venue?.commander_enabled) return;
+    setCommanderFloorLoading(true);
+    try {
+      const res = await fetch('/api/public/venue/' + encodeURIComponent(String(id)), { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && json.data) {
+        const d = json.data;
+        setCommanderFloor({
+          games: d.live_games || [],
+          waitlists: d.waitlists || [],
+          summary: d.live_summary || null,
+          high_hands: d.high_hands || [],
+          active_tournaments: d.active_tournaments || [],
+          room_open: d.room_open === true,
+          source: 'commander',
+          venue_id: d.venue?.id || Number(id) || null,
+          checkins_24h: d.checkins_24h || 0,
+        });
+      }
+    } catch (e) {
+      console.warn('[VenueDetail] Commander floor fetch failed:', e?.message || e);
+    } finally {
+      setCommanderFloorLoading(false);
+    }
+  }, [id, venue?.commander_enabled]);
+
+  useEffect(function () {
+    if (!id || !venue?.commander_enabled) return;
+    fetchCommanderFloor();
+  }, [id, venue?.commander_enabled, fetchCommanderFloor]);
+
   // Fetch check-ins
   var fetchCheckins = async function () {
     try {
@@ -1494,7 +1543,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
     setTournamentScheduleLoading(true);
     try {
-      var res = await fetch('/api/poker/daily-tournaments?venue_id=' + id + '&day=all');
+      var res = await fetch('/api/poker/daily-tournaments?venue_id=' + id + '&day=all&compact=1');
       if (res.ok) {
         var json = await res.json();
         if (json.success && json.tournaments && json.tournaments.length > 0) {
@@ -2425,8 +2474,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           prints it as a thumbnail beside the name, which is what a logo is
           for. */}
       <SEOHead
-        title={seo.title}
-        description={seo.description}
+        title={(() => {
+          const liveCount = Number(commanderFloor?.summary?.tables_running ?? venue?.live_summary?.tables_running ?? 0);
+          return liveCount > 0 ? `${seo.title} (${liveCount} Tables Live)` : seo.title;
+        })()}
+        description={(() => {
+          const liveSum = commanderFloor?.summary || venue?.live_summary || null;
+          if (!liveSum || !liveSum.tables_running) return seo.description;
+          const stakesPreview = (liveSum.games_summary || []).slice(0, 3).map((g) => g.label).join(', ');
+          const livePrefix = `Live Now: ${liveSum.tables_running} Tables${stakesPreview ? ` (${stakesPreview})` : ''}. `;
+          return (livePrefix + seo.description).slice(0, 300);
+        })()}
         canonical={seo.canonical}
         ogImage={seo.image || undefined}
         twitterCard="summary"
@@ -3286,7 +3344,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             </button>
                           </td>
                           <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: '700' }}>
-                            ${t.buy_in}
+                            {Number(t.buy_in) > 0 ? formatMoney(t.buy_in) : 'TBD'}
                           </td>
                           <td style={{ padding: '10px 14px', color: t.guaranteed ? '#4ade80' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
                             {t.guaranteed ? `${formatMoney(t.guaranteed)} GTD` : '--'}
@@ -3294,9 +3352,33 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
                             {[
                               t.game_type,
-                              t.starting_stack ? `Stack: ${t.starting_stack.toLocaleString('en-US')}` : null,
-                              t.blind_levels ? `Levels: ${t.blind_levels}m` : null,
+                              t.structure_speed,
+                              Number(t.starting_stack) > 0 ? `Stack: ${Number(t.starting_stack).toLocaleString('en-US')}` : null,
+                              Number(t.level_duration_minutes) > 0
+                                ? `${t.level_duration_minutes}m Levels`
+                                : (t.blind_levels ? `Levels: ${String(t.blind_levels).replace(/m$/i, '')}` : null),
+                              t.late_registration ? `Late Reg: ${t.late_registration}` : null,
+                              t.rebuy_addon ? t.rebuy_addon : null,
+                              Number(t.entries_to_cover) > 0 ? `~${t.entries_to_cover} Entries To Cover` : null,
                             ].filter(Boolean).join(' • ') || '--'}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                              <a
+                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(venue?.name || '')}${Number(t.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`}
+                                style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
+                              >
+                                Log Entry
+                              </a>
+                              {t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim()) && (
+                                <a
+                                  href={String(t.structure_sheet_url).trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ fontSize: '12px', fontWeight: '600', color: '#7dd3fc', textDecoration: 'underline' }}
+                                >
+                                  Structure PDF
+                                </a>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -3438,7 +3520,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
                                 {day}{isToday ? ' (Today)' : ''}
-                                {scheduleDate && <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
+                                {scheduleDate && <div style={{ fontSize: '12px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
                               </th>
                               <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
                                 {formatTime(s.start_time) || 'TBD'}
@@ -3453,11 +3535,32 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                 {[
                                   s.format,
                                   s.guaranteed ? `${formatMoney(s.guaranteed)} GTD` : null,
+                                  Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : null,
+                                  Number(s.level_duration_minutes) > 0 ? `${s.level_duration_minutes}m Levels` : null,
+                                  s.late_registration ? `Late Reg: ${s.late_registration}` : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
-                                <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
-                                  Report
-                                </button>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                                  <a
+                                    href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(venue?.name || '')}${Number(s.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(s.buy_in))}` : ''}`}
+                                    style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
+                                  >
+                                    Log Entry
+                                  </a>
+                                  {s.structure_sheet_url && /^https?:\/\//i.test(String(s.structure_sheet_url).trim()) && (
+                                    <a
+                                      href={String(s.structure_sheet_url).trim()}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{ fontSize: '12px', fontWeight: '600', color: '#7dd3fc', textDecoration: 'underline' }}
+                                    >
+                                      Structure PDF
+                                    </a>
+                                  )}
+                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
+                                    Report
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -4089,6 +4192,103 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               ) : (
                 <PeakHoursHeatmap venueId={id} onAvailabilityChange={onPopularTimesAvailability} />
               )}
+            </section>
+
+            {/* ============================================ */}
+            {/* UNIFIED COMMANDER LIVE FLOOR PANEL           */}
+            {/* ============================================ */}
+            {venue?.commander_enabled && (
+              <section id="commander-live-floor" style={{ marginBottom: 20 }}>
+                <LiveClubFloorPanel
+                  page={{
+                    id: venue.social_page_id || null,
+                    name: venue.name,
+                    slug: venue.social_page_slug || venue.slug || null,
+                    linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
+                    live_summary: commanderFloor?.summary || venue.live_summary || null,
+                  }}
+                  floorData={commanderFloor}
+                  loading={commanderFloorLoading}
+                  user={authUserForRole || null}
+                  onRefresh={fetchCommanderFloor}
+                  onOpenWaitlistModal={(game) => {
+                    setCommanderWaitlistGame(game || null);
+                    setCommanderWaitlistOpen(true);
+                  }}
+                />
+                <ClubWaitlistModal
+                  isOpen={commanderWaitlistOpen}
+                  onClose={() => setCommanderWaitlistOpen(false)}
+                  club={{
+                    id: venue.social_page_id || venue.id,
+                    name: venue.name,
+                    slug: venue.social_page_slug || venue.slug || null,
+                    linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
+                    commander_enabled: true,
+                    location_city: venue.city,
+                    location_state: venue.state,
+                    avatar_url: venue.profile_photo_url || venue.logo_url || null,
+                    live_summary: commanderFloor?.summary || venue.live_summary || null,
+                  }}
+                  initialGame={commanderWaitlistGame}
+                  floorData={commanderFloor}
+                  onUpdated={fetchCommanderFloor}
+                />
+              </section>
+            )}
+
+            {/* ============================================ */}
+            {/* VERIFIED-SESSION FLOOR VIBE STRIP            */}
+            {/* ============================================ */}
+            <section
+              aria-label="Verified Session Floor Vibe"
+              data-testid="verified-session-floor-vibe"
+              style={{
+                marginBottom: 16,
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: '#0F172A',
+                border: '1px solid #334155',
+                color: '#F8FAFC',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>
+                  Verified-Session Floor Vibe
+                </span>
+                <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                  Tap Tags To Filter Or Highlight Room Atmosphere
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {['Action', 'Friendly', 'Deep Stacked', 'Fast Waitlist'].map((tag) => {
+                  const active = selectedFloorVibes.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setSelectedFloorVibes((prev) =>
+                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                        )
+                      }
+                      style={{
+                        padding: '5px 11px',
+                        borderRadius: 999,
+                        border: active ? '1px solid #22C55E' : '1px solid #334155',
+                        background: active ? 'rgba(34, 197, 94, 0.18)' : '#1E293B',
+                        color: active ? '#34D399' : '#CBD5E1',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
             </section>
 
             {/* ============================================ */}

@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { SoundEngine } from './GameEngine';
 import { getRandomScenario, getRandomEnrichedScenario, pickWeightedHandFromScenario } from './ScenarioDatabase';
 import { shareResult, savePersonalBest, getCoachingTip, getNextGameSuggestion } from '../utils/shareCard';
+import { computeSpeedDrillAccuracy, gradeSpeedDrill } from '../lib/preflopRangeLab';
 import { busEmit } from '../engine/EventBus';
 import PositionWeaknessHeatmap from '../components/training/PositionWeaknessHeatmap';
 import CircularTimer from '../components/training/CircularTimer';
@@ -21,7 +22,7 @@ import { GameFrame, GameTopBar, GameIntro, GameResult, GameWeakness, GameNote, G
 let _confetti = null;
 async function fireConfetti(opts) { try { if (!_confetti) { const m = await import('canvas-confetti'); _confetti = m.default || m; } _confetti(opts); } catch (e) { console.warn('[App] Handled exception:', e); } }
 
-export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, DiamondEngine, userId }) {
+export default function SpeedDrillGame({ level = 1, onExit, onSelectMode, onScoreUpdate, DiamondEngine, userId }) {
     const [gameState, setGameState] = useState('ready');
     const [currentHand, setCurrentHand] = useState(null);
     const [score, setScore] = useState(0);
@@ -32,6 +33,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
     const [currentTimeLimit, setCurrentTimeLimit] = useState(3000);
     const [userAnswer, setUserAnswer] = useState(null);
     const [handsPlayed, setHandsPlayed] = useState(0);
+    const [correctCount, setCorrectCount] = useState(0);
     const timerRef = useRef(null);
     const mistakesRef = useRef([]);
     const [usedPowerUps, setUsedPowerUps] = useState(new Set());
@@ -72,6 +74,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
         setUserAnswer(null);
         setLastAnswerCorrect(null);
         setHandsPlayed(0);
+        setCorrectCount(0);
         mistakesRef.current = [];
         setUsedPowerUps(new Set());
         setActivePowerUp(null);
@@ -115,15 +118,20 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
             const multiplier = doublePointsActive ? 2 : 1;
             const pointsEarned = (100 + (streak * 10)) * multiplier;
             setScore(prev => prev + pointsEarned);
+            setCorrectCount(prev => prev + 1);
             setStreak(prev => prev + 1);
             setMaxStreak(prev => Math.max(prev, streak + 1));
             SoundEngine.play(streak >= 2 ? 'combo' : 'correct');
-            if (doublePointsActive) setDoublePointsActive(false);
+            if (doublePointsActive) {
+                setDoublePointsActive(false);
+                setActivePowerUp(prev => (prev === 'DOUBLE_POINTS' ? null : prev));
+            }
         } else {
             // Check for streak freeze
             if (streakFreezeAvailable) {
                 setStreakFreezeAvailable(false);
-                SoundEngine.play('correct'); // Softer sound — saved!
+                setActivePowerUp(prev => (prev === 'STREAK_FREEZE' ? null : prev));
+                SoundEngine.play('correct'); // Softer sound - saved!
                 // Don't lose life or streak
             } else {
                 setStreak(0);
@@ -145,7 +153,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
         });
 
         setGameState('revealed');
-    }, [gameState, currentHand, streak, lives, score, nextHand, DiamondEngine, onScoreUpdate, userId, handsPlayed, level, maxStreak, streakFreezeAvailable, doublePointsActive]);
+    }, [gameState, currentHand, streak, streakFreezeAvailable, doublePointsActive]);
 
     const handleNext = useCallback(() => {
         if (gameState !== 'revealed') return;
@@ -156,9 +164,9 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
 
         setGameState('gameover');
         SoundEngine.play('gameOver');
-        const accuracy = handsPlayed > 0 ? Math.round((score / (handsPlayed * 110)) * 100) : 0;
-        const grade = accuracy >= 90 ? 'S' : accuracy >= 75 ? 'A' : accuracy >= 60 ? 'B' : accuracy >= 40 ? 'C' : 'D';
-        savePersonalBest('speed-drill', score, grade);
+        const accuracy = computeSpeedDrillAccuracy(correctCount, handsPlayed);
+        const grade = gradeSpeedDrill(accuracy);
+        savePersonalBest('speed-drill', score, grade, accuracy);
         if (grade === 'S' || grade === 'A') fireConfetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
         recordSessionWeakness('speed-drill', mistakesRef.current, handsPlayed);
         const diamondReward = Math.floor(score / 100);
@@ -167,7 +175,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
                 if (Number.isFinite(newBalance)) onScoreUpdate?.(newBalance);
             });
         }
-    }, [gameState, lives, nextHand, handsPlayed, score, DiamondEngine, onScoreUpdate, userId, level, currentHand, maxStreak]);
+    }, [gameState, lives, nextHand, correctCount, handsPlayed, score, DiamondEngine, onScoreUpdate, userId]);
 
     const handlePowerUp = useCallback(async (powerUp) => {
         if (!DiamondEngine || usedPowerUps.has(powerUp.id)) return;
@@ -184,10 +192,16 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
             setActivePowerUp('DOUBLE_POINTS');
         } else if (powerUp.id === 'HINT_REVEAL') {
             setActivePowerUp(null);
-            // Eliminate one wrong answer
+            // Eliminate one strictly wrong answer (never eliminate a valid >=25% mixed action)
             if (currentHand) {
-                const wrongActions = ['fold', 'call', 'raise', 'allin'].filter(a => a !== currentHand.correctAction);
-                setEliminatedAction(wrongActions[Math.floor(Math.random() * wrongActions.length)]);
+                const wrongActions = ['fold', 'call', 'raise', 'allin'].filter(a => {
+                    if (a === currentHand.correctAction) return false;
+                    if (currentHand.frequencies && (currentHand.frequencies[a] || 0) >= 0.25) return false;
+                    return true;
+                });
+                if (wrongActions.length > 0) {
+                    setEliminatedAction(wrongActions[Math.floor(Math.random() * wrongActions.length)]);
+                }
             }
         }
         SoundEngine.play('levelUp');
@@ -211,9 +225,18 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
 
     useEffect(() => {
         const handleKey = (e) => {
-            if (gameState === 'ready' && (e.key === ' ' || e.key === 'Enter')) startGame();
-            else if (gameState === 'gameover' && (e.key === ' ' || e.key === 'Enter')) onExit?.();
-            else if (gameState === 'playing') {
+            const target = e.target instanceof Element ? e.target : null;
+            if (target?.closest('button, a, input, select, textarea')) return;
+            if (gameState === 'ready' && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                startGame();
+            } else if (gameState === 'revealed' && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                handleNext();
+            } else if (gameState === 'gameover' && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                startGame();
+            } else if (gameState === 'playing') {
                 if (e.key === '1') handleAnswer('fold');
                 else if (e.key === '2') handleAnswer('call');
                 else if (e.key === '3') handleAnswer('raise');
@@ -222,7 +245,7 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    }, [gameState, handleAnswer, startGame, onExit]);
+    }, [gameState, handleAnswer, handleNext, startGame]);
 
     const timerPercent = (timeRemaining / currentTimeLimit) * 100;
     const timerColor = timerPercent > 50 ? '#00ff88' : timerPercent > 25 ? '#ff8a3d' : '#ff4444';
@@ -308,9 +331,10 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
             )}
 
             {gameState === 'gameover' && (() => {
-                const accuracy = handsPlayed > 0 ? Math.round((score / (handsPlayed * 110)) * 100) : 0;
+                const accuracy = computeSpeedDrillAccuracy(correctCount, handsPlayed);
                 const diamondReward = Math.floor(score / 100);
-                const grade = accuracy >= 90 ? 'S' : accuracy >= 80 ? 'A' : accuracy >= 70 ? 'B' : accuracy >= 50 ? 'C' : 'D';
+                const grade = gradeSpeedDrill(accuracy);
+                const suggestion = getNextGameSuggestion('speed-drill', grade);
                 const posCounts = {};
                 mistakesRef.current.forEach(m => { posCounts[m.position] = (posCounts[m.position] || 0) + 1; });
                 const weakRows = Object.entries(posCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -321,11 +345,11 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
                             metrics={[
                                 { label: 'Score', value: score.toLocaleString() },
                                 { label: 'Best Streak', value: maxStreak },
-                                { label: 'Hands', value: handsPlayed },
+                                { label: 'Correct', value: `${correctCount}/${handsPlayed}` },
                             ]}
                         />
 
-                        <AnimatedAccuracyBar accuracy={accuracy} grade={grade} personalBest={(() => { try { const pb = JSON.parse(localStorage.getItem('pb_speed-drill') || 'null'); return pb?.score ? Math.round((pb.score / (handsPlayed * 110)) * 100) : null; } catch { return null; } })()} />
+                        <AnimatedAccuracyBar accuracy={accuracy} grade={grade} personalBest={(() => { try { const pb = JSON.parse(localStorage.getItem('pb_speed-drill') || 'null'); return Number.isFinite(Number(pb?.accuracy)) ? Math.max(0, Math.min(100, Number(pb.accuracy))) : null; } catch { return null; } })()} />
 
                         <PreflopGuestSavePrompt mode="speed-drill" accuracy={accuracy} />
 
@@ -356,7 +380,10 @@ export default function SpeedDrillGame({ level = 1, onExit, onScoreUpdate, Diamo
 
                         <GameCoachTip>{getCoachingTip(grade)}</GameCoachTip>
 
-                        <GameSuggestedNext suggestion={getNextGameSuggestion('speed-drill', grade)} onSelect={onExit} />
+                        <GameSuggestedNext
+                            suggestion={suggestion}
+                            onSelect={() => (suggestion?.mode && onSelectMode ? onSelectMode(suggestion.mode) : onExit?.())}
+                        />
                     </motion.div>
                 );
             })()}

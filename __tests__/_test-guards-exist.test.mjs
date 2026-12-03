@@ -68,6 +68,7 @@ import './pnm-round3-runtime-and-tools.law.test.mjs';
 import './pnm-round5-hardening.law.test.mjs';
 import './pnm-forensic-hardening.law.test.mjs';
 import './pnm-r6-complete-hardening.law.test.mjs';
+import './pnm-phase2-every-page-hardening.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -113,6 +114,7 @@ import './pa-sandbox-enhancements.test.mjs';
 import './pa-forensic-api-hardening.law.test.mjs';
 import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
+import './bankroll-forensic-hardening.law.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -446,6 +448,7 @@ import './training-arena-lobby-ui.test.mjs';
 import './training-global-smarterdesign-click-cards.test.mjs';
 import './training-mega-upgrade.test.mjs';
 import './preflop-charts-smarterdesign.law.test.mjs';
+import './preflop-charts-forensic-hardening-20261202.law.test.mjs';
 import './training-surface-inventory.test.mjs';
 // Training reference pages open to everyone (Dan, 2026-10-12: "THEY SHOULD
 // OPEN TO EVERYONE"): anonymous reads, signed-in writes, no anonymous writes.
@@ -1246,6 +1249,10 @@ import './pnm-round4-hardening.law.test.mjs';
 // PII redaction, and anti-regression wiring guards.
 import './social-club-live-cards.law.test.mjs';
 import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
+// 2026-12-03: Full Poker Near Me <-> Club Commander <-> Social Clubs triangle
+// integration, home-game address shield, .ics calendar, embed board, waitlist pill,
+// and idempotent bankroll session sync.
+import './pnm-commander-social-triangle.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

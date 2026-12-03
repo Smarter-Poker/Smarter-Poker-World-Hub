@@ -49,13 +49,15 @@ function readStored(storage, key) {
 }
 
 function writeStored(storage, key, items) {
-  if (!storage || !key) return;
+  if (!storage || !key) return false;
   try {
     if (items.length === 0) storage.removeItem(key);
     else storage.setItem(key, JSON.stringify(items));
+    return true;
   } catch (_) {
     // Storage full or blocked: the in-page queue still works, and the
     // pagehide flush is what protects the delete then.
+    return false;
   }
 }
 
@@ -84,6 +86,7 @@ export function createPendingDeletes({
 }) {
   if (!userId) throw new Error('A pending delete needs a signed-in user');
   const key = pendingDeletesKey(userId);
+  const ownerId = `tab-${now()}-${Math.random().toString(36).slice(2, 10)}`;
   const records = new Map();
   const settled = new Set();
   const timers = new Map();
@@ -99,16 +102,32 @@ export function createPendingDeletes({
 
   // Storage holds every record that has not settled: pending AND committing,
   // so a page that dies mid-request leaves the delete to be finished later.
-  const persist = () => {
+  // Merge against current storage so another open tab's pending deletes are
+  // never clobbered when this tab schedules, commits, or undoes its own key.
+  const persist = (removedKeys = []) => {
+    const removedSet = new Set(removedKeys);
+    const existing = readStored(storage, key);
     const items = [];
-    for (const record of records.values()) {
-      items.push({ kind: record.kind, id: record.id, userId: record.userId, label: record.label, dueAt: record.dueAt, attempts: record.attempts });
+    for (const item of existing) {
+      if (!item || typeof item !== 'object') continue;
+      const k = deleteKey(item.kind, item.id);
+      if (item.owner === ownerId) continue;
+      if (records.has(k) || settled.has(k) || removedSet.has(k)) continue;
+      items.push(item);
     }
-    writeStored(storage, key, items);
+    for (const record of records.values()) {
+      items.push({
+        kind: record.kind, id: record.id, userId: record.userId,
+        label: record.label, dueAt: record.dueAt, attempts: record.attempts, owner: ownerId,
+      });
+    }
+    return writeStored(storage, key, items);
   };
 
   const stillRecorded = (record) => {
-    if (!storage) return true;
+    // If localStorage threw (e.g. QuotaExceededError) when this record was
+    // scheduled, its absence from storage is NOT a cross-tab undo.
+    if (!storage || !record.persisted) return true;
     let raw;
     try { raw = storage.getItem(key); } catch (_) { return true; }
     if (raw === null || raw === undefined) return false;
@@ -151,17 +170,17 @@ export function createPendingDeletes({
       }
     } catch (error) {
       records.delete(k);
-      persist();
+      persist([k]);
       emit();
       try { onFailed(record, error); } catch (_) { /* reported by the caller */ }
       return false;
     }
     records.delete(k);
-    // A deleted id stays hidden for the life of the page: the rows already on
-    // screen came from a read made before the delete, and showing it again
-    // until the next read finished would look like Undo had happened.
+    // A deleted id stays hidden until the page reloads or the entry is
+    // explicitly restored (unsettle), preventing a pre-delete read from
+    // flashing it back on screen.
     settled.add(k);
-    persist();
+    persist([k]);
     emit();
     try { onCommitted(record); } catch (_) { /* reported by the caller */ }
     return true;
@@ -172,10 +191,13 @@ export function createPendingDeletes({
     if (id === null || id === undefined || id === '') throw new Error('A delete needs an id');
     const k = deleteKey(kind, id);
     if (records.has(k) || settled.has(k)) return records.get(k) || null;
-    const record = { key: k, kind, id, userId, label, snapshot, dueAt: now() + windowMs, attempts: 0, state: 'pending', recovered: false };
+    const record = {
+      key: k, kind, id, userId, label, snapshot,
+      dueAt: now() + windowMs, attempts: 0, state: 'pending', recovered: false, persisted: false,
+    };
     records.set(k, record);
     timers.set(k, setTimer(() => { timers.delete(k); void commit(k); }, windowMs));
-    persist();
+    record.persisted = persist();
     emit();
     return record;
   }
@@ -185,7 +207,20 @@ export function createPendingDeletes({
     if (!record || record.state !== 'pending') return false;
     stopTimer(k);
     records.delete(k);
-    persist();
+    persist([k]);
+    emit();
+    return true;
+  }
+
+  /**
+   * Release a previously committed id from `settled` when the player restores
+   * it from Recently Deleted in the same SPA session, so it reappears in
+   * lists/totals immediately and can be deleted again later.
+   */
+  function unsettle(kind, id) {
+    const k = deleteKey(kind, id);
+    if (!settled.has(k)) return false;
+    settled.delete(k);
     emit();
     return true;
   }
@@ -216,7 +251,7 @@ export function createPendingDeletes({
       if (records.has(k) || settled.has(k)) continue;
       records.set(k, {
         key: k, kind: item.kind, id: item.id, userId, label: item.label || 'Entry Deleted', snapshot: null,
-        dueAt: Number(item.dueAt) || now(), attempts: Math.max(0, Number(item.attempts) || 0), state: 'pending', recovered: true,
+        dueAt: Number(item.dueAt) || now(), attempts: Math.max(0, Number(item.attempts) || 0), state: 'pending', recovered: true, persisted: true,
       });
       toRun.push(k);
     }
@@ -255,6 +290,7 @@ export function createPendingDeletes({
     userId,
     schedule,
     undo,
+    unsettle,
     flush,
     recover,
     commit,

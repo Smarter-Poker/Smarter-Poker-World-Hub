@@ -11,9 +11,31 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { X, Users, Clock, CheckCircle2, AlertCircle, LogIn, ExternalLink, RefreshCw, Plus, Trash2 } from 'lucide-react';
+import {
+  X,
+  Users,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  LogIn,
+  ExternalLink,
+  RefreshCw,
+  Plus,
+  Trash2,
+  MapPin,
+  Timer,
+  QrCode,
+  CheckSquare,
+  Square,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken, getFreshAccessToken, useAuthUser } from '../../lib/authUtils';
+import {
+  estimateWaitMinutes,
+  MAX_ACTIVE_WEB_WAITLISTS,
+  resolveCanonicalClubSlug,
+} from '../../lib/social/clubLiveSnapshot.mjs';
+import PlayerPassportCard from './PlayerPassportCard';
 
 function normalizeKey(gameType, stakes) {
   const g = String(gameType || 'NLH').trim().toUpperCase().replace(/^NLHE$/, 'NLH');
@@ -42,14 +64,19 @@ export default function ClubWaitlistModal({
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState(null);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text: string }
-  const [joinedEntries, setJoinedEntries] = useState({}); // key -> { entryId, position, source, gameId }
+  const [joinedEntries, setJoinedEntries] = useState({}); // key -> { entryId, position, source, gameId, checkedInAt, extendedUntil }
+  const [selectedKeys, setSelectedKeys] = useState([]); // multi-game waitlist selection
+  const [globalActiveCount, setGlobalActiveCount] = useState(0);
+  const [showQrInput, setShowQrInput] = useState(false);
+  const [floorQrCode, setFloorQrCode] = useState('');
+  const [showPassport, setShowPassport] = useState(false);
   const [customGameType, setCustomGameType] = useState('NLH');
   const [customStakes, setCustomStakes] = useState('1/3');
   const debounceRef = useRef(null);
 
   const pageId = club?.id || club?.page_id || null;
-  const pageSlug = club?.slug || pageId;
-  const venueId = club?.linked_venue_id || floor?.venue_id || club?.live_summary?.venue_id || null;
+  const pageSlug = club?.slug || club?.social_page_slug || pageId || resolveCanonicalClubSlug(club);
+  const venueId = club?.linked_venue_id || floor?.venue_id || club?.live_summary?.venue_id || (club?.commander_enabled && /^\d+$/.test(String(club?.id || '')) ? club.id : null);
   const clubHref = pageSlug ? `/hub/social-pages/${pageSlug}?tab=games` : null;
 
   const fetchLiveFloor = useCallback(async () => {
@@ -94,11 +121,51 @@ export default function ClubWaitlistModal({
     if (floorData) setFloor(floorData);
   }, [floorData]);
 
+  const fetchMyActiveWaitlist = useCallback(async () => {
+    if (!user) return;
+    try {
+      const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+      if (!token) return;
+      const res = await fetch('/api/social/my-active-waitlist', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && Array.isArray(json.entries)) {
+        setGlobalActiveCount(json.entries.length);
+        const mapped = {};
+        for (const entry of json.entries) {
+          const matchesVenue = venueId && String(entry.venue_id) === String(venueId);
+          const matchesPage = pageId && String(entry.page_id) === String(pageId);
+          if (!matchesVenue && !matchesPage) continue;
+          const k = entry.source === 'social' && entry.game_id
+            ? `social::${entry.game_id}`
+            : normalizeKey(entry.game_type, entry.stakes);
+          mapped[k] = {
+            entryId: entry.id,
+            position: entry.position,
+            source: entry.source,
+            gameId: entry.game_id || null,
+            checkedInAt: entry.checked_in_at || null,
+          };
+        }
+        if (Object.keys(mapped).length > 0) {
+          setJoinedEntries((prev) => ({ ...mapped, ...prev }));
+        }
+      }
+    } catch {
+      /* non-fatal */
+    }
+  }, [user, venueId, pageId]);
+
   useEffect(() => {
     if (!isOpen) return;
     setFeedback(null);
+    setSelectedKeys([]);
     fetchLiveFloor();
-  }, [isOpen, fetchLiveFloor]);
+    fetchMyActiveWaitlist();
+  }, [isOpen, fetchLiveFloor, fetchMyActiveWaitlist]);
 
   // Escape key closes modal
   useEffect(() => {
@@ -238,10 +305,196 @@ export default function ClubWaitlistModal({
     return getAccessToken();
   };
 
+  const remainingCapSlots = Math.max(0, MAX_ACTIVE_WEB_WAITLISTS - globalActiveCount);
+
+  const toggleSelectGame = (optKey) => {
+    setSelectedKeys((prev) => {
+      if (prev.includes(optKey)) return prev.filter((k) => k !== optKey);
+      if (prev.length >= Math.min(MAX_ACTIVE_WEB_WAITLISTS, Math.max(1, remainingCapSlots))) {
+        setFeedback({
+          type: 'error',
+          text: `Anti-Ghosting Limit: Maximum ${MAX_ACTIVE_WEB_WAITLISTS} Active Waitlist Entries Allowed Across Venues.`,
+        });
+        return prev;
+      }
+      return [...prev, optKey];
+    });
+  };
+
+  const handleJoinSelectedMulti = async () => {
+    const token = await resolveBearerToken();
+    if (!token) {
+      router.push(`/auth/login?redirect=${encodeURIComponent(redirectTarget)}`);
+      return;
+    }
+    if (selectedKeys.length === 0) return;
+    if (globalActiveCount + selectedKeys.length > MAX_ACTIVE_WEB_WAITLISTS) {
+      setFeedback({
+        type: 'error',
+        text: `Anti-Ghosting Limit: You Have ${globalActiveCount}/${MAX_ACTIVE_WEB_WAITLISTS} Active Waitlists. Select Fewer Games.`,
+      });
+      return;
+    }
+    setBusyKey('multi');
+    setFeedback(null);
+    const chosen = gameOptions.filter((o) => selectedKeys.includes(o.key));
+    const playerName =
+      user?.user_metadata?.display_name ||
+      user?.user_metadata?.username ||
+      user?.user_metadata?.poker_alias ||
+      user?.name ||
+      'Player';
+
+    try {
+      const payloadGames = chosen.map((opt) =>
+        opt.source === 'social'
+          ? { game_id: opt.game_id }
+          : { venue_id: resolvedVenueId, game_type: opt.game_type, stakes: opt.stakes }
+      );
+      const res = await fetch('/api/social/pages/games', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'join_waitlist_multi',
+          games: payloadGames,
+          player_name: playerName,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        const nextJoined = {};
+        for (const j of json.joined || []) {
+          const k = j.source === 'social' && j.game_id ? `social::${j.game_id}` : normalizeKey(j.game_type, j.stakes);
+          nextJoined[k] = { entryId: j.id, position: j.position, source: j.source, gameId: j.game_id || null };
+        }
+        setJoinedEntries((prev) => ({ ...prev, ...nextJoined }));
+        setGlobalActiveCount(json.active_count ?? globalActiveCount + (json.joined?.length || 0));
+        setSelectedKeys([]);
+        setFeedback({
+          type: 'success',
+          text: `Joined ${(json.joined || []).length} Waitlist${(json.joined || []).length === 1 ? '' : 's'} In One Tap.`,
+        });
+        await fetchLiveFloor();
+        onUpdated?.();
+      } else {
+        setFeedback({
+          type: 'error',
+          text: json.error || 'Could Not Join Selected Waitlists.',
+        });
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'Network Error Joining Selected Waitlists.' });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleCheckInEntry = async (optionKey, joined, useGps = true) => {
+    const token = await resolveBearerToken();
+    if (!token) return;
+    setBusyKey(`checkin:${optionKey}`);
+    setFeedback(null);
+
+    const submitCheckIn = async (coords) => {
+      try {
+        const res = await fetch('/api/social/pages/games', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            action: 'checkin',
+            entry_id: joined.entryId,
+            source: joined.source || 'commander',
+            venue_id: resolvedVenueId || undefined,
+            lat: coords?.lat ?? undefined,
+            lng: coords?.lng ?? undefined,
+            qr_code: floorQrCode.trim() || undefined,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          setJoinedEntries((prev) => ({
+            ...prev,
+            [optionKey]: { ...prev[optionKey], checkedInAt: json.checked_in_at || new Date().toISOString() },
+          }));
+          setShowQrInput(false);
+          setFloorQrCode('');
+          setFeedback({ type: 'success', text: 'Checked In! The Brush Stand Knows You Are Here.' });
+          await fetchLiveFloor();
+          onUpdated?.();
+        } else {
+          setFeedback({ type: 'error', text: json.error || 'Could Not Complete Check-In.' });
+        }
+      } catch {
+        setFeedback({ type: 'error', text: 'Network Error During Check-In.' });
+      } finally {
+        setBusyKey(null);
+      }
+    };
+
+    if (useGps && typeof navigator !== 'undefined' && navigator.geolocation && !floorQrCode.trim()) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => submitCheckIn({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => submitCheckIn(null),
+        { timeout: 4500, enableHighAccuracy: false }
+      );
+    } else {
+      await submitCheckIn(null);
+    }
+  };
+
+  const handleExtendWaitlist = async (optionKey, joined) => {
+    if (!joined?.entryId) return;
+    const token = await resolveBearerToken();
+    if (!token) return;
+    setBusyKey(`extend:${optionKey}`);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/social/pages/games', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'extend_waitlist',
+          entry_id: joined.entryId,
+          source: joined.source || 'commander',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setJoinedEntries((prev) => ({
+          ...prev,
+          [optionKey]: { ...prev[optionKey], extendedUntil: json.extended_until || null },
+        }));
+        setFeedback({ type: 'success', text: 'Hold Extended By +15 Minutes. Still On Your Way!' });
+      } else {
+        setFeedback({ type: 'error', text: json.error || 'Could Not Extend Hold.' });
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'Network Error Extending Waitlist Hold.' });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const handleJoinCommander = async (gameType, stakes, optionKey) => {
     const token = await resolveBearerToken();
     if (!token) {
       router.push(`/auth/login?redirect=${encodeURIComponent(redirectTarget)}`);
+      return;
+    }
+    if (globalActiveCount >= MAX_ACTIVE_WEB_WAITLISTS) {
+      setFeedback({
+        type: 'error',
+        text: `Anti-Ghosting Limit Reached: Maximum ${MAX_ACTIVE_WEB_WAITLISTS} Active Waitlist Entries Allowed Across Venues.`,
+      });
       return;
     }
     setBusyKey(optionKey);
@@ -524,10 +777,34 @@ export default function ClubWaitlistModal({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            {user && (
+              <button
+                type="button"
+                onClick={() => setShowPassport((prev) => !prev)}
+                aria-label="Toggle Member QR Passport"
+                style={{
+                  height: 34,
+                  padding: '0 10px',
+                  borderRadius: 8,
+                  border: showPassport ? '1px solid #22D3EE' : '1px solid #334155',
+                  background: showPassport ? 'rgba(34, 211, 238, 0.16)' : '#1E293B',
+                  color: '#22D3EE',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  cursor: 'pointer',
+                }}
+              >
+                <QrCode size={14} />
+                Passport
+              </button>
+            )}
             <button
               type="button"
               onClick={fetchLiveFloor}
-              aria-label="Refresh live waitlist"
+              aria-label="Refresh Live Waitlist"
               style={{
                 width: 34,
                 height: 34,
@@ -567,6 +844,59 @@ export default function ClubWaitlistModal({
 
         {/* Body */}
         <div style={{ padding: 16, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Cross-Club Member QR Passport */}
+          {showPassport && user && (
+            <PlayerPassportCard
+              user={user}
+              clubName={club?.name || 'Poker Club'}
+              compact
+              onClose={() => setShowPassport(false)}
+            />
+          )}
+
+          {/* Anti-Ghosting Cap & Multi-Game Waitlist Action Bar */}
+          {user && gameOptions.length > 0 && (
+            <div
+              style={{
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: '#0B1324',
+                border: '1px solid #334155',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ color: '#CBD5E1' }}>
+                Multi-Game Signup: Select Up To {MAX_ACTIVE_WEB_WAITLISTS} Stakes ({globalActiveCount}/{MAX_ACTIVE_WEB_WAITLISTS} Active)
+              </div>
+              {selectedKeys.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busyKey === 'multi'}
+                  onClick={handleJoinSelectedMulti}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: '#16A34A',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: busyKey === 'multi' ? 'default' : 'pointer',
+                  }}
+                >
+                  {busyKey === 'multi'
+                    ? 'Joining Selected...'
+                    : `Join ${selectedKeys.length} Selected Stake${selectedKeys.length === 1 ? '' : 's'}`}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Feedback banner */}
           {feedback && (
             <div
@@ -721,6 +1051,8 @@ export default function ClubWaitlistModal({
               const joined = joinedEntries[opt.key];
               const isBusy = busyKey === opt.key;
               const isHighlighted = initialKey && opt.key === initialKey;
+              const isSelected = selectedKeys.includes(opt.key);
+              const etaMin = estimateWaitMinutes(opt.waitlist_count, opt.tables_running);
 
               return (
                 <div
@@ -729,87 +1061,191 @@ export default function ClubWaitlistModal({
                     padding: 14,
                     borderRadius: 12,
                     background: '#1E293B',
-                    border: isHighlighted ? '1px solid #22D3EE' : '1px solid #334155',
+                    border: isSelected ? '1px solid #22C55E' : isHighlighted ? '1px solid #22D3EE' : '1px solid #334155',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>{opt.label}</span>
-                        {opt.tables_running > 0 ? (
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background: 'rgba(16, 185, 129, 0.18)',
-                              color: '#34D399',
-                            }}
-                          >
-                            {opt.tables_running} {opt.tables_running === 1 ? 'Table' : 'Tables'} Live
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                      {user && !joined && (
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectGame(opt.key)}
+                          aria-label={`Select ${opt.label} For Multi-Game Signup`}
+                          aria-pressed={isSelected}
+                          style={{
+                            marginTop: 2,
+                            padding: 0,
+                            border: 'none',
+                            background: 'transparent',
+                            color: isSelected ? '#34D399' : '#64748B',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {isSelected ? <CheckSquare size={18} /> : <Square size={18} />}
+                        </button>
+                      )}
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>{opt.label}</span>
+                          {opt.tables_running > 0 ? (
+                            <span
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                background: 'rgba(16, 185, 129, 0.18)',
+                                color: '#34D399',
+                              }}
+                            >
+                              {opt.tables_running} {opt.tables_running === 1 ? 'Table' : 'Tables'} Live
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                background: 'rgba(34, 211, 238, 0.16)',
+                                color: '#22D3EE',
+                              }}
+                            >
+                              Forming List
+                            </span>
+                          )}
+                          {etaMin > 0 && (
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                fontSize: 10,
+                                fontWeight: 700,
+                                background: '#0F172A',
+                                border: '1px solid #334155',
+                                color: '#38BDF8',
+                              }}
+                            >
+                              Est. {etaMin}m Wait
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4, fontSize: 12, color: '#94A3B8' }}>
+                          {opt.max_seats > 0 && (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <Users size={13} />
+                              {opt.seated_count}/{opt.max_seats} Seated
+                              {opt.open_seats > 0 && <strong style={{ color: '#34D399' }}>({opt.open_seats} Open)</strong>}
+                            </span>
+                          )}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: opt.waitlist_count > 0 ? '#22D3EE' : '#94A3B8' }}>
+                            <Clock size={13} />
+                            {opt.waitlist_count} Waiting
                           </span>
-                        ) : (
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background: 'rgba(34, 211, 238, 0.16)',
-                              color: '#22D3EE',
-                            }}
-                          >
-                            Forming List
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4, fontSize: 12, color: '#94A3B8' }}>
-                        {opt.max_seats > 0 && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <Users size={13} />
-                            {opt.seated_count}/{opt.max_seats} Seated
-                            {opt.open_seats > 0 && <strong style={{ color: '#34D399' }}>({opt.open_seats} Open)</strong>}
-                          </span>
-                        )}
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: opt.waitlist_count > 0 ? '#22D3EE' : '#94A3B8' }}>
-                          <Clock size={13} />
-                          {opt.waitlist_count} Waiting
-                        </span>
+                        </div>
                       </div>
                     </div>
 
                     {joined ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        <span
-                          style={{
-                            padding: '6px 10px',
-                            borderRadius: 8,
-                            background: 'rgba(16, 185, 129, 0.18)',
-                            color: '#34D399',
-                            fontSize: 12,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {joined.position != null ? `On List #${joined.position}` : 'On List'}
-                        </span>
-                        {joined.entryId && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              joined.source === 'commander'
-                                ? handleLeaveCommander(opt.key, joined.entryId)
-                                : handleLeaveSocial(opt, joined.entryId)
-                            }
-                            aria-label={`Leave ${opt.label} waitlist`}
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span
                             style={{
                               padding: '6px 10px',
                               borderRadius: 8,
-                              border: '1px solid rgba(239, 68, 68, 0.45)',
-                              background: 'rgba(239, 68, 68, 0.14)',
-                              color: '#F87171',
+                              background: 'rgba(16, 185, 129, 0.18)',
+                              color: '#34D399',
                               fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {joined.position != null ? `On List #${joined.position}` : 'On List'}
+                            {joined.checkedInAt ? ' · Checked In' : ''}
+                          </span>
+                          {joined.entryId && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                joined.source === 'commander'
+                                  ? handleLeaveCommander(opt.key, joined.entryId)
+                                  : handleLeaveSocial(opt, joined.entryId)
+                              }
+                              aria-label={`Leave ${opt.label} Waitlist`}
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(239, 68, 68, 0.45)',
+                                background: 'rgba(239, 68, 68, 0.14)',
+                                color: '#F87171',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <Trash2 size={13} />
+                              Leave
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Check-In + Still On My Way (+15m) Controls */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+                          {!joined.checkedInAt && (
+                            <button
+                              type="button"
+                              disabled={busyKey === `checkin:${opt.key}`}
+                              onClick={() => handleCheckInEntry(opt.key, joined, true)}
+                              style={{
+                                padding: '5px 9px',
+                                borderRadius: 7,
+                                border: '1px solid #22C55E',
+                                background: 'rgba(34, 197, 94, 0.18)',
+                                color: '#34D399',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <MapPin size={12} />
+                              {"I'm Here - Check In"}
+                            </button>
+                          )}
+                          {!joined.checkedInAt && (
+                            <button
+                              type="button"
+                              onClick={() => setShowQrInput((prev) => !prev)}
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: 7,
+                                border: '1px solid #334155',
+                                background: '#0F172A',
+                                color: '#CBD5E1',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Floor QR
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyKey === `extend:${opt.key}`}
+                            onClick={() => handleExtendWaitlist(opt.key, joined)}
+                            style={{
+                              padding: '5px 9px',
+                              borderRadius: 7,
+                              border: '1px solid #38BDF8',
+                              background: 'rgba(56, 189, 248, 0.14)',
+                              color: '#38BDF8',
+                              fontSize: 11,
                               fontWeight: 700,
                               cursor: 'pointer',
                               display: 'inline-flex',
@@ -817,9 +1253,45 @@ export default function ClubWaitlistModal({
                               gap: 4,
                             }}
                           >
-                            <Trash2 size={13} />
-                            Leave
+                            <Timer size={12} />
+                            Still On My Way (+15m)
                           </button>
+                        </div>
+
+                        {showQrInput && !joined.checkedInAt && (
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
+                            <input
+                              type="text"
+                              value={floorQrCode}
+                              onChange={(e) => setFloorQrCode(e.target.value)}
+                              placeholder="Enter Floor QR Code"
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: 6,
+                                border: '1px solid #475569',
+                                background: '#0F172A',
+                                color: '#F8FAFC',
+                                fontSize: 11,
+                                width: 136,
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCheckInEntry(opt.key, joined, false)}
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: 6,
+                                border: 'none',
+                                background: '#16A34A',
+                                color: '#FFFFFF',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Verify QR
+                            </button>
+                          </div>
                         )}
                       </div>
                     ) : !user ? (

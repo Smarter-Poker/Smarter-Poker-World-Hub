@@ -576,15 +576,14 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
     };
 
     const handleCompleteGig = async (mileageCount = 0) => {
-        if (!userId) { toast.error('You must be logged in'); return; }
+        if (!userId) { toast.error('You Must Be Logged In'); return; }
         if (!activeGig) return;
         try {
             await completeGig(userId, activeGig.id, parseFloat(mileageCount) || 0);
-            toast.success('Event completed!');
+            toast.success('Event Completed!');
             setConfirmComplete(false);
+            setMileageInput('');
             if (downTimerRef.current) clearTimeout(downTimerRef.current);
-            if (timerTickRef.current) clearInterval(timerTickRef.current);
-            setTimerActive(false);
             await loadData();
             busEmit.sessionEnd('Toke Tracker');
 
@@ -595,31 +594,27 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
 
             // Bus event: notify TokeDashboard + other hub cards that a gig was completed
             window.dispatchEvent(new CustomEvent('toke-gig-completed', {
-                detail: { userId, gigId: activeGig.id }
+                detail: { userId, gigId: activeGig.id, source: 'toke-tracker' }
             }));
         } catch (err) {
-            if (!isAbortError(err)) toast.error(err.message || 'Failed to complete gig');
+            if (!isAbortError(err)) toast.error(err.message || 'Failed To Complete Gig');
         }
     };
 
     const handleDeleteGig = async () => {
-        if (!userId) { toast.error('You must be logged in'); return; }
+        if (!userId) { toast.error('You Must Be Logged In'); return; }
         if (!activeGig) return;
+        const gigId = activeGig.id;
         try {
-            // Optimistic UI Update: Clear the event from the screen instantly
-            setActiveGig(null);
-            toast.success('Event deleted');
-            setConfirmDelete(false);
-
+            await deleteGig(userId, gigId);
             if (downTimerRef.current) clearTimeout(downTimerRef.current);
-            if (timerTickRef.current) clearInterval(timerTickRef.current);
-            setTimerActive(false);
-
-            await deleteGig(userId, activeGig.id);
+            setActiveGig(null);
+            setConfirmDelete(false);
+            toast.success('Event Deleted');
             await loadData();
-            window.dispatchEvent(new CustomEvent('toke-data-updated'));
+            window.dispatchEvent(new CustomEvent('toke-data-updated', { detail: { source: 'toke-tracker' } }));
         } catch (err) {
-            if (!isAbortError(err)) toast.error(err.message || 'Failed to delete gig');
+            if (!isAbortError(err)) toast.error(err.message || 'Failed To Delete Gig');
         }
     };
 
@@ -676,6 +671,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
             const down = await createDown(userId, activeGig.id, currentDay.id, {
                 down_type: downForm.down_type,
                 tournament_name: downForm.down_type === 'tournament' ? downForm.tournament_name : null,
+                tournament_buyin: downForm.down_type === 'tournament' && downForm.tournament_buyin ? parseFloat(downForm.tournament_buyin) : null,
                 table_number: downForm.table_number || null,
                 game_type: gameType,
                 cash_stakes: downForm.down_type === 'cash' ? downForm.cash_stakes : null,
@@ -816,7 +812,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
         if (!editingDownId || !editingDownForm) return;
 
         try {
-            const { error } = await supabase
+            const { data: editedDown, error } = await supabase
                 .from('toke_downs')
                 .update({
                     tournament_name: editingDownForm.tournament_name || null,
@@ -826,9 +822,12 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                     cash_variant: editingDownForm.cash_variant || null,
                     table_number: editingDownForm.table_number || null,
                 })
-                .eq('id', editingDownId);
+                .eq('id', editingDownId)
+                .eq('user_id', userId)
+                .select('id')
+                .maybeSingle();
 
-            if (error) throw error;
+            if (error || !editedDown) throw error || new Error('Down Not Found');
 
             toast.success('Down updated');
             setEditingDownId(null);
@@ -862,10 +861,16 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
         try {
             // Save notes BEFORE closing (prevents race condition / data loss)
             if (closeDayNotes.trim()) {
-                const { error: err_toke_gig_days_ynifb } = await supabase.from('toke_gig_days').update({ notes: closeDayNotes.trim() }).eq('id', currentDay.id);
-                if (err_toke_gig_days_ynifb) console.warn('[Supabase] Silent mutation failed in toke_gig_days:', err_toke_gig_days_ynifb.message);
+                const { data: notedDay, error: err_toke_gig_days_ynifb } = await supabase
+                    .from('toke_gig_days')
+                    .update({ notes: closeDayNotes.trim() })
+                    .eq('id', currentDay.id)
+                    .eq('user_id', userId)
+                    .select('id')
+                    .maybeSingle();
+                if (err_toke_gig_days_ynifb || !notedDay) console.warn('[Supabase] Day notes update failed in toke_gig_days:', err_toke_gig_days_ynifb?.message || 'not found');
             }
-            await closeDay(currentDay.id);
+            await closeDay(currentDay.id, userId);
             toast.success(`Day ${currentDay.day_number} closed!`);
             setCloseDayNotes('');
             await loadData();
@@ -1488,14 +1493,14 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                                 )}
                                                 {editingDownId === down.id ? (
                                                     <>
-                                                        <button onClick={handleSaveDownEdit} className={"sd-button sd-primary " + shift.inlineAction} title="Save">✓</button>
-                                                        <button onClick={() => { setEditingDownId(null); setEditingDownForm(null); }} className={"sd-button " + shift.inlineAction} title="Cancel">✕</button>
-                                                        <button onClick={() => { if (confirm('Delete this down?')) handleDeleteDown(down.id); }} className={"sd-button " + shift.inlineAction} title="Delete Down"><Trash2 size={15} aria-hidden="true" /></button>
+                                                        <button type="button" onClick={handleSaveDownEdit} className={"sd-button sd-primary " + shift.inlineAction} title="Save" aria-label="Save Down">✓</button>
+                                                        <button type="button" onClick={() => { setEditingDownId(null); setEditingDownForm(null); }} className={"sd-button " + shift.inlineAction} title="Cancel" aria-label="Cancel Edit">✕</button>
+                                                        <button type="button" onClick={() => { if (confirm('Delete this down?')) handleDeleteDown(down.id); }} className={"sd-button " + shift.inlineAction} title="Delete Down" aria-label="Delete Down"><Trash2 size={15} aria-hidden="true" /></button>
                                                     </>
                                                 ) : (
                                                     <>
-                                                        {isOpen && <button onClick={() => handleEndDown(down.id)} className={"sd-button sd-primary " + shift.inlineAction}>End</button>}
-                                                        <button onClick={() => { setEditingDownId(down.id); setEditingDownForm(down); }} className={"sd-button " + shift.inlineAction} title="Edit Down"><Pencil size={15} aria-hidden="true" /></button>
+                                                        {isOpen && <button type="button" onClick={() => handleEndDown(down.id)} className={"sd-button sd-primary " + shift.inlineAction}>End</button>}
+                                                        <button type="button" onClick={() => { setEditingDownId(down.id); setEditingDownForm(down); }} className={"sd-button " + shift.inlineAction} title="Edit Down" aria-label="Edit Down"><Pencil size={15} aria-hidden="true" /></button>
                                                     </>
                                                 )}
                                             </div>
@@ -1517,7 +1522,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                                             <span className={shift.kind}>
                                                 {EXPENSE_CATEGORIES.find(c => c.id === exp.category)?.label || exp.category}
                                             </span>
-                                            {exp.receipt_url && <button className={"sd-button " + shift.inlineAction} onClick={() => setViewingReceiptUrl(exp.receipt_url)} title="View Receipt"><Camera size={14} color="#d5e5f3" /></button>}
+                                            {exp.receipt_url && <button type="button" className={"sd-button " + shift.inlineAction} onClick={() => setViewingReceiptUrl(exp.receipt_url)} title="View Receipt" aria-label="View Receipt"><Camera size={14} color="#d5e5f3" aria-hidden="true" /></button>}
                                             {exp.description && <span style={styles.downDetail}>{exp.description}</span>}
                                         </div>
                                         <div style={styles.downRight}>

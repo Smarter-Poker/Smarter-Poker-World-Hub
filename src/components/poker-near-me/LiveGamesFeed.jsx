@@ -940,7 +940,7 @@ function LiveGamesFeed({
         // Only current count-bearing evidence contributes to heat. Catalog room
         // capacity is carried separately and never becomes a running-table count.
         const heat = getHeatLevel(v._isLive ? v.totalTables : 0);
-        const isFav = favorites && favorites[v.id];
+        const isFav = Boolean(favorites && (favorites['venue-' + v.id] || favorites[v.id]));
         // WIRING FIX: keyed by String(id), matching VenuesTabPanel.jsx.
         const checkinCount = (checkinCounts && Number(checkinCounts[String(v.id)])) || 0;
         // Modelled (simulated) rows must never be dressed up as a real-time scrape.
@@ -1226,6 +1226,16 @@ function LiveGamesFeed({
                                     type="button" className="pnm-console-cta">
                                     Reviews
                                 </button>
+                            )}
+                            {detailId && (
+                                <a
+                                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(detailId)}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="pnm-console-cta"
+                                    style={{ textDecoration: 'none' }}
+                                >
+                                    Compare
+                                </a>
                             )}
                         </div>
                         <div style={{ display: 'flex', gap: 6 }}>

@@ -252,5 +252,17 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Zero-to-Hero Poker Academy public + mocked-auth Chromium E2E suite.
+      name: 'academy-chromium',
+      testMatch: /training-poker-academy\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });

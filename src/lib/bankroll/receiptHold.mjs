@@ -131,13 +131,15 @@ export function withoutAlreadyFiled(records, filedHashes) {
  * counts: a near match is a different photograph of possibly the same paper,
  * which is the player's call (the duplicate warning), never ours.
  */
+export const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+
 export function alreadySavedRow(record, storedRows) {
     if (!record || !record.imageHash || !Array.isArray(storedRows)) return null;
     const takenAt = Number(record.capturedAt) || 0;
     for (const row of storedRows) {
         if (!row || row.image_hash !== record.imageHash) continue;
         const savedAt = Date.parse(row.created_at);
-        if (!takenAt || (Number.isFinite(savedAt) && savedAt >= takenAt)) return row;
+        if (!takenAt || (Number.isFinite(savedAt) && savedAt >= takenAt - CLOCK_SKEW_TOLERANCE_MS)) return row;
     }
     return null;
 }

@@ -68,14 +68,15 @@ export function auditMigration(sql, { laterSql = '' } = {}) {
   const laterDropped = new Set();
   if (laterSyntax) {
     const events = [];
-    for (const m of laterSyntax.matchAll(new RegExp(`\\bDROP\\s+(?:TABLE|(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+EXISTS\\s+)?([^;]+);`, 'gi'))) {
+    for (const m of laterSyntax.matchAll(new RegExp(`\\bDROP\\s+(?:TABLE|(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+EXISTS\\s+)?([^;]+)(?:;|$)`, 'gi'))) {
       for (const item of m[1].split(',')) {
         const cleaned = item.replace(/\b(?:CASCADE|RESTRICT)\b/gi, '').trim();
         if (cleaned) events.push({ idx: m.index, op: 'drop', key: name(cleaned).join('.') });
       }
     }
-    for (const m of laterSyntax.matchAll(new RegExp(`\\bCREATE\\s+(?:(?:TEMP(?:ORARY)?|UNLOGGED)\\s+)?(?:TABLE|(?:OR\\s+REPLACE\\s+)?(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${relation})`, 'gi'))) {
-      events.push({ idx: m.index, op: 'create', key: name(m[1]).join('.') });
+    for (const m of laterSyntax.matchAll(new RegExp(`\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:(TEMP(?:ORARY)?|UNLOGGED)\\s+)?(?:TABLE|(?:MATERIALIZED\\s+)?VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${relation})`, 'gi'))) {
+      if (/^temp/i.test(m[1] || '')) continue;
+      events.push({ idx: m.index, op: 'create', key: name(m[2]).join('.') });
     }
     events.sort((a, b) => a.idx - b.idx);
     const finalOp = new Map();
@@ -85,7 +86,7 @@ export function auditMigration(sql, { laterSql = '' } = {}) {
   for (const { parts: table, rls } of [...tables, ...views].filter(entry => entry.parts[0] === 'public')) {
     const label = table.join('.');
     if (!laterDropped.has(label)) {
-      const revokes = [...grantSyntax.matchAll(/\bREVOKE\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+(?:TABLE\s+)?([^;]+?)\s+FROM\s+([^;]+);/gi)];
+      const revokes = [...grantSyntax.matchAll(/\bREVOKE\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+(?:TABLE\s+)?([^;]+?)\s+FROM\s+([^;]+)(?:;|$)/gi)];
       const revoked = new Set();
       for (const revoke of revokes) {
         if (revoke[1].split(',').some(item => same(name(item.trim()), table))) {

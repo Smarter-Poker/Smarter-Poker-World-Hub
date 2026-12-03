@@ -84,7 +84,10 @@ export default function BankrollRulesCard({ userId, displayEUR = false }) {
   }, [userId]);
 
   const loadRules = async () => {
-    if (!userId) return;
+    if (!userId) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const { data, error } = await supabase
@@ -115,20 +118,25 @@ export default function BankrollRulesCard({ userId, displayEUR = false }) {
   };
 
   const handleToggle = async (premadeRule) => {
+    if (!userId || isSaving) return;
     const existing = rules[premadeRule.rule_type];
+    setIsSaving(true);
     try {
       if (existing) {
         const newActive = !existing.is_active;
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from('bankroll_rules')
           .update({ is_active: newActive, updated_at: new Date().toISOString() })
-          .eq('id', existing.id);
-        if (error) throw error;
+          .eq('id', existing.id)
+          .eq('user_id', userId)
+          .select('id')
+          .maybeSingle();
+        if (error || !updated) throw error || new Error('Rule Not Found');
         setRules(prev => ({
           ...prev,
           [premadeRule.rule_type]: { ...existing, is_active: newActive },
         }));
-        toast.success(newActive ? `${premadeRule.label} enabled` : `${premadeRule.label} disabled`);
+        toast.success(newActive ? `${premadeRule.label} Enabled` : `${premadeRule.label} Disabled`);
       } else {
         const { data, error } = await supabase
           .from('bankroll_rules')
@@ -143,47 +151,61 @@ export default function BankrollRulesCard({ userId, displayEUR = false }) {
           }, BANKROLL_RULE_UPSERT)
           .select()
           .maybeSingle();
-        if (error) throw error;
+        if (error || !data) throw error || new Error('Failed To Save Rule');
         setRules(prev => ({ ...prev, [premadeRule.rule_type]: data }));
-        toast.success(`${premadeRule.label} enabled`);
+        toast.success(`${premadeRule.label} Enabled`);
       }
     } catch (err) {
       console.warn('[BankrollRules] Toggle error:', err);
-      toast.error('Failed to update rule');
+      toast.error('Failed To Update Rule');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleToggleCustom = async (customRule) => {
+    if (!userId || isSaving) return;
+    setIsSaving(true);
     try {
       const newActive = !customRule.is_active;
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('bankroll_rules')
         .update({ is_active: newActive, updated_at: new Date().toISOString() })
-        .eq('id', customRule.id);
-      if (error) throw error;
+        .eq('id', customRule.id)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle();
+      if (error || !updated) throw error || new Error('Rule Not Found');
       setCustomRules(prev => prev.map(r =>
         r.id === customRule.id ? { ...r, is_active: newActive } : r
       ));
-      toast.success(newActive ? 'Rule enabled' : 'Rule disabled');
+      toast.success(newActive ? 'Rule Enabled' : 'Rule Disabled');
     } catch (err) {
-      toast.error('Failed to update rule');
+      toast.error('Failed To Update Rule');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleSaveValue = async (premadeRule) => {
+    if (!userId || isSaving) return;
     const existing = rules[premadeRule.rule_type];
     const newValue = parseFloat(editValue);
     if (isNaN(newValue) || newValue <= 0) {
-      toast.error('Enter a valid number');
+      toast.error('Enter A Valid Number');
       return;
     }
+    setIsSaving(true);
     try {
       if (existing) {
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from('bankroll_rules')
           .update({ value: newValue, updated_at: new Date().toISOString() })
-          .eq('id', existing.id);
-        if (error) throw error;
+          .eq('id', existing.id)
+          .eq('user_id', userId)
+          .select('id')
+          .maybeSingle();
+        if (error || !updated) throw error || new Error('Rule Not Found');
         setRules(prev => ({
           ...prev,
           [premadeRule.rule_type]: { ...existing, value: newValue },
@@ -202,48 +224,58 @@ export default function BankrollRulesCard({ userId, displayEUR = false }) {
           }, BANKROLL_RULE_UPSERT)
           .select()
           .maybeSingle();
-        if (error) throw error;
+        if (error || !data) throw error || new Error('Failed To Save Rule');
         setRules(prev => ({ ...prev, [premadeRule.rule_type]: data }));
       }
-      toast.success('Value updated');
+      toast.success('Value Updated');
       setEditingRule(null);
       setEditValue('');
     } catch (err) {
-      toast.error('Failed to save');
+      toast.error('Failed To Save');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleSaveCustomValue = async (customRule) => {
+    if (!userId || isSaving) return;
     const val = parseFloat(editValue);
     if (isNaN(val) || val <= 0) {
-      toast.error('Enter a valid number');
+      toast.error('Enter A Valid Number');
       return;
     }
+    setIsSaving(true);
     try {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('bankroll_rules')
         .update({ value: val, updated_at: new Date().toISOString() })
-        .eq('id', customRule.id);
-      if (error) throw error;
+        .eq('id', customRule.id)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle();
+      if (error || !updated) throw error || new Error('Rule Not Found');
       setCustomRules(prev => prev.map(r =>
         r.id === customRule.id ? { ...r, value: val } : r
       ));
-      toast.success('Value updated');
+      toast.success('Value Updated');
       setEditingRule(null);
       setEditValue('');
     } catch (err) {
-      toast.error('Failed to save');
+      toast.error('Failed To Save');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleAddCustomRule = async () => {
+    if (!userId || isSaving) return;
     if (!newLabel.trim()) {
-      toast.error('Rule name is required');
+      toast.error('Rule Name Is Required');
       return;
     }
     const val = parseFloat(newValue);
     if (isNaN(val) || val <= 0) {
-      toast.error('Enter a valid threshold value');
+      toast.error('Enter A Valid Threshold Value');
       return;
     }
     setIsSaving(true);
@@ -263,33 +295,40 @@ export default function BankrollRulesCard({ userId, displayEUR = false }) {
         })
         .select()
         .maybeSingle();
-      if (error) throw error;
+      if (error || !data) throw error || new Error('Failed To Create Rule');
       setCustomRules(prev => [...prev, data]);
       setNewLabel('');
       setNewDescription('');
       setNewValue('');
       setNewUnit('$');
       setShowAddForm(false);
-      toast.success('Custom rule created!');
+      toast.success('Custom Rule Created!');
     } catch (err) {
       console.warn('[BankrollRules] Add custom error:', err);
-      toast.error('Failed to create rule');
+      toast.error('Failed To Create Rule');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDeleteCustom = async (customRule) => {
+    if (!userId || isSaving) return;
+    setIsSaving(true);
     try {
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from('bankroll_rules')
         .delete()
-        .eq('id', customRule.id);
-      if (error) throw error;
+        .eq('id', customRule.id)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle();
+      if (error || !deleted) throw error || new Error('Rule Not Found');
       setCustomRules(prev => prev.filter(r => r.id !== customRule.id));
-      toast.success('Rule deleted');
+      toast.success('Rule Deleted');
     } catch (err) {
-      toast.error('Failed to delete rule');
+      toast.error('Failed To Delete Rule');
+    } finally {
+      setIsSaving(false);
     }
   };
 

@@ -437,8 +437,20 @@ export async function updateLedgerEntry(
   entryId: string,
   updates: Partial<LedgerEntry>
 ): Promise<LedgerEntry> {
-  // Remove fields that should not be updated
-  const { id, user_id, created_at, ...safeUpdates } = updates as any;
+  // Remove read-only, generated, and joined fields that should not be updated directly
+  const { id, user_id, created_at, net_result, location_name, bankroll_locations, ...safeUpdates } = updates as any;
+
+  // Capture prior category when changing categories so both old and new segments recalculate.
+  let previousCategory: string | null = null;
+  if (safeUpdates.category) {
+    const { data: prior } = await supabase
+      .from('bankroll_ledger')
+      .select('category')
+      .eq('id', entryId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    previousCategory = prior?.category || null;
+  }
 
   const { data, error } = await supabase
     .from('bankroll_ledger')
@@ -450,10 +462,13 @@ export async function updateLedgerEntry(
 
   if (error || !data) throw error || new Error('Failed to update ledger entry');
 
-  // Update the bankroll segment balance
+  // Update the affected bankroll segment balance(s)
   try {
-    const segment = categoryToSegment(data.category || updates.category || 'poker_cash');
-    await recalculateSegmentBalance(userId, segment);
+    const affectedCategories = [data.category || updates.category || 'poker_cash'];
+    if (previousCategory && previousCategory !== affectedCategories[0]) {
+      affectedCategories.push(previousCategory);
+    }
+    await recalculateBankrollBalances(userId, affectedCategories);
   } catch (segError) {
     console.warn('[Bankroll] Failed to update segment balance:', segError);
   }
@@ -510,7 +525,7 @@ export async function deleteLedgerEntry(
 export async function releaseDeletedEntryReceipts(userId: string, entryId: string): Promise<void> {
   const { error } = await supabase
     .from('bankroll_receipts')
-    .update(RECEIPT_UNASSIGN)
+    .update(receiptReleaseFromEntry(entryId))
     .eq('user_id', userId)
     .eq('assigned_id', entryId);
   if (error) throw error;
@@ -551,7 +566,7 @@ async function listTripsOfType(userId: string, tripType: 'trip' | 'series'): Pro
     .select(`*, bankroll_locations(name)`)
     .eq('user_id', userId)
     .neq('status', 'deleted');
-  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.neq('trip_type', 'series');
+  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.or('trip_type.is.null,trip_type.neq.series');
   const { data, error } = await query.order('start_date', { ascending: false });
   if (error) throw error;
   const trips = data || [];
@@ -565,7 +580,7 @@ async function activeTripOfType(userId: string, tripType: 'trip' | 'series'): Pr
     .select(`*, bankroll_locations(name)`)
     .eq('user_id', userId)
     .eq('status', 'active');
-  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.neq('trip_type', 'series');
+  query = tripType === 'series' ? query.eq('trip_type', 'series') : query.or('trip_type.is.null,trip_type.neq.series');
   const { data, error } = await query.order('start_date', { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -1169,30 +1184,27 @@ export async function createStakingArrangement(
 /** Update a staking arrangement */
 export async function updateStakingArrangement(
   id: string,
-  updates: Partial<StakingArrangement>
+  updates: Partial<StakingArrangement>,
+  userId?: string
 ): Promise<StakingArrangement> {
-  const { data, error } = await supabase
-    .from('staking_arrangements')
-    .update({
-      ...updates,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .select()
-    .maybeSingle();
+  const { id: _id, user_id: _userId, created_at: _createdAt, ...safeUpdates } = updates as any;
+  const payload = { ...safeUpdates, updated_at: new Date().toISOString() };
+  const { data, error } = await (userId
+    ? supabase.from('staking_arrangements').update(payload).eq('id', id).eq('user_id', userId).select().maybeSingle()
+    : supabase.from('staking_arrangements').update(payload).eq('id', id).select().maybeSingle());
 
   if (error || !data) throw error || new Error('Failed to update staking arrangement');
   return data as StakingArrangement;
 }
 
 /** Delete a staking arrangement */
-export async function deleteStakingArrangement(id: string): Promise<void> {
-  const { error } = await supabase
-    .from('staking_arrangements')
-    .delete()
-    .eq('id', id);
+export async function deleteStakingArrangement(id: string, userId?: string): Promise<void> {
+  const { data, error } = await (userId
+    ? supabase.from('staking_arrangements').delete().eq('id', id).eq('user_id', userId).select('id')
+    : supabase.from('staking_arrangements').delete().eq('id', id).select('id'));
 
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Staking Arrangement Not Found');
 }
 
 /** Deactivate all arrangements for a user (before activating a new one) */
@@ -1208,26 +1220,31 @@ export async function deactivateAllArrangements(userId: string): Promise<void> {
 
 /** Fetch staking sessions for an arrangement */
 export async function fetchStakingSessions(arrangementId: string): Promise<StakingSession[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAllRows(() => supabase
     .from('staking_sessions')
     .select('*')
     .eq('arrangement_id', arrangementId)
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-  return (data || []) as StakingSession[];
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false }));
+  return rows as StakingSession[];
 }
 
 /** Ledger entry ids already linked to ANY of the user's deals (a session is staked once). */
 async function fetchLinkedLedgerIds(arrangementIds: string[]): Promise<Set<string>> {
   if (!arrangementIds.length) return new Set();
-  const { data, error } = await supabase
-    .from('staking_sessions')
-    .select('ledger_entry_id')
-    // in-list: bounded by one player's own staking deals
-    .in('arrangement_id', arrangementIds);
-  if (error) throw error;
-  return new Set((data || []).map((row: any) => row.ledger_entry_id));
+  const linked = new Set<string>();
+  for (let start = 0; start < arrangementIds.length; start += TRIP_ID_BATCH) {
+    const batch = arrangementIds.slice(start, start + TRIP_ID_BATCH);
+    const rows = await fetchAllRows(() => supabase
+      .from('staking_sessions')
+      .select('ledger_entry_id')
+      .in('arrangement_id', batch)
+      .order('id', { ascending: true }));
+    for (const row of rows as any[]) {
+      if (row?.ledger_entry_id) linked.add(row.ledger_entry_id);
+    }
+  }
+  return linked;
 }
 
 /** The ledger rows behind a deal's linked sessions (date, game, current result). */
@@ -1303,14 +1320,16 @@ export async function loadStakingDeal(
           makeup_before: row.makeup_before,
           makeup_after: row.makeup_after,
         })
-        .eq('id', row.id);
+        .eq('id', row.id)
+        .eq('arrangement_id', arrangement.id);
       if (error) throw error;
     }
     if (Math.round(Number(arrangement.current_makeup || 0) * 100) !== Math.round(replay.currentMakeup * 100)) {
       const { error } = await supabase
         .from('staking_arrangements')
         .update({ current_makeup: replay.currentMakeup, updated_at: new Date().toISOString() })
-        .eq('id', arrangement.id);
+        .eq('id', arrangement.id)
+        .eq('user_id', userId);
       if (error) throw error;
     }
   } catch (err) {
@@ -1355,9 +1374,12 @@ export async function linkStakingSession(arrangement: StakingArrangement, entry:
 }
 
 /** Remove a session from a deal (the ledger entry itself is untouched). */
-export async function unlinkStakingSession(sessionId: string): Promise<void> {
-  const { error } = await supabase.from('staking_sessions').delete().eq('id', sessionId);
+export async function unlinkStakingSession(sessionId: string, arrangementId?: string): Promise<void> {
+  const { data, error } = await (arrangementId
+    ? supabase.from('staking_sessions').delete().eq('id', sessionId).eq('arrangement_id', arrangementId).select('id')
+    : supabase.from('staking_sessions').delete().eq('id', sessionId).select('id'));
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Staking Session Not Found');
 }
 
 /** @deprecated kept for callers outside the tracker: totals now come from loadStakingDeal. */

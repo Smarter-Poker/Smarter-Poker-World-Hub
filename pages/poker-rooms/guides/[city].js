@@ -161,6 +161,7 @@ function PokerMarketCityGuidePage({ guide }) {
         title={guide.title}
         description={guide.summary}
         canonical={canonicalPath}
+        ogImage={`/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${guide.regionName} Poker Guide`)}&statLabel=${encodeURIComponent(`${guide.stateCode} Market`)}&statValue=${encodeURIComponent(guide.activeRoomsEstimate || 'Regional Guide')}`}
         jsonLd={jsonLd}
       />
 
@@ -495,6 +496,20 @@ function PokerMarketCityGuidePage({ guide }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/hub/poker-near-me/lobby" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#1d4ed8', color: '#ffffff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Find Live Poker Rooms Near Me
+            </Link>
+            {/^[A-Za-z]{2}$/.test(String(guide.stateCode || '').trim()) && (
+              <Link href={`/hub/poker-near-me/in/${String(guide.stateCode).trim().toLowerCase()}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+                Browse All {guide.stateCode} Poker Rooms
+              </Link>
+            )}
+            <Link href="/hub/poker-near-me/compare" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Compare Live Poker Rooms
+            </Link>
+            <Link href="/hub/daily-tournaments" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Daily Poker Tournaments
+            </Link>
+            <Link href="/hub/poker-series" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Major Poker Series Calendar
             </Link>
             <Link href="/tools/rake-calculator" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               Interactive Rake &amp; Time Calculator

@@ -20,7 +20,7 @@ import { GameFrame, GameTopBar, GameIntro, GameResult, GameWeakness, GameNote, G
 let _confetti = null;
 async function fireConfetti(opts) { try { if (!_confetti) { const m = await import('canvas-confetti'); _confetti = m.default || m; } _confetti(opts); } catch (e) { console.warn('[App] Handled exception:', e); } }
 
-export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, DiamondEngine, userId }) {
+export default function PressureCookerGame({ level = 1, onExit, onSelectMode, onScoreUpdate, DiamondEngine, userId }) {
     const [gameState, setGameState] = useState('ready');
     const [currentHand, setCurrentHand] = useState(null);
     const [score, setScore] = useState(0);
@@ -34,6 +34,8 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
     const [correctCount, setCorrectCount] = useState(0);
     const timerRef = useRef(null);
     const mistakesRef = useRef([]);
+    const handsCompletedRef = useRef(0);
+    handsCompletedRef.current = handsCompleted;
     const [usedPowerUps, setUsedPowerUps] = useState(new Set());
     const [activePowerUp, setActivePowerUp] = useState(null);
     const [streakFreezeAvailable, setStreakFreezeAvailable] = useState(false);
@@ -90,7 +92,8 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
         } else {
             if (streakFreezeAvailable) {
                 setStreakFreezeAvailable(false);
-                SoundEngine.play('correct'); // Saved by freeze — no penalty
+                setActivePowerUp(prev => (prev === 'STREAK_FREEZE' ? null : prev));
+                SoundEngine.play('correct'); // Saved by freeze - no penalty
             } else {
                 setStreak(0);
                 setTimeRemaining(prev => Math.max(prev - TIME_PENALTY, 0));
@@ -112,7 +115,7 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
 
         setHandsCompleted(newHandsCompleted);
         setGameState('revealed');
-    }, [gameState, currentHand, streak, handsCompleted, handsRequired, timeRemaining, score, nextHand, DiamondEngine, onScoreUpdate, userId, level]);
+    }, [gameState, currentHand, streak, handsCompleted, streakFreezeAvailable]);
 
     const handleNext = useCallback(() => {
         if (gameState !== 'revealed') return;
@@ -131,17 +134,21 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
         }
         const accuracy = handsCompleted > 0 ? Math.round((correctCount / handsCompleted) * 100) : 0;
         const grade = accuracy >= 95 ? 'S' : accuracy >= 85 ? 'A' : accuracy >= 70 ? 'B' : accuracy >= 50 ? 'C' : 'D';
-        savePersonalBest('pressure-cooker', score, grade);
+        savePersonalBest('pressure-cooker', score, grade, accuracy);
         if (grade === 'S' || grade === 'A') fireConfetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
         recordSessionWeakness('pressure-cooker', mistakesRef.current, handsCompleted);
-    }, [gameState, handsCompleted, handsRequired, nextHand, score, DiamondEngine, onScoreUpdate, correctCount, userId, level, currentHand, timeRemaining, streak]);
+    }, [gameState, handsCompleted, handsRequired, nextHand, score, DiamondEngine, onScoreUpdate, correctCount, userId]);
 
-    // Save personal best on failed too
+    // Save personal best and session weakness cleanly on timeout failure
     useEffect(() => {
-        if (gameState === 'failed' && handsCompleted > 0) {
-            const acc = Math.round((correctCount / handsCompleted) * 100);
-            const g = acc >= 90 ? 'A' : acc >= 70 ? 'B' : acc >= 50 ? 'C' : 'D';
-            savePersonalBest('pressure-cooker', score, g);
+        if (gameState === 'failed') {
+            SoundEngine.play('gameOver');
+            recordSessionWeakness('pressure-cooker', mistakesRef.current, handsCompletedRef.current);
+            if (handsCompleted > 0) {
+                const acc = Math.round((correctCount / handsCompleted) * 100);
+                const g = acc >= 90 ? 'A' : acc >= 70 ? 'B' : acc >= 50 ? 'C' : 'D';
+                savePersonalBest('pressure-cooker', score, g, acc);
+            }
         }
     }, [gameState, handsCompleted, correctCount, score]);
 
@@ -149,7 +156,10 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
         if (gameState === 'playing') {
             timerRef.current = setInterval(() => {
                 setTimeRemaining(prev => {
-                    if (prev <= 100) { clearInterval(timerRef.current); setGameState('failed'); SoundEngine.play('gameOver'); recordSessionWeakness('pressure-cooker', mistakesRef.current, handsCompleted); return 0; }
+                    if (prev <= 100) {
+                        clearInterval(timerRef.current);
+                        return 0;
+                    }
                     return prev - 100;
                 });
             }, 100);
@@ -158,9 +168,21 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
     }, [gameState]);
 
     useEffect(() => {
+        if (gameState === 'playing' && timeRemaining <= 0) {
+            setGameState('failed');
+        }
+    }, [gameState, timeRemaining]);
+
+    useEffect(() => {
         const handleKey = (e) => {
+            const target = e.target instanceof Element ? e.target : null;
+            if (target?.closest('button, a, input, select, textarea')) return;
             if ((gameState === 'ready' || gameState === 'success' || gameState === 'failed') && (e.key === ' ' || e.key === 'Enter')) {
-                if (gameState === 'ready' || gameState === 'success' || gameState === 'failed') startGame();
+                e.preventDefault();
+                startGame();
+            } else if (gameState === 'revealed' && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                handleNext();
             } else if (gameState === 'playing') {
                 if (e.key === '1') handleAnswer('fold');
                 else if (e.key === '2') handleAnswer('call');
@@ -170,7 +192,7 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    }, [gameState, handleAnswer, startGame, onExit]);
+    }, [gameState, handleAnswer, handleNext, startGame]);
 
     const handlePowerUp = useCallback(async (powerUp) => {
         if (!DiamondEngine || usedPowerUps.has(powerUp.id)) return;
@@ -188,8 +210,14 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
         } else if (powerUp.id === 'HINT_REVEAL') {
             setActivePowerUp(null);
             if (currentHand) {
-                const wrongActions = ['fold', 'call', 'raise', 'allin'].filter(a => a !== currentHand.correctAction);
-                setEliminatedAction(wrongActions[Math.floor(Math.random() * wrongActions.length)]);
+                const wrongActions = ['fold', 'call', 'raise', 'allin'].filter(a => {
+                    if (a === currentHand.correctAction) return false;
+                    if (currentHand.frequencies && (currentHand.frequencies[a] || 0) >= 0.25) return false;
+                    return true;
+                });
+                if (wrongActions.length > 0) {
+                    setEliminatedAction(wrongActions[Math.floor(Math.random() * wrongActions.length)]);
+                }
             }
         }
         SoundEngine.play('levelUp');
@@ -223,7 +251,7 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
                     />
                     <div style={{ fontSize: 15, color: '#bdd0e2', marginBottom: 8, fontWeight: 600 }}>{currentHand.scenario.title}</div>
                     <CircularTimer
-                        percent={(timeRemaining / 30000) * 100}
+                        percent={Math.min(100, (timeRemaining / 30000) * 100)}
                         color={timerColor}
                         size={220}
                         thickness={7}
@@ -250,7 +278,7 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
                             <div style={{ color: 'rgba(255,255,255,0.78)', fontSize: 13 }}>Your Answer: {String(userAnswer).toUpperCase()}</div>
                             <div style={{ color: '#72ffd0', fontSize: 13, marginTop: 3 }}>Correct Answer: {currentHand.correctAction.toUpperCase()}</div>
                             <div style={{ color: 'rgba(255,255,255,0.52)', fontSize: 11, marginTop: 8 }}>This Result Will Stay Open Until You Click Next.</div>
-                            {userAnswer !== currentHand.correctAction && (
+                            {!lastAnswerCorrect && (
                                 <img src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gto-panels/panels/gto_${(currentHand.scenario?.position || 'utg').toLowerCase()}_${currentHand.correctAction}_${currentHand.scenario?.stackDepth || 100}bb.png`}
                                     alt="GTO Analysis" style={{ maxWidth: '100%', borderRadius: 12, border: '2px solid rgba(0,212,255,0.3)', marginTop: 8 }}
                                     onError={(e) => { e.target.style.display = 'none'; }} />
@@ -323,7 +351,15 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
 
                         <GameCoachTip>{getCoachingTip(grade)}</GameCoachTip>
 
-                        <GameSuggestedNext suggestion={getNextGameSuggestion('pressure-cooker', grade)} onSelect={onExit} />
+                        {(() => {
+                            const suggestion = getNextGameSuggestion('pressure-cooker', grade);
+                            return (
+                                <GameSuggestedNext
+                                    suggestion={suggestion}
+                                    onSelect={() => (suggestion?.mode && onSelectMode ? onSelectMode(suggestion.mode) : onExit?.())}
+                                />
+                            );
+                        })()}
                     </motion.div>
                 );
             })()}
@@ -368,7 +404,15 @@ export default function PressureCookerGame({ level = 1, onExit, onScoreUpdate, D
 
                         <GameCoachTip>{getCoachingTip(grade)}</GameCoachTip>
 
-                        <GameSuggestedNext suggestion={getNextGameSuggestion('pressure-cooker', grade)} onSelect={onExit} />
+                        {(() => {
+                            const suggestion = getNextGameSuggestion('pressure-cooker', grade);
+                            return (
+                                <GameSuggestedNext
+                                    suggestion={suggestion}
+                                    onSelect={() => (suggestion?.mode && onSelectMode ? onSelectMode(suggestion.mode) : onExit?.())}
+                                />
+                            );
+                        })()}
                     </motion.div>
                 );
             })()}

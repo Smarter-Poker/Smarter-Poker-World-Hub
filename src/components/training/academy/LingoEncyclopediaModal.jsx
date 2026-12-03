@@ -23,6 +23,11 @@ import {
 } from 'lucide-react';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
 import { safeGetItem, safeSetItem } from '../../../lib/academy/academyPrefs';
+import {
+  hydrateAcademyStudyNotes,
+  syncAcademyExtendedState,
+} from '../../../lib/academy/studyNotesSync';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 
@@ -88,7 +93,7 @@ function shuffleArray(items) {
 }
 
 export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
-  const { tap, success } = useHaptics();
+  const haptic = useHaptics();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
@@ -129,19 +134,19 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
 
   const safeTap = useCallback(() => {
     try {
-      tap?.();
+      haptic('light');
     } catch {
       // Ignore haptics errors in unsupported environments
     }
-  }, [tap]);
+  }, [haptic]);
 
   const safeSuccess = useCallback(() => {
     try {
-      success?.();
+      haptic('success');
     } catch {
       // Ignore haptics errors in unsupported environments
     }
-  }, [success]);
+  }, [haptic]);
 
   const stopSpeech = useCallback(() => {
     try {
@@ -202,6 +207,30 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     setFlipped(false);
     setRequeueNotice('');
   }, [filtered, isOpen]);
+
+  // Cross-device cloud hydration on open when signed in (strictly guarded behind getAccessToken)
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    if (!getAccessToken()) return undefined;
+    let active = true;
+    hydrateAcademyStudyNotes({
+      authedFetchFn: authedFetch,
+      getAccessTokenFn: getAccessToken,
+    })
+      .then((res) => {
+        if (!active || !res?.synced || !Array.isArray(res.lingoMastered)) return;
+        const hydrated = new Set(res.lingoMastered.filter((s) => typeof s === 'string'));
+        masteredRef.current = hydrated;
+        setMasteredSlugs(hydrated);
+        setDeckSlugs((prev) => prev.filter((slug) => !hydrated.has(slug)));
+      })
+      .catch(() => {
+        // Non-blocking cloud sync fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -298,12 +327,12 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     } catch {
       // Ignore sound playback errors in muted/restricted browsers
     }
-    setMasteredSlugs((prev) => {
-      const next = new Set(prev);
-      next.add(activeCard.slug);
-      saveMasteredSlugs(next);
-      return next;
-    });
+    const next = new Set(masteredRef.current);
+    next.add(activeCard.slug);
+    masteredRef.current = next;
+    setMasteredSlugs(next);
+    saveMasteredSlugs(next);
+    syncAcademyExtendedState({ lingoMastered: Array.from(next) });
     setDeckSlugs((prev) => prev.slice(1));
     setFlipped(false);
     setRequeueNotice('');
@@ -337,6 +366,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     masteredRef.current = empty;
     setMasteredSlugs(empty);
     saveMasteredSlugs(empty);
+    syncAcademyExtendedState({ lingoMastered: Array.from(empty) }, { replace: true });
     setDeckSlugs(filtered.map((item) => item.slug));
     setFlipped(false);
     setRequeueNotice('Mastery progress reset. Fresh deck ready.');

@@ -67,7 +67,7 @@ export default function PreflopVipUpsell({
   // Handle VIP upgrade - initiate Stripe checkout for VIP subscription
   const handleVipUpgrade = useCallback(async () => {
     if (!userId) {
-      router.push('/login?redirect=/hub/preflop-charts');
+      router.push('/auth/login?redirect=/hub/preflop-charts');
       return;
     }
     if (!requireOnline()) return;

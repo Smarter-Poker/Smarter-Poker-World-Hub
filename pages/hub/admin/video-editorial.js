@@ -1,7 +1,6 @@
 import Head from 'next/head';
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-const UniversalHeader=dynamic(()=>import('../../../src/components/ui/UniversalHeader'),{ssr:false});
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 function token(){try{return JSON.parse(localStorage.getItem('smarter-poker-auth')||'null')?.access_token||null}catch{return null}}
 const states=['all','validated','enriched','candidate','approved','rejected','published'];
 const qualityLabels={ads:'Ads / promotion',blank_frames:'Blank frames',duplicate_captions:'Duplicate captions',poor_audio:'Poor audio',mid_sentence_cuts:'Mid-sentence cuts',weak_relevance:'Weak relevance',weak_title:'Weak title'};

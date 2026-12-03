@@ -21,7 +21,7 @@ import { shuffleQueueItems, playlistPath, MAX_QUEUE_ITEMS } from '../../../../sr
 import useVideoLibraryQueue from '../../../../src/components/video-library/useVideoLibraryQueue';
 import { watchPath } from '../../../../src/lib/videoLibraryWatch.mjs';
 import VideoThumbnail from '../../../../src/components/video-library/VideoThumbnail';
-const UniversalHeader = dynamic(() => import('../../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../../../src/components/ui/HamburgerMenu'), { ssr: false });
 import { LEGACY_VIDEO_ID_ALIASES } from '../../../../src/data/videoLibraryCompatibility';
 const canonicalId = id => LEGACY_VIDEO_ID_ALIASES[id] || id;

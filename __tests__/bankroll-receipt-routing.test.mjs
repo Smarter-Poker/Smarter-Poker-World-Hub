@@ -25,6 +25,7 @@ import {
     DESTINATIONS,
     AUTOFILE_MIN_CONFIDENCE,
 } from '../src/lib/bankroll/receiptRouting.mjs';
+import { ledgerEntryFromReceipt, rankEntriesForReceipt } from '../src/lib/bankroll/receiptInbox.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -242,6 +243,18 @@ test('the entry form applies the routed session fields last, so they win', () =>
     const spreadIdx = modal.indexOf('...scannedSession,');
     const grossIdx = modal.indexOf('gross_in: initGrossIn');
     assert.ok(spreadIdx > grossIdx, 'the routed values must override the generic amount mapping');
+});
+
+test('rankEntriesForReceipt excludes synthetic trip summary rows', () => {
+    const r = routeScan(normaliseScan({
+        document_type: 'tournament_buyin', confidence: 95,
+        buy_in: 1000, fee: 100, amount: 1100, vendor: 'Wynn', date: '2026-12-01',
+    }));
+    const ranked = rankEntriesForReceipt([
+        { id: 'trip-1', _isTripSummary: true, category: 'trip_summary', entry_date: '2026-12-01', location_name: 'Wynn' },
+        { id: 'real-1', category: 'poker_mtt', entry_date: '2026-12-01', location_name: 'Wynn' },
+    ], r);
+    assert.deepEqual(ranked.map((e) => e.id), ['real-1']);
 });
 
 test('the OCR route reads text with our own parser and names no model at all', () => {

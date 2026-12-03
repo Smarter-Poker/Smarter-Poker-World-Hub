@@ -9,7 +9,7 @@ import BankrollHeaderAdd from './BankrollHeaderAdd';
 import { GRADIENTS, METAL } from './metalStyles';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
+import { flushPendingDelete, isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
 import {
     getActiveTrip,
@@ -27,7 +27,7 @@ import toast from '../../stores/toastStore';
 import TripReport from './TripReport';
 import VenueSelector from './VenueSelector';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
-import { entryNet, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
+import { entryNet, summarizeByTrip, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash Games',
@@ -56,7 +56,29 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
     const [confirmComplete, setConfirmComplete] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [editMode, setEditMode] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [editForm, setEditForm] = useState({ name: '', location_id: null, purpose: '', notes: '' });
+
+    // Recompute active-trip totals from visible entries so 8s undo deletes update stats immediately.
+    const liveTripStats = useMemo(() => {
+        if (!activeTrip) return null;
+        if (entriesError) return activeTrip;
+        const summary = summarizeByTrip(tripEntries.map(e => ({ ...e, trip_id: activeTrip.id }))).get(activeTrip.id);
+        return {
+            ...activeTrip,
+            totalNet: summary ? summary.totalNet : 0,
+            sessionCount: summary ? summary.sessionCount : 0,
+            totalExpenses: summary ? summary.totalExpenses : 0,
+            categoryBreakdown: summary ? summary.categoryBreakdown : {},
+        };
+    }, [activeTrip, tripEntries, entriesError]);
+
+    useEffect(() => {
+        if (!confirmDelete) return undefined;
+        const onKeyDown = (e) => { if (e.key === 'Escape') setConfirmDelete(false); };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [confirmDelete]);
 
     // Create trip form state
     const [newTrip, setNewTrip] = useState({
@@ -73,7 +95,10 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
     });
 
     const loadData = useCallback(async () => {
-        if (!userId) return;
+        if (!userId) {
+            setIsLoading(false);
+            return;
+        }
         setIsLoading(true);
         try {
             const [active, trips, locs] = await Promise.all([
@@ -123,13 +148,22 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
 
 
 
+    const notifyUpdated = () => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
+    };
+
     const handleCreateTrip = async (e) => {
         e.preventDefault();
+        if (saving) return;
         if (!newTrip.name.trim()) {
-            toast.error('Please enter a trip name');
+            toast.error('Please Enter A Trip Name');
             return;
         }
+        setSaving(true);
         try {
+            if (loadedActiveTrip && isHidden(hiddenDeletes, 'trip', loadedActiveTrip.id)) {
+                await flushPendingDelete(userId, 'trip', loadedActiveTrip.id);
+            }
             // Handle new location creation with coordinates
             let locationId = newTrip.location_id;
             if (locationId === '__new__' && newTrip.location_name?.trim()) {
@@ -147,24 +181,31 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
             }
 
             await createTrip(userId, { ...newTrip, location_id: locationId });
-            toast.success('Trip started!');
+            toast.success('Trip Started!');
             setShowCreateForm(false);
             setNewTrip({ name: '', location_id: null, location_name: '', venue_type: 'casino', poker_venue_id: null, latitude: null, longitude: null, start_date: localDay(), purpose: '', notes: '' });
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to create trip');
+            toast.error(err.message || 'Failed To Create Trip');
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleCompleteTrip = async () => {
-        if (!activeTrip) return;
+        if (!activeTrip || saving) return;
+        setSaving(true);
         try {
             await completeTrip(userId, activeTrip.id);
-            toast.success('Trip completed!');
+            toast.success('Trip Completed!');
             setConfirmComplete(false);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to complete trip');
+            toast.error(err.message || 'Failed To Complete Trip');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -186,18 +227,22 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
     };
 
     const handleSaveEdit = async () => {
-        if (!activeTrip) return;
+        if (!activeTrip || saving) return;
         if (!editForm.name.trim()) {
-            toast.error('Trip name is required');
+            toast.error('Trip Name Is Required');
             return;
         }
+        setSaving(true);
         try {
             await updateTrip(userId, activeTrip.id, editForm);
-            toast.success('Trip updated!');
+            toast.success('Trip Updated!');
             setEditMode(false);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to update trip');
+            toast.error(err.message || 'Failed To Update Trip');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -211,13 +256,21 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
     };
 
     const handleReopenTrip = async (tripId) => {
+        if (saving) return;
+        setSaving(true);
         try {
+            if (loadedActiveTrip && isHidden(hiddenDeletes, 'trip', loadedActiveTrip.id)) {
+                await flushPendingDelete(userId, 'trip', loadedActiveTrip.id);
+            }
             await reopenTrip(userId, tripId);
             toast.success('Trip Reopened');
             setSelectedTripReport(null);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to reopen trip');
+            toast.error(err.message || 'Failed To Reopen Trip');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -306,34 +359,34 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                     )}
 
                     {/* Running Totals */}
-                    {!editMode && (
+                    {!editMode && liveTripStats && (
                         <div style={styles.runningStats}>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Net P/L</span>
                                 <span style={{
                                     ...styles.runningStatValue,
-                                    color: (activeTrip.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                    color: (liveTripStats.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
                                 }}>
-                                    {formatCurrency(activeTrip.totalNet || 0, displayEUR)}
+                                    {formatCurrency(liveTripStats.totalNet || 0, displayEUR)}
                                 </span>
                             </div>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Sessions</span>
-                                <span style={styles.runningStatValue}>{activeTrip.sessionCount || 0}</span>
+                                <span style={styles.runningStatValue}>{liveTripStats.sessionCount || 0}</span>
                             </div>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Expenses</span>
                                 <span style={{ ...styles.runningStatValue, color: '#ef4444' }}>
-                                    {formatCurrency(activeTrip.totalExpenses || 0, displayEUR)}
+                                    {formatCurrency(liveTripStats.totalExpenses || 0, displayEUR)}
                                 </span>
                             </div>
                         </div>
                     )}
 
                     {/* Category Breakdown */}
-                    {!editMode && activeTrip.categoryBreakdown && Object.keys(activeTrip.categoryBreakdown || {}).length > 0 && (
+                    {!editMode && liveTripStats?.categoryBreakdown && Object.keys(liveTripStats.categoryBreakdown || {}).length > 0 && (
                         <div style={styles.breakdownRow}>
-                            {Object.entries(activeTrip.categoryBreakdown || {}).map(([cat, data]) => (
+                            {Object.entries(liveTripStats.categoryBreakdown || {}).map(([cat, data]) => (
                                 <span key={cat} style={styles.breakdownTag}>
                                     {CATEGORY_LABELS[cat] || cat}: {formatCurrency(data.net, displayEUR)}
                                 </span>
@@ -405,24 +458,24 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                     <div style={styles.activeTripActions}>
                         {editMode ? (
                             <>
-                                <button onClick={handleSaveEdit} style={styles.completeBtn}>Save Changes</button>
-                                <button onClick={() => setEditMode(false)} style={styles.cancelEditBtn}>Cancel</button>
+                                <button type="button" disabled={saving} onClick={handleSaveEdit} style={styles.completeBtn}>Save Changes</button>
+                                <button type="button" disabled={saving} onClick={() => setEditMode(false)} style={styles.cancelEditBtn}>Cancel</button>
                             </>
                         ) : !confirmComplete ? (
                             <>
-                                <button onClick={startEditing} style={styles.editBtn}>✏ Edit Trip</button>
+                                <button type="button" onClick={startEditing} style={styles.editBtn}>✏ Edit Trip</button>
                                 {onOpenLog && (
-                                    <button onClick={onOpenLog} style={styles.addEntryBtn}>＋ Add Entry</button>
+                                    <button type="button" onClick={onOpenLog} style={styles.addEntryBtn}>＋ Add Entry</button>
                                 )}
-                                <button onClick={() => setConfirmComplete(true)} style={styles.completeBtn}>
+                                <button type="button" onClick={() => setConfirmComplete(true)} style={styles.completeBtn}>
                                     ✓ Complete Trip
                                 </button>
                             </>
                         ) : (
                             <div style={styles.confirmRow}>
                                 <span style={styles.confirmText}>Finalize This Trip?</span>
-                                <button onClick={handleCompleteTrip} style={styles.confirmYes}>Yes, Complete</button>
-                                <button onClick={() => setConfirmComplete(false)} style={styles.confirmNo}>Cancel</button>
+                                <button type="button" disabled={saving} onClick={handleCompleteTrip} style={styles.confirmYes}>Yes, Complete</button>
+                                <button type="button" disabled={saving} onClick={() => setConfirmComplete(false)} style={styles.confirmNo}>Cancel</button>
                             </div>
                         )}
                     </div>
@@ -435,13 +488,20 @@ export default function TripTracker({ userId, onOpenLog, onEditEntry, onDeleteEn
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
                                 style={styles.deleteOverlay}
+                                onClick={() => setConfirmDelete(false)}
                             >
-                                <div style={styles.deletePopup}>
-                                    <p style={styles.deletePopupText}>Are You Sure You Want To Delete This Trip?</p>
+                                <div
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-labelledby="trip-delete-title"
+                                    style={styles.deletePopup}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <p id="trip-delete-title" style={styles.deletePopupText}>Are You Sure You Want To Delete This Trip?</p>
                                     <p style={styles.deletePopupSub}>All Entries Will Be Unlinked From This Trip.</p>
                                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-                                        <button onClick={handleDeleteTrip} style={styles.deleteConfirmBtn}>Yes, Delete</button>
-                                        <button onClick={() => setConfirmDelete(false)} style={styles.deleteCancelBtn}>Cancel</button>
+                                        <button type="button" onClick={handleDeleteTrip} style={styles.deleteConfirmBtn}>Yes, Delete</button>
+                                        <button type="button" onClick={() => setConfirmDelete(false)} style={styles.deleteCancelBtn}>Cancel</button>
                                     </div>
                                 </div>
                             </motion.div>
