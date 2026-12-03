@@ -292,11 +292,9 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
         () => getHiddenCardIds()
     );
 
-    // OWNER-ONLY CARDS (Dan, 2026-10-11; Training unhidden 2026-11-09):
-    // Club Commander, Personal Assistant, and Trivia are hidden from every
-    // account except Dan's. Training Games are visible to everyone. See
-    // src/config/ownerOnlyHubCards.js. Re-checked once the profile effect
-    // confirms who is signed in.
+    // OWNER-ONLY CARDS: none since 2026-12-02 (Dan: "NOTHING SHOULD BE HIDDEN
+    // ANYMORE"). Trivia, Personal Assistant and Club Commander are public.
+    // The list in src/config/ownerOnlyHubCards.js is empty and must stay so.
     const [ownerOnlyHiddenIds, setOwnerOnlyHiddenIds] = useState<string[]>(
         () => getOwnerOnlyHiddenCardIds(getAuthUser()?.id)
     );
