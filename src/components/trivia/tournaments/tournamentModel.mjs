@@ -1020,6 +1020,8 @@ export function findMyBracketFocus({ myRun } = {}) {
 
 const TIE_BREAK_REASON_LABELS = Object.freeze({
     more_correct: { label: 'Decided By More Correct Answers', isTieBreak: false },
+    // The engine's own value for a round won outright on correct answers.
+    score: { label: 'Decided By More Correct Answers', isTieBreak: false },
     higher_correct_answers: { label: 'Decided By More Correct Answers', isTieBreak: false },
     lower_total_answer_ms: { label: 'Tie-Break: Faster Total Answer Speed', isTieBreak: true },
     lower_answer_time: { label: 'Tie-Break: Faster Total Answer Speed', isTieBreak: true },
