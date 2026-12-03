@@ -8,7 +8,7 @@
  * wallet or decides an outcome; the versioned trivia_pvp_* RPCs own all of
  * that. Join v3 binds the submitted rules version to the confirmed quote.
  *
- * Status and heartbeat also align the Smarter Horse claim with the stored
+ * Status and heartbeat also align the House Player claim with the stored
  * deadline: when a live searching ticket's horse_eligible_at is at most a few
  * seconds away, the request waits for it and polls once more, so fallback
  * happens at the persisted 15-30 s instant instead of at the next client poll.

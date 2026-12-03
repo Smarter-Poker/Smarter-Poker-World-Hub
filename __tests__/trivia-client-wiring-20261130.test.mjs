@@ -275,7 +275,7 @@ test('(4) no PvP ratings caller narrows to humans and no board copy claims human
     }
     const leaderboard = read('pages/hub/trivia/leaderboard.js');
     assert.doesNotMatch(leaderboard, /Ranked Human/);
-    assert.match(leaderboard, /Ranked Head To Head Elo Ratings For Humans And Smarter Horses\./);
+    assert.match(leaderboard, /Ranked Head To Head Elo Ratings For Humans And House Players\./);
 });
 
 test('(4) no trivia surface parses includeHorses as opt-in or starts a horse filter at false', () => {
