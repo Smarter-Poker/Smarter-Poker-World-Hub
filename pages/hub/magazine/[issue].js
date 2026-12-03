@@ -2751,11 +2751,11 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                                             decoding="async"
                                                             width={92}
                                                             height={61}
-                                                            ref={(el) => {
-                                                                if (el && el.complete && !el.naturalWidth) el.style.visibility = 'hidden';
-                                                            }}
                                                             onError={(e) => {
                                                                 e.currentTarget.style.visibility = 'hidden';
+                                                            }}
+                                                            ref={(el) => {
+                                                                if (el && el.complete && !el.naturalWidth) el.style.visibility = 'hidden';
                                                             }}
                                                         />
                                                     ) : (
