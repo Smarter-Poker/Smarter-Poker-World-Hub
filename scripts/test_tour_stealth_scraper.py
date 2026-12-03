@@ -1453,7 +1453,7 @@ class TourHardeningAndAll21RegistryTests(unittest.TestCase):
         pending = scraper.extract_pending_unlinked_cards(notes)
         self.assertEqual(pending, ['Winter Poker Open: schedule PDF link not published yet'])
 
-    def test_sync_tour_source_alerts_emits_firing_and_matching_resolved_twins(self):
+    def test_sync_tour_source_alerts_emits_episode_scoped_firing_and_resolved_twins_without_recurrence_collision(self):
         sent = []
         def fake_opener(req, timeout=15):
             sent.append(json.loads(req.data.decode()))
@@ -1463,31 +1463,63 @@ class TourHardeningAndAll21RegistryTests(unittest.TestCase):
                 def read(self): return b'77'
             return Resp()
 
-        firing = scraper.sync_tour_source_alerts(
+        selectors = {}
+        # Outage 1, first failure -> opens episode 1 stale key
+        ep1_first = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'active', 0, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-02T21:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(ep1_first, [('firing', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')])
+        self.assertEqual(selectors['active_stale_event_key'], 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')
+
+        # Outage 1, second failure (layout drift) -> reuses episode 1 stale key + opens drift key
+        ep1_second = scraper.sync_tour_source_alerts(
             'BORGATA', 'error', 'error', 1, True,
             {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
             '2026-12-02T22:00:00+00:00',
+            selectors=selectors,
             supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
         )
-        self.assertEqual(firing, [('firing', 'tour-source-stale:BORGATA'), ('firing', 'tour-layout-drift:BORGATA')])
+        self.assertEqual(ep1_second, [
+            ('firing', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00'),
+            ('firing', 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00'),
+        ])
         self.assertEqual(sent[0]['p_source'], 'local.tour-scraper-runtime')
         self.assertEqual(sent[0]['p_alertname'], 'DailyDigest.tour_sources_stale')
-        self.assertEqual(sent[1]['p_alertname'], 'TourLayoutDriftSuspected')
+        self.assertEqual(sent[2]['p_alertname'], 'TourLayoutDriftSuspected')
 
+        # Recovery 1 -> resolves exact episode 1 keys and clears them from selectors
         resolved = scraper.sync_tour_source_alerts(
             'BORGATA', 'active', 'error', 2, False,
             {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 1},
             '2026-12-02T23:00:00+00:00',
+            selectors=selectors,
             supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
         )
         self.assertEqual(resolved, [
-            ('resolved', 'tour-source-stale:BORGATA:resolved'),
-            ('resolved', 'tour-layout-drift:BORGATA:resolved'),
+            ('resolved', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00:resolved'),
+            ('resolved', 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00:resolved'),
         ])
-        self.assertEqual(sent[2]['p_status'], 'resolved')
-        self.assertEqual(sent[2]['p_payload']['resolves'], 'tour-source-stale:BORGATA')
-        self.assertEqual(sent[2]['p_payload']['resolved_at'], '2026-12-02T23:00:00+00:00')
-        self.assertEqual(sent[3]['p_payload']['resolves'], 'tour-layout-drift:BORGATA')
+        self.assertNotIn('active_stale_event_key', selectors)
+        self.assertNotIn('active_drift_event_key', selectors)
+        self.assertEqual(sent[3]['p_status'], 'resolved')
+        self.assertEqual(sent[3]['p_payload']['resolves'], 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')
+        self.assertEqual(sent[3]['p_payload']['resolved_at'], '2026-12-02T23:00:00+00:00')
+        self.assertEqual(sent[4]['p_payload']['resolves'], 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00')
+
+        # Outage 2 a week later -> MUST get a distinct episode key (never collides with Outage 1's :resolved row)
+        ep2 = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'active', 0, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-10T10:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(ep2, [('firing', 'tour-source-stale:BORGATA:2026-12-10T10:00:00+00:00')])
+        self.assertNotEqual(ep2[0][1], ep1_first[0][1])
 
     def test_all_21_scraped_tour_codes_dispatch_safely_and_parse_weekday_commas(self):
         today = date(2026, 12, 2)
