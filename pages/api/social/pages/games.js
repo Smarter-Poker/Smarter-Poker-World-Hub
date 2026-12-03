@@ -21,6 +21,8 @@ import {
     isExpiredWebWaitlistEntry,
     MAX_ACTIVE_WEB_WAITLISTS,
     redactName,
+    resolveCanonicalClubSlug,
+    resolveSocialPageBySlugOrId,
 } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,6 +58,7 @@ export default async function handler(req, res) {
           res.setHeader('Cache-Control', 'private, no-store, max-age=0');
           const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
           const page_id = safeQ(req.query.page_id);
+          const slug = safeQ(req.query.slug);
           const game_id = safeQ(req.query.game_id);
 
           if (game_id) {
@@ -71,12 +74,23 @@ export default async function handler(req, res) {
               return res.status(200).json({ success: true, data: { ...game, seats: seats || [] } });
           }
 
-          if (page_id) {
-              const { data: pageData } = await getSupabase()
-                  .from('social_pages')
-                  .select('id, linked_venue_id, linked_entity_type, linked_entity_id, metadata')
-                  .eq('id', page_id)
-                  .maybeSingle();
+          if (page_id || slug) {
+              const targetRef = page_id || slug;
+              let pageData = null;
+              if (page_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(page_id))) {
+                  const resPage = await getSupabase()
+                      .from('social_pages')
+                      .select('id, name, slug, page_type, avatar_url, cover_url, location_city, location_state, linked_venue_id, linked_entity_type, linked_entity_id, metadata')
+                      .eq('id', page_id)
+                      .maybeSingle();
+                  pageData = resPage?.data || null;
+              }
+              if (!pageData && targetRef) {
+                  pageData = await resolveSocialPageBySlugOrId(getSupabase(), targetRef);
+              }
+              if (!pageData && slug && !page_id) {
+                  return res.status(404).json({ success: false, error: 'Club page not found' });
+              }
 
               const floor = await fetchLiveClubFloorDetail(
                   getSupabase(),
@@ -89,16 +103,30 @@ export default async function handler(req, res) {
                   waitlists: floor.waitlists,
                   summary: floor.summary,
                   high_hands: floor.high_hands,
+                  high_hand_ticker: floor.high_hand_ticker || null,
                   active_tournaments: floor.active_tournaments,
+                  interest_signals: floor.interest_signals || [],
+                  waitlist_fairness: floor.waitlist_fairness || null,
                   room_open: floor.room_open,
                   source: floor.source,
                   venue_id: floor.venue_id,
                   venue_type: floor.venue_type,
                   checkins_24h: floor.checkins_24h,
+                  page: pageData
+                      ? {
+                            id: pageData.id,
+                            name: pageData.name || null,
+                            slug: pageData.slug || null,
+                            canonical_slug: resolveCanonicalClubSlug(pageData) || null,
+                            location_city: pageData.location_city || null,
+                            location_state: pageData.location_state || null,
+                            avatar_url: pageData.avatar_url || null,
+                        }
+                      : null,
               });
           }
 
-          return res.status(400).json({ success: false, error: 'page_id or game_id required' });
+          return res.status(400).json({ success: false, error: 'page_id, slug, or game_id required' });
       }
 
       // ===== POST =====
@@ -129,11 +157,52 @@ export default async function handler(req, res) {
               return { allowed: true };
           };
 
+          // Helper: enforce responsible-gaming self-exclusion guardrail
+          const checkSelfExclusion = async (userObj, venueIdFilter = null) => {
+              try {
+                  const excludedStatuses = ['self_excluded', 'banned', 'suspended'];
+                  const email = userObj?.email ? String(userObj.email).trim().toLowerCase() : null;
+                  let q = getSupabase()
+                      .from('commander_members')
+                      .select('id, venue_id, membership_status')
+                      .in('membership_status', excludedStatuses)
+                      .limit(5);
+                  if (venueIdFilter && Number.isFinite(Number(venueIdFilter))) {
+                      q = q.eq('venue_id', Number(venueIdFilter));
+                  }
+                  if (email) {
+                      const byEmail = await q.ilike('email', email);
+                      if (Array.isArray(byEmail?.data) && byEmail.data.length > 0) return true;
+                  }
+                  let q2 = getSupabase()
+                      .from('commander_members')
+                      .select('id, venue_id, membership_status')
+                      .in('membership_status', excludedStatuses)
+                      .eq('qr_code', String(userObj?.id || ''))
+                      .limit(5);
+                  if (venueIdFilter && Number.isFinite(Number(venueIdFilter))) {
+                      q2 = q2.eq('venue_id', Number(venueIdFilter));
+                  }
+                  const byQr = await q2;
+                  return Array.isArray(byQr?.data) && byQr.data.length > 0;
+              } catch {
+                  return false;
+              }
+          };
+
           if (action === 'take_seat') {
               const { game_id, seat_number: rawSeatNumber, player_name } = req.body;
               const player_id = verified_user_id;
               if (!game_id || !player_name) {
                   return res.status(400).json({ success: false, error: 'game_id and player_name required' });
+              }
+
+              if (await checkSelfExclusion(authUser)) {
+                  return res.status(403).json({
+                      success: false,
+                      code: 'SELF_EXCLUDED',
+                      error: 'Self-Exclusion Or Cooling-Off Period Active',
+                  });
               }
 
               // Follow-gate: must be an approved follower
@@ -227,6 +296,14 @@ export default async function handler(req, res) {
                   return res.status(400).json({ success: false, error: 'game_id and player_name required' });
               }
 
+              if (await checkSelfExclusion(authUser)) {
+                  return res.status(403).json({
+                      success: false,
+                      code: 'SELF_EXCLUDED',
+                      error: 'Self-Exclusion Or Cooling-Off Period Active',
+                  });
+              }
+
               // Follow-gate: must be an approved follower
               const followCheck = await checkFollowStatus(game_id, player_id);
               if (!followCheck.allowed) {
@@ -284,6 +361,13 @@ export default async function handler(req, res) {
               const player_id = verified_user_id;
               if (!Array.isArray(requestedGames) || requestedGames.length === 0) {
                   return res.status(400).json({ success: false, error: 'At least one game is required' });
+              }
+              if (await checkSelfExclusion(authUser)) {
+                  return res.status(403).json({
+                      success: false,
+                      code: 'SELF_EXCLUDED',
+                      error: 'Self-Exclusion Or Cooling-Off Period Active',
+                  });
               }
               if (requestedGames.length > MAX_ACTIVE_WEB_WAITLISTS) {
                   return res.status(400).json({
@@ -506,6 +590,127 @@ export default async function handler(req, res) {
                   .maybeSingle();
               if (error) return res.status(500).json({ success: false, error: 'Could not submit seat change request' });
               return res.status(201).json({ success: true, data, message: 'Seat change request sent to the brush stand.' });
+          }
+
+          if (action === 'signal_interest') {
+              const { venue_id, game_type = 'PLO', stakes = '2/5' } = req.body || {};
+              const venueIdNum = parseInt(String(venue_id), 10);
+              if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
+                  return res.status(400).json({ success: false, error: 'Valid venue_id required' });
+              }
+              if (await checkSelfExclusion(authUser, venueIdNum)) {
+                  return res.status(403).json({
+                      success: false,
+                      code: 'SELF_EXCLUDED',
+                      error: 'Self-Exclusion Or Cooling-Off Period Active',
+                  });
+              }
+              const gameTypeStr = String(game_type || 'PLO').trim().toUpperCase().slice(0, 32);
+              const stakesStr = String(stakes || '2/5').trim().slice(0, 32);
+              const safeName = String(authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player').slice(0, 80);
+
+              const { data: existingSig } = await getSupabase()
+                  .from('commander_waitlist')
+                  .select('id')
+                  .eq('venue_id', venueIdNum)
+                  .eq('player_id', verified_user_id)
+                  .eq('game_type', gameTypeStr)
+                  .eq('stakes', stakesStr)
+                  .in('status', ['waiting', 'called'])
+                  .maybeSingle();
+
+              if (!existingSig) {
+                  const { data: maxPos } = await getSupabase()
+                      .from('commander_waitlist')
+                      .select('position')
+                      .eq('venue_id', venueIdNum)
+                      .eq('game_type', gameTypeStr)
+                      .eq('stakes', stakesStr)
+                      .in('status', ['waiting', 'called'])
+                      .order('position', { ascending: false })
+                      .limit(1)
+                      .maybeSingle();
+                  const nextPos = (maxPos?.position || 0) + 1;
+                  const { error: insErr } = await getSupabase()
+                      .from('commander_waitlist')
+                      .insert({
+                          venue_id: venueIdNum,
+                          game_type: gameTypeStr,
+                          stakes: stakesStr,
+                          player_id: verified_user_id,
+                          player_name: safeName,
+                          position: nextPos,
+                          signup_method: 'web',
+                          status: 'waiting',
+                          notes: 'INTEREST_SIGNAL | Requested Via Social Floor',
+                      });
+                  if (insErr) {
+                      return res.status(500).json({ success: false, error: 'Could not record game interest' });
+                  }
+              }
+
+              const { data: currentSignals } = await getSupabase()
+                  .from('commander_waitlist')
+                  .select('id')
+                  .eq('venue_id', venueIdNum)
+                  .eq('game_type', gameTypeStr)
+                  .eq('stakes', stakesStr)
+                  .in('status', ['waiting', 'called'])
+                  .limit(100);
+              const interestCount = (currentSignals || []).length;
+              return res.status(201).json({
+                  success: true,
+                  already_signaled: Boolean(existingSig),
+                  interest_count: interestCount,
+                  ready_to_launch: interestCount >= 5,
+                  game_type: gameTypeStr,
+                  stakes: stakesStr,
+              });
+          }
+
+          if (action === 'preorder_chips') {
+              const { venue_id, amount, denominations, table_number, waitlist_id } = req.body || {};
+              const venueIdNum = parseInt(String(venue_id), 10);
+              const chipAmount = Math.round(Number(amount || 0));
+              if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
+                  return res.status(400).json({ success: false, error: 'Valid venue_id required' });
+              }
+              if (!Number.isFinite(chipAmount) || chipAmount < 20 || chipAmount > 50000) {
+                  return res.status(400).json({ success: false, error: 'Valid chip pre-order amount ($20-$50,000) required' });
+              }
+              const safeName = redactName(String(authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player'));
+              const denomSummary = denominations && typeof denominations === 'object' ? denominations : { five: Math.min(chipAmount, 100), twenty_five: Math.max(0, chipAmount - 100) };
+              const tableNum = table_number && Number.isFinite(Number(table_number)) ? Number(table_number) : 0;
+              const descPayload = JSON.stringify({
+                  kind: 'chip_preorder',
+                  player_label: safeName,
+                  amount: chipAmount,
+                  denominations: denomSummary,
+                  waitlist_id: waitlist_id || null,
+                  requested_at: new Date().toISOString(),
+              });
+              const { data, error } = await getSupabase()
+                  .from('commander_floor_calls')
+                  .insert({
+                      venue_id: venueIdNum,
+                      table_number: tableNum,
+                      reason: 'chip_preorder',
+                      description: descPayload,
+                      priority: 'normal',
+                      status: 'pending',
+                      called_by: verified_user_id,
+                  })
+                  .select('id, venue_id, table_number, reason, status, created_at')
+                  .maybeSingle();
+              if (error) {
+                  return res.status(500).json({ success: false, error: 'Could not submit chip pre-order' });
+              }
+              return res.status(201).json({
+                  success: true,
+                  preorder: data,
+                  amount: chipAmount,
+                  message: 'Chip rack pre-order sent to the cashier cage.',
+              });
           }
 
           if (action === 'leave') {
