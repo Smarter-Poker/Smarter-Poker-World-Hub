@@ -556,7 +556,7 @@ async function fulfillApi(route, fixtures, log) {
         if (action === 'play') {
             const body = requestBody(request);
             if (body.action === 'answer') {
-                return json(route, { success: true, recorded: true, duplicate: false, sequence: 1, storedDisplayIndex: body.displayIndex, outcome: 'recorded', seat_finished: false });
+                return json(route, { success: true, recorded: true, duplicate: false, sequence: 1, storedDisplayIndex: body.displayIndex, outcome: 'recorded', wasCorrect: body.displayIndex === 0, seat_finished: false });
             }
             if (body.action === 'finish') return json(route, { success: true, seat_finished: true, matchup_resolved: false });
             if (body.action === 'question') return json(route, { success: true, question: fixtures.tournamentQuestion });
@@ -1035,7 +1035,7 @@ function scenarios() {
             name: 'enabled-tournament-current-question', base: ON, route: '/hub/trivia/tournaments', expectedPath: '/hub/trivia/tournaments',
             viewport, signedIn: true, pvpMode: 'human-result', tournamentMode: 'question',
             readyText: 'Which Position Acts First Before The Flop?',
-            contains: ['Question 1 Of 10', 'The Server Records The First Answer. Verdicts Stay Hidden Until The Round Closes.'],
+            contains: ['Question 1 Of 10', 'The Server Records Your First Answer And Tells You Right Or Wrong. The Correct Answer Stays Hidden Until The Round Closes.'],
         });
     }
     return list;

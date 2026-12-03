@@ -304,6 +304,15 @@ function projectPlay(value) {
     // adds correct/wrong, a score, a correct display index, an explanation, or
     // per-question grading details to its result.
     if (!['recorded', 'late', 'timeout'].includes(out.outcome)) delete out.outcome;
+    // Live verdict (2026-12-03, public.trivia_roster_live_verdict): the
+    // acknowledgement of the player's OWN recorded answer may say right or
+    // wrong, and nothing else. It is forwarded only as a strict boolean on an
+    // answer acknowledgement that carries no answer key; a full grade result
+    // (correct index, explanation, scores) is still never forwarded.
+    if (value.recorded === true && typeof value.wasCorrect === 'boolean'
+        && !own(value, 'correctDisplayIndex') && !own(value, 'explanation')) {
+        out.wasCorrect = value.wasCorrect;
+    }
     if (own(value, 'sequence')) {
         if (Number.isInteger(value.sequence)) {
             out.sequence = value.sequence;
