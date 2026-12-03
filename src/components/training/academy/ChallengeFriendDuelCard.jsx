@@ -13,6 +13,7 @@
  * ===========================================================================
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -883,6 +884,7 @@ export default function ChallengeFriendDuelCard({
         gap: 14,
       }}
     >
+      {currentItem && (<AcademySpotHelp href="/hub/poker-academy" label={`Friend Duel · ${mode} · Round ${roundIdx + 1}`} excerpt={mode === 'showdown' ? `Hero: ${currentItem.heroCards.join(' ')} · Opponent: ${currentItem.villainCards.join(' ')} · Board: ${currentItem.board.join(' ')}` : currentItem.incident} />)}
       {/* Header Row */}
       <div
         style={{

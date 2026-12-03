@@ -89,3 +89,60 @@ test('legacy queue migration and simultaneous replay retain other lessons and ot
   await flushOfflineCompletionQueue(() => assert.fail('wrong account replay'), 'a', () => 'b');
   assert.equal(getOfflineCompletionQueue('a').length, 2);
 });
+
+import { foundationDrillState } from '../src/lib/academy/foundationPractice.mjs';
+import { feltWagerLimits } from '../src/lib/academy/feltWagers.mjs';
+
+test('guided hands reveal only known cards, resolve exactly five, and distinguish returned from won chips', () => {
+  assert.equal(foundationDrillState('showdown').showOpponent, false);
+  const reveal = foundationDrillState('showdown', 'reveal', 'A');
+  assert.equal(reveal.correct, true);
+  assert.deepEqual(new Set(reveal.winningCards), new Set(['As', 'Ac', 'Kd', 'Qd', '8h']));
+  const split = foundationDrillState('split', 'reveal', 'split');
+  assert.equal(split.correct, true);
+  assert.deepEqual(new Set(split.winningCards), new Set(split.board));
+  assert.equal(foundationDrillState('check', 'reveal', 'check').pot, 4);
+  assert.equal(foundationDrillState('check', 'reveal', 'raise').pot, 8);
+  assert.equal(foundationDrillState('fold', 'reveal', 'fold').showOpponent, false);
+  assert.equal(foundationDrillState('fold', 'reveal', 'fold').pot, 20);
+  assert.equal(foundationDrillState('fold', 'replay', 'fold').judgment.winner, 'A');
+  assert.equal(foundationDrillState('fold', 'reveal', 'call').pot, 140);
+  assert.equal(foundationDrillState('uncalled', 'reveal', 'twenty').pot, 12);
+  assert.equal(foundationDrillState('fold', 'replay', 'invalid').showOpponent, false);
+});
+
+test('calling and raising use posted chips, the last raise and effective stacks', () => {
+  assert.deepEqual(feltWagerLimits({heroStack: 98, villainStack: 94, posted: 2, opponentBet: 6, preflop: true}),
+    {call: 4, minimum: 10, maximum: 100, canRaise: true});
+  assert.deepEqual(feltWagerLimits({heroStack: 9, villainStack: 45, opponentBet: 12}),
+    {call: 9, minimum: 9, maximum: 9, canRaise: false});
+  assert.deepEqual(feltWagerLimits({heroStack: 47, villainStack: 0, opponentBet: 8}),
+    {call: 8, minimum: 8, maximum: 8, canRaise: false});
+});
+
+test('a lost endless-practice receipt can be recovered only by its owner with identical results', async () => {
+  const { storePracticeRun, validPracticeRunId } = await import('../src/lib/academy/storePracticeRun.mjs');
+  const id = '00000000-0000-4000-a000-000000000001';
+  assert.equal(validPracticeRunId(id), true);
+  assert.equal(validPracticeRunId('bad'), false);
+  const values = { user_id: 'learner', lab_id: 'felt-lab', metadata: { hands: 2 }, created_at: 'first' };
+  let stored;
+  const db = { from() { return {
+    insert(row) { return { select() { return { async maybeSingle() {
+      if (stored) return { error: { code: '23505' } };
+      stored = row;
+      return { data: row };
+    } }; } }; },
+    select() {
+      const filters = {};
+      return { eq(key, value) { filters[key] = value; return this; }, async maybeSingle() {
+        return { data: stored.id === filters.id && stored.user_id === filters.user_id ? stored : null };
+      } };
+    },
+  }; } };
+  assert.equal((await storePracticeRun(db, values, id)).id, id);
+  assert.equal((await storePracticeRun(db, { ...values, created_at: 'retry' }, id)).id, id);
+  assert.equal(await storePracticeRun(db, { ...values, metadata: { hands: 3 } }, id), null);
+  assert.equal(await storePracticeRun(db, { ...values, user_id: 'other' }, id), null);
+  assert.deepEqual(stored, { ...values, id });
+});

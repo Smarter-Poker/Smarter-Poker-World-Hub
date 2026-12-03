@@ -55,11 +55,12 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');
         const { auditAcademyLessons } = await import('./academy-mobile-lessons.mjs');
+        const { auditFirstTablePath } = await import('./academy-first-table-live.mjs');
         const options = { page, baseURL: base, report, auditUserId, saveEvidence, receivedLessonViews };
         // Completing phase exams through the learner UI unlocks the gated lesson readers.
         report.tasks = {};
         for (const [name, run] of Object.entries({
-          assessments: auditAcademyAssessments, lessons: auditAcademyLessons, felt: verifyAcademyFeltMobile,
+          assessments: auditAcademyAssessments, lessons: auditAcademyLessons, felt: verifyAcademyFeltMobile, firstTable: auditFirstTablePath,
         })) {
           report.tasks[name] = 'running';
           await saveEvidence();
@@ -80,7 +81,7 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       await context.close();
     }
     assert.deepEqual(await verifyIdentity(), deployment);
-    if (full) assert.deepEqual(report.tasks, { assessments: 'passed', lessons: 'passed', felt: 'passed' });
+    if (full) assert.deepEqual(report.tasks, { assessments: 'passed', lessons: 'passed', felt: 'passed', firstTable: 'passed' });
     assert.deepEqual(report.browserFailures, [], 'Browser errors or missing resources during the Academy audit');
     report.status = 'passed';
     console.log('Signed-in Academy home, card deal and practice table passed at both widths.');

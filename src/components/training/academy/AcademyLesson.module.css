@@ -32,3 +32,9 @@
 
 .unitControls { padding:0 8px 10px; border-bottom:1px solid #446078; }
 .reader .next { display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; }
+
+.pathNav { display:flex; align-items:center; justify-content:space-between; gap:8px 18px; flex-wrap:wrap; padding:10px 0; }
+.pathNav a { display:inline-flex; min-height:44px; align-items:center; color:var(--sd-ice,#86daff); }
+.pathSave { display:grid; gap:8px; justify-items:start; }
+.pathSave p { margin:0; }
+.pathSave button { min-height:48px; }

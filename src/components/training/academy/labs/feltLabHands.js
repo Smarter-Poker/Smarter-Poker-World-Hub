@@ -950,7 +950,7 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, over
     };
     estPot = 13;
   } else {
-    const facingPre = isOrbit && matchup.heroPos === 'BB' ? 4 : 6;
+    const facingPre = matchup.heroPos === 'BB' ? 4 : 6;
     const threeBetSize = isOrbit && matchup.heroPos === 'BB' ? 16 : 18;
     const goodPre =
       preStrength.tier === 'premium'

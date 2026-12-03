@@ -168,7 +168,7 @@ const PUZZLES = [
         buttonPlayer: 'B',
         playerA: { label: 'Player A', seat: 'CO', cards: ['Ac', 'Th'], handName: 'Ace-High "Broadway" Straight' },
         playerB: { label: 'Player B', seat: 'BTN', cards: ['As', 'Ah'], handName: 'Three of a Kind (Aces)' },
-        board: ['Kd', 'Qc', 'Js', '8h', '2d'],
+        board: ['Kd', 'Qc', 'Js', '8h', 'Ad'],
         winner: 'A',
         winningCards: ['Ac', 'Kd', 'Qc', 'Js', 'Th'],
         explanation:

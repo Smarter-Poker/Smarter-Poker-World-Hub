@@ -131,12 +131,16 @@ const FOUR_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#0F52BA', c: '#16794B'
 const TWO_COLOR_SUIT = { s: '#111827', h: '#C81E2B', d: '#C81E2B', c: '#111827' };
 const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
+export const WinningCardsContext = React.createContext(null);
+
 export function TableCard({ card, style = {}, deckStyle = '4color' }) {
     // Tier 0: Club Arena 4-color WebP deck (/hub/club-arena/cards/4color/...) or 2-color (/cards/...)
     // Tier 1: World Hub bundled PNG deck (/cards/...)
     // Tier 2: Crisp typography fallback
     const [fallbackTier, setFallbackTier] = useState(0);
     const raw = typeof card === 'string' ? card.trim() : '';
+    const winningCards = React.useContext(WinningCardsContext);
+    const winning = winningCards?.includes(raw);
 
     useEffect(() => { setFallbackTier(0); }, [raw, deckStyle]);
 
@@ -158,6 +162,7 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
         overflow: 'hidden', border: '1px solid rgba(15, 23, 42, 0.24)',
         boxSizing: 'border-box',
         ...style,
+        ...(winningCards && (winning ? { outline: '3px solid #b3e8ff', outlineOffset: 1 } : { opacity: 0.42 })),
     };
 
     if (showTextFallback) {
@@ -170,7 +175,7 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
                 color: suitColor,
                 fontWeight: 900, lineHeight: 1,
                 fontFamily: "'Inter',-apple-system,sans-serif",
-            }} aria-label={raw} data-arena-card={raw}>
+            }} aria-label={raw} data-arena-card={raw} data-winning-card={winning}>
                 <span style={{ fontSize: Math.max(12, Math.round(h * 0.34)) }}>{rankChar === 'T' ? '10' : rankChar || '?'}</span>
                 <span style={{ fontSize: Math.max(12, Math.round(h * 0.28)) }}>{SUIT_SYMBOL[suitChar] || '?'}</span>
             </span>
@@ -181,7 +186,7 @@ export function TableCard({ card, style = {}, deckStyle = '4color' }) {
         ? (resolveArenaCardUrl(suitName, rankName, deckStyle) || `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`)
         : `/cards/${suitName}_${rankName}.png`;
     return (
-        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw}>
+        <span style={{ ...wrapperStyle, display: 'inline-block' }} data-arena-card={raw} data-winning-card={winning}>
             <img
                 src={imagePath}
                 alt={raw}
@@ -219,6 +224,7 @@ function ArenaCardBackFan({ cardBackUrl, w = 22, h = 31, side = 'right', count =
     return (
         <span
             aria-hidden="true"
+            data-arena-card-backs="true"
             style={{
                 position: 'absolute',
                 top: avatarSize * 0.58,
@@ -539,6 +545,7 @@ export default function SandboxPokerTable({
     onSwipeRight,
     readOnly = false,
     diagramOnly = false,
+    showDiagramPot = false,
     renderSeatLabel = null,
     selectedBetPreset = null,
     onSelectBetPreset = null,
@@ -965,7 +972,7 @@ export default function SandboxPokerTable({
                 )}
 
                 {/* Club Arena Pot Capsule positioned ABOVE the community cards (PotDisplay.css 1:1) */}
-                {!diagramOnly && (<div
+                {(!diagramOnly || showDiagramPot) && (<div
                     style={{
                         position: 'absolute',
                         top: streetBets && Object.values(streetBets).some((amount) => amount > 0) ? '35%' : '29.5%',

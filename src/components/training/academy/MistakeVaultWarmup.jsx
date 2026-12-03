@@ -6,6 +6,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useMemo, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import Card from '../Card';
@@ -206,7 +207,8 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
             const boxNum = startingBoxByQid[q.id] || reviewBoxByQuestionId.get(q.id) || 1;
             return (
               <div key={q.id} data-warmup-question={q.id} style={{ padding: 12, borderRadius: 8, background: '#0B1220', border: '1px solid rgba(148,163,184,0.18)' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+      <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
+                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
                     {idx + 1}. {q.prompt}
                   </div>
