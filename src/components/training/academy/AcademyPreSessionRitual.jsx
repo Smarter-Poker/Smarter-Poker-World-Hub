@@ -96,7 +96,7 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '50', label: '50%' },
     ],
     verdict:
-      'Exact math: $50 to call divided by $200 total final pot equals 25%. A 9-out flush draw (~18% on one card) needs implied odds or fold equity.',
+      'Exact math: $50 to call divided by $200 total final pot equals 25%. A 9-out flush draw (18% on one card) needs implied odds or fold equity.',
   },
   {
     id: 'warmup-position',
@@ -126,7 +126,7 @@ const WARMUP_QUESTIONS = Object.freeze([
       { id: '45', label: '45%' },
     ],
     verdict:
-      'Rule of 4 on the flop: 9 clean flush outs x 4 = ~36% equity to hit by the river.',
+      'Rule of 4 on the flop: 9 clean flush outs x 4 = roughly 36% equity to hit by the river.',
   },
   {
     id: 'warmup-stop-loss',

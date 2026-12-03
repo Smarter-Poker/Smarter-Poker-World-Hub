@@ -90,7 +90,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '5.5 BB',
         actionText: 'Hero opens BTN 2.5 BB with Ad Kc. Villain calls in the BB (no 3-bet).',
         funnelWidthPct: 86,
-        funnelLabel: 'Preflop: Wide BB Defense (~38% Range)',
+        funnelLabel: 'Preflop: Wide BB Defense (38% Range)',
         rangeBuckets: ['Pocket Pairs 22-TT', 'Suited Broadways', 'Weak Ax & 9x', 'Suited Connectors'],
       },
       {
@@ -155,7 +155,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '6.5 BB',
         actionText: 'Villain opens UTG to 3 BB. Folds to Hero in the BB, who defends Qd Jd.',
         funnelWidthPct: 60,
-        funnelLabel: 'Preflop: Tight UTG Open (~15% Range)',
+        funnelLabel: 'Preflop: Tight UTG Open (15% Range)',
         rangeBuckets: ['AA-77', 'AK, AQ, AJ, KQ', 'Suited Broadways'],
       },
       {
@@ -220,7 +220,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '5.5 BB',
         actionText: 'Villain opens CO to 2.5 BB. Hero defends BB with Kc Qd.',
         funnelWidthPct: 76,
-        funnelLabel: 'Preflop: Standard CO Open (~27% Range)',
+        funnelLabel: 'Preflop: Standard CO Open (27% Range)',
         rangeBuckets: ['Pairs 22-AA', 'All Broadways', 'Suited Aces & Connectors'],
       },
       {
@@ -285,7 +285,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '5.5 BB',
         actionText: 'Hero opens CO 2.5 BB with Ah Qs. Villain defends the Big Blind.',
         funnelWidthPct: 84,
-        funnelLabel: 'Preflop: Wide BB Defense (~36% Range)',
+        funnelLabel: 'Preflop: Wide BB Defense (36% Range)',
         rangeBuckets: ['All Suited 8x & 5x', 'Offsuit A8, K8, 98', 'Small Pairs 22-88', 'Weak Ax'],
       },
       {
@@ -350,7 +350,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '6 BB',
         actionText: 'Hero opens BTN 2.5 BB with Qd Qc. Villain calls in SB (capped, no 3-bet).',
         funnelWidthPct: 68,
-        funnelLabel: 'Preflop: Capped SB Flat (~20% Range)',
+        funnelLabel: 'Preflop: Capped SB Flat (20% Range)',
         rangeBuckets: ['Pocket Pairs 33-TT', 'Suited Broadways', 'Suited Connectors', 'No AA / KK'],
       },
       {
@@ -415,7 +415,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
         potText: '5.5 BB',
         actionText: 'Hero opens BTN 2.5 BB with Ac Jc. Villain calls in the Big Blind.',
         funnelWidthPct: 84,
-        funnelLabel: 'Preflop: Wide BB Defense (~38% Range)',
+        funnelLabel: 'Preflop: Wide BB Defense (38% Range)',
         rangeBuckets: ['All Jx, 9x, 6x Hands', 'Small & Medium Pairs', 'Suited Connectors'],
       },
       {

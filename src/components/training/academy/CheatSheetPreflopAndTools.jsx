@@ -193,7 +193,7 @@ const RAKE_STAKES = Object.freeze([
     label: '$1/$2 Live (10% Cap $5 + $1 Drop)',
     handsPerHour: 30,
     avgRakeAndTipPerPot: 5.5,
-    note: 'Live $1/$2 takes 10% up to $5 + $1 promo drop + typical $1 dealer tip (~$5.50 avg per raked pot).',
+    note: 'Live $1/$2 takes 10% up to $5 + $1 promo drop + typical $1 dealer tip ($5.50 avg per raked pot).',
   },
   {
     id: 'live-2-5',
@@ -207,7 +207,7 @@ const RAKE_STAKES = Object.freeze([
     label: 'Club Arena Low Rake (5% Cap 2 BB)',
     handsPerHour: 60,
     avgRakeAndTipPerPot: 1.6,
-    note: 'Online Club Arena deals ~60 hands/hr with low 5% rake capped at 2 BB and zero dealer tipping.',
+    note: 'Online Club Arena deals about 60 hands/hr with low 5% rake capped at 2 BB and zero dealer tipping.',
   },
 ]);
 
@@ -219,7 +219,7 @@ const VPIP_PRESETS = Object.freeze([
 
 export function calculateLiveRakeReality({ stakesId = 'live-1-2', userVpip = 45, baselineVpip = 22 }) {
   const stakes = RAKE_STAKES.find((s) => s.id === stakesId) || RAKE_STAKES[0];
-  // Fraction of played hands that see a raked flop and are attributable to your share of pots (~45% of VPIP hands reach a raked pot you pay share of)
+  // Fraction of played hands that see a raked flop and are attributable to your share of pots (roughly 45% of VPIP hands reach a raked pot you pay share of)
   const shareFactor = 0.48;
   const userHourlyRake = Number(
     (stakes.handsPerHour * (userVpip / 100) * shareFactor * stakes.avgRakeAndTipPerPot).toFixed(2)
@@ -725,7 +725,7 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
             </>
           ) : (
             <>
-              Great Discipline! Playing A <strong>22% TAG</strong> Range Minimizes Rake Drag To ~<strong>${rakeResult.tightHourlyRake.toFixed(2)} / Hr</strong> (${rakeResult.tightDrag100Hr.toLocaleString()} / 100 Hrs).
+              Great Discipline! Playing A <strong>22% TAG</strong> Range Minimizes Rake Drag To About <strong>${rakeResult.tightHourlyRake.toFixed(2)} / Hr</strong> (${rakeResult.tightDrag100Hr.toLocaleString()} / 100 Hrs).
             </>
           )}{' '}
           <span style={{ color: '#94A3B8' }}>{rakeResult.stakes.note}</span>

@@ -2,14 +2,20 @@ import { test, expect, Page } from '@playwright/test';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
+test.setTimeout(60000);
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
 });
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
-const MOCK_UID = 'e2e-academy-hero-001';
+const MOCK_UID = '00000000-0000-4000-8000-00000000a001';
 const MOCK_TOKEN = 'e2e-mock-access-token-2026';
+
+async function gotoReady(page: Page, url: string) {
+  const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  return res;
+}
 
 function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1']) {
   const completedCount = completedLessonIds.length;
@@ -148,6 +154,52 @@ async function installMockAuthAndAcademyRoutes(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(themeRows),
+    });
+  });
+
+  // Stub unrelated global header/social/auth background calls so mock-auth E2E
+  // never hits real Supabase with a synthetic token or stalls network settle.
+  await page.route('**/auth/v1/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: MOCK_UID,
+        email: 'e2e-hero@smarter.poker',
+        user_metadata: { display_name: 'E2E Hero' },
+      }),
+    });
+  });
+
+  await page.route('**/api/social/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, pages: [], posts: [], items: [], data: [] }),
+    });
+  });
+
+  await page.route('**/api/notifications/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, notifications: [], unreadCount: 0 }),
+    });
+  });
+
+  await page.route('**/api/user/get-header-stats*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, diamonds: 500, unreadNotifications: 0, unreadMessages: 0 }),
+    });
+  });
+
+  await page.route('**/api/messenger/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, conversations: [], unreadCount: 0 }),
     });
   });
 
@@ -344,10 +396,10 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     });
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const response = await page.goto(`${BASE}/hub/training/academy`, { waitUntil: 'networkidle' });
+    const response = await gotoReady(page, `${BASE}/hub/training/academy`);
     expect(response?.status()).toBe(200);
 
-    await expect(page.getByText('Test Your Poker Instinct')).toBeVisible();
+    await expect(page.getByText('Test Your Poker Instinct')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Interactive Lab Arcade')).toBeVisible();
     await expect(page.getByText('Live Table Readiness')).toBeVisible();
     await expect(page.getByText(/Daily Academy Hand #\d+/i)).toBeVisible();
@@ -366,13 +418,14 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
 
-    for (const route of [
-      '/hub/training/academy',
-      '/hub/training/academy/phase-1/course-1-1',
-      '/hub/training/academy/felt-lab',
-    ]) {
-      const res = await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+    for (const [route, readyText] of [
+      ['/hub/training/academy', /Test Your Poker Instinct|Zero-To-Hero/i],
+      ['/hub/training/academy/phase-1/course-1-1', /4-Color|Course/i],
+      ['/hub/training/academy/felt-lab', /Tier 1/i],
+    ] as const) {
+      const res = await gotoReady(page, `${BASE}${route}`);
       expect(res?.status()).toBe(200);
+      await expect(page.getByText(readyText).first()).toBeVisible({ timeout: 15000 });
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );
@@ -382,12 +435,12 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     const duelPayload = Buffer.from(
       JSON.stringify({ v: 1, name: 'TestPro', score: 4, total: 5, seed: 'e2e2026' })
     ).toString('base64url');
-    const duelRes = await page.goto(
-      `${BASE}/hub/training/academy?duel=${encodeURIComponent(duelPayload)}`,
-      { waitUntil: 'networkidle' }
+    const duelRes = await gotoReady(
+      page,
+      `${BASE}/hub/training/academy?duel=${encodeURIComponent(duelPayload)}`
     );
     expect(duelRes?.status()).toBe(200);
-    await expect(page.getByText(/5-Hand|Duel|Challenged/i).first()).toBeVisible();
+    await expect(page.getByText(/5-Hand|Duel|Challenged/i).first()).toBeVisible({ timeout: 15000 });
 
     expect(pageErrors).toEqual([]);
   });
@@ -397,9 +450,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(`${BASE}/hub/training/academy/phase-1/course-1-1`, {
-      waitUntil: 'networkidle',
-    });
+    const res = await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1`);
     expect(res?.status()).toBe(200);
 
     const hasLearningResource = await page.evaluate(() => {
@@ -407,7 +458,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       return scripts.some((s) => (s.textContent || '').includes('LearningResource'));
     });
     expect(hasLearningResource).toBe(true);
-    await expect(page.getByText(/4-Color/i).first()).toBeVisible();
+    await expect(page.getByText(/4-Color/i).first()).toBeVisible({ timeout: 15000 });
     expect(pageErrors).toEqual([]);
   });
 
@@ -416,11 +467,11 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(`${BASE}/hub/training/academy/felt-lab`, { waitUntil: 'networkidle' });
+    const res = await gotoReady(page, `${BASE}/hub/training/academy/felt-lab`);
     expect(res?.status()).toBe(200);
-    await expect(page.getByText('Tier 1')).toBeVisible();
+    await expect(page.getByText('Tier 1')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Tier 5')).toBeVisible();
-    await expect(page.getByText(/Keys:\s*F Fold/i)).toBeVisible();
+    await expect(page.getByText(/Keys:\s*F(?:\/1)?\s+Fold/i)).toBeVisible();
     await expect(page.getByText(/Scout/i).first()).toBeVisible();
 
     expect(pageErrors).toEqual([]);
@@ -434,8 +485,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await installMockAuthAndAcademyRoutes(page);
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(`${BASE}/hub/training/academy/felt-lab`, { waitUntil: 'networkidle' });
+    const res = await gotoReady(page, `${BASE}/hub/training/academy/felt-lab`);
     expect(res?.status()).toBe(200);
+    await expect(page.getByText('Tier 1')).toBeVisible({ timeout: 15000 });
 
     // Verify Club Arena theme cache is seeded and applied onto the Felt Lab table DOM
     const hasOceanTheme = await page.evaluate(() => {
@@ -492,8 +544,11 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await installMockAuthAndAcademyRoutes(page);
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(`${BASE}/hub/training/academy`, { waitUntil: 'networkidle' });
+    const res = await gotoReady(page, `${BASE}/hub/training/academy`);
     expect(res?.status()).toBe(200);
+    await expect(page.getByRole('button', { name: /3-Min Weakest-Spot Warmup/i })).toBeVisible({
+      timeout: 15000,
+    });
 
     // Verify Course + ItemList JSON-LD are both emitted on Command Center
     const schemaCheck = await page.evaluate(() => {
@@ -548,19 +603,18 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // Cheat Sheet Tools & Lookup (Preflop Lookup + Exact Equity Calculator)
     await page.getByRole('button', { name: /Pocket Cheat Sheet/i }).click();
-    const toolsTab = page.getByRole('tab', { name: /Tools & Lookup|Equity/i }).first();
-    await expect(toolsTab).toBeVisible();
+    const toolsTab = page.getByRole('tab', { name: /Tools & Lookup/i }).first();
+    await expect(toolsTab).toBeVisible({ timeout: 10000 });
     await toolsTab.click();
-    const preflopLookupBtn = page.getByRole('button', { name: /Preflop Lookup|Preflop/i }).first();
-    if (await preflopLookupBtn.isVisible().catch(() => false)) {
-      await preflopLookupBtn.click();
-      await expect(page.getByText(/Preflop Lookup|Opening Range|Position/i).first()).toBeVisible();
-    }
-    const equitySubBtn = page.getByRole('button', { name: /Exact Equity|Equity Calculator/i }).first();
-    if (await equitySubBtn.isVisible().catch(() => false)) {
-      await equitySubBtn.click();
-    }
-    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator|Preflop Lookup/i).first()).toBeVisible();
+    await expect(page.getByText(/Should I Play This Hand\?|Preflop Lookup/i).first()).toBeVisible({
+      timeout: 10000,
+    });
+    const equityTab = page.getByRole('tab', { name: /Equity Calc/i }).first();
+    await expect(equityTab).toBeVisible();
+    await equityTab.click();
+    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator/i).first()).toBeVisible({
+      timeout: 10000,
+    });
     await page.keyboard.press('Escape');
 
     expect(pageErrors).toEqual([]);
@@ -591,13 +645,13 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     });
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(
-      `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2`,
-      { waitUntil: 'networkidle' }
+    const res = await gotoReady(
+      page,
+      `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2`
     );
     expect(res?.status()).toBe(200);
 
-    await expect(page.getByText('Offline Ready').first()).toBeVisible();
+    await expect(page.getByText('Offline Ready').first()).toBeVisible({ timeout: 15000 });
 
     // Switch to lesson 3 in syllabus and verify URL does not snap back to lesson-1-1-2
     const syllabusButtons = page.locator('aside[aria-label="Course lessons"] button');
@@ -622,29 +676,28 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // Invalid examId recovery
-    const invalidRes = await page.goto(`${BASE}/hub/training/academy/exam/not-a-valid-exam`, {
-      waitUntil: 'networkidle',
-    });
+    const invalidRes = await gotoReady(page, `${BASE}/hub/training/academy/exam/not-a-valid-exam`);
     expect(invalidRes?.status()).toBe(200);
-    await expect(page.getByText(/This Exam Could Not Be Found/i)).toBeVisible();
+    await expect(page.getByText(/This Exam Could Not Be Found/i)).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('link', { name: /Back To Academy/i }).first()).toBeVisible();
 
     // Valid mocked exam -> answer both questions -> submit -> inspect Inline Lingo Highlighter
-    const examRes = await page.goto(`${BASE}/hub/training/academy/exam/course-1-1`, {
-      waitUntil: 'networkidle',
-    });
+    const examRes = await gotoReady(page, `${BASE}/hub/training/academy/exam/course-1-1`);
     expect(examRes?.status()).toBe(200);
 
+    await expect(page.getByRole('button', { name: /The Button \(BTN\)/i })).toBeVisible({
+      timeout: 15000,
+    });
     await page.getByRole('button', { name: /The Button \(BTN\)/i }).click();
     await page.getByRole('button', { name: /Next Question/i }).click();
     await page.getByRole('button', { name: /Always fold because draws never hit/i }).click();
     await page.getByRole('button', { name: /Submit For Server Grading/i }).click();
 
-    await expect(page.getByText(/Detailed Answer Review/i)).toBeVisible();
+    await expect(page.getByText(/Detailed Answer Review/i)).toBeVisible({ timeout: 15000 });
 
     // Wait for lazy InlineLingoHighlighter to highlight a lingo term inside the explanation
     const lingoBtn = page.getByRole('button', { name: /Pot Odds|Continuation Bet|Button/i }).first();
-    await expect(lingoBtn).toBeVisible();
+    await expect(lingoBtn).toBeVisible({ timeout: 10000 });
     await lingoBtn.click();
     await expect(page.locator('[role="region"][aria-label*="Poker lingo definition"]').first()).toBeVisible();
 
@@ -656,10 +709,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(`${BASE}/learn/poker-hand-rankings`, { waitUntil: 'networkidle' });
+    const res = await gotoReady(page, `${BASE}/learn/poker-hand-rankings`);
     expect(res?.status()).toBe(200);
 
-    await expect(page.getByText(/Test Yourself Right Now \(1-Spot Preview\)/i)).toBeVisible();
+    await expect(page.getByText(/Test Yourself Right Now \(1-Spot Preview\)/i)).toBeVisible({
+      timeout: 15000,
+    });
     const correctChoice = page.getByRole('button', {
       name: /Player A wins with Pair of Kings and an Ace kicker/i,
     });
@@ -678,21 +733,23 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await installMockAuthAndAcademyRoutes(page);
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    const res = await page.goto(
-      `${BASE}/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story`,
-      { waitUntil: 'networkidle' }
+    const res = await gotoReady(
+      page,
+      `${BASE}/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story`
     );
     expect(res?.status()).toBe(200);
 
     await expect(
       page.getByText(/Does Villain Story Make Sense\? 3-Street Range-Narrowing Lab/i)
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
 
     const verdictChoices = page.locator('[aria-label="Villain Story Verdict Choices"] button');
     await expect(verdictChoices.first()).toBeVisible();
     await verdictChoices.first().click();
 
-    await expect(page.getByText(/Range Breakdown|Next Hand|Verdict|Story/i).first()).toBeVisible();
+    await expect(page.getByText(/Next Hand|Verdict|Story|Correct|Close/i).first()).toBeVisible({
+      timeout: 10000,
+    });
     expect(pageErrors).toEqual([]);
   });
 });
