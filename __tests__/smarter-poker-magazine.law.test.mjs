@@ -2856,3 +2856,11 @@ test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow o
         assert.doesNotMatch(spot.evSummary || '', /->|~/, `${spot.slug}: the EV summary uses a symbol instead of words`);
     }
 });
+
+test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /<Figure src=\{pic\} mode=\{mode\} fill=\{allNumbered\} /, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
+    assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
+});

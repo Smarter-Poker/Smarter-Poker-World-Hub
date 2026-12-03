@@ -753,9 +753,10 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                     {deck ? <p className="spm-deck">{cleanText(deck)}</p> : null}
                 </div>
             )}
-            <Figure src={pic} mode={mode} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} />
+            {/* A numbered coaching column keeps every point; its art takes only the room left over. */}
+            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} />
             {allNumbered ? (
-                <div className="spm-stack">
+                <div className="spm-stack spm-stack--keep">
                     {numbered.map((pt) => (
                         <div key={pt.n} className="spm-point">
                             <span className="spm-point__num">{pt.n}</span>
