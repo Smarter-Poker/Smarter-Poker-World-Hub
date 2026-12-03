@@ -94,8 +94,15 @@ export function renderVenueMarkdown(venue, { canonicalUrl } = {}) {
   const website = clean(venue.website);
   const hours = clean(venue.hours || venue.hours_weekday || 'Check room for operating hours');
   const tables = Number(venue.poker_tables) > 0 ? venue.poker_tables : 'Check with room';
-  const games = clean(venue.games_offered || 'Texas Hold\'em, Omaha, Mixed Games');
-  const stakes = clean(venue.stakes_cash || 'Varies by daily demand');
+  const formatListOrString = (val, fallback) => {
+    if (Array.isArray(val)) {
+      const joined = val.map((item) => clean(item)).filter(Boolean).join(', ');
+      return joined || fallback;
+    }
+    return clean(val) || fallback;
+  };
+  const games = formatListOrString(venue.games_offered, 'Texas Hold\'em, Omaha, Mixed Games');
+  const stakes = formatListOrString(venue.stakes_cash, 'Varies by daily demand');
   const tournaments = venue.has_tournaments ? 'Yes: scheduled daily/weekly tournaments' : 'No regular scheduled tournaments';
   const about = clean(venue.about || '');
   const stateCode = state ? state.toLowerCase() : '';
@@ -145,9 +152,14 @@ export function renderVenueMarkdown(venue, { canonicalUrl } = {}) {
           const day = s.day || s.day_of_week || '';
           const tName = s.name || s.tournament_name || 'Tournament';
           const time = s.time || s.start_time || '';
-          const buyin = s.buyin ? `$${s.buyin}` : '';
-          const gtd = s.guarantee ? `($${s.guarantee} GTD)` : '';
-          lines.push(`- **${day} ${time}**: ${tName} ${buyin} ${gtd}`.trim());
+          const buyinVal = s.buy_in ?? s.buyin;
+          const gtdVal = s.guaranteed ?? s.guarantee;
+          const buyin = Number(buyinVal) > 0 ? `$${Number(buyinVal).toLocaleString('en-US')}` : '';
+          const gtd = Number(gtdVal) > 0 ? `($${Number(gtdVal).toLocaleString('en-US')} GTD)` : '';
+          const speed = s.structure_speed ? `[${s.structure_speed}]` : '';
+          const stack = Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : '';
+          const extras = [buyin, gtd, speed, stack].filter(Boolean).join(' ');
+          lines.push(`- **${[day, time].filter(Boolean).join(' ')}**: ${tName}${extras ? ` ${extras}` : ''}`.trim());
         }
       }
     }
@@ -179,10 +191,16 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
   if (!series || !series.name) return '';
   const url = canonicalUrl || `https://smarter.poker/hub/series/${encodeURIComponent(String(series.id || ''))}`;
   const name = clean(series.name);
-  const host = clean(venueName || series.venue_name || 'Host Card Room');
-  const dates = clean(dateRange || `${series.start_date || ''} - ${series.end_date || ''}`.trim() || 'Check schedule');
-  const mainBuyin = series.main_event_buyin ? `$${Number(series.main_event_buyin).toLocaleString('en-US')}` : 'TBD';
-  const totalGtd = series.total_guaranteed ? `$${Number(series.total_guaranteed).toLocaleString('en-US')}` : 'Varies by event';
+  const host = clean(venueName || series.venueName || series.venue_name || 'Host Card Room');
+  const location = clean(series.location || [series.city, series.state].filter(Boolean).join(', '));
+  const startVal = series.startDate || series.start_date || '';
+  const endVal = series.endDate || series.end_date || '';
+  const dates = clean(dateRange || [startVal, endVal].filter(Boolean).join(' - ') || 'Check schedule');
+  const buyinRaw = series.mainEventBuyin ?? series.main_event_buyin;
+  const gtdRaw = series.totalGuaranteed ?? series.total_guaranteed ?? series.mainEventGuaranteed ?? series.main_event_guaranteed;
+  const mainBuyin = Number(buyinRaw) > 0 ? `$${Number(buyinRaw).toLocaleString('en-US')}` : 'TBD';
+  const totalGtd = Number(gtdRaw) > 0 ? `$${Number(gtdRaw).toLocaleString('en-US')}` : 'Varies by event';
+  const totalEvents = Number(series.totalEvents ?? series.event_count ?? series.events_count) || (Array.isArray(series.events) ? series.events.length : 0);
 
   const lines = [
     `# ${name}`,
@@ -191,13 +209,33 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
     '',
     '## Series Overview',
     `- **Host Venue**: ${host}`,
+    location ? `- **Location**: ${location}` : null,
     `- **Dates**: ${dates}`,
+    totalEvents > 0 ? `- **Scheduled Events**: ${totalEvents}` : null,
     `- **Main Event Buy-In**: ${mainBuyin}`,
-    `- **Total Guaranteed Prize Pool**: ${totalGtd}`,
+    `- **Guaranteed Prize Pool**: ${totalGtd}`,
     '',
     '## Key Information & Structure',
     `${name} is a premier poker championship series hosted at ${host}. The tournament festival brings together regional and international players competing across multiple championship events, satellite qualifiers, and high-roller tournaments.`,
     '',
+  ];
+
+  if (Array.isArray(series.events) && series.events.length > 0) {
+    lines.push('## Event Schedule');
+    for (const evt of series.events.slice(0, 25)) {
+      const evtName = clean(evt.name || evt.event_name || 'Event');
+      const evtDate = clean(evt.startDate || evt.start_date || '');
+      const evtTime = clean(evt.startTime || evt.start_time || '');
+      const evtBuyin = Number(evt.buyin ?? evt.buy_in) > 0 ? `$${Number(evt.buyin ?? evt.buy_in).toLocaleString('en-US')}` : '';
+      const evtGtd = Number(evt.guarantee ?? evt.guaranteed) > 0 ? `($${Number(evt.guarantee ?? evt.guaranteed).toLocaleString('en-US')} GTD)` : '';
+      const when = [evtDate, evtTime].filter(Boolean).join(' ');
+      const meta = [evtBuyin, evtGtd].filter(Boolean).join(' ');
+      lines.push(`- ${when ? `**${when}**: ` : ''}${evtName}${meta ? ` ${meta}` : ''}`);
+    }
+    lines.push('');
+  }
+
+  lines.push(
     '## Frequently Asked Questions',
     '',
     `### When Does ${name} Run?`,
@@ -207,11 +245,11 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
     `The Main Event buy-in is ${mainBuyin}.`,
     '',
     `### Where Is ${name} Held?`,
-    `The tournament festival takes place at ${host}.`,
+    `The tournament festival takes place at ${host}${location ? ` in ${location}` : ''}.`,
     ''
-  ];
+  );
 
-  return lines.join('\n');
+  return lines.filter((l) => l !== null).join('\n');
 }
 
 /**

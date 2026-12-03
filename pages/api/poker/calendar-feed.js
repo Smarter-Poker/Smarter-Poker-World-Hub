@@ -8,6 +8,7 @@
  * Apple Calendar, Google Calendar, and Outlook can subscribe directly to this
  * URL so schedule updates stay automatically synchronized.
  */
+import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
@@ -181,11 +182,29 @@ export default async function handler(req, res) {
     const calName = activeVenues.length === 1
       ? `${activeVenues[0].name} Poker Schedule`
       : `Smarter.Poker Trip Schedule (${activeVenues.length} Rooms)`;
+    const etagHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({
+        calName,
+        startBound,
+        endBound,
+        ids: activeIds,
+        events: qualified.slice(0, MAX_EVENTS).map((t) => [t.id, t.event_date, t.start_time, t.buy_in, t.guaranteed, t.tournament_name]),
+      }))
+      .digest('hex')
+      .slice(0, 24);
+    const etag = `W/"cal-${etagHash}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
+
     const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: qualified });
 
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-schedule.ics"');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
     return res.status(200).send(ics);
   } catch (err) {
     console.warn('[calendar-feed] Error:', err?.message || err);

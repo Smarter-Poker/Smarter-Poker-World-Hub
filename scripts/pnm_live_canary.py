@@ -221,6 +221,23 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         "public_sanitized": sh_clean,
     })
 
+    # 9. Major-market daily tournament anomaly guard (NV, TX, FL, CA must not drop to 0)
+    state_counts = body.get("stateCounts") if isinstance(body, dict) and isinstance(body.get("stateCounts"), dict) else {}
+    # Note: reuse daily_tournaments body fetched in step 5 via explicit compact check
+    status_dt_c, hdrs_dt_c, body_dt_c = fetch_fn(f"{base}/api/poker/daily-tournaments?day=all&compact=1")
+    dt_c_counts = body_dt_c.get("stateCounts") if isinstance(body_dt_c, dict) and isinstance(body_dt_c.get("stateCounts"), dict) else {}
+    missing_markets = [st for st in ("NV", "TX", "FL", "CA") if int(dt_c_counts.get(st) or 0) <= 0]
+    record(
+        "major_market_tournaments",
+        status_dt_c == 200 and len(missing_markets) == 0,
+        {
+            "status": status_dt_c,
+            "markets": {st: int(dt_c_counts.get(st) or 0) for st in ("NV", "TX", "FL", "CA")},
+            "missing_markets": missing_markets,
+            "has_etag": bool(hdrs_dt_c.get("etag")),
+        },
+    )
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),

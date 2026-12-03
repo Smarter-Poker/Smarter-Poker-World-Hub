@@ -26,6 +26,8 @@ const VENUE_ALIASES = Object.freeze({
   'Champions Club': ['Champions Club Texas', 'Champions Club Houston'],
   'Texas Card House Dallas': ['Texas Card House Las Colinas', 'TCH Las Colinas', 'TCH Dallas'],
   'Hard Rock Casino Cincinnati': ['Hard Rock Cincinnati'],
+  'Dallas Poker Room': ['Shuffle 214', 'Shuffle 214 Dallas'],
+  'SA Poker Club': ['SA Card House', 'SA Card House San Antonio'],
   'Potawatomi Casino': ['Potawatomi Hotel & Casino', 'Potawatomi Casino Resort', 'Potawatomi Casino Hotel', 'Potawatomi Hotel and Casino'],
   'Greektown Casino': ['Hollywood Casino Greektown'],
   "Bally's Twin River Lincoln": ['Bally Twin River'],

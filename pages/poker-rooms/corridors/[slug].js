@@ -162,12 +162,15 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
     },
   ];
 
+  const corridorOgImage = `https://smarter.poker/api/og/corridor-card?title=${encodeURIComponent(corridor.shortTitle || corridor.name || 'Live Poker Travel Corridor')}&origin=${encodeURIComponent(corridor.originCity || '')}&airport=${encodeURIComponent(corridor.originAirportCode || '')}&stops=${encodeURIComponent(String((corridor.driveOptions || []).length))}`;
+
   return (
     <div style={styles.page}>
       <SEOHead
-        title="Live Poker Travel Corridor Routing Guide"
+        title={`${corridor.shortTitle} - Live Poker Travel Corridor`}
         description={corridor.summary}
         canonical={canonicalPath}
+        ogImage={corridorOgImage}
         jsonLd={jsonLd}
       />
 
