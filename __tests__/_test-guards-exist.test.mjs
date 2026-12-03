@@ -1219,6 +1219,7 @@ import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
 import './trivia-nightly-hub-countdown.law.test.mjs';
+import './trivia-nightly-sweep-20261203.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './trivia-round-question-recap.test.mjs';
 import './trivia-review-round-gate.law.test.mjs';

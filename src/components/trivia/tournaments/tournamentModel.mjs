@@ -1252,6 +1252,45 @@ const DECK_STATUS = Object.freeze({
 });
 
 /**
+ * The bracket's own round clock for a viewer with no seat this round
+ * (spectator, late arrival, eliminated player). The summary DTO carries
+ * `currentRound` and `rounds[]` with each round's server `opensAt` and
+ * `deadlineAt`; there is no top-level round deadline field.
+ */
+export function liveRoundClock(summary, nowMs) {
+    const rounds = Array.isArray(summary?.rounds) ? summary.rounds : [];
+    const number = Number(summary?.currentRound) || null;
+    const round = rounds.find(r => Number(r?.roundNumber) === number && r?.status === 'open')
+        || rounds.find(r => r?.status === 'open')
+        || null;
+    if (round) {
+        const left = secondsUntil(round.deadlineAt, nowMs);
+        if (left !== null && left > 0) {
+            return { seconds: left, label: `Round ${exactDiamonds(round.roundNumber)} Closes In`, tone: 'blue' };
+        }
+    }
+    const upcoming = rounds
+        .filter(r => r?.status === 'pending' && secondsUntil(r.opensAt, nowMs) > 0)
+        .sort((a, b) => Number(a.roundNumber) - Number(b.roundNumber))[0];
+    if (upcoming) {
+        return { seconds: secondsUntil(upcoming.opensAt, nowMs), label: `Round ${exactDiamonds(upcoming.roundNumber)} Starts In`, tone: 'blue' };
+    }
+    return null;
+}
+
+/**
+ * The event's own date in Chicago, for a finished or cancelled event
+ * ("Thu, Dec 3"). Never a raw ISO date.
+ */
+export function deckEventDate(tournament) {
+    const at = asTime(tournament?.startsAt);
+    if (at === null) return eventClockLabel(tournament);
+    return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric',
+    }).format(new Date(at));
+}
+
+/**
  * One-screen summary of the event for the live deck: which clock is running,
  * the three figures that matter, and the single next action. Every value is
  * read from the server DTOs; nothing here decides a result or a price.
@@ -1274,8 +1313,8 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         clock = { seconds: secondsUntil(current.opensAt, nowMs), label: `Round ${exactDiamonds(roundNumber || 1)} Starts In`, tone: 'blue' };
     } else if (preStart && startsIn !== null && startsIn > 0) {
         clock = { seconds: startsIn, label: 'Starts In', tone: 'blue' };
-    } else if (live && summary?.roundDeadline) {
-        clock = { seconds: secondsUntil(summary.roundDeadline, nowMs), label: `Round ${exactDiamonds(roundNumber || 1)} Closes In`, tone: 'blue' };
+    } else if (live) {
+        clock = liveRoundClock(summary, nowMs);
     }
 
     const headline = state === 'champion' || state === 'paid'
@@ -1283,13 +1322,19 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         : live ? `Round ${exactDiamonds(roundNumber || 1)} In Progress` : statusLabel;
 
     const players = (Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0);
-    const pool = prizePoolRows(tournament)[0];
+    // A cancelled event never paid a pool and never seeded a bracket: show what
+    // happened to the player's entry instead of figures that no longer apply.
+    const cancelled = tournament.state === 'cancelled';
+    const pool = cancelled ? null : prizePoolRows(tournament)[0];
+    const viewerEntered = Boolean(myRun?.entered || tournament.viewer?.entered);
     const stats = [
         pool ? { label: pool.label, value: pool.value.replace(/ Diamonds$/, ''), ink: 'green' } : null,
         { label: 'Players', value: `${exactDiamonds(players)} / ${exactDiamonds(tournament.bracketCapacity)}` },
-        myRun?.entered && myRun.entrant?.seed
-            ? { label: 'Your Seed', value: `#${exactDiamonds(myRun.entrant.seed)}`, ink: 'blue' }
-            : { label: 'Entry', value: tournament.viewer?.firstNightlyFree === true ? 'Free' : exactDiamonds(tournament.entryFee), ink: tournament.viewer?.firstNightlyFree === true ? 'green' : undefined },
+        cancelled
+            ? { label: 'Your Entry', value: !viewerEntered ? 'None' : state === 'refunded' ? 'Refunded' : 'Refund Pending', ink: state === 'refunded' ? 'green' : viewerEntered ? 'red' : undefined }
+            : myRun?.entered && myRun.entrant?.seed
+                ? { label: 'Your Seed', value: `#${exactDiamonds(myRun.entrant.seed)}`, ink: 'blue' }
+                : { label: 'Entry', value: tournament.viewer?.firstNightlyFree === true ? 'Free' : exactDiamonds(tournament.entryFee), ink: tournament.viewer?.firstNightlyFree === true ? 'green' : undefined },
     ].filter(Boolean);
 
     let cta = null;
@@ -1319,7 +1364,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         statusLabel,
         tone,
         live,
-        whenLabel: preStart ? eventClockLabel(tournament) : live ? 'Live Now' : tournament.localDate || eventClockLabel(tournament),
+        whenLabel: preStart ? eventClockLabel(tournament) : live ? 'Live Now' : deckEventDate(tournament),
         clock,
         headline,
         note,
