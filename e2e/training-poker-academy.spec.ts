@@ -1,4 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
+import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+
+test.beforeEach(async ({ context }) => {
+  await installRealtimeSessionGuard(context);
+});
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 const MOCK_UID = 'e2e-academy-hero-001';
