@@ -1722,7 +1722,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         .sp-fl-decisions p, .sp-fl-decisions [role=status] { text-transform:none; }
         .sp-fl-decisions p { color:#d8e6f2; line-height:1.55; margin:6px 0; }
         .sp-fl-decisions .sp-fl-step { color:#9cdbff; font-weight:750; }
-        @media (max-width:740px) {
+        @media (max-width:768px) {
           .sp-fl-decision-layout { grid-template-columns:minmax(0, 1fr); }
         }
         .sp-fl-root * {
@@ -1812,7 +1812,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
           gap: 8px;
         }
-        @media (max-width: 420px) {
+        @media (max-width: 600px) {
           .sp-fl-actions-row {
             grid-template-columns: minmax(0, 1fr);
           }

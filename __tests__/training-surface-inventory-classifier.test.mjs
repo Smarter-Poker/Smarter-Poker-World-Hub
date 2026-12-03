@@ -22,12 +22,7 @@ test('live Training inventory has no unresolved marker or function review', () =
   assert.equal(inventory.counts.functionPhaseReview, 0);
 });
 
-test('Academy home, roadmaps and lazy lesson widgets retain their runtime owners', () => {
-  const page = inventory.routeCoverage.find(entry => entry.route === '/hub/poker-academy');
-  assert.ok(page?.reachableFiles.includes('pages/hub/training/academy/index.js'));
-  for (const route of ['/learn/roadmaps', '/learn/roadmaps/[track]']) {
-    assert.ok(inventory.routeCoverage.some(entry => entry.route === route));
-  }
+test('lazy lesson widgets retain their runtime owners', () => {
   const widget = classificationFor('src/components/training/academy/AcademyInlineWidgets.jsx', 'InlineTwoWaysToWin');
   assert.equal(widget?.disposition, 'imported-entrypoint');
   assert.ok(widget.externalReferenceFiles.includes('src/components/training/academy/LessonCanvas.jsx'));

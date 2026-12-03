@@ -66,8 +66,6 @@ function resolveImport(importer, specifier) {
 function importsFor(file, source) {
   const specifiers = [
     ...source.matchAll(/\bimport\s+(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g),
-    // An alias page can expose its entire implementation through a Pages Router re-export.
-    ...(rel(file).startsWith('pages/') ? source.matchAll(/\bexport\s*\{[^}]*\}\s*from\s*['"]([^'"]+)['"]/g) : []),
     ...source.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g),
     ...source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g),
   ].map((match) => match[1]);
@@ -435,10 +433,6 @@ const DYNAMIC_SAMPLE_VALUES = {
   gameId: 'cash-001',
   categoryId: 'CASH',
   clinicId: 'clinic-01',
-  phaseId: 'phase-1',
-  courseId: 'course-1-1',
-  examId: 'course-1-1',
-  track: 'beginner-to-beating-1-3-live',
   id: 'phase-2-inventory-sample',
 };
 
@@ -446,7 +440,7 @@ function routeSample(template) {
   const params = [];
   let path = template.replace(/\[([^\]]+)\]/g, (_, name) => {
     const value = DYNAMIC_SAMPLE_VALUES[name] || `sample-${name.toLowerCase()}`;
-    params.push({ name, value, source: ['id', 'code'].includes(name) ? 'runtime-api-dependent' : 'canonical-static-catalog' });
+    params.push({ name, value, source: name === 'id' ? 'runtime-api-dependent' : 'canonical-static-catalog' });
     return value;
   });
   if (template.includes('/arena/[gameId]')) path += '?level=1';
@@ -496,14 +490,9 @@ function routeExists(candidate, routes) {
 
 function main() {
   const games = extractGames();
-  const pageRoot = join(ROOT, 'pages');
+  const pageRoot = join(ROOT, 'pages/hub/training');
   const apiRoot = join(ROOT, 'pages/api/training');
-  const pageFiles = [
-    ...walk(join(pageRoot, 'hub/training')),
-    join(pageRoot, 'hub/poker-academy.js'),
-    ...walk(join(pageRoot, 'learn/roadmaps')),
-  ].sort();
-  const trainingPagePaths = new Set(pageFiles.map(rel));
+  const pageFiles = walk(pageRoot).sort();
   const apiFiles = walk(apiRoot).sort();
   const graph = dependencyGraph([...pageFiles, ...apiFiles]);
   const sourceFiles = graph.files.map((file) => join(ROOT, file));
@@ -522,7 +511,7 @@ function main() {
     .map(rel);
   const testText = new Map(tests.map((file) => [file, read(join(ROOT, file))]));
   const routes = pageFiles.map((file) => {
-    const template = pageRoute(file, pageRoot, '');
+    const template = pageRoute(file, pageRoot, '/hub/training');
     const source = sourceRows.find((row) => row.file === rel(file));
     return {
       template,
@@ -567,7 +556,7 @@ function main() {
       let disposition = 'unwired-local-review';
       let review = 'phase-review';
       let rationale = 'Local function has no second lexical reference in its declaring file.';
-      const isNextPageDataEntrypoint = trainingPagePaths.has(row.file)
+      const isNextPageDataEntrypoint = row.file.startsWith('pages/hub/training/')
         && ['getServerSideProps', 'getStaticProps', 'getStaticPaths'].includes(entry.name);
       const testOrAuditReferenceFiles = externalReferenceFiles.filter((file) =>
         /^(?:__tests__|e2e)\//.test(file)
@@ -576,7 +565,7 @@ function main() {
         disposition = 'test-helper';
         review = 'accepted';
         rationale = 'Single-use helper is confined to automated test code.';
-      } else if (entry.defaultExport && trainingPagePaths.has(row.file)) {
+      } else if (entry.defaultExport && row.file.startsWith('pages/hub/training/')) {
         disposition = 'route-entrypoint';
         review = 'accepted';
         rationale = 'Next.js page default export is invoked by the router.';

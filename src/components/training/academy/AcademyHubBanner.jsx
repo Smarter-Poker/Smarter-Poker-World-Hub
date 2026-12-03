@@ -98,7 +98,7 @@ export default function AcademyHubBanner({ authUser }) {
         .academy-entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         section :global(a), summary { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; }
         details :global(a) { display: flex; }
-        @media (max-width: 480px) { .academy-entry-actions { display: grid; } }
+        @media (max-width: 600px) { .academy-entry-actions { display: grid; } }
       `}</style>
     </section>
   );

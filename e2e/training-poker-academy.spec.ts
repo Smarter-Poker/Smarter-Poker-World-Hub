@@ -471,6 +471,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       const res = await gotoReady(page, `${BASE}${route}`);
       expect(res?.status()).toBe(200);
       await expect(page.getByText(readyText).first()).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('.sp-header-frame'), route).toHaveCount(1);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );
