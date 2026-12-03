@@ -1088,10 +1088,11 @@
         display: flex;
         flex-direction: column;
         /* The shared footer adds its own clearance spacer below this page. */
-        height: calc(100dvh - var(--active-world-footer-height, 61px));
+        height: calc(100dvh - var(--active-world-footer-height, 61px) - var(--tt-frame-top, 0px));
         min-height: 0;
         padding-top: 6px;
-        padding-bottom: 6px;
+        /* Clears the active poker seat dock when it floats over the footer. */
+        padding-bottom: calc(6px + var(--tt-dock-clearance, 0px));
         overflow: hidden;
     }
 
@@ -1179,6 +1180,170 @@
     .trivia-tournaments-page .tt-play {
         flex: 1 1 auto;
         align-content: start;
+    }
+}
+
+/* Tab strip: desktop shows every view; phones show four and a More menu. */
+.trivia-tournaments-page .tt-tabs__more {
+    display: contents;
+}
+
+.trivia-tournaments-page .tt-tabs__more-toggle {
+    display: none;
+}
+
+@media (max-width: 899px) {
+    .trivia-tournaments-page .tt-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        box-shadow: inset 0 1px 0 rgb(242 247 255 / 12%);
+    }
+
+    .trivia-tournaments-page .tt-tabs > .tc-word.tc-word {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 6px;
+        font-size: clamp(11px, 3.3vw, 14px);
+        white-space: nowrap;
+    }
+
+    .trivia-tournaments-page .tt-tabs__more-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .trivia-tournaments-page .tt-tabs__more-toggle[data-holds-active='true'] {
+        flex: 1.7 1 0;
+        color: var(--sd-ice, #86daff);
+        box-shadow: inset 0 -3px 0 var(--sd-ice, #86daff);
+    }
+
+    .trivia-tournaments-page .tt-tabs__more {
+        display: none;
+        flex: 1 0 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: 6px;
+        border-top: 1px solid #445e77;
+    }
+
+    .trivia-tournaments-page .tt-tabs[data-more-open='true'] .tt-tabs__more {
+        display: flex;
+    }
+
+    .trivia-tournaments-page .tt-tabs__more > .tc-word {
+        flex: 1 1 30%;
+        min-height: 44px;
+        font-size: 13px;
+    }
+
+    /* Bracket: each matchup is a card that fits a phone, no sideways panning. */
+    .trivia-tournaments-page .tt-bracket-list {
+        min-width: 0;
+        gap: 8px;
+    }
+
+    .trivia-tournaments-page .tt-matchup {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        grid-template-areas:
+            'slot slot status'
+            'home versus away';
+        gap: 6px 8px;
+        min-height: 0;
+        padding: 10px;
+        border: 3px solid transparent;
+        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+        background: #040d18;
+        box-shadow: none;
+    }
+
+    .trivia-tournaments-page .tt-matchup:first-child {
+        border: 3px solid transparent;
+        border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+    }
+
+    .trivia-tournaments-page .tt-matchup[data-current-path='true'] {
+        box-shadow: inset 4px 0 0 var(--sd-ice, #86daff), 0 0 14px rgb(134 218 255 / 35%);
+    }
+
+    .trivia-tournaments-page .tt-matchup__slot {
+        grid-area: slot;
+        text-align: left;
+    }
+
+    .trivia-tournaments-page .tt-matchup__status {
+        grid-area: status;
+        text-align: right;
+    }
+
+    .trivia-tournaments-page .tt-matchup__versus {
+        grid-area: versus;
+        align-self: center;
+    }
+
+    .trivia-tournaments-page .tt-matchup > .tt-bracket-seat:nth-of-type(2) {
+        grid-area: home;
+    }
+
+    .trivia-tournaments-page .tt-matchup > .tt-bracket-seat:nth-of-type(4) {
+        grid-area: away;
+        text-align: right;
+    }
+
+    .trivia-tournaments-page .tt-bracket-scroll {
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+/* Phone landscape and other very short screens: a compact deck, normal scrolling. */
+@media (max-height: 559px) {
+    .trivia-tournaments-page.trivia-console-standalone {
+        padding-top: 6px;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header p,
+    .trivia-tournaments-page .tt-shell :is([data-nightly-walkthrough='true'], [data-art]) {
+        display: none !important;
+    }
+
+    .trivia-tournaments-page .tt-deck {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 8px 12px;
+        padding: 8px 12px;
+    }
+
+    .trivia-tournaments-page .tt-deck > :is(.tt-deck__status, .tt-deck__note, .tt-deck__actions) {
+        grid-column: 1 / -1;
+    }
+
+    .trivia-tournaments-page .tt-clock__digits {
+        font-size: clamp(26px, 6vw, 36px);
+    }
+
+    .trivia-tournaments-page .tt-clock__tile {
+        min-width: 52px;
+        padding: 4px 6px;
+    }
+
+    .trivia-tournaments-page .tt-deck__details-toggle {
+        display: inline-flex;
+    }
+
+    .trivia-tournaments-page .tt-console-grid[data-details-open='false'] .tt-ledger {
+        display: none;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-options {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-play__privacy {
+        display: none;
     }
 }
 
@@ -1308,5 +1473,19 @@
 
     .trivia-tournaments-page .tt-shot__arc {
         transition: none;
+    }
+}
+
+/* Late arrival (registration closed, not entered): watch live, remind me. */
+.trivia-tournaments-page .tt-late {
+    margin: 0 0 12px;
+    text-align: center;
+}
+
+@media (max-width: 899px) and (min-height: 560px) {
+    .trivia-tournaments-page .tt-late {
+        flex: 0 0 auto;
+        margin-bottom: 0;
+        padding: 10px 12px;
     }
 }

@@ -6,7 +6,7 @@
    v19.1 — Baked-in Assets Standard (no duplicate labels)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { Suspense, useMemo, useState, useEffect, useLayoutEffect } from 'react';
+import { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 import { useRouter } from 'next/router';
 import { Canvas } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
@@ -28,6 +28,7 @@ import { HubErrorBoundary } from '../components/ui/HubErrorBoundary';
 import { hasHubGraphics } from './hubGraphics';
 import { HubCardNavigation } from './HubCardNavigation';
 import { RecentWorldCards } from './RecentWorldCards';
+import NightlyHubCountdown from '../components/trivia/NightlyHubCountdown';
 import styles from './WorldHubLayout.module.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -277,6 +278,12 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     const isMobile = useIsMobile();
     const guestBannerHeight = useGuestBannerHeight();
     const [graphicsAvailable, setGraphicsAvailable] = useState(false);
+    // Which card is centred, so a card's own live plate shows only with that card.
+    const [centredCardIndex, setCentredCardIndex] = useState(0);
+    const handleCarouselIndexChange = useCallback((index: number) => {
+        setLastCarouselIndex(index);
+        setCentredCardIndex(index);
+    }, []);
     useEffect(() => { setGraphicsAvailable(hasHubGraphics()); }, []);
 
     // Real-time Cloud Hydration for Hub Preferences
@@ -539,6 +546,11 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
     };
 
     // Handle main carousel card click → Navigate to that world page
+    // The spatial carousel reports an unbounded position; wrap it onto the list.
+    const centredCardId = carouselOrbs.length > 0
+        ? carouselOrbs[((centredCardIndex % carouselOrbs.length) + carouselOrbs.length) % carouselOrbs.length]?.id
+        : null;
+
     const handleOrbSelect = (orbId: string) => {
         console.log(`Main card selected: ${orbId}`);
         triggerHaptic('heavy');
@@ -682,7 +694,7 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                 z-index: 5 puts cards ABOVE background but BELOW HUD (z-index: 10)
                 ═══════════════════════════════════════════════════════════════ */}
                 <div className={styles.carouselStage} data-hub-carousel-stage>
-                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} />}>
+                <HubErrorBoundary name="3D Canvas Engine" fallback={<HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}>
                     {graphicsAvailable ? <Canvas
                         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5 }}
                         dpr={[1, 2]}
@@ -729,13 +741,16 @@ export default function WorldHub({ onOpenCardCustomizer }: { onOpenCardCustomize
                                 // remembered position no longer decides which
                                 // card is displayed first.
                                 initialIndex={0}
-                                onIndexChange={setLastCarouselIndex}
+                                onIndexChange={handleCarouselIndexChange}
                                 isIntroComplete={isIntroComplete}
                                 orbs={carouselOrbs}
                                 isMobile={isMobile}
                             />
                         </Suspense>
-                    </Canvas> : <HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} />}
+                    </Canvas> : <HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect} onActiveIndexChange={setCentredCardIndex} />}
+                </HubErrorBoundary>
+                <HubErrorBoundary name="Nightly Countdown Plate" fallback={<></>}>
+                    <NightlyHubCountdown active={centredCardId === 'trivia'} />
                 </HubErrorBoundary>
                 </div>
 

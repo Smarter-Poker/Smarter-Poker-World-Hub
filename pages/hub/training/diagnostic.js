@@ -32,18 +32,58 @@ export default function DiagnosticPage() {
   useTrainingBus('diagnostic');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoadError('');
     authedFetch('/api/training/diagnostic', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json) => { if (json?.success) setData(json); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((json) => {
+        if (controller.signal.aborted) return;
+        if (json?.success) {
+          setData(json);
+        } else {
+          setLoadError('Unable To Load Diagnostic Telemetry Right Now.');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLoadError('Unable To Reach The Diagnostic Service Right Now.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, []);
 
   const lp = data?.leakProfile || null;
+  const recentAnswers = Array.isArray(data?.recentAnswers) ? data.recentAnswers : [];
+  const hasExportData = Boolean(lp && (recentAnswers.length > 0 || lp.byPosition?.length > 0));
+
+  const buildDossierHands = () => {
+    if (recentAnswers.length > 0) {
+      return recentAnswers.map((a) => ({
+        gameId: a.gameId || 'diagnostic',
+        street: a.street || '',
+        heroPosition: a.heroPosition || '',
+        chosenAction: a.chosenAction || '',
+        correct: Boolean(a.correct),
+        evLossBb: a.evLossBb,
+      }));
+    }
+    return (lp?.byPosition || []).map((row) => ({
+      gameId: 'diagnostic',
+      heroPosition: row.key,
+      street: 'aggregate',
+      hands: row.hands,
+      accuracyPct: row.accuracyPct,
+      evLossBbPer100: row.evLossBbPer100,
+      correct: Number(row.accuracyPct || 0) >= 80,
+      evLossBb: row.evLossBbPer100 !== null ? +(Number(row.evLossBbPer100) / 100).toFixed(4) : null,
+    }));
+  };
 
   return (
     <>
@@ -79,6 +119,30 @@ export default function DiagnosticPage() {
             </div>
           </section>
 
+          {loading && (
+            <section className={`sd-panel ${at.panel}`}>
+              <p className={at.small}>Loading Your Verified Training Telemetry...</p>
+            </section>
+          )}
+
+          {!loading && loadError && (
+            <section className={`sd-panel ${at.panel}`}>
+              <p className={at.small}>{loadError}</p>
+            </section>
+          )}
+
+          {!loading && !loadError && data?.authenticated === false && (
+            <section className={`sd-panel ${at.panel}`}>
+              <h2 className={at.sectionTitle}>Sign In For Your Personal BB/100 Leak Index</h2>
+              <p className={at.small}>
+                Sign In To Compute Your Measured Position &amp; Street EV-Loss Handicap And Export Your Coach Dossier.
+              </p>
+              <Link href="/auth/login?redirect=/hub/training/diagnostic" className="sd-button sd-primary">
+                Sign In To View Leak Index →
+              </Link>
+            </section>
+          )}
+
           {!loading && lp && (
             <>
               <div className={`${at.metrics} ${at.metrics3}`}>
@@ -102,15 +166,13 @@ export default function DiagnosticPage() {
                 <button
                   type="button"
                   className="sd-button"
+                  disabled={!hasExportData}
                   onClick={() => {
-                    const rows = (lp.byPosition || []).map((row) => ({
-                      gameId: 'diagnostic',
-                      heroPosition: row.key,
-                      street: 'aggregate',
-                      correct: Number(row.accuracyPct || 0) >= 80,
-                      evLossBb: Number(row.evLossBbPer100 || 0) / 100,
-                    }));
-                    downloadDossierFile('smarter-poker-diagnostic-dossier.csv', 'text/csv;charset=utf-8', formatCoachDossierCsv({ gameId: 'diagnostic', hands: rows }));
+                    downloadDossierFile(
+                      'smarter-poker-diagnostic-dossier.csv',
+                      'text/csv;charset=utf-8',
+                      formatCoachDossierCsv({ gameId: 'diagnostic', hands: buildDossierHands() }),
+                    );
                   }}
                 >
                   Export Coach Dossier (CSV)
@@ -118,6 +180,7 @@ export default function DiagnosticPage() {
                 <button
                   type="button"
                   className="sd-button"
+                  disabled={!hasExportData}
                   onClick={() => {
                     downloadDossierFile(
                       'smarter-poker-diagnostic-dossier.json',
@@ -125,13 +188,15 @@ export default function DiagnosticPage() {
                       formatCoachDossierJson({
                         gameId: 'diagnostic',
                         gameTitle: 'GTO Diagnostic & Leak Index',
-                        hands: (lp.byPosition || []).map((row) => ({
-                          heroPosition: row.key,
-                          hands: row.hands,
-                          accuracyPct: row.accuracyPct,
-                          evLossBbPer100: row.evLossBbPer100,
-                          correct: Number(row.accuracyPct || 0) >= 80,
-                        })),
+                        diagnosticSummary: {
+                          totalHands: lp.totalHands,
+                          measuredEvHands: lp.measuredEvHands,
+                          accuracyPct: lp.accuracyPct,
+                          evLossBbPer100: lp.evLossBbPer100,
+                          byPosition: lp.byPosition,
+                          byStreet: lp.byStreet,
+                        },
+                        hands: buildDossierHands(),
                       }),
                     );
                   }}
@@ -148,6 +213,24 @@ export default function DiagnosticPage() {
                       <div key={row.key} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
                         <div className={at.barHead} style={{ margin: 0 }}>
                           <strong>{row.key} ({countLabel(row.hands, 'Hand')})</strong>
+                          <span className={at.ice}>
+                            {row.accuracyPct}% Accuracy{row.evLossBbPer100 !== null ? ` · -${row.evLossBbPer100} bb/100` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {lp.byStreet?.length > 0 && (
+                <section className={`sd-panel ${at.panel}`}>
+                  <h2 className={at.sectionTitle}>Leak Breakdown By Street</h2>
+                  <div className={at.list}>
+                    {lp.byStreet.map((row) => (
+                      <div key={row.key} className={at.listRow} style={{ display: 'grid', gap: 4 }}>
+                        <div className={at.barHead} style={{ margin: 0 }}>
+                          <strong style={{ textTransform: 'capitalize' }}>{row.key} ({countLabel(row.hands, 'Hand')})</strong>
                           <span className={at.ice}>
                             {row.accuracyPct}% Accuracy{row.evLossBbPer100 !== null ? ` · -${row.evLossBbPer100} bb/100` : ''}
                           </span>

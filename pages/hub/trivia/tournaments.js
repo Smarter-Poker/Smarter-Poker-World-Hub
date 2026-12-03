@@ -17,7 +17,7 @@ import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardContr
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
-import { RoundRecapPanel, TournamentCommandDeck } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
+import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -44,6 +44,9 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/NightlyLateArrivalCard';
+import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
+import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
 import { clockHeartbeatTick, dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
@@ -75,8 +78,8 @@ import {
     shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
+    formatCountdown,
     secondsUntil,
-    serverNowMs,
     tournamentConnectedPollDelay,
     tournamentEntryDialogAction,
     tournamentErrorMessage,
@@ -115,6 +118,7 @@ function nightlyUrl(action, params = {}) {
 }
 
 async function nightlyRequest(action, { method = 'GET', params, body, signal } = {}) {
+    const startedAt = monotonicNow();
     const response = await authedFetch(nightlyUrl(action, params), {
         method,
         signal,
@@ -130,6 +134,8 @@ async function nightlyRequest(action, { method = 'GET', params, body, signal } =
         const code = response.status === 429 ? 'rate_limited' : payload?.error || 'internal_error';
         throw new TournamentApiError(code, response.status, payload);
     }
+    // Round-trip timing for the server-anchored clock (never sent anywhere).
+    Object.defineProperty(payload, '__timing', { value: { startedAt, receivedAt: monotonicNow() }, enumerable: false });
     return payload;
 }
 
@@ -175,7 +181,7 @@ function downloadCalendarReminder(tournament) {
     const startsAt = calendarStamp(tournament?.startsAt);
     if (!startsAt || typeof document === 'undefined') return;
     const plannedEndAt = calendarStamp(tournament?.plannedEndAt);
-    const title = String(tournament?.name || 'Smarter.Poker Nightly Trivia Tournament').replace(/[\r\n,;]/g, ' ');
+    const title = nightlyDisplayName(tournament?.name, 'Smarter.Poker Nightly Trivia Tournament').replace(/[\r\n,;]/g, ' ');
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -234,6 +240,8 @@ function TournamentPageExperience({ user, authLoading }) {
     const [history, setHistory] = useState(null);
     const [activeTab, setActiveTab] = useState('run');
     const [detailsOpen, setDetailsOpen] = useState(false);
+    const pageRootRef = useRef(null);
+    useTournamentFrameInsets(pageRootRef);
     const [answerFeedback, setAnswerFeedback] = useState(null);
     const [recapDialogKey, setRecapDialogKey] = useState('');
     const [bracketRound, setBracketRound] = useState(1);
@@ -250,8 +258,10 @@ function TournamentPageExperience({ user, authLoading }) {
     const [answerSyncing, setAnswerSyncing] = useState(false);
     const [playError, setPlayError] = useState('');
     const [walkthroughDismissed, setWalkthroughDismissed] = useState(true);
-    const [clockAnchor, setClockAnchor] = useState({ serverTime: null, receivedAt: null });
+    const [clockAnchor, setClockAnchor] = useState(null);
     const [nowMs, setNowMs] = useState(Date.now());
+    // Never ahead of the server: the automatic time-out skip waits for this clock.
+    const [timeoutNowMs, setTimeoutNowMs] = useState(Date.now());
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [reviewSessionId, setReviewSessionId] = useState('');
     const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
@@ -358,9 +368,15 @@ function TournamentPageExperience({ user, authLoading }) {
     }, []);
     const anchorClock = useCallback(payload => {
         if (!payload?.serverTime) return;
-        const receivedAt = Date.now();
-        setClockAnchor({ serverTime: payload.serverTime, receivedAt });
-        setNowMs(serverNowMs(payload.serverTime, receivedAt, receivedAt));
+        const timing = payload.__timing || { startedAt: null, receivedAt: monotonicNow() };
+        const next = buildClockAnchor({ serverTime: payload.serverTime, ...timing });
+        if (!next) return;
+        setClockAnchor(current => {
+            const chosen = chooseClockAnchor(current, next);
+            setNowMs(displayNowMs(chosen));
+            setTimeoutNowMs(conservativeNowMs(chosen));
+            return chosen;
+        });
     }, []);
 
     const resetTournamentContext = useCallback(() => {
@@ -434,7 +450,8 @@ function TournamentPageExperience({ user, authLoading }) {
 
     useEffect(() => {
         const tick = window.setInterval(() => {
-            setNowMs(serverNowMs(clockAnchor.serverTime, clockAnchor.receivedAt, Date.now()));
+            setNowMs(displayNowMs(clockAnchor));
+            setTimeoutNowMs(conservativeNowMs(clockAnchor));
         }, 1000);
         return () => window.clearInterval(tick);
     }, [clockAnchor]);
@@ -1265,8 +1282,16 @@ function TournamentPageExperience({ user, authLoading }) {
     }, [beginTournamentAction, canAdoptTournamentAction, loadCore, pending, tournamentId]);
 
     const questionSeconds = useMemo(() => secondsUntil(activeQuestion?.deadlineAt, nowMs), [activeQuestion?.deadlineAt, nowMs]);
+    // The header pill carries the round's own clock; the ring carries the question's.
+    const roundSecondsLeft = useMemo(
+        () => secondsUntil(myRun?.current?.deadlineAt || session?.expiresAt || null, nowMs),
+        [myRun?.current?.deadlineAt, nowMs, session?.expiresAt],
+    );
+    // The skip the page sends by itself waits for the clock that can only run
+    // behind the server, so lag never costs a question the server would accept.
+    const timeoutSeconds = useMemo(() => secondsUntil(activeQuestion?.deadlineAt, timeoutNowMs), [activeQuestion?.deadlineAt, timeoutNowMs]);
     useEffect(() => {
-        if (!activeQuestion?.id || questionSeconds !== 0 || pending || timeoutSentRef.current === activeQuestion.id) return;
+        if (!activeQuestion?.id || timeoutSeconds !== 0 || pending || timeoutSentRef.current === activeQuestion.id) return;
         timeoutSentRef.current = activeQuestion.id;
         // Never overwrite an unresolved answer attempt (which already owns this
         // question's clientNonce) with a synthetic skip. Read authoritative server
@@ -1276,7 +1301,7 @@ function TournamentPageExperience({ user, authLoading }) {
             return;
         }
         void submitAnswer(-1);
-    }, [activeQuestion?.id, pending, playError, questionSeconds, refreshSession, selectedAnswer, submitAnswer]);
+    }, [activeQuestion?.id, pending, playError, timeoutSeconds, refreshSession, selectedAnswer, submitAnswer]);
     const lastHeartbeatSecRef = useRef(null);
     useEffect(() => {
         setSelectedAnswer(null);
@@ -1391,7 +1416,7 @@ function TournamentPageExperience({ user, authLoading }) {
     }, [bracketRound, myBracketFocus, selectRound]);
 
     const viewState = tournamentViewState({ tournament, myRun, receipt, session, nowMs });
-    const title = tournament?.name || 'Nightly Trivia Tournament';
+    const title = nightlyDisplayName(tournament?.name);
     const reviewableHistoryRounds = useMemo(
         () => (Array.isArray(myRun?.history) ? myRun.history.filter(row => Boolean(row?.sessionId)) : []),
         [myRun?.history],
@@ -1574,7 +1599,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
                 />
                 <HubPageSummarySchema page="trivia-tournaments" />
-                <div className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
+                <div ref={pageRootRef} className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
                     <UniversalHeader pageDepth={2} />
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
@@ -1625,8 +1650,8 @@ function TournamentPageExperience({ user, authLoading }) {
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
                                 subtitle={`Question ${activeQuestion.position} Of ${session?.questionCount || tournament.format?.questionsPerRound || ''}`}
-                                pill={Number.isFinite(questionSeconds) ? `${questionSeconds} Sec` : 'Server Time'}
-                                pillInk={Number.isFinite(questionSeconds) && questionSeconds <= 5 ? 'red' : 'blue'}
+                                pill={roundSecondsLeft !== null ? `Round ${formatCountdown(roundSecondsLeft)}` : 'Round Live'}
+                                pillInk={roundSecondsLeft !== null && roundSecondsLeft <= 30 ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}
@@ -1675,6 +1700,15 @@ function TournamentPageExperience({ user, authLoading }) {
                                     detailsOpen={detailsOpen}
                                     onToggleDetails={() => setDetailsOpen(open => !open)}
                                 />
+                                {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
+                                    <NightlyLateArrivalCard
+                                        tournament={tournament}
+                                        signedIn={signedIn}
+                                        onSignIn={signIn}
+                                        onWatchLive={() => { setDetailsOpen(false); setActiveTab('bracket'); }}
+                                        onOpenEvent={(id) => { void router.push(`${PAGE_PATH}?tournamentId=${encodeURIComponent(id)}`); }}
+                                    />
+                                ) : null}
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <NightlySpectatorBanner
                                     tournament={tournament}

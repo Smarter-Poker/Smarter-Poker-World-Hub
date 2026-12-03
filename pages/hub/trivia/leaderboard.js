@@ -19,6 +19,7 @@ import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { eloTierInk } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import {
     TRIVIA_PERIOD_FILTERS,
@@ -535,9 +536,9 @@ export default function TriviaLeaderboard() {
                                     {stale ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>{online ? 'Live Updates Paused. The Last Verified Board Remains Visible.' : 'Offline. The Last Verified Board Remains Visible.'}</p></section> : null}
                                     {partial ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>Partial Board: Some Verified Runs Are Outside The Current Read Window.</p></section> : null}
                                     {validBoard === SOLO_BOARD ? <p className="trivia-progress-intro">One Best Verified {triviaModeLabel(validMode)} Run Per Entrant. Equal Scores Share A Rank, And The Next Rank Skips.</p> : null}
-                                    {validBoard === PVP_ELO_BOARD ? <p className="trivia-progress-intro">Ranked Head To Head Elo Ratings For Humans And Smarter Horses. Tiers Span Bronze Through Master Based On Settled Match Results.</p> : null}
+                                    {validBoard === PVP_ELO_BOARD ? <p className="trivia-progress-intro">Ranked Head To Head Elo Ratings For Humans And House Players. Tiers Span Bronze Through Master Based On Settled Match Results.</p> : null}
                                     {validBoard === SEASON_BOARD ? <p className="trivia-progress-intro">Monthly Nightly Championship Standings. Top {formatTriviaDisplayNumber(seasonMeta?.qualifierCutoff || 20)} Qualify For The End-Of-Month Finale And Permanent Season Badges.</p> : null}
-                                    {validBoard === TOURNAMENT_BOARD && tournament ? <p className="trivia-progress-intro">{tournament.name || 'Nightly Trivia Tournament'} · {formatEventDate(tournament)} · {validScope === 'human' ? 'Humans Only' : 'All Players'}</p> : null}
+                                    {validBoard === TOURNAMENT_BOARD && tournament ? <p className="trivia-progress-intro">{nightlyDisplayName(tournament.name)} · {formatEventDate(tournament)} · {validScope === 'human' ? 'Humans Only' : 'All Players'}</p> : null}
 
                                     <div className="trivia-progress-leaderboard-grid">
                                         {validBoard === SOLO_BOARD ? <SoloRankDock currentUserId={currentUserId} ranked={rows} partial={partial} onSignIn={handleSignIn} /> : null}

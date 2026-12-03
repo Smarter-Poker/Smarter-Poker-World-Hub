@@ -3,7 +3,7 @@ import styles from './HubCardNavigation.module.css';
 
 // The same filtered cards and real navigation handler as the spatial carousel.
 // This carousel fills its assigned area; WorldHub owns header/rail clearance.
-export function HubCardNavigation({ orbs = [], onOrbSelect }) {
+export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange }) {
     const [activeId, setActiveId] = useState(() => orbs[0]?.id ?? null);
     const cardRefs = useRef(new Map());
     const focusAfterMove = useRef(false);
@@ -11,6 +11,10 @@ export function HubCardNavigation({ orbs = [], onOrbSelect }) {
     const suppressClick = useRef(false);
     const activeIndex = Math.max(0, orbs.findIndex(orb => orb.id === activeId));
     const activeOrb = orbs[activeIndex];
+
+    useEffect(() => {
+        if (typeof onActiveIndexChange === 'function') onActiveIndexChange(activeIndex);
+    }, [activeIndex, onActiveIndexChange]);
 
     useEffect(() => {
         if (activeId !== (activeOrb?.id ?? null)) setActiveId(activeOrb?.id ?? null);

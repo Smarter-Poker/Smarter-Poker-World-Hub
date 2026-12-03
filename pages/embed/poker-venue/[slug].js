@@ -10,12 +10,15 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
  * Embed snippet:
  *   <iframe src="https://smarter.poker/embed/poker-venue/bellagio-poker-room" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
  */
-export default function PokerVenueEmbedPage({ initialSlug }) {
+export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark', initialView = 'both' }) {
   const [venue, setVenue] = useState(null);
   const [liveGames, setLiveGames] = useState([]);
   const [tournaments, setTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const showCash = initialView !== 'tournaments';
+  const showTournaments = initialView !== 'cash';
+  const isLight = initialTheme === 'light';
 
   useEffect(() => {
     if (!initialSlug) return;
@@ -43,11 +46,11 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
           ? String(v.id)
           : (v.venue_type === 'home_game' ? `home_game_${v.id}` : null);
         const [ltRes, dtRes] = await Promise.all([
-          isNumericId
+          showCash && isNumericId
             ? fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
-          dtVenueParam
-            ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          showTournaments && dtVenueParam
+            ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&compact=1&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
         ]);
         if (cancelled) return;
@@ -66,7 +69,7 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
       });
 
     return () => { cancelled = true; };
-  }, [initialSlug]);
+  }, [initialSlug, showCash, showTournaments]);
 
   const openStatus = venue ? getVenueOpenStatus(venue) : null;
   const venueUrl = venue?.slug
@@ -79,7 +82,7 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
         <title>{venue ? `${venue.name} Live Games & Tournaments - Smarter.Poker` : 'Poker Room Live Schedule - Smarter.Poker'}</title>
         <meta name="robots" content="noindex, follow" />
       </Head>
-      <div className="pnm-embed-shell">
+      <div className={`pnm-embed-shell${isLight ? ' pnm-embed-theme-light' : ''}`} data-embed-theme={initialTheme} data-embed-view={initialView}>
         <header className="pnm-embed-header">
           <div>
             <h1 className="pnm-embed-title">{venue?.name || 'Poker Room Schedule'}</h1>
@@ -100,6 +103,7 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
 
         {!loading && !error && venue && (
           <div className="pnm-embed-grid">
+            {showCash && (
             <section className="pnm-embed-card">
               <h2 className="pnm-embed-section-title">Cash Games Spread</h2>
               {liveGames.length === 0 ? (
@@ -124,7 +128,9 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
                 </ul>
               )}
             </section>
+            )}
 
+            {showTournaments && (
             <section className="pnm-embed-card">
               <h2 className="pnm-embed-section-title">Daily Tournaments</h2>
               {tournaments.length === 0 ? (
@@ -146,6 +152,7 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
                 </ul>
               )}
             </section>
+            )}
           </div>
         )}
 
@@ -258,6 +265,38 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
           color: #94a3b8;
           text-decoration: none;
         }
+        .pnm-embed-theme-light {
+          background: #f8fafc;
+          color: #0f172a;
+        }
+        .pnm-embed-theme-light .pnm-embed-header {
+          border-bottom-color: rgba(15, 23, 42, 0.14);
+        }
+        .pnm-embed-theme-light .pnm-embed-title {
+          color: #0f172a;
+        }
+        .pnm-embed-theme-light .pnm-embed-sub,
+        .pnm-embed-theme-light .pnm-embed-empty,
+        .pnm-embed-theme-light .pnm-embed-muted,
+        .pnm-embed-theme-light .pnm-embed-footer a {
+          color: #475569;
+        }
+        .pnm-embed-theme-light .pnm-embed-card {
+          background: #ffffff;
+          border-color: rgba(15, 23, 42, 0.12);
+        }
+        .pnm-embed-theme-light .pnm-embed-section-title {
+          color: #0369a1;
+        }
+        .pnm-embed-theme-light .pnm-embed-row {
+          border-bottom-color: rgba(15, 23, 42, 0.08);
+        }
+        .pnm-embed-theme-light .pnm-embed-row-main {
+          color: #0f172a;
+        }
+        .pnm-embed-theme-light .pnm-embed-row-meta {
+          color: #0284c7;
+        }
       `}</style>
     </>
   );
@@ -265,8 +304,12 @@ export default function PokerVenueEmbedPage({ initialSlug }) {
 
 export async function getServerSideProps(context) {
   const slug = String(context.params?.slug || '').trim();
+  const rawTheme = String(Array.isArray(context.query?.theme) ? context.query.theme[0] : (context.query?.theme || '')).toLowerCase();
+  const rawView = String(Array.isArray(context.query?.view) ? context.query.view[0] : (context.query?.view || '')).toLowerCase();
+  const initialTheme = rawTheme === 'light' ? 'light' : 'dark';
+  const initialView = ['cash', 'tournaments', 'both'].includes(rawView) ? rawView : 'both';
   context.res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
   return {
-    props: { initialSlug: slug },
+    props: { initialSlug: slug, initialTheme, initialView },
   };
 }

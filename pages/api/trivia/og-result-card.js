@@ -15,7 +15,7 @@ function serviceClient() {
 }
 
 export function resolveOgPlayerLabel(profile) {
-    if (profile?.is_horse === true) return 'Smarter Horse';
+    if (profile?.is_horse === true) return 'House Player';
     return String(profile?.display_name || profile?.username || 'Smarter.Poker Player').trim() || 'Smarter.Poker Player';
 }
 

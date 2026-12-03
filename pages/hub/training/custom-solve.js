@@ -294,13 +294,20 @@ export default function CustomSolvePage() {
   const [queueStatus, setQueueStatus] = useState(null);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queuedJobs, setQueuedJobs] = useState([]);
+  const [queueListError, setQueueListError] = useState('');
 
   const refreshQueueJobs = useCallback(async () => {
     try {
       const res = await trainingFetch('/api/training/custom-solve-queue');
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && Array.isArray(json.jobs)) {
-        setQueuedJobs(json.jobs);
+      const rows = Array.isArray(json?.requests)
+        ? json.requests
+        : (Array.isArray(json?.jobs) ? json.jobs : null);
+      if (res.ok && json?.success && rows) {
+        setQueuedJobs(rows);
+        setQueueListError('');
+      } else if (res.status === 401) {
+        setQueueListError('Sign In To View And Queue On-Demand PioSOLVER 3.8.0 Solves.');
       }
     } catch { /* non-blocking queue list */ }
   }, []);
@@ -525,7 +532,7 @@ export default function CustomSolvePage() {
       setQueueStatus({ ok: false, text: 'Unable To Submit Custom Solve Request Right Now.' });
     }
     setQueueLoading(false);
-  }, [heroPos, villainPos, stackDepth, selectedBoard]);
+  }, [heroPos, villainPos, stackDepth, selectedBoard, refreshQueueJobs]);
 
   return (
     <>
@@ -749,6 +756,11 @@ export default function CustomSolvePage() {
                 Refresh Queue
               </button>
             </div>
+            {queueListError && (
+              <p className={at.small} style={{ color: '#f87171', marginBottom: 8 }}>
+                {queueListError}
+              </p>
+            )}
             {queuedJobs.length === 0 ? (
               <p className={at.small}>No Custom Solve Jobs Queued Yet. Pick A 3-Card Flop Above To Queue A Dedicated PioSOLVER 3.8.0 Solve.</p>
             ) : (

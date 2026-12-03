@@ -153,12 +153,15 @@ export default async function handler(req, res) {
           for (const [cls, nlCell] of Object.entries(matrix.legacyGrid)) {
             const eqCell = eq.grid[cls];
             if (!eqCell) continue;
-            const deltaAgg = +((nlCell.bet + nlCell.raise) - (eqCell.bet + eqCell.raise)).toFixed(1);
+            // legacyGrid.raise already sums (raise + bet + all_in) — do NOT add nlCell.bet again!
+            const nlAgg = Number(nlCell.raise || 0);
+            const eqAgg = Number(eqCell.raise || 0);
+            const deltaAgg = +(nlAgg - eqAgg).toFixed(1);
             if (Math.abs(deltaAgg) >= 15) {
               topShifts.push({
                 handClass: cls,
-                nodelockAggPct: +(nlCell.bet + nlCell.raise).toFixed(1),
-                equilibriumAggPct: +(eqCell.bet + eqCell.raise).toFixed(1),
+                nodelockAggPct: +nlAgg.toFixed(1),
+                equilibriumAggPct: +eqAgg.toFixed(1),
                 deltaAggPct: deltaAgg,
                 nodelockEvBb: nlCell.ev,
               });

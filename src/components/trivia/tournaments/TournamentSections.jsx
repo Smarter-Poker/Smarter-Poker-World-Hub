@@ -4,6 +4,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
 import {
     TOURNAMENT_TABS,
@@ -111,21 +112,53 @@ export function TournamentStateBanner({ title, message, tone = 'blue', role = 's
     );
 }
 
+// Phones show the four views a player needs during an event; the rest open
+// from More. TOURNAMENT_TABS stays the single list of views.
+const PRIMARY_TAB_IDS = new Set(['run', 'bracket', 'field', 'results']);
+
 export function TournamentTabs({ value, onChange, disabled = [] }) {
+    const [moreOpen, setMoreOpen] = useState(false);
+    const primary = TOURNAMENT_TABS.filter(tab => PRIMARY_TAB_IDS.has(tab.id));
+    const secondary = TOURNAMENT_TABS.filter(tab => !PRIMARY_TAB_IDS.has(tab.id));
+    const activeSecondary = secondary.find(tab => tab.id === value) || null;
+    const pick = (id) => {
+        setMoreOpen(false);
+        onChange(id);
+    };
+    const renderTab = (tab, extra = {}) => (
+        <button
+            key={tab.id}
+            type="button"
+            className="tc-word"
+            aria-pressed={value === tab.id}
+            disabled={disabled.includes(tab.id)}
+            onClick={() => pick(tab.id)}
+            {...extra}
+        >
+            {tab.label}
+        </button>
+    );
     return (
-        <nav className="tt-tabs" aria-label="Nightly Tournament Views">
-            {TOURNAMENT_TABS.map(tab => (
-                <button
-                    key={tab.id}
-                    type="button"
-                    className="tc-word"
-                    aria-pressed={value === tab.id}
-                    disabled={disabled.includes(tab.id)}
-                    onClick={() => onChange(tab.id)}
-                >
-                    {tab.label}
-                </button>
-            ))}
+        <nav
+            className="tt-tabs"
+            aria-label="Nightly Tournament Views"
+            data-more-open={moreOpen ? 'true' : 'false'}
+            onKeyDown={(event) => { if (event.key === 'Escape' && moreOpen) { setMoreOpen(false); event.stopPropagation(); } }}
+        >
+            {primary.map(tab => renderTab(tab))}
+            <button
+                type="button"
+                className="tc-word tt-tabs__more-toggle"
+                data-tabs-more-toggle="true"
+                data-holds-active={activeSecondary ? 'true' : 'false'}
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen(open => !open)}
+            >
+                {activeSecondary ? `More: ${activeSecondary.label}` : 'More'}
+            </button>
+            <div id="tt-tabs-more" className="tt-tabs__more" data-tabs-more="true">
+                {secondary.map(tab => renderTab(tab, { 'data-tab-secondary': 'true' }))}
+            </div>
         </nav>
     );
 }
@@ -1011,7 +1044,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
             {signedIn && !loading && !error && (history?.items || []).length > 0 ? (
                 <ol className="tt-history-list" start={offset + 1}>{history.items.map(item => (
                     <li key={item.tournamentId}>
-                        <strong>{item.name || 'Nightly Trivia Tournament'}</strong>
+                        <strong>{nightlyDisplayName(item.name)}</strong>
                         <span>{item.localDate}</span>
                         <span>{item.rank ? `Rank ${exactDiamonds(item.rank)}` : toTitleCase(item.state)}</span>
                         <span className="tt-actions">

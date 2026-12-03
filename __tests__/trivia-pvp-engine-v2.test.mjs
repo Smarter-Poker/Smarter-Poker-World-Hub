@@ -74,7 +74,7 @@ test('horses: full fleet, persona/tier model, secret-seeded plan, no stake input
     // The horse answers through the same engine v3 RPC as a human browser.
     assert.match(engineSql, /public\.trivia_session_answer_v3\(v_s\.id, v_plan\.horse_id/);
     const dto = toPvpDto({ state: 'playing', match: { id: U, opponent: { kind: 'horse', display_name: 'Clover', is_horse: true } } });
-    assert.equal(dto.match.opponent.label, 'Smarter Horse');
+    assert.equal(dto.match.opponent.label, 'House Player');
     assert.equal(dto.match.opponent.isHorse, true);
 });
 
@@ -259,7 +259,7 @@ test('transport validation and DTO allowlist', () => {
     assert.equal(quote.joinsEnabled, true);
     assert.equal(quote.horseFallbackEnabled, true);
     assert.equal(toPvpQuoteDto(rawQuote, { horsesAllowed: false }).horseFallbackEnabled, false);
-    assert.equal(quote.horseLabel, 'Smarter Horse');
+    assert.equal(quote.horseLabel, 'House Player');
     assert.equal('secret' in quote, false);
 
     const history = toPvpHistoryDto({
@@ -274,8 +274,8 @@ test('transport validation and DTO allowlist', () => {
             match_id: U, session_id: U, answer_key: [1],
         }],
     });
-    assert.equal(history.items[0].opponent.displayName, 'Smarter Horse');
-    assert.equal(history.items[0].opponent.label, 'Smarter Horse');
+    assert.equal(history.items[0].opponent.displayName, 'House Player');
+    assert.equal(history.items[0].opponent.label, 'House Player');
     assert.equal(history.items[0].stakeReference, 'pvp_stake_ref');
     assert.deepEqual(history.items[0].receipts[0], { reference: 'pvp_match_win_ref', kind: 'pvp_win', amount: 45 });
     for (const leak of ['match_id', 'session_id', 'answer_key']) assert.equal(leak in history.items[0], false);

@@ -24,7 +24,6 @@ const WAVE4 = 'training-wave4-spin-pio380-20261202';
 const WAVE5 = 'training-wave5-pio380-20261202';
 const WAVE6 = 'training-wave6-pio380-20261202';
 const WAVE8 = 'training-wave8-pio380-20261202';
-const WAVE9 = 'training-wave9-pio380-20261202';
 
 export const PIO_V31_LEVELS = 10;
 export const PIO_V31_QUESTIONS_PER_LEVEL = 60;
@@ -104,7 +103,7 @@ const blinds = new Set(['SB', 'BB']);
 export const PIO_V31_GAME_CATALOG = Object.freeze({
   'cash-002': Object.freeze({
     title: 'C-Bet Clinic',
-    formats: Object.freeze(['cash', 'cash_raked_wave8', 'multistreet_wave8']),
+    formats: Object.freeze(['cash', 'cash_raked_wave5', 'cash_raked_wave8', 'multistreet_wave8']),
     acceptsSpot: (spot) => ['cbet', 'delayed_cbet'].includes(spot.nodeRole),
   }),
   'cash-003': Object.freeze({
@@ -466,7 +465,7 @@ export function pioV31GamesForSpot(spot) {
   if (!spot || !spot.format) return [];
   if (
     spot.potType !== 'srp'
-    && !(spot.potType === 'straddle' && spot.format === 'cash_live_wave8')
+    && !(['straddle', 'straddle_srp'].includes(spot.potType) && ['cash_live_wave8', 'cash_wave2'].includes(spot.format))
     && !(spot.potType === '3bet' && spot.format === 'cash_wave2')
     && !(spot.potType === 'limped' && spot.format === 'spins_wave4')
     && !(spot.potType === '4bet' && spot.format === 'cash_wave5')

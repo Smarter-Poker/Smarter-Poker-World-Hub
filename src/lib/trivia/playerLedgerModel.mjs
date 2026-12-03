@@ -100,7 +100,7 @@ export function buildUnifiedTriviaLedger(nightlyItems, pvpItems, { limit = 25 } 
     for (const item of Array.isArray(pvpItems) ? pvpItems : []) {
         if (!item || typeof item !== 'object') continue;
         const opponentName = item.opponent?.isHorse
-            ? 'Smarter Horse'
+            ? 'House Player'
             : (item.opponent?.displayName || item.opponent?.label || 'Opponent');
         const outcome = String(item.outcome || '').toLowerCase();
         const outcomeLabel = outcome === 'win'

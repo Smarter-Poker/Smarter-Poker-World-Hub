@@ -2778,6 +2778,54 @@ class Wave3CollectorHardeningTests(unittest.TestCase):
         self.assertIsNotNone(rec)
         self.assertEqual(rec["guaranteed"], 1000)
 
+    def test_merge_pa_next_data_rich_fields_enriches_without_dropping_rows(self):
+        html_recs = [
+            {
+                "venue_id": 1828,
+                "day_of_week": "Monday",
+                "start_time": "7:00PM",
+                "buy_in": 120,
+                "guaranteed": None,
+                "starting_stack": None,
+                "level_duration_minutes": None,
+                "late_registration": None,
+                "structure_sheet_url": None,
+            },
+            {
+                "venue_id": 1828,
+                "day_of_week": "Tuesday",
+                "start_time": "12:00PM",
+                "buy_in": 80,
+                "guaranteed": 2000,
+                "starting_stack": None,
+                "level_duration_minutes": None,
+                "late_registration": None,
+                "structure_sheet_url": None,
+            },
+        ]
+        next_data_recs = [
+            {
+                "venue_id": 1828,
+                "day_of_week": "Monday",
+                "start_time": "7:00 PM",
+                "buy_in": 120,
+                "guaranteed": 5000,
+                "starting_stack": 20000,
+                "level_duration_minutes": 20,
+                "late_registration": "Level 6",
+                "structure_sheet_url": "https://www.pokeratlas.com/structures/mon.pdf",
+            },
+        ]
+        enriched_count = DAEMON.merge_pa_next_data_rich_fields(html_recs, next_data_recs)
+        self.assertGreaterEqual(enriched_count, 1)
+        self.assertEqual(len(html_recs), 2)
+        self.assertEqual(html_recs[0]["starting_stack"], 20000)
+        self.assertEqual(html_recs[0]["level_duration_minutes"], 20)
+        self.assertEqual(html_recs[0]["late_registration"], "Level 6")
+        self.assertEqual(html_recs[0]["guaranteed"], 5000)
+        self.assertEqual(html_recs[0]["structure_sheet_url"], "https://www.pokeratlas.com/structures/mon.pdf")
+        self.assertEqual(html_recs[1]["buy_in"], 80)
+
 
 if __name__ == "__main__":
     unittest.main()

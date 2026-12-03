@@ -225,11 +225,18 @@ export function estimateQuestionBytes(questions) {
 /**
  * Lightweight 20-hand study review pack pre-cache (separate namespace from
  * signed campaign packs so campaign custody invariants stay 100% untouched).
+ * Scoped by userId + canonical gameId so shared devices never leak study history.
  */
-export async function cacheQuestionsOffline(gameId, questions) {
+function studyPackKey(gameId, userId = 'anon') {
+  const safeUser = String(userId || 'anon').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'anon';
+  const safeGame = String(gameId || 'arena').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'arena';
+  return `training_study_pack:v${OFFLINE_QUESTION_CACHE_VERSION}:${safeUser}:${safeGame}`;
+}
+
+export async function cacheQuestionsOffline(gameId, questions, userId = 'anon') {
   if (!gameId || !Array.isArray(questions) || questions.length === 0) return false;
   try {
-    const key = `training_study_pack:v${OFFLINE_QUESTION_CACHE_VERSION}:${String(gameId).slice(0, 80)}`;
+    const key = studyPackKey(gameId, userId);
     const existing = await idbGet(key);
     const prev = Array.isArray(existing?.questions) ? existing.questions : [];
     const byId = new Map();
@@ -237,7 +244,28 @@ export async function cacheQuestionsOffline(gameId, questions) {
       if (q && q.id) byId.set(String(q.id), q);
     }
     const merged = [...byId.values()].slice(-20);
-    await idbSet(key, { version: OFFLINE_QUESTION_CACHE_VERSION, gameId, updatedAt: Date.now(), questions: merged }, CACHE_TTL_MS);
+    await idbSet(key, { version: OFFLINE_QUESTION_CACHE_VERSION, gameId, userId, updatedAt: Date.now(), questions: merged }, CACHE_TTL_MS);
+    const persisted = await idbGet(key);
+    return Boolean(persisted && Array.isArray(persisted.questions));
+  } catch {
+    return false;
+  }
+}
+
+export async function getOfflineStudyPack(gameId, userId = 'anon') {
+  if (!gameId) return [];
+  try {
+    const record = await idbGet(studyPackKey(gameId, userId));
+    return Array.isArray(record?.questions) ? record.questions : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function clearOfflineStudyPack(gameId, userId = 'anon') {
+  if (!gameId) return false;
+  try {
+    await idbDelete(studyPackKey(gameId, userId));
     return true;
   } catch {
     return false;

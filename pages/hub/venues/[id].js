@@ -47,7 +47,7 @@ import { addVenueFavorite, removeVenueFavorite } from '../../../src/services/pok
 import { formatGameType } from '../../../src/utils/pokerFormatters';
 import { openNativeMaps as openNativeMapsUtil, buildVenueAddress, getMapProviderName } from '../../../src/utils/openNativeMaps';
 import dynamic from 'next/dynamic';
-const PreSessionWarmupCard = dynamic(() => import('../../../src/components/training/PreSessionWarmupCard'), { ssr: false });
+import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
 import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';
@@ -66,6 +66,8 @@ import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../.
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
 import VenuePersonalStatsBadge from '../../../src/components/poker-near-me/VenuePersonalStatsBadge';
 import VenueActivityTrendsChart from '../../../src/components/poker-near-me/VenueActivityTrendsChart';
+import NextStartingEventBanner from '../../../src/components/poker-near-me/NextStartingEventBanner';
+import VenueTrustBreakdown from '../../../src/components/poker-near-me/VenueTrustBreakdown';
 import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
@@ -1232,11 +1234,18 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     });
     writePnmOfflineCache('venue:' + String(venue.id || id), {
       id: venue.id,
+      slug: venue.slug || null,
       name: venue.name,
       city: venue.city,
       state: venue.state,
       address: venue.address,
       phone: venue.phone,
+      website: venue.website || null,
+      venue_type: venue.venue_type || null,
+      timezone: venue.timezone || null,
+      latitude: venue.latitude ?? null,
+      longitude: venue.longitude ?? null,
+      hours: venue.hours || null,
       hours_weekday: venue.hours_weekday,
       hours_weekend: venue.hours_weekend,
       daily_tournaments: venue.daily_tournaments || [],
@@ -1718,11 +1727,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         // Same rule as the mount effect: a signed-out viewer watching this
         // page when somebody checks in would otherwise fire the authenticated
         // route and collect a 401 for it.
-        if (getAuthUser()) {
-          fetch('/api/poker/checkins/whos-here?venue_id=' + id)
-            .then(function(r) { return r.json(); })
-            .then(function(j) { if (j.success) setWhosHere({ total: j.total || 0, people: j.people || [], friends: j.friends || [] }); })
-            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        var rtTok = typeof getAccessToken === 'function' ? getAccessToken() : null;
+        if (rtTok) {
+          if (getAuthUser()) {
+            fetch('/api/poker/checkins/whos-here?venue_id=' + encodeURIComponent(id), {
+              headers: { Authorization: 'Bearer ' + rtTok },
+            })
+              .then(function(r) { return r.ok ? r.json() : null; })
+              .then(function(j) { if (j && j.success) setWhosHere({ total: j.total || 0, people: j.people || [], friends: j.friends || [] }); })
+              .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+          }
         }
         // Delayed refresh — let DB write settle
         setTimeout(function () {
@@ -2210,11 +2224,15 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         // unlocks verified reviews) may have failed. Say which.
         setCheckinError(geoNote ? ('Checked in. ' + geoNote + ' Verified review rewards require location access.') : '');
         await fetchCheckins();
-        // Refresh Who's Here indicator
-        fetch('/api/poker/checkins/whos-here?venue_id=' + id)
-          .then(function(r) { return r.json(); })
-          .then(function(j) { if (j.success) setWhosHere({ total: j.total || 0, people: j.people || [], friends: j.friends || [] }); })
-          .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        // Refresh Who's Here indicator (requires Bearer auth token)
+        if (fetchHeaders['Authorization']) {
+          fetch('/api/poker/checkins/whos-here?venue_id=' + encodeURIComponent(id), {
+            headers: { Authorization: fetchHeaders['Authorization'] },
+          })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(j) { if (j && j.success) setWhosHere({ total: j.total || 0, people: j.people || [], friends: j.friends || [] }); })
+            .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+        }
         try { busEmit.venueCheckinCreated(id, venue?.name || '', userId); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
         // Refresh enhancement data (leaderboard, activity) after check-in
         setTimeout(function () {
@@ -2231,7 +2249,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             .then(function(j) { if (j.success) setPopularHours({ hours: j.hours || [], maxCount: j.maxCount || 1, peakHour: j.peakHour || '' }); })
             .catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
         }, 500);
-        setTimeout(function () { setCheckinConfirm(false); }, 3000);
+        setTimeout(function () { setCheckinConfirm(false); }, 8000);
       } else {
         throw new Error(json.error || 'Check-in failed');
       }
@@ -2766,6 +2784,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
               {typeof VenuePersonalStatsBadge === 'function' && (
                 <VenuePersonalStatsBadge venue={venue} />
+              )}
+              {typeof VenueTrustBreakdown === 'function' && (
+                <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
               )}
               {typeof VenueActivityTrendsChart === 'function' && (
                 <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
@@ -3445,6 +3466,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <h2 className="section-title">Daily Tournament Schedule</h2>
+                {typeof NextStartingEventBanner === 'function' && (
+                  <NextStartingEventBanner
+                    tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
+                    timeZone={venueZone}
+                    title="Next Starting Event At This Room"
+                  />
+                )}
                 <div className="schedule-table-matrix-wrap" style={{ overflowX: 'auto', marginTop: '12px' }}>
                   <table className="daily-tournaments-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
                     <caption className="sr-only">
@@ -3898,23 +3926,36 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
               {/* Check-in Confirmation */}
               {checkinConfirm && (
-                <div className="checkin-confirm-banner" style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
+                <div className="checkin-confirm-banner" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Checked In! Others Can See You&apos;Re Here.
                   </div>
-                  <button
-                    onClick={function() { router.push('/hub/social-media?checkin_venue=' + encodeURIComponent(venue?.name || '') + '&checkin_id=' + id); }}
-                    style={{
-                      background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
-                      borderRadius: 0, padding: '4px 10px', color: '#00D4FF',
-                      fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
-                    }}
-                  >
-                    Share To Feed
-                  </button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <Link
+                      href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue?.name || '')}`}
+                      style={{
+                        background: 'rgba(16,185,129,0.18)', border: '1px solid rgba(16,185,129,0.4)',
+                        borderRadius: 0, padding: '6px 10px', color: '#6ee7b7',
+                        fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Log Session
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={function() { router.push('/hub/social-media?checkin_venue=' + encodeURIComponent(venue?.name || '') + '&checkin_id=' + id); }}
+                      style={{
+                        background: 'rgba(0,212,255,0.15)', border: '1px solid rgba(0,212,255,0.3)',
+                        borderRadius: 0, padding: '6px 10px', color: '#00D4FF',
+                        fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Share To Feed
+                    </button>
+                  </div>
                 </div>
               )}
 

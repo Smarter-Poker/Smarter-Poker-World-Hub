@@ -222,7 +222,7 @@ test('responsive tournament view selectors use honest native button semantics', 
     const tabsEnd = sections.indexOf('export function TournamentEventLedger', tabsStart);
     assert.ok(tabsStart >= 0 && tabsEnd > tabsStart);
     const tabs = sections.slice(tabsStart, tabsEnd);
-    assert.match(tabs, /<nav className="tt-tabs" aria-label="Nightly Tournament Views">/);
+    assert.match(tabs, /<nav\s+className="tt-tabs"\s+aria-label="Nightly Tournament Views"/);
     assert.match(tabs, /type="button"[\s\S]{0,160}aria-pressed=\{value === tab\.id\}/);
     assert.doesNotMatch(tabs, /role="tab(?:list)?"|aria-controls|aria-selected/,
         'a responsive view switcher must not claim an APG tab relationship that desktop does not render');

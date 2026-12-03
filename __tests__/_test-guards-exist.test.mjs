@@ -67,6 +67,7 @@ import './pnm-game-taxonomy.law.test.mjs';
 import './pnm-round3-runtime-and-tools.law.test.mjs';
 import './pnm-round5-hardening.law.test.mjs';
 import './pnm-forensic-hardening.law.test.mjs';
+import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -496,6 +497,8 @@ import './openclaw-workers-secret.test.mjs';
 import './phase7-content-dispatch.test.mjs';
 // Phase 10 dispatcher entry for the Monday fleet digest (2026-10-07).
 import './fleet-weekly-digest-dispatch.test.mjs';
+// Nightly news and magazine image and link sweep dispatcher entry (2026-12-03).
+import './image-health-sweep-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
 // 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
@@ -1196,9 +1199,13 @@ import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
 import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
+import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
+import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
+import './trivia-nightly-hub-countdown.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
+import './trivia-round-question-recap.test.mjs';
 import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
 import './trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs';
 import './trivia-wave-f-perf-seo-ux-ops-20261202.test.mjs';
@@ -1238,6 +1245,7 @@ import './pnm-round4-hardening.law.test.mjs';
 // 2026-12-02: Social media <-> live club cards, club floor panels, waitlist signup,
 // PII redaction, and anti-regression wiring guards.
 import './social-club-live-cards.law.test.mjs';
+import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
 // 2026-12-03: Full Poker Near Me <-> Club Commander <-> Social Clubs triangle
 // integration, home-game address shield, .ics calendar, embed board, waitlist pill,
 // and idempotent bankroll session sync.

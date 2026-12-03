@@ -74,7 +74,7 @@ function formatSeriesRecord(series) {
 }
 
 function displayOpponent(match) {
-    if (match?.opponent?.isHorse) return 'Smarter Horse';
+    if (match?.opponent?.isHorse) return 'House Player';
     return match?.opponent?.displayName || match?.opponent?.label || 'Player';
 }
 
@@ -489,7 +489,7 @@ function PvpOpponentScoutingStrip({ match, historyItems, rivalryCards = [] }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span className="tc-label">Opponent Scouting</span>
                 <span className={isHorse ? 'tc-ink--blue' : 'tc-ink--green'} style={{ fontSize: '0.78rem', fontWeight: 700 }}>
-                    {isHorse ? 'Disclosed Smarter Horse' : 'Human Rival'}
+                    {isHorse ? 'House Player (AI Opponent)' : 'Human Rival'}
                 </span>
             </div>
             <strong style={{ color: '#f2f7ff', fontSize: '0.9rem' }} data-preserve-case="true">
@@ -728,7 +728,7 @@ function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null
                         {items.map((item, index) => {
                             const itemNumber = offset + index + 1;
                             const isHorse = isPvpHorseOpponent(item);
-                            const opponentLabel = item.opponent?.isHorse ? 'Smarter Horse' : (isHorse ? 'Smarter Horse' : (item.opponent?.displayName || 'Player'));
+                            const opponentLabel = item.opponent?.isHorse ? 'House Player' : (isHorse ? 'House Player' : (item.opponent?.displayName || 'Player'));
                             const opponentKey = !isHorse ? resolvePvpOpponentKey(item) : null;
                             const h2h = opponentKey ? computeHeadToHeadSeries(items, opponentKey) : null;
                             return (
@@ -1733,7 +1733,7 @@ export default function PvpCompetitiveExperience({
         }
 
         if (horse) {
-            // Smarter Horse opponents never trigger a direct Friend Challenge rematch.
+            // House Player opponents never trigger a direct Friend Challenge rematch.
             onRequestRematch?.({ isHorse: true, stake: validStake });
             if (validStake) {
                 setNotice(`Selected ${formatDiamonds(validStake)} Diamond Stake. Review The Server Quote And Join When Ready.`);
@@ -2054,7 +2054,7 @@ export default function PvpCompetitiveExperience({
                                 <DataRow label="Questions" value={formatDiamonds(quote.questionCount)} />
                                 <DataRow label="Rules Version" value={quote.rulesVersion} preserveCase />
                                 <DataRow
-                                    label="Smarter Horse"
+                                    label="House Player"
                                     value={pvpHorsesEnabled && quote.horseFallbackEnabled
                                         ? `Eligible After ${quote.horseWaitSeconds.min} To ${quote.horseWaitSeconds.max} Seconds`
                                         : 'Not In Rotation'}
@@ -2097,7 +2097,7 @@ export default function PvpCompetitiveExperience({
                         <div
                             className="trivia-pvp-radar__track"
                             role="progressbar"
-                            aria-label="Smarter Horse Matchmaking Progress"
+                            aria-label="House Player Matchmaking Progress"
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={radarPct}
@@ -2120,8 +2120,8 @@ export default function PvpCompetitiveExperience({
                     </p>
                     <p className="trivia-pvp-fine-print">
                         {dto.ticket?.horseFallbackEnabled
-                            ? 'Until Smarter Horse Becomes Eligible. The Server Owns This Deadline.'
-                            : 'Smarter Horse Fallback Is Not Enabled For This Search.'}
+                            ? 'Until House Player Becomes Eligible. The Server Owns This Deadline.'
+                            : 'House Player Fallback Is Not Enabled For This Search.'}
                     </p>
                     <hr className="tc-rule" />
                     <p className="tc-label">Search Window</p>

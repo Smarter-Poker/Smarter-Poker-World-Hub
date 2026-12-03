@@ -1,0 +1,52 @@
+/* #SMARTERDESIGN plate under the World Hub Trivia card. */
+.plate {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    bottom: 5%;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    max-width: calc(100% - 24px);
+    padding: 6px 14px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    color: #f2f7ff;
+    background: #0a1829;
+    box-shadow: 0 8px 22px rgb(0 0 0 / 55%);
+    font-family: 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+
+.plate:focus-visible {
+    outline: 2px solid #9ee3ff;
+    outline-offset: 2px;
+}
+
+.label {
+    color: #86daff;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.clock {
+    color: #f2f7ff;
+    font: 900 20px / 1 Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.when {
+    color: #bdd0e2;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+@media (max-width: 360px) {
+    .when {
+        display: none;
+    }
+}
