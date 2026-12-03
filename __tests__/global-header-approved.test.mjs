@@ -339,3 +339,8 @@ test('all 305 Hub page modules own the shared header or inherit the app-root fal
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);
   assert.match(appRoot, /hubPageNeedsHeader && <UniversalHeader/);
 });
+
+test('both leather image formats use the black footer-style rim', () => {
+  assert.match(approvedHeaderCss, /--sp-header-rim: linear-gradient\(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a\)/);
+  assert.equal(approvedHeaderCss.split('var(--sp-header-rim)').length - 1, 2);
+});
