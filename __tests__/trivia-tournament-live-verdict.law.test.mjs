@@ -45,7 +45,7 @@ test('the migration widens exactly one thing, for the tournament roster only', (
     assert.match(VERDICT_SQL, /CREATE TABLE public\.trivia_roster_live_verdict/);
     assert.match(VERDICT_SQL, /VALUES \('tournament\.nightly\/roster@1', true,/);
     assert.doesNotMatch(VERDICT_SQL, /VALUES \('pvp\./, 'head-to-head stays hidden until its scope closes');
-    assert.match(VERDICT_SQL, /REVOKE ALL ON TABLE public\.trivia_roster_live_verdict FROM PUBLIC, anon, authenticated;/);
+    assert.match(VERDICT_SQL, /REVOKE ALL ON TABLE public\.trivia_roster_live_verdict FROM PUBLIC, anon, authenticated, service_role;/);
     assert.match(VERDICT_SQL, /v_live := NOT v_reveal AND EXISTS/);
     assert.match(VERDICT_SQL, /IF v_live AND p_display_index >= 0 THEN/, 'a skip carries no verdict');
     // The patch asserts its anchors and its result instead of overwriting a moved function.
