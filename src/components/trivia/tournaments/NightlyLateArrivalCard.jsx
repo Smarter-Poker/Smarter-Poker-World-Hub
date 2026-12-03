@@ -37,7 +37,7 @@ export default function NightlyLateArrivalCard({ tournament, signedIn, onSignIn,
         <section className="tt-late tt-section" data-nightly-late-arrival="true" aria-labelledby="tt-late-title">
             <h2 id="tt-late-title" className="tc-label">Registration Closed At 8:00 PM CT</h2>
             <p className="tt-run__notice tc-ink--silver">
-                Tonight&apos;s Bracket Locked When Round 1 Started, So Entry Is Closed. Watch It Play Out Live
+                The Bracket Locked When Round 1 Started, So Entry Is Closed Tonight. Watch It Play Out Live
                 {next ? `, And Get A Reminder For ${next.label}.` : ', And Enter Tomorrow Before 8:00 PM CT.'}
             </p>
             <div className="tt-actions">
