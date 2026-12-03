@@ -25,7 +25,7 @@ import {
     isNightlySlot,
     switchableEvents,
 } from '../src/components/trivia/tournaments/eventSlots.mjs';
-import { buildLiveDeckModel, chooseTournamentInstance } from '../src/components/trivia/tournaments/tournamentModel.mjs';
+import { buildLiveDeckModel, chooseTournamentInstance, nightlyInviteFromSchedule } from '../src/components/trivia/tournaments/tournamentModel.mjs';
 import { getTournamentHeadline } from '../src/lib/trivia/competitiveLobbyModel.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -129,6 +129,10 @@ test('the deck, lobby headline and calendar feed follow the selected event', () 
     assert.equal(getTournamentHeadline(matinee(), now), 'Today At 1 PM CT');
     assert.equal(getTournamentHeadline(nightly(), now), 'Tonight At 8 PM CT');
     assert.equal(getTournamentHeadline(nightly({ localDate: '2026-12-04', startsAt: '2026-12-05T02:00:00.000Z' }), now), 'Next Nightly At 8 PM CT');
+
+    // The Daily page's "Tonight's Nightly" card keeps pointing at the 8 PM CT event.
+    assert.equal(nightlyInviteFromSchedule({ instances: [matinee(), nightly()] }, now).tournamentId, 'n1');
+    assert.equal(nightlyInviteFromSchedule({ instances: [nightly()] }, now).tournamentId, 'n1');
 
     const feed = read('pages/api/trivia/nightly-calendar.ics.js');
     assert.match(feed, /nightly: \{ clock: '8 PM CT', long: '8:00 PM CT', start: '200000', uid: 'nightly-trivia-8pm-ct'/);
