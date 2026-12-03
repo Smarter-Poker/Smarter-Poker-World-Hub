@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -6,9 +6,12 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import {
   buildVenueNavigationLinks,
+  buildWebcalFeedUrl,
   describeVenueVisitorRules,
   extractVenueAmenities,
+  findNextStartingTournament,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 
 const MAX_COMPARE_ROOMS = 4;
 const DEFAULT_COMPARE_IDS = ['1828', '2499', '1832'];
@@ -23,6 +26,10 @@ function pickCompactVenue(v) {
     state: v.state || null,
     venue_type: v.venue_type || null,
     poker_tables: v.poker_tables ?? null,
+    trust_score: Number(v.trust_score) > 0 ? Number(v.trust_score) : null,
+    has_tournaments: Boolean(v.has_tournaments),
+    phone: v.phone || null,
+    stakes_cash: Array.isArray(v.stakes_cash) ? v.stakes_cash.slice(0, 6) : [],
     games_offered: Array.isArray(v.games_offered) ? v.games_offered.slice(0, 6) : [],
     hours_weekday: v.hours_weekday || null,
     hours_weekend: v.hours_weekend || null,
@@ -63,8 +70,16 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
   const [selectedVenues, setSelectedVenues] = useState(initialVenues);
   const [catalog, setCatalog] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
   const [liveByVenueId, setLiveByVenueId] = useState({});
   const [tourneyCountByVenueId, setTourneyCountByVenueId] = useState({});
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [userCoords, setUserCoords] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('idle');
+  const [sortByNearest, setSortByNearest] = useState(false);
+  const shareTimerRef = useRef(null);
+  const pickerRef = useRef(null);
 
   useEffect(() => {
     fetch('/api/poker/search-telemetry', {
@@ -73,6 +88,24 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
       body: JSON.stringify({ event_type: 'compare_opened', surface: 'compare', result_count: initialVenues.length }),
     }).catch(() => {});
   }, [initialVenues.length]);
+
+  // Silently restore cached user GPS if previously granted on Smarter.Poker
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('sp-user-gps') || localStorage.getItem('pnm_last_location');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const lat = Number(parsed?.lat ?? parsed?.latitude);
+        const lng = Number(parsed?.lng ?? parsed?.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          setUserCoords({ lat, lng });
+        }
+      }
+    } catch { /* ignore */ }
+    return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,16 +124,18 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
     if (!selectedVenues.length) {
       setLiveByVenueId({});
       setTourneyCountByVenueId({});
+      setMetricsLoading(false);
       return;
     }
     let cancelled = false;
+    setMetricsLoading(true);
     Promise.all(
       selectedVenues.map(async (v) => {
         const [lt, dt] = await Promise.all([
           fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}&compact=1`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
-          fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=50`)
+          fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=50&compact=1`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
         ]);
@@ -120,9 +155,20 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
       }
       setLiveByVenueId(nextLive);
       setTourneyCountByVenueId(nextT);
+      setMetricsLoading(false);
     });
     return () => { cancelled = true; };
   }, [selectedVenues]);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setActiveSuggestionIdx(-1);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   const searchMatches = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -147,6 +193,7 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
     const next = [...selectedVenues, venue];
     setSelectedVenues(next);
     setSearchTerm('');
+    setActiveSuggestionIdx(-1);
     syncUrl(next);
   };
 
@@ -156,17 +203,136 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
     syncUrl(next);
   };
 
+  const handleClearAll = () => {
+    setSelectedVenues([]);
+    syncUrl([]);
+  };
+
   const handleRestoreDefaults = () => {
     setSelectedVenues(defaultVenues);
     syncUrl(defaultVenues);
   };
 
+  const handleApplyPreset = (stateCode) => {
+    if (!catalog.length) return;
+    const picked = catalog
+      .filter((v) => String(v.state || '').toUpperCase() === stateCode)
+      .sort((a, b) => (Number(b.poker_tables) || 0) - (Number(a.poker_tables) || 0))
+      .slice(0, 3);
+    if (picked.length > 0) {
+      setSelectedVenues(picked);
+      syncUrl(picked);
+    }
+  };
+
+  const handleCopyShareLink = () => {
+    if (typeof window === 'undefined') return;
+    const url = window.location.href;
+    const onCopied = () => {
+      setShareCopied(true);
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = setTimeout(() => setShareCopied(false), 2500);
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) onCopied();
+      } catch { /* non-fatal */ }
+    };
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  };
+
+  const handleRequestGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('unavailable');
+      return;
+    }
+    setGpsStatus('loading');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserCoords(coords);
+        setGpsStatus('ready');
+        try {
+          localStorage.setItem('sp-user-gps', JSON.stringify({ ...coords, ts: Date.now() }));
+        } catch { /* ignore */ }
+      },
+      () => setGpsStatus('denied'),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+    );
+  };
+
+  const handlePickerKeyDown = (e) => {
+    if (!searchMatches.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev + 1) % searchMatches.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev <= 0 ? searchMatches.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeSuggestionIdx >= 0 && searchMatches[activeSuggestionIdx]) {
+      e.preventDefault();
+      handleAddVenue(searchMatches[activeSuggestionIdx]);
+    } else if (e.key === 'Escape') {
+      setSearchTerm('');
+      setActiveSuggestionIdx(-1);
+    }
+  };
+
+  // Compute distance & comparison winners across displayed venues
+  const enrichedVenues = useMemo(() => {
+    const list = selectedVenues.map((v) => {
+      const distMi = (userCoords && Number.isFinite(Number(v.latitude)) && Number.isFinite(Number(v.longitude)))
+        ? Math.round(haversineMiles(userCoords.lat, userCoords.lng, Number(v.latitude), Number(v.longitude)) * 10) / 10
+        : null;
+      const live = liveByVenueId[v.id] || null;
+      const tourneys = tourneyCountByVenueId[v.id] || [];
+      const runningTables = live?.live_count_known && Number(live.tables_running_total) > 0 ? Number(live.tables_running_total) : 0;
+      const topGtd = tourneys.reduce((max, t) => Math.max(max, Number(t.guaranteed) || 0), 0);
+      return { v, distMi, live, tourneys, runningTables, topGtd };
+    });
+    if (sortByNearest && userCoords) {
+      list.sort((a, b) => (a.distMi ?? 99999) - (b.distMi ?? 99999));
+    }
+    return list;
+  }, [selectedVenues, userCoords, liveByVenueId, tourneyCountByVenueId, sortByNearest]);
+
+  const bestMetrics = useMemo(() => {
+    if (enrichedVenues.length < 2) return { bestTablesId: null, bestGtdId: null, closestId: null };
+    let bestTables = { id: null, val: 0 };
+    let bestGtd = { id: null, val: 0 };
+    let closest = { id: null, val: Infinity };
+    for (const item of enrichedVenues) {
+      if (item.runningTables > bestTables.val) bestTables = { id: item.v.id, val: item.runningTables };
+      if (item.topGtd > bestGtd.val) bestGtd = { id: item.v.id, val: item.topGtd };
+      if (item.distMi !== null && item.distMi < closest.val) closest = { id: item.v.id, val: item.distMi };
+    }
+    return {
+      bestTablesId: bestTables.val > 0 ? bestTables.id : null,
+      bestGtdId: bestGtd.val > 0 ? bestGtd.id : null,
+      closestId: Number.isFinite(closest.val) ? closest.id : null,
+    };
+  }, [enrichedVenues]);
+
   return (
     <>
       <SEOHead
         title="Compare Poker Rooms Side By Side - Smarter.Poker"
-        description="Compare live cash games, hours, table counts, daily tournaments, and visitor rules across up to 4 US poker rooms side by side."
+        description="Compare live cash games, hours, table counts, daily tournaments, drive times, and visitor rules across up to 4 US poker rooms side by side."
         canonical="/hub/poker-near-me/compare"
+        ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Compare+Poker+Rooms+Side+By+Side&subtitle=Compare+Live+Cash+Games%2C+Daily+Tournaments%2C+Hours+%26+Drive+Times&statLabel=SIDE-BY-SIDE+COMPARE&statValue=UP+TO+4+ROOMS"
       />
       <UniversalHeader pageDepth={2} />
       <main className="pnm-cmp-page">
@@ -178,8 +344,32 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
               </Link>
               <h1 className="pnm-cmp-heading">Compare Poker Rooms Side By Side</h1>
               <p className="pnm-cmp-sub">
-                Compare Up To {MAX_COMPARE_ROOMS} Rooms Across Live Games, Hours, Daily Tournaments, And Room Details.
+                Compare Up To {MAX_COMPARE_ROOMS} Rooms Across Live Games, Hours, Daily Tournaments, Drive Times, And Room Details.
               </p>
+            </div>
+            <div className="pnm-cmp-top-actions">
+              <button type="button" onClick={handleCopyShareLink} className="pnm-cmp-tool-btn" aria-live="polite">
+                {shareCopied ? 'Link Copied' : 'Copy Share Link'}
+              </button>
+              {!userCoords ? (
+                <button type="button" onClick={handleRequestGps} className="pnm-cmp-tool-btn">
+                  {gpsStatus === 'loading' ? 'Locating...' : 'Use My Location'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSortByNearest((p) => !p)}
+                  aria-pressed={sortByNearest}
+                  className={`pnm-cmp-tool-btn ${sortByNearest ? 'is-active' : ''}`}
+                >
+                  {sortByNearest ? 'Sorted By Nearest' : 'Sort By Nearest'}
+                </button>
+              )}
+              {selectedVenues.length > 0 && (
+                <button type="button" onClick={handleClearAll} className="pnm-cmp-tool-btn">
+                  Clear All
+                </button>
+              )}
             </div>
           </div>
 
@@ -189,40 +379,67 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
             </div>
           )}
 
-          <div className="pnm-cmp-picker">
-            <label htmlFor="pnm-cmp-search" className="pnm-cmp-label">
-              Add A Room To Compare ({selectedVenues.length}/{MAX_COMPARE_ROOMS})
-            </label>
-            <input
-              id="pnm-cmp-search"
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search By Room Name, City, Or State..."
-              disabled={selectedVenues.length >= MAX_COMPARE_ROOMS}
-              className="pnm-cmp-input"
-            />
-            {searchMatches.length > 0 && (
-              <ul className="pnm-cmp-suggestions" role="listbox" aria-label="Room Search Results">
-                {searchMatches.map((v) => (
-                  <li key={v.id}>
-                    <button
-                      type="button"
-                      className="pnm-cmp-suggestion-btn"
-                      onClick={() => handleAddVenue(v)}
-                    >
-                      <span>{v.name}</span>
-                      <span className="pnm-cmp-suggestion-loc">{[v.city, v.state].filter(Boolean).join(', ')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          <div className="pnm-cmp-picker-bar">
+            <div className="pnm-cmp-picker" ref={pickerRef}>
+              <label htmlFor="pnm-cmp-search" className="pnm-cmp-label">
+                Add A Room To Compare ({selectedVenues.length}/{MAX_COMPARE_ROOMS})
+              </label>
+              <input
+                id="pnm-cmp-search"
+                type="search"
+                role="combobox"
+                aria-expanded={searchMatches.length > 0}
+                aria-controls="pnm-cmp-suggestions-list"
+                value={searchTerm}
+                onChange={(e) => { setSearchTerm(e.target.value); setActiveSuggestionIdx(-1); }}
+                onKeyDown={handlePickerKeyDown}
+                placeholder="Search By Room Name, City, Or State..."
+                disabled={selectedVenues.length >= MAX_COMPARE_ROOMS}
+                className="pnm-cmp-input"
+              />
+              {searchMatches.length > 0 && (
+                <ul id="pnm-cmp-suggestions-list" className="pnm-cmp-suggestions" role="listbox" aria-label="Room Search Results">
+                  {searchMatches.map((v, idx) => (
+                    <li key={v.id} role="option" aria-selected={idx === activeSuggestionIdx}>
+                      <button
+                        type="button"
+                        className={`pnm-cmp-suggestion-btn ${idx === activeSuggestionIdx ? 'is-focused' : ''}`}
+                        onClick={() => handleAddVenue(v)}
+                      >
+                        <span>{v.name}</span>
+                        <span className="pnm-cmp-suggestion-loc">{[v.city, v.state].filter(Boolean).join(', ')}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {catalog.length > 0 && (
+              <div className="pnm-cmp-presets" aria-label="Quick Matchup Presets">
+                <span className="pnm-cmp-preset-label">Quick Matchups:</span>
+                <button type="button" onClick={() => handleApplyPreset('NV')} className="pnm-cmp-preset-btn">Las Vegas</button>
+                <button type="button" onClick={() => handleApplyPreset('TX')} className="pnm-cmp-preset-btn">Texas Clubs</button>
+                <button type="button" onClick={() => handleApplyPreset('FL')} className="pnm-cmp-preset-btn">Florida Rooms</button>
+                <button type="button" onClick={() => handleApplyPreset('CA')} className="pnm-cmp-preset-btn">California</button>
+              </div>
             )}
           </div>
 
           <div className="pnm-cmp-live-region" aria-live="polite">
             Comparing {selectedVenues.length} Poker {selectedVenues.length === 1 ? 'Room' : 'Rooms'}
+            {metricsLoading ? ' · Updating Live Metrics...' : ''}
           </div>
+
+          {enrichedVenues.length >= 2 && (
+            <nav className="pnm-cmp-jump-bar" aria-label="Jump To Room Card">
+              {enrichedVenues.map(({ v }) => (
+                <a key={v.id} href={`#compare-room-${v.id}`} className="pnm-cmp-jump-pill">
+                  {v.name}
+                </a>
+              ))}
+            </nav>
+          )}
 
           {selectedVenues.length === 0 ? (
             <div className="pnm-cmp-empty">
@@ -233,79 +450,118 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
             </div>
           ) : (
             <section className="pnm-cmp-grid" aria-label="Room Comparison Grid">
-              {selectedVenues.map((v) => {
+              {enrichedVenues.map(({ v, distMi, live, tourneys, topGtd }) => {
                 const openInfo = getVenueOpenStatus(v);
                 const rules = describeVenueVisitorRules(v);
                 const amenities = extractVenueAmenities(v);
                 const nav = buildVenueNavigationLinks(v);
-                const live = liveByVenueId[v.id];
-                const tourneys = tourneyCountByVenueId[v.id] || [];
                 const pricedTourneys = tourneys.filter((t) => Number(t.buy_in) > 0);
                 const avgBuyin = pricedTourneys.length > 0
                   ? Math.round(pricedTourneys.reduce((acc, t) => acc + Number(t.buy_in), 0) / pricedTourneys.length)
                   : null;
-                const topGtd = tourneys.reduce((max, t) => Math.max(max, Number(t.guaranteed) || 0), 0);
+                const nextEvent = tourneys.length > 0 ? findNextStartingTournament(tourneys, v.timezone) : null;
+                const waitTotal = Number(live?.players_waiting_total) || 0;
+                const driveMin = distMi !== null ? Math.max(2, Math.round((distMi / 50) * 60)) : null;
 
-                const liveLabel = live?.live_count_known && Number(live.tables_running_total) > 0
-                  ? (live.is_simulated || live.data_mode === 'estimated'
-                    ? `~${live.tables_running_total} Est. ${live.tables_running_total === 1 ? 'Table' : 'Tables'}`
-                    : `${live.tables_running_total} ${live.tables_running_total === 1 ? 'Table' : 'Tables'} Running`)
-                  : live?.games_count > 0
-                    ? `${live.games_count} Games Spread`
-                    : 'Check Room Page';
+                const liveLabel = metricsLoading && !live
+                  ? 'Loading Live Action...'
+                  : live?.live_count_known && Number(live.tables_running_total) > 0
+                    ? `${live.is_simulated || live.data_mode === 'estimated'
+                      ? `~${live.tables_running_total} Est. ${live.tables_running_total === 1 ? 'Table' : 'Tables'}`
+                      : `${live.tables_running_total} ${live.tables_running_total === 1 ? 'Table' : 'Tables'} Running`}${waitTotal > 0 ? ` · ${waitTotal} Waiting` : ''}`
+                    : live?.games_count > 0
+                      ? `${live.games_count} Games Spread`
+                      : 'Check Room Page';
+
+                const statusTone = openInfo?.state === 'open' || openInfo?.state === 'open_24h'
+                  ? 'is-open'
+                  : openInfo?.state === 'closing_soon'
+                    ? 'is-soon'
+                    : 'is-muted';
+                const webcalHref = /^\d+$/.test(String(v.id))
+                  ? buildWebcalFeedUrl(`/api/poker/calendar-feed?venue_id=${encodeURIComponent(v.id)}`)
+                  : '';
 
                 return (
-                  <article key={v.id} className="pnm-cmp-card">
-                    <div className="pnm-cmp-card-head">
-                      <div>
-                        <h2 className="pnm-cmp-room-name">
-                          <Link href={`/hub/venues/${encodeURIComponent(v.slug || v.id)}`}>{v.name}</Link>
-                        </h2>
-                        <p className="pnm-cmp-room-loc">{[v.city, v.state].filter(Boolean).join(', ')}</p>
+                  <article key={v.id} id={`compare-room-${v.id}`} className="pnm-cmp-card">
+                    <div>
+                      <div className="pnm-cmp-card-head">
+                        <div>
+                          <h2 className="pnm-cmp-room-name">
+                            <Link href={`/hub/venues/${encodeURIComponent(v.slug || v.id)}`}>{v.name}</Link>
+                          </h2>
+                          <p className="pnm-cmp-room-loc">
+                            {[v.city, v.state].filter(Boolean).join(', ')}
+                            {distMi !== null ? ` · ${distMi} Mi (~${driveMin} Min)` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveVenue(v.id)}
+                          className="pnm-cmp-remove"
+                          aria-label={`Remove ${v.name} From Comparison`}
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveVenue(v.id)}
-                        className="pnm-cmp-remove"
-                        aria-label={`Remove ${v.name} From Comparison`}
-                      >
-                        Remove
-                      </button>
-                    </div>
 
-                    <dl className="pnm-cmp-metrics">
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Status</dt>
-                        <dd>{openInfo?.label || 'Hours Not Listed'}</dd>
-                      </div>
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Cash Action</dt>
-                        <dd>{liveLabel}</dd>
-                      </div>
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Top Cash Games</dt>
-                        <dd>{(live?.top_games || []).slice(0, 3).join(', ') || (Array.isArray(v.games_offered) && v.games_offered.length > 0 ? v.games_offered.slice(0, 3).join(', ') : 'Listed On Profile')}</dd>
-                      </div>
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Daily Tournaments</dt>
-                        <dd>
-                          {tourneys.length > 0
-                            ? `${tourneys.length} Scheduled${avgBuyin ? ` • Avg $${avgBuyin}` : ''}${topGtd > 0 ? ` • Up To $${topGtd.toLocaleString()} Gtd` : ''}`
-                            : 'None Scheduled Today'}
-                        </dd>
-                      </div>
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Tables</dt>
-                        <dd>{v.poker_tables ? `${v.poker_tables} Poker Tables` : 'Not Published'}</dd>
-                      </div>
-                      <div className="pnm-cmp-metric-row">
-                        <dt>Room Type &amp; Features</dt>
-                        <dd>
-                          {rules?.badge || v.venue_type || 'Poker Room'}
-                          {amenities.length > 0 ? ` • ${amenities.slice(0, 3).map((a) => a.label).join(' • ')}` : ''}
-                        </dd>
-                      </div>
-                    </dl>
+                      {(bestMetrics.bestTablesId === v.id || bestMetrics.bestGtdId === v.id || bestMetrics.closestId === v.id) && (
+                        <div className="pnm-cmp-winners">
+                          {bestMetrics.bestTablesId === v.id && <span className="pnm-cmp-win-pill">Most Running Tables</span>}
+                          {bestMetrics.bestGtdId === v.id && <span className="pnm-cmp-win-pill">Highest Guarantee</span>}
+                          {bestMetrics.closestId === v.id && <span className="pnm-cmp-win-pill">Closest Room</span>}
+                        </div>
+                      )}
+
+                      <dl className="pnm-cmp-metrics">
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Status</dt>
+                          <dd>
+                            <span className={`pnm-cmp-status ${statusTone}`}>
+                              {openInfo?.label || 'Hours Not Listed'}
+                            </span>
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Cash Action</dt>
+                          <dd>{liveLabel}</dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Top Cash Games</dt>
+                          <dd>
+                            {(live?.top_games || []).slice(0, 3).join(', ')
+                              || (Array.isArray(v.stakes_cash) && v.stakes_cash.length > 0 ? v.stakes_cash.slice(0, 3).join(', ') : null)
+                              || (Array.isArray(v.games_offered) && v.games_offered.length > 0 ? v.games_offered.slice(0, 3).join(', ') : 'Listed On Profile')}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Daily Tournaments</dt>
+                          <dd>
+                            {metricsLoading && !tourneyCountByVenueId[v.id]
+                              ? 'Loading Schedule...'
+                              : tourneys.length > 0
+                                ? `${tourneys.length} Scheduled${avgBuyin ? ` · Avg $${avgBuyin}` : ''}${topGtd > 0 ? ` · Up To $${topGtd.toLocaleString()} GTD` : ''}${nextEvent?.label ? ` · ${nextEvent.label}` : ''}`
+                                : 'None Scheduled Today'}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Tables &amp; Trust</dt>
+                          <dd>
+                            {[
+                              v.poker_tables ? `${v.poker_tables} Poker Tables` : 'Table Count Not Published',
+                              v.trust_score ? `Trust ${v.trust_score}/5` : null,
+                            ].filter(Boolean).join(' · ')}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
+                          <dt>Room Type &amp; Features</dt>
+                          <dd>
+                            {rules?.badge || v.venue_type || 'Poker Room'}
+                            {amenities.length > 0 ? ` · ${amenities.slice(0, 3).map((a) => a.label).join(' · ')}` : ''}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
 
                     <div className="pnm-cmp-actions">
                       <Link href={`/hub/venues/${encodeURIComponent(v.slug || v.id)}`} className="pnm-cmp-primary-btn">
@@ -314,6 +570,27 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
                       {nav?.googleMapsUrl && (
                         <a href={nav.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="pnm-cmp-secondary-btn">
                           Directions
+                        </a>
+                      )}
+                      {nav?.uber && (
+                        <a href={nav.uber} target="_blank" rel="noopener noreferrer" className="pnm-cmp-secondary-btn">
+                          Uber
+                        </a>
+                      )}
+                      {nav?.waze && (
+                        <a href={nav.waze} target="_blank" rel="noopener noreferrer" className="pnm-cmp-secondary-btn">
+                          Waze
+                        </a>
+                      )}
+                      <Link
+                        href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(v.name || '')}`}
+                        className="pnm-cmp-secondary-btn"
+                      >
+                        Log Session
+                      </Link>
+                      {webcalHref && (
+                        <a href={webcalHref} className="pnm-cmp-secondary-btn">
+                          Subscribe Calendar
                         </a>
                       )}
                     </div>
@@ -330,11 +607,40 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           min-height: 100vh;
           background: #0b1120;
           color: #e2e8f0;
-          padding: 24px 16px 88px;
+          padding: 24px 16px calc(var(--sp-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 36px);
         }
         .pnm-cmp-container {
           max-width: 1200px;
           margin: 0 auto;
+        }
+        .pnm-cmp-topbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-bottom: 16px;
+        }
+        .pnm-cmp-top-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .pnm-cmp-tool-btn {
+          min-height: 44px;
+          padding: 0 14px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.35);
+          background: #0f172a;
+          color: #7dd3fc;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .pnm-cmp-tool-btn.is-active {
+          background: rgba(56, 189, 248, 0.2);
+          border-color: #38bdf8;
+          color: #f8fafc;
         }
         .pnm-cmp-back {
           display: inline-block;
@@ -351,7 +657,7 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           color: #f8fafc;
         }
         .pnm-cmp-sub {
-          margin: 8px 0 20px;
+          margin: 8px 0 0;
           font-size: 14px;
           color: #94a3b8;
         }
@@ -364,10 +670,40 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           color: #bae6fd;
           font-size: 13px;
         }
+        .pnm-cmp-picker-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 14px;
+          margin-bottom: 16px;
+        }
         .pnm-cmp-picker {
           position: relative;
+          flex: 1 1 320px;
           max-width: 520px;
-          margin-bottom: 16px;
+        }
+        .pnm-cmp-presets {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+        }
+        .pnm-cmp-preset-label {
+          font-size: 12px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .pnm-cmp-preset-btn {
+          min-height: 44px;
+          padding: 0 12px;
+          border-radius: 8px;
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          background: #111827;
+          color: #cbd5e1;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
         }
         .pnm-cmp-label {
           display: block;
@@ -415,8 +751,8 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           cursor: pointer;
           text-align: left;
         }
-        .pnm-cmp-suggestion-btn:hover {
-          background: rgba(56, 189, 248, 0.14);
+        .pnm-cmp-suggestion-btn.is-focused {
+          background: rgba(56, 189, 248, 0.16);
         }
         .pnm-cmp-suggestion-loc {
           color: #94a3b8;
@@ -426,7 +762,26 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           font-size: 13px;
           color: #7dd3fc;
           font-weight: 600;
+          margin-bottom: 12px;
+        }
+        .pnm-cmp-jump-bar {
+          display: none;
+          flex-wrap: wrap;
+          gap: 8px;
           margin-bottom: 14px;
+        }
+        .pnm-cmp-jump-pill {
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          padding: 0 12px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          background: #111827;
+          color: #7dd3fc;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
         }
         .pnm-cmp-empty {
           padding: 24px;
@@ -443,7 +798,7 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
         }
         .pnm-cmp-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
           gap: 16px;
         }
         .pnm-cmp-card {
@@ -461,6 +816,41 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
           justify-content: space-between;
           align-items: flex-start;
           gap: 10px;
+          margin-bottom: 10px;
+        }
+        .pnm-cmp-winners {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-bottom: 10px;
+        }
+        .pnm-cmp-win-pill {
+          padding: 3px 8px;
+          border-radius: 6px;
+          background: rgba(34, 197, 94, 0.16);
+          border: 1px solid rgba(34, 197, 94, 0.4);
+          color: #6ee7b7;
+          font-size: 12px;
+          font-weight: 700;
+        }
+        .pnm-cmp-status {
+          display: inline-block;
+          padding: 2px 8px;
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+        .pnm-cmp-status.is-open {
+          background: rgba(34, 197, 94, 0.16);
+          color: #6ee7b7;
+        }
+        .pnm-cmp-status.is-soon {
+          background: rgba(56, 189, 248, 0.16);
+          color: #7dd3fc;
+        }
+        .pnm-cmp-status.is-muted {
+          background: rgba(148, 163, 184, 0.14);
+          color: #cbd5e1;
         }
         .pnm-cmp-room-name {
           margin: 0;
@@ -511,23 +901,24 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
         }
         .pnm-cmp-actions {
           display: flex;
-          gap: 10px;
+          gap: 8px;
           flex-wrap: wrap;
         }
         .pnm-cmp-primary-btn,
         .pnm-cmp-secondary-btn {
-          flex: 1;
+          flex: 1 1 110px;
           min-height: 44px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           border-radius: 8px;
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 600;
           text-decoration: none;
-          padding: 0 14px;
+          padding: 0 12px;
           border: none;
           cursor: pointer;
+          text-align: center;
         }
         .pnm-cmp-primary-btn {
           background: #0284c7;
@@ -540,6 +931,9 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
         @media (max-width: 600px) {
           .pnm-cmp-heading {
             font-size: 22px;
+          }
+          .pnm-cmp-jump-bar {
+            display: flex;
           }
         }
       `}</style>

@@ -619,7 +619,8 @@ async function handler(req, res) {
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
         if (detailDegraded) res.setHeader('Cache-Control', 'private, no-store');
-        return res.status(200).json({
+        res.setHeader('Vary', 'Accept-Encoding');
+        const singleBody = {
           success: true,
           data: singleSeries,
           total: 1,
@@ -629,7 +630,24 @@ async function handler(req, res) {
             source: singleSeries.source_table || 'static_bundle',
             warnings: detailWarnings,
           },
-        });
+        };
+        if (!detailDegraded) {
+          const rawStr = JSON.stringify({ data: singleSeries, total: 1 });
+          let h1 = 0x811c9dc5;
+          let h2 = 5381;
+          for (let i = 0; i < rawStr.length; i += 1) {
+            const c = rawStr.charCodeAt(i);
+            h1 = Math.imul(h1 ^ c, 0x01000193);
+            h2 = ((h2 << 5) + h2) ^ c;
+          }
+          const etag = `W/"s1-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+          res.setHeader('ETag', etag);
+          const inm = String(req.headers?.['if-none-match'] || '').trim();
+          if (inm && inm === etag && typeof res.end === 'function') {
+            return res.status(304).end();
+          }
+        }
+        return res.status(200).json(singleBody);
       }
 
       // --- List series with filters ---
@@ -781,7 +799,7 @@ async function handler(req, res) {
           // New series — add it. The id is namespaced (see
           // POKER_SERIES_ROUTE_ID_OFFSET) so /api/poker/series?id=<this> cannot
           // resolve to an unrelated tournament_series row with the same int4 pk.
-          const resolvedVenueId = ps.venue_id ?? findVenueId(ps.venue_name);
+          const resolvedVenueId = ps.venue_id ?? findVenueId(ps.venue_name, ps.state);
           const linkedVenue = lookupVenueById(resolvedVenueId);
           const resolvedVenueName = (ps.venue_name && String(ps.venue_name).trim())
             ? ps.venue_name
@@ -966,10 +984,51 @@ async function handler(req, res) {
         'Cache-Control',
         degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
       );
-      return res.status(200).json({
+      res.setHeader('Vary', 'Accept-Encoding');
+      const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
+      const stateFilter = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
+      const minGtdRaw = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
+      let filteredSeries = limited;
+      if (stateFilter && /^[A-Z]{2}$/.test(stateFilter)) {
+        filteredSeries = filteredSeries.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
+      }
+      if (Number.isFinite(minGtdRaw) && minGtdRaw > 0) {
+        filteredSeries = filteredSeries.filter((s) => {
+          const g = Number(s.main_event_guaranteed || s.total_guaranteed || 0);
+          return Number.isFinite(g) && g >= minGtdRaw;
+        });
+      }
+      const outputData = compactMode
+        ? filteredSeries.map((s) => ({
+            id: s.id,
+            series_uid: s.series_uid ?? null,
+            name: s.name,
+            series_name: s.series_name ?? s.name,
+            tour: s.tour ?? null,
+            tour_code: s.tour_code ?? s.short_name ?? null,
+            venue: s.venue ?? s.venue_name ?? null,
+            venue_name: s.venue_name ?? s.venue ?? null,
+            venue_id: s.venue_id ?? null,
+            venue_slug: s.venue_slug ?? null,
+            city: s.city ?? null,
+            state: s.state ?? null,
+            start_date: s.start_date ?? null,
+            end_date: s.end_date ?? null,
+            events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
+            main_event_buyin: s.main_event_buyin ?? null,
+            main_event_guaranteed: s.main_event_guaranteed ?? null,
+            total_guaranteed: s.total_guaranteed ?? null,
+            series_type: s.series_type ?? null,
+            logo_url: s.logo_url ?? null,
+            source_url: s.source_url ?? null,
+            is_featured: Boolean(s.is_featured),
+            last_scraped: s.last_scraped ?? null,
+          }))
+        : filteredSeries;
+      const listPayload = {
         success: true,
-        data: limited,
-        total,
+        data: outputData,
+        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? outputData.length : total,
         meta: {
           generatedAt: new Date().toISOString(),
           lastUpdated: sourceLastUpdated,
@@ -977,7 +1036,24 @@ async function handler(req, res) {
           source: seriesSource,
           warnings: sourceWarnings,
         },
-      });
+      };
+      if (!degraded) {
+        const rawStr = JSON.stringify({ data: outputData, total: listPayload.total });
+        let h1 = 0x811c9dc5;
+        let h2 = 5381;
+        for (let i = 0; i < rawStr.length; i += 1) {
+          const c = rawStr.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = ((h2 << 5) + h2) ^ c;
+        }
+        const etag = `W/"sl-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+        res.setHeader('ETag', etag);
+        const inm = String(req.headers?.['if-none-match'] || '').trim();
+        if (inm && inm === etag && typeof res.end === 'function') {
+          return res.status(304).end();
+        }
+      }
+      return res.status(200).json(listPayload);
     } catch (error) {
       console.warn('Series API error:', error);
       res.setHeader('Cache-Control', 'private, no-store');

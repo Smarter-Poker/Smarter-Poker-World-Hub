@@ -93,7 +93,7 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
       for (let i = 0; i < checked.dates.length; i += 4) {
         const batch = checked.dates.slice(i, i + 4);
         const payloads = await Promise.all(batch.map((date) => readJson(
-          `/api/poker/daily-tournaments?${new URLSearchParams({ exact_date: date, state: checked.state, limit: '999' })}`,
+          `/api/poker/daily-tournaments?${new URLSearchParams({ exact_date: date, state: checked.state, limit: '999', compact: '1' })}`,
         )));
         payloads.forEach((payload, index) => {
           const { matches } = filterDailyTournamentRows(flattenDailyTournamentPayload(payload), { city: checked.city });

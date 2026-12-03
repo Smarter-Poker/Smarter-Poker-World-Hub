@@ -680,6 +680,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   const [isFollowing, setIsFollowing] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
   const [embedMessage, setEmbedMessage] = useState('');
+  const [embedTheme, setEmbedTheme] = useState('dark');
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventGameFilter, setEventGameFilter] = useState('all');
+  const [eventBuyinFilter, setEventBuyinFilter] = useState('all');
+  const [eventGtdOnly, setEventGtdOnly] = useState(false);
   const [expandedEvent, setExpandedEvent] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: 'event_number', direction: 'asc' });
   const [followPending, setFollowPending] = useState(false); // double-click guard
@@ -1088,7 +1093,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   const handleCopyEmbed = () => {
     const embedId = String(series?.id || id || '').trim();
     if (!embedId || typeof window === 'undefined') return;
-    const snippet = `<iframe src="https://smarter.poker/embed/series/${encodeURIComponent(embedId)}" width="100%" height="520" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+    const themeQs = embedTheme === 'light' ? '?theme=light' : '';
+    const snippet = `<iframe src="https://smarter.poker/embed/series/${encodeURIComponent(embedId)}${themeQs}" width="100%" height="520" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
     const onCopied = () => {
       if (!isMountedRef.current) return;
       setEmbedMessage('Embed Code Copied');
@@ -1253,6 +1259,29 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   };
 
   const events = sortConfig.key ? sortEvents(rawEvents, sortConfig) : rawEvents;
+  const eventGames = Array.from(new Set(rawEvents.map(e => e.game_type ? formatGameType(e.game_type) : '').filter(Boolean))).sort();
+  const filteredEvents = events.filter(evt => {
+    if (eventSearch.trim()) {
+      const q = eventSearch.toLowerCase().trim();
+      const hay = `${cleanEventName(evt.event_name) || ''} ${evt.format || ''} ${evt.game_type || ''} ${evt.event_number || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (eventGameFilter !== 'all') {
+      const gLabel = evt.game_type ? formatGameType(evt.game_type) : '';
+      if (gLabel !== eventGameFilter) return false;
+    }
+    if (eventBuyinFilter !== 'all') {
+      const b = Number(evt.buy_in || 0);
+      if (eventBuyinFilter === 'under400' && !(b > 0 && b < 400)) return false;
+      if (eventBuyinFilter === '400-1500' && !(b >= 400 && b <= 1500)) return false;
+      if (eventBuyinFilter === '1500+' && !(b > 1500)) return false;
+    }
+    if (eventGtdOnly && !(Number(evt.guarantee || evt.guaranteed || 0) > 0)) return false;
+    return true;
+  });
+  const venueHref = series.venue_slug ? '/hub/venues/' + series.venue_slug : (series.venue_id ? '/hub/venues/' + series.venue_id : null);
+  const tourRouteCode = String(series.tour_code || series.short_name || '').trim().toUpperCase();
+  const hasTourRoute = Boolean(tourRouteCode && TOUR_COLORS[tourRouteCode]);
   // Headline figures read the parent row first and its cleaned events second,
   // so a series whose row lacks a main event buy-in still states the one its
   // schedule publishes.
@@ -1261,7 +1290,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
   return (
     <>
-      <SeriesHead series={seoSeries || toSeoSeries(series)} />
+      <SeriesHead series={seoSeries || toSeoSeries(series)} liveEvents={rawEvents} />
       <UniversalHeader 
         pageDepth={2} 
         onMenuClick={() => setMenuOpen(true)}
@@ -1363,6 +1392,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               {embedMessage || 'Copy Embed Widget'}
             </button>
             <button
+              type="button"
+              className="action-btn"
+              onClick={() => setEmbedTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Toggle Embed Widget Theme"
+              title="Switch Embed Widget Theme Between Dark And Light"
+            >
+              Embed: {embedTheme === 'light' ? 'Light' : 'Dark'}
+            </button>
+            <button
               className="action-btn calendar-btn"
               onClick={handleDownloadIcs}
               title="Add To Apple / Outlook Calendar (ICS)"
@@ -1370,6 +1408,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               <PokerNearMeConsoleIcon name="calendar" className="action-btn__glyph" />
               Add To Calendar
             </button>
+            {(series.id || id) && (
+              <a
+                href={`webcal://smarter.poker/api/poker/series-calendar?id=${encodeURIComponent(String(series.id || id))}&inline=1`}
+                className="action-btn calendar-btn"
+                title="Subscribe To Live Calendar Feed"
+              >
+                Subscribe Live
+              </a>
+            )}
             {googleCalUrl && (
               <a
                 href={googleCalUrl}
@@ -1511,9 +1558,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             {venueName && (
               <div className="venue-row">
                 <dt className="venue-label">Venue</dt>
-                {series.venue_id ? (
+                {venueHref ? (
                   <dd className="venue-value">
-                    <Link href={'/hub/venues/' + series.venue_id} legacyBehavior>
+                    <Link href={venueHref} legacyBehavior>
                       <a className="venue-value-link">{venueName}</a>
                     </Link>
                   </dd>
@@ -1531,11 +1578,27 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               </div>
             )}
             <div className="venue-links">
-              {series.venue_id && (
-                <Link href={'/hub/venues/' + series.venue_id} legacyBehavior>
+              {venueHref && (
+                <Link href={venueHref} legacyBehavior>
                   <a className="venue-link venue-link-primary">
                     <PokerNearMeConsoleIcon name="location" className="series-glyph" />
                     View Venue Page
+                  </a>
+                </Link>
+              )}
+              {hasTourRoute && (
+                <Link href={`/hub/tours/${encodeURIComponent(tourRouteCode)}`} legacyBehavior>
+                  <a className="venue-link">
+                    <PokerNearMeConsoleIcon name="trophy" className="series-glyph" />
+                    {tourRouteCode} Tour Schedule
+                  </a>
+                </Link>
+              )}
+              {seoSeries?.stateDirectoryPath && (
+                <Link href={seoSeries.stateDirectoryPath} legacyBehavior>
+                  <a className="venue-link">
+                    <PokerNearMeConsoleIcon name="location" className="series-glyph" />
+                    {String(series.state || location.state || '').toUpperCase()} Poker Rooms
                   </a>
                 </Link>
               )}
@@ -1583,6 +1646,53 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 onClear={clearItinerary}
               />
             )}
+            {events.length > 3 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '12px 0 14px' }}>
+                <input
+                  type="search"
+                  aria-label="Search Series Events"
+                  placeholder="Search Events..."
+                  value={eventSearch}
+                  onChange={e => setEventSearch(e.target.value)}
+                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                />
+                {eventGames.length > 1 && (
+                  <select
+                    aria-label="Filter Series Events By Game"
+                    value={eventGameFilter}
+                    onChange={e => setEventGameFilter(e.target.value)}
+                    style={{ minHeight: 40, padding: '8px 10px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                  >
+                    <option value="all">All Games</option>
+                    {eventGames.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                )}
+                <select
+                  aria-label="Filter Series Events By Buy-In"
+                  value={eventBuyinFilter}
+                  onChange={e => setEventBuyinFilter(e.target.value)}
+                  style={{ minHeight: 40, padding: '8px 10px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                >
+                  <option value="all">All Buy-Ins</option>
+                  <option value="under400">Under $400</option>
+                  <option value="400-1500">$400 - $1,500</option>
+                  <option value="1500+">$1,500+</option>
+                </select>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#cbd5e1', cursor: 'pointer', minHeight: 40 }}>
+                  <input type="checkbox" checked={eventGtdOnly} onChange={e => setEventGtdOnly(e.target.checked)} />
+                  <span>Guaranteed Only</span>
+                </label>
+                {(eventSearch || eventGameFilter !== 'all' || eventBuyinFilter !== 'all' || eventGtdOnly) && (
+                  <button
+                    type="button"
+                    className="action-btn"
+                    onClick={() => { setEventSearch(''); setEventGameFilter('all'); setEventBuyinFilter('all'); setEventGtdOnly(false); }}
+                  >
+                    Reset ({filteredEvents.length}/{events.length})
+                  </button>
+                )}
+              </div>
+            )}
             <div className="events-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="events-table" aria-label="Official Tournament Event Schedule">
                 <caption className="sr-only">
@@ -1602,7 +1712,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {events.map((evt, i) => {
+                  {filteredEvents.map((evt, i) => {
+                    const rowCurrency = safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series);
                     // BUG FIX: Use composite key including strict array index to absolutely prevent 
                     // React Fragment key collisions when two events share the same event_number and name.
                     const evtBaseKey = (evt.event_number != null && evt.event_number !== '') ? evt.event_number : i + 1;
@@ -1626,8 +1737,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               <span className="event-time-sub">{format12HourTime(evt.start_time) || extractTimeFromName(evt.event_name)}</span>
                             )}
                           </td>
-                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : 'TBD'}</td>
-                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series)) : '--'}</td>
+                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, rowCurrency) : 'TBD'}</td>
+                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, rowCurrency) : '--'}</td>
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>
@@ -1674,19 +1785,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                   {evt.buy_in && (
                                     <div className="detail-field">
                                       <span className="detail-label">Buy-In</span>
-                                      <span className="detail-value detail-highlight">{formatMoney(evt.buy_in)}</span>
+                                      <span className="detail-value detail-highlight">{formatMoney(evt.buy_in, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {evt.fee && (
                                     <div className="detail-field">
                                       <span className="detail-label">Fee</span>
-                                      <span className="detail-value">{formatMoney(evt.fee)}</span>
+                                      <span className="detail-value">{formatMoney(evt.fee, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {(evt.guarantee || evt.guaranteed) && (
                                     <div className="detail-field">
                                       <span className="detail-label">Guaranteed</span>
-                                      <span className="detail-value detail-highlight">{formatMoney(evt.guarantee || evt.guaranteed)}</span>
+                                      <span className="detail-value detail-highlight">{formatMoney(evt.guarantee || evt.guaranteed, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {evt.game_type && (

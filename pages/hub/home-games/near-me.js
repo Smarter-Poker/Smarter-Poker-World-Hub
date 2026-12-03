@@ -43,6 +43,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 // the kit does not paint is printed as a text label instead.
 import { hubCollectionSchema } from '../../../src/lib/seo/hubPageSchema';
 import { createClient } from '@supabase/supabase-js';
+import { getAccessToken } from '../../../src/lib/authUtils';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   US_STATES_BY_CODE,
@@ -134,9 +135,13 @@ function groupHref(g) {
 export async function getServerSideProps({ res }) {
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   const empty = { props: { publicCities: [] } };
+  const failEmpty = () => {
+    res.setHeader('Cache-Control', 'no-store');
+    return empty;
+  };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return empty;
+  if (!url || !key) return failEmpty();
   try {
     const supabase = createClient(url, key);
     const pageResult = await fetchAllHomeGameDirectoryRows((from, to) => supabase
@@ -148,13 +153,13 @@ export async function getServerSideProps({ res }) {
       .not('location_city', 'is', null)
       .order('id', { ascending: true })
       .range(from, to));
-    if (pageResult.error || !pageResult.complete) return empty;
+    if (pageResult.error || !pageResult.complete) return failEmpty();
     const groupIds = pageResult.rows.map((p) => p.linked_entity_id).filter(Boolean);
     const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
       .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
       .in('id', ids));
-    if (groupResult.error || !groupResult.complete) return empty;
+    if (groupResult.error || !groupResult.complete) return failEmpty();
     const groupMap = Object.fromEntries(groupResult.rows.map((g) => [String(g.id), g]));
 
     const byCity = new Map();
@@ -174,7 +179,7 @@ export async function getServerSideProps({ res }) {
     return { props: { publicCities } };
   } catch (e) {
     console.warn('[home-games/near-me] city directory unavailable:', e?.message || e);
-    return empty;
+    return failEmpty();
   }
 }
 
@@ -202,15 +207,20 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   // Last search that was actually issued — lets the error card retry the
   // user's own query instead of re-prompting for geolocation.
   const lastSearchRef = useRef(null);
-  // Monotonic request id. Only the newest in-flight search is allowed to
-  // commit state, so a slow earlier response (retry + radius change
-  // interleaving) can't overwrite newer results.
+  // Monotonic request id + abort handle so stale requests never overwrite newer
+  // results or leak after unmount.
   const searchSeqRef = useRef(0);
+  const searchAbortRef = useRef(null);
 
   const search = useCallback(async (args) => {
     const { lat, lng, state, city, radiusMiles } = args || {};
     lastSearchRef.current = args || {};
     const seq = ++searchSeqRef.current;
+    if (searchAbortRef.current) {
+      try { searchAbortRef.current.abort(); } catch { /* ignore */ }
+    }
+    const ac = new AbortController();
+    searchAbortRef.current = ac;
     setStatus('searching');
     setError(null);
     try {
@@ -224,7 +234,13 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       if (city)  params.set('city', city);
       params.set('limit', '50');
 
-      const res = await fetch(`/api/public/home-games/discover?${params.toString()}`);
+      const token = await Promise.resolve(getAccessToken()).catch(() => null);
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+      const res = await fetch(`/api/public/home-games/discover?${params.toString()}`, {
+        signal: ac.signal,
+        headers,
+      });
       // A 5xx answers with an HTML error page, and parsing that as JSON threw a
       // SyntaxError whose raw text ("Unexpected token '<'") was rendered to the
       // person as the failure message.
@@ -241,7 +257,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       setGroups(json.groups || []);
       setStatus('ready');
     } catch (e) {
-      if (seq !== searchSeqRef.current) return; // superseded by a newer search
+      if (e?.name === 'AbortError' || seq !== searchSeqRef.current) return;
       setError(e.message || String(e));
       setStatus('error');
     }
@@ -260,6 +276,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         const lng = pos.coords.longitude;
         setCoords({ lat, lng });
         setMode('nearby');
+        try {
+          localStorage.setItem('sp-user-gps', JSON.stringify({ lat, lng, time: Date.now() }));
+        } catch { /* ignore storage errors */ }
         search({ lat, lng, radiusMiles: radius });
       },
       (err) => {
@@ -285,8 +304,35 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     requestGeolocation();
   }, [search, requestGeolocation]);
 
-  // Auto-prompt on mount (respects the browser's permission dialog)
-  useEffect(() => { requestGeolocation(); }, []);
+  // Restore a recently saved location silently without popping an unsolicited
+  // browser geolocation prompt on page load. Visitors without a cached fix can
+  // tap "Use My Location" or search directly by state and city.
+  useEffect(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Number.isFinite(parsed?.lat)
+          && Number.isFinite(parsed?.lng)
+          && Math.abs(parsed.lat) <= 90
+          && Math.abs(parsed.lng) <= 180
+          && parsed.time
+          && (Date.now() - parsed.time) >= 0
+          && (Date.now() - parsed.time) < 86400000
+        ) {
+          setCoords({ lat: parsed.lat, lng: parsed.lng });
+          setMode('nearby');
+          search({ lat: parsed.lat, lng: parsed.lng, radiusMiles: radius });
+        }
+      }
+    } catch { /* ignore */ }
+    return () => {
+      if (searchAbortRef.current) {
+        try { searchAbortRef.current.abort(); } catch { /* ignore */ }
+      }
+    };
+  }, []);
 
   // When the user changes radius, re-search. Also fires after a failed
   // search ('error') — otherwise the pill highlight moves but nothing
@@ -336,6 +382,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         title="Home Games Near Me"
         description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse And Host."
         canonical="/hub/home-games/near-me"
+        ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
       />
 
@@ -418,7 +465,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             city (for a trip, say) short of a full page reload. */}
         {showManualForm && (
           <PokerNearMePanelShell bodyClassName={homeGameStyles.panelBody}>
-            {coords && (
+            {coords ? (
               <div className={homeGameStyles.manualHeader}>
                 <p className="pnc-label">Search Another City</p>
                 <button
@@ -429,6 +476,19 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 >
                   <PokerNearMeConsoleIcon name="location" />
                   Back To Near Me
+                </button>
+              </div>
+            ) : (
+              <div className={homeGameStyles.manualHeader}>
+                <p className="pnc-label">Find By Location Or City</p>
+                <button
+                  type="button"
+                  onClick={requestGeolocation}
+                  disabled={isLoading}
+                  className={`${homeGameStyles.paintedAction} ${homeGameStyles.locationAction}`}
+                >
+                  <PokerNearMeConsoleIcon name="location" />
+                  Use My Location
                 </button>
               </div>
             )}
