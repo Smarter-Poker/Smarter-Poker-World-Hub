@@ -1200,6 +1200,7 @@ import './trivia-tournament-live-deck.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
+import './trivia-nightly-hub-countdown.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './trivia-round-question-recap.test.mjs';
 import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
