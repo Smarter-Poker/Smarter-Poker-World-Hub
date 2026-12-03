@@ -1436,7 +1436,7 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 ) : requiresLogin ? (
                   <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
-                    {firstTableSkill && <Link href={FIRST_TABLE_HOME}>← Back to the five skills</Link>}
+                    {firstTableSkill && <Link href={FIRST_TABLE_HOME}>← Back To The Five Skills</Link>}
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
                       Sign In To Read This Lesson And Save Your Place. Your Course Starts With The Cards, The Bets And The Order Of Play.
@@ -1462,8 +1462,8 @@ export default function AcademyCoursePlayerPage({
                   <>
                     {firstTableSkill && (
                       <nav aria-label="First table path" className={lessonStyles.pathNav}>
-                        <Link href={FIRST_TABLE_HOME}>← Five skills</Link>
-                        <strong>Skill {firstTableIndex + 1} of 5 · {firstTableSkill.label}</strong>
+                        <Link href={FIRST_TABLE_HOME}>← Five Skills</Link>
+                        <strong>Skill {firstTableIndex + 1} Of 5 · {firstTableSkill.label}</strong>
                       </nav>
                     )}
                     <LessonCanvas

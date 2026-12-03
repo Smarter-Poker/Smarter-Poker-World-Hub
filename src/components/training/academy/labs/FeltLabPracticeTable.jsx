@@ -2877,12 +2877,12 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
                 <details className="sp-fl-extra">
                   <summary>What Do My Actions Cost?</summary>
-                  <p>Fold adds 0 chips and gives up the hand. {wager.call > 0
+                  <p>Fold Adds 0 Chips And Gives Up The Hand. {wager.call > 0
                     ? `Call adds ${wager.call} chips to the ${pot} already in the pot.`
                     : 'Check adds 0 chips and keeps you in the hand.'}</p>
-                  {wager.canRaise ? <p>{wager.call ? 'Raise' : 'Bet'} to {activeAggroSize} chips adds {activeAggroSize - posted} from your stack.
-                    {' '}You can choose a total from {wager.minimum} to {wager.maximum} chips.</p> :
-                    <p>No raise is available because the effective stack is all-in.</p>}
+                  {wager.canRaise ? <p>{wager.call ? 'Raise' : 'Bet'} To {activeAggroSize} Chips Adds {activeAggroSize - posted} From Your Stack.
+                    {' '}You Can Choose A Total From {wager.minimum} To {wager.maximum} Chips.</p> :
+                    <p>No Raise Is Available Because The Effective Stack Is All-In.</p>}
                 </details>
                 {wager.canRaise && <details className="sp-fl-extra">
                   <summary>Change Bet Size</summary>

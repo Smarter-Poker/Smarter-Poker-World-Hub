@@ -1133,7 +1133,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <Link className="sd-button sd-primary" href={resumeHref}>
                 {resumeLabel} <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link href="#first-table">Five skills for your first table</Link>
+              <Link href="#first-table">Five Skills For Your First Table</Link>
               {authUser?.id && progress
                 ? <small>{completedCount} Of {totalLessonsCount} Lessons Complete</small>
                 : !loading && !authUser?.id && <small>Try The Opening Lessons For Free. Sign In To Save Course Progress.</small>}

@@ -1517,7 +1517,7 @@ export default function LessonCanvas({
 
       {firstTableAction && (
         <div className={styles.pathSave}>
-          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose the correct answer above to finish this skill.</p>}
+          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose The Correct Answer Above To Finish This Skill.</p>}
           <button type="button" className="sd-button sd-primary" disabled={firstTableAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={firstTableAction.onSave}>
             {firstTableAction.saving ? 'Saving…' : firstTableAction.label}
           </button>

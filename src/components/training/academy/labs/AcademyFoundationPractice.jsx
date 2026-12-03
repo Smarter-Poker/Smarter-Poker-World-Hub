@@ -44,7 +44,7 @@ export default function AcademyFoundationPractice() {
     <section className="sd-panel foundation" aria-labelledby="practice-drill-title">
       <div className="heading">
         <div><p className="eyebrow">Guided Practice</p><h2 id="practice-drill-title">{drill.title}</h2></div>
-        <details><summary>Choose a Hand</summary>
+        <details><summary>Choose A Hand</summary>
           <nav aria-label="Guided hands">{Object.entries(FOUNDATION_DRILLS).map(([key, item]) =>
             <Link key={key} href={href(key)} aria-current={key === id ? 'page' : undefined}>{item.title}</Link>
           )}</nav>
@@ -60,7 +60,7 @@ export default function AcademyFoundationPractice() {
           {!result ? <>
             <p data-preserve-case="true">{compare ? 'Whose five cards win this pot?' : drill.prompt}</p>
             <div className="choices" aria-label="Practice decisions">
-              {isShowdown && !compare ? <Link scroll={false} className="sd-button sd-primary" href={href(id, 'compare')}>Turn Over the Hands</Link> :
+              {isShowdown && !compare ? <Link scroll={false} className="sd-button sd-primary" href={href(id, 'compare')}>Turn Over The Hands</Link> :
                 options.map(([key, label]) => <Link scroll={false} key={key} className="sd-button" href={href(id, 'reveal', key)}>{label}</Link>)}
             </div>
           </> : <>
@@ -88,7 +88,7 @@ export default function AcademyFoundationPractice() {
               'An uncalled bet has no matching chips from another player. Return that bet before awarding the pot.'}</p>
             <AcademySpotReport label={drill.title} href={currentHref} excerpt={result ? drill.reason : drill.prompt} />
           </details>
-          <Link className="sd-button" href={practiceLessonHref(lesson.id, query.path)}>Back to Lesson · {lesson.title}</Link>
+          <Link className="sd-button" href={practiceLessonHref(lesson.id, query.path)}>Back To Lesson · {lesson.title}</Link>
         </div>
       </div>
       <style jsx>{`

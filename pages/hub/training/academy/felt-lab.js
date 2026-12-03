@@ -121,13 +121,13 @@ export default function FeltLabPage() {
             />
             {guided ? <FoundationPractice /> : <>
               <div className="practice-entries">
-                {freePractice && <p><strong>Free Practice</strong> · Play at your own pace with practice chips.</p>}
+                {freePractice && <p><strong>Free Practice</strong> · Play At Your Own Pace With Practice Chips.</p>}
                 <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
                   query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
-                  Try a Guided Hand
+                  Try A Guided Hand
                 </Link>
                 {router.query.path === 'first-table' && <>
-                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back to My Lesson</Link>
+                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back To My Lesson</Link>
                   <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
                 </>}
               </div>

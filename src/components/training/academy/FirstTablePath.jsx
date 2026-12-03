@@ -7,7 +7,7 @@ export default function FirstTablePath({ confirmedLessons, signedIn }) {
   const { saved, next, finished } = firstTableProgress(confirmedLessons || []);
   return (
     <section id="first-table" className={`sd-panel ${styles.firstTable}`} aria-labelledby="first-table-heading">
-      <h2 id="first-table-heading">Five Skills for Your First Table</h2>
+      <h2 id="first-table-heading">Five Skills For Your First Table</h2>
       <p data-preserve-case="true">{finished
         ? 'You completed all five lessons. Try a hand in free play, or revisit a skill below.'
         : 'Follow one hand from the button to showdown. Each short lesson ends with a question you can try again.'}</p>
@@ -26,7 +26,7 @@ export default function FirstTablePath({ confirmedLessons, signedIn }) {
         <Link className="sd-button sd-primary" href={next ? firstTableLessonHref(next.id) : firstTableFreePlayHref()}>
           {finished ? 'Play a free practice hand' : saved.length ? 'Continue the five skills' : 'Start the five skills'} <ArrowRight aria-hidden="true" size={16} />
         </Link>
-        {!finished && <Link className="sd-button" href={firstTableFreePlayHref(next?.id)}>Try free play</Link>}
+        {!finished && <Link className="sd-button" href={firstTableFreePlayHref(next?.id)}>Try Free Play</Link>}
       </div>
       <small>{Array.isArray(confirmedLessons) ? `${saved.length} of 5 lessons saved` : signedIn ? 'Connect to see your saved lessons.' : 'Sign in free to save these lessons. Free play is open to everyone.'}</small>
     </section>
