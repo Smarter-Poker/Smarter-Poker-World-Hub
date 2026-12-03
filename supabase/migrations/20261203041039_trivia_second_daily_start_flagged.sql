@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS public.trivia_event_flags (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.trivia_event_flags ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.trivia_event_flags FROM PUBLIC, anon, authenticated;
+-- No role reads or writes this table directly: both functions below are
+-- SECURITY DEFINER. (The service_role revoke was installed as the follow-up
+-- history entry trivia_event_flags_service_role_revoke.)
+REVOKE ALL ON TABLE public.trivia_event_flags FROM PUBLIC, anon, authenticated, service_role;
 
 INSERT INTO public.trivia_event_flags (key, enabled, reason)
 VALUES ('second_daily_start', false, 'installed off; the owner decides enabling')
