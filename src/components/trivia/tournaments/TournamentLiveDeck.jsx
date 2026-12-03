@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import RoundQuestionRecap from './RoundQuestionRecap';
 import {
     buildLiveDeckModel,
     buildRoundRecapModel,
@@ -308,6 +309,7 @@ export function RoundRecapPanel({ recap, myRun = null, nowMs, onReviewSession = 
                     </div>
                 ))}
             </dl>
+            <RoundQuestionRecap sessionId={model.sessionId} />
             {model.tieBreakLabel ? <p className="tt-recap__callout tc-ink--blue" data-tie-break-callout="true">{model.tieBreakLabel}</p> : null}
             {nextIn !== null && nextIn > 0 && model.nextRoundNumber ? (
                 <TournamentClock
