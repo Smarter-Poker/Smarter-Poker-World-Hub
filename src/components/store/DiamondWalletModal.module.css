@@ -1191,9 +1191,11 @@
 
 .dialog {
   position: fixed;
-  /* 60 is the UniversalHeader height; the header itself grows by the
-     status-bar inset, so the modal must too (mobile phase 0b). */
-  top: calc(env(safe-area-inset-top, 0px) + 60px);
+  /* Starts at the measured bottom of the global header, which already
+     includes the status-bar inset and any installed-app clearance. The
+     inset floor keeps the close control below the clock if the measured
+     height is ever unavailable (overlays-leave-room-to-close law). */
+  top: max(var(--sp-header-height, 60px), env(safe-area-inset-top, 0px));
   right: 0;
   bottom: 0;
   left: 0;

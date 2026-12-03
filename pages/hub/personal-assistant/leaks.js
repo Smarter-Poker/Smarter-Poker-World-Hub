@@ -5370,7 +5370,7 @@ export default function LeakFinderPage() {
       {UpgradePopup}
       <Toaster
         position="top-center"
-        containerStyle={{ top: 'calc(env(safe-area-inset-top, 0px) + 72px)', zIndex: Z.toast }}
+        containerStyle={{ top: 'calc(var(--sp-header-height, 56px) + 16px)', zIndex: Z.toast }}
         toastOptions={{
           style: {
             maxWidth: 'calc(100vw - 32px)',
