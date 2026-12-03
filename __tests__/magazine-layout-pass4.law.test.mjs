@@ -79,3 +79,28 @@ test('LAW 3: every reader control is a 44px touch target', () => {
     assert.match(readerSrc, /className="sp-mag-toc-drawer"/);
     assert.match(readerSrc, /className="sp-mag-flipbook-nav"/);
 });
+
+test('LAW 3: strategy answer options and the closing note scale with the copyfit', () => {
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    assert.match(css, /\.spm-option \{\n    font-size: calc\(2\.1cqw \* var\(--spm-fit, 1\)\);/);
+    assert.match(css, /\.spm-caption--note \{\n    font-size: calc\(1\.6cqw \* var\(--spm-fit, 1\)\);/);
+});
+
+test('LAW 3: test questions never shrink under the answer key, which prints upside down', () => {
+    const quiz = rendererSrc.slice(rendererSrc.indexOf('function TheTestQuizLayout'), rendererSrc.indexOf('function DirectoryGridLayout'));
+    assert.match(quiz, /className="spm-stack spm-stack--keep"/);
+    assert.match(quiz, /className="spm-answer-key__body"/);
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    assert.match(css, /\.spm-answer-key__body \{\n    transform: rotate\(180deg\);/);
+});
+
+test('LAW 3: a crowded page drops its QR block before it clips copy', () => {
+    assert.doesNotMatch(rendererSrc, /<div className="spm-push">/);
+    assert.match(rendererSrc, /<div className="spm-push" data-spm-optional="3">/);
+});
+
+test('LAW 3: a house ad never pushes its QR off the page; the art gives up height', () => {
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    assert.match(css, /\.spm-ad__art \{\n    flex: 1 1 38%;\n    height: auto;\n    min-height: 14%;/);
+    assert.match(css, /\.spm-ad__body \{\n    flex: 0 0 auto;\n\}/);
+});

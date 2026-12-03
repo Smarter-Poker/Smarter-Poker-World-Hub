@@ -865,7 +865,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                     <Stats stats={page.stats} cols={3} />
                 </div>
             ) : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -944,7 +944,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
             <Copy paragraphs={page?.paragraphs} />
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1184,7 +1184,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                         ? `You picked ${picked}. Turn the page for the solver verdict.`
                         : cleanText(rest.join(' '), 'Lock in your answer, then turn the page for the solver verdict.')}
                 </p>
-                <div className="spm-push">
+                <div className="spm-push" data-spm-optional="3">
                     <QrBlock page={page} mode={mode} />
                 </div>
             </Frame>
@@ -1225,7 +1225,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                 <Copy paragraphs={analysis.length ? analysis : [spot.evSummary]} style={{ textAlign: 'left' }} />
             </div>
             {takeaway ? <PullQuote text={String(takeaway).replace(/^key takeaway:\s*/i, '')} /> : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1250,7 +1250,8 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                 size="md"
                 deck={isOpener ? page?.subheadline : ''}
             />
-            <div className="spm-stack">
+            {/* The questions never shrink under the answer key; a crowded page drops the QR first. */}
+            <div className="spm-stack spm-stack--keep">
                 {questions.map((q, qIdx) => {
                     const qNum = Number(q?.number || qIdx + 1);
                     const qKey = String(q?.slug || qNum);
@@ -1294,16 +1295,19 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
             </div>
             {isLast && answerKey.length ? (
                 <div className="spm-box spm-answer-key">
-                    <div className="spm-box__title">Answer Key</div>
-                    {answerKey.map((a, i) => (
-                        <p key={i} className="spm-caption spm-answer">
-                            <b>{`${a.number || i + 1}. ${cleanText(a.answerKey)}`}</b>
-                            {cleanText(a.explanation)}
-                        </p>
-                    ))}
+                    <div className="spm-box__title">Answer Key • Printed Upside Down, No Peeking</div>
+                    {/* As in print magazines, the key sits upside down beside the questions. */}
+                    <div className="spm-answer-key__body">
+                        {answerKey.map((a, i) => (
+                            <p key={i} className="spm-caption spm-answer">
+                                <b>{`${a.number || i + 1}. ${cleanText(a.answerKey)}`}</b>
+                                {cleanText(a.explanation)}
+                            </p>
+                        ))}
+                    </div>
                 </div>
             ) : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1378,7 +1382,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
             ) : (
                 <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill />
             )}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
