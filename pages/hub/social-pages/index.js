@@ -246,7 +246,7 @@ function PageCard({ page, isFollowing, onFollow, onView, onJoinWaitlist, followB
 
 // The first Discover batch a signed-out visitor sees, with the default
 // filters. Same query the browser's first fetchBatch(0) sends.
-const FIRST_BATCH_PATH = '/api/social/pages?limit=20&offset=0&include_live=true';
+const FIRST_BATCH_PATH = '/api/social/pages?limit=20&offset=0';
 
 // Only what a PageCard shows. The API row also carries the owner's user id,
 // contact email and phone; none of that is serialised into the HTML.

@@ -1136,19 +1136,23 @@ const PostCard = React.memo(
             style={{ textDecoration: 'none', position: 'relative', display: 'inline-block' }}
           >
             <Avatar src={post.author?.avatar} name={post.author?.name} size={40} />
-            {authorOnline && !clubSlugOrId && (
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  width: 12,
-                  height: 12,
-                  background: '#31a24c',
-                  border: '2px solid white',
-                  borderRadius: '50%',
-                }}
-              />
+            {!clubSlugOrId && (
+              <>
+                {authorOnline && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      right: 0,
+                      width: 12,
+                      height: 12,
+                      background: '#31a24c',
+                      border: '2px solid white',
+                      borderRadius: '50%',
+                    }}
+                  />
+                )}
+              </>
             )}
           </Link>
           <div style={{ flex: 1 }}>
