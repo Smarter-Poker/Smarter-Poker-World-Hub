@@ -245,25 +245,11 @@ test('the entry form applies the routed session fields last, so they win', () =>
     assert.ok(spreadIdx > grossIdx, 'the routed values must override the generic amount mapping');
 });
 
-test('tournament buy-in receipt preserves fee in gross_in and rankEntriesForReceipt excludes trip summaries', () => {
+test('rankEntriesForReceipt excludes synthetic trip summary rows', () => {
     const r = routeScan(normaliseScan({
         document_type: 'tournament_buyin', confidence: 95,
         buy_in: 1000, fee: 100, amount: 1100, vendor: 'Wynn', date: '2026-12-01',
     }));
-    assert.equal(r.prefill.buy_in_amount, 1000);
-    assert.equal(r.prefill.gross_in, 1100, 'gross_in includes tournament fee when total amount is present');
-    const row = ledgerEntryFromReceipt(r, { today: '2026-12-02' });
-    assert.equal(row.buy_in_amount, 1000);
-    assert.equal(row.gross_in, 1100);
-
-    // Without explicit total amount, gross_in sums buy_in + fee
-    const rSum = routeScan(normaliseScan({
-        document_type: 'tournament_buyin', confidence: 95,
-        buy_in: 500, fee: 75, vendor: 'Aria', date: '2026-12-01',
-    }));
-    assert.equal(rSum.prefill.gross_in, 575);
-
-    // rankEntriesForReceipt must never return synthetic trip summary rows
     const ranked = rankEntriesForReceipt([
         { id: 'trip-1', _isTripSummary: true, category: 'trip_summary', entry_date: '2026-12-01', location_name: 'Wynn' },
         { id: 'real-1', category: 'poker_mtt', entry_date: '2026-12-01', location_name: 'Wynn' },

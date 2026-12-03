@@ -334,14 +334,13 @@ export function ledgerEntryFromReceipt(route, context = {}) {
         if (!category) return null;
         if (category === 'poker_mtt') {
             const buyIn = toNumber(prefill.buy_in_amount ?? prefill.gross_in);
-            const grossIn = toNumber(prefill.gross_in ?? prefill.buy_in_amount);
-            if (grossIn === null) return null;
+            if (buyIn === null) return null;
             return {
                 ...base,
                 category,
-                gross_in: grossIn,
+                gross_in: buyIn,
                 gross_out: 0,
-                buy_in_amount: buyIn ?? grossIn,
+                buy_in_amount: buyIn,
                 tournament_name: prefill.tournament_name || null,
                 game_type: prefill.game_type || null,
             };
