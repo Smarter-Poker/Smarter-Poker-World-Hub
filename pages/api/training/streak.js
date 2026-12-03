@@ -75,7 +75,8 @@ export default async function handler(req, res) {
                       () => supabase
                           .from('training_streak_milestone_claims')
                           .select('milestone_days, diamonds_awarded, entitlement_diamonds, reward_multiplier, claim_count, completed_at, updated_at')
-                          .eq('user_id', userId),
+                          .eq('user_id', userId)
+                          .limit(100),
                       { label: 'Streak:get-claims' },
                   ),
                   runTrainingPersistenceQuery(

@@ -8,7 +8,7 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH5-10 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -288,6 +288,13 @@ export default function DrillBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [sharedPackCopied, setSharedPackCopied] = useState(false);
+  const packAbortRef = useRef(null);
+  const drillsAbortRef = useRef(null);
+
+  useEffect(() => () => {
+    packAbortRef.current?.abort();
+    drillsAbortRef.current?.abort();
+  }, []);
 
   const sharedDrillPackToken = useMemo(
     () =>
@@ -305,10 +312,14 @@ export default function DrillBuilderPage() {
 
   const copySharedDrillPackLink = async () => {
     let fullUrl = '';
+    packAbortRef.current?.abort();
+    const controller = new AbortController();
+    packAbortRef.current = controller;
     try {
       const res = await authedFetch('/api/training/drill-pack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           title: drillName.trim() || `${variant.toUpperCase()} ${format.toUpperCase()} Study Pack`,
           gameId: resolveCustomTrainingLaunch({
@@ -326,11 +337,14 @@ export default function DrillBuilderPage() {
           handCount: 12,
         }),
       });
+      if (controller.signal.aborted) return;
       const json = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (res.ok && json?.success && json.arenaHref) {
         fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${json.arenaHref}` : json.shareUrl;
       }
     } catch (_) {
+      if (controller.signal.aborted) return;
       /* fallback to deterministic client link below */
     }
     if (!fullUrl) {
@@ -368,6 +382,9 @@ export default function DrillBuilderPage() {
 
   // Load saved drills
   const loadDrills = async () => {
+    drillsAbortRef.current?.abort();
+    const controller = new AbortController();
+    drillsAbortRef.current = controller;
     setLoading(true);
     if (!getSupabase()) {
       setLoading(false);
@@ -375,10 +392,12 @@ export default function DrillBuilderPage() {
     }
     try {
       const { data: sessionData } = await getSupabase().auth.getSession();
+      if (controller.signal.aborted) return;
       if (!sessionData?.session?.user) {
         return;
       }
       const { data: userData, error: userError } = await getSupabase().auth.getUser();
+      if (controller.signal.aborted) return;
       if (userError) {
         if (/session missing/i.test(userError?.message || '')) return;
         throw userError;
@@ -393,13 +412,15 @@ export default function DrillBuilderPage() {
         .eq('user_id', userData.user.id)
         .order('created_at', { ascending: false })
         .limit(20);
+      if (controller.signal.aborted) return;
       if (loadError) throw loadError;
       if (data) setSavedDrills(data);
     } catch (e) {
+      if (controller.signal.aborted) return;
       console.warn('[DrillBuilder] Load error:', e?.message || e);
       setSaveError('Saved Drills Could Not Be Loaded. Retry The Page Before Editing Them.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 

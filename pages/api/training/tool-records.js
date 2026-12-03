@@ -82,7 +82,8 @@ export default async function handler(req, res) {
             .from('training_answers')
             .select('attempt_id, user_id, question_id, hand_ordinal, answer_id, is_correct, ev_loss, classification, selected_frequency, optimal_frequency, solver_verified')
             .in('attempt_id', allParticipantAttemptIds.slice(0, 10))
-            .order('hand_ordinal', { ascending: true });
+            .order('hand_ordinal', { ascending: true })
+            .limit(200);
           if (ansErr) throw ansErr;
           answerRows = Array.isArray(answers) ? answers : [];
         }

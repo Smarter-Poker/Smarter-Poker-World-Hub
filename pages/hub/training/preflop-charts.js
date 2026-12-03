@@ -107,6 +107,13 @@ export default function PreflopCharts() {
   const [rangeError, setRangeError] = useState('');
   const primaryRequestId = useRef(0);
   const compareRequestId = useRef(0);
+  const primaryAbortRef = useRef(null);
+  const compareAbortRef = useRef(null);
+
+  useEffect(() => () => {
+    primaryAbortRef.current?.abort();
+    compareAbortRef.current?.abort();
+  }, []);
 
   // Compare mode
   const [compareMode, setCompareMode] = useState(false);
@@ -168,6 +175,10 @@ export default function PreflopCharts() {
   const fetchRange = useCallback(
     async (pos, isCompare = false) => {
       const requestRef = isCompare ? compareRequestId : primaryRequestId;
+      const abortRef = isCompare ? compareAbortRef : primaryAbortRef;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       const requestId = requestRef.current + 1;
       requestRef.current = requestId;
 
@@ -193,9 +204,10 @@ export default function PreflopCharts() {
 
         const isBaseline100 = gameType === SUPPORTED_GAME_TYPE && stackDepth === SUPPORTED_STACK_DEPTH;
         const endpoint = isBaseline100 ? '/api/training/preflop-ranges' : '/api/training/preflop-multistack';
-        const res = await authedFetch(`${endpoint}?${params}`);
+        const res = await authedFetch(`${endpoint}?${params}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const data = await res.json().catch(() => null);
-        if (requestRef.current !== requestId) return;
+        if (controller.signal.aborted || requestRef.current !== requestId) return;
         if (!res.ok || !data?.success) {
           throw new Error(data?.error || `Request failed (${res.status})`);
         }
@@ -219,12 +231,13 @@ export default function PreflopCharts() {
           }
         }
       } catch (err) {
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
         console.warn('[PreflopCharts] Fetch error:', err);
         if (!isCompare && requestRef.current === requestId) {
           setRangeError(err?.message || 'Reference range unavailable.');
         }
       } finally {
-        if (requestRef.current === requestId) {
+        if (!controller.signal.aborted && requestRef.current === requestId) {
           if (isCompare) setLoadingCompare(false);
           else setLoading(false);
         }

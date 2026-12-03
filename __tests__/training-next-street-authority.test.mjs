@@ -131,6 +131,10 @@ async function loadAuthorityHelpers({
       buildTrainingCacheRow: () => ({}),
       withPersistedCacheReceipt: (question) => question,
     },
+    '../../../src/lib/training/pioV31Catalog.mjs': {
+      queryValidatedV31ParentSpot: () => Promise.resolve({ data: null, error: null }),
+      queryValidatedV31ChildSpots: () => Promise.resolve({ data: [], error: null }),
+    },
   };
   const module = new SourceTextModule(API_SOURCE, { identifier: 'next-street.js' });
   await module.link(async (specifier) => {

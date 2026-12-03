@@ -39,6 +39,7 @@ import { tournamentEquity } from '../../../src/lib/poker/tournamentEquity.js';
 
 export default async function handler(req, res) {
   try {
+      res.setHeader('Cache-Control', 'private, no-store');
       withTiming(res);
       if (!applyRateLimit(req, res, LIMITS.write)) return;
 

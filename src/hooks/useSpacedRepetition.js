@@ -11,6 +11,7 @@ import { authedFetch, getAccessToken } from '../lib/authUtils';
 
 export default function useSpacedRepetition(gameId = null) {
   const [reviewSpots, setReviewSpots] = useState([]);
+  const [clubArenaLeaks, setClubArenaLeaks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -18,6 +19,7 @@ export default function useSpacedRepetition(gameId = null) {
     const token = getAccessToken?.();
     if (!token) {
       setReviewSpots([]);
+      setClubArenaLeaks([]);
       return [];
     }
     setLoading(true);
@@ -28,11 +30,14 @@ export default function useSpacedRepetition(gameId = null) {
       const res = await authedFetch(`/api/training/leak-review-queue?${params.toString()}`);
       if (!res.ok) {
         setReviewSpots([]);
+        setClubArenaLeaks([]);
         return [];
       }
       const data = await res.json();
       const spots = Array.isArray(data?.spots) ? data.spots : [];
+      const leaks = Array.isArray(data?.clubArenaLeaks) ? data.clubArenaLeaks : [];
       setReviewSpots(spots);
+      setClubArenaLeaks(leaks);
       return spots;
     } catch (err) {
       setError(err?.message || 'Unable to load review queue');
@@ -67,6 +72,7 @@ export default function useSpacedRepetition(gameId = null) {
   return {
     dueCount: reviewSpots.length,
     reviewSpots,
+    clubArenaLeaks,
     loading,
     error,
     available: true,

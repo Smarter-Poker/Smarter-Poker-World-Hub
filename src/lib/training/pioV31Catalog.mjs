@@ -76,6 +76,7 @@ export function pioV31SpotMeta(liteRow) {
     icmModelId: icmSnap?.modelId || null,
     icmStage: icmSnap?.stage || null,
     spr,
+    actionCount: specList.length,
     aggSizingCount,
     hasOverbet,
     facing,
@@ -172,7 +173,8 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-021': Object.freeze({
     title: 'Mixed Strategies',
-    acceptsSpot: () => true,
+    // Multi-sizing or facing-bet decision trees (non-all-in) where frequency mixing occurs.
+    acceptsSpot: (spot) => !spot.villainAllIn && (spot.aggSizingCount >= 2 || spot.facing),
     // The dealt hand itself is played as a mix: no action above 80%, and a
     // second action at least 20% of the time.
     acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.8 && difficulty.secondFrequency >= 0.2,
@@ -183,7 +185,7 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-025': Object.freeze({
     title: 'Cash King',
-    acceptsSpot: (spot) => spot.dataset === R8,
+    acceptsSpot: (spot) => spot.dataset === R8 && (spot.tableSize === 6 || spot.street !== 'flop'),
   }),
   'cash-004': Object.freeze({
     title: 'Value Extractor',
@@ -216,21 +218,22 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'adv-001': Object.freeze({
     title: 'Solver Mimicry',
-    acceptsSpot: (spot) => spot.dataset === R8,
+    acceptsSpot: (spot) => spot.dataset === R8 && (spot.aggSizingCount >= 2 || spot.hasRaise),
   }),
   'hand-lab': Object.freeze({
     title: 'Hand Lab V2',
-    acceptsSpot: () => true,
+    acceptsSpot: (spot) => ['flop', 'turn', 'river'].includes(spot.street) && (spot.aggSizingCount >= 1 || spot.facing),
   }),
   'mixed-strategy-lab': Object.freeze({
     title: 'Mixed Strategy Lab',
-    acceptsSpot: () => true,
-    acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.8 && difficulty.secondFrequency >= 0.2,
+    // Turn and river mixed-strategy lab with tighter frequency-split focus.
+    acceptsSpot: (spot) => ['turn', 'river'].includes(spot.street) && !spot.villainAllIn,
+    acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.78 && difficulty.secondFrequency >= 0.22,
   }),
   'adv-007': Object.freeze({
     title: 'Indifference Theory',
-    // Near-indifferent: the two most-played actions within 0.1 BB of EV.
-    acceptsSpot: () => true,
+    // Facing-bet turn/river indifference spots where two actions are within 0.1 BB EV.
+    acceptsSpot: (spot) => spot.facing && ['turn', 'river'].includes(spot.street),
     acceptsAnswer: (difficulty) => difficulty.secondFrequency >= 0.2 && difficulty.evGapBb <= 0.1,
   }),
   'spins-001': Object.freeze({
@@ -362,7 +365,7 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'adv-004': Object.freeze({
     title: 'Range Construction',
-    acceptsSpot: (spot) => spot.dataset === R8,
+    acceptsSpot: (spot) => spot.dataset === R8 && !spot.facing && ['flop', 'turn'].includes(spot.street),
   }),
   'adv-005': Object.freeze({
     title: 'Frequency Math',
@@ -370,18 +373,19 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'adv-006': Object.freeze({
     title: 'EV Calculations',
-    acceptsSpot: (spot) => spot.dataset === R8,
+    acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.street === 'river'),
     acceptsAnswer: (difficulty) => difficulty.evGapBb >= 0.3,
   }),
   'adv-008': Object.freeze({
     title: 'Range Advantage',
-    acceptsSpot: (spot) => spot.dataset === R8 && spot.street === 'river',
+    acceptsSpot: (spot) => spot.dataset === R8 && spot.street === 'river' && spot.heroIsInPosition,
     // Exact range-vs-range showdown equity edge of at least 4 points.
     acceptsRangeMetrics: (metrics) => Math.abs(metrics.heroRangeEquity - 0.5) >= 0.04,
   }),
   'adv-009': Object.freeze({
     title: 'Nut Advantage',
-    acceptsSpot: (spot) => spot.dataset === R8 && spot.street === 'river',
+    acceptsSpot: (spot) => spot.dataset === R8 && spot.street === 'river'
+      && (!spot.heroIsInPosition || spot.hasOverbet || spot.aggSizingCount >= 2),
     // Exact >= 80% showdown-equity nut-region gap between the two ranges.
     acceptsRangeMetrics: (metrics) => Math.abs(metrics.nutAdvantageGap) >= 0.04,
   }),
@@ -432,17 +436,20 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   'adv-003': Object.freeze({
     title: 'Node Locking',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8)
+      && Boolean(spot.nodelockProfile) && !spot.facing,
   }),
   'adv-015': Object.freeze({
     title: 'Population Reads',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8)
+      && Boolean(spot.nodelockProfile) && (spot.facing || spot.heroIsInPosition),
   }),
   'adv-016': Object.freeze({
     title: 'Exploit Ladder',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8)
+      && Boolean(spot.nodelockProfile) && (spot.aggSizingCount >= 2 || spot.hasRaise || spot.street !== 'flop'),
   }),
   'mtt-010': Object.freeze({
     title: 'Squeeze Master',
@@ -528,4 +535,32 @@ export function assignPioV31Levels(candidates, levels = PIO_V31_LEVELS) {
     ...candidate,
     level: Math.min(levels, Math.floor(index / per) + 1),
   }));
+}
+
+/**
+ * Fetch a single validated V31 parent spot by artifact UUID for multi-street continuation.
+ */
+export function queryValidatedV31ParentSpot(supabase, artifactId) {
+  return supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, street, strategy_matrix_v2, quality_status')
+    .eq('id', artifactId)
+    .eq('quality_status', 'validated')
+    .maybeSingle();
+}
+
+/**
+ * Fetch validated V31 child-street candidate rows sharing the same tree prefix.
+ */
+export function queryValidatedV31ChildSpots(supabase, { escapedPrefix, targetNextStreet, parentGameType = null, limit = 80 }) {
+  let q = supabase
+    .from('solved_spots_gold')
+    .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+    .eq('quality_status', 'validated')
+    .eq('street', targetNextStreet)
+    .like('scenario_hash', `${escapedPrefix}%`)
+    .order('scenario_hash', { ascending: true })
+    .limit(limit);
+  if (parentGameType) q = q.eq('game_type', parentGameType);
+  return q;
 }
