@@ -1048,9 +1048,6 @@
 
     /* Views sit directly under the deck so every pane is one tap away. */
     .trivia-tournaments-page .tt-tabs {
-        position: sticky;
-        z-index: 4;
-        top: 0;
         order: 0;
     }
 
@@ -1145,28 +1142,38 @@
         margin-bottom: 0;
     }
 
+    /* The tab strip stays put; the open view is the only thing that scrolls. */
     .trivia-tournaments-page .tt-console-grid {
+        display: flex;
         flex: 1 1 auto;
-        align-content: start;
+        flex-direction: column;
         gap: 10px;
         min-height: 230px;
+        overflow: hidden;
+    }
+
+    .trivia-tournaments-page .tt-tabs {
+        flex: 0 0 auto;
+        min-height: 60px;
+        padding: 6px;
+    }
+
+    .trivia-tournaments-page .tt-console-grid > :is(.tt-run, .tt-center, .tt-ledger) {
+        flex: 1 1 auto;
+        min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: none;
     }
 
-    .trivia-tournaments-page .tt-console-grid::-webkit-scrollbar,
-    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header + div::-webkit-scrollbar {
+    /* Event Details takes the view while it is open. */
+    .trivia-tournaments-page .tt-console-grid[data-details-open='true'] > :is(.tt-run, .tt-center) {
         display: none;
     }
 
-    .trivia-tournaments-page .tt-console-grid {
-        grid-auto-rows: max-content;
-    }
-
-    .trivia-tournaments-page .tt-tabs {
-        min-height: 60px;
-        padding: 6px;
+    .trivia-tournaments-page .tt-console-grid > :is(.tt-run, .tt-center, .tt-ledger)::-webkit-scrollbar,
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header + div::-webkit-scrollbar {
+        display: none;
     }
 
     .trivia-tournaments-page .tt-play {

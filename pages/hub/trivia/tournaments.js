@@ -1759,7 +1759,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                             />
                                         )}
                                     />
-                                    <TournamentTabs value={activeTab} onChange={setActiveTab} />
+                                    <TournamentTabs value={activeTab} onChange={(tab) => { setDetailsOpen(false); setActiveTab(tab); }} />
                                     <div className="tt-center">{renderCenterPane()}</div>
                                     <TournamentMyRun
                                         tournament={tournament}

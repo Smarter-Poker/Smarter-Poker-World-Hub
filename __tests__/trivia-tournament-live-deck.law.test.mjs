@@ -163,7 +163,8 @@ test('the phone layout is one screen and honours reduced motion', () => {
     assert.match(css, /@media \(max-width: 899px\) and \(min-height: 560px\) \{/);
     assert.match(css, /height: calc\(100dvh - var\(--active-world-footer-height, 61px\)\);/);
     assert.match(css, /\.tt-console-grid\[data-details-open='false'\] \.tt-ledger \{\s*display: none;/);
-    assert.match(css, /\.tt-console-grid \{\s*flex: 1 1 auto;[\s\S]*?overflow-y: auto;/);
+    assert.match(css, /\.tt-console-grid > :is\(\.tt-run, \.tt-center, \.tt-ledger\) \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;/, 'only the open view scrolls');
+    assert.doesNotMatch(css, /position: sticky/, 'the tab strip is held by the frame, not by a sticky bar');
     assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.trivia-tournaments-page :is\(\.tt-deck__dot/);
     for (const frame of ['tt-digit-drop', 'tt-stamp-in', 'tt-option-correct', 'tt-option-wrong', 'tt-pip-pop', 'tt-badge-pop']) {
         assert.match(css, new RegExp(`@keyframes ${frame} \\{`), `${frame} animation exists`);
