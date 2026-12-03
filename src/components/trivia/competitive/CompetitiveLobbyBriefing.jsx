@@ -154,7 +154,7 @@ function pvpHeadline(resource, authState, enabled) {
     if (pvp.state === 'settling') return 'Match Settlement In Progress';
     if (pvp.state === 'result') return 'Match Result Ready';
     return pvp.match?.opponent?.kind === 'horse'
-        ? 'Resume Against Smarter Horse'
+        ? 'Resume Against House Player'
         : 'Resume Active Match';
 }
 
@@ -174,7 +174,7 @@ function pvpDetail(resource, authState, enabled) {
         return 'Your match was not changed. Retry when the connection is ready.';
     }
     const pvp = resource.data;
-    if (!pvp?.resumeAvailable) return 'No active match. Human opponents are searched before any Smarter Horse joins.';
+    if (!pvp?.resumeAvailable) return 'No active match. Human opponents are searched before any House Player joins.';
     const stake = pvp.match?.stake ?? pvp.ticket?.stake ?? pvp.result?.stake;
     const opponent = pvp.match?.opponent?.displayName;
     const details = [opponent, Number.isInteger(stake) ? `${stake} Diamond Stake` : null].filter(Boolean);
@@ -596,7 +596,7 @@ export default function CompetitiveLobbyBriefing({
                     eyebrow="1 V 1 Matchmaking"
                     title="Head To Head"
                     titleId="competitive-pvp-title"
-                    subtitle="Human First / Smarter Horse Fallback"
+                    subtitle="Human First / House Player Fallback"
                     pill={pvpPill(pvpResource, authState, pvpEnabled)}
                     pillInk={showResume ? 'green' : ['error', 'offline'].includes(overall.key) ? 'red' : 'blue'}
                 >

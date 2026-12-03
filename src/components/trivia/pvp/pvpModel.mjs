@@ -32,7 +32,7 @@ export function isAuthoritativePvpQuote(value) {
     if (typeof value.joinsEnabled !== 'boolean'
         || typeof value.horseFallbackEnabled !== 'boolean') return false;
     if (!isIntegerAtLeast(value.questionCount, 1)) return false;
-    if (value.humanFirst !== true || value.horseLabel !== 'Smarter Horse') return false;
+    if (value.humanFirst !== true || !['House Player', 'Smarter Horse'].includes(value.horseLabel)) return false;
     if (value.cancellation !== 'search_only_before_match' || value.tie !== 'stake_refund') return false;
     if (!isIntegerAtLeast(value.horseWaitSeconds?.min, 1)
         || !isIntegerAtLeast(value.horseWaitSeconds?.max, value.horseWaitSeconds.min)) return false;
@@ -232,11 +232,11 @@ export function pvpPollDelay(dto) {
 /**
  * Effective client poll interval for PvP matchmaking and active matches.
  *
- * Critical invariant: while `state === 'searching'`, Smarter Horse fallback at
+ * Critical invariant: while `state === 'searching'`, House Player fallback at
  * `horseEligibleAt` (15..30s) is triggered by the client's heartbeat poll and
  * keeps the server presence lease alive. Realtime must NEVER throttle searching
  * polls, and when `horseEligibleAt` is approaching we aim directly at it so a
- * solo human matches a Smarter Horse on-time (<= 30s) without overshooting.
+ * solo human matches a House Player on-time (<= 30s) without overshooting.
  */
 export function effectivePvpPollDelay(dto, {
     realtimeConnected = false,
@@ -564,7 +564,7 @@ export function resolvePvpOpponentKey(opponentOrRow) {
 
 /**
  * Computes the head-to-head series record against a single human opponent from
- * authoritative /api/trivia/pvp/history rows. Smarter Horse matches and rows
+ * authoritative /api/trivia/pvp/history rows. House Player matches and rows
  * with missing/anonymous opponent identity are always excluded.
  */
 export function computeHeadToHeadSeries(historyRows, opponentId) {
@@ -704,7 +704,7 @@ export function buildPvpCategoryBreakdown(reviewItems) {
 
 /**
  * Aggregates human-only head-to-head rivalry summaries from authoritative
- * /api/trivia/pvp/history rows, strictly excluding Smarter Horses and
+ * /api/trivia/pvp/history rows, strictly excluding House Players and
  * anonymous/missing opponent identities.
  */
 export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
@@ -872,7 +872,7 @@ export function formatPvpSupportReceipt({ match = null, result = null } = {}) {
     if (!result || typeof result !== 'object') return '';
     const opponent = match?.opponent || result?.opponent || null;
     const opponentLabel = isPvpHorseOpponent({ opponent })
-        ? 'Smarter Horse'
+        ? 'House Player'
         : (opponent?.displayName || opponent?.label || 'Player');
     const lines = [
         'Smarter.Poker 1v1 Trivia Receipt',

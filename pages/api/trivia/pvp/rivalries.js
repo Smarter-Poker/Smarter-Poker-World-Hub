@@ -5,7 +5,7 @@
  * human-only head-to-head PvP rivalry summaries across up to 100 settled
  * matches (5 pages x 20 via the authoritative trivia_pvp_history_v1 RPC).
  *
- * Keeps all sanitization, privacy, and Smarter Horse exclusion invariants
+ * Keeps all sanitization, privacy, and House Player exclusion invariants
  * identical to /api/trivia/pvp/history by routing every page through
  * toPvpHistoryDto and buildPvpRivalryCards.
  */

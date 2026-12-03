@@ -73,10 +73,10 @@ test('FORTRESS LAW 1: socialGrowthHelpers training spots stay in 100% lockstep w
     assert.match(helperSrc, /from ['"]\.\/trainingSpotMap\.mjs['"]/);
 });
 
-test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Smarter Horse on both match and session cards', async () => {
+test('FORTRESS LAW 2: og-result-card masks is_horse profiles as House Player on both match and session cards', async () => {
     const src = read('pages/api/trivia/og-result-card.js');
     assert.match(src, /display_name,\s*username,\s*is_horse/);
-    assert.match(src, /Smarter Horse/);
+    assert.match(src, /House Player/);
 
     const matchId = '28aab195-cd29-4cc9-80e4-11feca8cb930';
     const sessionId = '11111111-1111-4111-8111-111111111111';
@@ -176,18 +176,18 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Smarter Horse on
         });
         const handler = module.default;
 
-        // PvP match won by a horse: MUST render "Smarter Horse" and NEVER raw alias
+        // PvP match won by a horse: MUST render "House Player" and NEVER raw alias
         const matchRes = mockRes();
         await handler({ method: 'GET', query: { matchId } }, matchRes);
         assert.equal(matchRes.statusCode, 200);
-        assert.match(String(matchRes.body), /Smarter Horse/);
+        assert.match(String(matchRes.body), /House Player/);
         assert.doesNotMatch(String(matchRes.body), /Marcus Vance|marcus_vance_bot/);
 
-        // Solo session owned by a horse: MUST render "Smarter Horse"
+        // Solo session owned by a horse: MUST render "House Player"
         const sessionRes = mockRes();
         await handler({ method: 'GET', query: { sessionId } }, sessionRes);
         assert.equal(sessionRes.statusCode, 200);
-        assert.match(String(sessionRes.body), /Smarter Horse/);
+        assert.match(String(sessionRes.body), /House Player/);
         assert.doesNotMatch(String(sessionRes.body), /Marcus Vance|marcus_vance_bot/);
 
         // Human profile renders normal display name
@@ -196,7 +196,7 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Smarter Horse on
         await handler({ method: 'GET', query: { matchId } }, humanRes);
         assert.equal(humanRes.statusCode, 200);
         assert.match(String(humanRes.body), /Real Human/);
-        assert.doesNotMatch(String(humanRes.body), /Smarter Horse/);
+        assert.doesNotMatch(String(humanRes.body), /House Player/);
     } finally {
         if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
         else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;

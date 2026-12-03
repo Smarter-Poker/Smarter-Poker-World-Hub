@@ -307,7 +307,7 @@ test('trivia API routes enforce constant-time admin secret, sanitized errors, ra
     assert.match(report, /await getServerUserWithFallback\(req, adm\)/);
 });
 
-test('triviaEngine metadata and triviaModeRegistry copy match live server rules and Smarter Horse disclosure', () => {
+test('triviaEngine metadata and triviaModeRegistry copy match live server rules and House Player disclosure', () => {
     const engine = read('src/lib/trivia/triviaEngine.ts');
     const survivalBlock = engine.slice(engine.indexOf("id: 'survival'"), engine.indexOf("id: 'mtt'"));
     assert.match(survivalBlock, /questionsCount:\s*20,/);
@@ -326,5 +326,5 @@ test('triviaEngine metadata and triviaModeRegistry copy match live server rules 
     assert.doesNotMatch(endlessMode.description, /Answer Until You Miss!/i);
 
     const pvpMode = getTriviaMode('pvp');
-    assert.match(pvpMode.description, /Smarter Horse/);
+    assert.match(pvpMode.description, /House Player/);
 });

@@ -111,7 +111,7 @@ export function getLobbyPrizePoolDisplay(tournament) {
 }
 
 /**
- * Formats the lobby Smarter Horses count so an unopened field shows its
+ * Formats the lobby House Players count so an unopened field shows its
  * server-published target (e.g. "0 / 112 Target") rather than a bare "0".
  */
 export function formatLobbyHorseMetric(tournament) {
@@ -171,9 +171,9 @@ export function sanitizePvpResume(raw) {
         stake: safeInteger(matchRaw.stake),
         opponent: opponentRaw ? {
             kind: isHorse ? 'horse' : 'human',
-            label: isHorse ? 'Smarter Horse' : 'Player',
+            label: isHorse ? 'House Player' : 'Player',
             displayName: isHorse
-                ? 'Smarter Horse'
+                ? 'House Player'
                 : (safeString(opponentRaw.displayName, 80) || 'Player'),
         } : null,
     } : null;

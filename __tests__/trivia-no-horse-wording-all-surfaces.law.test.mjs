@@ -1,0 +1,103 @@
+/**
+ * Owner law, 2026-12-02: "it can NEVER EVER say HORSE as any opponent or name".
+ * Extends the nightly-tournament law to every player-facing Trivia surface:
+ * head-to-head, the lobby, the leaderboards, share cards and page summaries.
+ * The server enum value 'horse', identifiers such as isHorse, and comments are
+ * data and documentation, not copy. Operator-only tools are out of scope.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { toPvpDto, toPvpQuoteDto, toPvpHistoryDto } from '../src/lib/trivia/pvpMatchmakingPolicy.mjs';
+import { isAuthoritativePvpQuote } from '../src/components/trivia/pvp/pvpModel.mjs';
+
+const ROOT = new URL('../', import.meta.url).pathname;
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+const stripComments = (text) => text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/\s\/\/ .*$/gm, '');
+
+function walk(rel, out = []) {
+    for (const name of readdirSync(join(ROOT, rel))) {
+        const child = `${rel}/${name}`;
+        if (statSync(join(ROOT, child)).isDirectory()) walk(child, out);
+        else if (/\.(js|jsx|mjs|ts|tsx)$/.test(name)) out.push(child);
+    }
+    return out;
+}
+
+// Operator, simulation and rules-registry sources never reach a player.
+const NOT_PLAYER_FACING = new Set([
+    'src/lib/trivia/economySimulationMonteCarlo.mjs',
+    'src/lib/trivia/economySimulation.mjs',
+    'src/lib/trivia/opsWatchdogModel.mjs',
+    'src/lib/trivia/operationsSnapshot.mjs',
+    'src/lib/trivia/rules/index.mjs',
+    'src/lib/trivia/integrityAndElo.mjs',
+]);
+
+const PLAYER_SURFACES = [
+    ...walk('src/components/trivia'),
+    ...walk('pages/hub/trivia'),
+    ...walk('src/lib/trivia').filter(rel => !NOT_PLAYER_FACING.has(rel)),
+    'src/config/triviaModeRegistry.mjs',
+    'pages/api/trivia/og-result-card.js',
+];
+
+test('no player-facing Trivia source prints the word Horse', () => {
+    assert.ok(PLAYER_SURFACES.length > 60, 'the walk found the Trivia sources');
+    const offenders = [];
+    for (const rel of PLAYER_SURFACES) {
+        const lines = stripComments(read(rel)).split('\n');
+        lines.forEach((line, index) => {
+            // "Horseshoe" is a casino, HORSE is a mixed game, and the one legacy
+            // literal the quote validator still accepts from an old server.
+            const cleaned = line.replace(/Horseshoe/g, '').replace(/\bHORSE\b/g, '')
+                .replace("['House Player', 'Smarter Horse'].includes(value.horseLabel)", '');
+            if (/\bHorses?\b/.test(cleaned)) offenders.push(`${rel}:${index + 1}: ${line.trim().slice(0, 120)}`);
+        });
+    }
+    assert.deepEqual(offenders, []);
+});
+
+test('Trivia page summaries do not print the word Horse', () => {
+    for (const rel of ['src/lib/seo/hubPageSummariesData.js', 'src/components/seo/HubPageSummary.js']) {
+        const source = read(rel);
+        const keys = [...source.matchAll(/^\s{2}'(trivia[a-z-]*)': \{/gm)].map(m => m[1]);
+        assert.ok(keys.length >= 3, `${rel} has Trivia summaries`);
+        for (const key of keys) {
+            const start = source.indexOf(`'${key}': {`);
+            const block = source.slice(start, source.indexOf('\n  },', start));
+            assert.doesNotMatch(block, /horse/i, `${rel} ${key}`);
+        }
+    }
+});
+
+test('head-to-head DTOs never carry the legacy literal, whatever the database sent', () => {
+    const status = toPvpDto({
+        state: 'playing',
+        match: {
+            id: '22222222-2222-4222-8222-222222222222', match_id: '22222222-2222-4222-8222-222222222222', kind: 'horse', stake: 50,
+            opponent: { is_horse: true, kind: 'horse', display_name: 'Smarter Horse', label: 'Smarter Horse' },
+        },
+    });
+    assert.equal(status.match?.opponent?.displayName, 'House Player');
+    assert.doesNotMatch(JSON.stringify(status), /Smarter Horse/);
+    const history = toPvpHistoryDto({
+        success: true,
+        items: [{ outcome: 'win', opponent: { is_horse: true, label: 'Smarter Horse', display_name: 'Smarter Horse' } }],
+    });
+    assert.doesNotMatch(JSON.stringify(history), /Smarter Horse/);
+    const quote = toPvpQuoteDto({ success: true, horseLabel: 'Smarter Horse' }, { horsesAllowed: true });
+    assert.doesNotMatch(JSON.stringify(quote), /Smarter Horse/);
+});
+
+test('a page still open on the old build keeps working against the new server', () => {
+    const source = read('src/components/trivia/pvp/pvpModel.mjs');
+    assert.match(source, /\['House Player', 'Smarter Horse'\]\.includes\(value\.horseLabel\)/);
+    assert.equal(typeof isAuthoritativePvpQuote, 'function');
+});

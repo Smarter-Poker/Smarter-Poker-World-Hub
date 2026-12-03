@@ -200,7 +200,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         if (validStake) {
             setRematchStake(validStake);
         }
-        // Smarter Horse opponents never receive a direct Friend Challenge rematch draft.
+        // House Player opponents never receive a direct Friend Challenge rematch draft.
         if (request.isHorse) {
             setRematchDraft(null);
             return;
