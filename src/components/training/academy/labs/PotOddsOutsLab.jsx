@@ -29,6 +29,7 @@ import {
 } from '../../../../lib/learn/pokerMath';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { trainingSounds } from '../../../../utils/trainingSounds';
 
 const SCENARIOS = [
   {
@@ -523,8 +524,20 @@ function generateProceduralPotOddsHand(handNum) {
 
 const POT_ODDS_BEST_KEY = 'sp-academy-pot-odds-endless-best';
 
-export default function PotOddsOutsLab({ onComplete }) {
-  const [activeTab, setActiveTab] = useState('trainer'); // 'trainer' | 'endless' | 'sandbox'
+function normalizePotOddsTab(rawMode) {
+  if (rawMode === 'endless' || rawMode === 'procedural') return 'endless';
+  if (rawMode === 'sandbox' || rawMode === 'calculator') return 'sandbox';
+  return 'trainer';
+}
+
+export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, soundEnabled = true }) {
+  const [activeTab, setActiveTab] = useState(() => normalizePotOddsTab(initialMode)); // 'trainer' | 'endless' | 'sandbox'
+
+  useEffect(() => {
+    if (initialMode) {
+      setActiveTab(normalizePotOddsTab(initialMode));
+    }
+  }, [initialMode]);
 
   // Trainer state
   const [index, setIndex] = useState(0);
@@ -533,8 +546,22 @@ export default function PotOddsOutsLab({ onComplete }) {
   const [actionPicked, setActionPicked] = useState(null);
   const [completedIds, setCompletedIds] = useState(() => new Set());
   const [correctDecisions, setCorrectDecisions] = useState(0);
+  const [curatedStreak, setCuratedStreak] = useState(0);
+  const [curatedBestStreak, setCuratedBestStreak] = useState(0);
   const [finishedAll, setFinishedAll] = useState(false);
   const [completionFired, setCompletionFired] = useState(false);
+
+  const playSfx = useCallback(
+    (name) => {
+      if (!soundEnabled) return;
+      try {
+        trainingSounds.play(name);
+      } catch {
+        // Ignore audio errors
+      }
+    },
+    [soundEnabled]
+  );
 
   // Endless Procedural Math state
   const [procHandNum, setProcHandNum] = useState(1);
@@ -561,23 +588,54 @@ export default function PotOddsOutsLab({ onComplete }) {
     } catch (_) {}
   }, []);
 
-  const persistEndlessMathRun = useCallback((correctCount, totalCount, bestStreakVal) => {
+  const persistCuratedMathRun = useCallback(
+    async (correctCount, totalCount, bestStreakVal) => {
+      try {
+        if (getAccessToken()) {
+          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+          await authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              labId: 'pot-odds-outs',
+              mode: 'curated',
+              correctCount,
+              totalCount,
+              accuracyPct,
+              bestStreak: bestStreakVal,
+            }),
+          });
+        }
+      } catch {
+        // Preserve completion callback on network failure
+      } finally {
+        onComplete?.({ labId: 'pot-odds-outs', correctCount, totalCount });
+      }
+    },
+    [onComplete]
+  );
+
+  const persistEndlessMathRun = useCallback(async (correctCount, totalCount, bestStreakVal) => {
     if (totalCount < 5 || totalCount === lastPersistedProcRef.current) return;
     if (!getAccessToken()) return;
     lastPersistedProcRef.current = totalCount;
     const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-    authedFetch('/api/training/academy/lab-run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        labId: 'pot-odds-outs',
-        mode: 'endless_procedural',
-        correctCount,
-        totalCount,
-        accuracyPct,
-        bestStreak: bestStreakVal,
-      }),
-    }).catch(() => {});
+    try {
+      await authedFetch('/api/training/academy/lab-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          labId: 'pot-odds-outs',
+          mode: 'endless_procedural',
+          correctCount,
+          totalCount,
+          accuracyPct,
+          bestStreak: bestStreakVal,
+        }),
+      });
+    } catch {
+      // Ignore network errors
+    }
   }, []);
 
   const scenario = SCENARIOS[index];
@@ -605,16 +663,23 @@ export default function PotOddsOutsLab({ onComplete }) {
           localStorage.setItem(POT_ODDS_BEST_KEY, String(nextBest));
         } catch (_) {}
       }
+      playSfx('correct');
     } else {
       setProcStreak(0);
+      playSfx('incorrect');
     }
 
-    if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
-      persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
-    }
     if (nextAnswered >= 6 && !completionFired) {
       setCompletionFired(true);
-      onComplete?.();
+      (async () => {
+        try {
+          await persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
+        } finally {
+          onComplete?.();
+        }
+      })();
+    } else if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
+      persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
     }
   };
 
@@ -666,14 +731,20 @@ export default function PotOddsOutsLab({ onComplete }) {
   const handleOutsPick = (val) => {
     if (outsPicked !== null) return;
     setOutsPicked(val);
+    playSfx(val === scenario.cleanOuts ? 'correct' : 'incorrect');
   };
 
   const handleActionPick = (choice) => {
     if (actionPicked !== null) return;
     setActionPicked(choice);
-    if (choice === math.correctAction) {
-      setCorrectDecisions((c) => c + 1);
-    }
+    const isRight = choice === math.correctAction;
+    const nextCorrect = isRight ? correctDecisions + 1 : correctDecisions;
+    const nextStreak = isRight ? curatedStreak + 1 : 0;
+    const nextBest = Math.max(curatedBestStreak, nextStreak);
+    setCorrectDecisions(nextCorrect);
+    setCuratedStreak(nextStreak);
+    setCuratedBestStreak(nextBest);
+    playSfx(isRight ? 'correct' : 'incorrect');
 
     const nextSet = new Set(completedIds);
     nextSet.add(scenario.id);
@@ -681,7 +752,7 @@ export default function PotOddsOutsLab({ onComplete }) {
 
     if (nextSet.size >= 6 && !completionFired) {
       setCompletionFired(true);
-      onComplete?.();
+      persistCuratedMathRun(nextCorrect, nextSet.size, nextBest);
     }
   };
 
@@ -703,6 +774,8 @@ export default function PotOddsOutsLab({ onComplete }) {
     setActionPicked(null);
     setCompletedIds(new Set());
     setCorrectDecisions(0);
+    setCuratedStreak(0);
+    setCuratedBestStreak(0);
     setFinishedAll(false);
   };
 

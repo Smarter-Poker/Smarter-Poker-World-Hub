@@ -3943,7 +3943,7 @@ export function InlineTurnRiverDecisionTree() {
 }
 
 /**
- * 13. Interactive 60-Second Box-Breathing & Honest Tilt Check (Course 5.2)
+ * 13. Interactive 60-Second Box-Breathing & Honest Tilt Check (Course 5.3 - Tilt-Proof Mindset)
  */
 const BOX_BREATH_PHASES = [
   { label: 'Inhale (4s)', cue: 'Breathe Slowly In Through Your Nose', color: '#00D4FF' },

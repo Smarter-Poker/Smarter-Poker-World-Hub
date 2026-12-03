@@ -470,6 +470,527 @@ function matchesWholePhrase(haystack, phrase) {
 
 const GENERIC_STREET_SLUGS = new Set(['flop', 'turn', 'river', 'preflop', 'pot', 'bet', 'call', 'fold', 'raise', 'check']);
 
+const FOLLOW_UP_PREFIXES = Object.freeze({
+  exampleHand: /^show me an example hand for:\s*/i,
+  quizMe: /^quiz me on this concept:\s*/i,
+  oneSentence: /^explain in 1 sentence:\s*/i,
+});
+
+function firstCleanSentence(text, fallback) {
+  const cleaned = String(text || '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim();
+  if (!cleaned) return fallback;
+  const match = cleaned.match(/^[^.!?]+[.!?]/);
+  return match ? match[0].trim() : `${cleaned.replace(/[.!?]*$/, '')}.`;
+}
+
+function findMatchingLingo(topicLower) {
+  if (!topicLower || topicLower.length >= 140) return null;
+  const wordCount = topicLower.split(/\s+/).length;
+  return (
+    SORTED_LINGO_FOR_MATCH.find((entry) => {
+      if (GENERIC_STREET_SLUGS.has(entry.slug) && wordCount > 4) return false;
+      const baseTerm = entry.term.replace(/\s*\([^)]*\)\s*/g, '').trim();
+      const slugWords = entry.slug.replace(/-/g, ' ');
+      return (
+        matchesWholePhrase(topicLower, entry.term) ||
+        (baseTerm.length >= 3 && matchesWholePhrase(topicLower, baseTerm)) ||
+        (slugWords.length >= 3 && matchesWholePhrase(topicLower, slugWords))
+      );
+    }) || null
+  );
+}
+
+function classifyTopicDomain(topicLower) {
+  if (/pot odd|rule of 4|outs|equity|flush draw|straight draw|call or fold/.test(topicLower)) {
+    return 'pot_odds';
+  }
+  if (/flush|straight|kicker|beat|tie|split|chop|odd chip|counterfeit|wheel/.test(topicLower)) {
+    return 'hand_rankings';
+  }
+  if (/one[- ]?chip|string bet|out of turn|muck|slowroll|etiquette|floor|angle|verbal/.test(topicLower)) {
+    return 'etiquette';
+  }
+  if (/multi[- ]?way|4[- ]?way|limped pot|isolat/.test(topicLower)) {
+    return 'multiway';
+  }
+  if (/limp|position|button|utg|open|raise first|tight/.test(topicLower)) {
+    return 'position';
+  }
+  if (/\bplo\b|omaha|four cards|4 cards|two hole cards/.test(topicLower)) {
+    return 'plo';
+  }
+  if (/\bspr\b|stack[- ]?to[- ]?pot|commit/.test(topicLower)) {
+    return 'spr';
+  }
+  if (/bankroll|variance|downswing|tilt|buy[- ]?in|bad beat|stop[- ]?loss/.test(topicLower)) {
+    return 'bankroll';
+  }
+  if (/bluff|semi[- ]?bluff|value bet|c[- ]?bet|continuation|calling station/.test(topicLower)) {
+    return 'bluff_cbet';
+  }
+  return 'general';
+}
+
+function buildExampleHandFollowUp({ topicDisplay, domain, matchedLingo, content, meta, phase }) {
+  const halfPotNeed = pct(requiredEquity(50, 100), 1);
+  const flushFlop = pct(hitByRiver(9), 1);
+  const lowSpr = stackToPot(150, 50).toFixed(1);
+
+  if (domain === 'pot_odds') {
+    return {
+      reply:
+        `**Example Hand (Pot Odds & Rule of 4 & 2):**\n` +
+        `• **Preflop:** You call on the Button with A♥ 9♥ (100 BB deep).\n` +
+        `• **Flop (Pot 100):** K♥ 7♥ 2♣. Opponent bets 50 (half pot).\n` +
+        `• **The Math:** You have 9 clean heart outs. By the Rule of 4, 9 x 4 = ~36% chance to hit by the river (exact: ${flushFlop}). Facing a 50-chip bet into 100, you risk 50 to win a 200 total pot, needing **${halfPotNeed}** equity.\n` +
+        `• **Winning Play:** Call (or semi-bluff raise) because 36% > ${halfPotNeed} makes calling strongly +EV long-term.`,
+      phaseGuard: `Example Hand · Computed via pokerMath.js · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'What are dirty outs?',
+      ],
+    };
+  }
+  if (domain === 'hand_rankings') {
+    return {
+      reply:
+        `**Example Hand (Best 5-Card Hand & Kickers):**\n` +
+        `• **Preflop:** You open A♠ K♦ on the Button; Big Blind calls with A♥ J♣.\n` +
+        `• **Board:** A♣ 8♦ 8♠ 4♣ 2♥ (Pot 60).\n` +
+        `• **Showdown:** Both players make Two Pair (Aces and Eights), so the 5th card breaks the tie. Your 5-card hand is A-A-8-8-**K**, beating A-A-8-8-**J**.\n` +
+        `• **Winning Play:** Never split a pot unnecessarily: always count the exact best 5 cards and check the kicker.`,
+      phaseGuard: `Example Hand · Hand Rankings · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'How does counterfeited two-pair happen?',
+      ],
+    };
+  }
+  if (domain === 'etiquette') {
+    return {
+      reply:
+        `**Example Hand (Verbal-First & One-Chip Rule):**\n` +
+        `• **Spot:** Live 1/2 cash game. Under The Gun opens to 10 chips.\n` +
+        `• **Mistake To Avoid:** Silently tossing a single 25-chip across the line counts as a **Call of 10**, NOT a raise to 25 (One-Chip Rule).\n` +
+        `• **Winning Play:** Clearly announce **"Raise to 25"** *before* touching chips, then place the 25-chip forward in one smooth motion. Verbal-first protects you from both the One-Chip Rule and String Bets.`,
+      phaseGuard: `Example Hand · Live TDA Etiquette · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Who shows their cards first at showdown?',
+      ],
+    };
+  }
+  if (domain === 'multiway') {
+    return {
+      reply:
+        `**Example Hand (Isolation Raising Multiway Limpers):**\n` +
+        `• **Preflop:** Two players limp for 2 chips each in a 1/2 game. You look down at A♠ Q♠ on the Button.\n` +
+        `• **The Math:** Standard live open (3 BB = 6) + 1 BB per limper (+4) = **10 chips** (5 BB).\n` +
+        `• **Flop (Pot 23, heads-up in position):** Q♦ 7♣ 3♠. One limper called and checks.\n` +
+        `• **Winning Play:** Bet 14 for clean value. Isolating preflop turned a messy 4-way pot into a profitable heads-up pot in position.`,
+      phaseGuard: `Example Hand · Multiway & Isolation · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+      ],
+    };
+  }
+  if (domain === 'position') {
+    return {
+      reply:
+        `**Example Hand (Button Positional Advantage):**\n` +
+        `• **Preflop:** Folded to you on the Button with K♠ J♠; you open to 2.5 BB and only the Big Blind calls.\n` +
+        `• **Flop (Pot 5.5 BB):** K♦ 8♣ 3♥. Big Blind checks to you.\n` +
+        `• **Why Position Prints Chips:** Because you act last on every street, you see their check first, control the pot size, bet 2 BB for thin value on the flop, and get to check back weak turns for free.\n` +
+        `• **Winning Play:** Open wider on the Button and stay tight Under The Gun.`,
+      phaseGuard: `Example Hand · Seat Position · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Why should I fold 75% of hands preflop?',
+      ],
+    };
+  }
+  if (domain === 'plo') {
+    return {
+      reply:
+        `**Example Hand (PLO Must-Use-Exactly-Two Rule):**\n` +
+        `• **Your 4 Hole Cards:** A♠ K♦ Q♣ 9♥ (only ONE spade).\n` +
+        `• **Board:** J♠ 8♠ 4♠ 2♠ 7♦ (four spades on the board).\n` +
+        `• **Showdown Reality:** In Holdem, A♠ makes the nut flush. In PLO, you MUST use **exactly two** hole cards and **exactly three** board cards, so you have **ZERO flush** (only Ace-high!).\n` +
+        `• **Winning Play:** Always verify two matching suits in your hand before calling big bets on four-flush PLO boards.`,
+      phaseGuard: `Example Hand · PLO Rules · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+      ],
+    };
+  }
+  if (domain === 'spr') {
+    return {
+      reply:
+        `**Example Hand (Low SPR Commitment):**\n` +
+        `• **Preflop:** You 3-bet A♠ A♣ on the Button to 25 chips; Cutoff calls (175 effective stacks).\n` +
+        `• **Flop (Pot 50, Stack Behind 150):** Q♦ 8♠ 4♣. SPR = 150 / 50 = **${lowSpr}**.\n` +
+        `• **Why SPR Decides The Hand:** At SPR under 4, overpairs and Top Pair Top Kicker are committed. You bet 20 flop, 45 turn, and smoothly jam 85 on the river.\n` +
+        `• **Winning Play:** Stack off confidently with strong one-pair hands at low SPR, and slow down with one pair at SPR 9+.`,
+      phaseGuard: `Example Hand · SPR Math · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'When should I c-bet vs check back on the flop?',
+      ],
+    };
+  }
+  if (domain === 'bankroll') {
+    return {
+      reply:
+        `**Example Hand (Variance & Process Over Results):**\n` +
+        `• **Preflop:** You get all-in preflop for 100 BB with A♠ A♥ against K♦ K♣ (you are an 82% favorite).\n` +
+        `• **Board:** K♠ 9♣ 4♦ 2♥ 7♠. Villain spikes a 2-out King and wins the pot.\n` +
+        `• **The Math:** Even an 82% favorite loses nearly 1 out of 5 times. With a 30-buy-in cushion and a 3-buy-in stop-loss, one cooler never threatens your game.\n` +
+        `• **Winning Play:** Grade the preflop decision as A+, take a 60-second breath, and never chase losses.`,
+      phaseGuard: `Example Hand · Bankroll & Tilt Control · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'How do I beat a calling station?',
+      ],
+    };
+  }
+  if (domain === 'bluff_cbet') {
+    return {
+      reply:
+        `**Example Hand (Dry-Board C-Bet vs. Semi-Bluff):**\n` +
+        `• **Preflop:** You open A♠ Q♠ from the Cutoff (2.5 BB); Big Blind calls.\n` +
+        `• **Flop (Pot 5.5 BB):** K♠ 7♠ 2♦. Big Blind checks.\n` +
+        `• **Why Betting Works:** You hold the nut flush draw (9 clean outs) plus an Ace overcard on a board that hits your preflop raising range hard.\n` +
+        `• **Winning Play:** Bet 2 BB (33% pot) as a high-equity semi-bluff: you either win the pot immediately or draw to the nuts if called.`,
+      phaseGuard: `Example Hand · Postflop C-Bet & Semi-Bluff · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain pot odds and the Rule of 4 and 2',
+      ],
+    };
+  }
+  if (matchedLingo) {
+    return {
+      reply:
+        `**Example Hand For ${matchedLingo.term}:**\n` +
+        `• **Concept:** ${matchedLingo.shortDef}\n` +
+        `• **At The Felt:** ${matchedLingo.example}\n` +
+        `• **Habit Check:** Pause before acting, confirm your seat and pot size, and apply **${matchedLingo.term}** deliberately instead of guessing.`,
+      phaseGuard: `Example Hand · Lingo Application · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Give me the #1 beginner mistake to avoid here',
+      ],
+    };
+  }
+  if (content) {
+    return {
+      reply:
+        `**Example Hand For "${content.headline}":**\n` +
+        `• **Setup:** 6-max 100 BB table, you are on the Button holding A♠ Q♦ after folded action, opening to 2.5 BB and facing a Big Blind call (Pot 5.5 BB).\n` +
+        `• **Key Spot:** On a Q♣ 8♦ 3♠ flop, apply this lesson's core rule: ${firstCleanSentence(content.summary, content.headline)}\n` +
+        `• **Avoid The Trap:** ${firstCleanSentence(content.beginnerTrap, 'Do not guess without checking pot size and position.')}\n` +
+        `• **Winning Play:** ${firstCleanSentence(content.proTip, 'Bet clearly for value and protect your stack.')}`,
+      phaseGuard: `Example Hand · ${meta?.courseNumber || `Phase ${phase}`}.`,
+      suggestedPrompts: [
+        `Quiz me on this concept: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'What is the #1 beginner mistake to avoid here?',
+      ],
+    };
+  }
+  return {
+    reply:
+      `**Example Hand (Core ABC Winning Blueprint):**\n` +
+      `• **Preflop:** Folded to you on the Button with A♠ K♦. Open to 2.5 BB; Big Blind calls.\n` +
+      `• **Flop (Pot 5.5 BB):** K♣ 7♦ 2♠ (dry board). Big Blind checks. You c-bet 2 BB (33% pot) for value.\n` +
+      `• **Turn (Pot 9.5 BB):** 4♥ (safe brick). Big Blind checks. You bet 6 BB for clean value.\n` +
+      `• **Winning Play:** Position + strong starting hand + disciplined value sizing wins steadily without fancy bluffs.`,
+    phaseGuard: `Example Hand · Phase ${phase} Foundations.`,
+    suggestedPrompts: [
+      `Quiz me on this concept: ${topicDisplay}`,
+      `Explain in 1 sentence: ${topicDisplay}`,
+      'Explain pot odds and the Rule of 4 and 2',
+    ],
+  };
+}
+
+function buildQuizMeFollowUp({ topicDisplay, domain, matchedLingo, content, meta, phase }) {
+  const halfPotNeed = pct(requiredEquity(50, 100), 1);
+
+  if (domain === 'pot_odds') {
+    return {
+      reply:
+        `**Quick Check (Pot Odds & Outs):**\n` +
+        `You hold 8♥ 7♥ on a K♥ 4♥ 2♣ flop (9 clean flush outs). The pot is 100 chips and your opponent bets 50 chips. What is the mathematically best decision?\n` +
+        `A) Fold because a flush only hits 10% of the time\n` +
+        `B) Call because your ~36% flop-to-river equity beats the ${halfPotNeed} pot odds required\n` +
+        `C) Fold unless you also hold an Ace\n` +
+        `D) Call only if you are sitting Under The Gun\n\n` +
+        `**Answer Key:** **B**. With 9 outs on the flop (Rule of 4: 9 x 4 = ~36%) and a half-pot bet requiring only ${halfPotNeed} equity, calling is clearly +EV.`,
+      phaseGuard: `Mini Quiz · pokerMath.js Verified · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'What are dirty outs?',
+      ],
+    };
+  }
+  if (domain === 'hand_rankings') {
+    return {
+      reply:
+        `**Quick Check (Best 5-Card Hand):**\n` +
+        `Board is K♠ K♦ 9♣ 9♥ 4♠. Player 1 holds A♣ 2♣ and Player 2 holds Q♦ J♦. Who wins the pot?\n` +
+        `A) Split pot because the board has two pair\n` +
+        `B) Player 2 because Q and J are both higher than 2\n` +
+        `C) Player 1 because their best 5-card hand is K-K-9-9-A, beating K-K-9-9-Q\n` +
+        `D) Player 2 because diamonds outrank clubs\n\n` +
+        `**Answer Key:** **C**. Both players use the board's Kings and Nines, so the single highest fifth card (Ace kicker vs. Queen kicker) wins the entire pot.`,
+      phaseGuard: `Mini Quiz · Hand Rankings · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Why does a Flush beat a Straight?',
+      ],
+    };
+  }
+  if (domain === 'etiquette') {
+    return {
+      reply:
+        `**Quick Check (Live Casino Rules):**\n` +
+        `Facing a 10-chip bet in a live cardroom, you silently toss one green 25-chip across the line without saying a word. What is the official TDA ruling?\n` +
+        `A) Automatic raise to 25\n` +
+        `B) Official Call of 10 (change returned) under the One-Chip Rule\n` +
+        `C) Your hand is declared dead\n` +
+        `D) You may choose whether it is a call or raise afterward\n\n` +
+        `**Answer Key:** **B**. Under the One-Chip Rule, silently dropping a single oversized chip facing a bet ALWAYS counts as a Call unless you announce "Raise" first.`,
+      phaseGuard: `Mini Quiz · TDA Rules · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'How do I prevent an accidental String Bet?',
+      ],
+    };
+  }
+  if (domain === 'multiway') {
+    return {
+      reply:
+        `**Quick Check (Multiway & Limped Pots):**\n` +
+        `Four players see a cheap limped flop of J♣ 9♦ 6♣ and you missed completely with A♠ 4♦. What is the best default play?\n` +
+        `A) Fire a huge pot-sized bluff to push all 3 players out\n` +
+        `B) Check and give up without burning chips into 3 opponents\n` +
+        `C) Min-bet to see where you are at\n` +
+        `D) Move all-in immediately\n\n` +
+        `**Answer Key:** **B**. In 4-way pots, someone almost always connected with the flop or a strong draw. Save your bluffs for heads-up spots and focus on clean value multiway.`,
+      phaseGuard: `Mini Quiz · Multiway Pots · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+      ],
+    };
+  }
+  if (domain === 'position') {
+    return {
+      reply:
+        `**Quick Check (Position & Preflop Discipline):**\n` +
+        `Why is the Dealer Button (BTN) the most profitable seat at a poker table?\n` +
+        `A) The Button gets dealt higher cards mathematically\n` +
+        `B) The Button never has to post blinds in any hand\n` +
+        `C) The Button acts LAST on the flop, turn, and river with maximum information\n` +
+        `D) The Button always wins ties automatically\n\n` +
+        `**Answer Key:** **C**. Acting last on every postflop street lets you see opponents' actions before committing chips, control pot sizes, and extract thinner value.`,
+      phaseGuard: `Mini Quiz · Seat Position · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'What hands should I play from Under The Gun?',
+      ],
+    };
+  }
+  if (domain === 'plo') {
+    return {
+      reply:
+        `**Quick Check (Pot-Limit Omaha Rule):**\n` +
+        `In PLO, you hold A♠ K♥ Q♦ J♣ and the board runs out 9♠ 7♠ 4♠ 2♠ 8♣. What is your hand?\n` +
+        `A) Nut Ace-High Flush\n` +
+        `B) Straight\n` +
+        `C) Ace-High only (NO flush, because you only hold one spade)\n` +
+        `D) Two Pair\n\n` +
+        `**Answer Key:** **C**. PLO requires using EXACTLY two hole cards and EXACTLY three board cards. With only one spade in your hand, you cannot make a flush.`,
+      phaseGuard: `Mini Quiz · PLO Transition · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+      ],
+    };
+  }
+  if (domain === 'spr') {
+    return {
+      reply:
+        `**Quick Check (Stack-To-Pot Ratio):**\n` +
+        `The flop pot is 50 chips and the smaller remaining stack is 150 chips (SPR = 3). You hold A♠ Q♦ on Q♣ 7♥ 2♠. How should you plan the hand?\n` +
+        `A) Check-fold because one pair is never good\n` +
+        `B) Play confidently for all chips because Top Pair Top Kicker is strong at SPR 3\n` +
+        `C) Always check down all three streets\n` +
+        `D) Fold to any bet over 10 chips\n\n` +
+        `**Answer Key:** **B**. Low SPR (under 4) commits strong one-pair hands like Overpairs and Top Pair Top Kicker, whereas high SPR (9+) requires Two Pair or better to stack off.`,
+      phaseGuard: `Mini Quiz · SPR Strategy · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'When should I c-bet vs check back on the flop?',
+      ],
+    };
+  }
+  if (domain === 'bankroll') {
+    return {
+      reply:
+        `**Quick Check (Bankroll & Tilt Discipline):**\n` +
+        `You play great poker for an hour, get all-in as an 80% favorite twice, and lose both hands. What is the winning pro response?\n` +
+        `A) Move up in stakes immediately to win the chips back faster\n` +
+        `B) Start bluffing every hand to punish the table\n` +
+        `C) Respect your stop-loss, review decision quality, and end the session calm if tilt creeps in\n` +
+        `D) Abandon pot odds math because cards are random\n\n` +
+        `**Answer Key:** **C**. Short-term variance makes even 80% favorites lose sometimes. Protecting your stop-loss and grading process over outcomes is how winners survive swings.`,
+      phaseGuard: `Mini Quiz · Bankroll & Mindset · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'How do I beat a calling station?',
+      ],
+    };
+  }
+  if (domain === 'bluff_cbet') {
+    return {
+      reply:
+        `**Quick Check (Exploits & Value Betting):**\n` +
+        `You are heads-up against a loose Calling Station who hates folding any pair. You miss your draw on the river. What is the highest-EV play?\n` +
+        `A) Fire a huge river bluff to force them off bottom pair\n` +
+        `B) Check and give up, saving your big bets for value hands against Calling Stations\n` +
+        `C) Min-bet every river with zero equity\n` +
+        `D) Slow-play all your monsters and bluff all your misses\n\n` +
+        `**Answer Key:** **B**. Never pure-bluff a Calling Station: print chips by value-betting strong hands relentlessly and giving up missed draws cheaply.`,
+      phaseGuard: `Mini Quiz · Postflop Blueprint · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Explain SPR (Stack-To-Pot Ratio) simply',
+      ],
+    };
+  }
+  if (content?.quickCheck && Array.isArray(content.quickCheck.options) && content.quickCheck.options.length >= 2) {
+    const letters = ['A', 'B', 'C', 'D'];
+    const opts = content.quickCheck.options.slice(0, 4);
+    const correctIdx = Number(content.quickCheck.correctIndex ?? 0);
+    const correctLetter = letters[correctIdx] || 'A';
+    const optLines = opts.map((opt, idx) => `${letters[idx]}) ${String(opt)}`).join('\n');
+    return {
+      reply:
+        `**Quick Check (${content.headline}):**\n` +
+        `${content.quickCheck.question}\n` +
+        `${optLines}\n\n` +
+        `**Answer Key:** **${correctLetter}**. ${content.quickCheck.explanation || content.proTip || ''}`,
+      phaseGuard: `Mini Quiz · ${meta?.courseNumber || `Phase ${phase}`}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'What is the #1 beginner mistake to avoid here?',
+      ],
+    };
+  }
+  if (matchedLingo) {
+    return {
+      reply:
+        `**Quick Check (${matchedLingo.term}):**\n` +
+        `Which description accurately matches **${matchedLingo.term}** at the poker table?\n` +
+        `A) ${matchedLingo.shortDef}\n` +
+        `B) A mandatory rule that forces every player to show both hole cards after folding\n` +
+        `C) A house bonus paid only when spades beat hearts in a tie\n` +
+        `D) Always limping from Under The Gun with any two suited cards\n\n` +
+        `**Answer Key:** **A**. Example at the table: ${matchedLingo.example}`,
+      phaseGuard: `Mini Quiz · Lingo Check · Phase ${phase}.`,
+      suggestedPrompts: [
+        `Show me an example hand for: ${topicDisplay}`,
+        `Explain in 1 sentence: ${topicDisplay}`,
+        'Give me the #1 beginner mistake to avoid here',
+      ],
+    };
+  }
+  return {
+    reply:
+      `**Quick Check (Zero-To-Hero Fundamentals):**\n` +
+      `Which single habit improves a beginner's long-term win rate the fastest?\n` +
+      `A) Playing 60% of starting hands so you do not get bored\n` +
+      `B) Raising first in with disciplined seat-based ranges instead of open-limping\n` +
+      `C) Bluffing into four callers on wet boards\n` +
+      `D) Judging every decision strictly by whether you won that single pot\n\n` +
+      `**Answer Key:** **B**. Tight-aggressive preflop discipline eliminates most expensive beginner mistakes before the flop is even dealt.`,
+    phaseGuard: `Mini Quiz · Phase ${phase} Foundations.`,
+    suggestedPrompts: [
+      `Show me an example hand for: ${topicDisplay}`,
+      `Explain in 1 sentence: ${topicDisplay}`,
+      'Explain pot odds and the Rule of 4 and 2',
+    ],
+  };
+}
+
+function buildOneSentenceFollowUp({ topicDisplay, domain, matchedLingo, content, meta, phase }) {
+  const halfPotNeed = pct(requiredEquity(50, 100), 1);
+
+  const byDomain = {
+    pot_odds: `Multiply your clean outs by 4 on the flop (or 2 on the turn) and call whenever that hit percentage exceeds your pot odds price (such as ${halfPotNeed} against a half-pot bet).`,
+    hand_rankings: `Every player builds the single strongest 5-card hand from their 2 hole cards and 5 board cards, with Flush beating Straight, kickers breaking ties, and suits never breaking ties.`,
+    etiquette: `Announce your action verbally before touching chips, keep your cards protected, and speak up for the Floor whenever anything at a live table feels unclear.`,
+    multiway: `Raise to isolate limpers with strong hands preflop, and postflop bet your strong value hands big while cutting pure bluffs near zero against three or more callers.`,
+    position: `Act last from the Button as often as possible and raise first in with tighter early-position ranges instead of open-limping into multiway traps.`,
+    plo: `In Pot-Limit Omaha you must always use exactly two of your four hole cards and exactly three of the five board cards, so never mistake a single suited card for a flush.`,
+    spr: `Stack-To-Pot Ratio (effective stack divided by flop pot) tells you to commit strong one-pair hands at low SPR under 4 and exercise caution with single pairs at high SPR of 9 or more.`,
+    bankroll: `Keep a 25 to 30 buy-in study cushion and a strict 3-buy-in stop-loss so normal short-term card variance never pushes you into tilt.`,
+    bluff_cbet: `Bet either for value so worse hands call or as a high-equity semi-bluff with two ways to win, using small c-bets on dry boards and zero pure bluffs against calling stations.`,
+  };
+
+  let oneSentence = byDomain[domain] || null;
+  if (!oneSentence && matchedLingo) {
+    oneSentence = firstCleanSentence(
+      `${matchedLingo.term} means ${matchedLingo.shortDef.charAt(0).toLowerCase()}${matchedLingo.shortDef.slice(1)}`,
+      `${matchedLingo.term} is a core poker term you will hear at live and online tables.`
+    );
+  }
+  if (!oneSentence && content) {
+    oneSentence = firstCleanSentence(content.summary || content.proTip, `${content.headline} builds repeatable winning decisions street by street.`);
+  }
+  if (!oneSentence) {
+    oneSentence = `Play tight-aggressive ranges in position, compare your outs to pot odds before calling draws, and judge every hand by decision quality rather than one river card.`;
+  }
+
+  return {
+    reply: oneSentence,
+    phaseGuard: `1-Sentence Takeaway · ${meta?.courseNumber || `Phase ${phase}`}.`,
+    suggestedPrompts: [
+      `Show me an example hand for: ${topicDisplay}`,
+      `Quiz me on this concept: ${topicDisplay}`,
+      'What is the #1 beginner mistake to avoid here?',
+    ],
+  };
+}
+
 /**
  * Pure Phase-Locked "Explain Like I'm Brand New" Jarvis Beginner Tutor engine.
  * Uses strict word-boundary lingo matching (preventing short-slug false matches
@@ -477,29 +998,66 @@ const GENERIC_STREET_SLUGS = new Set(['flop', 'turn', 'river', 'preflop', 'pot',
  * and live pokerMath.js calculations.
  */
 export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase }) {
-  const q = String(question || '').trim().toLowerCase();
+  const rawQuestion = String(question || '').trim();
   const phase = Math.min(5, Math.max(1, Number(phaseNumber ?? currentPhase) || 1));
   const meta = lessonId ? getLessonMetaById(lessonId) : null;
   const content = lessonId ? getLessonContent(lessonId) : null;
+
+  // 0. Dedicated handlers for Jarvis follow-up prompt prefixes
+  if (FOLLOW_UP_PREFIXES.exampleHand.test(rawQuestion)) {
+    const topicDisplay =
+      rawQuestion.replace(FOLLOW_UP_PREFIXES.exampleHand, '').trim() ||
+      content?.headline ||
+      'this concept';
+    const topicLower = topicDisplay.toLowerCase();
+    return buildExampleHandFollowUp({
+      topicDisplay,
+      domain: classifyTopicDomain(topicLower),
+      matchedLingo: findMatchingLingo(topicLower),
+      content,
+      meta,
+      phase,
+    });
+  }
+  if (FOLLOW_UP_PREFIXES.quizMe.test(rawQuestion)) {
+    const topicDisplay =
+      rawQuestion.replace(FOLLOW_UP_PREFIXES.quizMe, '').trim() ||
+      content?.headline ||
+      'this concept';
+    const topicLower = topicDisplay.toLowerCase();
+    return buildQuizMeFollowUp({
+      topicDisplay,
+      domain: classifyTopicDomain(topicLower),
+      matchedLingo: findMatchingLingo(topicLower),
+      content,
+      meta,
+      phase,
+    });
+  }
+  if (FOLLOW_UP_PREFIXES.oneSentence.test(rawQuestion)) {
+    const topicDisplay =
+      rawQuestion.replace(FOLLOW_UP_PREFIXES.oneSentence, '').trim() ||
+      content?.headline ||
+      'this concept';
+    const topicLower = topicDisplay.toLowerCase();
+    return buildOneSentenceFollowUp({
+      topicDisplay,
+      domain: classifyTopicDomain(topicLower),
+      matchedLingo: findMatchingLingo(topicLower),
+      content,
+      meta,
+      phase,
+    });
+  }
+
+  const q = rawQuestion.toLowerCase();
 
   const isDefinitionQuery =
     /^(?:what\s+(?:is|does|are)\b|define\b|meaning\s+of\b)/i.test(q) ||
     q.split(/\s+/).length <= 3;
 
   // 1. Direct word-boundary lingo match for explicit definition queries (excluding generic street words when part of a longer question)
-  const matchedLingo =
-    q.length < 120
-      ? SORTED_LINGO_FOR_MATCH.find((entry) => {
-          if (GENERIC_STREET_SLUGS.has(entry.slug) && q.split(/\s+/).length > 4) return false;
-          const baseTerm = entry.term.replace(/\s*\([^)]*\)\s*/g, '').trim();
-          const slugWords = entry.slug.replace(/-/g, ' ');
-          return (
-            matchesWholePhrase(q, entry.term) ||
-            (baseTerm.length >= 3 && matchesWholePhrase(q, baseTerm)) ||
-            (slugWords.length >= 3 && matchesWholePhrase(q, slugWords))
-          );
-        })
-      : null;
+  const matchedLingo = q.length < 120 ? findMatchingLingo(q) : null;
   if (matchedLingo && isDefinitionQuery) {
     return {
       reply: `**${matchedLingo.term}** (${matchedLingo.category}): ${matchedLingo.shortDef} Example at the table: ${matchedLingo.example}`,
@@ -782,24 +1340,30 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
     byTag.set(tag, prev);
   }
 
+  const coveredCourseIds = new Set();
+  for (const entry of byTag.values()) {
+    const meta = entry.reviewLessonId ? getLessonMetaById(entry.reviewLessonId) : null;
+    if (meta?.courseId) coveredCourseIds.add(meta.courseId);
+  }
+
   if (byTag.size < 3 && Array.isArray(attempts)) {
     for (const att of attempts) {
+      if (byTag.size >= 3) break;
       if (att.passed || !att.target_id) continue;
-      const key = `target_${att.target_id}`;
-      if (byTag.has(key)) continue;
       const score = Number(att.score_pct || 0);
       if (score >= 80) continue;
       const meta = ALL_LESSONS.find((l) => l.courseId === att.target_id || l.phaseId === att.target_id);
       if (!meta) continue;
       const tag = `${meta.courseId}_review`;
-      const prev = byTag.get(tag) || {
+      if (byTag.has(tag) || coveredCourseIds.has(meta.courseId)) continue;
+      const prev = {
         conceptTag: tag,
-        missCount: 0,
+        missCount: Math.max(1, Number(att.total_count || 1) - Number(att.correct_count || 0)),
         activeVaultCount: 0,
         reviewLessonId: meta.id,
       };
-      prev.missCount += Math.max(1, Number(att.total_count || 1) - Number(att.correct_count || 0));
       byTag.set(tag, prev);
+      coveredCourseIds.add(meta.courseId);
     }
   }
 
@@ -814,16 +1378,17 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
       const labId = labIdForConceptTag(entry.conceptTag, lessonMeta?.labId);
       const labHref = lessonMeta
         ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?tab=lab`
-        : '/hub/training/academy/phase-5/course-5-4?tab=lab';
+        : '/hub/training/academy/felt-lab';
       return {
         rank: idx + 1,
         conceptTag: entry.conceptTag,
-        label: lessonMeta ? `${formatConceptLabel(entry.conceptTag)}` : formatConceptLabel(entry.conceptTag),
+        label: formatConceptLabel(entry.conceptTag),
         missCount: entry.missCount,
         activeVaultCount: entry.activeVaultCount,
         reviewLessonId: lessonMeta?.id || entry.reviewLessonId || null,
         reviewLessonTitle: lessonMeta?.title || 'Review Core Concept',
         courseNumber: lessonMeta?.courseNumber || null,
+        courseTitle: lessonMeta?.courseTitle || null,
         courseHref,
         labId,
         labHref,

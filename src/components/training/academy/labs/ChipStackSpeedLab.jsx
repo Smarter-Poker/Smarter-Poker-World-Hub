@@ -550,25 +550,54 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
     }
   }, [initialMode]);
 
+  const persistCuratedChipRun = useCallback(async (correctCount, totalCount, bestStreakVal, duration) => {
+    try {
+      if (getAccessToken()) {
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        await authedFetch('/api/training/academy/lab-run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            labId: 'chip-stack-speed',
+            mode: 'curated',
+            correctCount,
+            totalCount,
+            accuracyPct,
+            bestStreak: bestStreakVal,
+            durationSec: duration,
+          }),
+        });
+      }
+    } catch {
+      // Preserve completion callback even if network fails
+    } finally {
+      onComplete?.({ labId: 'chip-stack-speed', answered: totalCount });
+    }
+  }, [onComplete]);
+
   const persistEndlessChipRun = useCallback(
-    (correctCount, totalCount, bestStreakVal, duration) => {
+    async (correctCount, totalCount, bestStreakVal, duration) => {
       if (totalCount < 5 || totalCount === lastPersistedRushRef.current) return;
       if (!getAccessToken()) return;
       lastPersistedRushRef.current = totalCount;
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-      authedFetch('/api/training/academy/lab-run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          labId: 'chip-stack-speed',
-          mode: 'endless_chip_rush',
-          correctCount,
-          totalCount,
-          accuracyPct,
-          bestStreak: bestStreakVal,
-          durationSec: duration,
-        }),
-      }).catch(() => {});
+      try {
+        await authedFetch('/api/training/academy/lab-run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            labId: 'chip-stack-speed',
+            mode: 'endless_chip_rush',
+            correctCount,
+            totalCount,
+            accuracyPct,
+            bestStreak: bestStreakVal,
+            durationSec: duration,
+          }),
+        });
+      } catch {
+        // Ignore network errors
+      }
     },
     []
   );
@@ -623,39 +652,44 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           success();
         } else {
           setRushStreak(0);
-          if (!muted) trainingSounds.play('wrong');
+          if (!muted) trainingSounds.play('incorrect');
           hapticError();
-        }
-        if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
-          persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
         }
         if (nextAnswered >= ROUND_TARGET && !completedSent) {
           setCompletedSent(true);
-          onComplete?.({ labId: 'chip-stack-speed', answered: nextAnswered });
+          (async () => {
+            try {
+              await persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
+            } finally {
+              onComplete?.({ labId: 'chip-stack-speed', answered: nextAnswered });
+            }
+          })();
+        } else if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
+          persistEndlessChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
         }
         return;
       }
 
       setSelectedId(optId);
       const nextAnswered = answered + 1;
+      const ok = optId === drill.correctId;
+      const nextCorrect = ok ? correct + 1 : correct;
+      const nextStreak = ok ? streak + 1 : 0;
+      const nextBest = Math.max(bestStreak, nextStreak);
       setAnswered(nextAnswered);
-      if (optId === drill.correctId) {
-        setCorrect((c) => c + 1);
-        setStreak((s) => {
-          const ns = s + 1;
-          setBestStreak((b) => Math.max(b, ns));
-          return ns;
-        });
+      setCorrect(nextCorrect);
+      setStreak(nextStreak);
+      setBestStreak(nextBest);
+      if (ok) {
         if (!muted) trainingSounds.play('correct');
         success();
       } else {
-        setStreak(0);
-        if (!muted) trainingSounds.play('wrong');
+        if (!muted) trainingSounds.play('incorrect');
         hapticError();
       }
       if (nextAnswered >= ROUND_TARGET && !completedSent) {
         setCompletedSent(true);
-        onComplete?.({ labId: 'chip-stack-speed', answered: nextAnswered });
+        persistCuratedChipRun(nextCorrect, nextAnswered, nextBest, elapsedSec);
       }
     },
     [
@@ -668,7 +702,11 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
       personalBestStreak,
       elapsedSec,
       persistEndlessChipRun,
+      persistCuratedChipRun,
       answered,
+      correct,
+      streak,
+      bestStreak,
       drill.correctId,
       muted,
       success,
@@ -718,6 +756,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
 
   useEffect(() => {
     function onKey(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target?.isContentEditable) return;
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (!isRevealed) {
         const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };

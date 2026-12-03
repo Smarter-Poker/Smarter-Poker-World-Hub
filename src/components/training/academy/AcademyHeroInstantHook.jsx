@@ -103,6 +103,7 @@ export default function AcademyHeroInstantHook() {
   const triedCount = Object.keys(answersBySpot).length;
 
   function handleSelectOption(optionId) {
+    if (selectedId !== null) return;
     setAnswersBySpot((prev) => ({
       ...prev,
       [activeSpot.id]: optionId,
@@ -449,6 +450,7 @@ export default function AcademyHeroInstantHook() {
                 key={opt.id}
                 type="button"
                 aria-pressed={picked}
+                disabled={isAnswered}
                 onClick={() => handleSelectOption(opt.id)}
                 style={{
                   minHeight: 48,
@@ -460,7 +462,7 @@ export default function AcademyHeroInstantHook() {
                   fontSize: 13,
                   fontWeight: 700,
                   textAlign: 'left',
-                  cursor: 'pointer',
+                  cursor: isAnswered ? 'default' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',

@@ -575,6 +575,7 @@ export const ALL_LESSONS = Object.freeze(
         courseId: course.id,
         courseNumber: course.number,
         courseTitle: course.title,
+        labId: course.labId || null,
         orderInCourse: idx + 1,
       }))
     )

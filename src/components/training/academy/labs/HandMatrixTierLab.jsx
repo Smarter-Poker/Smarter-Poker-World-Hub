@@ -479,32 +479,59 @@ const SNAP_RANGE_MAP = SNAP_POSITIONS.reduce((acc, cfg) => {
   return acc;
 }, {});
 
-const SNAP_DRILL_OPTIONS = [
-  {
-    id: 'open_raise',
-    label: 'Open Raise 2.5x-3x',
-    sub: 'Profitable First-In Raise From This Seat',
-    color: '#4ADE80',
-  },
-  {
-    id: 'late_only',
-    label: 'Open Raise Only In Late Position / Fold Here',
-    sub: 'Playable On CO, BTN, Or SB - Fold From Earlier Seats',
-    color: '#38BDF8',
-  },
-  {
-    id: 'fold_cleanly',
-    label: 'Fold Cleanly',
-    sub: 'Unprofitable Trash Or Dominated Trap From Every Seat',
-    color: '#F87171',
-  },
-  {
-    id: 'limp_trap',
-    label: 'Limp In (Trap!)',
-    sub: 'Call 1 Big Blind And Hope To Flop Well',
-    color: '#60A5FA',
-  },
-];
+function getSnapDrillOptions(seatId) {
+  const lateOnlyOption =
+    seatId === 'CO'
+      ? {
+          id: 'late_only',
+          label: 'Button-Only Open - Fold From CO And Earlier',
+          sub: 'Playable On BTN / SB Only - Too Loose From CO And Earlier',
+          color: '#38BDF8',
+        }
+      : seatId === 'SB'
+      ? {
+          id: 'late_only',
+          label: 'Button-Only Open - Too Loose From SB Without Ante',
+          sub: 'Playable Only In Position On The Button - Fold Out Of Position',
+          color: '#38BDF8',
+        }
+      : {
+          id: 'late_only',
+          label: 'Open Raise Only In Late Position / Fold Here',
+          sub: 'Playable On CO, BTN, Or SB - Fold From Earlier Seats',
+          color: '#38BDF8',
+        };
+
+  return [
+    {
+      id: 'open_raise',
+      label: 'Open Raise 2.5x-3x',
+      sub: 'Profitable First-In Raise From This Seat',
+      color: '#4ADE80',
+    },
+    lateOnlyOption,
+    {
+      id: 'fold_cleanly',
+      label: 'Fold Cleanly',
+      sub: 'Unprofitable Trash Or Dominated Trap From Every Seat',
+      color: '#F87171',
+    },
+    {
+      id: 'limp_trap',
+      label: 'Limp In (Trap!)',
+      sub: 'Call 1 Big Blind And Hope To Flop Well',
+      color: '#60A5FA',
+    },
+  ];
+}
+
+const SNAP_DRILL_OPTIONS = getSnapDrillOptions('UTG');
+
+function normalizeHandMatrixMode(rawMode) {
+  if (rawMode === 'snap') return 'snap';
+  if (rawMode === 'quiz' || rawMode === 'facing') return 'quiz';
+  return 'explore'; // handles 'explore' and 'explorer'
+}
 
 function gradeSnapSpot(code, seatId) {
   const seatCfg = SNAP_RANGE_MAP[seatId] || SEAT_CONFIGS[0];
@@ -568,7 +595,13 @@ function dealSnapDrillHand(roundNum = 1) {
   if (correct === 'open_raise') {
     headline = `Clean Open Raise From ${seatCfg.id} (${details.tierInfo.tier})`;
   } else if (correct === 'late_only') {
-    headline = `Fold From ${seatCfg.id} - Save ${code} For ${openSeats.join(' / ')}`;
+    if (seatCfg.id === 'CO') {
+      headline = `Button-Only Open - Fold From CO And Earlier (Save ${code} For ${openSeats.join(' / ')})`;
+    } else if (seatCfg.id === 'SB') {
+      headline = `Button-Only Open - Too Loose From SB Without Ante (Save ${code} For ${openSeats.join(' / ')})`;
+    } else {
+      headline = `Fold From ${seatCfg.id} - Save ${code} For ${openSeats.join(' / ')}`;
+    }
   } else {
     headline = `Pure Fold From Every Seat - Avoid Reverse Implied Odds`;
   }
@@ -585,11 +618,17 @@ function dealSnapDrillHand(roundNum = 1) {
   };
 }
 
-export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
+export default function HandMatrixTierLab({ initialMode = 'explore', onComplete, soundEnabled = true }) {
   const haptic = useHaptics();
-  const [mode, setMode] = useState('explore'); // 'explore' | 'quiz' | 'snap'
+  const [mode, setMode] = useState(() => normalizeHandMatrixMode(initialMode)); // 'explore' | 'quiz' | 'snap'
   const [selectedSeatId, setSelectedSeatId] = useState('UTG');
   const [selectedHand, setSelectedHand] = useState('AKs');
+
+  useEffect(() => {
+    if (initialMode) {
+      setMode(normalizeHandMatrixMode(initialMode));
+    }
+  }, [initialMode]);
 
   // Quiz state
   const [quizIndex, setQuizIndex] = useState(0);
@@ -628,8 +667,6 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
     (name) => {
       if (!soundEnabled) return;
       try {
-        trainingSounds.init();
-        trainingSounds.setEnabled(true);
         trainingSounds.play(name);
       } catch (_) {
         // ignore
@@ -1805,7 +1842,7 @@ export default function HandMatrixTierLab({ onComplete, soundEnabled = true }) {
             </div>
 
             <div className="sp-hm-snap-options" role="group" aria-label="169-hand snap drill decisions">
-              {SNAP_DRILL_OPTIONS.map((opt, idx) => {
+              {getSnapDrillOptions(snapSpot.seatCfg.id).map((opt, idx) => {
                 const isChosen = snapChoice === opt.id;
                 const isCorrectOpt = snapSpot.correct === opt.id;
                 let borderColor = '#283654';

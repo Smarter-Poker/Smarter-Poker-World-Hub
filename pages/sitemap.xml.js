@@ -45,6 +45,7 @@ import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../src/content/learn/hu
 import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/authors';
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../src/content/guides/corridors';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../src/content/guides/byGame';
+import { ALL_COURSES } from '../src/content/academy/curriculum';
 
 const SITE_URL = 'https://smarter.poker';
 const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -197,6 +198,11 @@ const staticPages = [
   { path: '/hub/training', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
+  ...ALL_COURSES.map((course) => ({
+    path: `/hub/training/academy/${course.phaseId}/${course.id}`,
+    priority: '0.8',
+    changefreq: 'monthly',
+  })),
   { path: '/hub/news', priority: '0.9', changefreq: 'hourly' },
   { path: '/hub/wire', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/magazine', priority: '0.85', changefreq: 'monthly' },

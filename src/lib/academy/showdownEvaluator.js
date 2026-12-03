@@ -52,9 +52,16 @@ export function normalizeCardCode(code) {
 }
 
 export function evaluateFiveCards(cards) {
+  if (!Array.isArray(cards) || cards.length !== 5) {
+    throw new Error(`evaluateFiveCards requires exactly 5 cards (received ${Array.isArray(cards) ? cards.length : typeof cards})`);
+  }
+
+  const seen = new Set();
   const parsed = cards.map((c) => {
     const norm = normalizeCardCode(c);
     if (!norm) throw new Error(`Invalid card: ${c}`);
+    if (seen.has(norm)) throw new Error(`Duplicate card detected: ${norm}`);
+    seen.add(norm);
     return { code: norm, v: RANK_VALUE[norm[0]], s: norm[1] };
   });
 
@@ -154,8 +161,18 @@ function describeHand(category, tb) {
 }
 
 export function evaluateBestHand(cards) {
+  if (!Array.isArray(cards)) {
+    throw new Error('evaluateBestHand requires an array of cards');
+  }
   const norm = cards.map(normalizeCardCode).filter(Boolean);
   if (norm.length < 5) throw new Error('Need at least 5 valid cards');
+  const seen = new Set();
+  for (const code of norm) {
+    if (seen.has(code)) {
+      throw new Error(`Duplicate card detected: ${code}`);
+    }
+    seen.add(code);
+  }
   if (norm.length === 5) return evaluateFiveCards(norm);
 
   let best = null;

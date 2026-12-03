@@ -127,7 +127,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
           trainingSounds.play('correct');
           success();
         } else {
-          trainingSounds.play('wrong');
+          trainingSounds.play('incorrect');
           hapticError();
         }
         onCompleted?.(data.progress);

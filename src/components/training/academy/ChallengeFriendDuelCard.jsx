@@ -13,7 +13,7 @@
  * ===========================================================================
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import Card from '../Card';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { getSuitPalette, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 
 function makeSeededPrng(seedStr) {
   let h = 2166136261 >>> 0;
@@ -451,6 +452,7 @@ export default function ChallengeFriendDuelCard({
   inboundDuelCode = '',
   onClose = null,
 }) {
+  const [prefs] = useAcademyPrefs();
   const initialDecodedDuel = useMemo(() => decodeDuelPayload(inboundDuelCode), [inboundDuelCode]);
   const normalizedInitialMode =
     initialDecodedDuel?.mode || (initialMode === 'floor' ? 'floor' : 'showdown');
@@ -463,6 +465,12 @@ export default function ChallengeFriendDuelCard({
   const [results, setResults] = useState([]);
   const [showSummary, setShowSummary] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareNotice, setShareNotice] = useState('');
+
+  const inboundChallengeRef = useRef(inboundChallenge);
+  inboundChallengeRef.current = inboundChallenge;
+  const prevInitialModeRef = useRef(initialMode);
+  const prevInitialSeedRef = useRef(initialSeed);
 
   useEffect(() => {
     let rawCode = inboundDuelCode;
@@ -484,11 +492,14 @@ export default function ChallengeFriendDuelCard({
       setResults([]);
       setShowSummary(false);
       setCopied(false);
+      setShareNotice('');
     }
   }, [inboundDuelCode]);
 
   useEffect(() => {
-    if (inboundChallenge) return;
+    if (initialMode === prevInitialModeRef.current) return;
+    prevInitialModeRef.current = initialMode;
+    if (inboundChallengeRef.current) return;
     if (initialMode === 'showdown' || initialMode === 'floor') {
       setMode(initialMode);
       setRoundIdx(0);
@@ -496,10 +507,12 @@ export default function ChallengeFriendDuelCard({
       setResults([]);
       setShowSummary(false);
     }
-  }, [initialMode, inboundChallenge]);
+  }, [initialMode]);
 
   useEffect(() => {
-    if (inboundChallenge) return;
+    if (initialSeed === prevInitialSeedRef.current) return;
+    prevInitialSeedRef.current = initialSeed;
+    if (inboundChallengeRef.current) return;
     if (initialSeed) {
       setSeed(initialSeed);
       setRoundIdx(0);
@@ -507,7 +520,7 @@ export default function ChallengeFriendDuelCard({
       setResults([]);
       setShowSummary(false);
     }
-  }, [initialSeed, inboundChallenge]);
+  }, [initialSeed]);
 
   const deck = useMemo(() => {
     const rand = makeSeededPrng(`${mode}:${seed}`);
@@ -522,13 +535,15 @@ export default function ChallengeFriendDuelCard({
     return seededShuffle(SHOWDOWN_POOL, rand).slice(0, 5);
   }, [mode, seed]);
 
-  const isFinished = showSummary && results.length >= 5;
+  const total = deck.length || 5;
+  const isFinished = showSummary && results.length >= total;
   const currentItem = deck[roundIdx] || deck[0];
   const score = results.filter(Boolean).length;
 
   function resetWith(nextMode, nextSeed, clearChallenge = false) {
     if (clearChallenge) {
       setInboundChallenge(null);
+      inboundChallengeRef.current = null;
     }
     setMode(nextMode);
     setSeed(nextSeed);
@@ -537,6 +552,7 @@ export default function ChallengeFriendDuelCard({
     setResults([]);
     setShowSummary(false);
     setCopied(false);
+    setShareNotice('');
   }
 
   function handleSelectShowdown(pick) {
@@ -567,41 +583,73 @@ export default function ChallengeFriendDuelCard({
       v: 1,
       name: challengerName || 'Academy Player',
       score,
-      total: 5,
+      total,
       seed,
       mode,
     });
     return `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(payload)}`;
-  }, [challengerName, score, seed, mode]);
+  }, [challengerName, score, total, seed, mode]);
 
   async function handleCopyChallengeLink() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(encodedDuelLink);
+    let didCopy = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(encodedDuelLink);
+        didCopy = true;
+      } catch {
+        didCopy = false;
+      }
+    }
+    if (!didCopy && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = encodedDuelLink;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        didCopy = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        didCopy = false;
+      }
+    }
+    if (didCopy) {
       setCopied(true);
+      setShareNotice('');
       setTimeout(() => setCopied(false), 2600);
-    } catch {
+    } else {
       setCopied(false);
+      setShareNotice('Copy Failed - Select Link Manually');
+      setTimeout(() => setShareNotice(''), 4000);
     }
   }
 
   const headToHeadVerdict = useMemo(() => {
     if (!inboundChallenge || !isFinished) return null;
-    if (score > inboundChallenge.score) {
+    const challengerTotal = Math.max(1, Number(inboundChallenge.total) || total);
+    const challengerScore = Math.max(0, Math.min(challengerTotal, Number(inboundChallenge.score) || 0));
+    const cmp = score * challengerTotal - challengerScore * total;
+    const myPct = Math.round((score / total) * 100);
+    const challengerPct = Math.round((challengerScore / challengerTotal) * 100);
+    const pctSuffix = challengerTotal !== total ? ` (${myPct}% vs ${challengerPct}%)` : '';
+
+    if (cmp > 0) {
       return {
         outcome: 'Victory',
-        headline: `Victory! You Beat ${inboundChallenge.name} (${score}/5 vs ${inboundChallenge.score}/${inboundChallenge.total})`,
-        detail: `You outscored ${inboundChallenge.name} on the exact same 5-hand seed (${seed}). Send a counter-challenge back!`,
+        headline: `Victory! You Beat ${inboundChallenge.name} (${score}/${total} vs ${challengerScore}/${challengerTotal})${pctSuffix}`,
+        detail: `You outscored ${inboundChallenge.name} on the exact same seed (${seed}). Send a counter-challenge back!`,
         border: 'rgba(74, 222, 128, 0.55)',
         bg: 'rgba(74, 222, 128, 0.14)',
         color: '#86EFAC',
       };
     }
-    if (score === inboundChallenge.score) {
+    if (cmp === 0) {
       return {
         outcome: 'Tie',
-        headline: `Tie Game! Matched ${inboundChallenge.name} At ${score}/5`,
-        detail: `Dead heat on seed ${seed}. Deal a fresh 5-hand seed to settle the rematch!`,
+        headline: `Tie Game! Matched ${inboundChallenge.name} At ${score}/${total}${pctSuffix}`,
+        detail: `Dead heat on seed ${seed}. Deal a fresh ${total}-hand seed to settle the rematch!`,
         border: 'rgba(0, 212, 255, 0.5)',
         bg: 'rgba(0, 212, 255, 0.14)',
         color: '#BAE6FD',
@@ -609,13 +657,13 @@ export default function ChallengeFriendDuelCard({
     }
     return {
       outcome: 'Rematch',
-      headline: `Rematch Needed! ${inboundChallenge.name} Leads ${inboundChallenge.score}/${inboundChallenge.total} To Your ${score}/5`,
-      detail: `${inboundChallenge.name} took this round on seed ${seed}. Deal a fresh 5-hand seed and challenge them to a rematch!`,
+      headline: `Rematch Needed! ${inboundChallenge.name} Leads ${challengerScore}/${challengerTotal} To Your ${score}/${total}${pctSuffix}`,
+      detail: `${inboundChallenge.name} took this round on seed ${seed}. Deal a fresh ${total}-hand seed and challenge them to a rematch!`,
       border: 'rgba(248, 113, 113, 0.45)',
       bg: 'rgba(248, 113, 113, 0.14)',
       color: '#FCA5A5',
     };
-  }, [inboundChallenge, isFinished, score, seed]);
+  }, [inboundChallenge, isFinished, score, total, seed]);
 
   const renderCards = (codes, label) => (
     <div style={{ display: 'grid', gap: 5 }}>
@@ -625,7 +673,28 @@ export default function ChallengeFriendDuelCard({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {codes.map((c, idx) => {
           const { rank, suit } = parseCard(c);
-          return <Card key={`${c}-${idx}`} rank={rank} suit={suit} size="small" animate="none" />;
+          const fourColorRing =
+            prefs.fourColorDeck && (suit === 'd' || suit === 'c')
+              ? suit === 'd'
+                ? '#3b82f6'
+                : '#22c55e'
+              : prefs.fourColorDeck
+              ? getSuitPalette(suit, true, false).fg
+              : null;
+          return (
+            <Card
+              key={`${c}-${idx}`}
+              rank={rank}
+              suit={suit}
+              size="small"
+              animate="none"
+              style={
+                fourColorRing
+                  ? { boxShadow: `0 0 0 2px ${fourColorRing}`, borderRadius: 6 }
+                  : undefined
+              }
+            />
+          );
         })}
       </div>
     </div>
@@ -683,7 +752,9 @@ export default function ChallengeFriendDuelCard({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <button
             type="button"
-            onClick={() => resetWith('showdown', seed)}
+            onClick={() =>
+              resetWith('showdown', seed, Boolean(inboundChallenge && inboundChallenge.mode !== 'showdown'))
+            }
             style={{
               minHeight: 38,
               padding: '0 12px',
@@ -705,7 +776,9 @@ export default function ChallengeFriendDuelCard({
 
           <button
             type="button"
-            onClick={() => resetWith('floor', seed)}
+            onClick={() =>
+              resetWith('floor', seed, Boolean(inboundChallenge && inboundChallenge.mode !== 'floor'))
+            }
             style={{
               minHeight: 38,
               padding: '0 12px',
@@ -838,7 +911,7 @@ export default function ChallengeFriendDuelCard({
           })}
         </div>
         <div style={{ fontSize: 12.5, color: '#CBD5E1', fontWeight: 700 }}>
-          Score: <strong style={{ color: '#4ADE80' }}>{score}/5</strong>
+          Score: <strong style={{ color: '#4ADE80' }}>{score}/{total}</strong>
         </div>
       </div>
 
@@ -858,10 +931,10 @@ export default function ChallengeFriendDuelCard({
             <Trophy size={24} color="#4ADE80" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-                5-Hand Duel Complete · Seed {seed}
+                {total}-Hand Duel Complete · Seed {seed}
               </div>
               <h3 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 900, color: '#F8FAFC' }}>
-                You Scored {score}/5 ({Math.round((score / 5) * 100)}%) - {countLabel(score, 'Correct Call')}
+                You Scored {score}/{total} ({Math.round((score / total) * 100)}%) - {countLabel(score, 'Correct Call')}
               </h3>
             </div>
           </div>
@@ -890,7 +963,7 @@ export default function ChallengeFriendDuelCard({
           )}
 
           <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-            Send Your Encoded Duel Link To A Friend - They Will See Your {score}/5 Score To Beat And Face The Exact Same 5 {mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'} In The Same Order.
+            Send Your Encoded Duel Link To A Friend - They Will See Your {score}/{total} Score To Beat And Face The Exact Same {total} {mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'} In The Same Order.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
@@ -987,6 +1060,27 @@ export default function ChallengeFriendDuelCard({
               <span>{inboundChallenge ? 'Deal Rematch Seed' : 'Deal New 5-Hand Seed'}</span>
             </button>
           </div>
+          {shareNotice && (
+            <div role="status" style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#FCA5A5' }}>{shareNotice}</span>
+              <input
+                type="text"
+                readOnly
+                aria-label="Duel Challenge Link"
+                value={encodedDuelLink}
+                onFocus={(e) => e.target.select()}
+                style={{
+                  minHeight: 38,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: '#0B1220',
+                  color: '#CBD5E1',
+                  fontSize: 12,
+                }}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -1025,17 +1119,17 @@ export default function ChallengeFriendDuelCard({
                     padding: '0 14px',
                     borderRadius: 6,
                     border:
-                      selectedChoice === 'hero'
-                        ? currentItem.winner === 'hero'
-                          ? '1px solid #4ADE80'
-                          : '1px solid #F87171'
-                        : '1px solid rgba(0, 212, 255, 0.38)',
+                      selectedChoice !== null && currentItem.winner === 'hero'
+                        ? '1px solid #4ADE80'
+                        : selectedChoice === 'hero'
+                          ? '1px solid #F87171'
+                          : '1px solid rgba(0, 212, 255, 0.38)',
                     background:
-                      selectedChoice === 'hero'
-                        ? currentItem.winner === 'hero'
-                          ? 'rgba(74, 222, 128, 0.18)'
-                          : 'rgba(248, 113, 113, 0.18)'
-                        : 'rgba(0, 212, 255, 0.1)',
+                      selectedChoice !== null && currentItem.winner === 'hero'
+                        ? 'rgba(74, 222, 128, 0.18)'
+                        : selectedChoice === 'hero'
+                          ? 'rgba(248, 113, 113, 0.18)'
+                          : 'rgba(0, 212, 255, 0.1)',
                     color: '#F8FAFC',
                     fontWeight: 800,
                     fontSize: 13.5,
@@ -1054,17 +1148,17 @@ export default function ChallengeFriendDuelCard({
                     padding: '0 14px',
                     borderRadius: 6,
                     border:
-                      selectedChoice === 'opponent'
-                        ? currentItem.winner === 'opponent'
-                          ? '1px solid #4ADE80'
-                          : '1px solid #F87171'
-                        : '1px solid rgba(56, 189, 248, 0.36)',
+                      selectedChoice !== null && currentItem.winner === 'opponent'
+                        ? '1px solid #4ADE80'
+                        : selectedChoice === 'opponent'
+                          ? '1px solid #F87171'
+                          : '1px solid rgba(56, 189, 248, 0.36)',
                     background:
-                      selectedChoice === 'opponent'
-                        ? currentItem.winner === 'opponent'
-                          ? 'rgba(74, 222, 128, 0.18)'
-                          : 'rgba(248, 113, 113, 0.18)'
-                        : 'rgba(56, 189, 248, 0.1)',
+                      selectedChoice !== null && currentItem.winner === 'opponent'
+                        ? 'rgba(74, 222, 128, 0.18)'
+                        : selectedChoice === 'opponent'
+                          ? 'rgba(248, 113, 113, 0.18)'
+                          : 'rgba(56, 189, 248, 0.1)',
                     color: '#F8FAFC',
                     fontWeight: 800,
                     fontSize: 13.5,
@@ -1083,17 +1177,17 @@ export default function ChallengeFriendDuelCard({
                     padding: '0 14px',
                     borderRadius: 6,
                     border:
-                      selectedChoice === 'split'
-                        ? currentItem.winner === 'split'
-                          ? '1px solid #4ADE80'
-                          : '1px solid #F87171'
-                        : '1px solid rgba(148, 163, 184, 0.34)',
+                      selectedChoice !== null && currentItem.winner === 'split'
+                        ? '1px solid #4ADE80'
+                        : selectedChoice === 'split'
+                          ? '1px solid #F87171'
+                          : '1px solid rgba(148, 163, 184, 0.34)',
                     background:
-                      selectedChoice === 'split'
-                        ? currentItem.winner === 'split'
-                          ? 'rgba(74, 222, 128, 0.18)'
-                          : 'rgba(248, 113, 113, 0.18)'
-                        : 'rgba(255, 255, 255, 0.05)',
+                      selectedChoice !== null && currentItem.winner === 'split'
+                        ? 'rgba(74, 222, 128, 0.18)'
+                        : selectedChoice === 'split'
+                          ? 'rgba(248, 113, 113, 0.18)'
+                          : 'rgba(255, 255, 255, 0.05)',
                     color: '#F8FAFC',
                     fontWeight: 800,
                     fontSize: 13.5,

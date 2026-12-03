@@ -98,6 +98,32 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   const [requeueNotice, setRequeueNotice] = useState('');
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speakingSlug, setSpeakingSlug] = useState(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    previousFocusRef.current =
+      typeof document !== 'undefined' ? document.activeElement : null;
+    let rafId = null;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      rafId = window.requestAnimationFrame(() => {
+        dialogRef.current?.focus?.({ preventScroll: true });
+      });
+    } else {
+      dialogRef.current?.focus?.({ preventScroll: true });
+    }
+    return () => {
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [isOpen]);
 
   const safeTap = useCallback(() => {
     try {
@@ -291,9 +317,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
 
   const modalNode = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="120-Term Poker Lingo And Etiquette Vault"
+      role="presentation"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose?.();
@@ -312,8 +336,12 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lingo-vault-modal-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
         style={{
           width: 'min(920px, 100%)',
           maxHeight: '90vh',
@@ -325,6 +353,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
           color: '#F1F5F9',
           display: 'grid',
           gap: 14,
+          outline: 'none',
         }}
       >
         {/* Header With Prominent Mode Toggle */}
@@ -332,7 +361,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <BookOpen size={20} color="#00D4FF" aria-hidden="true" />
             <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+              <h2 id="lingo-vault-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
                 120-Term Poker Lingo &amp; Etiquette Vault
               </h2>
               <span style={{ fontSize: 12, color: '#94A3B8' }}>

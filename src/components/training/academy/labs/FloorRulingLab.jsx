@@ -422,9 +422,14 @@ const VERBAL_REHEARSAL_SPOTS = [
 const COMPLETE_TARGET = 6;
 const VERBAL_TIMER_START = 60;
 
-export function FloorRulingLab({ onComplete, soundEnabled = true }) {
+function normalizeFloorLabMode(rawMode) {
+    if (rawMode === 'verbal') return 'verbal';
+    return 'rulings'; // handles 'rulings' and 'etiquette' cleanly
+}
+
+export function FloorRulingLab({ initialMode = 'rulings', onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
-    const [labMode, setLabMode] = useState('rulings'); // 'rulings' | 'verbal'
+    const [labMode, setLabMode] = useState(() => normalizeFloorLabMode(initialMode)); // 'rulings' | 'verbal'
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
     const [score, setScore] = useState(0);
@@ -456,7 +461,35 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
         setLocalSound(soundEnabled);
     }, [soundEnabled]);
 
+    useEffect(() => {
+        if (initialMode === 'rulings' || initialMode === 'verbal' || initialMode === 'etiquette') {
+            setLabMode(normalizeFloorLabMode(initialMode));
+        }
+    }, [initialMode]);
+
     const isVerbal = labMode === 'verbal';
+
+    const persistFloorRun = useCallback(async (modeName, correctCount, totalCount, runBestStreak, durationSec = 0) => {
+        if (totalCount < 1 || !getAccessToken()) return;
+        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+        try {
+            await authedFetch('/api/training/academy/lab-run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    labId: 'floor-ruling',
+                    mode: modeName,
+                    correctCount,
+                    totalCount,
+                    accuracyPct,
+                    bestStreak: runBestStreak,
+                    durationSec,
+                }),
+            });
+        } catch {
+            // Ignore network errors
+        }
+    }, []);
 
     // 60-second countdown timer for Verbal Action Rehearsal
     useEffect(() => {
@@ -467,23 +500,35 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
         return () => clearInterval(id);
     }, [isVerbal, timerPaused, verbalDone, timerSec]);
 
-    const persistFloorRun = useCallback((modeName, correctCount, totalCount, runBestStreak, durationSec = 0) => {
-        if (totalCount < 5 || !getAccessToken()) return;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                labId: 'floor-ruling',
-                mode: modeName,
-                correctCount,
-                totalCount,
-                accuracyPct,
-                bestStreak: runBestStreak,
-                durationSec,
-            }),
-        }).catch(() => {});
-    }, []);
+    const playSfx = useCallback(
+        (name) => {
+            if (!localSound) return;
+            try {
+                trainingSounds.play(name);
+            } catch (_) {
+                // ignore
+            }
+        },
+        [localSound]
+    );
+
+    // Automatically finalize, lock, and persist verbal rehearsal when 60s timer hits 0
+    useEffect(() => {
+        if (!isVerbal || timerSec > 0 || verbalDone) return;
+        setVerbalDone(true);
+        playSfx('timerWarning');
+        haptic('medium');
+        if (!persistedVerbalRef.current) {
+            persistedVerbalRef.current = true;
+            persistFloorRun(
+                'verbal_rehearsal',
+                verbalScore,
+                VERBAL_REHEARSAL_SPOTS.length,
+                verbalBestStreak,
+                VERBAL_TIMER_START
+            );
+        }
+    }, [isVerbal, timerSec, verbalDone, verbalScore, verbalBestStreak, persistFloorRun, playSfx, haptic]);
 
     const activeList = isVerbal ? VERBAL_REHEARSAL_SPOTS : RULINGS;
     const activeIdx = isVerbal ? verbalIdx : index;
@@ -493,25 +538,12 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
     const activeAnswered = isVerbal ? verbalAnswered : answered;
     const activeStreak = isVerbal ? verbalStreak : streak;
     const isRevealed = activeChoice !== null;
+    const isVerbalLocked = isVerbal && verbalDone;
     const isCorrect = activeChoice === ruling.answerIndex;
     const accuracy = activeAnswered > 0 ? Math.round((activeScore / activeAnswered) * 100) : 0;
 
-    const playSfx = useCallback(
-        (name) => {
-            if (!localSound) return;
-            try {
-                trainingSounds.init();
-                trainingSounds.setEnabled(true);
-                trainingSounds.play(name);
-            } catch (_) {
-                // ignore
-            }
-        },
-        [localSound]
-    );
-
     const handleSelect = (optIdx) => {
-        if (isRevealed) return;
+        if (isRevealed || isVerbalLocked) return;
         const ok = optIdx === ruling.answerIndex;
 
         if (isVerbal) {
@@ -537,19 +569,27 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
             if (nextAnswered >= VERBAL_REHEARSAL_SPOTS.length && !persistedVerbalRef.current) {
                 persistedVerbalRef.current = true;
                 setVerbalDone(true);
-                persistFloorRun(
-                    'verbal_rehearsal',
-                    nextScore,
-                    nextAnswered,
-                    nextBest,
-                    Math.max(1, VERBAL_TIMER_START - timerSec)
-                );
-                if (!completedRef.current) {
+                const shouldNotify = !completedRef.current;
+                if (shouldNotify) {
                     completedRef.current = true;
                     setCompletedBanner(true);
                     playSfx('mastery');
-                    onComplete?.({ score: nextScore, total: nextAnswered });
                 }
+                (async () => {
+                    try {
+                        await persistFloorRun(
+                            'verbal_rehearsal',
+                            nextScore,
+                            nextAnswered,
+                            nextBest,
+                            Math.max(1, VERBAL_TIMER_START - timerSec)
+                        );
+                    } finally {
+                        if (shouldNotify) {
+                            onComplete?.({ score: nextScore, total: nextAnswered });
+                        }
+                    }
+                })();
             }
             return;
         }
@@ -578,9 +618,20 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
             completedRef.current = true;
             setCompletedBanner(true);
             playSfx('mastery');
-            onComplete?.({ score: nextScore, total: nextAnswered });
-        }
-        if (nextAnswered >= COMPLETE_TARGET && !persistedRulingsRef.current) {
+            const shouldPersist = !persistedRulingsRef.current;
+            if (shouldPersist) {
+                persistedRulingsRef.current = true;
+            }
+            (async () => {
+                try {
+                    if (shouldPersist) {
+                        await persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0);
+                    }
+                } finally {
+                    onComplete?.({ score: nextScore, total: nextAnswered });
+                }
+            })();
+        } else if (nextAnswered >= COMPLETE_TARGET && !persistedRulingsRef.current) {
             persistedRulingsRef.current = true;
             persistFloorRun('tda_rulings', nextScore, nextAnswered, nextBest, 0);
         }
@@ -642,13 +693,13 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
         ) {
             return;
         }
-        if (!isRevealed) {
+        if (!isRevealed && !isVerbalLocked) {
             const idxMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
             if (e.key in idxMap && idxMap[e.key] < ruling.options.length) {
                 e.preventDefault();
                 handleSelect(idxMap[e.key]);
             }
-        } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        } else if (isRevealed && !isVerbalLocked && (e.key === 'Enter' || e.key === 'ArrowRight')) {
             e.preventDefault();
             handleNext();
         }
@@ -1049,12 +1100,13 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             }}
                         >
                             60-Second Live Action Clock: {timerSec}s Remaining
-                            {timerSec === 0 ? ' (Time Expired - Finish At Your Pace)' : ''}
+                            {timerSec === 0 ? ' (Time Expired - Rehearsal Locked)' : ''}
                         </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <button
                             type="button"
+                            disabled={verbalDone}
                             onClick={() => setTimerPaused((p) => !p)}
                             style={{
                                 minHeight: 36,
@@ -1065,7 +1117,8 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                                 color: '#CBD5E1',
                                 fontSize: 12,
                                 fontWeight: 700,
-                                cursor: 'pointer',
+                                cursor: verbalDone ? 'default' : 'pointer',
+                                opacity: verbalDone ? 0.55 : 1,
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 5,
@@ -1077,8 +1130,12 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                         <button
                             type="button"
                             onClick={() => {
-                                setTimerSec(VERBAL_TIMER_START);
-                                setTimerPaused(false);
+                                if (verbalDone) {
+                                    handleReset();
+                                } else {
+                                    setTimerSec(VERBAL_TIMER_START);
+                                    setTimerPaused(false);
+                                }
                             }}
                             style={{
                                 minHeight: 36,
@@ -1176,7 +1233,7 @@ export function FloorRulingLab({ onComplete, soundEnabled = true }) {
                             key={idx}
                             type="button"
                             className={`fr-opt-btn ${cls}`}
-                            disabled={isRevealed}
+                            disabled={isRevealed || isVerbalLocked}
                             onClick={() => handleSelect(idx)}
                         >
                             {isRevealed && idx === ruling.answerIndex && (

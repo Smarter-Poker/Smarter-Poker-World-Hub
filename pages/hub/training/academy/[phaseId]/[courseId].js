@@ -13,7 +13,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -35,12 +35,14 @@ import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import { getAuthUser, authedFetch } from '../../../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   recordGuestLessonPreview,
   saveLastVisited,
+  syncGuestProgressToAccount,
 } from '../../../../../src/lib/academy/academyPrefs';
 import {
+  clearAcademyProgressCache,
   flushOfflineCompletionQueue,
   loadAcademyProgressCache,
   queueOfflineLessonCompletion,
@@ -137,13 +139,77 @@ export default function AcademyCoursePlayerPage({
   const [scrollFraction, setScrollFraction] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [labStatusMsg, setLabStatusMsg] = useState('');
+  const [labGuestNotice, setLabGuestNotice] = useState(false);
+  const [labCompletedLocal, setLabCompletedLocal] = useState(false);
   const [shieldActivated, setShieldActivated] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
+  const syncedCourseIdRef = useRef(courseId);
+  const lastLabRunAtRef = useRef(0);
 
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
     : null;
+
+  const selectLesson = useCallback(
+    (nextLessonId, { scrollTop = false } = {}) => {
+      if (!nextLessonId) return;
+      setActiveTab('lesson');
+      setActiveLessonId(nextLessonId);
+      setStatusMsg('');
+      if (phase?.id && course?.id) {
+        router.replace(
+          {
+            pathname: '/hub/training/academy/[phaseId]/[courseId]',
+            query: { phaseId: phase.id, courseId: course.id, lesson: nextLessonId },
+          },
+          `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(nextLessonId)}`,
+          { shallow: true }
+        );
+      }
+      if (scrollTop && typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [phase?.id, course?.id, router]
+  );
+
+  const selectTab = useCallback(
+    (nextTab, { scrollTop = false } = {}) => {
+      const normalized = nextTab === 'lab' ? 'lab' : 'lesson';
+      setActiveTab(normalized);
+      if (phase?.id && course?.id) {
+        if (normalized === 'lab') {
+          router.replace(
+            {
+              pathname: '/hub/training/academy/[phaseId]/[courseId]',
+              query: { phaseId: phase.id, courseId: course.id, tab: 'lab' },
+            },
+            `/hub/training/academy/${phase.id}/${course.id}?tab=lab`,
+            { shallow: true }
+          );
+        } else {
+          const targetLesson = activeLessonMeta?.id || course.lessons?.[0]?.id || '';
+          const nextQuery = targetLesson
+            ? { phaseId: phase.id, courseId: course.id, lesson: targetLesson }
+            : { phaseId: phase.id, courseId: course.id };
+          const nextAs = targetLesson
+            ? `/hub/training/academy/${phase.id}/${course.id}?lesson=${encodeURIComponent(targetLesson)}`
+            : `/hub/training/academy/${phase.id}/${course.id}`;
+          router.replace(
+            { pathname: '/hub/training/academy/[phaseId]/[courseId]', query: nextQuery },
+            nextAs,
+            { shallow: true }
+          );
+        }
+      }
+      if (scrollTop && typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, router]
+  );
 
   useEffect(() => {
     if (ssrLessons && typeof ssrLessons === 'object') {
@@ -152,33 +218,71 @@ export default function AcademyCoursePlayerPage({
   }, [ssrLessons]);
 
   useEffect(() => {
+    let active = true;
     const user = getAuthUser();
     setAuthUser(user);
-    const cached = loadAcademyProgressCache();
+    if (!user?.id) {
+      setProgress(null);
+      clearAcademyProgressCache();
+      return undefined;
+    }
+    const cached = loadAcademyProgressCache(user.id);
     if (cached) setProgress(cached);
-    if (!user?.id) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    authedFetch('/api/training/academy/progress')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.success) {
-          setProgress(data);
-          saveAcademyProgressCache(data);
+    if (!getAccessToken()) return undefined;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined;
+
+    (async () => {
+      try {
+        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
+        if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
+          setProgress(flushed.lastProgress);
+          saveAcademyProgressCache(flushed.lastProgress, user.id);
+          setStatusMsg('Offline Progress Synced To Server!');
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Keep queue intact for next retry
+      }
+
+      try {
+        const res = await authedFetch('/api/training/academy/progress');
+        const data = res.ok ? await res.json() : null;
+        if (!active || !data?.success) return;
+        setProgress(data);
+        saveAcademyProgressCache(data, user.id);
+
+        const synced = await syncGuestProgressToAccount({
+          authedFetchFn: authedFetch,
+          completedLessons: data.completedLessonIds || [],
+        }).catch(() => null);
+        if (active && synced?.syncedLessons > 0) {
+          setStatusMsg('Guest Preview Lessons Synced To Your Academy Account!');
+          const refreshedRes = await authedFetch('/api/training/academy/progress').catch(() => null);
+          const refreshed = refreshedRes && refreshedRes.ok ? await refreshedRes.json().catch(() => null) : null;
+          if (active && refreshed?.success) {
+            setProgress(refreshed);
+            saveAcademyProgressCache(refreshed, user.id);
+          }
+        }
+      } catch {
+        // Retain cached snapshot cleanly
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleOnline = async () => {
       const user = getAuthUser();
-      if (!user?.id) return;
+      if (!user?.id || !getAccessToken()) return;
       try {
-        const flushed = await flushOfflineCompletionQueue(authedFetch);
+        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
         if (flushed.flushedCount > 0 && flushed.lastProgress) {
           setProgress(flushed.lastProgress);
-          saveAcademyProgressCache(flushed.lastProgress);
+          saveAcademyProgressCache(flushed.lastProgress, user.id);
           setStatusMsg('Offline Progress Synced To Server!');
         }
       } catch {
@@ -189,19 +293,28 @@ export default function AcademyCoursePlayerPage({
     return () => window.removeEventListener('online', handleOnline);
   }, []);
 
+  // Sync deep-linked ?lesson= ONLY when course or queryLesson changes (never trap clicks on other lessons)
   useEffect(() => {
     if (!course) return;
     if (queryLesson && course.lessons.some((l) => l.id === queryLesson)) {
       setActiveLessonId(queryLesson);
-    } else if (!activeLessonId || !course.lessons.some((l) => l.id === activeLessonId)) {
-      setActiveLessonId(course.lessons[0]?.id || '');
+    } else {
+      setActiveLessonId((prev) =>
+        prev && course.lessons.some((l) => l.id === prev) ? prev : course.lessons[0]?.id || ''
+      );
     }
-  }, [course, queryLesson, activeLessonId]);
+  }, [course?.id, queryLesson]);
 
   // Reset tab & transient status cleanly whenever switching courses (or honoring ?tab=lab deep link)
   useEffect(() => {
+    syncedCourseIdRef.current = courseId;
     setActiveTab(queryTab === 'lab' ? 'lab' : 'lesson');
     setStatusMsg('');
+    setLabStatusMsg('');
+    setLabGuestNotice(false);
+    setLabCompletedLocal(false);
+    setShieldActivated(false);
+    lastLabRunAtRef.current = 0;
   }, [courseId, queryTab]);
 
   // Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons
@@ -221,16 +334,22 @@ export default function AcademyCoursePlayerPage({
     };
   }, [phase?.id, activeLessonMeta?.id, ssrLessons, clientLessonMap]);
 
-  // Exact "Resume Where You Left Off" persistence
+  // Exact "Resume Where You Left Off" persistence (never persist stale tab: 'lab' across course transitions)
   useEffect(() => {
     if (!phase?.id || !course?.id) return;
+    const isSyncedCourse = syncedCourseIdRef.current === course.id;
+    const safeTab = isSyncedCourse
+      ? activeTab
+      : queryTab === 'lab'
+        ? 'lab'
+        : 'lesson';
     saveLastVisited({
       phaseId: phase.id,
       courseId: course.id,
       lessonId: activeLessonMeta?.id,
       lessonTitle: activeLessonMeta?.title,
       courseTitle: course.title,
-      tab: activeTab,
+      tab: safeTab,
     });
   }, [
     phase?.id,
@@ -239,6 +358,7 @@ export default function AcademyCoursePlayerPage({
     activeLessonMeta?.id,
     activeLessonMeta?.title,
     activeTab,
+    queryTab,
   ]);
 
   // Guest preview continuity (credits signed-out Phase 1 previews automatically upon sign-in)
@@ -283,21 +403,19 @@ export default function AcademyCoursePlayerPage({
       } else if (key === 'v') {
         setLingoOpen(true);
       } else if (key === 'l') {
-        setActiveTab((prev) => (prev === 'lab' ? 'lesson' : 'lab'));
+        selectTab(activeTab === 'lab' ? 'lesson' : 'lab');
       } else if (activeTab === 'lesson' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         const idx = course.lessons.findIndex((l) => l.id === activeLessonId);
         if (idx < 0) return;
         const target = e.key === 'ArrowRight' ? course.lessons[idx + 1] : course.lessons[idx - 1];
         if (target) {
-          setActiveLessonId(target.id);
-          setStatusMsg('');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          selectLesson(target.id, { scrollTop: true });
         }
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [course, activeTab, activeLessonId, cheatSheetOpen, lingoOpen]);
+  }, [course, activeTab, activeLessonId, cheatSheetOpen, lingoOpen, selectLesson, selectTab]);
 
   const completedSet = useMemo(
     () => new Set(progress?.completedLessonIds || []),
@@ -327,6 +445,11 @@ export default function AcademyCoursePlayerPage({
 
   const highestUnlockedPhase = progress?.enrollment?.highestUnlockedPhase || 1;
   const phaseLocked = phase.number > highestUnlockedPhase;
+  const canOpenLabPreview = Boolean(course.labId) && activeTab === 'lab';
+  const labClearedInProgress =
+    labCompletedLocal ||
+    (Array.isArray(progress?.completedLabCourseIds) && progress.completedLabCourseIds.includes(course.id)) ||
+    Number(progress?.labSummary?.bestByLab?.[course.labId]?.runsCount || 0) > 0;
   const lessonContent =
     ssrLessons?.[activeLessonMeta.id] || clientLessonMap?.[activeLessonMeta.id] || null;
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
@@ -416,6 +539,76 @@ export default function AcademyCoursePlayerPage({
     .map((gid) => getGameById(gid))
     .filter(Boolean);
 
+  async function handleLabComplete(labResult = null) {
+    trainingSounds.play('correct');
+    success();
+    setLabCompletedLocal(true);
+
+    const activeUser = authUser?.id ? authUser : getAuthUser();
+    if (!activeUser?.id || !getAccessToken()) {
+      setLabGuestNotice(true);
+      setLabStatusMsg('Lab Complete! Sign In Free To Save Your Lab Badge And Personal Best.');
+      return;
+    }
+
+    setLabGuestNotice(false);
+    const now = Date.now();
+    if (now - lastLabRunAtRef.current < 1500) {
+      return;
+    }
+    lastLabRunAtRef.current = now;
+
+    const totalCount = Math.max(
+      1,
+      Math.floor(Number(labResult?.totalCount ?? labResult?.total ?? 1))
+    );
+    const correctCount = Math.max(
+      0,
+      Math.min(
+        totalCount,
+        Math.floor(Number(labResult?.correctCount ?? labResult?.score ?? totalCount))
+      )
+    );
+    const accuracyPct =
+      labResult?.accuracyPct != null && Number.isFinite(Number(labResult.accuracyPct))
+        ? Math.max(0, Math.min(100, Math.round(Number(labResult.accuracyPct))))
+        : Math.round((correctCount / totalCount) * 100);
+    const bestStreak = Math.max(0, Math.floor(Number(labResult?.bestStreak ?? correctCount)));
+
+    setLabStatusMsg('Interactive Lab Recorded To Your Academy Profile!');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return;
+    }
+
+    try {
+      const res = await authedFetch('/api/training/academy/lab-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          labId: course.labId,
+          mode: course.labMode || 'course_lab',
+          tier: phase.number,
+          correctCount,
+          totalCount,
+          accuracyPct,
+          bestStreak,
+          metadata: {
+            courseId: course.id,
+            phaseId: phase.id,
+            source: 'course_player',
+          },
+        }),
+      });
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (data?.success && data.progress) {
+        setProgress(data.progress);
+        saveAcademyProgressCache(data.progress, activeUser.id);
+      }
+    } catch {
+      // Keep local lab completion badge visible even if network drops
+    }
+  }
+
   async function markLessonComplete(labCompleted = false, advanceToNext = false) {
     if (!authUser?.id) {
       router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`);
@@ -424,7 +617,10 @@ export default function AcademyCoursePlayerPage({
     if (saving) return;
 
     const queueOfflineFallback = () => {
-      queueOfflineLessonCompletion({ lessonId: activeLessonMeta.id, labCompleted });
+      queueOfflineLessonCompletion(
+        { lessonId: activeLessonMeta.id, labCompleted, userId: authUser.id },
+        authUser.id
+      );
       setProgress((prev) => {
         const prevIds = Array.isArray(prev?.completedLessonIds) ? prev.completedLessonIds : [];
         const mergedIds = prevIds.includes(activeLessonMeta.id)
@@ -438,15 +634,14 @@ export default function AcademyCoursePlayerPage({
             completedLessonsCount: mergedIds.length,
           },
         };
-        saveAcademyProgressCache(nextSnapshot);
+        saveAcademyProgressCache(nextSnapshot, authUser.id);
         return nextSnapshot;
       });
       trainingSounds.play('correct');
       success();
       setStatusMsg('Saved Offline - Will Sync Automatically When Back Online');
       if (advanceToNext && nextLessonMeta) {
-        setActiveLessonId(nextLessonMeta.id);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        selectLesson(nextLessonMeta.id, { scrollTop: true });
       }
     };
 
@@ -466,19 +661,18 @@ export default function AcademyCoursePlayerPage({
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
-        saveAcademyProgressCache(data);
+        saveAcademyProgressCache(data, authUser.id);
         trainingSounds.play('correct');
         success();
         if (data.shieldConsumed === true) {
           setShieldActivated(true);
         }
-        setStatusMsg(labCompleted ? 'Interactive lab & lesson recorded!' : 'Lesson marked complete!');
+        setStatusMsg('Lesson Marked Complete!');
         if (advanceToNext && nextLessonMeta) {
-          setActiveLessonId(nextLessonMeta.id);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          selectLesson(nextLessonMeta.id, { scrollTop: true });
         }
       } else {
-        setStatusMsg(data?.error || 'Could not save progress.');
+        setStatusMsg(data?.error || 'Could Not Save Progress.');
       }
     } catch {
       queueOfflineFallback();
@@ -645,7 +839,7 @@ export default function AcademyCoursePlayerPage({
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('lesson')}
+                  onClick={() => selectTab('lesson')}
                   style={{
                     minHeight: 44,
                     padding: '0 16px',
@@ -662,7 +856,7 @@ export default function AcademyCoursePlayerPage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('lab')}
+                  onClick={() => selectTab('lab')}
                   style={{
                     minHeight: 44,
                     padding: '0 16px',
@@ -680,6 +874,9 @@ export default function AcademyCoursePlayerPage({
                 >
                   <Gamepad2 size={15} aria-hidden="true" />
                   <span>Interactive Lab: {course.labTitle}</span>
+                  {labClearedInProgress && (
+                    <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
+                  )}
                 </button>
               </div>
             </div>
@@ -807,35 +1004,187 @@ export default function AcademyCoursePlayerPage({
             </div>
           )}
 
-          {/* Phase Lock Gate */}
-          {phaseLocked && (
+          {/* Phase Lock Gate (Lessons & Exams remain locked; Interactive Lab Preview stays playable) */}
+          {phaseLocked && !canOpenLabPreview && (
             <div style={{ padding: 24, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
                 <Lock size={18} aria-hidden="true" />
-                <span>Phase {phase.number} Is Currently Locked</span>
+                <span>Phase {phase.number} Lessons &amp; Exams Are Currently Locked</span>
               </div>
               <p style={{ margin: '8px 0 14px', fontSize: 14, color: '#E2E8F0' }}>
-                Pass Phase {phase.number - 1} Boss Exam (≥85%) - Or Take The 60-Second Placement Check - To Unlock This Course.
+                Pass Phase {phase.number - 1} Boss Exam (≥85%) Or Take The 60-Second Placement Check To Unlock Full Lessons And Quizzes For This Course.
               </p>
-              <Link
-                href={`/hub/training/academy/exam/phase-${phase.number - 1}`}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link
+                  href={`/hub/training/academy/exam/phase-${phase.number - 1}`}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 16px',
+                    borderRadius: 8,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>Go To Phase {phase.number - 1} Boss Exam</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+                {course.labId && (
+                  <button
+                    type="button"
+                    onClick={() => selectTab('lab')}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(74, 222, 128, 0.45)',
+                      background: 'rgba(74, 222, 128, 0.14)',
+                      color: '#86EFAC',
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Gamepad2 size={15} aria-hidden="true" />
+                    <span>Try Free Interactive Lab Preview</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Locked-Phase Interactive Lab Preview Workspace */}
+          {phaseLocked && canOpenLabPreview && (
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div
+                role="status"
                 style={{
-                  minHeight: 44,
-                  padding: '0 16px',
+                  padding: '14px 16px',
                   borderRadius: 8,
-                  background: '#00D4FF',
-                  color: '#06101F',
-                  fontWeight: 800,
-                  fontSize: 13.5,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 6,
+                  justifyContent: 'space-between',
+                  gap: 10,
                 }}
               >
-                <span>Go To Phase {phase.number - 1} Boss Exam</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
+                <div style={{ display: 'grid', gap: 3, flex: '1 1 260px' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 800, color: '#BAE6FD' }}>
+                    <Gamepad2 size={15} color="#00D4FF" aria-hidden="true" />
+                    <span>Interactive Lab Preview Mode (Phase {phase.number})</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
+                    Practice This Interactive Lab Freely Right Now. Pass Phase {phase.number - 1} Boss Exam (≥85%) Or The 60-Second Placement Check To Unlock Phase {phase.number} Lessons And Graded Quizzes.
+                  </div>
+                </div>
+                <Link
+                  href="/hub/training/academy"
+                  style={{
+                    minHeight: 40,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(0, 212, 255, 0.42)',
+                    background: '#06101F',
+                    color: '#00D4FF',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>Academy Roadmap</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+
+              {labGuestNotice && !authUser?.id && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: 8,
+                    background: 'rgba(0, 212, 255, 0.12)',
+                    border: '1px solid #00D4FF',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: 'grid', gap: 3, flex: '1 1 260px' }}>
+                    <div style={{ fontSize: 14, fontWeight: 900, color: '#00D4FF' }}>
+                      Sign In To Save Your Lab Badge
+                    </div>
+                    <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>
+                      Great Run! Your Completed Lab Result Stays Right Here Below. Sign In Free To Save Your Lab Badge, Personal Best Accuracy, And Academy Streak.
+                    </div>
+                  </div>
+                  <Link
+                    href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 8,
+                      background: '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <span>Sign In To Save Your Lab Badge</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+
+              {labStatusMsg && !labGuestNotice && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(74, 222, 128, 0.12)',
+                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                    color: '#86EFAC',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>{labStatusMsg}</span>
+                </div>
+              )}
+
+              <AcademyWidgetErrorBoundary label={course.labTitle || 'Interactive Course Lab'}>
+                <LabDispatcher
+                  labId={course.labId}
+                  labMode={course.labMode}
+                  phaseNumber={phase.number}
+                  onComplete={handleLabComplete}
+                />
+              </AcademyWidgetErrorBoundary>
             </div>
           )}
 
@@ -865,11 +1214,7 @@ export default function AcademyCoursePlayerPage({
                     <button
                       key={l.id}
                       type="button"
-                      onClick={() => {
-                        setActiveTab('lesson');
-                        setActiveLessonId(l.id);
-                        setStatusMsg('');
-                      }}
+                      onClick={() => selectLesson(l.id)}
                       style={{
                         minHeight: 48,
                         padding: '10px 12px',
@@ -928,12 +1273,80 @@ export default function AcademyCoursePlayerPage({
               <div style={{ gridColumn: 'span 2', minWidth: 0 }}>
                 {activeTab === 'lab' ? (
                   <div style={{ display: 'grid', gap: 14 }}>
+                    {labGuestNotice && !authUser?.id && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        style={{
+                          padding: '14px 16px',
+                          borderRadius: 8,
+                          background: 'rgba(0, 212, 255, 0.12)',
+                          border: '1px solid #00D4FF',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                        }}
+                      >
+                        <div style={{ display: 'grid', gap: 3, flex: '1 1 260px' }}>
+                          <div style={{ fontSize: 14, fontWeight: 900, color: '#00D4FF' }}>
+                            Sign In To Save Your Lab Badge
+                          </div>
+                          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>
+                            Great Run! Your Completed Lab Result Stays Right Here Below. Sign In Free To Save Your Lab Badge, Personal Best Accuracy, And Academy Streak.
+                          </div>
+                        </div>
+                        <Link
+                          href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 16px',
+                            borderRadius: 8,
+                            background: '#00D4FF',
+                            color: '#06101F',
+                            fontWeight: 800,
+                            fontSize: 13,
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <span>Sign In To Save Your Lab Badge</span>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    )}
+
+                    {labStatusMsg && !labGuestNotice && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: 8,
+                          background: 'rgba(74, 222, 128, 0.12)',
+                          border: '1px solid rgba(74, 222, 128, 0.4)',
+                          color: '#86EFAC',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                        <span>{labStatusMsg}</span>
+                      </div>
+                    )}
+
                     <AcademyWidgetErrorBoundary label={course.labTitle || 'Interactive Course Lab'}>
                       <LabDispatcher
                         labId={course.labId}
                         labMode={course.labMode}
                         phaseNumber={phase.number}
-                        onComplete={() => markLessonComplete(true)}
+                        onComplete={handleLabComplete}
                       />
                     </AcademyWidgetErrorBoundary>
                   </div>
@@ -941,7 +1354,7 @@ export default function AcademyCoursePlayerPage({
                   <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                      You&apos;Ve Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 8 Interactive Labs,
+                      You Have Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 10 Interactive Labs,
                       Server-Graded Boss Exams, And Up To 300 Diamonds In Lifetime Academy Milestones.
                     </p>
                     <Link
@@ -987,18 +1400,14 @@ export default function AcademyCoursePlayerPage({
                       }}
                     >
                       <div style={{ fontSize: 13, color: isCompleted ? '#86EFAC' : '#CBD5E1' }}>
-                        {statusMsg || (isCompleted ? 'Completed & saved to your Academy progress.' : 'Finish this lesson to advance your 30-day progress.')}
+                        {statusMsg || (isCompleted ? 'Completed & Saved To Your Academy Progress.' : 'Finish This Lesson To Advance Your 30-Day Progress.')}
                       </div>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                         {prevLessonMeta && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveLessonId(prevLessonMeta.id);
-                              setStatusMsg('');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
+                            onClick={() => selectLesson(prevLessonMeta.id, { scrollTop: true })}
                             style={{
                               minHeight: 46,
                               padding: '0 14px',
@@ -1053,11 +1462,7 @@ export default function AcademyCoursePlayerPage({
                         {nextLessonMeta ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              setActiveLessonId(nextLessonMeta.id);
-                              setStatusMsg('');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
+                            onClick={() => selectLesson(nextLessonMeta.id, { scrollTop: true })}
                             style={{
                               minHeight: 46,
                               padding: '0 16px',
@@ -1080,7 +1485,7 @@ export default function AcademyCoursePlayerPage({
                           <>
                             <button
                               type="button"
-                              onClick={() => setActiveTab('lab')}
+                              onClick={() => selectTab('lab', { scrollTop: true })}
                               style={{
                                 minHeight: 46,
                                 padding: '0 16px',
@@ -1152,9 +1557,7 @@ export default function AcademyCoursePlayerPage({
             disabled={!prevLessonMeta}
             onClick={() => {
               if (!prevLessonMeta) return;
-              setActiveLessonId(prevLessonMeta.id);
-              setStatusMsg('');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              selectLesson(prevLessonMeta.id, { scrollTop: true });
             }}
             style={{
               minHeight: 44,
@@ -1205,12 +1608,9 @@ export default function AcademyCoursePlayerPage({
             type="button"
             onClick={() => {
               if (nextLessonMeta) {
-                setActiveLessonId(nextLessonMeta.id);
-                setStatusMsg('');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                selectLesson(nextLessonMeta.id, { scrollTop: true });
               } else {
-                setActiveTab('lab');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                selectTab('lab', { scrollTop: true });
               }
             }}
             style={{

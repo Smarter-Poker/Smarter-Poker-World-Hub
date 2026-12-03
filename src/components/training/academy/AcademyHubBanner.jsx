@@ -47,16 +47,22 @@ export default function AcademyHubBanner({ authUser }) {
   const streakDays = progress?.enrollment?.streakDays || 0;
   const dueWarmupCount = progress?.summary?.dueWarmupCount || 0;
   const feltLabTiersClearedCount = progress?.summary?.feltLabTiersClearedCount || 0;
-  const graduated = Boolean(progress?.enrollment?.graduatedAt);
+  const capstonePassed = Boolean(progress?.summary?.capstonePassed);
+  const graduated = Boolean(
+    progress?.enrollment?.graduatedAt ||
+      capstonePassed ||
+      (total > 0 && completed >= total)
+  );
   const nextLesson = progress?.nextLesson || null;
 
-  const ctaHref =
-    nextLesson && completed > 0
+  const ctaHref = graduated
+    ? '/hub/training/academy'
+    : nextLesson && completed > 0
       ? `/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`
       : '/hub/training/academy';
 
   const ctaLabel = graduated
-    ? 'View Certificate & Felt Lab'
+    ? 'Open Graduation Hub & Felt Lab'
     : completed > 0
       ? `Continue Day ${currentDay}`
       : 'Start Day 1 - Free';

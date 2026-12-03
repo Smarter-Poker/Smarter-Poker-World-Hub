@@ -25,9 +25,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   FlaskConical,
+  GraduationCap,
   Plus,
   RefreshCw,
   Save,
@@ -38,6 +40,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  X,
 } from 'lucide-react';
 
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -67,6 +70,7 @@ const MAX_TAG_LENGTH = 32;
 const DELETE_UNDO_SECONDS = 5;
 const VISIBILITY_REFRESH_THROTTLE_MS = 10000;
 const SANDBOX_HANDOFF_KEY = 'pa-sandbox-handoff-v1';
+const ACADEMY_PREFILL_STORAGE_KEY = 'sp_pa_prefill_hand_v1';
 const SAVED_HANDS_CHANNEL = 'smarter-poker-saved-hands';
 const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID()
@@ -992,6 +996,10 @@ export default function PersonalAssistantReviewPage() {
   const [exportingFormat, setExportingFormat] = useState('');
   const [exportError, setExportError] = useState('');
 
+  // Cross-hub one-shot handoff from Poker Academy Felt Lab
+  const [academyPrefillHand, setAcademyPrefillHand] = useState(null);
+  const [academyLogCopied, setAcademyLogCopied] = useState(false);
+
   // Native <dialog> Safe Deletion + 5-second Undo Delete countdown toast
   const deleteDialogRef = useRef(null);
   const [deleteDialogHand, setDeleteDialogHand] = useState(null);
@@ -1034,6 +1042,40 @@ export default function PersonalAssistantReviewPage() {
     }, 280);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+
+  // Consume one-shot Felt Lab handoff from sessionStorage on mount
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    try {
+      const raw = window.sessionStorage.getItem(ACADEMY_PREFILL_STORAGE_KEY);
+      if (!raw) return;
+      window.sessionStorage.removeItem(ACADEMY_PREFILL_STORAGE_KEY);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.source === 'academy_felt_lab') {
+        setAcademyPrefillHand({
+          source: 'academy_felt_lab',
+          tier: Math.max(1, Math.min(5, Number(parsed.tier || 1))),
+          handTitle: String(parsed.handTitle || 'Felt Lab Practice Hand'),
+          heroPosition: String(parsed.heroPosition || 'BTN').toUpperCase(),
+          villainName: String(parsed.villainName || 'Academy Opponent'),
+          villainStyle: String(parsed.villainStyle || 'Practice Archetype'),
+          heroCards: String(parsed.heroCards || '').trim(),
+          boardCards: String(parsed.boardCards || 'Preflop Fold').trim(),
+          finalPot: Math.max(0, Number(parsed.finalPot || 0)),
+          heroLabel: String(parsed.heroLabel || 'Completed Hand'),
+          coachNote: String(parsed.coachNote || '').trim(),
+          summaryText: String(parsed.summaryText || '').trim(),
+          createdAt: parsed.createdAt || null,
+        });
+      }
+    } catch {
+      try {
+        window.sessionStorage.removeItem(ACADEMY_PREFILL_STORAGE_KEY);
+      } catch {
+        /* ignore restricted storage */
+      }
+    }
+  }, []);
 
   const requestedQueryHandId = useMemo(() => {
     const raw = router?.query?.hand;
@@ -2132,6 +2174,77 @@ export default function PersonalAssistantReviewPage() {
     router.push(`/hub/personal-assistant/sandbox?fromReview=${encodeURIComponent(ILLUSTRATIVE_SAMPLE_HAND.id)}`);
   }, [router]);
 
+  const handleCopyAcademyHandLog = useCallback(async () => {
+    if (!academyPrefillHand) return;
+    const text =
+      academyPrefillHand.summaryText ||
+      [
+        `[Smarter.Poker 15-Sec Hand Log] Felt Lab Tier ${academyPrefillHand.tier} - $1/$2 6-Max`,
+        `Seat: Hero (${academyPrefillHand.heroPosition}) vs ${academyPrefillHand.villainName} (${academyPrefillHand.villainStyle})`,
+        `Hero Hand: ${academyPrefillHand.heroCards} | Board: ${academyPrefillHand.boardCards}`,
+        `Final Pot: $${academyPrefillHand.finalPot} | Result: ${academyPrefillHand.heroLabel}`,
+        `Coach Note: ${academyPrefillHand.coachNote}`,
+      ].join('\n');
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setAcademyLogCopied(true);
+      window.setTimeout(() => setAcademyLogCopied(false), 2400);
+    } catch {
+      setAcademyLogCopied(false);
+    }
+  }, [academyPrefillHand]);
+
+  const handleOpenAcademyHandInSandbox = useCallback(() => {
+    if (!academyPrefillHand) return;
+    const parseCardList = (raw) =>
+      String(raw || '')
+        .split(/[\s,]+/)
+        .map((token) => toStandardCardCode(token))
+        .filter(Boolean);
+    const cleanHeroCards = parseCardList(academyPrefillHand.heroCards);
+    const cleanBoardCards = /preflop/i.test(academyPrefillHand.boardCards || '')
+      ? []
+      : parseCardList(academyPrefillHand.boardCards);
+    const smallBlind = 1;
+    const bigBlind = 2;
+    const potChips = Math.max(0, Number(academyPrefillHand.finalPot || 0));
+    const effectiveStackChips = 200;
+    const potBb = potChips > 0 ? Math.round((potChips / bigBlind) * 10) / 10 : 0;
+    const effectiveStackBb = Math.round((effectiveStackChips / bigBlind) * 10) / 10;
+    // Strictly sanitized: ZERO opponent hole cards, ZERO opponent IDs or names.
+    const payload = {
+      version: 1,
+      sourceRowId: 'academy-felt-lab',
+      sourceHandId: `academy-felt-lab-t${academyPrefillHand.tier}`,
+      heroCards: cleanHeroCards,
+      board: cleanBoardCards,
+      boardCards: cleanBoardCards,
+      heroPosition: String(academyPrefillHand.heroPosition || 'BTN').toUpperCase(),
+      pot: potBb,
+      potBase: potBb,
+      potBb,
+      potChips,
+      effectiveStack: effectiveStackBb,
+      effectiveStackBb,
+      effectiveStackChips,
+      smallBlind,
+      bigBlind,
+      gameFormat: 'cash',
+      format: 'cash',
+      variant: 'NLH',
+      createdAt: Date.now(),
+    };
+    try {
+      window.sessionStorage.setItem(SANDBOX_HANDOFF_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore restricted storage */
+    }
+    recordPaMilestone('review_opened_on_table', { surface: 'review', source: 'academy_felt_lab' });
+    router.push('/hub/personal-assistant/sandbox?fromReview=academy-felt-lab');
+  }, [academyPrefillHand, router]);
+
   const handleShareAnonymized = useCallback(async () => {
     if (!selectedHand) return;
     try {
@@ -2610,6 +2723,119 @@ export default function PersonalAssistantReviewPage() {
                 </button>
               </div>
             </header>
+
+            {academyPrefillHand && (
+              <section
+                className={styles.panel}
+                aria-label="Imported From Poker Academy Felt Lab"
+                data-testid="academy-felt-lab-handoff-banner"
+                style={{
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  background: 'rgba(11, 20, 36, 0.94)',
+                }}
+              >
+                <div className={styles.panelHead}>
+                  <h2 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <GraduationCap size={16} color="#00D4FF" aria-hidden="true" />
+                    <span>Imported From Poker Academy Felt Lab</span>
+                  </h2>
+                  <div className={styles.panelHeadActions}>
+                    <span className={styles.panelCount}>
+                      Tier {academyPrefillHand.tier} · {academyPrefillHand.handTitle}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.compactBtn}
+                      onClick={() => {
+                        setAcademyPrefillHand(null);
+                        setAcademyLogCopied(false);
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 10,
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(6, 12, 24, 0.78)',
+                    border: '1px solid rgba(148, 163, 184, 0.18)',
+                    fontSize: 13,
+                    color: '#E2E8F0',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Hero Seat &amp; Hand</div>
+                    <strong style={{ color: '#F8FAFC' }}>
+                      {academyPrefillHand.heroPosition} · {academyPrefillHand.heroCards || 'N/A'}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Villain Archetype</div>
+                    <strong style={{ color: '#F8FAFC' }}>
+                      {academyPrefillHand.villainName} ({academyPrefillHand.villainStyle})
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Board Cards</div>
+                    <strong style={{ color: '#BAE6FD' }}>{academyPrefillHand.boardCards}</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Final Pot &amp; Result</div>
+                    <strong style={{ color: '#86EFAC' }}>
+                      {formatChips(academyPrefillHand.finalPot)} Chips · {academyPrefillHand.heroLabel}
+                    </strong>
+                  </div>
+                </div>
+
+                {academyPrefillHand.coachNote && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(0, 212, 255, 0.08)',
+                      border: '1px solid rgba(0, 212, 255, 0.24)',
+                      fontSize: 13,
+                      color: '#E2E8F0',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <strong style={{ color: '#00D4FF' }}>Coach Note: </strong>
+                    <span>{academyPrefillHand.coachNote}</span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={handleOpenAcademyHandInSandbox}
+                  >
+                    <FlaskConical size={15} aria-hidden="true" />
+                    Open In Virtual Sandbox
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleCopyAcademyHandLog}
+                  >
+                    {academyLogCopied ? (
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                    ) : (
+                      <Copy size={15} aria-hidden="true" />
+                    )}
+                    {academyLogCopied ? 'Copied 15-Sec Hand Log!' : 'Copy 15-Sec Hand Log'}
+                  </button>
+                </div>
+              </section>
+            )}
 
             {importStatusMessage && (
               <div className={styles.importSuccessBanner} role="status" aria-live="polite" data-testid="import-status-banner">

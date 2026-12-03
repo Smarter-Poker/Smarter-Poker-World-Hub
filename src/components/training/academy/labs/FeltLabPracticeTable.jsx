@@ -666,7 +666,7 @@ const MATCH_HANDS = [
       { rank: '7', suit: 'c' },
       { rank: '2', suit: 'd' },
       { rank: '5', suit: 's' },
-      { rank: '9', suit: 'c' },
+      { rank: '3', suit: 'c' },
     ],
     processOverResultsNote: null,
     streets: {
@@ -700,11 +700,11 @@ const MATCH_HANDS = [
       },
       river: {
         facingBet: 34,
-        villainActionText: 'River 9c (no flush). Maniac Mike blasts $34!',
+        villainActionText: 'River 3c (no flush, no straight). Maniac Mike blasts $34!',
         raiseSize: 80,
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Ice-cold hero call! Maniac Mike shows 8-high busted bluff and you drag the whole pot.',
+        feedbackGood: 'Ice-cold hero call! Maniac Mike shows 8-6 high busted bluff and you drag the whole pot.',
         feedbackBad: 'Folding Top Pair Top Kicker to a known Maniac on a brick river lets him run over the table.',
       },
     },
@@ -780,7 +780,7 @@ const MATCH_HANDS = [
     villainPos: 'HJ',
     hero: [
       { rank: 'Q', suit: 'd' },
-      { rank: 'J', suit: 'c' },
+      { rank: '9', suit: 'c' },
     ],
     villain: [
       { rank: 'A', suit: 's' },
@@ -788,7 +788,7 @@ const MATCH_HANDS = [
     ],
     board: [
       { rank: 'K', suit: 'h' },
-      { rank: 'T', suit: 's' },
+      { rank: 'J', suit: 's' },
       { rank: '4', suit: 'd' },
       { rank: '2', suit: 's' },
       { rank: '7', suit: 'c' },
@@ -798,16 +798,16 @@ const MATCH_HANDS = [
       preflop: {
         pot: 9,
         facingBet: 6,
-        villainActionText: 'Solid Sam opens $6 from Hijack. You hold QJo on the Button.',
+        villainActionText: 'Solid Sam opens $6 from Hijack. You hold Q9o on the Button.',
         raiseSize: 18,
         goodActions: ['call'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Good Button call in position with broadway QJo.',
-        feedbackBad: 'Calling in position on the Button with QJo is a solid low-risk play.',
+        feedbackGood: 'Good Button call in position with playable Q9o.',
+        feedbackBad: 'Calling in position on the Button with Q9o is a reasonable low-risk play.',
       },
       flop: {
         facingBet: 12,
-        villainActionText: 'Flop Kh-Ts-4d. You have only a 4-out gutshot. Solid Sam bets big ($12 into $15).',
+        villainActionText: 'Flop Kh-Js-4d. You have only a 4-out gutshot (needs a Ten). Solid Sam bets big ($12 into $15).',
         raiseSize: 32,
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
@@ -1040,12 +1040,12 @@ const MATCH_HANDS = [
       { rank: 'J', suit: 'h' },
     ],
     villain: [
-      { rank: '9', suit: 'c' },
+      { rank: '7', suit: 'c' },
       { rank: '8', suit: 'c' },
     ],
     board: [
       { rank: 'K', suit: 'd' },
-      { rank: '9', suit: 's' },
+      { rank: '7', suit: 's' },
       { rank: '4', suit: 'c' },
       { rank: '2', suit: 'd' },
       { rank: '6', suit: 's' },
@@ -1064,7 +1064,7 @@ const MATCH_HANDS = [
       },
       flop: {
         facingBet: 0,
-        villainActionText: 'Flop Kd-9s-4c rainbow. You missed completely (Q-high). Passive Pete checks.',
+        villainActionText: 'Flop Kd-7s-4c rainbow. You missed completely (Q-high). Passive Pete checks.',
         betSize: 5,
         goodActions: ['check', 'bet'],
         goodIntent: 'bluff',
@@ -1078,8 +1078,8 @@ const MATCH_HANDS = [
         betSize: 14,
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
-        feedbackGood: 'Disciplined check back! You have zero equity and zero fold equity against a Calling Station.',
-        feedbackBad: 'Rule #1 vs Calling Stations: Do NOT fire multi-street bluffs with air - Pete calls with his 9x every time.',
+        feedbackGood: 'Disciplined check back! You have zero draw equity and zero fold equity against a Calling Station.',
+        feedbackBad: 'Rule #1 vs Calling Stations: Do NOT fire multi-street bluffs with air - Pete calls with his 7x every time.',
       },
       river: {
         facingBet: 0,
@@ -1088,7 +1088,7 @@ const MATCH_HANDS = [
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Smart give-up! Saving $20 on the river against a Calling Station is pure long-term profit.',
-        feedbackBad: 'Bluffing the river into Passive Pete just donates chips to his pair of Nines.',
+        feedbackBad: 'Bluffing the river into Passive Pete just donates chips to his pair of Sevens.',
       },
     },
   },
@@ -1231,15 +1231,12 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const [tier, setTier] = useState(clampedInit);
   const [trainingWheelsHelperOn, setTrainingWheelsHelperOn] = useState(clampedInit <= 2);
   const soundTimersRef = useRef([]);
+  const prevInitialTierRef = useRef(clampedInit);
 
   const clearSoundTimers = useCallback(() => {
     soundTimersRef.current.forEach((id) => clearTimeout(id));
     soundTimersRef.current = [];
   }, []);
-
-  useEffect(() => {
-    trainingSounds.setEnabled(!prefs.soundMuted);
-  }, [prefs.soundMuted]);
 
   useEffect(() => () => clearSoundTimers(), [clearSoundTimers]);
 
@@ -1248,7 +1245,6 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       if (prefs.soundMuted) return;
       const trigger = () => {
         try {
-          trainingSounds.setEnabled(true);
           trainingSounds.play(cueName);
         } catch {
           // Ignore audio context errors in restricted webviews
@@ -1264,14 +1260,9 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     [prefs.soundMuted]
   );
 
-  useEffect(() => {
-    const next = Math.min(5, Math.max(1, Number(initialTier) || 1));
-    setTier(next);
-    setTrainingWheelsHelperOn(next <= 2);
-  }, [initialTier]);
-
   const [handIdx, setHandIdx] = useState(0);
   const [street, setStreet] = useState('preflop'); // 'preflop' | 'flop' | 'turn' | 'river' | 'showdown'
+  const [foldedOnStreet, setFoldedOnStreet] = useState(null);
   const [pot, setPot] = useState(MATCH_HANDS[0].streets.preflop.pot);
   const [heroStack, setHeroStack] = useState(STARTING_STACK);
   const [villainStack, setVillainStack] = useState(STARTING_STACK);
@@ -1305,11 +1296,12 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   };
 
   const visibleBoard = useMemo(() => {
-    if (street === 'preflop') return [];
-    if (street === 'flop') return hand.board.slice(0, 3);
-    if (street === 'turn') return hand.board.slice(0, 4);
+    const effectiveStreet = street === 'showdown' && foldedOnStreet ? foldedOnStreet : street;
+    if (effectiveStreet === 'preflop') return [];
+    if (effectiveStreet === 'flop') return hand.board.slice(0, 3);
+    if (effectiveStreet === 'turn') return hand.board.slice(0, 4);
     return hand.board;
-  }, [hand, street]);
+  }, [hand, street, foldedOnStreet]);
 
   const heroEval = useMemo(
     () => evaluateBestHand(hand.hero, visibleBoard),
@@ -1375,30 +1367,44 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     };
   }, [tier, trainingWheelsHelperOn, streetCfg, street, pot, outsInfo]);
 
-  const resetTableForTier = (nextTier) => {
-    setTier(nextTier);
-    setTrainingWheelsHelperOn(nextTier <= 2);
-    setHandIdx(0);
-    setStreet('preflop');
-    setPot(MATCH_HANDS[0].streets.preflop.pot);
-    setHeroStack(STARTING_STACK);
-    setVillainStack(STARTING_STACK);
-    setHandStartStacks({ hero: STARTING_STACK, villain: STARTING_STACK });
-    setScoredEndStacks(null);
-    setIsPracticeReplay(false);
-    setReplayDecisionLog([]);
-    setInspectedArchetype(null);
-    setBetIntent('value');
-    setLastFeedback(null);
-    setHandOutcome(null);
-    setDecisionLog([]);
-    setMatchFinished(false);
-    setCompletionFired(false);
-    setCopiedHandLog(false);
-    setSavedToNotes(false);
-    setChampionBadgeAwarded(null);
-    playCue('deal');
-  };
+  const resetTableForTier = useCallback(
+    (nextTier, options = {}) => {
+      setTier(nextTier);
+      setTrainingWheelsHelperOn(nextTier <= 2);
+      setHandIdx(0);
+      setStreet('preflop');
+      setFoldedOnStreet(null);
+      setPot(MATCH_HANDS[0].streets.preflop.pot);
+      setHeroStack(STARTING_STACK);
+      setVillainStack(STARTING_STACK);
+      setHandStartStacks({ hero: STARTING_STACK, villain: STARTING_STACK });
+      setScoredEndStacks(null);
+      setIsPracticeReplay(false);
+      setReplayDecisionLog([]);
+      setInspectedArchetype(null);
+      setBetIntent('value');
+      setLastFeedback(null);
+      setHandOutcome(null);
+      setDecisionLog([]);
+      setMatchFinished(false);
+      setCompletionFired(false);
+      setCopiedHandLog(false);
+      setSavedToNotes(false);
+      setChampionBadgeAwarded(null);
+      if (!options.silent) {
+        playCue('deal');
+      }
+    },
+    [playCue]
+  );
+
+  useEffect(() => {
+    const next = Math.min(5, Math.max(1, Number(initialTier) || 1));
+    if (next !== prevInitialTierRef.current) {
+      prevInitialTierRef.current = next;
+      resetTableForTier(next, { silent: true });
+    }
+  }, [initialTier, resetTableForTier]);
 
   const loadHandAt = (nextIdx, nextStacksOverride = null) => {
     const nextHand = MATCH_HANDS[nextIdx % MATCH_HANDS.length];
@@ -1414,6 +1420,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     setReplayDecisionLog([]);
     setHandIdx(nextIdx);
     setStreet('preflop');
+    setFoldedOnStreet(null);
     setPot(nextHand.streets.preflop.pot);
     setBetIntent('value');
     setLastFeedback(null);
@@ -1426,6 +1433,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const handleReplayCurrentHand = () => {
     setIsPracticeReplay(true);
     setStreet('preflop');
+    setFoldedOnStreet(null);
     setPot(hand.streets.preflop.pot);
     setHeroStack(handStartStacks.hero);
     setVillainStack(handStartStacks.villain);
@@ -1444,11 +1452,21 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     winnerOverride = null,
     prePotHeroStack = heroStack,
     prePotVillainStack = villainStack,
-    handWasCorrect = true
+    handWasCorrect = true,
+    foldStreet = null
   ) => {
+    setFoldedOnStreet(foldStreet);
     setStreet('showdown');
-    const hFinal = evaluateBestHand(hand.hero, hand.board);
-    const vFinal = evaluateBestHand(hand.villain, hand.board);
+    const dealtBoard =
+      foldStreet === 'preflop'
+        ? []
+        : foldStreet === 'flop'
+        ? hand.board.slice(0, 3)
+        : foldStreet === 'turn'
+        ? hand.board.slice(0, 4)
+        : hand.board;
+    const hFinal = evaluateBestHand(hand.hero, dealtBoard);
+    const vFinal = evaluateBestHand(hand.villain, dealtBoard);
     let winner = winnerOverride;
     if (!winner) {
       const cmp = compareScoreVectors(hFinal.score, vFinal.score);
@@ -1543,7 +1561,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         'villain',
         nextHeroStack,
         nextVillainStack,
-        handWasCorrect
+        handWasCorrect,
+        street
       );
       return;
     }
@@ -1565,7 +1584,8 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           'hero',
           nextHeroStack,
           nextVillainStack,
-          handWasCorrect
+          handWasCorrect,
+          street
         );
         return;
       }
@@ -1628,35 +1648,39 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           }
         });
 
-        onComplete?.({
-          handsPlayed: matchLength,
-          decisionsCorrect,
-          totalDecisions,
-        });
-
-        if (getAccessToken()) {
-          authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'felt-lab',
-              mode: `tier_${tier}`,
-              tier,
-              correctCount: decisionsCorrect,
-              totalCount: totalDecisions,
-              accuracyPct: pctScore,
-              bestStreak: runBestStreak,
-              metadata: { handsPlayed: matchLength, finalStack: authoritativeStacks.hero },
-            }),
-          })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
+        const persistFeltLabRun = async () => {
+          try {
+            if (getAccessToken()) {
+              const res = await authedFetch('/api/training/academy/lab-run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  labId: 'felt-lab',
+                  mode: `tier_${tier}`,
+                  tier,
+                  correctCount: decisionsCorrect,
+                  totalCount: totalDecisions,
+                  accuracyPct: pctScore,
+                  bestStreak: runBestStreak,
+                  metadata: { handsPlayed: matchLength, finalStack: authoritativeStacks.hero },
+                }),
+              });
+              const data = res && res.ok ? await res.json() : null;
               if (data?.badgeAwarded) {
                 setChampionBadgeAwarded(data.badgeAwarded);
               }
-            })
-            .catch(() => {});
-        }
+            }
+          } catch {
+            // Preserve completion notification even on network failure
+          } finally {
+            onComplete?.({
+              handsPlayed: matchLength,
+              decisionsCorrect,
+              totalDecisions,
+            });
+          }
+        };
+        persistFeltLabRun();
       }
     } else {
       loadHandAt(handIdx + 1, authoritativeStacks);
@@ -1853,42 +1877,55 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
   const showPhase4Wheels = tier === 4;
   const isWheelsOff = tier === 5;
 
-  const seatRing = [
-    {
-      seat: 'UTG',
-      label: hand.villainPos === 'UTG' ? villain.name : 'Solid Sam',
-      isVillain: hand.villainPos === 'UTG',
-      aiId: hand.villainPos === 'UTG' ? villain.id : 'sam',
-    },
-    {
-      seat: 'HJ',
-      label: hand.heroPos === 'HJ' ? 'YOU' : hand.villainPos === 'HJ' ? villain.name : 'Tight Tina',
-      isHero: hand.heroPos === 'HJ',
-      isVillain: hand.villainPos === 'HJ',
-      aiId: hand.heroPos === 'HJ' ? null : hand.villainPos === 'HJ' ? villain.id : 'tina',
-    },
-    {
-      seat: 'CO',
-      label: hand.heroPos === 'CO' ? 'YOU' : hand.villainPos === 'CO' ? villain.name : 'Maniac Mike',
-      isHero: hand.heroPos === 'CO',
-      isVillain: hand.villainPos === 'CO',
-      aiId: hand.heroPos === 'CO' ? null : hand.villainPos === 'CO' ? villain.id : 'mike',
-    },
-    {
-      seat: 'BTN',
-      label: hand.heroPos === 'BTN' ? 'YOU' : hand.villainPos === 'BTN' ? villain.name : 'Passive Pete',
-      isHero: hand.heroPos === 'BTN',
-      isVillain: hand.villainPos === 'BTN',
-      aiId: hand.heroPos === 'BTN' ? null : hand.villainPos === 'BTN' ? villain.id : 'pete',
-    },
-    { seat: 'SB', label: 'Open Seat', isOpen: true, aiId: null },
-    {
-      seat: 'BB',
-      label: hand.villainPos === 'BB' ? villain.name : 'Passive Pete',
-      isVillain: hand.villainPos === 'BB',
-      aiId: hand.villainPos === 'BB' ? villain.id : 'pete',
-    },
-  ];
+  const seatRing = useMemo(() => {
+    const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+    const remainingAiIds = AI_PLAYER_ORDER.filter((id) => id !== villain.id);
+    const otherSeats = seats.filter((s) => s !== hand.heroPos && s !== hand.villainPos);
+    const openSeat = otherSeats.includes('SB')
+      ? 'SB'
+      : otherSeats[otherSeats.length - 1] || null;
+    let nextAiCursor = 0;
+
+    return seats.map((seat) => {
+      if (seat === hand.heroPos) {
+        return {
+          seat,
+          label: 'YOU',
+          isHero: true,
+          isVillain: false,
+          aiId: null,
+        };
+      }
+      if (seat === hand.villainPos) {
+        return {
+          seat,
+          label: villain.name,
+          isHero: false,
+          isVillain: true,
+          aiId: villain.id,
+        };
+      }
+      if (seat === openSeat || nextAiCursor >= remainingAiIds.length) {
+        return {
+          seat,
+          label: 'Open Seat',
+          isOpen: true,
+          isHero: false,
+          isVillain: false,
+          aiId: null,
+        };
+      }
+      const aiId = remainingAiIds[nextAiCursor];
+      nextAiCursor += 1;
+      return {
+        seat,
+        label: AI_PLAYERS[aiId].name,
+        isHero: false,
+        isVillain: false,
+        aiId,
+      };
+    });
+  }, [hand.heroPos, hand.villainPos, villain.id, villain.name]);
 
   return (
     <div className="sp-fl-root">

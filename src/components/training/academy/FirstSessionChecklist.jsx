@@ -61,21 +61,20 @@ export default function FirstSessionChecklist() {
   }, []);
 
   function toggleItem(id) {
-    setChecked((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      if (next[id]) {
-        success();
-        trainingSounds.play('correct');
-      } else {
-        tap();
+    const willCheck = !checked[id];
+    const next = { ...checked, [id]: willCheck };
+    setChecked(next);
+    if (willCheck) {
+      success();
+      trainingSounds.play('correct');
+    } else {
+      tap();
+    }
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       }
-      try {
-        if (typeof window !== 'undefined') {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        }
-      } catch {}
-      return next;
-    });
+    } catch {}
   }
 
   function resetAll() {
