@@ -20,11 +20,10 @@ import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMas
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { LOBBY_MODE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../../src/lib/trivia/afterLoadIdle.mjs';
+// Rendered on the server too, so its slot is in the first paint and the lobby never jumps.
+import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
 
-const NightlyCountdownBanner = dynamic(
-    () => import('../../../src/components/trivia/NightlyCountdownBanner'),
-    { ssr: false },
-);
 const GuestSampleQuizCard = dynamic(
     () => import('../../../src/components/trivia/GuestSampleQuizCard'),
     { ssr: false },
@@ -220,29 +219,14 @@ export default function TriviaHubPage({ modeAvailability }) {
     const lastCompletedFetchKeyRef = useRef(null);
     const deepLinkHandledRef = useRef('');
 
-    // Prefetch free Trivia routes on mount/idle for fast 1-tap launch.
-    useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-        let cancelled = false;
-        const runPrefetch = () => {
-            if (cancelled) return;
-            FREE_PREFETCH_ROUTES.forEach((route) => {
-                router.prefetch(route).catch(() => {});
-            });
-        };
-        if (typeof window.requestIdleCallback === 'function') {
-            const idleId = window.requestIdleCallback(runPrefetch, { timeout: 1200 });
-            return () => {
-                cancelled = true;
-                window.cancelIdleCallback?.(idleId);
-            };
-        }
-        const timerId = window.setTimeout(runPrefetch, 250);
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timerId);
-        };
-    }, [router]);
+    // Warm the free one-tap mode routes, but only after the page has loaded:
+    // a timer counted from mount still lands inside a slow cold load and costs
+    // the first view its query budget (afterLoadIdle.mjs explains the cause).
+    useEffect(() => runAfterLoadIdle(() => {
+        FREE_PREFETCH_ROUTES.forEach((route) => {
+            router.prefetch(route).catch(() => {});
+        });
+    }, { delayMs: LOBBY_MODE_PREFETCH_DELAY_MS }), [router]);
 
     // Deep-link support: honor ?mode=<slug> cleanly once router is ready.
     useEffect(() => {

@@ -1,25 +1,24 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch } from '../../lib/authUtils';
-import { loadNightlySchedule, pickNextNightly } from '../../lib/trivia/nightlyScheduleClient.mjs';
 import {
-    exactDiamonds,
-    formatCountdown,
-    secondsUntil,
-} from './tournaments/tournamentModel.mjs';
-import { eventDayWord, eventShortClockLabel, eventSlotName } from './tournaments/eventSlots.mjs';
+    loadNightlySchedule,
+    nightlyServerOffsetMs,
+    pickNextNightly,
+} from '../../lib/trivia/nightlyScheduleClient.mjs';
+import { NIGHTLY_BANNER_MAIN_LINES, nightlyBannerContent } from './nightlyBannerContent.mjs';
 
 const DISMISS_KEY_PREFIX = 'sp.trivia.nightly-countdown-dismissed:';
 
 /**
- * Lightweight, dismissible Nightly Trivia countdown banner shown when an
- * upcoming or live Nightly Tournament is open for registration or starting
- * soon. Reads the authoritative /api/trivia/nightly/schedule DTO and never
- * fabricates prize pools or free-entry eligibility.
+ * Nightly Trivia countdown banner on the Trivia lobby. Reads the authoritative
+ * /api/trivia/nightly/schedule DTO (shared read) and never fabricates prize
+ * pools or free-entry eligibility. Counts down on server time.
  */
 export default function NightlyCountdownBanner({ enabled = true, signedIn = false }) {
     const [event, setEvent] = useState(null);
-    const [nowMs, setNowMs] = useState(() => Date.now());
+    const [offsetMs, setOffsetMs] = useState(0);
+    const [nowMs, setNowMs] = useState(0);
     const [dismissedId, setDismissedId] = useState('');
 
     useEffect(() => {
@@ -37,8 +36,10 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
             } catch {
                 // Storage unavailable; banner remains dismissible in state.
             }
+            const offset = nightlyServerOffsetMs(result.payload, result.receivedAtMs);
+            setOffsetMs(offset);
+            setNowMs(Date.now() + offset);
             setEvent(next);
-            setNowMs(Date.now());
         });
         return () => {
             active = false;
@@ -47,25 +48,18 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
 
     useEffect(() => {
         if (!event || !['registration', 'scheduled', 'held'].includes(event.state)) return undefined;
-        const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+        const timer = window.setInterval(() => setNowMs(Date.now() + offsetMs), 1000);
         return () => window.clearInterval(timer);
-    }, [event]);
+    }, [event, offsetMs]);
 
-    if (!enabled || !event || dismissedId === event.tournamentId) return null;
+    if (!enabled) return null;
+    // A player's own Dismiss tap removes the banner (input-driven, not a shift).
+    if (event && dismissedId === event.tournamentId) return null;
 
-    const startsIn = secondsUntil(event.startsAt, nowMs);
-    const isLive = event.state === 'live';
-    const isHeld = event.state === 'held';
-    const isEntered = event.viewer?.entered === true;
-    const isFreeFirst = event.viewer?.firstNightlyFree === true && !isEntered;
-    const poolAmount = event.prizePoolBasis === 'projected' && Number(event.projectedPrizePool) > 0
-        ? Number(event.projectedPrizePool)
-        : Number(event.estimatedPrizePool || 0);
-    const poolLabel = poolAmount > 0
-        ? `${exactDiamonds(poolAmount)} Diamond ${event.prizePoolBasis === 'projected' ? 'Projected Pool' : 'Pool'}`
-        : `${eventShortClockLabel(event)} ${eventSlotName(event)} Bracket`;
+    const content = nightlyBannerContent(event, nowMs);
 
     const handleDismiss = () => {
+        if (!event) return;
         setDismissedId(event.tournamentId);
         try {
             window.sessionStorage?.setItem(`${DISMISS_KEY_PREFIX}${event.tournamentId}`, '1');
@@ -74,54 +68,51 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
         }
     };
 
-    const ctaHref = `/hub/trivia/tournaments?tournamentId=${encodeURIComponent(event.tournamentId)}`;
-    const ctaLabel = isEntered
-        ? 'Open My Run'
-        : isLive
-            ? 'Watch Live Bracket'
-            : isFreeFirst
-                ? 'Enter Free Tonight'
-                : 'Enter Nightly';
-
     return (
         <section
             data-nightly-countdown-banner="true"
+            data-banner-state={content.state}
             aria-label="Tonight Nightly Trivia Countdown"
+            aria-live="polite"
             className="smarterdesign sd-panel"
             style={{
                 marginBottom: '16px',
                 padding: '12px 16px',
                 border: '1px solid #86daff',
                 background: '#0a1829',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                flexWrap: 'wrap',
+                display: 'grid',
+                gridTemplateRows: 'auto auto 44px',
+                rowGap: '8px',
+                minWidth: 0,
             }}
         >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span className="tc-label" style={{ color: '#86daff' }}>
-                        {isLive ? 'Nightly Trivia Live Now' : isHeld ? 'Nightly Field Locked' : `${eventDayWord(event)} At ${eventShortClockLabel(event)}`}
-                    </span>
-                    {isFreeFirst ? (
-                        <span className="tc-ink--green" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                            Your First Nightly Is Free
-                        </span>
-                    ) : null}
-                </div>
-                <strong style={{ color: '#f2f7ff', fontSize: '0.96rem' }}>
-                    {isLive
-                        ? `Single Elimination In Progress | ${poolLabel}`
-                        : startsIn !== null && startsIn > 0
-                            ? `Starts In ${formatCountdown(startsIn)} | ${poolLabel}`
-                            : `Registration Open | ${poolLabel}`}
-                </strong>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span
+                className="tc-label"
+                style={{ color: '#86daff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
+            >
+                {content.label}
+            </span>
+            <strong
+                data-nightly-countdown-line="true"
+                style={{
+                    color: '#f2f7ff',
+                    fontSize: '0.96rem',
+                    lineHeight: 1.3,
+                    height: `${1.3 * NIGHTLY_BANNER_MAIN_LINES}em`,
+                    overflow: 'hidden',
+                    display: '-webkit-box',
+                    WebkitBoxOrient: 'vertical',
+                    WebkitLineClamp: NIGHTLY_BANNER_MAIN_LINES,
+                    fontVariantNumeric: 'tabular-nums',
+                    minWidth: 0,
+                }}
+            >
+                {content.line}
+            </strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <Link
-                    href={ctaHref}
+                    href={content.ctaHref}
+                    prefetch={false}
                     className="sd-button sd-primary"
                     data-nightly-countdown-cta="true"
                     style={{
@@ -130,15 +121,17 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
                         display: 'inline-flex',
                         alignItems: 'center',
                         textDecoration: 'none',
+                        whiteSpace: 'nowrap',
                     }}
                 >
-                    {ctaLabel}
+                    {content.ctaLabel}
                 </Link>
                 <button
                     type="button"
                     className="tc-word tc-ink--silver"
                     aria-label="Dismiss Nightly Countdown Banner"
                     onClick={handleDismiss}
+                    disabled={!content.dismissible}
                     style={{
                         minHeight: '44px',
                         padding: '8px 10px',
@@ -146,7 +139,8 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
                         borderRadius: '8px',
                         background: '#050607',
                         color: '#bdd0e2',
-                        cursor: 'pointer',
+                        cursor: content.dismissible ? 'pointer' : 'default',
+                        visibility: content.dismissible ? 'visible' : 'hidden',
                     }}
                 >
                     Dismiss

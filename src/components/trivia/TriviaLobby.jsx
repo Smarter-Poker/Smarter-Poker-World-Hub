@@ -13,6 +13,7 @@ import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import styles from './TriviaLobby.module.css';
 import { getModeConfig } from '../../lib/trivia/triviaEngine';
 import { readSoloRunRecovery } from '../../lib/trivia/soloRunRecovery.mjs';
+import { LOBBY_SUBPAGE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../lib/trivia/afterLoadIdle.mjs';
 import {
   TRIVIA_FEATURED_MODE,
   TRIVIA_MODE_BY_ID,
@@ -324,32 +325,17 @@ export default function TriviaLobby({
     prefetchRoute(getModeRoute(modeId));
   };
 
-  // Polite post-load idle prefetch for the 5 Trivia subpages (delayed well past cold perf budgets).
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const subpages = [
+  // Polite idle prefetch for the 5 Trivia subpages, counted from window load
+  // (not mount) so it can never land inside the cold first view.
+  useEffect(() => runAfterLoadIdle(() => {
+    [
       '/hub/trivia/study',
       '/hub/trivia/leaderboard',
       '/hub/trivia/stats',
       '/hub/trivia/achievements',
       '/hub/trivia/settings',
-    ];
-    let idleId = null;
-    const timer = window.setTimeout(() => {
-      const run = () => subpages.forEach((route) => prefetchRoute(route));
-      if (typeof window.requestIdleCallback === 'function') {
-        idleId = window.requestIdleCallback(run, { timeout: 2500 });
-      } else {
-        run();
-      }
-    }, 3500);
-    return () => {
-      window.clearTimeout(timer);
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId);
-      }
-    };
-  }, [prefetchRoute]);
+    ].forEach((route) => prefetchRoute(route));
+  }, { delayMs: LOBBY_SUBPAGE_PREFETCH_DELAY_MS, idleTimeoutMs: 2500 }), [prefetchRoute]);
 
   useEffect(() => {
     const resetRouting = () => {

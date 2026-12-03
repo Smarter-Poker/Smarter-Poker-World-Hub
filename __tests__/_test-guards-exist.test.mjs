@@ -1213,6 +1213,7 @@ import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
 import './trivia-nightly-showup-report.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
+import './trivia-lobby-cold-budget.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
 import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
