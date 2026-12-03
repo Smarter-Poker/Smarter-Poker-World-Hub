@@ -49,6 +49,7 @@ import {
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../../../../../src/lib/academy/offlineCache';
+import { courseLabRun } from '../../../../../src/lib/academy/courseLabResult.mjs';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import {
   ACADEMY_PROVENANCE,
@@ -121,6 +122,8 @@ export default function AcademyCoursePlayerPage({
   const haptic = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [progressFailed, setProgressFailed] = useState(false);
+  const [progressRequest, setProgressRequest] = useState(0);
   const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
   const [activeLessonId, setActiveLessonId] = useState(
     () => course?.lessons?.[0]?.id || ''
@@ -138,7 +141,7 @@ export default function AcademyCoursePlayerPage({
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const syncedCourseIdRef = useRef(courseId);
-  const lastLabRunAtRef = useRef(0);
+  const labRequestRef = useRef(0);
 
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
@@ -237,14 +240,17 @@ export default function AcademyCoursePlayerPage({
       clearAcademyProgressCache();
       return undefined;
     }
+    setProgressFailed(false);
     const cached = loadAcademyProgressCache(user.id);
     if (cached) setProgress(cached);
-    if (!getAccessToken()) return undefined;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined;
+    if (!getAccessToken() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setProgressFailed(true);
+      return undefined;
+    }
 
     (async () => {
       try {
-        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
+        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
         if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
           setProgress(flushed.lastProgress);
           saveAcademyProgressCache(flushed.lastProgress, user.id);
@@ -257,7 +263,8 @@ export default function AcademyCoursePlayerPage({
       try {
         const res = await authedFetch('/api/training/academy/progress');
         const data = res.ok ? await res.json() : null;
-        if (!active || !data?.success) return;
+        if (!active) return;
+        if (!data?.success || data.userId !== user.id) throw new Error('No account progress receipt');
         setProgress(data);
         saveAcademyProgressCache(data, user.id);
 
@@ -275,31 +282,17 @@ export default function AcademyCoursePlayerPage({
           }
         }
       } catch {
-        // Retain cached snapshot cleanly
+        if (active) setProgressFailed(true);
       }
     })();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [progressRequest]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const handleOnline = async () => {
-      const user = getAuthUser();
-      if (!user?.id || !getAccessToken()) return;
-      try {
-        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
-        if (flushed.flushedCount > 0 && flushed.lastProgress) {
-          setProgress(flushed.lastProgress);
-          saveAcademyProgressCache(flushed.lastProgress, user.id);
-          setStatusMsg('Offline Progress Synced To Server!');
-        }
-      } catch {
-        // Keep queue intact for next retry
-      }
-    };
+    const handleOnline = () => setProgressRequest(n => n + 1);
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
   }, []);
@@ -326,8 +319,8 @@ export default function AcademyCoursePlayerPage({
     setLabCompletedLocal(false);
     setShieldActivated(false);
     setPlaylistMode(false);
-    lastLabRunAtRef.current = 0;
-  }, [courseId, queryTab]);
+    labRequestRef.current += 1;
+  }, [courseId, queryTab, queryLab, authUser?.id]);
 
   // Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons
   useEffect(() => {
@@ -475,8 +468,8 @@ export default function AcademyCoursePlayerPage({
   const canOpenLabPreview = Boolean(effectiveLabId) && activeTab === 'lab';
   const labClearedInProgress =
     labCompletedLocal ||
-    (Array.isArray(progress?.completedLabCourseIds) && progress.completedLabCourseIds.includes(course.id)) ||
-    Number(progress?.labSummary?.bestByLab?.[effectiveLabId]?.runsCount || 0) > 0;
+    (effectiveLabId === course.labId && progress?.completedLabCourseIds?.includes(course.id)) ||
+    progress?.completedCourseLabs?.[course.id]?.includes(effectiveLabId);
   const lessonContent =
     ssrLessons?.[activeLessonMeta.id] ||
     clientLessonMap?.[activeLessonMeta.id] ||
@@ -570,80 +563,55 @@ export default function AcademyCoursePlayerPage({
     .filter(Boolean);
 
   async function handleLabComplete(labResult = null) {
-    trainingSounds.play('correct');
-    haptic('success');
-    setLabCompletedLocal(true);
-
-    const totalCount = Math.max(
-      1,
-      Math.floor(Number(labResult?.totalCount ?? labResult?.total ?? 1))
-    );
-    const correctCount = Math.max(
-      0,
-      Math.min(
-        totalCount,
-        Math.floor(Number(labResult?.correctCount ?? labResult?.score ?? totalCount))
-      )
-    );
-    const accuracyPct =
-      labResult?.accuracyPct != null && Number.isFinite(Number(labResult.accuracyPct))
-        ? Math.max(0, Math.min(100, Math.round(Number(labResult.accuracyPct))))
-        : Math.round((correctCount / totalCount) * 100);
-    const bestStreak = Math.max(0, Math.floor(Number(labResult?.bestStreak ?? correctCount)));
-
-    recordAcademyFunnelEvent({
-      eventType: 'lab_complete',
-      phaseId: phase.id,
-      courseId: course.id,
-      labId: effectiveLabId,
-      result: accuracyPct >= 80 ? 'pass' : 'complete',
-    });
-
-    const activeUser = authUser?.id ? authUser : getAuthUser();
-    if (!activeUser?.id || !getAccessToken()) {
-      setLabGuestNotice(true);
-      setLabStatusMsg('Lab Complete! Sign In Free To Save Your Lab Badge And Personal Best.');
+    const run = courseLabRun(labResult, { courseId: course.id, phaseId: phase.id, labId: effectiveLabId, mode: course.labMode });
+    if (!run) {
+      setLabStatusMsg('This Run Has No Measured Score To Save.');
       return;
     }
-
-    setLabGuestNotice(false);
-    const now = Date.now();
-    if (now - lastLabRunAtRef.current < 1500) {
-      return;
-    }
-    lastLabRunAtRef.current = now;
-
-    setLabStatusMsg('Interactive Lab Recorded To Your Academy Profile!');
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return;
-    }
-
-    try {
-      const res = await authedFetch('/api/training/academy/lab-run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          labId: effectiveLabId,
-          mode: course.labMode || 'course_lab',
-          tier: phase.number,
-          correctCount,
-          totalCount,
-          accuracyPct,
-          bestStreak,
-          metadata: {
-            courseId: course.id,
-            phaseId: phase.id,
-            source: 'course_player',
-          },
-        }),
+    if (run.metadata.completed) {
+      trainingSounds.play('correct');
+      haptic('success');
+      setLabCompletedLocal(true);
+      recordAcademyFunnelEvent({
+        eventType: 'lab_complete', phaseId: phase.id, courseId: course.id,
+        labId: effectiveLabId, result: run.accuracyPct >= 80 ? 'pass' : 'complete',
       });
-      const data = res.ok ? await res.json().catch(() => null) : null;
-      if (data?.success && data.progress) {
-        setProgress(data.progress);
-        saveAcademyProgressCache(data.progress, activeUser.id);
+    }
+    const request = ++labRequestRef.current;
+    const activeUser = getAuthUser();
+    if (!activeUser?.id || !getAccessToken() || labResult.saveStatus === 'guest') {
+      setLabGuestNotice(true);
+      return;
+    }
+    setLabGuestNotice(false);
+    const saveUnconfirmed = 'We Could Not Confirm Your Score Was Saved. Check Your Connection And Your Academy Profile.';
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setLabStatusMsg('You Are Offline. This Score Has Not Been Confirmed On Your Profile.');
+      return;
+    }
+    setLabStatusMsg('Saving Your Practice Score...');
+    try {
+      let snapshot;
+      if (effectiveLabId === 'felt-lab') {
+        // Felt Lab handles its own tier and orbit persistence, including standalone play.
+        if (labResult.saveStatus !== 'saved') throw new Error('No Felt Lab receipt');
+        snapshot = labResult.progress;
+      } else {
+        const res = await authedFetch('/api/training/academy/lab-run', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(run),
+        });
+        const data = res.ok ? await res.json() : null;
+        if (!data?.success || !data.run?.id) throw new Error('No lab run receipt');
+        snapshot = data.progress;
       }
+      if (request !== labRequestRef.current || getAuthUser()?.id !== activeUser.id) return;
+      if (snapshot) {
+        setProgress(snapshot);
+        saveAcademyProgressCache(snapshot, activeUser.id);
+      }
+      setLabStatusMsg('Practice Score Saved To Your Profile.');
     } catch {
-      // Keep local lab completion badge visible even if network drops
+      if (request === labRequestRef.current) setLabStatusMsg(saveUnconfirmed);
     }
   }
 
@@ -655,10 +623,14 @@ export default function AcademyCoursePlayerPage({
     if (saving) return;
 
     const queueOfflineFallback = () => {
-      queueOfflineLessonCompletion(
+      const queued = queueOfflineLessonCompletion(
         { lessonId: activeLessonMeta.id, labCompleted, userId: authUser.id },
         authUser.id
       );
+      if (!queued.some(item => item.lessonId === activeLessonMeta.id)) {
+        setStatusMsg('Progress Could Not Be Saved On This Device. Reconnect And Try Again.');
+        return;
+      }
       setProgress((prev) => {
         const prevIds = Array.isArray(prev?.completedLessonIds) ? prev.completedLessonIds : [];
         const mergedIds = prevIds.includes(activeLessonMeta.id)
@@ -1063,7 +1035,13 @@ export default function AcademyCoursePlayerPage({
           )}
 
           {/* Phase Lock Gate (Lessons & Exams remain locked; Interactive Lab Preview stays playable) */}
-          {phaseLocked && !canOpenLabPreview && (
+          {phaseLocked && !canOpenLabPreview && authUser?.id && !progress?.enrollment && (
+            <section className="sd-panel" aria-live="polite">
+              <h2>{progressFailed ? 'Your Progress Could Not Be Loaded' : 'Loading Your Course Progress...'}</h2>
+              {progressFailed && <button type="button" className="sd-button" onClick={() => setProgressRequest(n => n + 1)}>Try Again</button>}
+            </section>
+          )}
+          {phaseLocked && !canOpenLabPreview && (!authUser?.id || progress?.enrollment) && (
             <div style={{ padding: 24, borderRadius: 8, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#93C5FD', fontWeight: 800, fontSize: 15 }}>
                 <Lock size={18} aria-hidden="true" />
@@ -1220,9 +1198,9 @@ export default function AcademyCoursePlayerPage({
                   style={{
                     padding: '12px 14px',
                     borderRadius: 8,
-                    background: 'rgba(74, 222, 128, 0.12)',
-                    border: '1px solid rgba(74, 222, 128, 0.4)',
-                    color: '#86EFAC',
+                    background: '#10263a',
+                    border: '1px solid #466480',
+                    color: '#e2e8f0',
                     fontSize: 13,
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -1230,7 +1208,6 @@ export default function AcademyCoursePlayerPage({
                     gap: 8,
                   }}
                 >
-                  <CheckCircle2 size={16} aria-hidden="true" />
                   <span>{labStatusMsg}</span>
                 </div>
               )}
@@ -1238,6 +1215,7 @@ export default function AcademyCoursePlayerPage({
               <AcademyWidgetErrorBoundary label={effectiveLabTitle || 'Interactive Course Lab'}>
                 <LabDispatcher
                   labId={effectiveLabId}
+                  courseContext={{ courseId: course.id, phaseId: phase.id, courseLabId: effectiveLabId, source: 'course_player' }}
                   labMode={course.labMode}
                   phaseNumber={phase.number}
                   onComplete={handleLabComplete}
@@ -1409,9 +1387,9 @@ export default function AcademyCoursePlayerPage({
                         style={{
                           padding: '12px 14px',
                           borderRadius: 8,
-                          background: 'rgba(74, 222, 128, 0.12)',
-                          border: '1px solid rgba(74, 222, 128, 0.4)',
-                          color: '#86EFAC',
+                          background: '#10263a',
+                          border: '1px solid #466480',
+                          color: '#e2e8f0',
                           fontSize: 13,
                           fontWeight: 700,
                           display: 'inline-flex',
@@ -1419,7 +1397,6 @@ export default function AcademyCoursePlayerPage({
                           gap: 8,
                         }}
                       >
-                        <CheckCircle2 size={16} aria-hidden="true" />
                         <span>{labStatusMsg}</span>
                       </div>
                     )}
@@ -1427,6 +1404,7 @@ export default function AcademyCoursePlayerPage({
                     <AcademyWidgetErrorBoundary label={effectiveLabTitle || 'Interactive Course Lab'}>
                       <LabDispatcher
                         labId={effectiveLabId}
+                        courseContext={{ courseId: course.id, phaseId: phase.id, courseLabId: effectiveLabId, source: 'course_player' }}
                         labMode={course.labMode}
                         phaseNumber={phase.number}
                         onComplete={handleLabComplete}

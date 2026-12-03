@@ -5,12 +5,15 @@ import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/trainin
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { checkStrategyReveal, orderCatalogGames, selectCatalogGames } from '../scripts/ci/training-catalog-live.mjs';
+import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
+import { verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { readDeploymentIdentity } from '../scripts/training-phase6-production-delivery-attestation.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
   assert.equal(validateConfig(base).expectedSha, base.EXPECTED_SHA);
   assert.equal(validateConfig({ ...base, TRAINING_VERIFICATION: 'academy' }).expectedSha, base.EXPECTED_SHA);
   assert.throws(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy', TRAINING_GAME_IDS: 'cash-001' }), /game filters/);
+  assert.doesNotThrow(() => validateConfig({ ...base, TRAINING_VERIFICATION: 'academy-full' }));
   assert.equal(AUDIT_UUID, '2d1cd6c3-5700-4af9-a271-d4863fdab20d');
   for (const changed of [{ GITHUB_REF: 'refs/heads/feature' }, { EXPECTED_SHA: 'b'.repeat(40) }, { TEST_USER_PASSWORD: '' }, { NEXT_PUBLIC_SUPABASE_URL: 'https://other.supabase.co' }, { DEPLOYMENT_URL: 'https://example.com' }]) assert.throws(() => validateConfig({ ...base, ...changed }));
 });
@@ -141,4 +144,25 @@ test('catalog compares rendered frequencies with the revealed action IDs, includ
   assert.throws(() => checkStrategyReveal(measured, 'verified', rows.slice(1)), /omitted/);
   assert.throws(() => checkStrategyReveal(measured, 'verified', [rows[0], { ...rows[1], text: 'Raise Pot 0%' }]), /visible percentage/);
   assert.throws(() => checkStrategyReveal({ solverVerified: false }, 'unavailable', rows), /numeric bars/);
+});
+
+
+test('full Academy certificate requires distinct mobile interactions on all canonical lessons', () => {
+  const rows = ALL_LESSONS.map(({ id }) => ({
+    id, stage: 'passed', learn: { sections: 2 },
+    practice: { widget: 'Practice', modes: [{ label: 'Change mode', changed: true }], control: 'Test action', before: 'a'.repeat(64), after: 'b'.repeat(64) },
+    check: { correct: true, correction: true }, mobileFit: true,
+  }));
+  assert.doesNotThrow(() => verifyLessonCoverage(rows));
+  assert.throws(() => verifyLessonCoverage(rows.slice(1)), /100 lesson records/);
+  assert.throws(() => verifyLessonCoverage([rows[1], ...rows.slice(1)]));
+  const inert = { ...rows[0].practice, modes: [{ label: 'Unresponsive mode', changed: false }] };
+  assert.throws(() => verifyLessonCoverage([{ ...rows[0], practice: inert }, ...rows.slice(1)]), /Unresponsive control/);
+  for (const broken of [
+    { stage: 'phase locked' }, { mobileFit: false },
+    { practice: { ...rows[0].practice, after: rows[0].practice.before } },
+    { check: { correct: true, correction: false } },
+  ]) {
+    assert.throws(() => verifyLessonCoverage([{ ...rows[0], ...broken }, ...rows.slice(1)]), /Incomplete touch evidence/);
+  }
 });

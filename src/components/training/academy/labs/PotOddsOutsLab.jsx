@@ -27,7 +27,7 @@ import {
   ruleOfFour,
   ruleOfTwo,
 } from '../../../../lib/learn/pokerMath';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
@@ -742,82 +742,23 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
     } catch (_) {}
   }, []);
 
-  const persistCuratedMathRun = useCallback(
-    async (correctCount, totalCount, bestStreakVal) => {
-      try {
-        if (getAccessToken()) {
-          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'pot-odds-outs',
-              mode: 'curated',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({ labId: 'pot-odds-outs', correctCount, totalCount });
-      }
-    },
-    [onComplete]
-  );
+  const persistCuratedMathRun = useCallback((correctCount, totalCount, bestStreak) =>
+    reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'curated', correctCount, totalCount, bestStreak, completed: true,
+    }), [onComplete]);
 
-  const persistEndlessMathRun = useCallback(async (correctCount, totalCount, bestStreakVal) => {
+  const persistEndlessMathRun = useCallback((correctCount, totalCount, bestStreak, completed = false) => {
     if (totalCount < 5 || totalCount === lastPersistedProcRef.current) return;
-    if (!getAccessToken()) return;
     lastPersistedProcRef.current = totalCount;
-    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-    try {
-      await authedFetch('/api/training/academy/lab-run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          labId: 'pot-odds-outs',
-          mode: 'endless_procedural',
-          correctCount,
-          totalCount,
-          accuracyPct,
-          bestStreak: bestStreakVal,
-        }),
-      });
-    } catch {
-      // Ignore network errors
-    }
-  }, []);
+    return reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'endless_procedural', correctCount, totalCount, bestStreak, completed,
+    });
+  }, [onComplete]);
 
-  const persistIcmRun = useCallback(
-    async (correctCount, totalCount, bestStreakVal) => {
-      try {
-        if (getAccessToken()) {
-          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'pot-odds-outs',
-              mode: 'icm',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({ labId: 'pot-odds-outs', mode: 'icm', correctCount, totalCount });
-      }
-    },
-    [onComplete]
-  );
+  const persistIcmRun = useCallback((correctCount, totalCount, bestStreak) =>
+    reportAcademyLabRun(onComplete, {
+      labId: 'pot-odds-outs', mode: 'icm', correctCount, totalCount, bestStreak, completed: true,
+    }), [onComplete]);
 
   const icmSpot = ICM_SPOTS[icmIdx];
 
@@ -895,13 +836,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
 
     if (nextAnswered >= 6 && !completionFired) {
       setCompletionFired(true);
-      (async () => {
-        try {
-          await persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
-        } finally {
-          onComplete?.();
-        }
-      })();
+      persistEndlessMathRun(nextCorrect, nextAnswered, nextBest, true);
     } else if (nextAnswered >= 5 && nextAnswered % 5 === 0) {
       persistEndlessMathRun(nextCorrect, nextAnswered, nextBest);
     }

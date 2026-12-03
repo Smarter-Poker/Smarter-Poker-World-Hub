@@ -743,7 +743,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
     (async () => {
       if (getAccessToken()) {
         try {
-          const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
+          const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
           if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
             setProgress(flushed.lastProgress);
             saveAcademyProgressCache(flushed.lastProgress, user.id);
@@ -773,7 +773,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
       const user = getAuthUser();
       if (!user?.id || !getAccessToken()) return;
       try {
-        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
+        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
         if (flushed.flushedCount > 0 && flushed.lastProgress) {
           setProgress(flushed.lastProgress);
           saveAcademyProgressCache(flushed.lastProgress, user.id);
@@ -1404,7 +1404,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 <Link
                   href="/hub/training/academy/felt-lab"
                   style={{
-                    minHeight: 40,
+                    minHeight: 44,
                     padding: '0 14px',
                     borderRadius: 6,
                     background: 'rgba(74, 222, 128, 0.14)',
@@ -1480,7 +1480,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                     <a
                       href={weakestSpotPlan.primaryLaunch.href}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 14px',
                         borderRadius: 6,
                         background: '#00D4FF',
@@ -1500,7 +1500,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                     <Link
                       href={weakestSpotPlan.primaryLaunch.href}
                       style={{
-                        minHeight: 38,
+                        minHeight: 44,
                         padding: '0 14px',
                         borderRadius: 6,
                         background: '#00D4FF',
@@ -1522,7 +1522,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                     type="button"
                     onClick={() => setWeakestWarmupOpen(false)}
                     style={{
-                      minHeight: 38,
+                      minHeight: 44,
                       padding: '4px 10px',
                       borderRadius: 6,
                       border: '1px solid rgba(148,163,184,0.32)',
@@ -1725,7 +1725,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
             <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>
               <AcademyWidgetErrorBoundary label="Mistake Vault Warm-Up">
                 <MistakeVaultWarmup
-                  dueCount={dueWarmupCount}
+                  dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   onCompleted={(fresh) => {
                     if (fresh) {
@@ -1883,7 +1883,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                     value={icsHour}
                     onChange={(e) => setIcsHour(Number(e.target.value))}
                     style={{
-                      minHeight: 38,
+                      minHeight: 44,
                       padding: '0 8px',
                       borderRadius: 6,
                       background: '#0B1220',
@@ -1904,7 +1904,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                   type="button"
                   onClick={handleDownloadStudyCalendar}
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 12px',
                     borderRadius: 6,
                     border: '1px solid rgba(74, 222, 128, 0.42)',
@@ -2263,7 +2263,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                         href={drill.href}
                         aria-label={`Open ${drill.area}`}
                         style={{
-                          minHeight: 34,
+                          minHeight: 44,
                           padding: '0 10px',
                           borderRadius: 6,
                           border: '1px solid rgba(56, 189, 248, 0.35)',

@@ -490,7 +490,7 @@ function DealerButtonPuck({ dealerButton }) {
   );
 }
 
-export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
+export default function FeltLabPracticeTable({ initialTier = 1, onComplete, courseContext }) {
   const router = useRouter();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [prefs, updatePrefs] = useAcademyPrefs();
@@ -727,53 +727,57 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
     return { totalDecisions, decisionsCorrect, pctScore, runBestStreak };
   }, []);
 
+  const [saveNotice, setSaveNotice] = useState('');
+  const savingEndlessRef = useRef(false);
+  const savePracticeRun = useCallback(async (run, completed) => {
+    const payload = { ...run, metadata: { ...courseContext, ...run.metadata, completed } };
+    let saveStatus = 'guest';
+    let progress = null;
+    if (getAccessToken()) {
+      try {
+        const response = await authedFetch('/api/training/academy/lab-run', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = response.ok ? await response.json() : null;
+        if (!data?.success || !data.run?.id) throw new Error('Practice run was not confirmed');
+        saveStatus = 'saved';
+        progress = data.progress;
+        if (data.badgeAwarded) setChampionBadgeAwarded(data.badgeAwarded);
+      } catch {
+        saveStatus = 'failed';
+      }
+    }
+    setSaveNotice(saveStatus === 'failed' ? 'We Could Not Confirm Your Practice Results Were Saved.' :
+      saveStatus === 'guest' ? 'Sign In To Save Your Practice Results.' : 'Practice Results Saved.');
+    recordAcademyFunnelEvent({
+      eventType: 'lab_complete', labId: run.labId, phaseId: run.mode, result: `${run.accuracyPct}pct`,
+    });
+    onComplete?.({ ...payload, saveStatus, progress, completed });
+    return saveStatus;
+  }, [courseContext, onComplete]);
+
   const persistEndlessTier6Session = useCallback(
     async (handsCount, logSnapshot, finalHeroStack) => {
-      if (handsCount <= 0 || endlessSaving) return;
+      if (handsCount <= endlessSavedCount || savingEndlessRef.current) return;
+      savingEndlessRef.current = true;
       setEndlessSaving(true);
       const { totalDecisions, decisionsCorrect, pctScore, runBestStreak } =
         computeStreakStats(logSnapshot);
       try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'felt-lab',
-              mode: 'endless_tier6',
-              tier: null,
-              correctCount: decisionsCorrect,
-              totalCount: totalDecisions,
-              accuracyPct: pctScore,
-              bestStreak: runBestStreak,
-              metadata: {
-                tier: 6,
-                handsPlayed: handsCount,
-                finalStack: finalHeroStack,
-              },
-            }),
-          });
-        }
-        recordAcademyFunnelEvent({
-          eventType: 'lab_complete',
-          labId: 'felt-lab',
-          phaseId: 'tier-6',
-          result: `${pctScore}pct`,
-        });
-        setEndlessSavedCount(handsCount);
-      } catch {
-        // Preserve completion notification even on network failure
+        const status = await savePracticeRun({
+          labId: 'felt-lab', mode: 'endless_tier6', tier: null,
+          correctCount: decisionsCorrect, totalCount: totalDecisions,
+          accuracyPct: pctScore, bestStreak: runBestStreak,
+          metadata: { tier: 6, handsPlayed: handsCount, finalStack: finalHeroStack },
+        }, false);
+        if (status === 'saved') setEndlessSavedCount(handsCount);
       } finally {
+        savingEndlessRef.current = false;
         setEndlessSaving(false);
-        onComplete?.({
-          handsPlayed: handsCount,
-          decisionsCorrect,
-          totalDecisions,
-          mode: 'endless_tier6',
-        });
       }
     },
-    [computeStreakStats, endlessSaving, onComplete]
+    [computeStreakStats, endlessSavedCount, savePracticeRun]
   );
 
   const resetTableForTier = useCallback(
@@ -812,6 +816,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       setLastFeedback(null);
       setHandOutcome(null);
       setDecisionLog([]);
+      setSaveNotice('');
       setMatchFinished(false);
       setCompletionFired(false);
       setCopiedHandLog(false);
@@ -867,6 +872,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
       setLastFeedback(null);
       setHandOutcome(null);
       setDecisionLog([]);
+      setSaveNotice('');
       setMatchFinished(false);
       setCompletionFired(false);
       setCopiedHandLog(false);
@@ -1281,92 +1287,20 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           computeStreakStats(decisionLog);
         playCue(pctScore >= 80 ? 'mastery' : 'levelUp', 60);
 
-        const persistFeltLabRun = async () => {
-          try {
-            if (isOrbitMode) {
-              const orbitNetDollars = orbitHandResults.reduce(
-                (sum, r) => sum + (Number(r.netDelta) || 0),
-                0
-              );
-              const orbitNetBb = Number((orbitNetDollars / BIG_BLIND).toFixed(1));
-              if (getAccessToken()) {
-                await authedFetch('/api/training/academy/lab-run', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    labId: 'felt-lab-orbit',
-                    mode: 'full_orbit',
-                    tier: null,
-                    correctCount: decisionsCorrect,
-                    totalCount: totalDecisions,
-                    accuracyPct: pctScore,
-                    bestStreak: runBestStreak,
-                    metadata: {
-                      handsPlayed: 6,
-                      finalStack: authoritativeStacks.hero,
-                      netDollars: orbitNetDollars,
-                      netBb: orbitNetBb,
-                      autoRebuyCount: orbitAutoRebuyCount,
-                      seatsCompleted: orbitHandResults.map((r) => r.heroPos),
-                    },
-                  }),
-                });
-              }
-              recordAcademyFunnelEvent({
-                eventType: 'lab_complete',
-                labId: 'felt-lab-orbit',
-                phaseId: 'full-orbit',
-                result: `${pctScore}pct`,
-              });
-            } else {
-              if (getAccessToken()) {
-                const res = await authedFetch('/api/training/academy/lab-run', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    labId: 'felt-lab',
-                    mode: `tier_${tier}`,
-                    tier,
-                    correctCount: decisionsCorrect,
-                    totalCount: totalDecisions,
-                    accuracyPct: pctScore,
-                    bestStreak: runBestStreak,
-                    metadata: { handsPlayed: matchLength, finalStack: authoritativeStacks.hero },
-                  }),
-                });
-                const data = res && res.ok ? await res.json() : null;
-                if (data?.badgeAwarded) {
-                  setChampionBadgeAwarded(data.badgeAwarded);
-                }
-              }
-              recordAcademyFunnelEvent({
-                eventType: 'lab_complete',
-                labId: 'felt-lab',
-                phaseId: `tier-${tier}`,
-                result: `${pctScore}pct`,
-              });
-            }
-          } catch {
-            // Preserve completion notification even on network failure
-          } finally {
-            onComplete?.(
-              isOrbitMode
-                ? {
-                    labId: 'felt-lab-orbit',
-                    mode: 'full_orbit',
-                    handsPlayed: 6,
-                    decisionsCorrect,
-                    totalDecisions,
-                  }
-                : {
-                    handsPlayed: matchLength,
-                    decisionsCorrect,
-                    totalDecisions,
-                  }
-            );
-          }
-        };
-        persistFeltLabRun();
+        const metadata = { handsPlayed: matchLength, finalStack: authoritativeStacks.hero };
+        if (isOrbitMode) {
+          const netDollars = orbitHandResults.reduce((sum, result) => sum + result.netDelta, 0);
+          Object.assign(metadata, {
+            netDollars, netBb: Number((netDollars / BIG_BLIND).toFixed(1)),
+            autoRebuyCount: orbitAutoRebuyCount, seatsCompleted: orbitHandResults.map((result) => result.heroPos),
+          });
+        }
+        void savePracticeRun({
+          labId: isOrbitMode ? 'felt-lab-orbit' : 'felt-lab',
+          mode: isOrbitMode ? 'full_orbit' : `tier_${tier}`, tier: isOrbitMode ? null : tier,
+          correctCount: decisionsCorrect, totalCount: totalDecisions,
+          accuracyPct: pctScore, bestStreak: runBestStreak, metadata,
+        }, true);
       }
     } else {
       loadHandAt(handIdx + 1, authoritativeStacks);
@@ -1809,13 +1743,13 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
         }
         .sp-fl-actions-row {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 8px;
         }
         @media (max-width: 600px) {
-          .sp-fl-actions-row {
-            grid-template-columns: minmax(0, 1fr);
-          }
+          .sp-fl-actions-row { gap: 4px; }
+          .sp-fl-actions-row .sp-fl-action-btn { min-width: 0; padding: 8px 3px; font-size: 14px; }
+          .sp-fl-action-btn span { max-width: 100%; overflow-wrap: anywhere; }
         }
         .sp-fl-street-grid {
           display: grid;
@@ -2358,7 +2292,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
               {isEndlessTier && (
                 <button
                   type="button"
-                  disabled={endlessHandsCompleted === 0 || endlessSaving}
+                  disabled={endlessHandsCompleted <= endlessSavedCount || endlessSaving}
                   onClick={() =>
                     persistEndlessTier6Session(endlessHandsCompleted, decisionLog, heroStack)
                   }
@@ -3515,6 +3449,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete }) {
           </div>
         )}
 
+        {saveNotice && <p role="status">{saveNotice}</p>}
         {/* POST-MATCH JARVIS COACHING SCORECARD */}
         {matchFinished && (
           <div

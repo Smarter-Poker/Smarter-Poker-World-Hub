@@ -22,7 +22,7 @@ import Card from '../AcademyLessonCard';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
@@ -773,56 +773,18 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistCuratedRunAndComplete = useCallback(
-        async (correctCount, totalCount, runBestStreak) => {
-            try {
-                if (getAccessToken()) {
-                    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-                    await authedFetch('/api/training/academy/lab-run', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            labId: 'showdown-judge',
-                            mode: 'curated',
-                            correctCount,
-                            totalCount,
-                            accuracyPct,
-                            bestStreak: runBestStreak,
-                        }),
-                    });
-                }
-            } catch {
-                // Preserve completion callback even on network errors
-            } finally {
-                onComplete?.({ score: correctCount, total: totalCount });
-            }
-        },
-        [onComplete]
-    );
+    const persistCuratedRunAndComplete = useCallback((correctCount, totalCount, bestStreak) =>
+      reportAcademyLabRun(onComplete, {
+        labId: 'showdown-judge', mode: 'curated', correctCount, totalCount, bestStreak, completed: true,
+      }), [onComplete]);
 
-    const persistEndlessRun = useCallback(async (correctCount, totalCount, runBestStreak) => {
-        if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
-        if (!getAccessToken()) return;
-        lastPersistedEndlessRef.current = totalCount;
-        const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        try {
-            await authedFetch('/api/training/academy/lab-run', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    labId: 'showdown-judge',
-                    mode: 'endless_live_deck',
-                    correctCount,
-                    totalCount,
-                    accuracyPct,
-                    bestStreak: runBestStreak,
-                    metadata: { duelSeed },
-                }),
-            });
-        } catch {
-            // Ignore network errors
-        }
-    }, [duelSeed]);
+    const persistEndlessRun = useCallback((correctCount, totalCount, bestStreak, completed = false) => {
+      if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
+      lastPersistedEndlessRef.current = totalCount;
+      return reportAcademyLabRun(onComplete, {
+        labId: 'showdown-judge', mode: 'endless_live_deck', correctCount, totalCount, bestStreak, metadata: { duelSeed }, completed,
+      });
+    }, [onComplete, duelSeed]);
 
     const filteredPuzzles = useMemo(() => {
         if (filter === 'all') return PUZZLES;
@@ -893,13 +855,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 completedRef.current = true;
                 setRoundCompleteBanner(true);
                 playSfx('mastery');
-                (async () => {
-                    try {
-                        await persistEndlessRun(nextScore, nextAnswered, nextBest);
-                    } finally {
-                        onComplete?.({ score: nextScore, total: nextAnswered });
-                    }
-                })();
+                persistEndlessRun(nextScore, nextAnswered, nextBest, true);
             } else if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
                 persistEndlessRun(nextScore, nextAnswered, nextBest);
             }

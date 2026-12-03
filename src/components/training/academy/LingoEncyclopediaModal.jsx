@@ -450,7 +450,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 aria-pressed={mode === 'browse'}
                 onClick={() => setMode('browse')}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: mode === 'browse' ? '1px solid #00D4FF' : '1px solid transparent',
@@ -476,7 +476,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                   setFlipped(false);
                 }}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: mode === 'flashcards' ? '1px solid #4ADE80' : '1px solid transparent',
@@ -562,7 +562,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                   setFlipped(false);
                 }}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: active ? '1px solid #38BDF8' : '1px solid rgba(148,163,184,0.2)',
@@ -603,7 +603,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     onClick={handleShuffleDeck}
                     disabled={filtered.length === 0}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(0, 212, 255, 0.35)',
@@ -624,7 +624,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     type="button"
                     onClick={handleResetMastery}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -752,7 +752,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     title={speechSupported ? 'Hear It Spoken' : 'Speech Synthesis Unavailable'}
                     style={{
                       minWidth: 44,
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: '0 12px',
                       borderRadius: 6,
                       border:

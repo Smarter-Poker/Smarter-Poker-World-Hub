@@ -261,6 +261,7 @@ async function installMockAuthAndAcademyRoutes(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
+        run: { id: 'academy-test-receipt', accuracy_pct: route.request().postDataJSON().accuracyPct },
         progress: buildMockProgress([...completedLessons]),
       }),
     });
@@ -525,13 +526,29 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(table.locator('[data-arena-seat]')).toHaveCount(6);
     await expect(table.locator('[data-arena-hero-cards] [data-arena-card]')).toHaveCount(2);
     await expect(table.locator('[data-arena-board] [data-arena-card]')).toHaveCount(0);
+    const actions = await page.locator('.sp-fl-actions-row button').evaluateAll(buttons =>
+      buttons.map(button => {
+        const rect = button.getBoundingClientRect();
+        return { y: rect.y, height: rect.height, width: rect.width };
+      }));
+    expect(actions).toHaveLength(3);
+    expect(actions.every(action => Math.abs(action.y - actions[0].y) <= 1 && action.height >= 44 && action.width >= 44)).toBeTruthy();
+    await table.locator('[data-arena-wordmark]').evaluate(async node => (node as HTMLImageElement).decode());
     await page.getByRole('button', { name: /^Raise To/ }).click();
     await expect(table.locator('[data-arena-board] [data-arena-card]')).toHaveCount(3);
+    // Compare the stable slot measured inside the felt, independent of card deal motion and page scroll.
+    const boardLeft = () => table.locator('[data-arena-board]').evaluate(node => {
+      const lane = node as HTMLElement;
+      return lane.offsetLeft - lane.offsetWidth / 2 + (lane.firstElementChild as HTMLElement).offsetLeft;
+    });
+    const flopLeft = await boardLeft();
     await expect(page.getByText('Coach Feedback', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Check/ }).click();
     await expect(table.locator('[data-arena-board] [data-arena-card]')).toHaveCount(4);
     await page.getByRole('button', { name: /^Check/ }).click();
     await expect(table.locator('[data-arena-board] [data-arena-card]')).toHaveCount(5);
+    const riverLeft = await boardLeft();
+    expect(Math.abs(riverLeft - flopLeft)).toBeLessThanOrEqual(1);
     await page.getByRole('button', { name: /^Check/ }).click();
     await expect(page.getByRole('heading', { name: 'Hand Result' })).toBeVisible();
     await expect(page.getByText('Replay This Hand', { exact: true })).toBeVisible();
@@ -584,6 +601,30 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByRole('region', { name: 'Street-By-Street Hand Replay' }).getByText(/Coach Note/i)).toBeVisible();
 
     expect(pageErrors).toEqual([]);
+  });
+
+  test('Felt Lab confirms an endless save only after receiving the stored run', async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page);
+    await page.setViewportSize({width: 320, height: 740});
+    let writes = 0;
+    await page.route('**/api/training/academy/lab-run*', async route => {
+      const payload = route.request().postDataJSON();
+      expect(payload.mode).toBe('endless_tier6');
+      expect(payload.metadata.completed).toBe(false);
+      expect(payload.totalCount).toBe(1);
+      writes++;
+      await route.fulfill({json: writes === 1 ? {success: true} : {success: true, run: {id: 'saved-run'}}});
+    });
+    await gotoReady(page, `${BASE}/hub/training/academy/felt-lab?tier=6`);
+    await page.getByRole('button', {name: /^Fold/}).click();
+    await expect(page.getByRole('heading', {name: 'Hand Result'})).toBeVisible();
+    await page.getByText('Table Settings And Practice Levels', {exact: true}).click();
+    const save = page.getByRole('button', {name: 'Save Endless Session'});
+    await save.click();
+    await expect(page.getByText('We Could Not Confirm Your Practice Results Were Saved.')).toBeVisible();
+    await save.click();
+    await expect(page.getByRole('button', {name: /Saved Endless Session/})).toBeDisabled();
+    expect(writes).toBe(2);
   });
 
   test('First-hand walkthrough and position drills use selectable Poker Arena seats', async ({ page }) => {
@@ -865,8 +906,15 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       timeout: 15000,
     });
     await page.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await expect(page.getByRole('button', { name: /The Button \(BTN\)/i })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: /Next Question/i }).click();
-    await page.getByRole('button', { name: /Always fold because draws never hit/i }).click();
+    const answer = page.getByRole('button', { name: /Always fold because draws never hit/i });
+    await answer.click();
+    await page.route('**/api/training/academy/grade', route =>
+      route.fulfill({ status: 503, json: { success: false, error: 'Grading temporarily unavailable.' } }), { times: 1 });
+    await page.getByRole('button', { name: /Check My Answers/i }).click();
+    await expect(page.getByRole('alert').filter({ hasText: /Grading temporarily unavailable/i })).toBeVisible();
+    await expect(answer).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: /Check My Answers/i }).click();
 
     await expect(page.getByText(/Detailed Answer Review/i)).toBeVisible({ timeout: 15000 });
@@ -954,4 +1002,36 @@ test('World Hub Academy home connects Training Games, the practice table and stu
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Live Cash Foundations');
   await navigation.getByRole('link', { name: 'Course Home' }).click();
   await expect(page.getByRole('link', { name: 'Start My First Lesson' })).toBeVisible();
+});
+
+test('A phone can retry a failed account-progress read without being told to pass an exam', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route('**/api/training/academy/progress*', route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
+  await gotoReady(page, BASE + '/hub/training/academy/phase-4/course-4-1');
+  await expect(page.getByRole('heading', { name: 'Your Progress Could Not Be Loaded' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try Again', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeVisible();
+});
+
+test('one complete lab on a phone emits one measured run and reports an unconfirmed save', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const submissions: Record<string, any>[] = [];
+  await page.route('**/api/training/academy/lab-run*', async route => {
+    submissions.push(route.request().postDataJSON());
+    await route.fulfill({ status: 503, json: { success: false } });
+  });
+  await gotoReady(page, BASE + '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story');
+  const choices = page.getByLabel('Villain Story Verdict Choices').getByRole('button');
+  for (let question = 0; question < 8; question++) {
+    await choices.nth(question % 3).click();
+    await page.getByRole('button', { name: /Next 3-Street Spot|Finish Hand-Reading Lab/i }).click();
+  }
+  await expect(page.getByText(/We Could Not Confirm Your Score Was Saved/)).toBeVisible();
+  await expect(page.getByText('Practice Score Saved To Your Profile.')).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]).toMatchObject({ labId: 'villain-story', mode: 'story_reading', totalCount: 8,
+    metadata: { courseId: 'course-4-3', courseLabId: 'villain-story', completed: true } });
+  expect(submissions[0].accuracyPct).toBe(Math.round(100 * submissions[0].correctCount / 8));
 });

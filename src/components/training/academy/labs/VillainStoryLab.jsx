@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import AcademyHandDiagram from '../AcademyHandDiagram';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -634,33 +634,16 @@ export default function VillainStoryLab({
         durationSec,
       });
 
-      try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'villain-story',
-              mode: 'story_reading',
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-              durationSec,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({
-          labId: 'villain-story',
-          mode: 'story_reading',
-          correctCount,
-          totalCount,
-          accuracyPct,
-        });
-      }
+      return reportAcademyLabRun(onComplete, {
+        labId: 'villain-story',
+        mode: 'story_reading',
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+        durationSec,
+        completed: true,
+      });
     },
     [onComplete]
   );

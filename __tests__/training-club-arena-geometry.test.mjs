@@ -58,6 +58,20 @@ test('Training pins the current Club Arena geometry source and supported rings',
   ]);
 });
 
+test('Academy rail layouts preserve each supported seated player and betting lane', () => {
+  for (let count = 2; count <= 9; count++) {
+    const seats = CLUB_ARENA_SEAT_LAYOUTS[count];
+    assert.equal(seats.length, count);
+    assert.deepEqual(seats[0], { x: 50, y: 100 });
+    assert.equal(new Set(seats.map(({ x, y }) => x + ',' + y)).size, count);
+    assert.ok(seats.every(seat => seat.y <= 25 || seat.y >= 58));
+  }
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[4][1], { x: 8, y: 58 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[5][2], { x: 20.5, y: 6 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[7][3], { x: 27, y: 6 });
+  assert.deepEqual(CLUB_ARENA_SEAT_LAYOUTS[8][1], { x: 10.5, y: 82.5 });
+});
+
 test('Club Arena responsive box keeps the short small ring and full 9-max ring', () => {
   assert.deepEqual(seatPodPx(390, false), { w: 80, h: 88 });
   assert.deepEqual(seatPodPx(390, true), { w: 88, h: 108 });

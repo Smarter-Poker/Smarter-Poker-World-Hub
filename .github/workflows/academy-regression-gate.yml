@@ -17,6 +17,13 @@ on:
       - 'src/content/academy/**'
       - 'src/lib/academy/**'
       - 'scripts/ci/academy-live-smoke.mjs'
+      - 'scripts/ci/academy-browser-live.mjs'
+      - 'scripts/ci/academy-mobile-lessons.mjs'
+      - 'scripts/qa/academy-mobile-*.mjs'
+      - 'scripts/verify-academy-felt-mobile.mjs'
+      - 'src/components/sandbox/SandboxPokerTable.jsx'
+      - 'src/lib/training/clubArenaTableGeometry.mjs'
+      - '__tests__/academy-mobile-practice-progress.test.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
       - 'e2e/training-poker-academy.spec.ts'
       - '.github/workflows/academy-regression-gate.yml'
@@ -57,7 +64,7 @@ jobs:
           HUSKY: '0'
 
       - name: Run Zero-to-Hero Poker Academy Law Suite
-        run: node --test __tests__/training-poker-academy.law.test.mjs
+        run: node --test __tests__/training-poker-academy.law.test.mjs __tests__/academy-mobile-practice-progress.test.mjs __tests__/training-phase6-public-certificate.test.mjs __tests__/training-club-arena-geometry.test.mjs
 
       - name: Run Safe-Area Top Guard
         run: node scripts/check-safe-area-top.mjs

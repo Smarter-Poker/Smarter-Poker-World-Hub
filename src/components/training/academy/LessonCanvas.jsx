@@ -1293,7 +1293,7 @@ export default function LessonCanvas({
                         type="button"
                         onClick={() => setInlineLingoPopover(null)}
                         style={{
-                          minHeight: 30,
+                          minHeight: 44,
                           padding: '0 8px',
                           borderRadius: 4,
                           border: '1px solid rgba(148, 163, 184, 0.28)',
@@ -1714,7 +1714,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('trap', lesson.beginnerTrap)}
                 aria-pressed={trapSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: trapSaved ? '1px solid #4ADE80' : '1px solid rgba(56, 189, 248, 0.35)',
@@ -1751,7 +1751,7 @@ export default function LessonCanvas({
                 onClick={() => handleToggleBookmark('proTip', lesson.proTip)}
                 aria-pressed={proTipSaved}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 10px',
                   borderRadius: 6,
                   border: proTipSaved ? '1px solid #4ADE80' : '1px solid rgba(74, 222, 128, 0.35)',
@@ -1792,7 +1792,7 @@ export default function LessonCanvas({
               onClick={() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))}
               aria-pressed={takeawaySaved}
               style={{
-                minHeight: 34,
+                minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
                 border: takeawaySaved ? '1px solid #4ADE80' : '1px solid rgba(0, 212, 255, 0.35)',
