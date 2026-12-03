@@ -219,10 +219,10 @@ export function summarySchema(page, entry) {
         },
         {
           '@type': 'Question',
-          name: 'What Are Smarter Horses In Nightly Poker Trivia?',
+          name: 'Is The Nightly Poker Trivia Bracket Always Full?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Smarter Horses are transparently labeled AI field competitors that fill open bracket seats so every 8 PM CT Nightly runs on time with a full bracket and guaranteed payout structure.',
+            text: 'Yes. Any seat a member does not take is filled by a Smarter.Poker house player, an AI competitor run by the site, so every 8 PM CT Nightly runs on time with a full bracket. The Event Ledger shows how many house players are in each field.',
           },
         },
       ],
