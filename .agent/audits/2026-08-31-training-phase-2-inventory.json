@@ -58543,7 +58543,7 @@
         },
         {
           "name": "resolvePublicSeoOgImage",
-          "line": 264,
+          "line": 267,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -58551,7 +58551,7 @@
         },
         {
           "name": "resolveEditorialDeskEntity",
-          "line": 325,
+          "line": 328,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -58559,7 +58559,7 @@
         },
         {
           "name": "enrichEditorialNode",
-          "line": 400,
+          "line": 403,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -58567,7 +58567,7 @@
         },
         {
           "name": "enrichEditorialAuthorityJsonLd",
-          "line": 438,
+          "line": 441,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -58575,7 +58575,7 @@
         },
         {
           "name": "SEOHead",
-          "line": 454,
+          "line": 457,
           "references": 5,
           "exported": true,
           "defaultExport": true,
@@ -58583,7 +58583,7 @@
         },
         {
           "name": "safeMarkdownFallback",
-          "line": 503,
+          "line": 506,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -58594,7 +58594,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 261,
+          "line": 264,
           "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -173827,7 +173827,7 @@
       {
         "file": "src/components/seo/SEOHead.js",
         "kind": "FALLBACK",
-        "line": 261,
+        "line": 264,
         "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -190382,7 +190382,7 @@
       {
         "file": "src/components/seo/SEOHead.js",
         "kind": "FALLBACK",
-        "line": 261,
+        "line": 264,
         "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
