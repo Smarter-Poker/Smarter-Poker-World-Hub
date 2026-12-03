@@ -16,6 +16,7 @@
  */
 import {
     isMagazineFallbackImageUrl,
+    isVanguardPlateImageUrl,
     isVanguardPlateVaultRecord,
     magazineImageAssetKey,
     planMagazineQrCodes,
@@ -130,7 +131,10 @@ function buildPhotoLedger(vaultItems = []) {
     for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
         const key = magazineImageAssetKey(row?.vaulted_image_url);
         if (!key) continue;
-        const plate = isVanguardPlateVaultRecord(row);
+        const plate =
+            isVanguardPlateVaultRecord(row) ||
+            isVanguardPlateImageUrl(row.vaulted_image_url) ||
+            isVanguardPlateImageUrl(row.vaulted_master_url);
         const prev = info.get(key);
         info.set(key, {
             key,
@@ -148,7 +152,7 @@ function buildPhotoLedger(vaultItems = []) {
 }
 
 function isUsablePicture(url, ledger) {
-    if (!url || isMagazineFallbackImageUrl(url)) return false;
+    if (!url || isMagazineFallbackImageUrl(url) || isVanguardPlateImageUrl(url)) return false;
     const key = magazineImageAssetKey(url);
     if (!key) return false;
     const known = ledger.get(key);

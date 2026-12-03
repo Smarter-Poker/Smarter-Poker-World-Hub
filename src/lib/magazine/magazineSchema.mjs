@@ -521,7 +521,53 @@ export function isVanguardPlateVaultRecord(row) {
     const meta = row.metadata_json && typeof row.metadata_json === 'object' ? row.metadata_json : row.metadata || {};
     if (meta?.usedFallbackImage === true || meta?.usedFallbackImage === 'true') return true;
     if (isMagazineFallbackImageUrl(row.vaulted_image_url)) return true;
+    if (isVanguardPlateImageUrl(row.vaulted_image_url) || isVanguardPlateImageUrl(row.vaulted_master_url)) return true;
     return Number(row.image_width) === 1600 && Number(row.image_height) === 2000;
+}
+
+/**
+ * File-name prefix the image vault gives every generated editorial plate
+ * (`<period>/plate-<hash>-web.jpg` and `-master.jpg`), so a plate stays
+ * recognizable after its URL is copied into an issue manifest. Real photos
+ * never carry it.
+ */
+export const MAGAZINE_PLATE_FILE_PREFIX = 'plate-';
+
+const PLATE_OBJECT_RE = /(?:^|\/)plate-[a-f0-9]{24}-(?:web|master)\.(?:jpe?g|png|webp)$/i;
+
+/**
+ * True when an image URL is a generated placeholder rather than a real
+ * photograph: a vaulted editorial plate (`plate-<hash>-web.jpg` /
+ * `-master.jpg`) or the generic email-image fallback. Works on full bucket
+ * URLs, bare storage paths and `/_next/image?url=...` optimizer URLs.
+ * Plates vaulted before the `plate-` naming carry an ordinary content-hash
+ * name; those are recognized at vault-row level by `isVanguardPlateVaultRecord`.
+ */
+export function isVanguardPlateImageUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return false;
+    if (/[?&]fallback=1\b/.test(u)) return true;
+    const optimized = u.match(/^\/_next\/image\?(?:.*&)?url=([^&#]+)/);
+    if (optimized) {
+        let inner = '';
+        try {
+            inner = decodeURIComponent(optimized[1]);
+        } catch {
+            inner = '';
+        }
+        return inner ? isVanguardPlateImageUrl(inner) : false;
+    }
+    const path = u.split('#')[0].split('?')[0];
+    return PLATE_OBJECT_RE.test(path);
+}
+
+/** Storage object paths for one vaulted picture; plates get the `plate-` prefix. */
+export function magazineVaultObjectPaths(period, hashPrefix, { plate = false } = {}) {
+    const name = `${plate ? MAGAZINE_PLATE_FILE_PREFIX : ''}${String(hashPrefix || '')}`;
+    return {
+        masterPath: `${period}/${name}-master.jpg`,
+        webPath: `${period}/${name}-web.jpg`,
+    };
 }
 
 const MAGAZINE_IMAGE_ROLES = new Set(['photo', 'art', 'spot', 'video', 'none']);

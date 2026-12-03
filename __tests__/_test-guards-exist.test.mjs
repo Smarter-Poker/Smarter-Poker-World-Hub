@@ -881,6 +881,9 @@ const REQUIRED_TEST_FILES = [
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    '__tests__/magazine-reader-and-preview.law.test.mjs',
+    '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-layout-pass3.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
 ];
@@ -1049,6 +1052,10 @@ import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
+// Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
+import './magazine-reader-and-preview.law.test.mjs';
+import './magazine-vault-plate.law.test.mjs';
+import './magazine-layout-pass3.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
