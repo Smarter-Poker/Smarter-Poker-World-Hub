@@ -15,7 +15,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 import { buildNightlyRpc, NIGHTLY_ACTIONS, projectNightlyDto } from '../src/lib/trivia/nightlyTournamentPolicy.mjs';
 import { buildSecondChanceModel } from '../src/components/trivia/tournaments/secondChanceModel.mjs';
@@ -36,7 +36,8 @@ test('installs OFF, asserts OFF, and the award step returns at once while off', 
         const block = body.slice(start, body.indexOf('$function$;', start));
         assert.match(block, /IF NOT public\.trivia_event_flag_enabled\('second_chance'\) THEN\s+RETURN/, `${fn} checks the switch first`);
     }
-    assert.doesNotMatch(body, /trivia_event_flag_set\(/, 'the migration never turns a switch on');
+    assert.doesNotMatch(body, /SELECT\s+public\.trivia_event_flag_set\(|PERFORM\s+public\.trivia_event_flag_set\(/, 'the migration never turns a switch on');
+    assert.doesNotMatch(body, /UPDATE public\.trivia_event_flags\s+SET enabled = true/i);
 });
 
 test('the source event is read only, and only once it is settled', () => {
@@ -95,6 +96,24 @@ test('the 20:00 America/Chicago nightly creation path is untouched and schedulin
         const rule = read(`supabase/migrations/${installed}`);
         assert.match(rule, /'public nightly instance must start at 20:00 America\/Chicago on its local date'/);
         assert.match(rule, /c_tz constant text := 'America\/Chicago';\s+c_time constant time := time '20:00';/);
+    }
+});
+
+test('the 1 PM CT switch cannot be turned on while the per-slot index is missing', () => {
+    // Root cause (round 1): the switch could be on while the per-date unique index
+    // turned every 1 PM insert into ON CONFLICT DO NOTHING, creating nothing, silently.
+    assert.match(body, /IF p_key = ''second_daily_start'' AND p_enabled\\n'/);
+    assert.match(body, /to_regclass\(''public\.trivia_tournaments_v2_public_nightly_slot_uidx''\) IS NULL THEN/);
+    assert.match(body, /'slot_index_missing'\) = 0 THEN\s+RAISE EXCEPTION 'post-apply assertion failed: the flag setter does not refuse a missing slot index'/);
+    // The index migration builds the new index BEFORE dropping the old one.
+    const indexPath = 'supabase/migrations/20261203070312_trivia_second_daily_slot_index.sql';
+    if (!existsSync(new URL(`../${indexPath}`, import.meta.url))) return;
+    const index = read(indexPath);
+    const createAt = index.indexOf('CREATE UNIQUE INDEX trivia_tournaments_v2_public_nightly_slot_uidx');
+    const dropAt = index.indexOf('DROP INDEX public.trivia_tournaments_v2_public_nightly_date_uidx;');
+    if (createAt >= 0 || dropAt >= 0) {
+        assert.ok(createAt > 0 && dropAt > createAt, 'new index first, old index dropped after');
+        assert.match(index, /\(schedule_timezone, scheduled_local_date, scheduled_local_time\)\n WHERE schedule_kind = 'public_nightly';/);
     }
 });
 

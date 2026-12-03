@@ -427,7 +427,34 @@ REVOKE ALL ON FUNCTION public.trivia_ledger_second_chance_free_entry(text, uuid,
 REVOKE ALL ON FUNCTION public.trivia_tournament_second_chance_v1(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.trivia_tournament_second_chance_v1(uuid, uuid) TO service_role;
 
--- 10. Post-apply assertions --------------------------------------------------
+-- 10. Hardening for the second daily start (root cause of a silent no-op) ----
+--     The 1 PM CT switch could be turned on while the per-slot unique index
+--     (20261203070312) was missing; every scheduler tick would then insert the
+--     1 PM instance into ON CONFLICT DO NOTHING and create nothing, silently.
+--     The setter now refuses that state instead of accepting a switch that
+--     cannot work.
+DO $flagset$
+DECLARE
+    v_def text := pg_catalog.pg_get_functiondef('public.trivia_event_flag_set(text,boolean,text)'::regprocedure);
+    c_update constant text := E'    UPDATE public.trivia_event_flags\n';
+BEGIN
+    IF strpos(v_def, 'slot_index_missing') > 0 THEN
+        RAISE EXCEPTION 'trivia_event_flag_set already refuses the missing slot index';
+    END IF;
+    IF (length(v_def) - length(replace(v_def, c_update, ''))) / length(c_update) <> 1 THEN
+        RAISE EXCEPTION 'trivia_event_flag_set has moved: anchor not found exactly once';
+    END IF;
+    v_def := replace(v_def, c_update,
+           E'    IF p_key = ''second_daily_start'' AND p_enabled\n'
+        || E'       AND pg_catalog.to_regclass(''public.trivia_tournaments_v2_public_nightly_slot_uidx'') IS NULL THEN\n'
+        || E'        RETURN jsonb_build_object(''success'', false, ''error'', ''slot_index_missing'');\n'
+        || E'    END IF;\n'
+        || c_update);
+    EXECUTE v_def;
+END;
+$flagset$;
+
+-- 11. Post-apply assertions --------------------------------------------------
 DO $assert$
 DECLARE
     v_admit text := pg_catalog.pg_get_functiondef('public.trivia_tournament_admit(uuid,uuid,text,text,bigint)'::regprocedure);
@@ -445,6 +472,10 @@ BEGIN
        OR strpos(v_rec, 'time ''20:00''') = 0
        OR strpos(v_rec, '''nightly:'' || c_tz') = 0 THEN
         RAISE EXCEPTION 'post-apply assertion failed: reconcile lost the 20:00 nightly or the award step';
+    END IF;
+    IF strpos(pg_catalog.pg_get_functiondef('public.trivia_event_flag_set(text,boolean,text)'::regprocedure),
+              'slot_index_missing') = 0 THEN
+        RAISE EXCEPTION 'post-apply assertion failed: the flag setter does not refuse a missing slot index';
     END IF;
     IF (public.trivia_second_chance_decide_recent_v1() ->> 'enabled')::boolean THEN
         RAISE EXCEPTION 'post-apply assertion failed: the award step ran while switched off';
