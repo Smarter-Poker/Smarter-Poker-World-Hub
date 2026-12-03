@@ -1045,6 +1045,18 @@
       "sha256": "b377a029f8763135acdfce1738d7c3bf2f548e8bf9291113a209b3ecd689fd2d",
       "installedVersion": "20261203103412",
       "installedName": "growth_reddit_welcome_and_arena_referral"
+    },
+    {
+      "path": "supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql",
+      "sha256": "1663639c458b10cf96b84c3a47d54113aa15cb753650225c7572fca2211489a3",
+      "installedVersion": "20261203162500",
+      "installedName": "messenger_payment_requires_receiving_side"
+    },
+    {
+      "path": "supabase/migrations/20261203210509_union_statements_share_messenger_receipts.sql",
+      "sha256": "bfd7484f41b8d1c981dd05219606747cb36f8c00a6b342b55b582beabf6552da",
+      "installedVersion": "20261203210509",
+      "installedName": "union_statements_share_messenger_receipts"
     }
   ]
 }
