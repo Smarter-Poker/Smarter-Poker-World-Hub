@@ -12,12 +12,11 @@
  *   - page.runIndex / page.runLength: opener versus continuation pages.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     MAGAZINE_MASTHEAD,
     MAGAZINE_POSTAL_ADDRESS,
     MAGAZINE_SITE_URL,
-    MAGAZINE_TAGLINE,
     MAGAZINE_TOC_GROUPS,
     buildMagazineQrDataUri,
     formatChipsOnly,
@@ -79,12 +78,63 @@ export function formatReadableShortPath(rawUrl) {
                   return rest ? `?${rest}` : '';
               })()
             : '';
-        const full = `smarter.poker${parsed.pathname === '/' ? '' : parsed.pathname}${searchPart}`;
+        // Tracking tokens (pt, ref, token, sig) are for the scanner, never for the printed label.
+        const cleanSearch = (() => {
+            if (!searchPart) return '';
+            const p = new URLSearchParams(searchPart.slice(1));
+            ['pt', 'ref', 'token', 'sig', 't', 'src', 'code'].forEach((k) => p.delete(k));
+            const rest = p.toString();
+            return rest ? `?${rest}` : '';
+        })();
+        const full = `smarter.poker${parsed.pathname === '/' ? '' : parsed.pathname}${cleanSearch}`;
         return full.length > 44 ? `${full.slice(0, 41)}...` : full;
     } catch {
         return 'smarter.poker/hub/magazine';
     }
 }
+
+// RENDERER_PURE_HELPERS_START (pure, no React or DOM; the layout law test evaluates this block)
+const MAGAZINE_SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'vs']);
+
+/** Title Case for short player-facing labels (categories, tags). Leaves acronyms and brand casing alone. */
+export function magazineTitleCase(val) {
+    const raw = String(val ?? '').trim();
+    if (!raw) return '';
+    return raw
+        .split(/\s+/)
+        .map((w, i) => {
+            if (/[A-Z]/.test(w.slice(1)) || /\d/.test(w) || /\./.test(w)) return w;
+            const lower = w.toLowerCase();
+            if (i > 0 && MAGAZINE_SMALL_WORDS.has(lower)) return lower;
+            return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join(' ');
+}
+
+/** "1 Reader Vote" / "1,204 Reader Votes". */
+export function magazineReaderVotesLabel(total) {
+    const n = Math.max(0, Math.round(Number(total) || 0));
+    return `${n.toLocaleString('en-US')} Reader ${n === 1 ? 'Vote' : 'Votes'}`;
+}
+
+/** The verdict label sits under the big percentage, so a leading "74%" in the label is dropped. */
+export function magazineVerdictLabel(label, pct) {
+    const clean = String(label ?? '').trim();
+    if (!clean) return 'Solver Frequency';
+    const stripped = clean.replace(/^\s*\d{1,3}(?:\.\d+)?\s*%\s*(?:of the time\s*)?[:,;]?\s*/i, '');
+    if (pct == null || stripped === clean) return clean;
+    return stripped ? stripped.charAt(0).toUpperCase() + stripped.slice(1) : 'Solver Frequency';
+}
+
+/** Contents entries read in page order inside each group. Entries with no page number go last. */
+export function sortMagazineTocEntries(list) {
+    return (Array.isArray(list) ? list : [])
+        .map((it, idx) => ({ it, idx, n: Number(it?.pageNumber) || Number.POSITIVE_INFINITY }))
+        .sort((a, b) => a.n - b.n || a.idx - b.idx)
+        .map((x) => x.it);
+}
+
+// RENDERER_PURE_HELPERS_END
 
 function cleanText(val, fallback = '') {
     const out = stripMagazineDashes(val ?? '');
@@ -178,7 +228,9 @@ function MagImg({ src, alt = '', className, mode, style }) {
             className={className}
             style={style}
             onError={handleMagazineImageError}
-            loading={isPrint(mode) ? 'eager' : 'lazy'}
+            // The flipbook mounts only the spread on screen (neighbours are
+            // preloaded by the page), so every mounted picture is wanted now.
+            loading="eager"
             decoding="async"
         />
     );
@@ -206,15 +258,22 @@ function MagLink({ href, mode, className, children }) {
     return <span className={className}>{children}</span>;
 }
 
+function ratioNumber(ratio) {
+    const [w, h] = String(ratio || '').split('/').map((v) => Number(v.trim()));
+    return w > 0 && h > 0 ? Number((w / h).toFixed(4)) : undefined;
+}
+
 function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href }) {
     if (!src) return null;
     // fill: the figure takes whatever height the page has left and, through a
     // container query in magazine-print.css, drops out entirely when that space
     // is too shallow to show the art, so a crowded page never prints a sliver.
+    const fixedShape = !flex && !fill;
     const frame = (
         <div
             className={`spm-figure__frame${contain ? ' spm-figure__frame--contain' : ''}`}
             style={flex ? { flex: '1 1 auto', minHeight: 0 } : fill ? undefined : { aspectRatio: ratio }}
+            data-spm-ratio={fixedShape ? ratioNumber(ratio) : undefined}
         >
             <MagImg src={src} alt={alt || caption || ''} mode={mode} />
             {play ? <span className="spm-play" aria-hidden="true" /> : null}
@@ -301,7 +360,12 @@ function Copy({ paragraphs, dropcap = false, cols = false, endmark = false, styl
 function PullQuote({ text }) {
     const clean = cleanText(text);
     if (!clean) return null;
-    return <blockquote className="spm-pullquote">{clean}</blockquote>;
+    // A pull quote repeats the copy, so it is the first block a crowded page gives up.
+    return (
+        <blockquote className="spm-pullquote" data-spm-optional="6">
+            {clean}
+        </blockquote>
+    );
 }
 
 function Byline({ byline, label = 'By' }) {
@@ -354,15 +418,21 @@ function SectionHead({ kicker, headline, deck, size = '', byline, bylineLabel })
     );
 }
 
-function Briefs({ items, mode, grid = false }) {
+function Briefs({ items, mode, grid = false, fill = false }) {
     if (!items.length) return null;
     return (
-        <div className={grid ? 'spm-grid-2' : undefined}>
+        <div className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : ''].filter(Boolean).join(' ') || undefined}>
             {items.map((it, i) => {
                 const thumb = itemPicture(it, mode);
-                const meta = [it.duration, it.category, it.sourceName || it.byline].filter(Boolean).map((v) => cleanText(v));
+                const meta = [it.duration, magazineTitleCase(it.category), it.sourceName || it.byline]
+                    .filter(Boolean)
+                    .map((v) => cleanText(v));
                 return (
-                    <article key={i} className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}`}>
+                    <article
+                        key={i}
+                        className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}`}
+                        data-spm-optional={i > 0 ? String(10 + i) : undefined}
+                    >
                         {thumb ? (
                             <div className="spm-brief__thumb" data-spm-figure="1">
                                 <MagImg src={thumb} alt={cleanText(it.headline || it.title)} mode={mode} />
@@ -474,7 +544,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
             </div>
             <div className="spm-cover-foot">
                 <span>Smarter.Poker</span>
-                <span>{MAGAZINE_TAGLINE.split(',')[0]}</span>
+                <span>{issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod) || 'The Poker Magazine'}</span>
             </div>
         </>
     );
@@ -545,7 +615,7 @@ function EditorFirstHandLayout({ page, issueMeta, mode }) {
                 </div>
                 <div className="spm-stack">
                     {masthead.length ? (
-                        <div className="spm-box">
+                        <div className="spm-box" data-spm-optional="2">
                             <div className="spm-box__title">Masthead</div>
                             {masthead.map((m, i) => (
                                 <div key={i} className="spm-masthead-row">
@@ -556,7 +626,7 @@ function EditorFirstHandLayout({ page, issueMeta, mode }) {
                         </div>
                     ) : null}
                     {Array.isArray(page?.stats) && page.stats.length ? (
-                        <div className="spm-box">
+                        <div className="spm-box" data-spm-optional="4">
                             <div className="spm-box__title">This Issue By The Numbers</div>
                             <Stats stats={page.stats} cols={2} />
                         </div>
@@ -576,9 +646,9 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
             : (issueMeta?.toc || []).filter((_, idx) => (isLeft ? idx % 2 === 0 : idx % 2 === 1));
     const grouped = MAGAZINE_TOC_GROUPS.map((grp) => ({
         ...grp,
-        entries: rawItems.filter((it) => (it?.tocGroup || it?.group || 'departments') === grp.key),
+        entries: sortMagazineTocEntries(rawItems.filter((it) => (it?.tocGroup || it?.group || 'departments') === grp.key)),
     })).filter((g) => g.entries.length);
-    const groups = grouped.length ? grouped : [{ key: 'all', label: 'In This Issue', entries: rawItems }];
+    const groups = grouped.length ? grouped : [{ key: 'all', label: 'In This Issue', entries: sortMagazineTocEntries(rawItems) }];
     const art = pagePicture(page, mode);
     const canJump = !isPrint(mode) && typeof onSelectPage === 'function';
     const period = issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod);
@@ -615,7 +685,7 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                     <span className="spm-kicker">{period}</span>
                 </div>
             ) : null}
-            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} ratio="16 / 8" /> : null}
+            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" /> : null}
             <div className="spm-stack">
                 {groups.map((g) => (
                     <section key={g.key} className="spm-toc-group">
@@ -660,7 +730,7 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                         mode={mode}
                         ratio={isOpener ? '16 / 8' : '16 / 9'}
                         caption={caption}
-                        credit={leadSource && !caption ? `Photo: ${leadSource}` : caption ? 'Photo' : ''}
+                        credit={caption && leadSource ? `Photo: ${leadSource}` : ''}
                         href={lead.url}
                     />
                     <h3 className="spm-headline spm-headline--md">
@@ -669,7 +739,9 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                         </MagLink>
                     </h3>
                     <Copy paragraphs={[lead.summary]} />
-                    {leadSource ? <div className="spm-brief__source">{`Source: ${leadSource}`}</div> : null}
+                    {leadSource ? (
+                        <div className="spm-brief__source">{`${art && !caption ? 'Story And Photo' : 'Story'}: ${leadSource}`}</div>
+                    ) : null}
                 </article>
             ) : null}
             <Briefs items={rest} mode={mode} />
@@ -1115,10 +1187,10 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section="The Strategy Lab">
             <SectionHead kicker={`Solver Verdict • ${labLabel}`} headline={page?.headline} size="md" deck={page?.subheadline} />
-            <div className="spm-verdict">
+            <div className="spm-verdict spm-verdict-fill">
                 <div>
                     {solverPct != null ? <div className="spm-bignum">{`${solverPct}%`}</div> : null}
-                    <div className="spm-stat__label">{cleanText(spot.solverFrequency, 'Solver Frequency')}</div>
+                    <div className="spm-stat__label">{magazineVerdictLabel(cleanText(spot.solverFrequency), solverPct)}</div>
                 </div>
                 <div>
                     {options.map((o) => {
@@ -1135,7 +1207,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                         );
                     })}
                     <div className="spm-caption">
-                        {totalVotes > 0 ? `${totalVotes.toLocaleString('en-US')} reader votes` : 'Reader voting is open on Smarter.Poker'}
+                        {totalVotes > 0 ? magazineReaderVotesLabel(totalVotes) : 'Reader Voting Is Open On Smarter.Poker'}
                     </div>
                 </div>
             </div>
@@ -1212,7 +1284,7 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                 })}
             </div>
             {isLast && answerKey.length ? (
-                <div className="spm-box">
+                <div className="spm-box spm-answer-key">
                     <div className="spm-box__title">Answer Key</div>
                     {answerKey.map((a, i) => (
                         <p key={i} className="spm-caption spm-answer">
@@ -1295,7 +1367,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
                     </tbody>
                 </table>
             ) : (
-                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} />
+                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill />
             )}
             <div className="spm-push">
                 <QrBlock page={page} mode={mode} />
@@ -1339,9 +1411,152 @@ const DARK_KINDS = new Set([
     'back_cover',
 ]);
 
+/* ------------------------------------------------------------------ */
+/* Copyfit                                                             */
+/* ------------------------------------------------------------------ */
+
+// Text scale bounds for one page. Text grows to fill a short page and shrinks
+// before anything is dropped from a long one.
+// COPYFIT_START (DOM only, no React; the layout law test runs this block against a fake page)
+export const MAGAZINE_FIT_MIN = 0.86;
+export const MAGAZINE_FIT_MAX = 1.22;
+const FIT_STEP = 0.02;
+// A picture squeezed below this share of the page width reads as a sliver, so
+// the page leaves it out instead.
+export const MAGAZINE_MIN_FIGURE_SHARE = 0.11;
+
+function bodyOverflows(body) {
+    return body.scrollHeight > body.clientHeight + 1;
+}
+
+/** True when a fixed-shape picture has been squeezed shorter than its shape. */
+function figuresSqueezed(body) {
+    return Array.from(body.querySelectorAll('.spm-figure__frame[data-spm-ratio]')).some((frame) => {
+        if (frame.closest('[data-spm-fit-hidden="1"]')) return false;
+        const ratio = Number(frame.dataset.spmRatio);
+        const box = frame.getBoundingClientRect();
+        return ratio > 0 && box.width > 0 && box.height < (box.width / ratio) * 0.97;
+    });
+}
+
+/**
+ * Fit one page body: shrink figures that became slivers out of the page, then
+ * search the largest text scale that still fits, then drop optional blocks
+ * (highest data-spm-optional first) until the page fits. Pure DOM, no React
+ * state, so the first paint is already the fitted page.
+ */
+export function fitMagazineBody(body, sheetWidth) {
+    if (!body || !sheetWidth) return { scale: 1, dropped: 0 };
+    const setScale = (v) => body.style.setProperty('--spm-fit', v.toFixed(2));
+    const hideSlivers = () => {
+        let hidden = 0;
+        body.querySelectorAll('.spm-figure').forEach((fig) => {
+            if (fig.dataset.spmFitHidden === '1') return;
+            const frame = fig.querySelector('.spm-figure__frame');
+            if (frame && frame.getBoundingClientRect().height < sheetWidth * MAGAZINE_MIN_FIGURE_SHARE) {
+                fig.style.display = 'none';
+                fig.dataset.spmFitHidden = '1';
+                hidden += 1;
+            }
+        });
+        return hidden;
+    };
+    // Pass 1: the largest text scale where the page fits and every fixed
+    // shape picture keeps its full shape. Pass 2 (a long page): the largest
+    // scale down to 0.94 that fits by trimming picture height. Otherwise the
+    // smallest scale, and optional blocks go.
+    setScale(1);
+    hideSlivers();
+    const grid = [];
+    for (let v = MAGAZINE_FIT_MAX; v >= MAGAZINE_FIT_MIN - 1e-9; v -= FIT_STEP) grid.push(Number(v.toFixed(2)));
+    const fitsAt = (v, allowSqueeze) => {
+        setScale(v);
+        return !bodyOverflows(body) && (allowSqueeze || !figuresSqueezed(body));
+    };
+    let scale = grid.find((v) => fitsAt(v, false));
+    if (scale === undefined) scale = grid.filter((v) => v >= 0.94).find((v) => fitsAt(v, true));
+    if (scale === undefined) scale = MAGAZINE_FIT_MIN;
+    setScale(scale);
+    hideSlivers();
+    let dropped = 0;
+    if (bodyOverflows(body)) {
+        const optional = Array.from(body.querySelectorAll('[data-spm-optional]')).sort(
+            (a, b) => Number(b.dataset.spmOptional) - Number(a.dataset.spmOptional)
+        );
+        for (const el of optional) {
+            if (!bodyOverflows(body)) break;
+            el.style.display = 'none';
+            dropped += 1;
+        }
+    }
+    return { scale, dropped };
+}
+
+// COPYFIT_END
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+function useMagazineCopyfit(ref, key) {
+    useIsoLayoutEffect(() => {
+        const sheet = ref.current;
+        if (!sheet || typeof window === 'undefined') return undefined;
+        let cancelled = false;
+        const run = () => {
+            if (cancelled) return;
+            const width = sheet.getBoundingClientRect().width;
+            sheet.querySelectorAll('.spm-body, .spm-fit').forEach((body) => {
+                body.querySelectorAll('[data-spm-fit-hidden="1"]').forEach((el) => {
+                    el.style.display = '';
+                    delete el.dataset.spmFitHidden;
+                });
+                body.querySelectorAll('[data-spm-optional]').forEach((el) => {
+                    el.style.display = '';
+                });
+                fitMagazineBody(body, width);
+            });
+        };
+        run();
+        // Web fonts change line breaks once they load.
+        if (document.fonts?.ready) document.fonts.ready.then(run).catch(() => {});
+        // Late images and a resized window change the page too; re-fit once per frame at most.
+        let frame = 0;
+        let lastWidth = sheet.getBoundingClientRect().width;
+        const schedule = () => {
+            if (frame) return;
+            frame = window.requestAnimationFrame(() => {
+                frame = 0;
+                run();
+            });
+        };
+        const onLoad = (e) => {
+            if (e.target?.tagName === 'IMG') schedule();
+        };
+        sheet.addEventListener('load', onLoad, true);
+        const observer =
+            typeof ResizeObserver === 'function'
+                ? new ResizeObserver(() => {
+                      const w = sheet.getBoundingClientRect().width;
+                      if (Math.abs(w - lastWidth) > 2) {
+                          lastWidth = w;
+                          schedule();
+                      }
+                  })
+                : null;
+        observer?.observe(sheet);
+        return () => {
+            cancelled = true;
+            if (frame) window.cancelAnimationFrame(frame);
+            sheet.removeEventListener('load', onLoad, true);
+            observer?.disconnect();
+        };
+    }, [key]);
+}
+
 export function MagazinePageSheet({ page, issueMeta = {}, mode = 'screen', onSelectPage, style = {} }) {
     const kind = String(page?.kind || 'news_rail');
     const props = { page, issueMeta, mode };
+    const sheetRef = useRef(null);
+    useMagazineCopyfit(sheetRef, `${page?.pageNumber || 0}:${kind}:${page?.headline || ''}`);
 
     let inner = null;
     if (kind === 'front_cover') {
@@ -1381,6 +1596,7 @@ export function MagazinePageSheet({ page, issueMeta = {}, mode = 'screen', onSel
 
     return (
         <div
+            ref={sheetRef}
             className={`spm-sheet${DARK_KINDS.has(kind) ? ' spm-sheet--dark' : ''}`}
             data-magazine-page={page?.pageNumber || 1}
             data-magazine-kind={kind}

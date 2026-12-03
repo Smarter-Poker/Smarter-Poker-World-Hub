@@ -85,7 +85,7 @@ export async function getServerSideProps({ res }) {
     res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
 
     let issues = [];
-    let previewIssue = null;
+    const previewIssue = null;
 
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
@@ -100,22 +100,10 @@ export async function getServerSideProps({ res }) {
             .order('issue_number', { ascending: false })
             .limit(48);
 
+        // Only published issues are public. Drafts in review are opened by an admin
+        // from the newsletter desk through the token-gated ?preview=1 reader.
         if (Array.isArray(publishedRows) && publishedRows.length > 0) {
             issues = publishedRows.map(summarizeIssueRow);
-        } else {
-            const { data: draftRows } = await sb
-                .from('magazine_issues')
-                .select(
-                    'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, cover_image_url, status, page_count, published_at, manifest_json'
-                )
-                // in-list: bounded to 2 non-published preview statuses
-                .in('status', ['review', 'accumulating'])
-                .order('issue_number', { ascending: false })
-                .limit(1);
-
-            if (Array.isArray(draftRows) && draftRows.length > 0) {
-                previewIssue = summarizeIssueRow(draftRows[0]);
-            }
         }
     } catch (err) {
         console.warn('[magazine/index] SSR fallback:', err?.message || err);
