@@ -89,3 +89,33 @@ test('legacy queue migration and simultaneous replay retain other lessons and ot
   await flushOfflineCompletionQueue(() => assert.fail('wrong account replay'), 'a', () => 'b');
   assert.equal(getOfflineCompletionQueue('a').length, 2);
 });
+
+import { foundationDrillState } from '../src/lib/academy/foundationPractice.mjs';
+import { feltWagerLimits } from '../src/lib/academy/feltWagers.mjs';
+
+test('guided hands reveal only known cards, resolve exactly five, and distinguish returned from won chips', () => {
+  assert.equal(foundationDrillState('showdown').showOpponent, false);
+  const reveal = foundationDrillState('showdown', 'reveal', 'A');
+  assert.equal(reveal.correct, true);
+  assert.deepEqual(new Set(reveal.winningCards), new Set(['As', 'Ac', 'Kd', 'Qd', '8h']));
+  const split = foundationDrillState('split', 'reveal', 'split');
+  assert.equal(split.correct, true);
+  assert.deepEqual(new Set(split.winningCards), new Set(split.board));
+  assert.equal(foundationDrillState('check', 'reveal', 'check').pot, 4);
+  assert.equal(foundationDrillState('check', 'reveal', 'raise').pot, 8);
+  assert.equal(foundationDrillState('fold', 'reveal', 'fold').showOpponent, false);
+  assert.equal(foundationDrillState('fold', 'reveal', 'fold').pot, 20);
+  assert.equal(foundationDrillState('fold', 'replay', 'fold').judgment.winner, 'A');
+  assert.equal(foundationDrillState('fold', 'reveal', 'call').pot, 140);
+  assert.equal(foundationDrillState('uncalled', 'reveal', 'twenty').pot, 12);
+  assert.equal(foundationDrillState('fold', 'replay', 'invalid').showOpponent, false);
+});
+
+test('calling and raising use posted chips, the last raise and effective stacks', () => {
+  assert.deepEqual(feltWagerLimits({heroStack: 98, villainStack: 94, posted: 2, opponentBet: 6, preflop: true}),
+    {call: 4, minimum: 10, maximum: 100, canRaise: true});
+  assert.deepEqual(feltWagerLimits({heroStack: 9, villainStack: 45, opponentBet: 12}),
+    {call: 9, minimum: 9, maximum: 9, canRaise: false});
+  assert.deepEqual(feltWagerLimits({heroStack: 47, villainStack: 0, opponentBet: 8}),
+    {call: 8, minimum: 8, maximum: 8, canRaise: false});
+});

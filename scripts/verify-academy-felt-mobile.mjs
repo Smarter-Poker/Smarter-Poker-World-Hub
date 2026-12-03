@@ -102,4 +102,71 @@ export async function verifyAcademyFeltMobile({ page, baseURL, report, auditUser
   assert.equal(results.hands, 37);
   assert.equal(results.streets, 148);
   assert.equal(results.scorecards, 6);
+  await verifyFoundationHands({ page, baseURL, report });
+  await saveEvidence?.();
+}
+
+export async function verifyFoundationHands({ page, baseURL, report }) {
+  const link = (name) => page.getByRole('link', { name });
+  const table = page.locator('[data-arena-table]');
+  const pot = async amount => assert.match(await table.locator('[data-arena-pot]').innerText(), new RegExp('\\b' + amount + ' chips?\\b', 'i'));
+  async function chooseHand(id, title) {
+    await page.goto(baseURL + '/hub/training/academy/felt-lab?drill=' + id, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', {name: title, exact: true}).waitFor();
+    await table.locator('[data-arena-hero-cards] img').first().waitFor();
+    assert.equal(await table.locator('[data-arena-seat]').count(), 2);
+    assert.equal(await table.locator('[data-arena-villain-cards]').count(), 0);
+  }
+  async function fiveCards() {
+    const marked = table.locator('[data-winning-card=true]');
+    await marked.nth(4).waitFor();
+    assert.equal(await marked.count(), 5);
+    return marked.evaluateAll(nodes => nodes.map(node => node.dataset.arenaCard));
+  }
+
+  await chooseHand('showdown', /Your First Showdown/i);
+  assert.equal(await table.locator('[data-arena-card-backs] img').count(), 2);
+  await link(/^Turn Over the Hands$/i).tap();
+  await table.locator('[data-arena-villain-cards] [data-arena-card]').nth(1).waitFor();
+  await link(/^You Win$/i).tap();
+  const showdown = await fiveCards();
+  assert.deepEqual(new Set(showdown), new Set(['As', 'Kd', 'Ac', 'Qd', '8h']));
+  await link(/^Replay This Decision$/i).tap();
+  await link(/^Turn Over the Hands$/i).waitFor();
+  assert.equal(await table.locator('[data-arena-villain-cards]').count(), 0);
+
+  await chooseHand('check', /Check Your Big Blind/i);
+  await link(/^Check · Add 0$/i).tap();
+  await table.locator('[data-arena-board] [data-arena-card]').nth(2).waitFor();
+  await pot(4);
+  await link(/^Replay This Decision$/i).tap();
+  await link(/^Raise To 4 · Add 2$/i).tap();
+  await page.getByRole('heading', {name: /Review Your Choice/i}).waitFor();
+  await pot(8);
+
+  await chooseHand('fold', /Make a Good Fold/i);
+  await pot(80);
+  await link(/^Fold · Add 0$/i).tap();
+  await page.getByRole('heading', {name: /Good Fold/i}).waitFor();
+  await pot(20);
+  assert.equal(await table.locator('[data-arena-villain-cards]').count(), 0);
+  await link(/^Explore a Possible River$/i).tap();
+  const foldRiver = await fiveCards();
+  assert.deepEqual(new Set(foldRiver), new Set(['Qh','Jh','7h','2h','9h']));
+  await table.locator('[data-arena-villain-cards] [data-arena-card]').nth(1).waitFor();
+
+  await chooseHand('split', /Share a Split Pot/i);
+  await link(/^Turn Over the Hands$/i).tap();
+  await link(/^Split the Pot$/i).tap();
+  const split = await fiveCards();
+  assert.deepEqual(new Set(split), new Set(['As','Ks','Qs','Js','Ts']));
+  await pot(24);
+
+  await chooseHand('uncalled', /Return an Uncalled Bet/i);
+  await link(/^20 Chips$/i).tap();
+  await page.getByRole('heading', {name: /That’s Right/i}).waitFor();
+  await pot(12);
+  assert.equal(await table.locator('[data-arena-villain-cards]').count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  report.foundationPractice = { showdown, split, goodFold: true, possibleRiver: foldRiver, bigBlindPot: 4, raisedPot: 8, uncalledReturned: 20, uncalledPot: 12 };
 }

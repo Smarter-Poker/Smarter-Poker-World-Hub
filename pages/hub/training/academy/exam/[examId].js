@@ -37,6 +37,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
@@ -58,6 +59,8 @@ import InlineLingoHighlighter from '../../../../../src/components/training/acade
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+const AcademyTransferCheck = dynamic(() => import('../../../../../src/components/training/academy/AcademyTransferCheck'));
 
 const JarvisBeginnerTutor = dynamic(
   () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
@@ -271,6 +274,10 @@ export default function AcademyExamPage() {
   }, [router.isReady, examId, queryMode]);
 
   const questions = assessment?.questions || [];
+  useEffect(() => {
+    const index = assessment?.questions?.findIndex(q => q.id === router.query.question);
+    if (index >= 0) setFocusIdx(index);
+  }, [assessment, router.query.question]);
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
   const activeQuestion = questions[focusIdx] || questions[0] || null;
@@ -490,7 +497,7 @@ export default function AcademyExamPage() {
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
           <AcademyCourseNav />
-          <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<p>Choose One Answer Per Question. You Can Revisit A Question Before Submitting Your Answers.</p>} />
+          <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Revisit A Question Before Submitting Your Answers.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
 
           {(!authUser?.id || needsSignIn) && !loading && (
             <div className="sd-panel">
@@ -992,6 +999,7 @@ export default function AcademyExamPage() {
                           {idx + 1}. {r.prompt}
                         </strong>
                       </div>
+                      <details><summary style={{ minHeight: 44, alignContent: 'center' }}>Question Help</summary><AcademySpotReport label={r.questionId} href={`/hub/training/academy/exam/${examId}?question=${r.questionId}`} excerpt={r.prompt} /></details>
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
                           <strong>Your Answer:</strong>{' '}
@@ -1008,6 +1016,9 @@ export default function AcademyExamPage() {
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>
                           <InlineLingoHighlighter text={r.explanation || ''} />
                         </div>
+                        {!r.isCorrect && reviewMeta && (
+                          <AcademyTransferCheck key={r.questionId} lessonId={reviewMeta.id} />
+                        )}
                         {!r.isCorrect && (
                           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                             <button className="sd-button"
@@ -1419,6 +1430,7 @@ export default function AcademyExamPage() {
                               disabled={submitting}
                               onClick={() => {
                                 haptic('light');
+                                setFocusIdx(idx);
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
                               style={{

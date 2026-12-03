@@ -5,7 +5,7 @@ import { auditAcademyCourseLabs } from './academy-mobile-labs.mjs';
 const exact = text => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
 const button = (page, name) => page.getByRole('button', { name: exact(name) });
 
-async function answerAndGrade(page, questions, reviewedAnswers) {
+async function answerAndGrade(page, questions, reviewedAnswers, measureSlowPhone = false) {
   // Exercise all four controls across a first attempt. A retake uses only the
   // feedback already visible to this learner after their graded submission.
   await button(page, 'All Questions').tap();
@@ -15,17 +15,34 @@ async function answerAndGrade(page, questions, reviewedAnswers) {
     await button(card, label).tap();
     assert.equal(await button(card, label).getAttribute('aria-pressed'), 'true', question.id);
   }
-  const [response] = await Promise.all([
-    page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/grade' && res.request().method() === 'POST'),
-    button(page, 'Check My Answers').tap(),
-  ]);
-  assert.equal(response.status(), 200);
-  const result = await response.json();
-  assert.equal(result.success, true);
-  assert.equal(result.graded.totalCount, questions.length);
-  await page.getByRole('heading', { name: /Detailed Answer Review/i }).waitFor();
-  assert.ok(result.attemptId, 'missing persisted assessment receipt');
-  return { ...result.graded, attemptId: result.attemptId };
+  // Measure one normal mobile quiz submission under the same constrained
+  // connection and CPU profile as the public lesson/table measurements.
+  const network = measureSlowPhone ? await page.context().newCDPSession(page) : null;
+  if (network) {
+    await network.send('Network.enable');
+    await network.send('Network.emulateNetworkConditions', {offline: false, latency: 120, downloadThroughput: 200000, uploadThroughput: 90000});
+    await network.send('Emulation.setCPUThrottlingRate', {rate: 4});
+  }
+  try {
+    const submittedAt = Date.now();
+    const [response] = await Promise.all([
+      page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/grade' && res.request().method() === 'POST'),
+      button(page, 'Check My Answers').tap(),
+    ]);
+    assert.equal(response.status(), 200);
+    const result = await response.json();
+    assert.equal(result.success, true);
+    assert.equal(result.graded.totalCount, questions.length);
+    await page.getByRole('heading', { name: /Detailed Answer Review/i }).waitFor();
+    assert.ok(result.attemptId, 'missing persisted assessment receipt');
+    return { ...result.graded, attemptId: result.attemptId, submitToReviewMs: Date.now() - submittedAt };
+  } finally {
+    if (network) {
+      await network.send('Emulation.setCPUThrottlingRate', {rate: 1});
+      await network.send('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+      await network.detach();
+    }
+  }
 }
 
 export async function auditExam(page, baseURL, target, count, needPass, seenIds) {
@@ -45,8 +62,9 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
   await button(page, 'Next Question').tap();
   await button(page, 'Previous').tap();
   assert.equal(await button(page, 'Flagged').getAttribute('aria-pressed'), 'true');
-  let graded = await answerAndGrade(page, questions);
+  let graded = await answerAndGrade(page, questions, undefined, target === 'course-1-1');
   if (seenIds) for (const item of graded.results) seenIds.add(item.questionId);
+  const submitToReviewMs = [graded.submitToReviewMs];
   const scores = [graded.scorePct];
   const attemptIds = [graded.attemptId];
   if (needPass && !graded.passed) {
@@ -60,11 +78,12 @@ export async function auditExam(page, baseURL, target, count, needPass, seenIds)
     await button(page, 'Retake Assessment').tap();
     graded = await answerAndGrade(page, questions, review);
     scores.push(graded.scorePct);
+    submitToReviewMs.push(graded.submitToReviewMs);
     attemptIds.push(graded.attemptId);
     assert.equal(graded.passed, true, target + ' retake');
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), target + ' width');
-  return { target, questions: count, attempts: scores.length, attemptIds, scores, passed: graded.passed };
+  return { target, questions: count, attempts: scores.length, attemptIds, scores, submitToReviewMs, passed: graded.passed };
 }
 
 export async function auditPlacement(page, baseURL, seen) {
@@ -145,6 +164,14 @@ export async function auditWarmup(page, baseURL, auditUserId) {
   assert.equal(result.graded.totalCount, bank.questions.length);
   await vault.getByText(/Warm-Up Complete:/i).waitFor();
   await button(vault, 'Close Warm-Up').tap();
+  const [reopened] = await Promise.all([
+    page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/progress' && res.request().method() === 'GET'),
+    page.reload({waitUntil: 'domcontentloaded'}),
+  ]);
+  const saved = await reopened.json();
+  assert.equal(saved.userId, auditUserId);
+  const reviewed = new Set(bank.questions.map(q => q.id));
+  assert.ok(saved.dueReviews.every(row => !reviewed.has(row.question_id)), 'Reviewed cards should leave the due queue');
   return { target: 'mistake-vault', due: progress.summary.dueWarmupCount, graded: result.graded.totalCount, attemptIds: [result.attemptId] };
 }
 
@@ -198,6 +225,8 @@ export async function auditAcademyAssessments({ page, baseURL, report, auditUser
     }
     await saveEvidence();
   }
+  // The other graded attempts can reschedule due cards. Review them first.
+  await collect('mistake-vault', () => auditWarmup(page, baseURL, auditUserId));
   await collect('placement', () => auditPlacement(page, baseURL, seen));
   for (const phase of ACADEMY_PHASES) {
     for (const course of phase.courses) {
@@ -209,7 +238,6 @@ export async function auditAcademyAssessments({ page, baseURL, report, auditUser
     await auditAcademyCourseLabs({ page, baseURL, phase, report, saveEvidence, auditUserId });
   }
   await collect('capstone', () => auditExam(page, baseURL, 'capstone', CAPSTONE_EXAM.questionCount, true, seen));
-  await collect('mistake-vault', () => auditWarmup(page, baseURL, auditUserId));
   await collect('study-tools', () => auditStudyTools(page, baseURL));
   report.distinctGradedQuestions = seen.size;
   assert.equal(seen.size, 316, 'all distinct graded placement, quiz, boss and capstone questions');

@@ -56,6 +56,8 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
+const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
+
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
   { ssr: false }
@@ -400,6 +402,7 @@ export default function LessonCanvas({
   playlistMode = false,
   onTogglePlaylistMode,
   onLessonView,
+  firstTableAction = null,
   onRequestNextLesson,
   onRequestPrevLesson,
   hasNextLesson = false,
@@ -1326,6 +1329,13 @@ export default function LessonCanvas({
 
       </>}
       {step === 1 && <>
+      {(lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
+          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+            ...(firstTableAction ? { path: 'first-table' } : {}) } }}>
+          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice the Big Blind Option'}
+        </Link>
+      )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
       {lessonId === 'lesson-1-1-2' && (
         <AcademyWidgetErrorBoundary label="Two Ways to Win"><InlineTwoWaysToWin fourColorDeck={fourColorDeck} /></AcademyWidgetErrorBoundary>
@@ -1503,6 +1513,20 @@ export default function LessonCanvas({
             </div>
           )}
         </div>
+      )}
+
+      {firstTableAction && (
+        <div className={styles.pathSave}>
+          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose the correct answer above to finish this skill.</p>}
+          <button type="button" className="sd-button sd-primary" disabled={firstTableAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={firstTableAction.onSave}>
+            {firstTableAction.saving ? 'Saving…' : firstTableAction.label}
+          </button>
+          {firstTableAction.status && <p role="status">{firstTableAction.status}</p>}
+        </div>
+      )}
+
+      {selectedQuickIdx !== null && selectedQuickIdx !== lesson.quickCheck?.answerIndex && (
+        <AcademyTransferCheck key={lesson.id} lessonId={lesson.id} />
       )}
 
       <details className={styles.disclosure}>

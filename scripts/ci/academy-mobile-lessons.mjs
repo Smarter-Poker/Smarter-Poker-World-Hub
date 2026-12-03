@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { ALL_COURSES, ALL_LESSONS } from '../../src/content/academy/curriculum.js';
+import { getTransferExample } from '../../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../../src/content/academy/lessonsIndex.js';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
@@ -139,11 +140,16 @@ export async function exerciseLesson(page, meta, record, verifiedWidgets = new S
   await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
   const feedback = check.getByRole('status');
   await expect(feedback).toContainText('Let’s look at the answer.');
+  const transfer = reader.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Try Another Example$/i }) });
+  await transfer.locator('summary').tap();
+  const example = getTransferExample(meta.id);
+  await transfer.getByRole('button').nth(example.answerIndex).tap();
+  await expect(transfer.getByRole('status')).toContainText('That’s right.');
   await options.nth(correct).tap();
   await expect(feedback).toContainText('That’s right.');
   await expect(options.nth(correct)).toHaveAttribute('aria-pressed', 'true');
   await mobileFits(page);
-  record.check = { correct: true, correction: true, choices: lesson.quickCheck.options.length };
+  record.check = { correct: true, correction: true, transfer: true, choices: lesson.quickCheck.options.length };
   record.mobileFit = true;
   record.stage = 'passed';
 }

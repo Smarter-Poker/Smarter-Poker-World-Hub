@@ -41,6 +41,7 @@ import SandboxPokerTable, { TableCard } from '../../../sandbox/SandboxPokerTable
 const SIDEPOT_SCENARIOS = [
     {
         id: 'classic-3way',
+        board: ['2h', '4s', '7c', '9h', 'Jd'],
         title: 'Classic Short-Stack All-In ($30 / $100 / $100)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 30, hand: ['Ah', 'Ad'], desc: 'Pocket Aces (Best Hand)' },
@@ -58,6 +59,7 @@ const SIDEPOT_SCENARIOS = [
     },
     {
         id: 'squeeze-3way',
+        board: ['Jc', '8c', '2c', 'Ad', '5h'],
         title: 'Short-Stack Doubles, Side Pot Still Bigger ($20 / $75 / $75)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 20, hand: ['Ac', 'Kc'], desc: 'Ace-High Flush (Best Hand)' },
@@ -71,10 +73,11 @@ const SIDEPOT_SCENARIOS = [
         sideWinner: 'Seat 2 (Set of Jacks)',
         mainWinner: 'Seat 1 (Ace-High Flush)',
         takeaway:
-            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at $60. Seat 2 still walks away with a $110 Side Pot profit by beating Seat 3!',
+            'Even though Seat 1 holds the best hand overall, their stack capped the Main Pot at $60. Seat 2 collects the 110-chip side pot after contributing 75 chips to the hand, a net gain of 35 chips.',
     },
     {
         id: 'bigstack-scoop',
+        board: ['Ad', '7h', '4s', '2c', '9h'],
         title: 'Deep Stack Scoops Both Pots ($40 / $120 / $120)',
         players: [
             { name: 'Seat 1 (Short Stack)', stack: 40, hand: ['Ts', 'Th'], desc: 'Pair of Tens (3rd Best)' },
@@ -1825,6 +1828,15 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
 
                             <div className="tf-note-box" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                                 {currentSidePot.title}
+                            </div>
+
+                            <div className="tf-note-box">
+                                <strong>Shared Board</strong>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                                    {currentSidePot.board.map(card => (
+                                        <TableCard key={card} card={card} deckStyle={prefs.fourColorDeck ? '4color' : '2color'} />
+                                    ))}
+                                </div>
                             </div>
 
                             <div className="tf-sidepot-grid">

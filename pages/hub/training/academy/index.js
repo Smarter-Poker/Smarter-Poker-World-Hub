@@ -15,6 +15,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import FirstTablePath from '../../../../src/components/training/academy/FirstTablePath';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
@@ -84,6 +85,7 @@ import AcademyHeroInstantHook from '../../../../src/components/training/academy/
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import AcademyFirstHand from '../../../../src/components/training/academy/AcademyFirstHand';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import styles from '../../../../src/components/training/academy/AcademyCourse.module.css';
 import AcademyGraduateBadge from '../../../../src/components/training/academy/AcademyGraduateBadge';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
@@ -521,6 +523,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const router = useRouter();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [confirmedFirstTable, setConfirmedFirstTable] = useState(null);
   const [certificate, setCertificate] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activePhaseId, setActivePhaseId] = useState('phase-1');
@@ -661,6 +664,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         if (data.enrollment?.currentPhase) {
           setActivePhaseId(`phase-${data.enrollment.currentPhase}`);
         }
+        if (data.userId === user.id) setConfirmedFirstTable(data);
         // Hydrate cross-device study notes, prefs, gradBridge, and exact resume target
         hydrateAcademyStudyNotes({
           authedFetchFn: authedFetch,
@@ -688,6 +692,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                 const refreshedJson = await refreshed.json();
                 if (refreshedJson?.success) {
                   setProgress(refreshedJson);
+                  if (refreshedJson.userId === user.id) setConfirmedFirstTable(refreshedJson);
                   saveAcademyProgressCache(refreshedJson, user.id);
                 }
               } catch {
@@ -1116,7 +1121,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         <main id="main" className={`smarterdesign sp-academy-main ${styles.home}`} data-training-authority={ACADEMY_PROVENANCE.authority}>
           <BankrollImageHeader art="training-study-plan" title="Poker Academy" section="poker-academy"
             className={styles.masthead} artwork={{ scene: '/cards/poker-academy.webp' }}
-            helpContent={<p>Start With The First Lesson To Learn The Cards. Use The Practice Table To Play Through A Hand With Coaching. You Can Return To Course Home From Any Part Of The Academy.</p>} />
+            helpContent={<><p>Start With The First Lesson To Learn The Cards. Use The Practice Table To Play Through A Hand With Coaching. You Can Return To Course Home From Any Part Of The Academy.</p><AcademySpotReport label="Course Home" href="/hub/poker-academy" /></>} />
           <section className={`sd-panel ${styles.intro}`} aria-labelledby="academy-start">
             <div className={styles.introCopy}>
               <strong>Beginner Texas Hold’em</strong>
@@ -1128,6 +1133,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <Link className="sd-button sd-primary" href={resumeHref}>
                 {resumeLabel} <ArrowRight size={18} aria-hidden="true" />
               </Link>
+              <Link href="#first-table">Five skills for your first table</Link>
               {authUser?.id && progress
                 ? <small>{completedCount} Of {totalLessonsCount} Lessons Complete</small>
                 : !loading && !authUser?.id && <small>Try The Opening Lessons For Free. Sign In To Save Course Progress.</small>}
@@ -1135,6 +1141,7 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
             <AcademyFirstHand />
           </section>
           <AcademyCourseNav current="lessons" />
+          <FirstTablePath signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
           {isOffline && (
             <div
               role="status"

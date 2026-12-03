@@ -9,6 +9,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -329,6 +330,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
                   border: '1px solid rgba(148,163,184,0.16)',
                 }}
               >
+                <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', marginBottom: 10 }}>
                   {idx + 1}. {q.prompt}
                 </div>

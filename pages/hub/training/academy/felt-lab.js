@@ -12,9 +12,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { FOUNDATION_DRILLS } from '../../../../src/lib/academy/foundationPractice.mjs';
+import { FIRST_TABLE_HOME, firstTableLessonHref } from '../../../../src/lib/academy/firstTablePath.mjs';
 import { useRouter } from 'next/router';
 import AcademyCourseNav from '../../../../src/components/training/academy/AcademyCourseNav';
 import BankrollImageHeader from '../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
@@ -29,6 +33,8 @@ import {
 } from '../../../../src/lib/clubArenaTheme';
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
 
+const FoundationPractice = dynamic(() => import('../../../../src/components/training/academy/labs/AcademyFoundationPractice'));
+
 const CheatSheetDrawer = dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
   { ssr: false }
@@ -41,7 +47,9 @@ const LingoEncyclopediaModal = dynamic(
 export default function FeltLabPage() {
   const router = useRouter();
   const arenaTheme = useClubArenaTableTheme('NLH');
-  const initialTier = Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
+  const guided = typeof router.query.drill === 'string' && Object.hasOwn(FOUNDATION_DRILLS, router.query.drill);
+  const freePractice = router.query.mode === 'free';
+  const initialTier = freePractice ? 6 : Math.min(6, Math.max(1, Math.trunc(Number(router.query.tier)) || 1));
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [clearedTiers, setClearedTiers] = useState([]);
@@ -109,9 +117,26 @@ export default function FeltLabPage() {
               art="training-hand-lab"
               title="Practice Table"
               parent="Poker Academy"
-              helpContent={<p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p>}
+              helpContent={<><p>Look At Your Two Private Cards. When It Is Your Turn, Choose An Action Below The Table. After Each Choice, The Coach Explains What Happened. Every Chip Here Is For Practice.</p><AcademySpotReport label="Practice Table" includeLab /></>}
             />
-            <LabDispatcher labId="felt-lab" phaseNumber={initialTier} onComplete={loadMastery} />
+            {guided ? <FoundationPractice /> : <>
+              <div className="practice-entries">
+                {freePractice && <p><strong>Free Practice</strong> · Play at your own pace with practice chips.</p>}
+                <Link className="sd-button" href={{ pathname: '/hub/training/academy/felt-lab',
+                  query: { drill: 'showdown', ...(router.query.path === 'first-table' ? { path: 'first-table', lesson: router.query.lesson || 'lesson-1-2-3' } : {}) } }}>
+                  Try a Guided Hand
+                </Link>
+                {router.query.path === 'first-table' && <>
+                  <Link className="sd-button" href={firstTableLessonHref(router.query.lesson || 'lesson-1-2-3')}>Back to My Lesson</Link>
+                  <Link className="sd-button" href={FIRST_TABLE_HOME}>My First Table Path</Link>
+                </>}
+              </div>
+              <LabDispatcher labId="felt-lab" phaseNumber={initialTier} onComplete={loadMastery} />
+            </>}
+            <style jsx>{`
+              .practice-entries {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+              .practice-entries p {width:100%;margin:0;} .practice-entries :global(a) {min-height:44px;}
+            `}</style>
             <details className="sd-panel">
               <summary style={{ cursor: 'pointer', minHeight: 44, alignContent: 'center', fontWeight: 750 }}>Practice Progress And Reference</summary>
               <p>Score At Least 80% In The Ten-Hand Graduation Match To Earn The Felt Lab Champion Badge.</p>

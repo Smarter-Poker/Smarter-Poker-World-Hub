@@ -64,7 +64,9 @@ import {
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import { FIRST_TABLE_HOME, FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../../../src/lib/academy/firstTablePath.mjs';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
@@ -103,6 +105,7 @@ export default function AcademyCoursePlayerPage({
   initialPhaseId = '',
   initialCourseId = '',
   ssrLessons = {},
+  gtoBridges = [],
 }) {
   const router = useRouter();
   const phaseId =
@@ -503,6 +506,10 @@ export default function AcademyCoursePlayerPage({
   const isFreePreview = Boolean(activeLessonMeta.previewFree);
   const requiresLogin = !authUser?.id && !isFreePreview;
   const isCompleted = completedSet.has(activeLessonMeta.id);
+  const firstTableIndex = router.query.path === 'first-table' && activeTab === 'lesson'
+    ? FIRST_TABLE_SKILLS.findIndex(skill => skill.id === activeLessonMeta.id) : -1;
+  const firstTableSkill = FIRST_TABLE_SKILLS[firstTableIndex];
+  const finishesFirstTable = firstTableSkill && firstTableProgress([...completedSet, firstTableSkill.id]).finished;
 
   const courseUrl = `https://smarter.poker/hub/training/academy/${phase.id}/${course.id}`;
   const courseDescription =
@@ -564,9 +571,6 @@ export default function AcademyCoursePlayerPage({
     ],
   };
 
-  const gtoBridges = (course.gtoBridgeGames || [])
-    .map((gid) => getGameById(gid))
-    .filter(Boolean);
 
   async function handleLabComplete(labResult = null) {
     const run = courseLabRun(labResult, { courseId: course.id, phaseId: phase.id, labId: effectiveLabId, mode: course.labMode });
@@ -629,6 +633,10 @@ export default function AcademyCoursePlayerPage({
     if (saving) return;
 
     const queueOfflineFallback = () => {
+      if (firstTableSkill) {
+        setStatusMsg('Reconnect and save again to confirm this skill in your account.');
+        return;
+      }
       const queued = queueOfflineLessonCompletion(
         { lessonId: activeLessonMeta.id, labCompleted, userId: authUser.id },
         authUser.id
@@ -683,6 +691,10 @@ export default function AcademyCoursePlayerPage({
       });
       const data = await res.json();
       if (data?.success) {
+        if (firstTableSkill && (data.userId !== authUser.id || !data.completedLessonIds?.includes(firstTableSkill.id))) {
+          setStatusMsg('Your completion could not be confirmed. Please try saving again.');
+          return;
+        }
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
         trainingSounds.play('correct');
@@ -698,6 +710,11 @@ export default function AcademyCoursePlayerPage({
           setShieldActivated(true);
         }
         setStatusMsg('Lesson Marked Complete!');
+        if (firstTableSkill) {
+          const { next } = firstTableProgress(data.completedLessonIds);
+          await router.push(next ? firstTableLessonHref(next.id) : firstTableFreePlayHref(firstTableSkill.id));
+          return;
+        }
         if (advanceToNext && nextLessonMeta) {
           selectLesson(nextLessonMeta.id, { scrollTop: true });
         }
@@ -738,7 +755,7 @@ export default function AcademyCoursePlayerPage({
           {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
           <BankrollImageHeader art={course.headerArt} title={course.title}
             parent={`Chapter ${phase.number} · Unit ${course.number}`}
-            helpContent={<p>Read The Example, Try The Practice, Then Check Your Answer. Use The Lesson List To Revisit A Topic. Sign In To Save Your Progress.</p>} />
+            helpContent={<><p>Read The Example, Try The Practice, Then Check Your Answer. Use The Lesson List To Revisit A Topic. Sign In To Save Your Progress.</p><AcademySpotReport label={activeTab === 'lab' ? effectiveLabTitle || effectiveLabId : activeLessonMeta?.title} href={activeTab === 'lab' ? `/hub/training/academy/${phaseId}/${courseId}?tab=lab&lab=${effectiveLabId}` : `/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta?.id}`} includeLab={activeTab === 'lab'} /></>} />
           <div className={lessonStyles.unitControls}>
             <div>
               <div>
@@ -1419,6 +1436,7 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 ) : requiresLogin ? (
                   <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
+                    {firstTableSkill && <Link href={FIRST_TABLE_HOME}>← Back to the five skills</Link>}
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
                       Sign In To Read This Lesson And Save Your Place. Your Course Starts With The Cards, The Bets And The Order Of Play.
@@ -1442,7 +1460,18 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 ) : (
                   <>
+                    {firstTableSkill && (
+                      <nav aria-label="First table path" className={lessonStyles.pathNav}>
+                        <Link href={FIRST_TABLE_HOME}>← Five skills</Link>
+                        <strong>Skill {firstTableIndex + 1} of 5 · {firstTableSkill.label}</strong>
+                      </nav>
+                    )}
                     <LessonCanvas
+                      firstTableAction={firstTableSkill ? {
+                        onSave: () => markLessonComplete(),
+                        label: finishesFirstTable ? 'Save & start free play' : 'Save & continue the five skills',
+                        saving, status: statusMsg,
+                      } : null}
                       key={activeLessonMeta.id}
                       lesson={lessonContent}
                       onLessonView={recordLessonView}
@@ -1468,7 +1497,7 @@ export default function AcademyCoursePlayerPage({
                     {course.id === 'course-2-4' && <FirstSessionChecklist />}
 
                     {/* Completion & Next Action Bar */}
-                    <div
+                    {!firstTableSkill && <div
                       style={{
                         marginTop: 18,
                         padding: 16,
@@ -1614,7 +1643,7 @@ export default function AcademyCoursePlayerPage({
                           </>
                         )}
                       </div>
-                    </div>
+                    </div>}
 
                     <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">
                       <JarvisBeginnerTutor
@@ -1656,6 +1685,9 @@ export async function getServerSideProps({ params }) {
 
   return {
     props: {
+      // Ship only the linked game labels to a phone opening this course.
+      gtoBridges: (course.gtoBridgeGames || []).map(getGameById).filter(Boolean)
+        .map(({ id, name, focus }) => ({ id, name, focus })),
       initialPhaseId: phase.id,
       initialCourseId: course.id,
       ssrLessons,
