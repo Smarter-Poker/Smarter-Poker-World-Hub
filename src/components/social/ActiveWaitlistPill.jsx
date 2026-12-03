@@ -35,6 +35,9 @@ export default function ActiveWaitlistPill() {
   const [expanded, setExpanded] = useState(false);
   const [showPassport, setShowPassport] = useState(false);
   const [showBankroll, setShowBankroll] = useState(false);
+  const [showChipPreorder, setShowChipPreorder] = useState(false);
+  const [chipAmount, setChipAmount] = useState('500');
+  const [shareCopied, setShareCopied] = useState(false);
   const [buyIn, setBuyIn] = useState('300');
   const [cashOut, setCashOut] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -422,8 +425,104 @@ export default function ActiveWaitlistPill() {
             </button>
           </div>
 
+          {/* Viral Share My Table + Chip Rack Pre-Order Row */}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => {
+                const shareUrl = primary.club_href
+                  ? `https://smarter.poker${primary.club_href}`
+                  : 'https://smarter.poker/hub/social-pages';
+                const text = `I Am Playing ${primary.label || 'Poker'} At ${primary.club_name || 'The Club'} - Join The Live List: ${shareUrl}`;
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  navigator.clipboard.writeText(text).catch(() => {});
+                }
+                setShareCopied(true);
+                setTimeout(() => setShareCopied(false), 2000);
+              }}
+              style={{
+                flex: 1,
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: '1px solid #334155',
+                background: '#1E293B',
+                color: '#38BDF8',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {shareCopied ? 'Invite Copied' : 'Share My Table'}
+            </button>
+            {primary.venue_id && (
+              <button
+                type="button"
+                onClick={() => setShowChipPreorder((prev) => !prev)}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: '1px solid #334155',
+                  background: '#1E293B',
+                  color: '#34D399',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Pre-Order Chips
+              </button>
+            )}
+          </div>
+
+          {showChipPreorder && primary.venue_id && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const token = (await getFreshAccessToken()) || getAccessToken();
+                  if (!token) return;
+                  const res = await fetch('/api/social/pages/games', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({
+                      action: 'preorder_chips',
+                      venue_id: primary.venue_id,
+                      amount: Number(chipAmount) || 500,
+                      waitlist_id: primary.id,
+                    }),
+                  });
+                  if (res.ok) {
+                    setShowChipPreorder(false);
+                  }
+                } catch {
+                  /* non-fatal */
+                }
+              }}
+              style={{ display: 'flex', gap: 6, alignItems: 'center', padding: 8, borderRadius: 8, background: '#0F172A', border: '1px solid #334155' }}
+            >
+              <select
+                aria-label="Chip Pre-Order Amount"
+                value={chipAmount}
+                onChange={(e) => setChipAmount(e.target.value)}
+                style={{ flex: 1, padding: '5px 8px', borderRadius: 6, background: '#1E293B', border: '1px solid #334155', color: '#F8FAFC', fontSize: 12, fontWeight: 700 }}
+              >
+                <option value="200">$200 Rack</option>
+                <option value="500">$500 Rack</option>
+                <option value="1000">$1,000 Rack</option>
+                <option value="2000">$2,000 Rack</option>
+              </select>
+              <button
+                type="submit"
+                style={{ padding: '5px 10px', borderRadius: 6, border: 'none', background: '#1877F2', color: '#FFFFFF', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              >
+                Send To Cage
+              </button>
+            </form>
+          )}
+
           {showPassport && (
-            <PlayerPassportCard user={user} clubName={primary.club_name} compact onClose={() => setShowPassport(false)} />
+            <PlayerPassportCard user={user} clubName={primary.club_name} venueId={primary.venue_id || null} compact onClose={() => setShowPassport(false)} />
           )}
 
           {showBankroll && (
