@@ -993,6 +993,12 @@
       "installedName": "agent_weekly_statement_ledger"
     },
     {
+      "path": "supabase/migrations/20261203011652_digest_rakeback_and_invoices_week_label_books_as_of.sql",
+      "sha256": "efe260715bbe71f7adff4134538e83fc469fdff165dcaac250d01f3770e8fd11",
+      "installedVersion": "20261203011652",
+      "installedName": "digest_rakeback_and_invoices_week_label_books_as_of"
+    },
+    {
       "path": "supabase/migrations/20261203005629_agent_weekly_statement_card_and_monday_delivery.sql",
       "sha256": "07efa037f254cbb86b9b259af7aa01517d4806d263c4b5988a3a7a9da1d0dd3b",
       "installedVersion": "20261203011834",

@@ -1,4 +1,4 @@
--- 20261203011600_digest_rakeback_and_invoices
+-- 20261203011652_digest_rakeback_and_invoices_week_label_books_as_of
 --
 -- TIER 1: read-only service report for the daily digest. No rows change.
 -- Rakeback And Invoices (Dan, 2026-12-02): the weekly rakeback run the morning
@@ -7,6 +7,8 @@
 -- square-up and agent credit bill by who owes whom. Invoice figures come from
 -- public.fn_messenger_invoice_row, the same reader Messenger's Mark as Paid
 -- uses, so the email and Messenger always show the same balance and status.
+-- The run that belongs to a digest is the one finished by the morning after:
+-- Sunday's digest reports Monday's 4:00 AM run; noon covers a late run.
 BEGIN;
 CREATE OR REPLACE FUNCTION public.fn_sp_digest_rakeback_invoices(p_day date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp
@@ -14,8 +16,6 @@ SET statement_timeout='45s' AS $$
 DECLARE
  v_day_start timestamptz := p_day::timestamp AT TIME ZONE 'America/Chicago';
  v_day_end timestamptz := (p_day+1)::timestamp AT TIME ZONE 'America/Chicago';
- -- The run that belongs to a digest is the one finished by the morning after:
- -- Sunday's digest reports Monday's 4:00 AM run. Noon covers a late run.
  v_as_of timestamptz := least(now(), (p_day+1)::timestamp AT TIME ZONE 'America/Chicago' + interval '12 hours');
  v_week_end timestamptz; v_week_start timestamptz; v_due timestamptz;
  v_reader uuid := '00000000-0000-0000-0000-000000000000';
@@ -61,7 +61,6 @@ BEGIN
   'due_ct',to_char(v_due AT TIME ZONE 'America/Chicago','Dy Mon FMDD FMHH12:MI AM'),
   'next_due_ct',to_char(public.fn_union_accounting_run_at(v_week_end+interval '7 days') AT TIME ZONE 'America/Chicago','Dy Mon FMDD FMHH12:MI AM'),
   'run_due_yet',v_as_of>=v_due,
-  -- true on the digest whose morning-after window holds the 4:00 AM due time
   'run_in_window',v_due>=v_day_end AND v_due<=v_as_of,
   'unions',coalesce((SELECT jsonb_agg(jsonb_build_object(
     'union_id',p.id,'union',p.name,'rounds',coalesce(p.rounds,'[]'::jsonb),'rounds_done',p.rounds_done,

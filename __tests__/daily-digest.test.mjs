@@ -1471,7 +1471,7 @@ test('every rakeback and invoice figure passes the digest number guard', async (
 test('the rakeback and invoice migration is a read-only, service-only report', async () => {
     const fs = await import('node:fs');
     const dir = new URL('../supabase/migrations/', import.meta.url);
-    const file = fs.readdirSync(dir).find((f) => /_digest_rakeback_and_invoices\.sql$/.test(f));
+    const file = fs.readdirSync(dir).find((f) => /_digest_rakeback_and_invoices(_[a-z_]+)?\.sql$/.test(f));
     assert.ok(file, 'migration file is committed');
     const sql = fs.readFileSync(new URL(file, dir), 'utf8');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_sp_digest_rakeback_invoices\(p_day date\)/);
