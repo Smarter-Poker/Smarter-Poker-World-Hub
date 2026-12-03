@@ -1489,3 +1489,23 @@
         padding: 10px 12px;
     }
 }
+
+/* Event switcher: shown only when the schedule carries two public events a day. */
+.trivia-tournaments-page .tt-event-switch {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: var(--sd-navy, #0a1829);
+}
+
+.trivia-tournaments-page .tt-event-switch .tc-word {
+    flex: 1 1 120px;
+    min-height: 44px;
+    white-space: normal;
+}

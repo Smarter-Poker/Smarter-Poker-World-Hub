@@ -18,6 +18,8 @@ import NightlyReminderButton from '../../../src/components/trivia/NightlyReminde
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
 import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
+import TournamentEventSwitcher from '../../../src/components/trivia/tournaments/TournamentEventSwitcher';
+import { eventEyebrow } from '../../../src/components/trivia/tournaments/eventSlots.mjs';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -229,6 +231,7 @@ function TournamentPageExperience({ user, authLoading }) {
     const [online, setOnline] = useState(true);
     const [tournamentId, setTournamentId] = useState(null);
     const [tournament, setTournament] = useState(null);
+    const [scheduleInstances, setScheduleInstances] = useState([]);
     const [summary, setSummary] = useState(null);
     const [myRun, setMyRun] = useState(null);
     const [currentMatch, setCurrentMatch] = useState(null);
@@ -478,6 +481,7 @@ function TournamentPageExperience({ user, authLoading }) {
         const selected = chooseTournamentInstance(payload.instances, requestedId);
         setViewingHistoricalId(null);
         beginTournamentContext(selected?.tournamentId || null);
+        setScheduleInstances(Array.isArray(payload.instances) ? payload.instances : []);
         setTournament(selected);
         if (!selected) setPageState('ready');
         return selected;
@@ -1676,7 +1680,7 @@ function TournamentPageExperience({ user, authLoading }) {
 
                         {pageState === 'ready' && tournament && !activeQuestion ? (
                             <TriviaConsole
-                                eyebrow="8 PM CT Nightly"
+                                eyebrow={eventEyebrow(tournament)}
                                 title={title}
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
@@ -1685,6 +1689,15 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TournamentEventSwitcher
+                                    instances={scheduleInstances}
+                                    selectedId={tournamentId}
+                                    nowMs={nowMs}
+                                    disabled={Boolean(pending)}
+                                    onSelect={(eventId) => {
+                                        void router.replace({ pathname: router.pathname, query: { ...router.query, tournamentId: eventId } }, undefined, { shallow: true });
+                                    }}
+                                />
                                 <TournamentCommandDeck
                                     tournament={tournament}
                                     summary={summary}

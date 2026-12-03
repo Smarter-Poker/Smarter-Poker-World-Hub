@@ -9,14 +9,22 @@
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
-export function buildNightlyTriviaRecurringIcs() {
+// The 8 PM CT Nightly is the default feed. `?slot=matinee` is the feed for the
+// 1 PM CT second daily start, which exists only while the owner has it enabled.
+const FEED_SLOTS = Object.freeze({
+    nightly: { clock: '8 PM CT', long: '8:00 PM CT', start: '200000', uid: 'nightly-trivia-8pm-ct', name: 'Nightly Trivia', event: 'Nightly Trivia Tournament' },
+    matinee: { clock: '1 PM CT', long: '1:00 PM CT', start: '130000', uid: 'trivia-matinee-1pm-ct', name: 'Trivia Matinee', event: 'Trivia Matinee Tournament' },
+});
+
+export function buildNightlyTriviaRecurringIcs({ slot = 'nightly' } = {}) {
+    const feed = FEED_SLOTS[slot] || FEED_SLOTS.nightly;
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
         'PRODID:-//Smarter.Poker//Nightly Trivia Tournament//EN',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
-        'X-WR-CALNAME:Smarter.Poker Nightly Trivia (8 PM CT)',
+        `X-WR-CALNAME:Smarter.Poker ${feed.name} (${feed.clock})`,
         'X-WR-TIMEZONE:America/Chicago',
         'BEGIN:VTIMEZONE',
         'TZID:America/Chicago',
@@ -36,19 +44,19 @@ export function buildNightlyTriviaRecurringIcs() {
         'END:DAYLIGHT',
         'END:VTIMEZONE',
         'BEGIN:VEVENT',
-        'UID:nightly-trivia-8pm-ct@smarter.poker',
+        `UID:${feed.uid}@smarter.poker`,
         'DTSTAMP:20261202T000000Z',
-        'DTSTART;TZID=America/Chicago:20261202T200000',
+        `DTSTART;TZID=America/Chicago:20261202T${feed.start}`,
         'DURATION:PT40M',
         'RRULE:FREQ=DAILY',
-        'SUMMARY:Smarter.Poker Nightly Trivia Tournament (8 PM CT)',
-        'DESCRIPTION:Daily 256-player bracket poker trivia tournament. First Nightly Free for new accounts, then 100 Diamonds per entry. Open https://smarter.poker/hub/trivia/tournaments before 8:00 PM CT so Round 1 opens automatically.',
+        `SUMMARY:Smarter.Poker ${feed.event} (${feed.clock})`,
+        `DESCRIPTION:Daily 256-player bracket poker trivia tournament. First Nightly Free for new accounts, then 100 Diamonds per entry. Open https://smarter.poker/hub/trivia/tournaments before ${feed.long} so Round 1 opens automatically.`,
         'URL:https://smarter.poker/hub/trivia/tournaments',
         'LOCATION:https://smarter.poker/hub/trivia/tournaments',
         'BEGIN:VALARM',
         'TRIGGER:-PT3M',
         'ACTION:DISPLAY',
-        'DESCRIPTION:Smarter.Poker Nightly Trivia starts in 3 minutes! Open /hub/trivia/tournaments now.',
+        `DESCRIPTION:Smarter.Poker ${feed.name} starts in 3 minutes! Open /hub/trivia/tournaments now.`,
         'END:VALARM',
         'END:VEVENT',
         'END:VCALENDAR',
@@ -65,7 +73,7 @@ export default function handler(req, res) {
         return undefined;
     }
 
-    const ics = buildNightlyTriviaRecurringIcs();
+    const ics = buildNightlyTriviaRecurringIcs({ slot: req.query?.slot === 'matinee' ? 'matinee' : 'nightly' });
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-nightly-trivia.ics"');
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
