@@ -1,6 +1,7 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertMetaPixelWithinAllowance, isMetaPixelRequest, metaPixelHostRules } from '../scripts/ci/lib/metaPixelTransfer.mjs';
 
 type TriviaBudget = {
   lcpMs: number;
@@ -21,11 +22,18 @@ type TriviaBudgetRegistry = {
 
 type Sample = TriviaBudget & {
   status: number;
+  metaPixelBytes: number;
 };
 
-const registry = (JSON.parse(
+const budgetFile = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), 'scripts/ci/mobile-budget.json'), 'utf8'),
-) as { trivia: TriviaBudgetRegistry }).trivia;
+) as {
+  trivia: TriviaBudgetRegistry;
+  thirdParty: { metaPixel: { hosts: string[]; jsKb: number } };
+};
+const registry = budgetFile.trivia;
+const metaPixelRules = metaPixelHostRules(budgetFile.thirdParty.metaPixel.hosts);
+const metaPixelAllowanceKb = budgetFile.thirdParty.metaPixel.jsKb;
 
 const { defaultBrowserType: pixel5Browser, ...pixel5Context } = devices['Pixel 5'];
 if (pixel5Browser !== 'chromium') throw new Error('The Trivia performance profile must remain Chromium');
@@ -121,6 +129,7 @@ async function measureColdMobileSample(browser: Browser, route: string): Promise
   await installVitalObservers(page);
 
   const transferred = { script: 0, stylesheet: 0, image: 0 };
+  let metaPixelBytes = 0;
   let queryCount = 0;
   const pendingSizes = new Set<Promise<void>>();
   const sizeErrors: string[] = [];
@@ -132,7 +141,11 @@ async function measureColdMobileSample(browser: Browser, route: string): Promise
     const type = response.request().resourceType();
     if (type !== 'script' && type !== 'stylesheet' && type !== 'image') return;
     const read = response.request().sizes()
-      .then((sizes) => { transferred[type] += Math.max(0, sizes.responseBodySize || 0); })
+      .then((sizes) => {
+        const bytes = Math.max(0, sizes.responseBodySize || 0);
+        if (type === 'script' && isMetaPixelRequest(response.url(), metaPixelRules)) metaPixelBytes += bytes;
+        else transferred[type] += bytes;
+      })
       .catch(() => {
         sizeErrors.push(`${route} did not expose transfer size for ${response.url()}`);
       })
@@ -194,6 +207,7 @@ async function measureColdMobileSample(browser: Browser, route: string): Promise
       imageKb: kb(transferred.image),
       queryCount,
       jsHeapMb: mb(heapBytes as number),
+      metaPixelBytes,
     };
   } finally {
     await context.close();
@@ -206,7 +220,9 @@ for (const [route, override] of Object.entries(registry.routes)) {
     const budget = { ...registry.defaults, ...override };
     const samples: Sample[] = [];
     for (let index = 0; index < registry.samples; index += 1) {
-      samples.push(await measureColdMobileSample(browser, route));
+      const sample = await measureColdMobileSample(browser, route);
+      assertMetaPixelWithinAllowance(sample.metaPixelBytes, metaPixelAllowanceKb, `${route} Meta pixel`);
+      samples.push(sample);
     }
 
     const measured = {
