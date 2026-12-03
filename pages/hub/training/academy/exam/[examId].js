@@ -51,6 +51,7 @@ import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_COURSES,
+  ALL_LESSONS,
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
@@ -66,6 +67,8 @@ const JarvisBeginnerTutor = dynamic(
   () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
   { ssr: false }
 );
+
+const firstPreview = ALL_LESSONS.find(lesson => lesson.previewFree);
 
 function formatElapsedClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -501,26 +504,18 @@ export default function AcademyExamPage() {
 
           {(!authUser?.id || needsSignIn) && !loading && (
             <div className="sd-panel">
-              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h2>
+              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Ready To Take The Quiz?</h2>
               <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                Sign In To Take The Quiz And Save Your Score. You Can Try The Free Preview Lessons First.
+                Sign In To Take The Quiz And Save Your Score, Or Try A Free Lesson First.
               </p>
-              <Link
-                href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
-                style={{
-                  minHeight: 48,
-                  padding: '0 20px',
-                  borderRadius: 8,
-                  background: '#00D4FF',
-                  color: '#06101F',
-                  fontWeight: 800,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                Sign In To Start Assessment
-              </Link>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <Link className="sd-button sd-primary" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
+                  Sign In To Start Assessment
+                </Link>
+                {firstPreview && <Link className="sd-button" href={`/hub/training/academy/${firstPreview.phaseId}/${firstPreview.courseId}?lesson=${firstPreview.id}`}>
+                  Try A Free Lesson
+                </Link>}
+              </div>
             </div>
           )}
 
