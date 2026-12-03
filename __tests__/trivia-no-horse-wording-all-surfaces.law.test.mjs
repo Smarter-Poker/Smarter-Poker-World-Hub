@@ -102,3 +102,36 @@ test('a page still open on the old build keeps working against the new server', 
     assert.match(source, /\['House Player', 'Smarter Horse'\]\.includes\(value\.horseLabel\)/);
     assert.equal(typeof isAuthoritativePvpQuote, 'function');
 });
+
+// Round 2 hardening (2026-12-03). Root cause of the remaining leak: three
+// screens printed `opponent.displayName || opponent.label`, and the database
+// still sends `label: 'Smarter Horse'` for a house opponent. Every opponent
+// name now goes through one helper, and no screen may fall back to the raw
+// server label again.
+test('every opponent name goes through opponentDisplayName and never says Horse', async () => {
+    const { opponentDisplayName, isHouseOpponent } = await import('../src/lib/trivia/opponentLabel.mjs');
+    for (const opponent of [
+        { label: 'Smarter Horse' },
+        { kind: 'horse', displayName: 'RiverKing' },
+        { is_horse: true, display_name: null, label: 'Smarter Horse' },
+        { isHorse: true },
+        { displayName: '', label: 'Smarter Horse' },
+    ]) {
+        assert.equal(isHouseOpponent(opponent), true);
+        assert.equal(opponentDisplayName(opponent), 'House Player');
+    }
+    assert.equal(opponentDisplayName({ displayName: 'AlicePro', label: 'Player' }), 'AlicePro');
+    assert.equal(opponentDisplayName({ display_name: 'Bob' }), 'Bob');
+    assert.equal(opponentDisplayName({ displayName: 'Horse 14' }), 'Player');
+    assert.equal(opponentDisplayName(null, 'Opponent'), 'Opponent');
+    assert.equal(opponentDisplayName(null, 'Smarter Horse'), 'Player');
+
+    const rendered = walk('src/components/trivia')
+        .concat(walk('pages/hub/trivia'), walk('src/lib/trivia'))
+        .filter(rel => rel !== 'src/lib/trivia/opponentLabel.mjs');
+    for (const rel of rendered) {
+        const code = stripComments(read(rel));
+        assert.doesNotMatch(code, /opponent\??\.(?:displayName|display_name)\s*\|\|\s*[\w?.]*opponent\??\.label/,
+            `${rel} falls back to the raw server opponent label; use opponentDisplayName`);
+    }
+});
