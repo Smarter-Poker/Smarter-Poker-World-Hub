@@ -80,7 +80,7 @@ export default async function handler(req, res) {
     try {
         const { data: session, error: sessionErr } = await client
             .from('trivia_sessions')
-            .select('id, user_id, mode, status, correct_count, question_ids, elapsed_sec, settlement_result')
+            .select('id, user_id, mode, status, correct_count, question_ids, created_at, submitted_at, settlement_result')
             .eq('id', sessionId)
             .eq('mode', 'daily')
             .in('status', ['submitted', 'completed', 'expired'])
@@ -112,9 +112,13 @@ export default async function handler(req, res) {
             ? Math.trunc(gradedTotal)
             : (Array.isArray(session.question_ids) ? session.question_ids.length : 10);
         const correctCount = Math.max(0, Math.min(totalQuestions, Number(session.correct_count) || 0));
-        const elapsedSeconds = Number.isFinite(Number(session.elapsed_sec)) && Number(session.elapsed_sec) > 0
-            ? Math.round(Number(session.elapsed_sec))
-            : null;
+        const rawSrElapsed = Number(sr?.elapsedSec ?? sr?.elapsed_sec ?? sr?.timeSpent ?? NaN);
+        const computedElapsed = session.created_at && session.submitted_at
+            ? Math.round((new Date(session.submitted_at).getTime() - new Date(session.created_at).getTime()) / 1000)
+            : NaN;
+        const elapsedSeconds = Number.isFinite(rawSrElapsed) && rawSrElapsed > 0
+            ? Math.round(rawSrElapsed)
+            : (Number.isFinite(computedElapsed) && computedElapsed > 0 && computedElapsed <= 3600 ? computedElapsed : null);
         const perQuestionOutcomes = extractGhostPerQuestionOutcomes(sr, correctCount, totalQuestions);
         const avgMsPerQuestion = elapsedSeconds && totalQuestions > 0
             ? Math.max(900, Math.min(8_000, Math.round((elapsedSeconds * 1000) / totalQuestions)))

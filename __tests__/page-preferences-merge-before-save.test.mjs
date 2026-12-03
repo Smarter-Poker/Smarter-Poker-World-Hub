@@ -334,6 +334,7 @@ const READ_DEFAULTS = [
       timerEnabled: true,
       hintsEnabled: false,
       autoAdvanceOnCorrect: false,
+      fourColorDeck: true,
       difficulty: 'medium',
       haptics: true,
       screenShake: true,

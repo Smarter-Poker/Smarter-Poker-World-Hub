@@ -58,9 +58,9 @@ export default async function handler(req, res) {
             client.rpc('trivia_integrity_review_queue_v1', { p_limit: 50 }),
             client
                 .from('trivia_tournaments')
-                .select('id, state, scheduled_start_at, entrant_count')
-                .in('state', ['open', 'scheduled', 'live', 'in_progress'])
-                .order('scheduled_start_at', { ascending: true })
+                .select('id, lifecycle_state, scheduled_local_date, bracket_capacity')
+                .in('lifecycle_state', ['scheduled', 'registration', 'live'])
+                .order('scheduled_local_date', { ascending: true })
                 .limit(3),
         ]);
 

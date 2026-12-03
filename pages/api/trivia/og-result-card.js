@@ -140,14 +140,14 @@ export default async function handler(req, res) {
             if (rawTournamentId && rawEntryId) {
                 const [entryRes, tournamentRes] = await Promise.all([
                     client
-                        .from('trivia_tournament_entries')
-                        .select('id, tournament_id, user_id, placement, rounds_survived, payout_diamonds, state')
+                        .from('trivia_tournament_entrants')
+                        .select('id, tournament_id, participant_id, participant_kind, display_name, entry_state, eliminated_round, final_rank, final_payout')
                         .eq('id', rawEntryId)
                         .eq('tournament_id', rawTournamentId)
                         .maybeSingle(),
                     client
                         .from('trivia_tournaments')
-                        .select('id, name, total_rounds, entrant_count, state')
+                        .select('id, name, total_rounds, bracket_capacity, lifecycle_state')
                         .eq('id', rawTournamentId)
                         .maybeSingle(),
                 ]);
@@ -165,21 +165,28 @@ export default async function handler(req, res) {
                     return res.status(404).json({ success: false, error: 'verified_result_not_found' });
                 }
 
-                let playerLabel = 'Smarter.Poker Finalist';
-                if (entry.user_id) {
+                let playerLabel = entry.participant_kind === 'horse'
+                    ? 'House Player'
+                    : (String(entry.display_name || '').trim() || 'Smarter.Poker Finalist');
+                if (entry.participant_kind !== 'horse' && entry.participant_id) {
                     const { data: profile } = await client
                         .from('profiles')
                         .select('display_name, username, is_horse')
-                        .eq('id', entry.user_id)
+                        .eq('id', entry.participant_id)
                         .maybeSingle();
-                    playerLabel = resolveOgPlayerLabel(profile);
+                    if (profile) playerLabel = resolveOgPlayerLabel(profile);
                 }
 
-                const rank = Number(entry.placement);
-                const fieldSize = Math.max(2, Number(tourney.entrant_count) || 2);
+                const rank = Number(entry.final_rank);
+                const fieldSize = Math.max(2, Number(tourney.bracket_capacity) || 2);
                 const totalRounds = Math.max(1, Number(tourney.total_rounds) || 4);
-                const roundsSurvived = Math.max(0, Math.min(totalRounds, Number(entry.rounds_survived) || 0));
-                const payout = Math.max(0, Number(entry.payout_diamonds) || 0);
+                const eliminatedRound = Number(entry.eliminated_round);
+                const roundsSurvived = Number.isFinite(rank) && rank === 1
+                    ? totalRounds
+                    : (Number.isFinite(eliminatedRound) && eliminatedRound >= 1
+                        ? Math.max(0, Math.min(totalRounds, Math.trunc(eliminatedRound) - 1))
+                        : 0);
+                const payout = Math.max(0, Number(entry.final_payout) || 0);
                 const rankLabel = Number.isFinite(rank) && rank > 0
                     ? `${playerLabel} | #${Math.trunc(rank)} Of ${fieldSize}`
                     : `${playerLabel} | ${fieldSize}-Player Field`;
