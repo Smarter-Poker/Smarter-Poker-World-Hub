@@ -114,6 +114,14 @@ function EventCard({ event, onRsvp, userRsvp }) {
           >
             Guests / Note
           </button>
+          <a
+            href={`/api/social/calendar-ics?type=home_game&id=${encodeURIComponent(String(event.id || ''))}`}
+            className="cmd-btn cmd-btn-secondary basis-full h-10 flex items-center justify-center gap-2"
+            style={{ textDecoration: 'none' }}
+          >
+            <Calendar className="w-4 h-4" />
+            Add To Calendar (.ICS)
+          </a>
         </div>
       )}
     </div>
@@ -679,10 +687,21 @@ export default function HomeGameDetailPage() {
     <CommanderPageShell>
     <>
       <SEOHead
-                title="Home Game Details"
-                description="Smarter.Poker - The Future Of The Game."
-                noindex={true}
-            />
+        title={group?.name ? `${group.name} - Commander Home Game` : 'Home Game Details'}
+        description={(() => {
+          const place = [group?.city, group?.state].filter(Boolean).join(', ');
+          const stakes = group?.default_stakes ? ` ${group.default_stakes}` : '';
+          const gameType = group?.default_game_type ? ` ${String(group.default_game_type).toUpperCase()}` : '';
+          const nextEv = Array.isArray(events) && events.length > 0 ? events[0] : null;
+          const seatsTxt = nextEv?.max_players
+            ? ` Next Game: ${nextEv.rsvp_seats ?? nextEv.rsvp_yes ?? 0}/${nextEv.max_players} Seats.`
+            : '';
+          return `${group?.name || 'Poker Home Game'}${place ? ` In ${place}` : ''}.${gameType}${stakes}.${seatsTxt} Exact Address Revealed After Host Approval.`.slice(0, 300);
+        })()}
+        ogImage={group?.cover_photo_url || group?.profile_photo_url || undefined}
+        canonical={id ? `/hub/commander/home-games/${encodeURIComponent(String(id))}` : undefined}
+        noindex={Boolean(group?.is_private)}
+      />
 
       <div className="cmd-page" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
         {/* Header */}

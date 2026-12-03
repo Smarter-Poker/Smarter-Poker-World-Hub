@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { haversineMiles, getNearestTourDistance } from '../pnm-utils';
+import { sortVenuesByLiveMetric } from '../../../lib/poker-near-me/commanderBridge.mjs';
 import LobbyPodConsole, {
   LobbyPodAction,
   LobbyPodCardList,
@@ -46,10 +47,12 @@ const PodVenueSearchEngine = ({
   fetchError,
   onRetry,
   hasMore,
+  onOpenWaitlistModal,
 }) => {
   const pState = filters[`${prefix}State`] || 'all';
   const pVenueType = filters[`${prefix}VenueType`] || 'all';
   const pGameType = filters[`${prefix}GameType`] || 'all';
+  const pCommanderOnly = Boolean(filters[`${prefix}CommanderOnly`]);
   // Cap radius from filters state at 150mi — guards against stale localStorage values
   const rawPRadius = filters[`${prefix}Radius`] || '100';
   const pRadius = rawPRadius === 'any' ? 'any' : String(Math.min(parseInt(rawPRadius) || 100, 150));
@@ -96,6 +99,10 @@ const PodVenueSearchEngine = ({
       });
     }
 
+    if (pCommanderOnly) {
+      out = out.filter(v => v.commander_enabled === true || Boolean(v.live_summary?.tables_running > 0));
+    }
+
     const hasLoc = userLat != null && userLng != null;
     // One haversine per venue, reused by both the radius filter and the sort.
     let decorated = out.map(v => ({ v, d: hasLoc ? pDist(v) : 99999 }));
@@ -104,12 +111,16 @@ const PodVenueSearchEngine = ({
       decorated = decorated.filter(x => x.d <= limit);
     }
 
+    if (['most_tables', 'shortest_wait', 'starting_soon'].includes(pSort)) {
+      return sortVenuesByLiveMetric(decorated.map(x => x.v), pSort);
+    }
+
     if (pSort === 'distance' && hasLoc) decorated.sort((a, b) => a.d - b.d);
     else if (pSort === 'trust') decorated.sort((a, b) => (b.v.trust_score || 0) - (a.v.trust_score || 0));
     else if (pSort === 'name') decorated.sort((a, b) => (a.v.name || '').localeCompare(b.v.name || ''));
 
     return decorated.map(x => x.v);
-  }, [venues, pState, pVenueType, pGameType, pRadius, pSort, userLat, userLng, pDist]);
+  }, [venues, pState, pVenueType, pGameType, pCommanderOnly, pRadius, pSort, userLat, userLng, pDist]);
 
   const pTournaments = useMemo(() => (dailyTournaments ? dailyTournaments.filter(t => {
     if (pMinBuyin && (t.buy_in || 0) < Number(pMinBuyin)) return false;
@@ -241,10 +252,61 @@ const PodVenueSearchEngine = ({
               onChange={(e) => setFilters(prev => ({ ...prev, [`${prefix}Sort`]: e.target.value }))}
             >
               {userLocation && <option value="distance">Nearest First</option>}
+              <option value="most_tables">Most Tables</option>
+              <option value="shortest_wait">Shortest Wait</option>
+              <option value="starting_soon">Starting Soon</option>
               <option value="trust">Trust Score</option>
               <option value="name">Name A-Z</option>
             </select>
           </LobbyPodField>
+        </div>
+
+        {/* Live Commander Quick Filter + Live Sort Pills */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <button
+            type="button"
+            aria-pressed={pCommanderOnly}
+            onClick={() => setFilters(prev => ({ ...prev, [`${prefix}CommanderOnly`]: !prev[`${prefix}CommanderOnly`], [`${prefix}Searched`]: true }))}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 999,
+              border: pCommanderOnly ? '1px solid #22C55E' : '1px solid #334155',
+              background: pCommanderOnly ? 'rgba(34, 197, 94, 0.2)' : '#0F172A',
+              color: pCommanderOnly ? '#34D399' : '#E2E8F0',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {pCommanderOnly ? 'Live Commander: On' : 'Live Commander'}
+          </button>
+          {[
+            { id: 'most_tables', label: 'Most Tables' },
+            { id: 'shortest_wait', label: 'Shortest Wait' },
+            { id: 'starting_soon', label: 'Starting Soon' },
+          ].map((pill) => {
+            const active = pSort === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilters(prev => ({ ...prev, [`${prefix}Sort`]: pill.id, [`${prefix}Searched`]: true }))}
+                style={{
+                  padding: '6px 11px',
+                  borderRadius: 999,
+                  border: active ? '1px solid #38BDF8' : '1px solid #334155',
+                  background: active ? 'rgba(56, 189, 248, 0.18)' : '#0F172A',
+                  color: active ? '#38BDF8' : '#CBD5E1',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="pnm-lobby-pod__actions">
@@ -306,6 +368,7 @@ const PodVenueSearchEngine = ({
                       <VenueCard venue={v} isFavorited={!!favorites['venue-' + v.id]}
                         onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(v.id, v); }}
                         onNavigate={(url) => handleVenueNavigate(url, v)}
+                        onOpenWaitlistModal={onOpenWaitlistModal}
                         userLocation={userLocation} checkinCount={checkinCounts[String(v.id)] || 0} reviewStats={reviewStatsMap[String(v.id)]} />
                     </div>
                   );
