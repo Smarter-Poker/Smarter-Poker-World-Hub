@@ -15,7 +15,7 @@ import { getMenuConfig } from '../../../../src/config/hamburgerMenus';
 import { buildVideoLibraryBreadcrumbs } from '../../../../src/lib/videoLibraryBreadcrumbs.mjs';
 import { VIDEO_LIBRARY_PLAYERS } from '../../../../src/lib/videoLibraryPlayers.mjs';
 
-const UniversalHeader = dynamic(() => import('../../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../../../src/components/ui/HamburgerMenu'), { ssr: false });
 
 // Help steps live in the shared Video Library help standard (src/lib/videoLibraryHelpSteps.mjs).

@@ -34,7 +34,7 @@ import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import { messengerPreferences } from '../../src/services/preferences-service';
 
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 // The plain submission form for every account; the configured bug report
 // recipient also gets the incoming reports and their unread badge here.
 const BugReportInboxWidget = dynamic(() => import('../../src/components/messenger/BugReportInboxWidget'), { ssr: false });

@@ -2036,12 +2036,6 @@
 .vl-search-option small { display: block; color: var(--vl-muted); font-size: 12px; }
 .vl-search-option[aria-selected="true"], .vl-search-option:hover { background: #303030; }
 .vl-search-storage-note { position: absolute; top: 100%; font-size: 12px; background: #181818; padding: 4px 8px; }
-.vl-browse-filters { margin: 12px; }
-.vl-browse-filter-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.vl-browse-filter-fields label { flex: 1 1 100px; font-size: 13px; color: var(--vl-muted); }
-.vl-browse-filter-fields select { display: block; width: 100%; height: 44px; min-height: 44px; border: 1px solid #444; border-radius: 8px; background: #181818; color: var(--vl-ink); padding: 0 10px; font-size: 14px; }
-.vl-browse-filter-fields button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #292929; color: var(--vl-ink); }
-.vl-browse-filters p { margin: 8px 0; color: var(--vl-muted); font-size: 12px; }
 @media (max-width: 1099px) {
     .vl-topbar { position: sticky; top: 0; z-index: 30; background: var(--vl-bg, #0f0f0f); }
     .vl-browse-search { transition: height .18s, opacity .18s, margin .18s, transform .18s; }
@@ -2057,7 +2051,6 @@
     .vl-chip-rail .vl-type-toggle-row { flex-direction: column; align-items: stretch; overflow-x: visible; white-space: normal; padding: 0; gap: 4px; }
     .vl-chip-rail .vl-filter-button { width: 100%; flex-shrink: 0; justify-content: flex-start; text-align: left; }
     .vl-chip-rail .vl-chip-divider { width: 100%; height: 1px; min-height: 1px; margin-block: 8px; }
-    .vl-browse-filters { margin-inline: 0; }
     .vl-yt .vl-video-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .vl-browse-search { transition: none; } }
@@ -2087,7 +2080,6 @@
 .vl-live-now { margin: 16px 12px 24px; color: var(--vl-ink, #f1f1f1); min-width: 0; }
 .vl-channel-page .vl-live-now { margin-inline: 0; }
 .vl-live-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.vl-live-heading button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 18px; background: #292929; color: #f1f1f1; font-size: 14px; cursor: pointer; }
 .vl-live-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .vl-live-card { min-width: 0; position: relative; }
 .vl-live-card > a:first-child { display: block; color: inherit; text-decoration: none; min-height: 44px; }
@@ -2178,8 +2170,8 @@
 .vl-filter-button.is-active::before { border-color: #479bd5; background: linear-gradient(180deg, #174f79, #0c2a43); box-shadow: inset 0 1px 0 #8dd3ff55, inset 3px 0 0 #39aaff, 0 2px 6px #0008; }
 .vl-filter-button.is-active .vl-filter-count { color: #c3e6ff; }
 .vl-pill-button, .vl-show-more, .vl-text-button, .vl-learning-navigation a,
-.vl-member-clips a, .vl-player-links a, .vl-live-heading button,
-.vl-browse-filter-fields button, .vl-playback-buttons button, .vl-description button {
+.vl-member-clips a, .vl-player-links a,
+.vl-playback-buttons button, .vl-description button {
     min-height: 44px; padding: 10px 16px; border: 1px solid var(--vl-edge, #45515e); border-radius: 10px;
     background: var(--vl-control, linear-gradient(180deg, #29333f, #10151c)); box-shadow: var(--vl-control-shadow, inset 0 1px 0 #ffffff18);
     color: #eaf0f7; font-size: 13px; font-weight: 600; line-height: 1.45; text-decoration: none; text-align: center; white-space: normal;
@@ -2207,11 +2199,8 @@
 .vl-video-card { align-self: start; }
 .vl-card-menu-button { border-radius: 8px; }
 .vl-duration { padding: 2px 6px; border: 1px solid #ffffff28; border-radius: 5px; background: #06090dec; font-variant-numeric: tabular-nums; }
-.vl-browse-filter-fields { gap: 10px; }
-.vl-browse-filter-fields label { font-size: 12px; font-weight: 600; line-height: 1.6; }
-.vl-browse-filter-fields select { margin-top: 4px; border-color: #45515e; background: linear-gradient(180deg, #202a35, #10161e); box-shadow: var(--vl-control-shadow); padding-inline: 12px; color-scheme: dark; }
-.vl-browse-filter-fields select:focus-visible, .video-library-page a:focus-visible { outline: 2px solid var(--vl-blue); outline-offset: 3px; }
-.vl-browse-filters p, .vl-member-clips p { font-size: 12px; line-height: 1.6; max-width: 80ch; }
+.video-library-page a:focus-visible { outline: 2px solid var(--vl-blue); outline-offset: 3px; }
+.vl-member-clips p { font-size: 12px; line-height: 1.6; max-width: 80ch; }
 .vl-learning-navigation { margin-bottom: 8px; }
 .vl-member-clips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 0 8px; }
 .vl-member-clips p { flex: 1 1 250px; margin: 0; }
@@ -2237,7 +2226,7 @@
 .vl-description p { color: #c4cedb; max-width: 80ch; }
 @media (hover: hover) {
     .vl-filter-button:hover::before, .vl-pill-button:hover, .vl-text-button:hover,
-    .vl-learning-navigation a:hover, .vl-member-clips a:hover, .vl-live-heading button:hover { border-color: #70a6c9; filter: brightness(1.15); }
+    .vl-learning-navigation a:hover, .vl-member-clips a:hover { border-color: #70a6c9; filter: brightness(1.15); }
     .vl-source-button:hover { background: transparent; border-color: transparent; }
     .vl-source-button:hover .vl-source-logo-media { box-shadow: 0 0 0 2.5px #c5daf0, 0 0 0 4.5px #1d3044, 0 6px 16px #000c; }
     .vl-video-card:hover .vl-video-thumb, .vl-live-card:hover .vl-live-media { border-color: #5b91bb; }
@@ -2269,7 +2258,7 @@
    Restate the desktop sizes at page scope. Inputs and selects keep 16px. */
 @media (max-width: 768px) {
     html body .video-library-page .vl-filter-button { font-size: 14px; }
-    html body .video-library-page :is(.vl-pill-button, .vl-text-button, .vl-show-more, .vl-live-heading button) { font-size: 13px; }
+    html body .video-library-page :is(.vl-pill-button, .vl-text-button, .vl-show-more) { font-size: 13px; }
 }
 
 /* ── THE PLAYER STATS TREATMENT (Dan, 2026-11-27) ──────────────────────────
@@ -2295,7 +2284,7 @@
 
 /* Controls: one bevelled chrome rail, centred bold labels. */
 .video-library-page :is(.vl-pill-button, .vl-show-more, .vl-show-all-sources, .vl-learning-navigation a, .vl-member-clips a,
-    .vl-live-heading button, .vl-browse-filter-fields button, .vl-search-submit) {
+    .vl-search-submit) {
     display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
     min-height: 46px; padding: 8px 14px; border: 3px solid transparent; border-radius: 0;
     border-image: var(--vl-chrome-row) 13 / 5px stretch; background: var(--vl-chrome-fill);
@@ -2321,22 +2310,6 @@
 /* Search: a recessed chrome well. */
 .vl-search-wrap { border: 3px solid transparent; border-radius: 0; border-image: var(--vl-chrome-row) 13 / 5px stretch; background: linear-gradient(180deg, #050a12, #0c1622); box-shadow: inset 0 2px 6px #000c; }
 .vl-search-wrap input { font-size: 16px; }
-
-/* Filters: one chrome panel, centred labels over chrome selects. */
-.vl-browse-filters {
-    position: relative; box-sizing: border-box; margin: 10px 12px; padding: 14px 12px 12px;
-    border: 10px solid transparent; border-image: var(--vl-chrome-panel) 21 / 10px stretch; background: var(--vl-chrome-panel-fill);
-}
-.vl-browse-filter-fields { justify-content: center; align-items: end; }
-.vl-browse-filter-fields label {
-    text-align: center; color: #a2dfff; font: 700 13px/1.4 'Roboto Condensed', Inter, Arial, sans-serif;
-    letter-spacing: .12em;
-}
-.vl-browse-filter-fields select {
-    height: 48px; min-height: 48px; margin-top: 6px; border: 3px solid transparent; border-radius: 0;
-    border-image: var(--vl-chrome-row) 13 / 5px stretch; background: var(--vl-chrome-fill);
-    color: #f1f7ff; font-size: 16px; font-weight: 700; text-align: center; text-align-last: center;
-}
 
 /* Poker Players, Refresh Library, Upload Poker Clip: one centred row. */
 .vl-library-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 12px 12px; }
@@ -2373,7 +2346,7 @@
 
 @media (min-width: 1100px) {
     .vl-yt > .vl-library-mast { grid-column: 2; grid-row: 1; padding-top: 14px; }
-    .vl-browse-filters, .vl-library-actions, .vl-study-status { margin-inline: 0; }
+    .vl-library-actions, .vl-study-status { margin-inline: 0; }
     .vl-source-pills { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 16px 12px; }
     .vl-source-logo-media { width: 112px; height: 112px; flex: 0 0 112px; }
 }
@@ -2388,6 +2361,6 @@
 }
 /* The phone rule in index.css sets every button to 16px; the chrome controls keep their own size. */
 @media (max-width: 768px) {
-    html body .video-library-page :is(.vl-pill-button, .vl-live-heading button, .vl-search-submit, .vl-browse-filter-fields button) { font-size: 13px; }
+    html body .video-library-page :is(.vl-pill-button, .vl-search-submit) { font-size: 13px; }
 }
 
