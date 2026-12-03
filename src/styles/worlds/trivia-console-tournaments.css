@@ -1509,3 +1509,64 @@
     min-height: 44px;
     white-space: normal;
 }
+
+/* Second Chance (Best Early Exit): rendered only while the server switch is on
+   or the viewer holds an award. */
+.trivia-tournaments-page .tt-second-chance {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: var(--sd-navy, #0a1829);
+}
+
+.trivia-tournaments-page .tt-second-chance p {
+    margin: 0;
+    font: 700 14px / 1.4 Inter, system-ui, sans-serif;
+}
+
+.trivia-tournaments-page .tt-second-chance__note {
+    color: var(--sd-silver, #bdd0e2);
+}
+
+.trivia-tournaments-page .tt-second-chance__rows {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.trivia-tournaments-page .tt-second-chance__rows li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 6px;
+    color: var(--sd-white-ink, #f2f7ff);
+    font: 600 13px / 1.3 Inter, system-ui, sans-serif;
+}
+
+.trivia-tournaments-page .tt-second-chance__rows li[data-mine='true'] {
+    box-shadow: inset 0 0 0 2px var(--sd-ice, #86daff);
+}
+
+.trivia-tournaments-page .tt-second-chance__rank {
+    color: var(--sd-ice, #86daff);
+    font-variant-numeric: tabular-nums;
+}
+
+.trivia-tournaments-page .tt-second-chance__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trivia-tournaments-page .tt-second-chance__detail {
+    color: var(--sd-silver-dim, #9ab0c7);
+    font-variant-numeric: tabular-nums;
+}

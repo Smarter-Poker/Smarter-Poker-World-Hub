@@ -562,6 +562,7 @@ export function TournamentMyRun({
     onJumpToMyMatch = null,
     onReviewSession = null,
     onWatchFinalTable = null,
+    secondChance = null,
 }) {
     const [inviteStatus, setInviteStatus] = useState('');
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
@@ -718,6 +719,7 @@ export function TournamentMyRun({
                     <RunHistory history={myRun.history} />
                 </>
             )}
+            {secondChance}
         </section>
     );
 }

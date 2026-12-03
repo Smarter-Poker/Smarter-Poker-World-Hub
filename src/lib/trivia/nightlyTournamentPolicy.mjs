@@ -21,6 +21,8 @@ export const NIGHTLY_ACTIONS = Object.freeze({
     results: { methods: ['GET'], auth: 'optional', limit: 'read' },
     receipt: { methods: ['GET'], auth: 'required', limit: 'read' },
     history: { methods: ['GET'], auth: 'required', limit: 'read' },
+    // Second Chance (Best Early Exit) standing and the viewer's free-entry award.
+    'second-chance': { methods: ['GET'], auth: 'optional', limit: 'read' },
 });
 
 export const PLAY_ACTIONS = Object.freeze(['open', 'question', 'answer', 'finish', 'view']);
@@ -150,6 +152,8 @@ export function buildNightlyRpc(action, input = {}, userId = null) {
             if (limit === undefined) return { ok: false, error: 'invalid_request' };
             return { ok: true, rpc: 'trivia_tournament_results_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_kind: kind } };
         }
+        case 'second-chance':
+            return { ok: true, rpc: 'trivia_tournament_second_chance_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
         case 'receipt':
             return { ok: true, rpc: 'trivia_tournament_receipt_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
         case 'history': {
@@ -383,6 +387,17 @@ export function projectNightlyDto(action, value) {
             if (own(d, 'payout')) out.payout = projectReceiptLeg(d.payout, ['reference', 'amount', 'rank']);
             if (own(d, 'settlement')) out.settlement = projectReceiptLeg(d.settlement,
                 ['state', 'settlementId', 'idempotencyKey']);
+            return out;
+        }
+        case 'second-chance': {
+            const out = pick(d, ['success', 'enabled', 'state', 'candidates']);
+            out.standing = list(d.standing, (item) => pick(item, ['rank', 'displayName', 'round', 'correct']));
+            if (own(d, 'award')) out.award = pick(d.award, ['decided', 'winnerName', 'correct', 'candidates', 'viewerWon']);
+            if (own(d, 'viewer')) {
+                out.viewer = d.viewer == null ? null : pick(d.viewer, ['inStanding', 'rank', 'correct', 'round']);
+                if (out.viewer && own(d.viewer, 'freeEntryHeld')) out.viewer.freeEntryHeld = d.viewer.freeEntryHeld == null
+                    ? null : pick(d.viewer.freeEntryHeld, ['sourceTournamentId', 'sourceLocalDate', 'expiresAt']);
+            }
             return out;
         }
         case 'history': {
