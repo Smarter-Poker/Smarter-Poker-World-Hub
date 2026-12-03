@@ -1678,9 +1678,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         // Same rule as the mount effect: a signed-out viewer watching this
         // page when somebody checks in would otherwise fire the authenticated
         // route and collect a 401 for it.
-        if (getAuthUser()) {
-          var rtTok = typeof getAccessToken === 'function' ? getAccessToken() : null;
-          if (rtTok) {
+        var rtTok = typeof getAccessToken === 'function' ? getAccessToken() : null;
+        if (rtTok) {
+          if (getAuthUser()) {
             fetch('/api/poker/checkins/whos-here?venue_id=' + encodeURIComponent(id), {
               headers: { Authorization: 'Bearer ' + rtTok },
             })

@@ -10,6 +10,7 @@
 //                 Central, Mon 12:30 AM Eastern.
 //   SATURDAY_NIGHT 2026-11-29T03:30Z = Sat 9:30 PM Central (UTC is Sunday).
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import test, { mock } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -162,6 +163,7 @@ const SCHEDULE = [
 
 function dailyDeps(db) {
   return {
+    'node:crypto': crypto,
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../data/tournament-venues.json': { venues: [] },
