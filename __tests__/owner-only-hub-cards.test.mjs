@@ -42,3 +42,12 @@ test('carousel, recent row, customizer and search apply their card visibility ru
     assert.match(search, /TRAINING_LIBRARY/);
     assert.doesNotMatch(search, /console\.log\('Selected:'/);
 });
+
+test('Club Commander is on the hub for every account, with or without a Commander login', () => {
+    const hub = readFileSync(new URL('../src/world/WorldHub.tsx', import.meta.url), 'utf8');
+    assert.match(hub, /\n\s+orbs\.splice\(1, 0, COMMANDER_ORB\);/);
+    assert.doesNotMatch(hub, /hasCommanderAccount\)\s*orbs\.splice/);
+    assert.doesNotMatch(hub, /hasCommanderAccount \? \[COMMANDER_ORB\]/);
+    const panel = readFileSync(new URL('../src/world/components/CardCustomizerPanel.tsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(panel, /return unlockedSpecialIds\.includes\('club-commander'\)/);
+});

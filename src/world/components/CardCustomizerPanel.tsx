@@ -97,13 +97,12 @@ export function CardCustomizerPanel({ isOpen, onClose, unlockedSpecialIds = [] }
 
     if (!isOpen) return null;
 
-    // Filter the customizer list to only show cards available to this user
-    // Owner-only cards (Dan, 2026-10-11) are not offered to anyone else.
+    // Every card is offered to every account (Dan, 2026-12-02). Club Commander
+    // no longer needs a linked Commander login to be listed.
     const ownerOnlyHidden = getOwnerOnlyHiddenCardIds(getAuthUser()?.id);
     const visibleCards = ALL_CUSTOMIZABLE.filter(orb => {
         if (ownerOnlyHidden.includes(orb.id)) return false;
-        if (orb.id === 'club-commander') return unlockedSpecialIds.includes('club-commander');
-        return true; // Standard + toke-tracker always listed
+        return true;
     });
 
     return (
@@ -160,7 +159,7 @@ export function CardCustomizerPanel({ isOpen, onClose, unlockedSpecialIds = [] }
                     {visibleCards.map(orb => {
                         const isPinned = PINNED_ORB_IDS.includes(orb.id);
                         const isHidden = !isPinned && hidden.includes(orb.id);
-                        const isSpecial = orb.id === 'club-commander';
+                        const isSpecial = orb.id === 'club-commander' && unlockedSpecialIds.includes('club-commander');
 
                         return (
                             <div key={orb.id} style={s.row}>
