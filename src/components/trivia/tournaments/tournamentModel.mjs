@@ -1411,3 +1411,86 @@ export function nextNightlyAfter(instances, { tournamentId = null, startsAt = nu
     }).format(new Date(next.startsAt));
     return { tournamentId: next.tournamentId, startsAt: next.startsAt, label: `${date} At 8:00 PM CT` };
 }
+
+/**
+ * You-versus-opponent race for the question screen, by questions ANSWERED
+ * only. A correct count never enters this while the round is open.
+ */
+export function buildRaceBarModel({ session, pulse } = {}) {
+    if (!pulse) return null;
+    const progress = sessionProgress(session);
+    const total = Math.max(1, Number(pulse.questionCount) || progress.total || 10);
+    const mine = Math.min(total, Math.max(0, Number(progress.complete) || 0));
+    const theirs = Math.min(total, Math.max(0, Number(pulse.answered) || 0));
+    const pct = (value) => Math.min(100, Math.round((value / total) * 100));
+    const lead = mine > theirs ? 'you' : theirs > mine ? 'opponent' : 'level';
+    const statusLabel = pulse.seatState === 'finished'
+        ? 'Opponent Finished The Round'
+        : pulse.seatState === 'no_show'
+            ? 'Opponent Has Not Shown'
+            : lead === 'you'
+                ? `You Lead By ${exactDiamonds(mine - theirs)}`
+                : lead === 'opponent'
+                    ? `Opponent Leads By ${exactDiamonds(theirs - mine)}`
+                    : 'Level On Questions Answered';
+    return {
+        total,
+        lead,
+        statusLabel,
+        opponentState: pulse.seatState,
+        lanes: [
+            { key: 'you', name: 'You', answered: mine, pct: pct(mine) },
+            { key: 'opponent', name: pulse.opponentName || 'Opponent', answered: theirs, pct: pct(theirs) },
+        ],
+    };
+}
+
+/**
+ * Round-start splash from the server's own `opensAt`: 3, 2, 1 inside the last
+ * three seconds of the countdown, then "Go" until the first question arrives
+ * (at most four seconds). Purely a display of the existing countdown window.
+ */
+export function roundStartSplash({ current, nowMs, hasQuestion = false } = {}) {
+    if (!current || hasQuestion || !Number.isFinite(nowMs)) return null;
+    const opensMs = asTime(current.opensAt);
+    if (opensMs === null) return null;
+    const round = exactDiamonds(Number(current.roundNumber) || 1);
+    const msLeft = opensMs - nowMs;
+    if (current.phase === 'countdown' && msLeft > 0 && msLeft <= 3000) {
+        return { kind: 'count', label: `Round ${round} Starts In`, big: String(Math.ceil(msLeft / 1000)) };
+    }
+    if ((current.phase === 'countdown' || current.phase === 'playing') && msLeft <= 0 && msLeft > -4000
+        && !(Number(current.seat?.answered) > 0)) {
+        return { kind: 'go', label: `Round ${round}`, big: 'Go' };
+    }
+    return null;
+}
+
+const PLACE_ORDINAL = (n) => (n % 100 >= 11 && n % 100 <= 13 ? `${n}th` : n % 10 === 1 ? `${n}st` : n % 10 === 2 ? `${n}nd` : n % 10 === 3 ? `${n}rd` : `${n}th`);
+
+/**
+ * Champion or paid-place finish. The diamond figure is the settlement receipt's
+ * payout and nothing else; with no receipt a champion is still celebrated but
+ * no amount is shown.
+ */
+export function buildCelebrationModel({ tournament, myRun, receipt, viewState } = {}) {
+    if (!tournament || !myRun?.entered) return null;
+    const champion = myRun.entrant?.status === 'champion' || viewState === 'champion';
+    const amount = Number(receipt?.payout?.amount) > 0 ? Math.trunc(Number(receipt.payout.amount)) : 0;
+    if (!champion && amount <= 0) return null;
+    const rank = Number(receipt?.payout?.rank || myRun.entrant?.finalRank || myRun.entrant?.rank) || (champion ? 1 : null);
+    const history = Array.isArray(myRun.history) ? myRun.history : [];
+    const roundsWon = history.filter(row => row?.result === 'won' || row?.result === 'bye').length;
+    return {
+        kind: champion ? 'champion' : 'paid',
+        key: `${tournament.tournamentId}:${champion ? 'champion' : 'paid'}`,
+        eyebrow: tournament.name || 'Nightly Trivia Tournament',
+        title: champion ? 'Champion' : rank ? `${PLACE_ORDINAL(rank)} Place` : 'In The Money',
+        amount,
+        stats: [
+            rank ? { label: 'Finish', value: PLACE_ORDINAL(rank), ink: 'green' } : null,
+            { label: 'Rounds Won', value: exactDiamonds(roundsWon), ink: 'blue' },
+            { label: 'Field', value: exactDiamonds((Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0)) },
+        ].filter(Boolean),
+    };
+}

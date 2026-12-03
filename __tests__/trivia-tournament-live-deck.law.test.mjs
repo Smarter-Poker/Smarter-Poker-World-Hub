@@ -223,3 +223,70 @@ test('the question header carries the round clock, not a copy of the shot clock'
     assert.match(page, /pill=\{roundSecondsLeft !== null \? `Round \$\{formatCountdown\(roundSecondsLeft\)\}` : 'Round Live'\}/);
     assert.doesNotMatch(page, /pill=\{Number\.isFinite\(questionSeconds\)/);
 });
+
+test('the race bar counts answered questions only and never a correct count', async () => {
+    const { buildRaceBarModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const session = { questionCount: 10, questions: [{ state: 'answered' }, { state: 'timeout' }, { state: 'unanswered' }] };
+    const race = buildRaceBarModel({ session, pulse: { opponentName: 'RiverKing', answered: 4, questionCount: 10, seatState: 'playing', correct: 4 } });
+    assert.deepEqual(race.lanes.map(l => [l.key, l.answered, l.pct]), [['you', 2, 20], ['opponent', 4, 40]]);
+    assert.equal(race.lead, 'opponent');
+    assert.equal(race.statusLabel, 'Opponent Leads By 2');
+    assert.doesNotMatch(JSON.stringify(race), /correct/i);
+    assert.equal(buildRaceBarModel({ session, pulse: null }), null);
+    assert.equal(buildRaceBarModel({ session, pulse: { answered: 99, questionCount: 10 } }).lanes[1].pct, 100);
+    const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
+    assert.match(sections, /<TournamentRaceBar session=\{session\} pulse=\{opponentPulse\} \/>/);
+    assert.match(sections, /data-final-seconds=\{Number\.isFinite\(secondsLeft\) && secondsLeft <= 5 && selected === null \? 'true' : undefined\}/);
+});
+
+test('the round-start splash only draws the server countdown and never holds a request', async () => {
+    const { roundStartSplash } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const opensAt = '2026-12-03T02:05:00.000Z';
+    const at = (ms) => Date.parse(opensAt) + ms;
+    const current = { phase: 'countdown', roundNumber: 2, opensAt };
+    assert.equal(roundStartSplash({ current, nowMs: at(-5000) }), null);
+    assert.deepEqual(roundStartSplash({ current, nowMs: at(-2400) }), { kind: 'count', label: 'Round 2 Starts In', big: '3' });
+    assert.equal(roundStartSplash({ current, nowMs: at(-400) }).big, '1');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(900) }).big, 'Go');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(4500) }), null, 'Go clears itself');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(900), hasQuestion: true }), null, 'never over a question');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing', seat: { answered: 3 } }, nowMs: at(900) }), null);
+    assert.equal(roundStartSplash({ current: null, nowMs: at(0) }), null);
+    const moments = read('src/components/trivia/tournaments/TournamentLiveMoments.jsx');
+    const splash = moments.slice(moments.indexOf('export function RoundStartSplash'), moments.indexOf('function CountUpDiamonds'));
+    assert.doesNotMatch(splash, /setTimeout|await|fetch|nightlyRequest|onOpen/, 'the splash is display only');
+    assert.match(read('src/styles/worlds/trivia-console-tournaments.css'), /\.tt-splash \{[^}]*pointer-events: none;/);
+});
+
+test('the celebration shows the receipt amount only, once per event', async () => {
+    const { buildCelebrationModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const tournament = { tournamentId: 't1', name: 'Tonight', humansEntered: 31, horsesEntered: 118 };
+    const champ = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'champion' }, history: [{ result: 'won' }, { result: 'bye' }] }, receipt: { payout: { amount: 9216, rank: 1 } } });
+    assert.equal(champ.kind, 'champion');
+    assert.equal(champ.amount, 9216);
+    assert.equal(champ.title, 'Champion');
+    assert.deepEqual(champ.stats.map(s => s.value), ['1st', '2', '149']);
+    const pending = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'champion' }, history: [] }, receipt: null });
+    assert.equal(pending.amount, 0, 'no amount is invented before the receipt exists');
+    const paid = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'eliminated' }, history: [] }, receipt: { payout: { amount: 1152, rank: 5 } } });
+    assert.equal(paid.title, '5th Place');
+    assert.equal(buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'eliminated' }, history: [] }, receipt: null }), null);
+    assert.equal(buildCelebrationModel({ tournament, myRun: { entered: false }, receipt: { payout: { amount: 5 } } }), null);
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /sp\.trivia\.nightly-celebrated:/);
+    assert.match(page, /<TournamentCelebration/);
+    assert.match(read('src/components/trivia/tournaments/TournamentLiveMoments.jsx'), /role="dialog" aria-modal="true"/);
+});
+
+test('loading shows a deck-shaped skeleton and still announces itself', () => {
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /<TournamentDeskSkeleton \/>/);
+    const moments = read('src/components/trivia/tournaments/TournamentLiveMoments.jsx');
+    assert.match(moments, /data-tournament-skeleton="true" role="status"/);
+    assert.match(moments, /Opening Tournament Desk/);
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    for (const frame of ['tt-final-seconds', 'tt-splash-pop', 'tt-rain', 'tt-skeleton-breathe']) {
+        assert.match(css, new RegExp(`@keyframes ${frame} \\{`));
+    }
+    assert.match(css, /\.tt-play\[data-final-seconds='true'\], \.tt-celebrate__card/, 'reduced motion covers the live moments');
+});
