@@ -575,10 +575,10 @@ test('the digest is loaded once for all recipients and the reports do not race t
     } };
     const data = await loadDigestData(sb, '2026-10-28', { withCosts: false, dispatch: false });
     assert.equal(maxInflight, 1, 'one database read at a time');
-    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips']);
+    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices']);
     const a = renderDigest('2026-10-28', data, { recipientName: 'Ann' });
     const b = renderDigest('2026-10-28', data, { recipientName: 'Bob' });
-    assert.equal(order.length, 8, 'rendering for a second admin reads nothing');
+    assert.equal(order.length, 9, 'rendering for a second admin reads nothing');
     assert.match(a.html, /Ann/); assert.match(b.html, /Bob/);
     const fs = await import('node:fs');
     const route = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
@@ -633,7 +633,7 @@ test('the signed online view executes the shared serial loader without dispatchi
         await handler({ method: 'GET', query: { t: 'fixture' } }, res);
         assert.equal(maxInFlight, 1, 'online reports must not compete for the database');
         assert.deepEqual(options, { withCosts: false, dispatch: false });
-        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips']);
+        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices']);
         assert.equal(res.code, 200);
         assert.equal(res.headers['Cache-Control'], 'no-store');
         assert.match(res.body, /Real Player Totals/i);
@@ -1326,4 +1326,158 @@ test('all-fixed attention card renders green resolved styling without screaming 
     assert.ok(html.includes('Resolved / Verified (1)'));
     assert.ok(html.includes('background:#0d1a12'));
     assert.ok(!html.includes('Still Open'));
+});
+
+// Rakeback, Invoices And Engine Health (Dan 2026-12-02): the weekly union run,
+// open and paid invoices by who owes whom, and the engine summary sit directly
+// under the Monthly Update and raise Needs Your Attention items.
+function rakebackInvoicesFixture(over = {}) {
+    const union = {
+        union: 'Midway Union', rounds_done: 3, complete: true, started_ct: '4:18 AM', finished_ct: '4:26 AM',
+        start_minutes_late: 18, clubs_paid: 426919.61, agents_paid: 4166.2, players_paid: 320723.82, players: 1016,
+        shortfalls: 0, books_status: 'complete', books_attempts: 2, books_closed_ct: 'Tue Dec 1 7:26 PM', ...(over.union || {}),
+    };
+    return {
+        day: '2026-11-29', generated_at: over.generated_at || '2026-11-30T13:00:00Z',
+        rakeback: { due_at: '2026-11-30T10:00:00Z', due_ct: 'Mon Nov 30 4:00 AM', week_label: 'Nov 23 to Nov 29',
+            next_due_ct: 'Mon Dec 7 4:00 AM', run_due_yet: true, run_in_window: true, unions: [union], ...(over.rakeback || {}) },
+        invoices: {
+            as_of_ct: 'Nov 30 7:00 AM', open_count: 4, open_remaining: 880597.13, overdue_count: 2, overdue_remaining: 830695.38, oldest_overdue_ct: 'Oct 15',
+            groups: [
+                { kind: 'union', payer: 'The Felt Society', payee: 'Midway Union', open: 2, remaining: 870597.13, overdue: 1, overdue_remaining: 820895.38, oldest_due_ct: 'Oct 15', next_due_ct: 'Fri Dec 4 7:25 PM' },
+                { kind: 'credit', payer: 'Rooster', payee: 'KINGS CLUB', open: 1, remaining: 1374.5, overdue: 0, overdue_remaining: 0, oldest_due_ct: 'Dec 2', next_due_ct: 'Wed Dec 2 7:00 PM' },
+                { kind: 'credit', payer: 'Titanup', payee: 'KINGS CLUB', open: 1, remaining: 8625.5, overdue: 1, overdue_remaining: 8625.5, oldest_due_ct: 'Nov 25', next_due_ct: null },
+            ],
+            paid_day: { count: 1, amount: 50, items: [{ number: 'CA-1', payer: 'twin2983', payee: 'KINGS CLUB', amount: 50, by: 'KingFish', at_ct: '9:00 PM' }] },
+            paid_week: { count: 3, amount: 1250.25 },
+            ...(over.invoices || {}),
+        },
+    };
+}
+
+test('rakeback and invoice report is read once, after the other reports, and failures never stop the digest', async () => {
+    const { loadRakebackInvoices } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const calls = [];
+    const ok = await loadRakebackInvoices({ rpc: async (n, a) => { calls.push([n, a]); return { data: rakebackInvoicesFixture(), error: null }; } }, '2026-11-29');
+    assert.deepEqual(calls, [['fn_sp_digest_rakeback_invoices', { p_day: '2026-11-29' }]]);
+    assert.equal(ok.invoices.open_count, 4);
+    const bad = await loadRakebackInvoices({ rpc: async () => ({ data: null, error: { message: 'permission denied' } }) }, '2026-11-29');
+    assert.deepEqual(bad, { day: '2026-11-29', error: 'permission denied' });
+    const thrown = await loadRakebackInvoices({ rpc: async () => { throw new Error('socket hang up'); } }, '2026-11-29');
+    assert.equal(thrown.error, 'socket hang up');
+});
+
+test('the rakeback, invoices and engine health card renders exact figures right under the Monthly Update', async () => {
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const { opsHealthRows, fmtChips } = await import('../src/lib/dailyDigest/render.mjs');
+    const d = fixture({ engine_cutover: { live_build: '77917109', cutover: 'sealed', live_since_ct: 'Nov 30 4:01 AM' } });
+    addRakebackInvoiceAttention(d, rakebackInvoicesFixture());
+    const rows = opsHealthRows(d);
+    const byLabel = Object.fromEntries(rows.map((r) => [r[0], r]));
+    const rb = byLabel['Rakeback: Midway Union (Nov 23 to Nov 29)'];
+    assert.equal(rb[1], 'Paid');
+    assert.match(rb[2], /started 4:18 AM \(18 min after the 4:00 AM due time\), finished 4:26 AM/);
+    assert.match(rb[2], /clubs 426,919\.61; agents 4,166\.20; players 320,723\.82 to 1,016 players/);
+    assert.match(rb[2], /union books closed Tue Dec 1 7:26 PM; next run Mon Dec 7 4:00 AM/);
+    assert.equal(rb[3], false);
+    assert.deepEqual(byLabel['Open Invoices'].slice(1), ['4 For 880,597.13', '2 overdue for 830,695.38, oldest due Oct 15; as of Nov 30 7:00 AM Central', true]);
+    assert.equal(byLabel['- The Felt Society Owes Midway Union'][1], '870,597.13');
+    const credit = byLabel['- Agent Credit Bills Owed To KINGS CLUB'];
+    assert.equal(credit[1], '10,000', 'credit bills to one club are summed into one row');
+    assert.match(credit[2], /2 open Agent Credit Bills from 2 agents; 1 overdue for 8,625\.50 since Nov 25/);
+    assert.match(credit[2], /largest Titanup 8,625\.50, Rooster 1,374\.50/);
+    assert.equal(byLabel['Invoice Payments Recorded'][1], '1 For 50');
+    assert.match(byLabel['Invoice Payments Recorded'][2], /twin2983 to KINGS CLUB 50 at 9:00 PM by KingFish; last 7 days 3 for 1,250\.25/);
+    assert.ok(byLabel['Engine Health'], 'engine summary row is present');
+    assert.equal(fmtChips(4166.2), '4,166.20');
+    assert.equal(fmtChips(50), '50');
+    const html = buildHtml(d, { email: true });
+    const month = html.indexOf('Monthly Update'), card = html.indexOf('Rakeback, Invoices And Engine Health');
+    assert.ok(month > 0 && card > month, 'card follows the Monthly Update');
+    assert.ok(card < html.indexOf('Platform Health'), 'card precedes the long section cards');
+    assert.match(html, /The Felt Society Owes Midway Union/);
+    const text = buildText(d);
+    assert.match(text, /RAKEBACK, INVOICES AND ENGINE HEALTH\nRakeback: Midway Union \(Nov 23 to Nov 29\): Paid/);
+    assert.match(text, /Open Invoices: 4 For 880,597\.13/);
+    assert.ok(Buffer.byteLength(html) < 102000, `email bytes: ${Buffer.byteLength(html)}`);
+});
+
+test('engine health counts restarts, crashes, probe failures, missed breaks and an unresolved missed cutover', async () => {
+    const { engineHealthRow } = await import('../src/lib/dailyDigest/render.mjs');
+    const clear = engineHealthRow({ metrics: { health: { engine_restarts_outside_break: 0, crashes: 0, probe_failures: {}, breaks: { total: 8, passed: 8 }, deploys: { shipped: 5, attempted: 5 }, tournaments_stuck_running: 0 } },
+        engine_cutover: { live_build: 'abc', cutover: 'missed', resolved_at: '2026-12-02T16:04:13Z' } });
+    assert.equal(clear[1], 'All Clear');
+    assert.equal(clear[3], false);
+    assert.match(clear[2], /live build abc, 4 AM cutover Missed \(since installed\)/);
+    const bad = engineHealthRow({ metrics: { health: { engine_restarts_outside_break: 2, crashes: 1, probe_failures: { 'table-socket-probe': 3 }, breaks: { total: 8, passed: 7 }, deploys: { shipped: 4, attempted: 5 }, tournaments_stuck_running: 0 } },
+        engine_cutover: { live_build: 'abc', cutover: 'missed' } });
+    assert.equal(bad[1], '5 Issues');
+    assert.equal(bad[3], true);
+    assert.match(bad[2], /restarts outside a break 2; app crashes 1; probe failures 3 \(table-socket-probe 3\); breaks passed 7 of 8; deploys shipped 4 of 5/);
+    assert.equal(engineHealthRow({}), null, 'no health metrics, no row');
+});
+
+test('a rakeback run not finished 30 minutes past 4:00 AM is a critical attention item; on time it is silent', async () => {
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const rules = (ri) => { const d = { attention: [] }; addRakebackInvoiceAttention(d, ri); return d.attention.map((a) => `${a.rule}:${a.severity}`); };
+    const onTime = rakebackInvoicesFixture({ union: { start_minutes_late: 2 }, invoices: { overdue_count: 0, overdue_remaining: 0 } });
+    assert.deepEqual(rules(onTime), [], 'a paid, on-time run with nothing overdue raises nothing');
+    const stuck = rakebackInvoicesFixture({ generated_at: '2026-11-30T10:31:00Z', union: { complete: false, rounds_done: 1 }, invoices: { overdue_count: 0 } });
+    assert.deepEqual(rules(stuck), ['rakeback_not_finished:critical']);
+    const d = { attention: [] }; addRakebackInvoiceAttention(d, stuck);
+    assert.equal(d.attention[0].title, 'Midway Union rakeback for Nov 23 to Nov 29 is not finished: 1 of 3 rounds paid (due Mon Nov 30 4:00 AM Central)');
+    assert.equal(d.attention[0].dispatch, false, 'the email reports it; it never sends a second alert');
+    assert.equal(d.attention_status.not_picked_up, 1);
+    const grace = rakebackInvoicesFixture({ generated_at: '2026-11-30T10:20:00Z', union: { complete: false, rounds_done: 1, start_minutes_late: 0 }, invoices: { overdue_count: 0 } });
+    assert.deepEqual(rules(grace), [], 'inside the 30 minute grace the run is still allowed to finish');
+    const notDue = rakebackInvoicesFixture({ rakeback: { run_due_yet: false, run_in_window: false }, union: { complete: false, rounds_done: 0, started_ct: null, start_minutes_late: null }, invoices: { overdue_count: 0 } });
+    assert.deepEqual(rules(notDue), []);
+});
+
+test('late start, shortfalls, union books still open a day later and overdue invoices each raise one warning', async () => {
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const d = { attention: [] };
+    addRakebackInvoiceAttention(d, rakebackInvoicesFixture({ generated_at: '2026-12-01T11:00:00Z',
+        union: { start_minutes_late: 18, shortfalls: 2, books_status: 'running', books_closed_ct: null } }));
+    assert.deepEqual(d.attention.map((a) => a.rule), ['rakeback_started_late', 'rakeback_shortfalls', 'union_books_not_closed', 'invoices_overdue']);
+    assert.ok(d.attention.every((a) => a.severity === 'warning' && a.dispatch === false));
+    assert.equal(d.attention[0].title, 'Midway Union rakeback started 4:18 AM Central, 18 minutes after the 4:00 AM due time');
+    assert.equal(d.attention[2].title, 'Midway Union books for Nov 23 to Nov 29 are not closed (running) more than 24 hours after the due time');
+    assert.equal(d.attention[3].title, '2 invoices are overdue for 830,695.38 chips, oldest due Oct 15 (The Felt Society owes Midway Union 820,895.38; Titanup owes KINGS CLUB 8,625.50)');
+    const outOfWindow = { attention: [] };
+    addRakebackInvoiceAttention(outOfWindow, rakebackInvoicesFixture({ rakeback: { run_in_window: false }, invoices: { overdue_count: 0 } }));
+    assert.deepEqual(outOfWindow.attention, [], 'a late start is reported on the one digest that covers that morning');
+});
+
+test('an unreadable rakeback and invoice report says so in the card and in Needs Your Attention', async () => {
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const { opsHealthRows } = await import('../src/lib/dailyDigest/render.mjs');
+    const d = fixture();
+    addRakebackInvoiceAttention(d, { day: '2026-11-29', error: 'canceling statement due to statement timeout' });
+    assert.equal(d.attention.at(-1).rule, 'rakeback_invoices_unreadable');
+    const rows = opsHealthRows(d);
+    assert.deepEqual(rows.slice(0, 2).map((r) => [r[0], r[1], r[3]]), [['Rakeback Run', 'Could Not Be Read', true], ['Invoices', 'Could Not Be Read', true]]);
+    assert.match(buildText(d), /Rakeback Run: Could Not Be Read  \(canceling statement due to statement timeout\)/);
+});
+
+test('every rakeback and invoice figure passes the digest number guard', async () => {
+    const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
+    const d = fixture();
+    addRakebackInvoiceAttention(d, rakebackInvoicesFixture());
+    const allowed = allowedNumbers(d);
+    for (const n of ['426919.61', '880597.13', '830695.38', '1016']) assert.ok(allowed.has(n) || allowed.has(Number(n)) || [...allowed].some((x) => String(x).replace(/,/g, '') === n), `${n} is allowed`);
+});
+
+test('the rakeback and invoice migration is a read-only, service-only report', async () => {
+    const fs = await import('node:fs');
+    const dir = new URL('../supabase/migrations/', import.meta.url);
+    const file = fs.readdirSync(dir).find((f) => /_digest_rakeback_and_invoices\.sql$/.test(f));
+    assert.ok(file, 'migration file is committed');
+    const sql = fs.readFileSync(new URL(file, dir), 'utf8');
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_sp_digest_rakeback_invoices\(p_day date\)/);
+    assert.match(sql, /STABLE SECURITY DEFINER SET search_path=public,pg_temp/);
+    assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_sp_digest_rakeback_invoices\(date\) FROM PUBLIC, anon, authenticated;/);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.fn_sp_digest_rakeback_invoices\(date\) TO service_role;/);
+    assert.match(sql, /fn_messenger_invoice_row/, 'balances come from the same reader as Messenger');
+    assert.ok(!/\b(INSERT|UPDATE|DELETE)\b\s+(INTO|public\.|FROM)/i.test(sql.replace(/--.*$/gm, '')), 'no rows change');
 });

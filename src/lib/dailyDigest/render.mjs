@@ -43,6 +43,14 @@ export function fmtNum(v, digits = 2) {
     return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: digits });
 }
 
+/** Chips: whole numbers bare, anything fractional to exactly two places (4,166.20). */
+export function fmtChips(v) {
+    const n = num(v);
+    if (n === null) return '0';
+    const whole = Math.abs(n - Math.round(n)) < 0.005;
+    return n.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+}
+
 export function fmtUsd(v) {
     const n = num(v) ?? 0;
     return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -803,6 +811,158 @@ export function engineCutoverRow(digest) {
 }
 
 /**
+ * Rakeback, Invoices And Engine Health (fn_sp_digest_rakeback_invoices, Dan
+ * 2026-12-02): the morning answer to "did everyone get paid, who still owes
+ * whom, and is the engine healthy". Rakeback is the weekly union run due 4:00 AM
+ * Chicago each Monday (rounds, amounts, start against the due time, union books
+ * close). Invoices are the union square-ups and agent credit bills read through
+ * the Messenger invoice reader, so the balances match Messenger exactly. Engine
+ * health summarizes figures already in Platform Health. Rows are
+ * [label, value, sub, red].
+ */
+const INVOICE_KIND = { union: 'Union Square-Up', squareup: 'Union Square-Up', credit: 'Agent Credit Bill' };
+function invoiceKindLabel(k) {
+    return INVOICE_KIND[k] || String(k || 'Invoice').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+/**
+ * Union square-ups stay one row per club and union; agent credit bills are
+ * one row per club they are owed to, with the largest debtors named, so a
+ * club with dozens of agents never pushes the square-ups out of the card.
+ */
+export function invoiceGroupRows(groups) {
+    const out = [];
+    const credit = new Map();
+    for (const g of Array.isArray(groups) ? groups : []) {
+        if (g.kind !== 'credit') { out.push({ ...g, payers: null }); continue; }
+        const c = credit.get(g.payee) || { kind: 'credit', payee: g.payee, open: 0, remaining: 0, overdue: 0, overdue_remaining: 0, oldest: null, oldest_due_ct: null, next_due_ct: null, payers: [] };
+        c.open += Number(g.open) || 0;
+        c.remaining = Math.round((c.remaining + (Number(g.remaining) || 0)) * 100) / 100;
+        c.overdue += Number(g.overdue) || 0;
+        c.overdue_remaining = Math.round((c.overdue_remaining + (Number(g.overdue_remaining) || 0)) * 100) / 100;
+        if (g.oldest_due_ct && Number(g.overdue)) {
+            const t = Date.parse(`${g.oldest_due_ct} 2000`);
+            if (c.oldest === null || t < c.oldest) { c.oldest = t; c.oldest_due_ct = g.oldest_due_ct; }
+        }
+        if (g.next_due_ct && !c.next_due_ct) c.next_due_ct = g.next_due_ct;
+        c.payers.push({ payer: g.payer, remaining: Number(g.remaining) || 0 });
+        credit.set(g.payee, c);
+    }
+    for (const c of credit.values()) out.push(c);
+    return out.sort((a, b) => (Number(b.remaining) || 0) - (Number(a.remaining) || 0));
+}
+export function rakebackRows(digest) {
+    const ri = digest && digest.rakeback_invoices;
+    if (!ri) return [];
+    if (ri.error) return [['Rakeback Run', 'Could Not Be Read', ri.error, true]];
+    const rb = ri.rakeback || {};
+    const unions = Array.isArray(rb.unions) ? rb.unions : [];
+    if (!unions.length) return [['Rakeback Run', 'No Unions', `No union had a rakeback run or union books in the last five weeks. Next run ${rb.next_due_ct || 'unknown'}.`, false]];
+    return unions.map((u) => {
+        const done = Number(u.rounds_done) || 0;
+        const shortfalls = Number(u.shortfalls) || 0;
+        let value;
+        if (u.complete) value = 'Paid';
+        else if (!rb.run_due_yet) value = 'Not Due Yet';
+        else if (done === 0) value = 'Not Run';
+        else value = `${done} Of 3 Rounds`;
+        const parts = [];
+        if (u.started_ct) {
+            const late = Number(u.start_minutes_late) || 0;
+            parts.push(`started ${u.started_ct}${late > 0 ? ` (${fmtInt(late)} min after the 4:00 AM due time)` : ' on time'}${u.finished_ct && u.complete ? `, finished ${u.finished_ct}` : ''}`);
+        } else if (rb.run_due_yet) {
+            parts.push(`due ${rb.due_ct || '4:00 AM'}, not started`);
+        }
+        if (u.clubs_paid !== null && u.clubs_paid !== undefined) parts.push(`clubs ${fmtChips(u.clubs_paid)}`);
+        if (u.agents_paid !== null && u.agents_paid !== undefined) parts.push(`agents ${fmtChips(u.agents_paid)}`);
+        if (u.players_paid !== null && u.players_paid !== undefined) parts.push(`players ${fmtChips(u.players_paid)} to ${fmtInt(u.players)} players`);
+        if (shortfalls > 0) parts.push(`${fmtInt(shortfalls)} shortfall${shortfalls === 1 ? '' : 's'}`);
+        parts.push(u.books_status === 'complete'
+            ? `union books closed ${u.books_closed_ct || ''}`.trim()
+            : `union books ${String(u.books_status || 'not started').replace(/_/g, ' ')}`);
+        parts.push(`next run ${rb.next_due_ct || 'unknown'}`);
+        const red = (rb.run_due_yet && !u.complete) || shortfalls > 0;
+        return [`Rakeback: ${u.union} (${rb.week_label || 'last week'})`, value, parts.join('; '), red];
+    });
+}
+
+export function invoiceRows(digest) {
+    const ri = digest && digest.rakeback_invoices;
+    if (!ri || ri.error) return ri && ri.error ? [['Invoices', 'Could Not Be Read', ri.error, true]] : [];
+    const inv = ri.invoices || {};
+    const rows = [];
+    const overdue = Number(inv.overdue_count) || 0;
+    rows.push(['Open Invoices', `${fmtInt(inv.open_count)} For ${fmtChips(inv.open_remaining)}`,
+        overdue ? `${fmtInt(overdue)} overdue for ${fmtChips(inv.overdue_remaining)}, oldest due ${inv.oldest_overdue_ct}; as of ${inv.as_of_ct} Central` : `none overdue; as of ${inv.as_of_ct} Central`, overdue > 0]);
+    const groups = invoiceGroupRows(inv.groups);
+    for (const g of groups.slice(0, 6)) {
+        const od = Number(g.overdue) || 0;
+        const sub = [`${fmtInt(g.open)} open ${invoiceKindLabel(g.kind)}${Number(g.open) === 1 ? '' : 's'}`];
+        if (g.payers) sub[0] += ` from ${fmtInt(g.payers.length)} agent${g.payers.length === 1 ? '' : 's'}`;
+        if (od) sub.push(`${fmtInt(od)} overdue for ${fmtChips(g.overdue_remaining)} since ${g.oldest_due_ct}`);
+        if (g.next_due_ct) sub.push(`next due ${g.next_due_ct}`);
+        if (g.payers) {
+            const top = [...g.payers].sort((a, b) => b.remaining - a.remaining);
+            sub.push(`largest ${top.slice(0, 3).map((x) => `${x.payer} ${fmtChips(x.remaining)}`).join(', ')}${top.length > 3 ? `, ${fmtInt(top.length - 3)} more` : ''}`);
+        }
+        const label = g.payers ? `- Agent Credit Bills Owed To ${g.payee}` : `- ${g.payer} Owes ${g.payee}`;
+        rows.push([label, fmtChips(g.remaining), sub.join('; '), od > 0]);
+    }
+    if (groups.length > 6) rows.push(['- Others', `${fmtInt(groups.length - 6)} More`, 'Every open invoice is in Messenger.', false]);
+    const pd = inv.paid_day || {};
+    const items = Array.isArray(pd.items) ? pd.items : [];
+    const pw = inv.paid_week || {};
+    const paidSub = items.slice(0, 4).map((x) => `${x.payer} to ${x.payee} ${fmtChips(x.amount)} at ${x.at_ct}${x.by ? ` by ${x.by}` : ''}`);
+    if (items.length > 4) paidSub.push(`${fmtInt(items.length - 4)} more`);
+    paidSub.push(`last 7 days ${fmtInt(pw.count)} for ${fmtChips(pw.amount)}`);
+    rows.push(['Invoice Payments Recorded', `${fmtInt(pd.count)} For ${fmtChips(pd.amount)}`, paidSub.join('; '), false]);
+    return rows;
+}
+
+function sumValues(obj) {
+    if (!obj || typeof obj !== 'object') return Number(obj) || 0;
+    return Object.values(obj).reduce((a, v) => a + (Number(v) || 0), 0);
+}
+export function engineHealthRow(digest) {
+    const h = get(digest, 'metrics.health');
+    if (!h || typeof h !== 'object') return null;
+    const restarts = Number(h.engine_restarts_outside_break) || 0;
+    const crashes = Number(h.crashes) || 0;
+    const probes = sumValues(h.probe_failures);
+    const stuck = Number(h.tournaments_stuck_running) || 0;
+    const breaks = h.breaks || {};
+    const deploys = h.deploys || {};
+    const breaksMissed = Math.max((Number(breaks.total) || 0) - (Number(breaks.passed) || 0), 0);
+    const cut = digest.engine_cutover;
+    const cutMissed = !!(cut && cut.cutover === 'missed' && !cut.resolved_at);
+    const issues = [restarts, crashes, probes, stuck, breaksMissed].filter((n) => n > 0).length + (cutMissed ? 1 : 0);
+    const probeDetail = h.probe_failures && typeof h.probe_failures === 'object' && probes
+        ? ` (${Object.entries(h.probe_failures).filter(([, v]) => Number(v)).map(([k, v]) => `${k} ${fmtInt(v)}`).join(', ')})` : '';
+    const parts = [
+        `restarts outside a break ${fmtInt(restarts)}`,
+        `app crashes ${fmtInt(crashes)}`,
+        `probe failures ${fmtInt(probes)}${probeDetail}`,
+        `breaks passed ${fmtInt(breaks.passed)} of ${fmtInt(breaks.total)}`,
+        `deploys shipped ${fmtInt(deploys.shipped)} of ${fmtInt(deploys.attempted)}`,
+        `tournaments stuck ${fmtInt(stuck)}`,
+    ];
+    if (cut) parts.push(`live build ${cut.live_build || 'unknown'}, 4 AM cutover ${CUTOVER_LABEL[cut.cutover] || 'unknown'}${cut.cutover === 'missed' && cut.resolved_at ? ' (since installed)' : ''}`);
+    return ['Engine Health', issues ? `${fmtInt(issues)} Issue${issues === 1 ? '' : 's'}` : 'All Clear', parts.join('; '), issues > 0];
+}
+
+export function opsHealthRows(digest) {
+    const rows = [...rakebackRows(digest), ...invoiceRows(digest)];
+    const eng = engineHealthRow(digest);
+    if (eng) rows.push(eng);
+    return rows;
+}
+
+function opsHealthCard(digest) {
+    const rows = opsHealthRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Rakeback, Invoices And Engine Health') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
+/**
  * Player-Felt Latency (fn_sp_digest_felt_latency via fn_sp_daily_digest's
  * 'felt_latency' key, Dan 2026-11-19): the wait players feel between hands,
  * from the last player action of a hand to the next deal, for the Central day,
@@ -904,6 +1064,7 @@ export function buildHtml(digest, opts = {}) {
     body += listCard(periods.day, dailyUpdateRows(digest, opts));
     body += listCard(periods.week, weeklyUpdateRows(digest));
     body += listCard(periods.month, monthlyUpdateRows(digest));
+    body += opsHealthCard(digest);
 
     body += playerTotalsCard(digest, opts);
     body += playerPeriodCards(digest);
@@ -1345,6 +1506,11 @@ export function buildText(digest, opts = {}) {
     for (const [label, value, sub] of weeklyUpdateRows(digest)) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     lines.push('', periods.month.toUpperCase());
     for (const [label, value, sub] of monthlyUpdateRows(digest)) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    const ops = opsHealthRows(digest);
+    if (ops.length) {
+        lines.push('', 'RAKEBACK, INVOICES AND ENGINE HEALTH');
+        for (const [label, value, sub] of ops) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
     lines.push(...playerTotalsText(digest));
     for (const [title, rows] of spinsSpendRows(digest)) {
         lines.push('', title.toUpperCase());
