@@ -183,7 +183,7 @@ const TOURNAMENT_GAME_PATTERNS = {
  * Rows with no published buy-in (or game) under an active filter are counted
  * in `unknown`, never returned as matches.
  */
-export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, gameType = null, venueIds = null, city = null } = {}) {
+export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = null, minGuaranteed = null, gameType = null, venueIds = null, city = null } = {}) {
   const matches = [];
   let unknown = 0;
   const pattern = TOURNAMENT_GAME_PATTERNS[gameType] || null;
@@ -197,6 +197,11 @@ export function filterDailyTournamentRows(rows, { minBuyIn = null, maxBuyIn = nu
     if (needsBuyIn && !(Number.isFinite(buyIn) && buyIn > 0)) { unknown += 1; continue; }
     if (minBuyIn != null && buyIn < minBuyIn) continue;
     if (maxBuyIn != null && buyIn > maxBuyIn) continue;
+    if (minGuaranteed != null && Number(minGuaranteed) > 0) {
+      const gtd = row.guaranteed == null || row.guaranteed === '' ? null : Number(row.guaranteed);
+      if (!(Number.isFinite(gtd) && gtd > 0)) { unknown += 1; continue; }
+      if (gtd < Number(minGuaranteed)) continue;
+    }
     if (pattern) {
       const text = `${row.game_type || ''} ${row.tournament_name || ''}`;
       if (!String(row.game_type || '').trim() && !pattern.test(text)) { unknown += 1; continue; }

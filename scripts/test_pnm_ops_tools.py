@@ -52,7 +52,7 @@ class PnmLiveCanaryTests(unittest.TestCase):
             for i in range(520)
         ]
 
-        def make_fetcher(leak_scraped=False, degrade_daily=False):
+        def make_fetcher(leak_scraped=False, degrade_daily=False, drop_nv=False):
             def _fetch(url):
                 if url.endswith("/api/health"):
                     return 200, {}, {"status": "ok", "commitSha": "abc123", "checks": {"db": {"status": "ok"}}}
@@ -68,8 +68,9 @@ class PnmLiveCanaryTests(unittest.TestCase):
                 if "/api/poker/follow" in url:
                     return 401, {}, {"success": False}
                 if "/api/poker/daily-tournaments" in url:
-                    return 200, {"cache-control": "public, s-maxage=120"}, {
+                    return 200, {"cache-control": "public, s-maxage=120", "etag": 'W/"dt-test"'}, {
                         "tournaments": [{"id": i} for i in range(200)],
+                        "stateCounts": {"NV": 0 if drop_nv else 45, "TX": 40, "FL": 50, "CA": 35},
                         "meta": {"degraded": degrade_daily},
                     }
                 if "/api/poker/series" in url:
@@ -92,6 +93,9 @@ class PnmLiveCanaryTests(unittest.TestCase):
 
         degraded_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(degrade_daily=True))
         self.assertFalse(degraded_report["ok"])
+
+        drop_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(drop_nv=True))
+        self.assertFalse(drop_report["ok"])
 
 
 if __name__ == "__main__":

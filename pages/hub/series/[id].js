@@ -679,12 +679,21 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   }, []);
   const [isFollowing, setIsFollowing] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
+  const [embedMessage, setEmbedMessage] = useState('');
   const [expandedEvent, setExpandedEvent] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: 'event_number', direction: 'asc' });
   const [followPending, setFollowPending] = useState(false); // double-click guard
   const shareTimeoutRef = useRef(null); // for cleanup on unmount
+  const embedTimeoutRef = useRef(null);
   const isMountedRef = useRef(true);
-  useEffect(() => { isMountedRef.current = true; return () => { isMountedRef.current = false; if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current); }; }, []);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+      if (embedTimeoutRef.current) clearTimeout(embedTimeoutRef.current);
+    };
+  }, []);
 
   const handleSort = (key) => {
     let direction = 'asc';
@@ -1076,6 +1085,42 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     }
   };
 
+  const handleCopyEmbed = () => {
+    const embedId = String(series?.id || id || '').trim();
+    if (!embedId || typeof window === 'undefined') return;
+    const snippet = `<iframe src="https://smarter.poker/embed/series/${encodeURIComponent(embedId)}" width="100%" height="520" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+    const onCopied = () => {
+      if (!isMountedRef.current) return;
+      setEmbedMessage('Embed Code Copied');
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type: 'embed_copied', surface: 'series_detail' }),
+      }).catch(() => {});
+      if (embedTimeoutRef.current) clearTimeout(embedTimeoutRef.current);
+      embedTimeoutRef.current = setTimeout(() => { if (isMountedRef.current) setEmbedMessage(''); }, 2500);
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = snippet;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) onCopied();
+      } catch { /* non-fatal */ }
+    };
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(snippet).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  };
+
   // Loading state (also show while router hasn't provided id yet)
   if (loading || !id || (error && isPublicSeries(seoSeries))) {
     return (
@@ -1308,6 +1353,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <button className="action-btn share-btn" onClick={handleShare}>
               <PokerNearMeConsoleIcon name="share" className="action-btn__glyph" />
               {shareMessage || 'Share'}
+            </button>
+            <button
+              type="button"
+              className="action-btn embed-btn"
+              onClick={handleCopyEmbed}
+              aria-live="polite"
+            >
+              {embedMessage || 'Copy Embed Widget'}
             </button>
             <button
               className="action-btn calendar-btn"

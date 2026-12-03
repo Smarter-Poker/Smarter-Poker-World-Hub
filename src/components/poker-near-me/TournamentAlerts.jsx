@@ -156,8 +156,8 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
         })
             .then((r) => (r.ok ? r.json() : null))
             .then((json) => {
-                if (cancelled || !json?.preferences) return;
-                const sp = json.preferences;
+                const sp = json?.prefs || json?.preferences;
+                if (cancelled || !sp) return;
                 setPrefs((prev) => ({
                     ...prev,
                     gameTypes: Array.isArray(sp.preferred_formats) && sp.preferred_formats.length > 0 ? sp.preferred_formats : prev.gameTypes,

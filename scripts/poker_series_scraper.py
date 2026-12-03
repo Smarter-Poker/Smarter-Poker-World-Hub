@@ -764,6 +764,11 @@ STATE_TZ = {
     "SC":"America/New_York","GA":"America/New_York","FL":"America/New_York",
     "OH":"America/New_York","IN":"America/Indiana/Indianapolis",
     "KY":"America/New_York",
+    # Canadian provinces (for North American series stops such as Calgary/Montreal/Toronto)
+    "AB":"America/Edmonton","BC":"America/Vancouver","MB":"America/Winnipeg",
+    "NB":"America/Moncton","NL":"America/St_Johns","NS":"America/Halifax",
+    "ON":"America/Toronto","PE":"America/Halifax","QC":"America/Toronto",
+    "SK":"America/Regina",
 }
 
 log_path = LOG_DIR / f"poker_series_scraper_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
