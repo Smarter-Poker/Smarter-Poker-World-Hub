@@ -274,6 +274,25 @@ export function useHideOnScroll(enabled, resetKey) {
     };
     seed(document, scrollTopOf(document));
 
+    // Height is otherwise sampled only when a scroll event arrives. Trivia's
+    // lobby grows by 600px after this listener is armed, while the reader is
+    // still at the top, and that growth fires no scroll event. The footer
+    // contract then travels down by that same 600px, and the anchoring rule
+    // below reads the stale height and throws the real travel away. Refresh
+    // the stored height when the reader has not moved. A growth that arrives
+    // in the same turn as anchoring has already changed scroll position, so
+    // this leaves that case to the scroll handler.
+    let resizeObserver;
+    if (typeof ResizeObserver === 'function' && document.documentElement) {
+      resizeObserver = new ResizeObserver(() => {
+        const state = travel.get(document);
+        if (!state) return;
+        if (scrollTopOf(document) !== state.last) return;
+        state.height = contentHeightOf(document);
+      });
+      resizeObserver.observe(document.documentElement);
+    }
+
     const settleOne = (source) => {
       // A sideways-only scroller reports `scrollTop: 0` forever; it is not a
       // reader travelling the page. See canScrollVertically.
@@ -396,6 +415,7 @@ export function useHideOnScroll(enabled, resetKey) {
     setArmed(true);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
       document.removeEventListener('scroll', onScroll, { capture: true });
       travel.clear();
       setArmed(false);

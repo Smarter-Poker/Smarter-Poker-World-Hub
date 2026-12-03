@@ -263,6 +263,10 @@ test('the verification screen passes the fresh six digits to Auth and renders re
             if (name.endsWith('/CinematicIntro')) return { useSignInOpening: () => ({ beginOpening: () => Promise.resolve(), cancelOpening() {}, OpeningComponent: null }) };
             if (name.endsWith('/SEOHead') || name.endsWith('/ExistingAccountDialog') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
             if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => ({}), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
+            if (name.endsWith('/redditWelcome.mjs')) return { isRedditOfferToken: () => false, redditOfferApplies: () => false, redditWelcomeMetadata: () => ({}) };
+            if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
+            if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
+            if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
             if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias: () => '' };
             if (name.endsWith('/passwordStrength')) return passwordStrength;
             if (name.endsWith('/clubInvite')) return { resolveSignupClubPath: async () => invitedClub };
@@ -318,6 +322,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
     const pendingSignupCodes = await import('../src/lib/pendingSignupCodes.mjs');
     const authErrors = await import('../src/lib/authErrors.js');
     const firstTouch = await import('../src/lib/acquisition/firstTouch.mjs');
+    const redditWelcome = await import('../src/lib/growth/redditWelcome.mjs');
     const require = createRequire(import.meta.url), ts = require('typescript'), React = require('react');
     const { create, act } = require('react-test-renderer');
     // A visitor who landed from a tagged LinkedIn link earlier (first touch).
@@ -349,6 +354,10 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
             if (name.endsWith('/SEOHead') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
                 if (name.endsWith('/signupOutcome.mjs')) return signupOutcome;
                 if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => firstTouch.firstTouchMetadata(touchWin), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
+                if (name.endsWith('/redditWelcome.mjs')) return redditWelcome;
+                if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
+                if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
+                if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
                 if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias };
                 if (name.endsWith('/clubInvite')) return { authSwitchHref, readPendingInvite: () => null, safeClubArenaPath: () => null };
                 if (name.endsWith('/passwordStrength')) return { ...passwordStrength, validatePassword: async () => ({ ok: true }) };

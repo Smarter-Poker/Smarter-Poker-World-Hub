@@ -1271,6 +1271,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Messages', '/hub/club-arena/messages'),
             createMenuItem.navigation('Players', '/hub/club-arena/players'),
             createMenuItem.navigation('Cashier', '/hub/club-arena/cashier'),
+            createMenuItem.navigation('Invite Friends', '/hub/poker-arena', MenuIcons.userPlus),
             createMenuItem.navigation('Leaderboard', '/hub/club-arena/leaderboard'),
             // Route names below must match the club-arena SPA's own router.
             // 'hand-history' is singular there — '/hand-histories' was a dead link.

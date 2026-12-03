@@ -25,6 +25,11 @@ import {
   refFromRedirect,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
+import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
+import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
+import RedditWelcomeBanner from '../../src/components/growth/RedditWelcomeBanner';
+import ArenaInviteBanner from '../../src/components/growth/ArenaInviteBanner';
 import { Mail } from 'lucide-react';
 import { getAccessToken } from '../../src/lib/authUtils';
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
@@ -448,6 +453,8 @@ export default function SignUpPage() {
   const [referralDetails, setReferralDetails] = useState(null); // { referrerId, playerNumber, referrerName }
   const [isReferralCode, setIsReferralCode] = useState(false); // true if input looks like a referral code
   const [promoOpen, setPromoOpen] = useState(false);
+  const [redditOffer, setRedditOffer] = useState(false);
+  const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
 
   // Safe same-origin redirect helper (?redirect= or ?next=), preserving clean
   // return paths like /tools/preflop-ranges/btn or /hub/series/5001355.
@@ -498,7 +505,14 @@ export default function SignUpPage() {
       const { ref, promo, code, invite, pt } = router.query;
       // A Share & Invite link (/i/<code>) sends the player here first. Keep
       // the code (first link wins) so it survives email confirmation.
-      if (invite) rememberInvite(String(invite));
+      // An Arena friend code is 8 characters and is stored separately.
+      const rawInvite = Array.isArray(invite) ? invite[0] : invite;
+      if (rawInvite && isArenaInviteCode(rawInvite)) rememberArenaInvite(String(rawInvite));
+      else if (invite) rememberInvite(String(invite));
+      const rawRef = Array.isArray(ref) ? ref[0] : ref;
+      const rawPromo = Array.isArray(promo) ? promo[0] : promo;
+      const rawCode = Array.isArray(code) ? code[0] : code;
+      const redditToken = isRedditOfferToken(rawRef) || isRedditOfferToken(rawPromo) || isRedditOfferToken(rawCode);
       if (pt && typeof rememberPromoSignupToken === 'function') {
         rememberPromoSignupToken(Array.isArray(pt) ? pt[0] : pt);
       }
@@ -506,21 +520,31 @@ export default function SignUpPage() {
       // its ref inside ?redirect=, not at the top level. Read it there too,
       // so the referral is shown and recorded (2026-10-17).
       const nestedRef = !ref ? (refFromRedirect(router.query.redirect) || refFromRedirect(router.query.next)) : null;
-      if (nestedRef && !formData.promoCode) {
+      if (!redditToken && nestedRef && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: nestedRef }));
         setPromoOpen(true);
-      } else if (ref && !formData.promoCode) {
+      } else if (!redditToken && ref && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(ref).toUpperCase() }));
         setPromoOpen(true);
-      } else if (promo && !formData.promoCode) {
+      } else if (!redditToken && promo && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(promo).toUpperCase() }));
         setPromoOpen(true);
-      } else if (code && !formData.promoCode) {
+      } else if (!redditToken && code && !formData.promoCode) {
         setFormData((prev) => ({ ...prev, promoCode: String(code).toUpperCase() }));
         setPromoOpen(true);
       }
     }
   }, [router.isReady]);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    setRedditOffer(redditOfferApplies({
+      query: router.query,
+      firstTouch: firstTouchMetadata(),
+      promoCode: formData.promoCode,
+    }));
+    setArenaInviteOffer(Boolean(arenaInviteFromQuery(router.query) || readArenaInvite()));
+  }, [router.isReady, router.query, formData.promoCode]);
 
   // [2026-05-03] Pick up email pre-fill from /auth/login (the simple form
   // there now redirects here so users don't end up with under-provisioned
@@ -1066,6 +1090,12 @@ export default function SignUpPage() {
             // landing path and SEO unlock intent metadata kept on
             // auth.users.raw_user_meta_data. src/lib/acquisition/firstTouch.mjs
             ...firstTouchMetadata(),
+            ...redditWelcomeMetadata({
+              query: router.query,
+              firstTouch: firstTouchMetadata(),
+              promoCode: formData.promoCode,
+            }),
+            ...(readArenaInvite() ? { arena_invite_code: readArenaInvite() } : {}),
             ...(queryUnlockKey ? { unlock_key: queryUnlockKey } : {}),
             ...(querySeoSource ? { seo_source: querySeoSource } : {}),
           },
@@ -1083,7 +1113,7 @@ export default function SignUpPage() {
       console.log('Auth user created:', authData);
 
       // ── Save pending promo/referral for after email verification ──
-      if (formData.promoCode && promoValid && !isReferralCode) {
+      if (formData.promoCode && promoValid && !isReferralCode && !isRedditOfferToken(formData.promoCode)) {
         localStorage.setItem(PENDING_PROMO_KEY, formData.promoCode);
       }
       if (isReferralCode && referralValid && referralDetails) {
@@ -1156,7 +1186,10 @@ export default function SignUpPage() {
           }
         };
         const redeemCodes = session?.access_token && authData?.user?.id
-          ? redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id })
+          ? Promise.all([
+              redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id }),
+              redeemGrowthOffers({ accessToken: session.access_token }),
+            ])
           : Promise.resolve();
         const [, , clubNext] = await Promise.all([
           fetchPlayerNumber(),
@@ -1277,7 +1310,10 @@ export default function SignUpPage() {
       // The six-digit code never visits /auth/callback, which is the only
       // place a pending promo or referral code used to be redeemed (2026-10-17).
       const redeemCodes = data?.session?.access_token && data?.user?.id
-        ? redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id })
+        ? Promise.all([
+            redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),
+            redeemGrowthOffers({ accessToken: data.session.access_token }),
+          ])
         : Promise.resolve();
       const rawVerifyRedirect = Array.isArray(router.query?.redirect)
         ? router.query.redirect[0]
@@ -1839,6 +1875,8 @@ export default function SignUpPage() {
         canonical="/auth/signup"
         noindex
       />
+      <RedditWelcomeBanner show={redditOffer} />
+      <ArenaInviteBanner show={arenaInviteOffer} />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />
       {step === 'info' ? (

@@ -1039,6 +1039,12 @@
       "sha256": "e0cf3890e0325260075f3dea88de59edf9aa1fcb0968044bf1a23d00afb1ed89",
       "installedVersion": "20261203102034",
       "installedName": "weekly_hand_breakdown_email"
+    },
+    {
+      "path": "supabase/migrations/20261203070000_growth_reddit_welcome_and_arena_referral.sql",
+      "sha256": "b377a029f8763135acdfce1738d7c3bf2f548e8bf9291113a209b3ecd689fd2d",
+      "installedVersion": "20261203103412",
+      "installedName": "growth_reddit_welcome_and_arena_referral"
     }
   ]
 }

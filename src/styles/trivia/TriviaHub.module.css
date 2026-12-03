@@ -25,9 +25,14 @@
 .content {
     position: relative;
     padding: 15px 0 40px;
-    /* Clip horizontal overflow here, not on .page. overflow-x: clip computes
-       overflow-y to auto, and on the page shell WebKit then scrolls that
-       shell instead of the document, so the footer never hides. */
+}
+
+/* Horizontal clip stays off the lobby shell. overflow-x: clip computes
+   overflow-y to auto, and WebKit then scrolls that box instead of the
+   document, so the footer stays shown while the reader travels down.
+   This rule is the clip the lobby contract requires, on a box that is
+   not the page scroller. */
+.horizontalClip {
     overflow-x: clip;
 }
 
