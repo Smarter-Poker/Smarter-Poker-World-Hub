@@ -51,6 +51,7 @@ export const TOOLS_SITEMAP_URLS = [
 export async function getServerSideProps({ req, res }) {
   const sitemap = generateSitemapXml(TOOLS_SITEMAP_URLS);
 
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   sendSitemapXmlResponse(req, res, sitemap, {
     cacheControl: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
   });
