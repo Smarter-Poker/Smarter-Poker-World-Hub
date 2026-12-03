@@ -251,3 +251,32 @@ test('a live session in a foreign currency converts buy-ins to USD for rules and
   const modal = readFileSync(new URL('../src/components/bankroll/LogEntryModal.jsx', import.meta.url), 'utf8');
   assert.match(modal, /liveCurrencySeed/);
 });
+
+test('freeroll MTT accepts paid rebuys and missing foreign fxRate never throws in rule checks', () => {
+  const freeroll = startLiveSession({
+    userId: 'u', id: 'fr1', category: 'poker_mtt', buyInCents: 0, now: at(19),
+  });
+  const withRebuy = addTopUp(freeroll, { kind: 'rebuy', cents: 2500, now: at(20) });
+  assert.equal(investedCents(withRebuy), 2500, 'freeroll MTT rebuy uses the typed amount instead of $0');
+  const prefill = toLogPrefill(endLiveSession(withRebuy, { cashOutCents: 10000, now: at(21) }));
+  assert.equal(prefill.fields.gross_in, '25');
+  assert.equal(prefill.fields.reentry_count, '1');
+
+  // Foreign currency with missing/invalid rate returns null / [] safely instead of throwing
+  assert.deepEqual(startWarnings({
+    rules: [rule('stop_loss_day', 500)],
+    userId: 'u', category: 'poker_cash', buyInCents: 100000,
+    currency: 'EUR', fxRateToUsd: null, now: at(19), todayEntries: [], balanceCents: 500000,
+  }), []);
+  const badForeign = {
+    v: 1, id: 'badfx', userId: 'u', category: 'poker_cash', currency: 'GBP', fxRateToUsd: null,
+    startedAt: at(19), buyIns: [{ kind: 'buy_in', cents: 10000, at: at(19) }], ended: null, alerts: {},
+  };
+  assert.deepEqual(topUpWarnings({
+    rules: [rule('stop_loss_day', 500)],
+    session: badForeign, addCents: 10000, now: at(20), todayEntries: [], balanceCents: 500000,
+  }), []);
+  // Time limit alerts still work even if foreign rate is temporarily null
+  const { alerts } = dueTimeAlerts({ rules: [rule('time_limit_session', 1)], session: badForeign, now: at(21) });
+  assert.equal(alerts[0]?.key, 'time-limit');
+});

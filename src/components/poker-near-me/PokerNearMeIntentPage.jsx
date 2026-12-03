@@ -3,7 +3,7 @@
  * tournaments one state or city runs in a window (intentPages.mjs). Server
  * rendered from the page's props; nothing on it waits for JavaScript.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
 import SEOHead from '../seo/SEOHead';
@@ -14,6 +14,8 @@ import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import { buildIntentPageSchema } from '../../lib/poker-near-me/intentPageSchema.mjs';
 import { serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
 import { parseTournamentClock } from '../../lib/poker-near-me/eventSchema.mjs';
+import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -52,16 +54,79 @@ export default function PokerNearMeIntentPage({
   description,
   canonical,
   summary,
+  geoRegion = null,
+  geoPlacename = null,
   breadcrumbs = [],
   rooms = null,
   tournaments = null,
   related = [],
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [filterText, setFilterText] = useState('');
+  const [gtdOnly, setGtdOnly] = useState(false);
+
   const schema = buildIntentPageSchema({ title, description, canonical, breadcrumbs, rooms, tournaments });
+
+  const normalizedFilter = filterText.trim().toLowerCase();
+  const filteredRooms = useMemo(() => {
+    if (!Array.isArray(rooms)) return null;
+    if (!normalizedFilter) return rooms;
+    return rooms.filter((r) => (
+      String(r.name || '').toLowerCase().includes(normalizedFilter)
+      || String(r.city || '').toLowerCase().includes(normalizedFilter)
+    ));
+  }, [rooms, normalizedFilter]);
+
+  const filteredTournaments = useMemo(() => {
+    if (!Array.isArray(tournaments)) return null;
+    return tournaments.filter((row) => {
+      if (gtdOnly && !(Number(row.guaranteed) > 0)) return false;
+      if (normalizedFilter) {
+        const hay = `${row.tournament_name || ''} ${row.venue_name || ''} ${row.city || ''}`.toLowerCase();
+        if (!hay.includes(normalizedFilter)) return false;
+      }
+      return true;
+    });
+  }, [tournaments, normalizedFilter, gtdOnly]);
+
+  const compareIds = useMemo(() => {
+    if (Array.isArray(rooms) && rooms.length >= 2) {
+      return rooms.map((r) => String(r.id)).filter((id) => /^\d+$/.test(id)).slice(0, 4);
+    }
+    if (Array.isArray(tournaments) && tournaments.length > 0) {
+      const unique = [...new Set(tournaments.map((t) => String(t.venue_id)).filter((id) => /^\d+$/.test(id)))];
+      return unique.length >= 2 ? unique.slice(0, 4) : [];
+    }
+    return [];
+  }, [rooms, tournaments]);
+
+  const calendarFeedPath = useMemo(() => {
+    if (!Array.isArray(tournaments) || tournaments.length === 0) return null;
+    const uniqueIds = [...new Set(tournaments.map((t) => String(t.venue_id)).filter((id) => /^\d+$/.test(id)))].slice(0, 12);
+    if (uniqueIds.length === 0) return null;
+    const dates = tournaments.map((t) => String(t.event_date || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    const qs = new URLSearchParams({ venue_ids: uniqueIds.join(',') });
+    if (dates.length > 0) {
+      qs.set('start', dates[0]);
+      qs.set('end', dates[dates.length - 1]);
+    }
+    return `/api/poker/calendar-feed?${qs.toString()}`;
+  }, [tournaments]);
+
+  const ogImage = `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(title || 'Live Poker Near Me')}&subtitle=${encodeURIComponent(summary || description || '')}&statLabel=${encodeURIComponent(Array.isArray(rooms) ? 'LISTED POKER ROOMS' : 'LIVE TOURNAMENTS')}&statValue=${encodeURIComponent(Array.isArray(rooms) ? `${rooms.length} ROOMS` : `${(tournaments || []).length} EVENTS`)}`;
+  const markdownUrl = canonical ? `${canonical}?format=md` : undefined;
+
   return (
     <div className="pnm-location-listing" data-pnm-intent-page="true">
-      <SEOHead title={title} description={description} canonical={canonical} />
+      <SEOHead
+        title={title}
+        description={description}
+        canonical={canonical}
+        ogImage={ogImage}
+        geoRegion={geoRegion}
+        geoPlacename={geoPlacename}
+        markdownUrl={markdownUrl}
+      />
       <Head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd(schema) }} />
       </Head>
@@ -86,45 +151,138 @@ export default function PokerNearMeIntentPage({
           <span>Poker Near Me</span>
           <h1>{title}</h1>
           <p>{summary}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {compareIds.length >= 2 && (
+              <Link
+                href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(compareIds.join(','))}`}
+                className="pnm-console-cta pnm-console-cta--primary"
+                style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 14px', fontSize: 13 }}
+              >
+                Compare Top Rooms
+              </Link>
+            )}
+            {calendarFeedPath && (
+              <>
+                <a
+                  href={buildWebcalFeedUrl(calendarFeedPath)}
+                  className="pnm-console-cta"
+                  style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 14px', fontSize: 13 }}
+                >
+                  Subscribe Live Feed
+                </a>
+                <a
+                  href={calendarFeedPath}
+                  className="pnm-console-cta"
+                  style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 14px', fontSize: 13 }}
+                >
+                  Download ICS
+                </a>
+              </>
+            )}
+          </div>
         </PokerNearMePanelShell>
 
-        {Array.isArray(rooms) && (
+        {((Array.isArray(rooms) && rooms.length > 3) || (Array.isArray(tournaments) && tournaments.length > 3)) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '14px 0' }}>
+            <input
+              type="search"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder={Array.isArray(rooms) ? 'Filter By Room Or City...' : 'Filter By Room, City, Or Event...'}
+              aria-label="Quick Filter"
+              style={{
+                flex: '1 1 220px',
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                background: '#0b1120',
+                color: '#f8fafc',
+                fontSize: 16,
+              }}
+            />
+            {Array.isArray(tournaments) && (
+              <button
+                type="button"
+                aria-pressed={gtdOnly}
+                onClick={() => setGtdOnly((prev) => !prev)}
+                className={`pnm-console-cta${gtdOnly ? ' pnm-console-cta--primary' : ''}`}
+                style={{ minHeight: 44, padding: '0 14px', fontSize: 13 }}
+              >
+                {gtdOnly ? 'Guaranteed Only: On' : 'Guaranteed Only'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {Array.isArray(filteredRooms) && (
           <section aria-labelledby="pnm-intent-rooms-heading">
-            <h2 id="pnm-intent-rooms-heading">Poker Rooms</h2>
+            <h2 id="pnm-intent-rooms-heading">Poker Rooms ({filteredRooms.length})</h2>
             <ul className="pnm-location-index__list">
-              {rooms.map((room) => (
-                <li key={room.id}>
-                  <Link href={`/hub/venues/${room.id}`} className="pnm-location-index__link">
-                    <span className="pnm-location-index__name">{room.name}</span>
-                    <span className="pnm-location-index__where">
-                      {[room.city, room.state].filter(Boolean).join(', ')}
-                      {Array.isArray(room.games_offered) && room.games_offered.length
-                        ? ` | ${room.games_offered.join(', ')}`
-                        : ''}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {filteredRooms.map((room) => {
+                const openInfo = getVenueOpenStatus(room);
+                const metaParts = [
+                  [room.city, room.state].filter(Boolean).join(', '),
+                  openInfo && openInfo.state !== 'unknown' ? openInfo.label : null,
+                  Number(room.poker_tables) > 0 ? `${room.poker_tables} Tables` : null,
+                  Array.isArray(room.games_offered) && room.games_offered.length ? room.games_offered.join(', ') : null,
+                ].filter(Boolean);
+                return (
+                  <li key={room.id}>
+                    <Link href={`/hub/venues/${encodeURIComponent(room.slug || room.id)}`} className="pnm-location-index__link">
+                      <span className="pnm-location-index__name">{room.name}</span>
+                      <span className="pnm-location-index__where">{metaParts.join(' | ')}</span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
 
-        {Array.isArray(tournaments) && groupByDate(tournaments).map(([date, rows]) => (
+        {Array.isArray(filteredTournaments) && groupByDate(filteredTournaments).map(([date, rows]) => (
           <section key={date} aria-labelledby={`pnm-intent-day-${date}`}>
             <h2 id={`pnm-intent-day-${date}`}>{formatIntentDate(date)}</h2>
             <ul className="pnm-location-index__list">
-              {rows.map((row) => (
-                <li key={`${row.venue_id}-${row.start_time}-${row.tournament_name}-${date}`}>
-                  <Link href={`/hub/venues/${row.venue_id}`} className="pnm-location-index__link">
-                    <span className="pnm-location-index__name">
-                      {formatIntentTime(row.start_time)} | {row.tournament_name}
-                    </span>
-                    <span className="pnm-location-index__where">
-                      {formatBuyIn(row.buy_in)} | {row.venue_name}{row.city ? `, ${row.city}` : ''}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {rows.map((row) => {
+                const metaParts = [
+                  formatBuyIn(row.buy_in),
+                  Number(row.guaranteed) > 0 ? `$${Number(row.guaranteed).toLocaleString('en-US')} GTD` : null,
+                  row.structure_speed || null,
+                  Number(row.starting_stack) > 0 ? `${Number(row.starting_stack).toLocaleString('en-US')} Chips` : null,
+                  Number(row.level_duration_minutes) > 0 ? `${row.level_duration_minutes}m Levels` : null,
+                  row.late_registration ? `Late Reg: ${row.late_registration}` : null,
+                  `${row.venue_name}${row.city ? `, ${row.city}` : ''}`,
+                ].filter(Boolean);
+                return (
+                  <li key={`${row.venue_id}-${row.start_time}-${row.tournament_name}-${date}`}>
+                    <div className="pnm-location-index__link" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <Link href={`/hub/venues/${row.venue_id}`} style={{ textDecoration: 'none', color: 'inherit', flex: 1, minWidth: 200 }}>
+                        <span className="pnm-location-index__name" style={{ display: 'block' }}>
+                          {formatIntentTime(row.start_time)} | {row.tournament_name}
+                        </span>
+                        <span className="pnm-location-index__where" style={{ display: 'block' }}>{metaParts.join(' | ')}</span>
+                      </Link>
+                      <a
+                        href={`/api/social/calendar-ics?title=${encodeURIComponent(row.tournament_name || 'Poker Tournament')}&date=${encodeURIComponent(String(date || '').slice(0, 10))}&time=${encodeURIComponent(String(row.start_time || ''))}&venue=${encodeURIComponent(row.venue_name || '')}&city=${encodeURIComponent(row.city || '')}`}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 8,
+                          border: '1px solid #334155',
+                          background: '#0F172A',
+                          color: '#38BDF8',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Add To Calendar (.ICS)
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}

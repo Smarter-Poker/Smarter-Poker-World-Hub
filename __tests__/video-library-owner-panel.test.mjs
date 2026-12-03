@@ -24,6 +24,7 @@ function harness(ownerId = 'admin') {
         if (name === 'next/link') return identity(element('a'));
         if (name === 'next/dynamic') return identity(() => () => null);
         if (name.includes('HubPageShell')) return identity(element('div'));
+        if (name.includes('UniversalHeader')) return identity(() => null);
         if (name.includes('AvatarContext')) return { useAvatar: () => ({ user: activeOwner ? { id: activeOwner } : null }) };
         if (name.includes('authUtils')) return { getAccessToken: () => activeOwner ? `token-${activeOwner}` : null, getAuthUserId: () => activeOwner };
         if (name.includes('OwnerScope')) return { createVideoLibraryOwnerScope };
@@ -96,4 +97,12 @@ test('Actual Owner Panel Renders Authorized Snapshot And Existing Tools, Then Cl
 test('Actual Owner Panel Rejects Incomplete Success Payload Rather Than Presenting Invented Counts', async () => {
     const h = harness();
     try { await h.reply(0, 200, { snapshot: { ...snapshot, sources: null } }); assert.match(h.text(), /Snapshot Is Incomplete/); assert.ok(!h.links().includes('/hub/admin/video-sources')); } finally { h.close(); }
+});
+test('Actual Owner Panel Surfaces A Clean Error On Non-JSON Upstream Failures', async () => {
+    const h = harness();
+    try {
+        await act(async () => { h.requests[0].resolve({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token <'); } }); });
+        assert.match(h.text(), /The Control Panel Could Not Be Loaded/);
+        assert.doesNotMatch(h.text(), /Unexpected token/);
+    } finally { h.close(); }
 });

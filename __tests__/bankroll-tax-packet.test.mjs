@@ -255,3 +255,23 @@ test('tax packet route: a failed read is an error, not an empty year', async (t)
   assert.equal(res.statusCode, 500);
   assert.doesNotMatch(JSON.stringify(res.body), /permission|relation/);
 });
+
+test('buildTaxPacket excludes soft-deleted toke gigs and computes expenses via expenseCostCents', () => {
+  const packet = buildTaxPacket({
+    year: 2026,
+    today: '2026-12-02',
+    rows: [
+      { id: 'e1', entry_date: '2026-04-01', category: 'expense', gross_in: 80, gross_out: 0, expense_type: 'hotel' },
+      { id: 'e2', entry_date: '2026-04-02', category: 'expense', gross_in: 0, gross_out: 45, expense_type: 'hotel' },
+    ],
+    w2g: [],
+    gigs: [
+      { start_date: '2026-07-10', venue_name: 'Bellagio', mileage: 100, status: 'completed' },
+      { start_date: '2026-07-11', venue_name: 'Deleted Gig', mileage: 500, status: 'deleted' },
+    ],
+  });
+  assert.equal(packet.cover.miles, 100, 'soft-deleted toke gigs are excluded from IRS mileage deduction');
+  assert.equal(packet.expenses[0].amount, 125, 'expense rows with swapped gross_in/gross_out still count as costs');
+  const routeSrc = read('pages/api/bankroll/tax-packet.js');
+  assert.match(routeSrc, /\.neq\('status',\s*'deleted'\)/, 'tax-packet route filters out deleted toke_gigs in SQL');
+});

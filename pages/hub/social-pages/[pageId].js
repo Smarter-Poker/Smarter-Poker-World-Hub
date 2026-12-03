@@ -49,6 +49,10 @@ const ClubWaitlistModal = dynamic(
   () => import('../../../src/components/social/ClubWaitlistModal'),
   { ssr: false, loading: () => null }
 );
+const ActiveWaitlistPill = dynamic(
+  () => import('../../../src/components/social/ActiveWaitlistPill'),
+  { ssr: false, loading: () => null }
+);
 // Reads only (getLiveStreams). See the note in src/services/liveStreamReads.js.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import ArticleReaderModal from '../../../src/components/social/ArticleReaderModal';
@@ -996,19 +1000,29 @@ function PostCard({ post, user, onLike, onComment, onDelete, onPin, onEdit, onDe
     );
 }
 
-function SocialPageHead({ page }) {
+function SocialPageHead({ page, floorData = null }) {
     if (!page) return null;
+    const liveSummary = floorData?.summary || page?.live_summary || null;
+    const liveTables = Number(liveSummary?.tables_running || 0);
+    const topStakes = Array.isArray(liveSummary?.games_summary)
+        ? liveSummary.games_summary.slice(0, 3).map((g) => g.label).join(', ')
+        : '';
+    const dynamicTitle = liveTables > 0 ? `${page.name} (${liveTables} Tables Live)` : page.name;
+    const baseDesc = page.description || `Follow ${page.name} on Smarter.Poker`;
+    const dynamicDesc = liveTables > 0
+        ? `Live Floor: ${liveTables} Tables Running${topStakes ? ` (${topStakes})` : ''}. ${baseDesc}`.slice(0, 300)
+        : baseDesc;
     return (
         <SEOHead
-            title={page.name}
-            description={page.description || `Follow ${page.name} on Smarter.Poker`}
+            title={dynamicTitle}
+            description={dynamicDesc}
             ogImage={absoluteShareImage(page.avatar_url || page.cover_url)}
             twitterCard={absoluteShareImage(page.avatar_url || page.cover_url) === 'https://smarter.poker/hub/club-arena/images/kings-club-logo.png' ? 'summary' : 'summary_large_image'}
             canonical={`/hub/social-pages/${page.slug || page.id}`}
             jsonLd={{
                 '@type': 'Organization',
                 name: page.name,
-                description: page.description || `${page.name} on Smarter.Poker`,
+                description: dynamicDesc,
                 url: `https://smarter.poker/hub/social-pages/${page.slug || page.id}`,
                 ...(page.avatar_url ? { logo: absoluteShareImage(page.avatar_url) } : {}),
             }}
@@ -1288,6 +1302,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     venue_type: json.venue_type || 'texas',
                     checkins_24h: json.checkins_24h || 0,
                 });
+                if (json.summary) {
+                    setPage((prev) => (prev ? { ...prev, live_summary: json.summary } : prev));
+                }
             }
         } catch (e) { console.warn('Games fetch error:', e); }
         if (!silent) setGamesLoading(false);
@@ -3931,6 +3948,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                 floorData={floorData}
                 onUpdated={() => fetchGames({ silent: true })}
             />
+            <ActiveWaitlistPill />
         </>
     );
 }

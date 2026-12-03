@@ -220,28 +220,40 @@ function DealerVault({ userId, completedGigs = [] }) {
         handleFileSelect(file);
     };
 
+    const analyzeDocumentRef = useRef(null);
+
     const handleCropConfirm = useCallback(async (croppedBase64) => {
         setShowCropper(false);
         setRawImage(null);
         setImagePreview(croppedBase64);
-        const res = await fetch(croppedBase64);
-        const blob = await res.blob();
-        const file = new File([blob], 'dealer-doc-cropped.jpg', { type: 'image/jpeg' });
-        setPendingFile(file);
-        setShowUploadForm(true);
-        analyzeDocument(croppedBase64);
+        try {
+            const res = await fetch(croppedBase64);
+            const blob = await res.blob();
+            const file = new File([blob], 'dealer-doc-cropped.jpg', { type: 'image/jpeg' });
+            setPendingFile(file);
+            setShowUploadForm(true);
+            analyzeDocumentRef.current?.(croppedBase64);
+        } catch (err) {
+            console.warn('DealerVault crop conversion failed:', err);
+            toast.error('Could Not Process Cropped Image');
+        }
     }, []);
 
     const handleCropSkip = useCallback(async () => {
         setShowCropper(false);
         if (rawImage) {
             setImagePreview(rawImage);
-            const res = await fetch(rawImage);
-            const blob = await res.blob();
-            const file = new File([blob], 'dealer-doc-original.jpg', { type: 'image/jpeg' });
-            setPendingFile(file);
-            setShowUploadForm(true);
-            analyzeDocument(rawImage);
+            try {
+                const res = await fetch(rawImage);
+                const blob = await res.blob();
+                const file = new File([blob], 'dealer-doc-original.jpg', { type: 'image/jpeg' });
+                setPendingFile(file);
+                setShowUploadForm(true);
+                analyzeDocumentRef.current?.(rawImage);
+            } catch (err) {
+                console.warn('DealerVault original image conversion failed:', err);
+                toast.error('Could Not Process Image');
+            }
         }
         setRawImage(null);
     }, [rawImage]);
@@ -249,12 +261,17 @@ function DealerVault({ userId, completedGigs = [] }) {
     const handleLiveCapture = useCallback(async (capturedBase64) => {
         setShowLiveCamera(false);
         setImagePreview(capturedBase64);
-        const res = await fetch(capturedBase64);
-        const blob = await res.blob();
-        const file = new File([blob], 'dealer-doc-scanned.jpg', { type: 'image/jpeg' });
-        setPendingFile(file);
-        setShowUploadForm(true);
-        analyzeDocument(capturedBase64);
+        try {
+            const res = await fetch(capturedBase64);
+            const blob = await res.blob();
+            const file = new File([blob], 'dealer-doc-scanned.jpg', { type: 'image/jpeg' });
+            setPendingFile(file);
+            setShowUploadForm(true);
+            analyzeDocumentRef.current?.(capturedBase64);
+        } catch (err) {
+            console.warn('DealerVault live capture conversion failed:', err);
+            toast.error('Could Not Process Scanned Image');
+        }
     }, []);
 
     /**
@@ -348,6 +365,7 @@ function DealerVault({ userId, completedGigs = [] }) {
             setIsAnalyzing(false);
         }
     };
+    analyzeDocumentRef.current = analyzeDocument;
 
     const handleUpload = async () => {
         if (!pendingFile || uploading.current) return;

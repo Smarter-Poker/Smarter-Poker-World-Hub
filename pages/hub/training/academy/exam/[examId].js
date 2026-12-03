@@ -183,7 +183,7 @@ export default function AcademyExamPage() {
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
 
-  const { tap, success, error: hapticError } = useHaptics();
+  const haptic = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -292,7 +292,7 @@ export default function AcademyExamPage() {
   }, [loading, error, gradedPayload, questions.length]);
 
   function toggleFlag(questionId) {
-    tap();
+    haptic('light');
     setFlaggedIds((prev) => {
       const next = new Set(prev);
       if (next.has(questionId)) next.delete(questionId);
@@ -302,7 +302,7 @@ export default function AcademyExamPage() {
   }
 
   function handleNavigatorJump(idx, questionId) {
-    tap();
+    haptic('light');
     setFocusIdx(idx);
     if (!focusMode && typeof document !== 'undefined') {
       const targetEl = document.getElementById(`exam-q-${questionId}`);
@@ -347,7 +347,7 @@ export default function AcademyExamPage() {
   }
 
   function handleAskJarvisMissed(resultItem, questionIdx, chosenOpt, correctOpt, reviewMeta) {
-    tap();
+    haptic('light');
     const conceptLabel = formatConceptLabel(resultItem.conceptTag || 'fundamentals');
     const promptSnippet = String(resultItem.prompt || '').trim().slice(0, 140);
     const chosenLabel = String(chosenOpt?.label || 'Unanswered').trim().slice(0, 80);
@@ -386,7 +386,7 @@ export default function AcademyExamPage() {
       const lower = String(e.key || '').toLowerCase();
       if (e.key in map && activeQuestion.options[map[e.key]]) {
         e.preventDefault();
-        tap();
+        haptic('light');
         setAnswers((prev) => ({ ...prev, [activeQuestion.id]: activeQuestion.options[map[e.key]].id }));
       } else if (lower === 'f') {
         e.preventDefault();
@@ -405,7 +405,7 @@ export default function AcademyExamPage() {
         if (interactiveTags.includes(activeTag) || interactiveTags.includes(targetTag)) return;
         e.preventDefault();
         if (focusIdx < questions.length - 1) {
-          tap();
+          haptic('light');
           setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
         } else if (allAnswered && !submitting) {
           submitHandlerRef.current?.();
@@ -414,7 +414,7 @@ export default function AcademyExamPage() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, allAnswered, submitting, tap]);
+  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, allAnswered, submitting, haptic]);
 
   async function handleSubmit() {
     if (!allAnswered || submitting || !resolved) return;
@@ -451,10 +451,10 @@ export default function AcademyExamPage() {
         });
         if (passed) {
           trainingSounds.play('correct');
-          success();
+          haptic('success');
         } else {
           trainingSounds.play('incorrect');
-          hapticError();
+          haptic('medium');
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (data.graded?.passed && typeof window !== 'undefined') {
@@ -1295,7 +1295,7 @@ export default function AcademyExamPage() {
                             key={opt.id}
                             type="button"
                             onClick={() => {
-                              tap();
+                              haptic('light');
                               setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
                             }}
                             style={{
@@ -1424,7 +1424,7 @@ export default function AcademyExamPage() {
                               key={opt.id}
                               type="button"
                               onClick={() => {
-                                tap();
+                                haptic('light');
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
                               style={{

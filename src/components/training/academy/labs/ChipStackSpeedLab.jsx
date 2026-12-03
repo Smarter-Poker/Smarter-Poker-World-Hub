@@ -508,7 +508,7 @@ function generateEndlessChipDrill(roundNum) {
 }
 
 export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, soundEnabled = true }) {
-  const { tap, success, error: hapticError } = useHaptics();
+  const haptic = useHaptics();
   const arenaTheme = useClubArenaTableTheme();
   const [prefs] = useAcademyPrefs();
   const [labMode, setLabMode] = useState(initialMode === 'endless' ? 'endless' : 'curated');
@@ -653,11 +653,11 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
             } catch (_) {}
           }
           if (!muted) trainingSounds.play('correct');
-          success();
+          haptic('success');
         } else {
           setRushStreak(0);
           if (!muted) trainingSounds.play('incorrect');
-          hapticError();
+          haptic('medium');
         }
         if (nextAnswered >= ROUND_TARGET && !completedSent) {
           setCompletedSent(true);
@@ -686,10 +686,10 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
       setBestStreak(nextBest);
       if (ok) {
         if (!muted) trainingSounds.play('correct');
-        success();
+        haptic('success');
       } else {
         if (!muted) trainingSounds.play('incorrect');
-        hapticError();
+        haptic('medium');
       }
       if (nextAnswered >= ROUND_TARGET && !completedSent) {
         setCompletedSent(true);
@@ -713,15 +713,14 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
       bestStreak,
       drill.correctId,
       muted,
-      success,
-      hapticError,
+      haptic,
       completedSent,
       onComplete,
     ]
   );
 
   const handleNext = useCallback(() => {
-    tap();
+    haptic('light');
     if (isEndless) {
       const nextRound = rushRound + 1;
       setRushRound(nextRound);
@@ -731,10 +730,10 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
     }
     setSelectedId(null);
     setIndex((i) => (i + 1) % filteredDrills.length);
-  }, [tap, isEndless, rushRound, filteredDrills.length]);
+  }, [haptic, isEndless, rushRound, filteredDrills.length]);
 
   const handleReset = useCallback(() => {
-    tap();
+    haptic('light');
     if (isEndless) {
       if (rushAnswered >= 5) {
         persistEndlessChipRun(rushCorrect, rushAnswered, rushBestStreak, elapsedSec);
@@ -756,7 +755,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
     setCorrect(0);
     setStreak(0);
     setElapsedSec(0);
-  }, [tap, isEndless, rushAnswered, rushCorrect, rushBestStreak, elapsedSec, persistEndlessChipRun]);
+  }, [haptic, isEndless, rushAnswered, rushCorrect, rushBestStreak, elapsedSec, persistEndlessChipRun]);
 
   useEffect(() => {
     function onKey(e) {
@@ -878,7 +877,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           type="button"
           aria-pressed={!isEndless}
           onClick={() => {
-            tap();
+            haptic('light');
             setLabMode('curated');
           }}
           style={{
@@ -904,7 +903,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
           type="button"
           aria-pressed={isEndless}
           onClick={() => {
-            tap();
+            haptic('light');
             setLabMode('endless');
           }}
           style={{
@@ -939,7 +938,7 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
-                  tap();
+                  haptic('light');
                   setMode(m.id);
                   setIndex(0);
                   setSelectedId(null);

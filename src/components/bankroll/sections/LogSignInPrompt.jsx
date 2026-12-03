@@ -5,6 +5,7 @@
    passes in exactly the ones this view reads, so its behaviour, text,
    accessible names and test ids are unchanged. */
 
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { openQuickSignup } from '../../seo/SmarterQuickSignupSheet';
 import { Z_INDEX } from '../../../lib/zIndexAuthority';
@@ -12,6 +13,13 @@ import { Z_INDEX } from '../../../lib/zIndexAuthority';
 export default function LogSignInPrompt({
   closeLogModal, router, signInScrim
 }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeLogModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeLogModal]);
   return (
     <motion.div
       role="presentation"

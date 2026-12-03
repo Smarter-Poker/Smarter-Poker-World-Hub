@@ -80,9 +80,13 @@ import {
 } from '../src/lib/academy/offlineCache.js';
 import {
   hydrateAcademyStudyNotes,
+  mergeCasinoWalkthrough,
+  mergeGradBridge,
+  mergeLingoMastered,
   mergeStudyItems,
   persistAcademyStudyNotes,
 } from '../src/lib/academy/studyNotesSync.js';
+import { ORBIT_SEAT_ORDER, buildFullOrbitHands } from '../src/components/training/academy/labs/feltLabHands.js';
 import { GLOSSARY_TERMS } from '../src/content/glossary/terms.js';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
 import { REWARDS } from '../src/config/diamondRewards.js';
@@ -1522,5 +1526,133 @@ test('Master Elevation Suite: Tier 6 Endless Arena, Replay Scrubber, ICM/Facing/
   assert.ok(fs.existsSync(path.join(ROOT, 'pages/api/training/academy/telemetry.js')));
   if (fs.existsSync(path.join(ROOT, 'e2e/training-poker-academy.spec.ts'))) {
     assert.match(read('e2e/training-poker-academy.spec.ts'), /Authenticated Zero-to-Hero Academy Journey/);
+  }
+});
+
+test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, Audio Playlist, Cheat Sheet Tools, Graduate Badge, Pre-Session Ritual, Web Share, Signed Duels, Extended Cloud Sync, PA Matcher & CI E2E', async () => {
+  // 1. Live Club Arena Theme Picker catalog & override bridge
+  const {
+    ARENA_SKIN_CATALOG,
+    ARENA_CONTROL_CATALOG,
+    saveClubArenaThemeOverride,
+  } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/clubArenaTheme.js')).href
+  );
+  assert.ok(Array.isArray(ARENA_SKIN_CATALOG) && ARENA_SKIN_CATALOG.length >= 8);
+  assert.ok(Array.isArray(ARENA_CONTROL_CATALOG) && ARENA_CONTROL_CATALOG.length >= 6);
+  assert.equal(typeof saveClubArenaThemeOverride, 'function');
+
+  // 2. Full 6-Max Rotating Orbit executable proof + Felt Lab lazy sub-panels & framer-motion physics
+  assert.deepEqual(ORBIT_SEAT_ORDER, ['BTN', 'CO', 'HJ', 'UTG', 'BB', 'SB']);
+  const orbit = buildFullOrbitHands(7);
+  assert.equal(orbit.length, 6, 'Full orbit must produce exactly 6 hands');
+  assert.deepEqual(orbit.map((h) => h.heroPos), ['BTN', 'CO', 'HJ', 'UTG', 'BB', 'SB']);
+  for (const h of orbit) {
+    const codes = [...h.hero, ...h.villain, ...h.board].map((c) => `${c.rank}${c.suit}`);
+    assert.equal(new Set(codes).size, 9, `Orbit hand ${h.orbitIndex} must have 9 unique cards`);
+  }
+  const feltSrc = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltSrc, /FeltLabReplayScrubber/);
+  assert.match(feltSrc, /FeltLabScoutDrawer/);
+  assert.match(feltSrc, /FeltLabThemePicker/);
+  assert.match(feltSrc, /felt-lab-orbit/);
+  assert.match(feltSrc, /useReducedMotion/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/labs/FeltLabReplayScrubber.jsx')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/labs/FeltLabScoutDrawer.jsx')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/labs/FeltLabThemePicker.jsx')));
+
+  // 3. 3-Street Villain Story Lab wired into LabDispatcher, lab-run, Lab Arcade & Course Player
+  const storySrc = read('src/components/training/academy/labs/VillainStoryLab.jsx');
+  assert.match(storySrc, /useClubArenaTableTheme/);
+  assert.match(storySrc, /InlineLingoHighlighter/);
+  assert.match(storySrc, /villain-story/);
+  assert.match(read('src/components/training/academy/labs/LabDispatcher.jsx'), /villain-story/);
+  assert.match(read('pages/api/training/academy/lab-run.js'), /villain-story/);
+  assert.match(read('pages/api/training/academy/lab-run.js'), /felt-lab-orbit/);
+  assert.match(read('src/components/training/academy/AcademyLabArcadeCard.jsx'), /villain-story/);
+  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /villain-story/);
+
+  // 4. Hands-Free Audio Course Playlist & MediaSession in LessonCanvas + Course Player
+  const canvasSrc = read('src/components/training/academy/LessonCanvas.jsx');
+  assert.match(canvasSrc, /playlistMode/);
+  assert.match(canvasSrc, /mediaSession/);
+  assert.match(canvasSrc, /onRequestNextLesson/);
+  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /playlistMode/);
+
+  // 5. Cheat Sheet modular lazy split + Preflop Lookup + Rake Calc + Home-Game Builder + Printable Table Card
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/CheatSheetEquityTab.jsx')));
+  const toolsSrc = read('src/components/training/academy/CheatSheetPreflopAndTools.jsx');
+  assert.match(toolsSrc, /Should I Play This Hand/i);
+  assert.match(toolsSrc, /Rake/i);
+  assert.match(toolsSrc, /Home-Game|Home Game/i);
+  const cheatSrc = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSrc, /CheatSheetEquityTab/);
+  assert.match(cheatSrc, /CheatSheetPreflopAndTools/);
+  assert.match(cheatSrc, /sp-home-game-card-print-only/);
+
+  // 6. Extended Cross-Device Cloud Sync executable merge proofs
+  assert.deepEqual(mergeLingoMastered(['pot-odds'], ['spr', 'pot-odds']).sort(), ['pot-odds', 'spr']);
+  assert.equal(mergeCasinoWalkthrough({ shotClockBest: 3 }, { shotClockBest: 5 }).shotClockBest, 5);
+  assert.deepEqual(mergeGradBridge(['d1'], ['d1', 'd2']).sort(), ['d1', 'd2']);
+  assert.match(read('src/components/training/academy/LingoEncyclopediaModal.jsx'), /syncAcademyExtendedState/);
+  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /syncAcademyExtendedState/);
+  assert.match(read('pages/hub/training/academy/index.js'), /syncAcademyExtendedState/);
+
+  // 7. Native Web Share (shareOrCopy), Graduate Badge & 60-Second Pre-Session Ritual
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/lib/academy/shareUtils.js')));
+  for (const rel of [
+    'src/components/training/academy/ChallengeFriendDuelCard.jsx',
+    'src/components/training/academy/AcademyDailyHandCard.jsx',
+    'src/components/training/academy/AcademyAttemptHistoryCard.jsx',
+    'pages/hub/training/academy/verify/[code].js',
+  ]) {
+    assert.match(read(rel), /shareOrCopy/, `${rel} must use native shareOrCopy helper`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyGraduateBadge.jsx')));
+  assert.match(read('pages/hub/training/progress.js'), /AcademyGraduateBadge/);
+  assert.match(read('pages/hub/training/achievements.js'), /AcademyGraduateBadge/);
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyGraduateBadge/);
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyPreSessionRitual/);
+
+  // 8. Closed-Loop Personal Assistant Hand-Mistake Matcher + Server-Signed Duels + SQL Migration + Live CI E2E
+  const paReviewSrc = read('pages/hub/personal-assistant/review.js');
+  assert.match(paReviewSrc, /matchBeginnerAcademyLessonsForHand/);
+  assert.match(paReviewSrc, /Fix This Leak In Poker Academy/);
+
+  const duelApiSrc = read('pages/api/training/academy/duel.js');
+  assert.match(duelApiSrc, /createHmac/);
+  assert.doesNotMatch(duelApiSrc, /\.single\(\)/, 'duel.js must never call .single()');
+  assert.match(read('src/components/training/academy/ChallengeFriendDuelCard.jsx'), /\/api\/training\/academy\/duel/);
+
+  const migPath = path.join(ROOT, 'supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
+  if (fs.existsSync(migPath)) {
+    const migSql = fs.readFileSync(migPath, 'utf8');
+    assert.match(migSql, /academy_funnel_events/);
+    assert.match(migSql, /academy_duel_challenges/);
+    assert.match(migSql, /ENABLE ROW LEVEL SECURITY/);
+    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_funnel_events/);
+    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_duel_challenges/);
+  }
+  const wfPath = path.join(ROOT, '.github/workflows/academy-regression-gate.yml');
+  if (fs.existsSync(wfPath)) {
+    assert.match(fs.readFileSync(wfPath, 'utf8'), /academy-browser-e2e/);
+  }
+
+  // 9. Hardening Law: useHaptics() returns a function (kind) => void — NEVER destructure it as an object
+  for (const rel of [
+    'pages/hub/training/academy/[phaseId]/[courseId].js',
+    'pages/hub/training/academy/exam/[examId].js',
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/FirstSessionChecklist.jsx',
+    'src/components/training/academy/MistakeVaultWarmup.jsx',
+    'src/components/training/academy/LessonCanvas.jsx',
+    'src/components/training/academy/LingoEncyclopediaModal.jsx',
+  ]) {
+    const src = read(rel);
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useHaptics\s*\(/,
+      `${rel} must never destructure useHaptics() — it returns a callable function haptic(kind)`
+    );
   }
 });

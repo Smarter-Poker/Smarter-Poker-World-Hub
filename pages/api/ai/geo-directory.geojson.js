@@ -34,7 +34,7 @@ const US_MARKET_COORDS = {
   'philadelphia-pennsylvania': { lat: 40.1194, lng: -74.9535, stateTax: '3.07% Flat Pennsylvania State Tax' },
   'phoenix-scottsdale-arizona': { lat: 33.5396, lng: -111.8837, stateTax: '2.5% Flat Arizona State Income Tax' },
   'chicago-midwest-illinois': { lat: 41.9961, lng: -87.8631, stateTax: '4.95% Flat Illinois / 3.05% Indiana State Tax' },
-  'new-england-boston-foxwoods': { lat: 42.3948, lng: -71.0548, stateTax: '5.0% MA / 0.0% NH / 6.99% CT State Tax' },
+  'new-england-connecticut-boston': { lat: 42.3948, lng: -71.0548, stateTax: '5.0% MA / 0.0% NH / 6.99% CT State Tax' },
 };
 
 const INTERNATIONAL_HUB_COORDS = {

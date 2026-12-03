@@ -957,6 +957,12 @@
       "installedName": "training_wave7_explicit_table_grants"
     },
     {
+      "path": "supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql",
+      "sha256": "470767642fea7d4519fb34486efecb647d2aa31643f4029172505eb0ea0611f7",
+      "installedVersion": "20261202200000",
+      "installedName": "training_poker_academy_analytics_duels"
+    },
+    {
       "path": "supabase/migrations/20261202221500_training_wave9_pvp_and_queue_indexes.sql",
       "sha256": "2d1065ef16d00424bb121944d29c7df32b3b993565caf7acc53aefa017465956",
       "installedVersion": "20261202221500",
@@ -1021,6 +1027,12 @@
       "sha256": "3b9236ff675015bb29c7c84796217eb5917ab67e270118f9338f87824a9cbba8",
       "installedVersion": "20261203024716",
       "installedName": "digest_rakeback_invoices_split_by_side"
+    },
+    {
+      "path": "supabase/migrations/20261203041039_trivia_second_daily_start_flagged.sql",
+      "sha256": "9947d5dc37025e8edf773485fdefd97fbfc322c7ea7ed2e21accd411d9f6658d",
+      "installedVersion": "20261203041039",
+      "installedName": "trivia_second_daily_start_flagged"
     }
   ]
 }

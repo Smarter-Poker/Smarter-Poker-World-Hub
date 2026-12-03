@@ -154,7 +154,7 @@ export default function DashboardSection({
               key={held.id}
               type="button"
               className="sp-btn"
-              disabled={!online || Boolean(resumingHeld)}
+              disabled={!online || Boolean(resumingHeld) || Boolean(autoFlushing)}
               onClick={() => resumeHeldScan(held)}
               style={{ width: '100%', marginBottom: 6, textAlign: 'left' }}
             >

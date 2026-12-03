@@ -185,7 +185,6 @@ async function boundedCatalogProduct(productId, timeoutMs = 5000) {
 
 export default function MerchProductDetail({ product }) {
   const { user, loading: authLoading } = useAuthUser();
-  const diamondPrice = Number(product.priceDiamonds) || Math.round(Number(product.price) * 100);
   const canonical = `/hub/merch-store/${encodeURIComponent(String(product.id))}`;
   const image = publicImage(product.image);
   const galleryImages = publicGallery(
@@ -198,7 +197,7 @@ export default function MerchProductDetail({ product }) {
     product.inStock !== false &&
     product.fulfillmentReady === true;
   const inventoryStatus = available
-    ? 'Available For Card Or Diamonds'
+    ? 'Available For Card Checkout'
     : product.catalogVerified !== true
       ? 'Preview: Live Catalog Verification Required'
       : product.mediaApproved !== true
@@ -308,7 +307,7 @@ export default function MerchProductDetail({ product }) {
         { label: product.name, href: canonical },
       ]}
       price={product.price}
-      diamondPrice={diamondPrice}
+      securityCopy="Card Checkout Is Handled By Stripe With Server-Verified Pricing And Stock."
       status={inventoryStatus}
       presentation="product"
       header={{
@@ -317,7 +316,7 @@ export default function MerchProductDetail({ product }) {
         help: {
           steps: [
             'Choose Purchase Options To Pick A Size Or Variant, Then Add The Item To The Shared Cart.',
-            'Settle The Order In The Cart With Card Or Diamonds, Then Track It From The Orders Page.',
+            'Settle The Order In The Cart With Card, Then Track It From The Orders Page.',
           ],
         },
       }}
@@ -341,25 +340,25 @@ export default function MerchProductDetail({ product }) {
           <ul>
             <li>Official Smarter.Poker Neural Steel Design</li>
             <li>Live Fulfillment Readiness And Stock Are Revalidated Before Checkout</li>
-            <li>Card And Diamond Pricing Stay Visible Before Checkout</li>
+            <li>Card Pricing And Stock Stay Visible Before Checkout</li>
           </ul>
         </section>
         <section className={detailStyles.detailCard}>
           <h2>Purchase Protocol</h2>
           <p>
-            Add This Item To The Shared Marketplace Cart, Then Settle The Order With Stripe Or Your
-            Smarter.Poker Diamond Wallet. Variant And Shipping Selections Are Confirmed Before The
-            Order Is Finalized.
+            Add This Item To The Shared Marketplace Cart, Then Settle The Order With Secure Stripe
+            Card Checkout. Variant And Shipping Selections Are Confirmed Before The Order Is
+            Finalized.
           </p>
           <p>
-            Diamond Equivalent: <strong>{diamondPrice.toLocaleString()} Diamonds</strong>.
+            Diamonds Are Play-Money Virtual Currency And Cannot Buy Physical Merchandise.
           </p>
         </section>
       </div>
       <div className={detailStyles.assuranceGrid}>
         <div>
           <strong>Secure Checkout</strong>
-          <span>Stripe-Hosted Card Settlement And Verified Wallet Authorization.</span>
+          <span>Stripe-Hosted Card Settlement With Server-Verified Catalog Pricing.</span>
         </div>
         <div>
           <strong>Order Telemetry</strong>

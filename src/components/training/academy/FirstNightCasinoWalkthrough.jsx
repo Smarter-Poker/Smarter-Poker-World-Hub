@@ -29,6 +29,12 @@ import {
   X,
 } from 'lucide-react';
 import { safeGetItem, safeSetItem } from '../../../lib/academy/academyPrefs';
+import {
+  ACADEMY_CASINO_WALKTHROUGH_KEY,
+  hydrateAcademyStudyNotes,
+  syncAcademyExtendedState,
+} from '../../../lib/academy/studyNotesSync';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 
 const FIRST_NIGHT_STORAGE_KEY = 'sp_academy_first_night_v1';
 const SHOT_CLOCK_SECONDS = 8;
@@ -390,14 +396,42 @@ export const FIRST_NIGHT_SCENES = Object.freeze([
 ]);
 
 function loadSavedWalkthrough() {
-  const raw = safeGetItem(FIRST_NIGHT_STORAGE_KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
+  const candidates = [
+    safeGetItem(ACADEMY_CASINO_WALKTHROUGH_KEY),
+    safeGetItem(FIRST_NIGHT_STORAGE_KEY),
+  ];
+  let merged = null;
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        merged = {
+          ...(merged || {}),
+          ...parsed,
+          picks: {
+            ...((merged && merged.picks) || {}),
+            ...(parsed.picks && typeof parsed.picks === 'object' ? parsed.picks : {}),
+          },
+          shotClockPicks: {
+            ...((merged && merged.shotClockPicks) || {}),
+            ...(parsed.shotClockPicks && typeof parsed.shotClockPicks === 'object'
+              ? parsed.shotClockPicks
+              : {}),
+          },
+          completed: Boolean(merged?.completed || parsed.completed),
+          shotClockCompleted: Boolean(merged?.shotClockCompleted || parsed.shotClockCompleted),
+          shotClockBestScore: Math.max(
+            Number(merged?.shotClockBestScore || 0),
+            Number(parsed.shotClockBestScore || 0)
+          ),
+        };
+      }
+    } catch {
+      // Ignore corrupt local snapshot
+    }
   }
+  return merged;
 }
 
 export default function FirstNightCasinoWalkthrough({ onClose = null }) {
@@ -412,10 +446,53 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
   const [clockStarted, setClockStarted] = useState(false);
   const [clockTimeLeft, setClockTimeLeft] = useState(SHOT_CLOCK_SECONDS);
   const [clockPicks, setClockPicks] = useState({});
+  const [clockBestScore, setClockBestScore] = useState(0);
   const [clockMuted, setClockMuted] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [clockFinished, setClockFinished] = useState(false);
   const clockIntervalRef = useRef(null);
+  const picksRef = useRef(picks);
+  picksRef.current = picks;
+  const completedSavedRef = useRef(completedSaved);
+  completedSavedRef.current = completedSaved;
+  const clockPicksRef = useRef(clockPicks);
+  clockPicksRef.current = clockPicks;
+  const clockBestScoreRef = useRef(clockBestScore);
+  clockBestScoreRef.current = clockBestScore;
+  const clockFinishedRef = useRef(clockFinished);
+  clockFinishedRef.current = clockFinished;
+
+  const pushWalkthroughCloudState = useCallback(
+    ({
+      nextPicks = picksRef.current,
+      nextCompleted = completedSavedRef.current,
+      nextClockPicks = clockPicksRef.current,
+      nextClockBest = clockBestScoreRef.current,
+      nextClockFinished = clockFinishedRef.current,
+    } = {}) => {
+      const optScore = FIRST_NIGHT_SCENES.filter((s) => nextPicks[s.id] === s.optimalId).length;
+      const curClockScore = DEALER_SHOT_CLOCK_CALLOUTS.filter(
+        (item) => nextClockPicks[item.id] === item.correctId
+      ).length;
+      const bestClock = Math.max(Number(nextClockBest || 0), curClockScore);
+      const nowIso = new Date().toISOString();
+      const nextState = {
+        completed: Boolean(nextCompleted),
+        optimalScore: optScore,
+        totalScenes: FIRST_NIGHT_SCENES.length,
+        picks: nextPicks,
+        shotClockPicks: nextClockPicks,
+        shotClockBestScore: bestClock,
+        shotClockCompleted: Boolean(nextClockFinished),
+        updatedAt: nowIso,
+        ...(nextCompleted ? { completedAt: nowIso } : {}),
+      };
+      safeSetItem(FIRST_NIGHT_STORAGE_KEY, JSON.stringify(nextState));
+      syncAcademyExtendedState({ casinoWalkthrough: nextState });
+      return nextState;
+    },
+    []
+  );
 
   const stopDealerSpeech = useCallback(() => {
     try {
@@ -435,13 +512,23 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const saved = loadSavedWalkthrough();
-    if (saved?.completed) {
-      setCompletedSaved(true);
-      if (saved.picks && typeof saved.picks === 'object') {
+    if (saved) {
+      if (saved.picks && typeof saved.picks === 'object' && Object.keys(saved.picks).length > 0) {
         setPicks(saved.picks);
+        picksRef.current = saved.picks;
       }
-      setShowComplete(true);
+      if (saved.completed) {
+        setCompletedSaved(true);
+        completedSavedRef.current = true;
+        setShowComplete(true);
+      }
+      if (Number(saved.shotClockBestScore) > 0) {
+        const best = Number(saved.shotClockBestScore);
+        setClockBestScore(best);
+        clockBestScoreRef.current = best;
+      }
     }
     try {
       setSpeechSupported(
@@ -453,7 +540,40 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
     } catch {
       setSpeechSupported(false);
     }
+
+    // Hydrate cross-device walkthrough & Shot-Clock state from cloud when signed in
+    if (getAccessToken()) {
+      hydrateAcademyStudyNotes({
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      })
+        .then((res) => {
+          if (!active || !res?.synced) return;
+          const cw = res.casinoWalkthrough;
+          if (!cw || typeof cw !== 'object' || Object.keys(cw).length === 0) return;
+          if (cw.picks && typeof cw.picks === 'object' && Object.keys(cw.picks).length > 0) {
+            const mergedPicks = { ...picksRef.current, ...cw.picks };
+            picksRef.current = mergedPicks;
+            setPicks(mergedPicks);
+          }
+          if (cw.completed) {
+            completedSavedRef.current = true;
+            setCompletedSaved(true);
+            setShowComplete(true);
+          }
+          const remoteBest = Number(cw.shotClockBestScore || 0);
+          if (remoteBest > clockBestScoreRef.current) {
+            clockBestScoreRef.current = remoteBest;
+            setClockBestScore(remoteBest);
+          }
+        })
+        .catch(() => {
+          // Non-blocking cloud hydration fallback
+        });
+    }
+
     return () => {
+      active = false;
       clearClockTimer();
       stopDealerSpeech();
     };
@@ -477,10 +597,12 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
       setClockTimeLeft((prev) => {
         if (prev <= 1) {
           clearClockTimer();
-          setClockPicks((existing) => {
-            if (existing[currentCallout.id]) return existing;
-            return { ...existing, [currentCallout.id]: '__timeout__' };
-          });
+          if (!clockPicksRef.current[currentCallout.id]) {
+            const nextClockPicks = { ...clockPicksRef.current, [currentCallout.id]: '__timeout__' };
+            clockPicksRef.current = nextClockPicks;
+            setClockPicks(nextClockPicks);
+            pushWalkthroughCloudState({ nextClockPicks });
+          }
           return 0;
         }
         return prev - 1;
@@ -489,7 +611,15 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
     return () => {
       clearClockTimer();
     };
-  }, [activeTab, clockStarted, currentClockPick, clockFinished, currentCallout.id, clearClockTimer]);
+  }, [
+    activeTab,
+    clockStarted,
+    currentClockPick,
+    clockFinished,
+    currentCallout.id,
+    clearClockTimer,
+    pushWalkthroughCloudState,
+  ]);
 
   function speakDealerLine(text) {
     if (clockMuted || !speechSupported || typeof window === 'undefined') return;
@@ -515,7 +645,18 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
     if (!clockStarted || currentClockPick !== null) return;
     clearClockTimer();
     stopDealerSpeech();
-    setClockPicks((prev) => ({ ...prev, [currentCallout.id]: optionId }));
+    const nextClockPicks = { ...clockPicksRef.current, [currentCallout.id]: optionId };
+    clockPicksRef.current = nextClockPicks;
+    setClockPicks(nextClockPicks);
+    const nextScore = DEALER_SHOT_CLOCK_CALLOUTS.filter(
+      (item) => nextClockPicks[item.id] === item.correctId
+    ).length;
+    const nextBest = Math.max(clockBestScoreRef.current, nextScore);
+    if (nextBest > clockBestScoreRef.current) {
+      clockBestScoreRef.current = nextBest;
+      setClockBestScore(nextBest);
+    }
+    pushWalkthroughCloudState({ nextClockPicks, nextClockBest: nextBest });
   }
 
   function handleNextClockCallout() {
@@ -527,7 +668,9 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
       setClockTimeLeft(SHOT_CLOCK_SECONDS);
     } else {
       setClockFinished(true);
+      clockFinishedRef.current = true;
       setClockStarted(false);
+      pushWalkthroughCloudState({ nextClockFinished: true });
     }
   }
 
@@ -558,23 +701,16 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
   function handleSelectChoice(choiceId) {
     if (picks[currentScene.id]) return;
     const nextPicks = { ...picks, [currentScene.id]: choiceId };
+    picksRef.current = nextPicks;
     setPicks(nextPicks);
 
     const allDone = FIRST_NIGHT_SCENES.every((s) => Boolean(nextPicks[s.id]));
+    const nextCompleted = completedSavedRef.current || allDone;
     if (allDone) {
-      const score = FIRST_NIGHT_SCENES.filter((s) => nextPicks[s.id] === s.optimalId).length;
-      safeSetItem(
-        FIRST_NIGHT_STORAGE_KEY,
-        JSON.stringify({
-          completed: true,
-          optimalScore: score,
-          totalScenes: FIRST_NIGHT_SCENES.length,
-          picks: nextPicks,
-          completedAt: new Date().toISOString(),
-        })
-      );
+      completedSavedRef.current = true;
       setCompletedSaved(true);
     }
+    pushWalkthroughCloudState({ nextPicks, nextCompleted });
   }
 
   function handleNextScene() {
@@ -810,7 +946,10 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   fontWeight: 800,
                 }}
               >
-                {clockScore}/5 Live Ready
+                <span>
+                  {clockScore}/5 Live Ready
+                  {clockBestScore > 0 ? ` · Best ${clockBestScore}/5` : ''}
+                </span>
               </span>
               <span
                 role="timer"
@@ -1183,7 +1322,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
                   color: picked
                     ? right
                       ? '#86EFAC'
-                      : '#FDBA74'
+                      : '#FCA5A5'
                     : active
                       ? '#BAE6FD'
                       : '#94A3B8',

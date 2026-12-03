@@ -128,6 +128,7 @@ _legacy_sql/
 !/__tests__/diamond-store-phase-6.test.mjs
 !/__tests__/diamond-store-v3.test.mjs
 !/__tests__/diamond-store-smarterdesign.test.mjs
+!/__tests__/marketplace-stacking-and-play-money-integrity.law.test.mjs
 !/__tests__/format-store-money.test.mjs
 !/__tests__/store-header-art-manifest.test.mjs
 !/__tests__/smarterdesign-standard.test.mjs

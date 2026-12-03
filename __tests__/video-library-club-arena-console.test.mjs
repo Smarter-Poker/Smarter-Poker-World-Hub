@@ -126,19 +126,34 @@ test('no emoji or decorative glyphs ship in the page source', () => {
 });
 
 test('browse index omits removed filter and study-streak frames and renders oversized HD channel logos', async () => {
-  const { existsSync } = await import('node:fs');
+  const { existsSync, readdirSync } = await import('node:fs');
   const { VIDEO_LIBRARY_SOURCES } = await import('../src/data/videoLibraryCompatibility.js');
+  const PAGES_CSS = read('../src/styles/worlds/video-library-pages.css');
+  const LIVE_NOW = read('../src/components/video-library/LiveNow.jsx');
+  const STUDY_STATUS = read('../src/components/video-library/StudyStatus.jsx');
+  const OWNER_PAGE = read('../pages/hub/video-library/owner.js');
   assert.doesNotMatch(PAGE, /vl-browse-filters|data-tutorial="filters"/);
   assert.doesNotMatch(PAGE, /<StudyStatus/);
   assert.match(PAGE, /<LiveNow\b/);
   assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*104px;[^}]*height:\s*104px;[^}]*padding:\s*0;/);
   assert.match(CSS, /\.vl-source-logo-media \{[^}]*width:\s*clamp\(86px,\s*24\.5vw,\s*100px\)/);
   assert.doesNotMatch(CSS, /\.vl-source-button\.is-active \{[^}]*(#0c2340|#0c2031|--vl-chrome-active)/);
-  assert.doesNotMatch(read('../src/components/video-library/LiveNow.jsx'), /Refresh Live Status/);
+  assert.doesNotMatch(CSS, /\.vl-browse-filters\b|\.vl-browse-filter-fields\b|\.vl-live-heading\s+button\b/, 'dead filter and live-refresh CSS selectors must stay removed');
+  assert.doesNotMatch(PAGES_CSS, /\.vl-browse-filters\b|\.vl-browse-filter-fields\b|\.vl-live-heading\s+button\b/, 'dead live-refresh CSS selectors must stay removed from subpage CSS');
+  assert.doesNotMatch(LIVE_NOW, /Refresh Live Status/);
+  assert.match(LIVE_NOW, /\.json\(\)\.catch\(\(\)\s*=>\s*null\)/, 'LiveNow must handle non-JSON upstream errors cleanly');
+  assert.match(LIVE_NOW, /Number\.isFinite\(Date\.parse\(visible\.checkedAt\)\)/, 'LiveNow must guard checkedAt against Invalid Date');
+  assert.match(STUDY_STATUS, /\.json\(\)\.catch\(\(\)\s*=>\s*null\)/, 'StudyStatus must handle non-JSON upstream errors cleanly');
+  assert.match(OWNER_PAGE, /\.json\(\)\.catch\(\(\)\s*=>\s*null\)/, 'Owner panel must handle non-JSON upstream errors cleanly');
+  assert.match(OWNER_PAGE, /Number\.isFinite\(Date\.parse\(current\.snapshot\.generatedAt\)\)/, 'Owner panel must guard generatedAt against Invalid Date');
+  const referencedFiles = new Set();
   for (const source of VIDEO_LIBRARY_SOURCES) {
     if (!source.logo) continue;
     assert.match(source.logo, /^\/images\/video-sources\/[a-z0-9_]+\.(webp|svg)$/, `${source.id} logo must be HD webp or svg`);
     const fileUrl = new URL(`../public${source.logo}`, import.meta.url);
     assert.ok(existsSync(fileUrl), `missing logo asset for ${source.id}: ${source.logo}`);
+    referencedFiles.add(source.logo.replace(/^\/images\/video-sources\//, ''));
   }
+  const onDiskFiles = readdirSync(new URL('../public/images/video-sources', import.meta.url)).sort();
+  assert.deepEqual(onDiskFiles, [...referencedFiles].sort(), 'public/images/video-sources must contain only canonical referenced HD logos (zero orphaned or backup assets)');
 });

@@ -41,7 +41,7 @@ export const SEASONAL_POKER_CALENDAR = [
     monthName: 'February',
     seasonQuarter: 'Q1 Winter',
     primaryMigrationHubs: 'Los Angeles (Commerce Casino), Silicon Valley (Bay 101), Paris/Europe & Texas Card Clubs',
-    flagshipSeries: 'LA Poker Classic (LAPC Commerce), EPT Paris &Harrah\'s Cherokee Winter WSOP Circuit',
+    flagshipSeries: 'LA Poker Classic (LAPC Commerce), EPT Paris & Harrah\'s Cherokee Winter WSOP Circuit',
     cashLiquidityScore: '9.1 / 10 (Peak Super Bowl Weekend Las Vegas & California Cash Action)',
     typicalHotelOverhead: '$140 - $240 / Night',
     ifThenBecause:
@@ -223,6 +223,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderSeasonalCalendarMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -230,10 +231,10 @@ export async function getServerSideProps(context) {
   }
 
   setPublicSeoHtmlCache(context.res);
-  return { props: {} };
+  return { props: { currentMonthNumber: new Date().getUTCMonth() + 1 } };
 }
 
-export default function SeasonalLivePokerCalendarPage() {
+export default function SeasonalLivePokerCalendarPage({ currentMonthNumber = null }) {
   const [selectedQuarter, setSelectedQuarter] = useState('All');
 
   const filteredMonths = useMemo(() => {
@@ -303,6 +304,7 @@ export default function SeasonalLivePokerCalendarPage() {
         title="Seasonal Live Poker Migration Calendar"
         description="Month-By-Month January To December Live Poker Migration Calendar: Peak Cash Game Liquidity, WSOP/WPT/EPT Circuit Stops, And Regional Travel Routing."
         canonical={canonicalPath}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=series&title=12-Month%20Poker%20Migration%20Calendar&statLabel=CALENDAR&statValue=JAN%20TO%20DEC"
         jsonLd={jsonLd}
       />
 
@@ -351,6 +353,12 @@ export default function SeasonalLivePokerCalendarPage() {
             <Link href="/poker-rooms/international" style={styles.crossBtnOutline}>
               10 International Destination Guides
             </Link>
+            <Link href="/hub/poker-series" style={styles.crossBtnOutline}>
+              Live Poker Series Directory
+            </Link>
+            <Link href="/hub/events-calendar" style={styles.crossBtnOutline}>
+              Events Calendar
+            </Link>
           </div>
         </header>
 
@@ -385,6 +393,11 @@ export default function SeasonalLivePokerCalendarPage() {
                   <tr key={m.monthName} style={styles.trBody}>
                     <td style={styles.tdTitle}>
                       <span style={{ color: '#38bdf8' }}>{m.monthNumber}.</span> {m.monthName}
+                      {currentMonthNumber === m.monthNumber && (
+                        <span style={{ marginLeft: 8, padding: '2px 6px', fontSize: 11, fontWeight: 700, background: 'rgba(16, 185, 129, 0.16)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.45)' }}>
+                          Active Right Now
+                        </span>
+                      )}
                     </td>
                     <td style={styles.td}>{m.primaryMigrationHubs}</td>
                     <td style={styles.tdCyan}>{m.flagshipSeries}</td>
@@ -506,7 +519,7 @@ export default function SeasonalLivePokerCalendarPage() {
           ]}
         />
 
-        <HubPageSummary page="poker-series" path={canonicalPath} />
+        <HubPageSummary page="poker-rooms-seasonal-calendar" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate

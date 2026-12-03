@@ -95,7 +95,7 @@ function OwnerInsights({ userId, displayEUR }) {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           cache: 'no-store', signal: controller.signal, body: JSON.stringify({ days, today: localDay() }),
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success || !data.insights) throw new Error(data.error || 'Your ledger analysis is unavailable.');
         if (active()) setResult({ days, revision, report: data.insights });
       } catch (error) {

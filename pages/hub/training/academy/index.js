@@ -77,7 +77,7 @@ import {
   ACADEMY_BOOKMARKS_KEY,
   ACADEMY_LESSON_NOTES_KEY,
   hydrateAcademyStudyNotes,
-  persistAcademyStudyNotes,
+  syncAcademyExtendedState,
 } from '../../../../src/lib/academy/studyNotesSync';
 import {
   ACADEMY_PHASES,
@@ -89,6 +89,7 @@ import {
 } from '../../../../src/content/academy/curriculum';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import AcademyHeroInstantHook from '../../../../src/components/training/academy/AcademyHeroInstantHook';
+import AcademyGraduateBadge from '../../../../src/components/training/academy/AcademyGraduateBadge';
 import AcademyWidgetErrorBoundary from '../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 
 const ThirtyDayCalendarStrip = dynamic(
@@ -137,6 +138,10 @@ const AcademyDailyHandCard = dynamic(
 );
 const FirstNightCasinoWalkthrough = dynamic(
   () => import('../../../../src/components/training/academy/FirstNightCasinoWalkthrough'),
+  { ssr: false }
+);
+const AcademyPreSessionRitual = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyPreSessionRitual'),
   { ssr: false }
 );
 
@@ -249,6 +254,11 @@ const LAB_ROUTE_BY_ID = Object.freeze({
     phaseNumber: 4,
     href: '/hub/training/academy/phase-4/course-4-1?tab=lab',
     label: 'Board Texture Action Lab',
+  },
+  'villain-story': {
+    phaseNumber: 4,
+    href: '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story',
+    label: '3-Street Villain Story Lab',
   },
   'felt-lab': {
     phaseNumber: 1,
@@ -518,15 +528,19 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
   const handleToggleGradBridgeDrill = useCallback((drillId) => {
     setGradBridgeCompleted((prev) => {
       const exists = prev.includes(drillId);
-      const next = exists ? prev.filter((id) => id !== drillId) : [...prev, drillId];
+      const nextIds = exists ? prev.filter((id) => id !== drillId) : [...prev, drillId];
       if (typeof window !== 'undefined') {
         try {
-          window.localStorage.setItem(GRAD_BRIDGE_STORAGE_KEY, JSON.stringify(next));
+          window.localStorage.setItem(GRAD_BRIDGE_STORAGE_KEY, JSON.stringify(nextIds));
         } catch {
           // Ignore storage write restrictions
         }
       }
-      return next;
+      syncAcademyExtendedState(
+        { gradBridge: nextIds },
+        { replace: true, authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+      );
+      return nextIds;
     });
   }, []);
 
@@ -604,12 +618,16 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
         if (data.enrollment?.currentPhase) {
           setActivePhaseId(`phase-${data.enrollment.currentPhase}`);
         }
-        // Hydrate cross-device study notes, prefs, and exact resume target
+        // Hydrate cross-device study notes, prefs, gradBridge, and exact resume target
         hydrateAcademyStudyNotes({
           authedFetchFn: authedFetch,
           getAccessTokenFn: getAccessToken,
         }).then((hydrated) => {
           if (hydrated?.lastVisited) setLastVisited(hydrated.lastVisited);
+          if (Array.isArray(hydrated?.gradBridge)) {
+            const validIds = new Set(GRADUATE_BRIDGE_DRILLS.map((d) => d.id));
+            setGradBridgeCompleted(hydrated.gradBridge.filter((id) => validIds.has(id)));
+          }
         }).catch(() => {});
         // Sync any signed-out guest preview progress into the newly logged-in account
         syncGuestProgressToAccount({
@@ -970,11 +988,10 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
 
   const handleToggleFourColorDeck = useCallback(() => {
     const nextPrefs = updatePrefs({ fourColorDeck: !prefs.fourColorDeck });
-    persistAcademyStudyNotes({
-      prefs: nextPrefs,
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    syncAcademyExtendedState(
+      { prefs: nextPrefs },
+      { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+    );
   }, [prefs.fourColorDeck, updatePrefs]);
 
   const handleDownloadStudyCalendar = useCallback(() => {
@@ -1480,6 +1497,18 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
                   <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>30-DAY JOURNEY</span>
                   <strong style={{ fontSize: 14, color: '#00D4FF' }}>Day {currentDay} / 30</strong>
                 </div>
+
+                {(progress?.enrollment?.graduatedAt || progress?.summary?.capstonePassed) && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+                    <AcademyGraduateBadge
+                      graduatedAt={progress?.enrollment?.graduatedAt}
+                      capstonePassed={progress?.summary?.capstonePassed}
+                      certificateCode={
+                        progress?.enrollment?.certificateCode || certificate?.certificateCode || ''
+                      }
+                    />
+                  </div>
+                )}
 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 5 }}>
@@ -2113,6 +2142,11 @@ export default function PokerAcademyCommandCenter({ ssrDuelQuery = '' }) {
               <FirstNightCasinoWalkthrough onClose={() => setWalkthroughOpen(false)} />
             </AcademyWidgetErrorBoundary>
           )}
+
+          {/* 60-Second Pre-Session Mindset & Stop-Loss Ritual */}
+          <AcademyWidgetErrorBoundary label="Pre-Session Ritual">
+            <AcademyPreSessionRitual />
+          </AcademyWidgetErrorBoundary>
 
           {/* Assessment Score History & Shareable Milestones */}
           <AcademyWidgetErrorBoundary label="Assessment Score History">

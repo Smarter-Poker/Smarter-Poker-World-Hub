@@ -155,6 +155,17 @@ test('the route file is public, rate limited, and schedules nothing', () => {
   assert.match(mw, /'\/api\/bankroll\/'/, 'all other /api/bankroll/* routes remain behind the edge JWT gate');
   assert.match(mw, /PUBLIC_AUTH_PREFIX_EXEMPT\s*=\s*new Set(?:<[^>]+>)?\(\[\s*'\/api\/bankroll\/fx-rates',?\s*\]\)/);
   assert.match(mw, /!isPublicAuthExempt/);
+  assert.match(mw, /normalizedPublicPath/, 'trailing slash on /api/bankroll/fx-rates/ is normalized before exemption lookup');
+});
+
+test('parseEcbDaily handles arbitrary XML attribute ordering', () => {
+  const xml = `<?xml version="1.0"?><gesmes:Envelope><Cube><Cube time="2026-12-02"><Cube rate="1.10" currency="USD"/><Cube currency="GBP" rate="0.85"/><Cube rate="1.50" currency="CAD"/><Cube currency="AUD" rate="1.60"/></Cube></Cube></gesmes:Envelope>`;
+  const parsed = parseEcbDaily(xml);
+  assert.equal(parsed.asOf, '2026-12-02');
+  assert.equal(parsed.perEur.USD, 1.1);
+  assert.equal(parsed.perEur.GBP, 0.85);
+  assert.equal(parsed.perEur.CAD, 1.5);
+  assert.equal(parsed.perEur.AUD, 1.6);
 });
 
 test('Display EUR uses the fetched rate once it is applied, the constant until then', () => {
