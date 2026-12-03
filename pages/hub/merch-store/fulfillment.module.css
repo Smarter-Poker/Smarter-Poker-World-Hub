@@ -389,10 +389,10 @@
 .dialogBackdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 10120;
   display: grid;
   place-items: center;
-  padding: 22px;
+  padding: max(22px, env(safe-area-inset-top, 0px)) 22px max(22px, env(safe-area-inset-bottom, 0px));
   background-color: rgb(2 7 13 / 88%);
 }
 /* `padding: 16%` resolved against the fixed backdrop, not this 620px dialog:

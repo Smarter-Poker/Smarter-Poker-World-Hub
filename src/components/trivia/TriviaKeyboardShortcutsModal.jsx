@@ -24,6 +24,24 @@ export default function TriviaKeyboardShortcutsModal() {
         return () => window.removeEventListener(TRIVIA_SHORTCUTS_EVENT, toggle);
     }, []);
 
+    // Allow '?' to toggle the shortcuts modal back closed while open
+    // (resolveTriviaKeyAction ignores keydowns inside [role="dialog"]).
+    useEffect(() => {
+        if (!open || typeof window === 'undefined') return undefined;
+        const onKeyDown = (event) => {
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            if (event.key !== '?') return;
+            const target = event.target;
+            if (target && typeof target.closest === 'function' && target.closest('input, textarea, select, [contenteditable="true"]')) {
+                return;
+            }
+            event.preventDefault();
+            setOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [open]);
+
     return (
         <TriviaConsoleDialog
             open={open}

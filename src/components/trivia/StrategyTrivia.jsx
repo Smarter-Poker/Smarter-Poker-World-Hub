@@ -12,6 +12,7 @@
  */
 
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
@@ -48,6 +49,7 @@ import TriviaConsole from './console/TriviaConsole';
 import TriviaHelpButton from './TriviaHelpButton';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
+const TriviaKeyboardShortcutsModal = dynamic(() => import('./TriviaKeyboardShortcutsModal'), { ssr: false });
 import { VipUpgradePrompt } from '../vip/VipKit';
 import ResponsiveModeArt from './console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_CASH, TRIVIA_INTRO_ART_GTO, TRIVIA_INTRO_ART_ICM, TRIVIA_INTRO_ART_MTT } from '../../config/triviaIntroArt.mjs';
@@ -1171,6 +1173,7 @@ export default function StrategyTrivia({ mode }) {
                     <TriviaConsole title={config.title} eyebrow="Strategy Table" pill="Loading" titleAs="h1">
                         <TriviaSkeleton label={`Loading ${config.title}`} />
                     </TriviaConsole>
+                    <TriviaKeyboardShortcutsModal />
                 </main>
             </PageTransition>
         );
@@ -1809,6 +1812,7 @@ export default function StrategyTrivia({ mode }) {
                         );
                     })()}
                     </TriviaConsole>
+                    <TriviaKeyboardShortcutsModal />
                 </main>
             </div>
         </PageTransition>

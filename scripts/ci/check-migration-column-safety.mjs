@@ -134,7 +134,9 @@ export function extractDestructiveColumnOps(rawSql) {
     }
 
     // 3. Narrowing ALTER [COLUMN] col [SET DATA] TYPE <new_type>
-    for (const tm of clause.matchAll(/\bALTER\s+(?:COLUMN\s+)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s+(?:SET\s+DATA\s+)?TYPE\s+([^,]+?)(?=(?:,|\s*$))/gi)) {
+    //    Parenthesis-aware match preserves parameterized types containing commas
+    //    (e.g. `numeric(10, 2)` or `decimal(8,2)`) without truncating at the comma.
+    for (const tm of clause.matchAll(/\bALTER\s+(?:COLUMN\s+)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s+(?:SET\s+DATA\s+)?TYPE\s+((?:[^,(]|\([^)]*\))+?)(?=(?:,|\s*$))/gi)) {
       const col = tm[1].toLowerCase();
       const targetType = normalizeTypeSpec(tm[2]);
       if (isNarrowingType(targetType)) {
@@ -292,22 +294,25 @@ export function findActiveColumnReferences(repoRoot, scanDirs, targetKeys) {
 }
 
 export function listChangedMigrationFiles(repoRoot, baseRef = 'origin/main') {
+  let out;
   try {
-    const out = execFileSync(
+    out = execFileSync(
       'git',
       ['diff', '--name-only', '--diff-filter=AM', `${baseRef}...HEAD`, '--', 'supabase/migrations'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     ).trim();
-    if (!out) return [];
-    return out
-      .split('\n')
-      .map((f) => f.trim())
-      .filter((f) => f.endsWith('.sql'))
-      .map((f) => path.resolve(repoRoot, f))
-      .filter((f) => fs.existsSync(f));
-  } catch {
-    return [];
+  } catch (err) {
+    // Fail closed: never report 0 migrations checked when git diff cannot resolve baseRef.
+    const stderr = err?.stderr ? String(err.stderr).trim() : (err?.message || String(err));
+    throw new Error(`Failed to diff supabase/migrations against ${baseRef}: ${stderr}`);
   }
+  if (!out) return [];
+  return out
+    .split('\n')
+    .map((f) => f.trim())
+    .filter((f) => f.endsWith('.sql'))
+    .map((f) => path.resolve(repoRoot, f))
+    .filter((f) => fs.existsSync(f));
 }
 
 export function checkMigrationColumnSafety({

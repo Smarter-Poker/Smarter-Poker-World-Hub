@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import NightlyShowUpPanel from '../../src/components/trivia/admin/NightlyShowUpPanel';
 
 export async function getServerSideProps() {
     return { props: {} };
@@ -1034,6 +1035,10 @@ export default function TriviaOperationsPage() {
                     {lookupState.result ? <pre style={S.pre}>{JSON.stringify(lookupState.result, null, 2)}</pre> : null}
                 </Panel>
             ) : null}
+
+            <Panel title="Nightly Show-Up Report">
+                <NightlyShowUpPanel />
+            </Panel>
 
             <Panel title="Next seven nightly events">
                 <TournamentTable rows={upcoming} empty="No future nightly events were returned." />

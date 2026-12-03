@@ -47,7 +47,8 @@ export default function TimeAttackGame({
     // Server-dealt questions have NO correct_index, so without a grader the
     // component cannot grade at all - time-attack.js (the only consumer)
     // always passes one; handleAnswer guards against a missing prop.
-    serverGrader = null
+    serverGrader = null,
+    onTimeLeftChange = null,
 }) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [correctCount, setCorrectCount] = useState(0);
@@ -137,6 +138,7 @@ export default function TimeAttackGame({
         const syncClock = () => {
             const remaining = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000));
             setTimeLeft(remaining);
+            if (typeof onTimeLeftChange === 'function') onTimeLeftChange(remaining);
         };
         syncClock();
         const timer = setInterval(syncClock, 250);

@@ -8,13 +8,12 @@
  * targets, no hover states (press and focus are the feedback).
  */
 
-/* Above the Diamond Wallet it opens from (backdrop 89, dialog 90) and Live
-   Diamond Gifts (50). At 60 it rendered BEHIND the wallet, so a player who
-   hit the daily send cap never saw why the send failed. */
+/* Above UniversalHeader (10050), Diamond Wallet (backdrop 10010, dialog 10020),
+   BottomNavBar (900), and Live Diamond Gifts (50). */
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 10150;
   display: flex;
   align-items: center;
   justify-content: center;

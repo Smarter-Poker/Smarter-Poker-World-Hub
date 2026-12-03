@@ -6,7 +6,7 @@
  * portfolio. Override with NEXT_PUBLIC_META_PIXEL_ID. Set it to "off" (or
  * "0" / "false" / "disabled") to turn the pixel off without a code change.
  */
-export const DEFAULT_META_PIXEL_ID = '838993589254717';
+export const DEFAULT_META_PIXEL_ID = '2162276821049992';
 
 const PIXEL_RE = /^\d{5,20}$/;
 const OFF_RE = /^(off|0|false|disabled|none)$/i;

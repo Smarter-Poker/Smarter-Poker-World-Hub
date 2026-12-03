@@ -59,12 +59,7 @@ export default async function handler(req, res) {
 
     const hasAuthContext = Boolean(req.headers?.authorization || req.headers?.cookie);
     res.setHeader('Vary', 'Authorization, Cookie');
-    res.setHeader(
-        'Cache-Control',
-        hasAuthContext
-            ? 'private, no-store, max-age=0'
-            : 'public, s-maxage=30, stale-while-revalidate=60',
-    );
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
     const sb = serviceClient();
     if (!sb) {
@@ -97,10 +92,14 @@ export default async function handler(req, res) {
 
         if (userIds.length > 0) {
             for (let offset = 0; offset < userIds.length; offset += 50) {
-                const { data: profiles } = await sb
+                const { data: profiles, error: profilesErr } = await sb
                     .from('profiles')
                     .select('id, display_name, username, is_horse, status')
                     .in('id', userIds.slice(offset, offset + 50));
+                if (profilesErr) {
+                    console.warn('[trivia/pvp/ratings] profiles hydration failed:', profilesErr.code || profilesErr.message);
+                    return res.status(503).json({ success: false, error: 'ratings_unavailable' });
+                }
                 for (const profile of Array.isArray(profiles) ? profiles : []) {
                     profileMap.set(profile.id, profile);
                 }
@@ -219,6 +218,9 @@ export default async function handler(req, res) {
 
         const totalDur = Math.max(0, Date.now() - reqStartedAt);
         res.setHeader('Server-Timing', `total;dur=${totalDur}`);
+        if (!hasAuthContext) {
+            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+        }
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

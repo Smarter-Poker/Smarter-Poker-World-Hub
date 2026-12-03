@@ -304,6 +304,7 @@ export function extractModuleSurface(filePath, source, ast) {
 export const PAGE_SCOPED_GLOBAL_CSS = new Set([
   'src/styles/worlds/video-library.css',
   'src/styles/worlds/video-library-pages.css',
+  'src/styles/worlds/trivia-console-tournaments.css',
 ]);
 
 export function isAllowedPageScopedGlobalCss(fromFile, spec, trackedSet) {
