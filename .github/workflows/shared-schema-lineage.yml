@@ -8,6 +8,7 @@ on:
       - '.github/workflows/shared-schema-lineage.yml'
       - 'scripts/ci/*shared-schema-lineage.py'
       - 'scripts/verify-training-solver-catalog-postgres.mjs'
+      - 'scripts/verify-training-authority-postgres.mjs'
       - 'scripts/training-m1-repin-qualification.mjs'
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - '.github/workflows/shared-schema-lineage.yml'
       - 'scripts/ci/*shared-schema-lineage.py'
       - 'scripts/verify-training-solver-catalog-postgres.mjs'
+      - 'scripts/verify-training-authority-postgres.mjs'
       - 'scripts/training-m1-repin-qualification.mjs'
   workflow_dispatch:
 permissions:
@@ -32,13 +34,14 @@ jobs:
       - name: Load the immutable canonical shared schema qualification source
         uses: actions/checkout@v4
         with:
-          repository: Smarter-Poker/Smarter-Poker-Club-Arena
-          ref: 672c582d3e9cdac3e19f8bd3ae522863cc56df71
+          repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
+          ref: fc7aee5e75756186ed9da435b22ce4df675cc8e5
           path: shared-schema-source
           sparse-checkout: |
             supabase/bootstrap
             supabase/migrations
             scripts/schema-rebuild
+            .github/workflows
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -64,7 +67,7 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: npm ci --no-audit --no-fund
-      - name: Qualify exact DML and verify every migration against pinned history
+      - name: Qualify exact transitions and verify every migration against pinned history
         env:
           PHASE6_POSTGRES_BIN: /usr/lib/postgresql/17/bin
         run: python3 scripts/ci/check-shared-schema-lineage.py --checkout . --shared-source shared-schema-source
