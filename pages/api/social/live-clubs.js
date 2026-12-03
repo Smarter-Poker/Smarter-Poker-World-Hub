@@ -85,7 +85,8 @@ export default async function handler(req, res) {
             const { data: pages, error } = await supabase
                 .from('social_pages')
                 .select(PAGE_COLUMNS)
-                .in('id', pageIds)
+                // in-list: bounded to 50 requested page IDs
+                .in('id', pageIds.slice(0, 50))
                 .eq('is_public', true)
                 .neq('page_type', 'home_game')
                 .limit(50);
@@ -163,7 +164,8 @@ export default async function handler(req, res) {
                 ? supabase
                       .from('social_pages')
                       .select(PAGE_COLUMNS)
-                      .in('linked_venue_id', activeVenueIds.map(String))
+                      // in-list: bounded to 60 active Commander venues
+                      .in('linked_venue_id', activeVenueIds.slice(0, 60).map(String))
                       .eq('is_public', true)
                       .neq('page_type', 'home_game')
                       .limit(60)
@@ -174,7 +176,8 @@ export default async function handler(req, res) {
                 ? supabase
                       .from('social_pages')
                       .select(PAGE_COLUMNS)
-                      .in('id', activeSocialPageIds)
+                      // in-list: bounded to 40 active social game pages
+                      .in('id', activeSocialPageIds.slice(0, 40))
                       .eq('is_public', true)
                       .neq('page_type', 'home_game')
                       .limit(40)
@@ -185,7 +188,8 @@ export default async function handler(req, res) {
                 ? supabase
                       .from('poker_venues')
                       .select('id, name, city, state, source, data_quality, commander_enabled, profile_photo_url, cover_photo_url')
-                      .in('id', activeVenueIds)
+                      // in-list: bounded to 60 active Commander venues
+                      .in('id', activeVenueIds.slice(0, 60))
                       .eq('is_active', true)
                       .limit(60)
                       .then((r) => r.data || [])
