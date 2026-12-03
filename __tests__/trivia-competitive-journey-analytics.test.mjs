@@ -22,6 +22,7 @@ test('competitive journey analytics uses one fixed event and finite mode and sta
         'commitment',
         'play',
         'verified_settlement_receipt',
+        'engagement',
     ]);
     assert.equal(buildCompetitiveJourneyEvent('invented', 'impression'), null);
     assert.equal(buildCompetitiveJourneyEvent('pvp', 'invented'), null);
