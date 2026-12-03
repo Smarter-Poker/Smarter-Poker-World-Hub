@@ -391,7 +391,7 @@ function Folio({ page, issueMeta }) {
 }
 
 /** Standard interior page: navy running head with the logo, editorial body, folio. */
-function Frame({ page, issueMeta, mode, section, children }) {
+function Frame({ page, issueMeta, mode, section, fitMin, children }) {
     const label = cleanText(section || page?.department, MAGAZINE_MASTHEAD);
     return (
         <div className="spm-frame">
@@ -399,7 +399,9 @@ function Frame({ page, issueMeta, mode, section, children }) {
                 <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
                 <span className="spm-runhead__section">{label}</span>
             </header>
-            <div className="spm-body">{children}</div>
+            <div className="spm-body" data-spm-fit-min={fitMin ? String(fitMin) : undefined}>
+                {children}
+            </div>
             <Folio page={page} issueMeta={issueMeta} />
         </div>
     );
@@ -679,7 +681,7 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
     };
 
     return (
-        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Contents">
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Contents" fitMin={0.72}>
             {isLeft ? (
                 <div className="spm-toc-title">
                     <h2 className="spm-headline spm-headline--xl">Contents</h2>
@@ -1426,6 +1428,7 @@ const DARK_KINDS = new Set([
 // COPYFIT_START (DOM only, no React; the layout law test runs this block against a fake page)
 export const MAGAZINE_FIT_MIN = 0.86;
 export const MAGAZINE_FIT_MAX = 1.22;
+export const MAGAZINE_FIT_FLOOR_LIMIT = 0.7;
 const FIT_STEP = 0.02;
 // A picture squeezed below this share of the page width reads as a sliver, so
 // the page leaves it out instead.
@@ -1484,54 +1487,70 @@ export function fitMagazineBody(body, sheetWidth) {
         });
         return hidden;
     };
+    // A page may set a lower floor (data-spm-fit-min) for short label copy
+    // such as the contents list; never below 0.7, never above the default.
+    const ownMin = Number(body.dataset?.spmFitMin);
+    const floor = ownMin > 0 ? Math.max(MAGAZINE_FIT_FLOOR_LIMIT, Math.min(MAGAZINE_FIT_MIN, ownMin)) : MAGAZINE_FIT_MIN;
     const hasFlexFigure = typeof body.querySelector === 'function' && !!body.querySelector('.spm-figure__frame:not([data-spm-ratio])');
     const cap = hasFlexFigure ? Math.min(1, MAGAZINE_FIT_MAX) : MAGAZINE_FIT_MAX;
     const grid = [];
-    for (let v = cap; v >= MAGAZINE_FIT_MIN - 1e-9; v -= FIT_STEP) grid.push(Number(v.toFixed(2)));
+    for (let v = cap; v >= floor - 1e-9; v -= FIT_STEP) grid.push(Number(v.toFixed(2)));
     const fitsAt = (v, keep) => {
         setScale(v);
         return !bodyOverflows(body) && !figuresSqueezed(body, keep);
     };
-    const search = () => {
-        const full = grid.find((v) => fitsAt(v, 0.97));
+    // Before anything drops, text stays at or above the standard minimum; a
+    // page's own lower floor is only for what is left after the drops.
+    const standard = grid.filter((v) => v >= MAGAZINE_FIT_MIN - 1e-9);
+    const search = (scales = grid) => {
+        const full = scales.find((v) => fitsAt(v, 0.97));
         if (full !== undefined) return full;
-        return grid.filter((v) => v >= SQUEEZE_SCALE_FLOOR).find((v) => fitsAt(v, MAGAZINE_FIGURE_KEEP));
+        return scales.filter((v) => v >= SQUEEZE_SCALE_FLOOR).find((v) => fitsAt(v, MAGAZINE_FIGURE_KEEP));
     };
-    let scale = search();
+    let scale = search(standard);
     let dropped = [];
     if (scale === undefined) {
         const optional = Array.from(body.querySelectorAll('[data-spm-optional]')).sort(
             (a, b) => Number(b.dataset.spmOptional) - Number(a.dataset.spmOptional)
         );
-        const dropUntil = (keep) => {
+        const dropUntil = (keep, at) => {
             const out = [];
             for (const el of optional) {
-                if (fitsAt(MAGAZINE_FIT_MIN, keep)) break;
+                if (fitsAt(at, keep)) break;
                 el.style.display = 'none';
                 out.push(el);
             }
             return out;
         };
-        // Drop for the page's copy and its pictures' shape; when no amount of
-        // dropping saves a picture's shape, drop for the copy alone.
-        dropped = dropUntil(MAGAZINE_FIGURE_KEEP);
-        let keep = MAGAZINE_FIGURE_KEEP;
-        if (!fitsAt(MAGAZINE_FIT_MIN, keep)) {
+        // Drop for the copy at the standard minimum with the pictures' shape,
+        // then without it; only a page that cannot fit at the standard minimum
+        // even with every optional block gone uses its own lower floor.
+        const tries = [
+            [MAGAZINE_FIGURE_KEEP, MAGAZINE_FIT_MIN],
+            [0, MAGAZINE_FIT_MIN],
+            [MAGAZINE_FIGURE_KEEP, floor],
+            [0, floor],
+        ];
+        let keep = 0;
+        let at = floor;
+        for (const [k, t] of tries) {
             dropped.forEach((el) => {
                 el.style.display = '';
             });
-            keep = 0;
-            dropped = dropUntil(keep);
+            dropped = dropUntil(k, t);
+            keep = k;
+            at = t;
+            if (fitsAt(t, k)) break;
         }
         // Restore pass: the most important dropped block first.
         for (const el of dropped.slice().reverse()) {
             el.style.display = '';
-            if (!fitsAt(MAGAZINE_FIT_MIN, keep)) el.style.display = 'none';
+            if (!fitsAt(at, keep)) el.style.display = 'none';
         }
         dropped = dropped.filter((el) => el.style.display === 'none');
         scale = search();
         if (scale === undefined) scale = grid.find((v) => fitsAt(v, keep));
-        if (scale === undefined) scale = MAGAZINE_FIT_MIN;
+        if (scale === undefined) scale = floor;
     }
     setScale(scale);
     if (hideSlivers()) {
