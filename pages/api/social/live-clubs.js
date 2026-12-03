@@ -14,6 +14,8 @@ import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePri
 import {
     fetchLiveSnapshotsForPages,
     isTournamentTable,
+    isSyntheticTestClub,
+    resolveCanonicalClubSlug,
 } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,10 +41,12 @@ function normalizeAvatarUrl(url) {
 
 function toPublicClubCard(page, liveSummary, venueMeta = null) {
     const safeVenue = venueMeta ? redactPublicVenue(venueMeta) : null;
+    const canonicalSlug = resolveCanonicalClubSlug(page);
     return {
         id: page.id,
         name: page.name,
         slug: page.slug || null,
+        canonical_slug: canonicalSlug || null,
         page_type: page.page_type || 'club',
         category: page.category || null,
         avatar_url: normalizeAvatarUrl(page.avatar_url || page.metadata?.logo_url || safeVenue?.profile_photo_url || null),
@@ -197,10 +201,10 @@ export default async function handler(req, res) {
                 : Promise.resolve([]),
         ]);
 
-        // Deduplicate candidate pages
+        // Deduplicate candidate pages and exclude synthetic/test/cert clubs from public discovery
         const pageById = new Map();
         for (const p of [...venuePages, ...socialGamePages, ...topPagesRes]) {
-            if (p && p.id && !pageById.has(p.id)) {
+            if (p && p.id && !pageById.has(p.id) && !isSyntheticTestClub(p)) {
                 pageById.set(p.id, p);
             }
         }

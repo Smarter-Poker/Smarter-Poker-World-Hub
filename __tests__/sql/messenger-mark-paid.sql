@@ -25,6 +25,7 @@ CREATE FUNCTION test_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
 CREATE TRIGGER immutable BEFORE UPDATE ON settlement_invoices FOR EACH ROW EXECUTE FUNCTION test_immutable();
 \ir ../../supabase/migrations/20261117190700_accounting_received_payments.sql
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
+\ir ../../supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql
 
 -- People: 01 union owner (also owns club A), 02 agent, 03 parent agent,
 -- 04 stranger, 05 owner of club B.
@@ -108,6 +109,12 @@ BEGIN
  r:=fn_messenger_outstanding_invoices(twin,club_a);
  IF jsonb_array_length(r->'owed_to_club')+jsonb_array_length(r->'club_owes')<>0 THEN RAISE EXCEPTION 'Payer agent saw manager list'; END IF;
 
+ -- A paying union can read its bill but cannot acknowledge its own payment.
+ IF (fn_messenger_invoice_row(kingfish,owes_b)->>'can_mark_paid')::boolean THEN RAISE EXCEPTION 'Paying union can confirm'; END IF;
+ BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,jsonb_build_array(jsonb_build_object('invoice_id',owes_b,'operation_id',op1,'expected_remaining',500))); RAISE EXCEPTION 'Paying union marked paid'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ -- A club management role cannot turn the agent's personal debt into a receivable.
+ INSERT INTO club_members VALUES(club_a,twin,true,'active','active','admin');
+ IF (fn_messenger_invoice_row(twin,bill)->>'can_mark_paid')::boolean THEN RAISE EXCEPTION 'Debtor admin can confirm'; END IF;
  -- Mark as Paid: validation, authority, stale, idempotent retry.
  BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,'[]'); RAISE EXCEPTION 'Empty batch accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN PERFORM fn_accounting_mark_invoices_paid(kingfish,jsonb_build_array(jsonb_build_object('invoice_id',sq,'operation_id',op1,'expected_remaining','2200.60'))); RAISE EXCEPTION 'String amount accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
