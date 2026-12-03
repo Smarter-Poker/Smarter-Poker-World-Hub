@@ -172,7 +172,6 @@ test('the page wires the deck, the feedback stamp and the recap from server data
 test('the phone layout is one screen and honours reduced motion', () => {
     const css = read('src/styles/worlds/trivia-console-tournaments.css');
     assert.match(css, /@media \(max-width: 899px\) and \(min-height: 560px\) \{/);
-    assert.match(css, /height: calc\(100dvh - var\(--active-world-footer-height, 61px\)\);/);
     assert.match(css, /\.tt-console-grid\[data-details-open='false'\] \.tt-ledger \{\s*display: none;/);
     assert.match(css, /\.tt-console-grid > :is\(\.tt-run, \.tt-center, \.tt-ledger\) \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;/, 'only the open view scrolls');
     assert.doesNotMatch(css, /position: sticky/, 'the tab strip is held by the frame, not by a sticky bar');
@@ -182,4 +181,45 @@ test('the phone layout is one screen and honours reduced motion', () => {
     }
     // The module class names differ between the dev and production bundlers.
     assert.doesNotMatch(css, /TriviaConsole_|TriviaConsole-module/);
+});
+
+test('phones show four views plus More, and every view stays in TOURNAMENT_TABS', async () => {
+    const { TOURNAMENT_TABS } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    assert.deepEqual(TOURNAMENT_TABS.map(tab => tab.id), ['run', 'bracket', 'field', 'results', 'championship', 'challenges', 'club-nights', 'receipt', 'history']);
+    const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
+    assert.match(sections, /const PRIMARY_TAB_IDS = new Set\(\['run', 'bracket', 'field', 'results'\]\);/);
+    assert.match(sections, /data-tabs-more-toggle="true"[\s\S]{0,200}aria-expanded=\{moreOpen\}/);
+    assert.match(sections, /activeSecondary \? `More: \$\{activeSecondary\.label\}` : 'More'/, 'a view under More is still named on the strip');
+    assert.match(sections, /event\.key === 'Escape' && moreOpen/);
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    assert.match(css, /\.tt-tabs__more \{\s*display: contents;/, 'desktop shows every view inline');
+    assert.match(css, /\.tt-tabs\[data-more-open='true'\] \.tt-tabs__more \{\s*display: flex;/);
+});
+
+test('the phone bracket is stacked cards with no minimum width', () => {
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const phone = css.slice(css.indexOf('/* Bracket: each matchup is a card that fits a phone'));
+    assert.match(phone, /\.tt-bracket-list \{\s*min-width: 0;/);
+    assert.match(phone, /grid-template-areas:\s*'slot slot status'\s*'home versus away';/);
+    assert.match(phone, /\.tt-matchup\[data-current-path='true'\] \{\s*box-shadow: inset 4px 0 0/, 'the player path stays marked');
+    assert.match(read('src/components/trivia/tournaments/TournamentSections.jsx'), /data-jump-to-my-match="true"/);
+});
+
+test('the frame fits under the guest bar and above the seat dock, and short screens scroll', () => {
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    assert.match(css, /height: calc\(100dvh - var\(--active-world-footer-height, 61px\) - var\(--tt-frame-top, 0px\)\);/);
+    assert.match(css, /padding-bottom: calc\(6px \+ var\(--tt-dock-clearance, 0px\)\);/);
+    assert.match(css, /@media \(max-height: 559px\) \{/);
+    const deck = read('src/components/trivia/tournaments/TournamentLiveDeck.jsx');
+    assert.match(deck, /export function useTournamentFrameInsets\(rootRef\)/);
+    assert.match(deck, /aside\[aria-label="Return To Your Poker Seat"\]/);
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /useTournamentFrameInsets\(pageRootRef\);/);
+    assert.match(page, /<div ref=\{pageRootRef\} className="smarterdesign trivia-console-standalone trivia-tournaments-page"/);
+});
+
+test('the question header carries the round clock, not a copy of the shot clock', () => {
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /pill=\{roundSecondsLeft !== null \? `Round \$\{formatCountdown\(roundSecondsLeft\)\}` : 'Round Live'\}/);
+    assert.doesNotMatch(page, /pill=\{Number\.isFinite\(questionSeconds\)/);
 });

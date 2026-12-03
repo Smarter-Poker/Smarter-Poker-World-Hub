@@ -17,7 +17,7 @@ import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardContr
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
-import { RoundRecapPanel, TournamentCommandDeck } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
+import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -75,6 +75,7 @@ import {
     shouldAutoOpenRound,
     pendingAfterTournamentContextSupersession,
     isTournamentActionCurrent,
+    formatCountdown,
     secondsUntil,
     serverNowMs,
     tournamentConnectedPollDelay,
@@ -234,6 +235,8 @@ function TournamentPageExperience({ user, authLoading }) {
     const [history, setHistory] = useState(null);
     const [activeTab, setActiveTab] = useState('run');
     const [detailsOpen, setDetailsOpen] = useState(false);
+    const pageRootRef = useRef(null);
+    useTournamentFrameInsets(pageRootRef);
     const [answerFeedback, setAnswerFeedback] = useState(null);
     const [recapDialogKey, setRecapDialogKey] = useState('');
     const [bracketRound, setBracketRound] = useState(1);
@@ -1265,6 +1268,11 @@ function TournamentPageExperience({ user, authLoading }) {
     }, [beginTournamentAction, canAdoptTournamentAction, loadCore, pending, tournamentId]);
 
     const questionSeconds = useMemo(() => secondsUntil(activeQuestion?.deadlineAt, nowMs), [activeQuestion?.deadlineAt, nowMs]);
+    // The header pill carries the round's own clock; the ring carries the question's.
+    const roundSecondsLeft = useMemo(
+        () => secondsUntil(myRun?.current?.deadlineAt || session?.expiresAt || null, nowMs),
+        [myRun?.current?.deadlineAt, nowMs, session?.expiresAt],
+    );
     useEffect(() => {
         if (!activeQuestion?.id || questionSeconds !== 0 || pending || timeoutSentRef.current === activeQuestion.id) return;
         timeoutSentRef.current = activeQuestion.id;
@@ -1574,7 +1582,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
                 />
                 <HubPageSummarySchema page="trivia-tournaments" />
-                <div className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
+                <div ref={pageRootRef} className="smarterdesign trivia-console-standalone trivia-tournaments-page" data-trivia-surface="tournaments" data-game-state={activeQuestion ? 'playing' : viewState}>
                     <UniversalHeader pageDepth={2} />
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
@@ -1625,8 +1633,8 @@ function TournamentPageExperience({ user, authLoading }) {
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
                                 subtitle={`Question ${activeQuestion.position} Of ${session?.questionCount || tournament.format?.questionsPerRound || ''}`}
-                                pill={Number.isFinite(questionSeconds) ? `${questionSeconds} Sec` : 'Server Time'}
-                                pillInk={Number.isFinite(questionSeconds) && questionSeconds <= 5 ? 'red' : 'blue'}
+                                pill={roundSecondsLeft !== null ? `Round ${formatCountdown(roundSecondsLeft)}` : 'Round Live'}
+                                pillInk={roundSecondsLeft !== null && roundSecondsLeft <= 30 ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}

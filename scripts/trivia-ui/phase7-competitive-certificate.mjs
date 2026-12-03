@@ -822,6 +822,8 @@ async function tournamentDesk(page, row, failures) {
     ];
     for (const [name, selector, text] of views) {
         const viewButton = page.getByRole('button', { name, exact: true });
+        // Phones keep Receipt, History and the other secondary views under More.
+        if (!(await viewButton.isVisible())) await page.locator('[data-tabs-more-toggle="true"]').click();
         await viewButton.click();
         record(row, failures, `tournament-${name.toLowerCase()}-selected`,
             await viewButton.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');

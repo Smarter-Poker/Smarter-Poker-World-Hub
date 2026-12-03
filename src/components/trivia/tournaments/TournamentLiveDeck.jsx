@@ -51,6 +51,44 @@ function useCountUp(value, { durationMs = 700, enabled = true } = {}) {
     return shown;
 }
 
+/**
+ * Measures what sits above and below the one-screen frame so it fits the real
+ * viewport: anything above the page (the guest sign-up bar) and the active
+ * poker seat dock that floats over the footer. Written as CSS variables on the
+ * page root; the stylesheet does the arithmetic.
+ */
+export function useTournamentFrameInsets(rootRef) {
+    useEffect(() => {
+        const root = rootRef?.current;
+        if (!root || typeof window === 'undefined') return undefined;
+        let frame = 0;
+        const measure = () => {
+            frame = 0;
+            const top = Math.max(0, Math.round(root.getBoundingClientRect().top + window.scrollY));
+            const dock = document.querySelector('aside[aria-label="Return To Your Poker Seat"]');
+            const dockHeight = dock ? Math.round(dock.getBoundingClientRect().height) + 8 : 0;
+            root.style.setProperty('--tt-frame-top', `${top}px`);
+            root.style.setProperty('--tt-dock-clearance', `${dockHeight}px`);
+        };
+        const schedule = () => {
+            if (!frame) frame = window.requestAnimationFrame(measure);
+        };
+        measure();
+        window.addEventListener('resize', schedule);
+        const observer = typeof MutationObserver === 'function' ? new MutationObserver(schedule) : null;
+        const host = root.parentElement?.parentElement || document.body;
+        observer?.observe(host, { childList: true, subtree: false });
+        observer?.observe(document.body, { childList: true, subtree: false });
+        const late = window.setTimeout(measure, 1200);
+        return () => {
+            window.removeEventListener('resize', schedule);
+            observer?.disconnect();
+            window.clearTimeout(late);
+            if (frame) window.cancelAnimationFrame(frame);
+        };
+    }, [rootRef]);
+}
+
 export function TournamentClock({ seconds, label, tone = 'blue', size = 'hero' }) {
     const parts = clockParts(seconds);
     return (
