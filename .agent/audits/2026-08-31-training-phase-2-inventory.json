@@ -171385,6 +171385,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/training-next-street-authority.test.mjs",
         "__tests__/training-pio-v31-serving.test.mjs",
         "__tests__/training-wave11-wave12.test.mjs",
         "__tests__/training-wave9-wave10.test.mjs"
