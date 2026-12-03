@@ -62,7 +62,7 @@
 .channelPanel { box-sizing: border-box; width: min(520px, 94%); margin: 10px 0 6px; padding: 12px 14px; border: 1px solid rgba(86, 112, 135, 0.65); border-top: 2px solid #2e9bff; border-radius: 6px; background: linear-gradient(160deg, #101b27, #050a11 72%); color: #e4edf7; font-family: 'Inter', sans-serif; }
 .channelTitle { margin: 0 0 10px; color: #9eb4ca; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.35; }
 .channelGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.channelBtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 8px 6px; border: 1px solid rgba(132, 157, 181, 0.35); border-radius: 4px; background: linear-gradient(180deg, #13202e, #08101a); color: #dce7f3; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+.channelBtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 3rem; padding: 8px 6px; border: 1px solid rgba(132, 157, 181, 0.35); border-radius: 4px; background: linear-gradient(180deg, #13202e, #08101a); color: #dce7f3; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
 .channelBtn small { font-size: 10px; font-weight: 500; color: #879eb5; }
 .channelBtn:hover:not(:disabled) { border-color: rgba(73, 188, 255, 0.72); }
 .channelBtn:focus-visible { outline: 2px solid #45adff; outline-offset: 1px; }
