@@ -119,3 +119,30 @@ test('calling and raising use posted chips, the last raise and effective stacks'
   assert.deepEqual(feltWagerLimits({heroStack: 47, villainStack: 0, opponentBet: 8}),
     {call: 8, minimum: 8, maximum: 8, canRaise: false});
 });
+
+test('a lost endless-practice receipt can be recovered only by its owner with identical results', async () => {
+  const { storePracticeRun, validPracticeRunId } = await import('../src/lib/academy/storePracticeRun.mjs');
+  const id = '00000000-0000-4000-a000-000000000001';
+  assert.equal(validPracticeRunId(id), true);
+  assert.equal(validPracticeRunId('bad'), false);
+  const values = { user_id: 'learner', lab_id: 'felt-lab', metadata: { hands: 2 }, created_at: 'first' };
+  let stored;
+  const db = { from() { return {
+    insert(row) { return { select() { return { async single() {
+      if (stored) return { error: { code: '23505' } };
+      stored = row;
+      return { data: row };
+    } }; } }; },
+    select() {
+      const filters = {};
+      return { eq(key, value) { filters[key] = value; return this; }, async maybeSingle() {
+        return { data: stored.id === filters.id && stored.user_id === filters.user_id ? stored : null };
+      } };
+    },
+  }; } };
+  assert.equal((await storePracticeRun(db, values, id)).id, id);
+  assert.equal((await storePracticeRun(db, { ...values, created_at: 'retry' }, id)).id, id);
+  assert.equal(await storePracticeRun(db, { ...values, metadata: { hands: 3 } }, id), null);
+  assert.equal(await storePracticeRun(db, { ...values, user_id: 'other' }, id), null);
+  assert.deepEqual(stored, { ...values, id });
+});

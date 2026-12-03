@@ -1125,6 +1125,24 @@ test('guided practice shows the winning five, a successful fold and real chip am
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('guided hands stay readable with larger text and keyboard play on a small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await gotoReady(page, BASE + '/hub/training/academy/felt-lab?drill=fold');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const fold = page.getByRole('link', { name: /Fold · Add 0/i });
+  await fold.focus();
+  await expect(fold).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: /Good Fold/i })).toBeVisible();
+  const replay = page.getByRole('link', { name: /Replay This Decision/i });
+  expect((await replay.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await replay.focus();
+  await page.keyboard.press('Enter');
+  await expect(fold).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
 test('an all-in at the practice table runs straight to showdown with legal chips', async ({ page }) => {
   await gotoReady(page, BASE + '/hub/training/academy/felt-lab');
   await page.getByText('What Do My Actions Cost?', {exact: true}).click();

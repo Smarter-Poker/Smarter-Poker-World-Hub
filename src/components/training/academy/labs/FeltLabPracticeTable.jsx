@@ -755,6 +755,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     return saveStatus;
   }, [courseContext, onComplete]);
 
+  const endlessReceipt = useRef(null);
   const persistEndlessTier6Session = useCallback(
     async (handsCount, logSnapshot, finalHeroStack) => {
       if (handsCount <= endlessSavedCount || savingEndlessRef.current) return;
@@ -763,7 +764,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
       const { totalDecisions, decisionsCorrect, pctScore, runBestStreak } =
         computeStreakStats(logSnapshot);
       try {
+        if (endlessReceipt.current?.hands !== handsCount) {
+          endlessReceipt.current = { hands: handsCount, id: crypto.randomUUID() };
+        }
         const status = await savePracticeRun({
+          clientRunId: endlessReceipt.current.id,
           labId: 'felt-lab', mode: 'endless_tier6', tier: null,
           correctCount: decisionsCorrect, totalCount: totalDecisions,
           accuracyPct: pctScore, bestStreak: runBestStreak,
@@ -780,6 +785,7 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
 
   const resetTableForTier = useCallback(
     (nextTier, options = {}) => {
+      endlessReceipt.current = null;
       const nextSeed = nextTier === 6 ? endlessSeedOffset + 1 : endlessSeedOffset;
       const firstHand =
         nextTier === 6
