@@ -1,12 +1,12 @@
 /**
  * EVERY LESSON ANSWERS FIRST (AEO section 3.7, 2026-09-22).
  *
- * /learn is forty poker strategy lessons written to be quoted: an engine
+ * /learn is forty lessons plus six guides written to be quoted: an engine
  * asked "what does UTG open in 6 max" or "how does ICM work" should find a
  * page whose first sentence is the answer, whose chart is a real table, and
  * whose numbers are right. This law pins all three.
  *
- *   - the corpus: forty lessons, unique slugs, 350 to 700 words of prose
+ *   - the corpus: forty lessons plus six guides, unique slugs, 350 to 700 words of prose
  *     each, a one sentence answer first, Title Case, no em dashes, no
  *     ampersands, titles that survive a search result
  *   - the links: every related lesson resolves, every glossary term the
@@ -73,13 +73,19 @@ function copyOf(l) {
     }
     if (s.chart) out.push(['chart caption', s.chart.caption]);
   }
+  for (const item of l.faq || []) {
+    out.push(['faq question', item.question]);
+    out.push(['faq answer', item.answer]);
+  }
+  if (l.metaTitle) out.push(['meta title', l.metaTitle]);
+  if (l.metaDescription) out.push(['meta description', l.metaDescription]);
   return out;
 }
 
 // ─── The corpus ─────────────────────────────────────────────────────────────
 
-test('forty lessons, each with a unique, stable slug and a known category', () => {
-  assert.equal(LESSONS.length, 40, 'the launch corpus is forty lessons');
+test('forty lessons plus six guides, each with a unique, stable slug and a known category', () => {
+  assert.equal(LESSONS.length, 46, 'forty lessons plus six guides');
   assert.equal(bySlug.size, LESSONS.length, 'no two lessons share a slug');
   for (const l of LESSONS) {
     assert.match(l.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${l.slug} is a clean URL segment`);
@@ -87,6 +93,26 @@ test('forty lessons, each with a unique, stable slug and a known category', () =
   }
   for (const c of LEARN_CATEGORIES) {
     assert.ok(LESSONS.some((l) => l.category === c), `the ${c} category has at least one lesson`);
+  }
+});
+
+test('a guide with faq answers three or more questions inside the long form budget', () => {
+  const withFaq = LESSONS.filter((l) => l.faq?.length);
+  assert.ok(withFaq.length >= 6, 'the six guides carry faq');
+  for (const l of withFaq) {
+    assert.ok(l.faq.length >= 3, `${l.slug} has ${l.faq.length} questions`);
+    const prose = [l.summary, ...l.sections.flatMap((s) => s.paragraphs || [])].join(' ');
+    const faqText = l.faq.map((item) => `${item.question} ${item.answer}`).join(' ');
+    const total = `${prose} ${faqText}`.split(/\s+/).filter(Boolean).length;
+    assert.ok(total >= 700 && total <= 1000, `${l.slug} prose plus faq is ${total} words`);
+    assert.ok((l.metaDescription || '').length <= 158, `${l.slug} meta description is ${(l.metaDescription || '').length} characters`);
+    assert.ok(!faqText.includes('—'), `${l.slug} faq has an em dash`);
+    assert.ok(!faqText.includes('&'), `${l.slug} faq has an ampersand`);
+    assert.ok(!/1 Chip = \$1/i.test(faqText), `${l.slug} faq equates a chip to a dollar`);
+    for (const match of faqText.matchAll(/Real Money/gi)) {
+      const before = faqText.slice(Math.max(0, match.index - 4), match.index);
+      assert.match(before, /(No|Not) $/, `${l.slug} faq mentions real money without negating it`);
+    }
   }
 });
 

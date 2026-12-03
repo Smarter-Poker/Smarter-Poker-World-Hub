@@ -36,6 +36,7 @@ import './notification-feed-recovery.test.mjs';
 import './union-leave-read-errors.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
+import './world-hub-cards-are-never-hidden.law.test.mjs';
 import './every-hub-summary-call-names-its-page.law.test.mjs';
 import './every-hub-summary-claim-is-true.law.test.mjs';
 import './schema-faq-and-rich-results.test.mjs';
@@ -884,6 +885,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
 ];
@@ -1056,6 +1058,7 @@ import './smarter-poker-magazine.law.test.mjs';
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+import './magazine-layout-pass4.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
@@ -1213,17 +1216,20 @@ import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
 import './trivia-nightly-showup-report.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
+import './trivia-lobby-cold-budget.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
 import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
 import './trivia-nightly-hub-countdown.law.test.mjs';
+import './trivia-nightly-sweep-20261203.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './trivia-round-question-recap.test.mjs';
 import './trivia-review-round-gate.law.test.mjs';
 import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
 import './trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs';
 import './trivia-wave-f-perf-seo-ux-ops-20261202.test.mjs';
+import './trivia-forensic-hardening-laws-20261202.test.mjs';
 import './training-chart-games-end-to-end.test.mjs';
 import './training-chip-chair-short-stack-charts.test.mjs';
 import './training-early-seat-short-stack-charts.test.mjs';
@@ -1266,6 +1272,12 @@ import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
 // and idempotent bankroll session sync.
 import './pnm-commander-social-triangle.law.test.mjs';
 import './marketplace-stacking-and-play-money-integrity.law.test.mjs';
+// 2026-12-03: Meta pixel script bytes are outside every first-party mobile JS
+// ceiling and have their own documented allowance.
+import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
+// 2026-12-03: mobile signup friction and the six /learn strategy guides.
+import './signup-mobile-friction-20261203.test.mjs';
+import './learn-guides-in-sitemap-20261203.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

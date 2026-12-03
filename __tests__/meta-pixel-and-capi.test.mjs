@@ -7,9 +7,9 @@ import { metaCapiEnabled, metaCapiPixelId, sendCompleteRegistration } from '../s
 
 describe('meta pixel and conversions API', { concurrency: 1 }, () => {
 test('the pixel id defaults to the Smarter Poker dataset and can be overridden or switched off', () => {
-  assert.equal(DEFAULT_META_PIXEL_ID, '838993589254717');
-  assert.equal(resolveMetaPixelId(undefined), '838993589254717');
-  assert.equal(resolveMetaPixelId(''), '838993589254717');
+  assert.equal(DEFAULT_META_PIXEL_ID, '2162276821049992');
+  assert.equal(resolveMetaPixelId(undefined), '2162276821049992');
+  assert.equal(resolveMetaPixelId(''), '2162276821049992');
   assert.equal(resolveMetaPixelId(' 1234567890\n'), '1234567890');
   assert.equal(resolveMetaPixelId('off'), '');
   assert.equal(resolveMetaPixelId('OFF'), '');
@@ -18,7 +18,7 @@ test('the pixel id defaults to the Smarter Poker dataset and can be overridden o
   assert.equal(resolveMetaPixelId('disabled'), '');
   assert.equal(resolveMetaPixelId('none'), '');
   assert.equal(resolveMetaPixelId('not-a-number'), '');
-  assert.equal(metaPixelId(), '838993589254717');
+  assert.equal(metaPixelId(), '2162276821049992');
 });
 
 function fakeBrowser(extra = {}) {
@@ -44,7 +44,7 @@ test('the pixel loads fbevents.js once, inits the default id, and tracks events'
   global.document = win.document;
   resetMetaPixelForTests();
   try {
-    assert.equal(bootMetaPixel(), '838993589254717');
+    assert.equal(bootMetaPixel(), '2162276821049992');
     assert.deepEqual(scripts, ['https://connect.facebook.net/en_US/fbevents.js']);
     assert.equal(trackMetaPageView(), true);
     assert.equal(trackMeta('CompleteRegistration', {}, 'evt-1'), true);
@@ -54,7 +54,7 @@ test('the pixel loads fbevents.js once, inits the default id, and tracks events'
     assert.equal(trackMetaViewContent({ id: 'abc', kind: 'video' }), true, 'a video with the same id is separate');
     assert.equal(trackMetaViewContent({}), false);
     const queued = Array.from(win.fbq.queue, (args) => Array.from(args));
-    assert.deepEqual(queued[0], ['init', '838993589254717']);
+    assert.deepEqual(queued[0], ['init', '2162276821049992']);
     const names = queued.filter((q) => q[0] === 'track').map((q) => q[1]);
     assert.deepEqual(names, ['PageView', 'CompleteRegistration', 'Lead', 'ViewContent', 'ViewContent']);
     const vc = queued.find((q) => q[1] === 'ViewContent');
@@ -116,7 +116,7 @@ test('the conversions API no-ops unless META_CAPI_TOKEN is set', async () => {
     throw new Error('fetch should not run');
   };
   try {
-    assert.equal(metaCapiPixelId(), '838993589254717');
+    assert.equal(metaCapiPixelId(), '2162276821049992');
     assert.equal(metaCapiEnabled(), false);
     const skipped = await sendCompleteRegistration({ eventId: 'event-1234', email: 'a@b.co' }, refuse);
     assert.deepEqual(skipped, { sent: false, reason: 'unset' });
@@ -193,6 +193,6 @@ test('signup, route changes, and the pixel id env are wired', () => {
   const nextConfig = readFileSync('next.config.js', 'utf8');
   assert.match(nextConfig, /https:\/\/connect\.facebook\.net/);
   assert.match(nextConfig, /imgSrcDirective\(\)\} https:\/\/www\.facebook\.com/);
-  assert.doesNotMatch(readFileSync('src/lib/analytics.js', 'utf8'), /metaPixel|fbq|838993589254717/);
+  assert.doesNotMatch(readFileSync('src/lib/analytics.js', 'utf8'), /metaPixel|fbq|2162276821049992/);
 });
 });

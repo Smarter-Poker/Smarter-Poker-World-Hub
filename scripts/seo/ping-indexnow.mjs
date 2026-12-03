@@ -18,14 +18,24 @@ import {
   INDEXNOW_ENDPOINTS,
 } from '../../src/lib/seo/indexNowPing.mjs';
 import { listPublicQuizTopics } from '../../src/lib/trivia/publicQuizTopics.mjs';
+import { TRIVIA_TOURNAMENT_RELEASE_ENV } from '../../src/lib/trivia/tournamentReleaseControl.mjs';
+import { TRIVIA_PVP_RELEASE_ENV } from '../../src/lib/trivia/pvpReleaseControl.mjs';
 
-const TRIVIA_INDEXNOW_PATHS = [
-  '/hub/trivia',
-  '/hub/trivia/tournaments',
-  '/hub/trivia/pvp',
-  '/hub/trivia/quiz',
-  ...listPublicQuizTopics().map((topic) => `/hub/trivia/quiz/${topic.slug}`),
-];
+export function buildTriviaIndexNowPaths(env = process.env) {
+  const tournamentsEnabled = env?.[TRIVIA_TOURNAMENT_RELEASE_ENV] !== 'false'
+    && env?.NEXT_PUBLIC_TRIVIA_TOURNAMENTS_RELEASED !== 'false';
+  const pvpEnabled = env?.[TRIVIA_PVP_RELEASE_ENV] !== 'false'
+    && env?.NEXT_PUBLIC_TRIVIA_PVP_RELEASED !== 'false';
+  return [
+    '/hub/trivia',
+    ...(tournamentsEnabled ? ['/hub/trivia/tournaments'] : []),
+    ...(pvpEnabled ? ['/hub/trivia/pvp'] : []),
+    '/hub/trivia/quiz',
+    ...listPublicQuizTopics().map((topic) => `/hub/trivia/quiz/${topic.slug}`),
+  ];
+}
+
+const TRIVIA_INDEXNOW_PATHS = buildTriviaIndexNowPaths(process.env);
 
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/',

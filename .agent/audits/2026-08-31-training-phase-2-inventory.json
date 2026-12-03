@@ -18,7 +18,7 @@
     "dialogs": 38,
     "persistenceFiles": 135,
     "realtimeFiles": 8,
-    "tests": 255,
+    "tests": 256,
     "markerCandidates": 475,
     "possibleUnwiredFunctions": 713,
     "routeStateCells": 808,
@@ -35631,7 +35631,7 @@
         },
         {
           "name": "stripPreAnswerSolverIdentifiers",
-          "line": 114,
+          "line": 116,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -35639,7 +35639,7 @@
         },
         {
           "name": "attachServerTiming",
-          "line": 125,
+          "line": 127,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -35647,7 +35647,7 @@
         },
         {
           "name": "getSupabase",
-          "line": 150,
+          "line": 152,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -35655,7 +35655,7 @@
         },
         {
           "name": "buildWarmCacheKey",
-          "line": 164,
+          "line": 166,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -35663,7 +35663,7 @@
         },
         {
           "name": "dealNonCollidingHoleCards",
-          "line": 235,
+          "line": 237,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -35671,7 +35671,7 @@
         },
         {
           "name": "adaptQuestionToVariant",
-          "line": 263,
+          "line": 265,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -35679,7 +35679,7 @@
         },
         {
           "name": "getWarmCachedQuestions",
-          "line": 407,
+          "line": 409,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -35687,7 +35687,7 @@
         },
         {
           "name": "setWarmCachedQuestions",
-          "line": 420,
+          "line": 422,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -35695,7 +35695,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 447,
+          "line": 449,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -35703,7 +35703,7 @@
         },
         {
           "name": "reportRejectedEngineCandidates",
-          "line": 486,
+          "line": 488,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -35711,7 +35711,7 @@
         },
         {
           "name": "handler",
-          "line": 494,
+          "line": 496,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -35719,7 +35719,7 @@
         },
         {
           "name": "apply",
-          "line": 127,
+          "line": 129,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -35727,7 +35727,7 @@
         },
         {
           "name": "reject",
-          "line": 448,
+          "line": 450,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -35735,7 +35735,7 @@
         },
         {
           "name": "refuseUnavailableAttestationContinuationCohort",
-          "line": 682,
+          "line": 684,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -35743,7 +35743,7 @@
         },
         {
           "name": "cachedQuestions",
-          "line": 1060,
+          "line": 1062,
           "references": 15,
           "exported": false,
           "defaultExport": false,
@@ -35751,7 +35751,7 @@
         },
         {
           "name": "isAggressiveAnswer",
-          "line": 1065,
+          "line": 1067,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -35762,7 +35762,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 909,
+          "line": 911,
           "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -35771,7 +35771,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1160,
+          "line": 1162,
           "excerpt": "// honest fallback instead of rows this route",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -35779,7 +35779,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1193,
+          "line": 1195,
           "excerpt": "// No AI fallback — engines handle all question generation",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -35787,7 +35787,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1246,
+          "line": 1248,
           "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -35795,7 +35795,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1358,
+          "line": 1360,
           "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -35803,7 +35803,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1370,
+          "line": 1372,
           "excerpt": "* \"fallback\" called this same route (see the note in",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -37141,7 +37141,7 @@
         },
         {
           "name": "stripPreAnswerSolverIdentifiers",
-          "line": 369,
+          "line": 371,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -37149,7 +37149,7 @@
         },
         {
           "name": "attachServerTiming",
-          "line": 380,
+          "line": 382,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -37157,7 +37157,7 @@
         },
         {
           "name": "getSupabase",
-          "line": 405,
+          "line": 407,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -37165,7 +37165,7 @@
         },
         {
           "name": "handler",
-          "line": 415,
+          "line": 417,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -37173,7 +37173,7 @@
         },
         {
           "name": "normalizeCampaignQuestionWithoutFabrication",
-          "line": 1227,
+          "line": 1229,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37181,7 +37181,7 @@
         },
         {
           "name": "apply",
-          "line": 382,
+          "line": 384,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37189,7 +37189,7 @@
         },
         {
           "name": "buildCanonicalCandidate",
-          "line": 586,
+          "line": 588,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -37197,7 +37197,7 @@
         },
         {
           "name": "recoverWithConfig",
-          "line": 606,
+          "line": 608,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -37208,7 +37208,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 886,
+          "line": 888,
           "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -37216,7 +37216,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 975,
+          "line": 977,
           "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -37225,7 +37225,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1031,
+          "line": 1033,
           "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37233,7 +37233,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1041,
+          "line": 1043,
           "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37241,7 +37241,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1043,
+          "line": 1045,
           "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -37249,7 +37249,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 1075,
+          "line": 1077,
           "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -37257,7 +37257,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1210,
+          "line": 1212,
           "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -118831,6 +118831,7 @@
     "__tests__/robots-crawler-policy.law.test.mjs",
     "__tests__/scroll-lock.test.mjs",
     "__tests__/seo-backlink-programme-invariants.law.test.mjs",
+    "__tests__/signup-mobile-friction-20261203.test.mjs",
     "__tests__/smarter-poker-magazine.law.test.mjs",
     "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
     "__tests__/the-app-reopens-where-you-left-it.test.mjs",
@@ -172633,7 +172634,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 909,
+        "line": 911,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -172643,7 +172644,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1160,
+        "line": 1162,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172652,7 +172653,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1193,
+        "line": 1195,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172661,7 +172662,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1246,
+        "line": 1248,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172670,7 +172671,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1358,
+        "line": 1360,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -172679,7 +172680,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1370,
+        "line": 1372,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -172716,7 +172717,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 886,
+        "line": 888,
         "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -172725,7 +172726,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 975,
+        "line": 977,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -172735,7 +172736,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1031,
+        "line": 1033,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172744,7 +172745,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1041,
+        "line": 1043,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172753,7 +172754,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1043,
+        "line": 1045,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -172762,7 +172763,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 1075,
+        "line": 1077,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -172771,7 +172772,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1210,
+        "line": 1212,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189094,7 +189095,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 909,
+        "line": 911,
         "excerpt": "// SOLVER ENGINE FALLBACK: If cache is empty or insufficient,",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -189104,7 +189105,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1160,
+        "line": 1162,
         "excerpt": "// honest fallback instead of rows this route",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189113,7 +189114,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1193,
+        "line": 1195,
         "excerpt": "// No AI fallback — engines handle all question generation",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189122,7 +189123,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1246,
+        "line": 1248,
         "excerpt": "// ●●● Engine-only — no AI fallback. Return 404 if no solver data exists. ●●●",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189131,7 +189132,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "SIMULATED",
-        "line": 1358,
+        "line": 1360,
         "excerpt": "// heuristic, simulated, and incomplete rows were already rejected",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -189140,7 +189141,7 @@
       {
         "file": "pages/api/training/batch-preload.js",
         "kind": "FALLBACK",
-        "line": 1370,
+        "line": 1372,
         "excerpt": "* \"fallback\" called this same route (see the note in",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -189177,7 +189178,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 886,
+        "line": 888,
         "excerpt": "// Aggregate by (street, hero_position) summing EV loss (fallback weight 0.25 BB when unmeasured)",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -189186,7 +189187,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 975,
+        "line": 977,
         "excerpt": "// STEP 4: DETERMINISTIC ENGINE — FALLBACK (cache miss only)",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -189196,7 +189197,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1031,
+        "line": 1033,
         "excerpt": "// There is deliberately no second, permissive legacy PIO fallback here.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189205,7 +189206,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1041,
+        "line": 1043,
         "excerpt": "// STEP 4: ENGINE-ONLY — No AI fallback",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189214,7 +189215,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1043,
+        "line": 1045,
         "excerpt": "// sealed Supabase cache. Local postflop heuristics are never an API fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -189223,7 +189224,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "SIMULATED",
-        "line": 1075,
+        "line": 1077,
         "excerpt": "// legacy, heuristic, simulated, and incomplete rows cannot reach here.",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -189232,7 +189233,7 @@
       {
         "file": "pages/api/training/get-question.js",
         "kind": "FALLBACK",
-        "line": 1210,
+        "line": 1212,
         "excerpt": "// This was a ~180-line LLM-fallback that hallucinated training questions when",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",

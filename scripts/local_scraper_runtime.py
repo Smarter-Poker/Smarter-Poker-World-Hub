@@ -102,15 +102,18 @@ def check_runtime_drift(manifest, repository, ref='origin/main'):
     installed_sha = str(manifest.get('revision') or '')
     component = manifest.get('component', 'pokeratlas')
     files, _ = COMPONENTS.get(component, ((), ()))
+    # Always watch scripts/local_scraper_runtime.py itself (runner.py), not only
+    # the component payload scripts, so runner-only upgrades are never invisible.
+    watched = tuple(dict.fromkeys(('scripts/local_scraper_runtime.py', *files)))
     repo_sha = subprocess.check_output(
         ['git', '-C', str(repository), 'rev-parse', '--verify', ref],
         stderr=subprocess.DEVNULL,
     ).decode().strip()
     changed = []
-    if installed_sha and installed_sha != repo_sha and files:
+    if installed_sha and installed_sha != repo_sha and watched:
         diff_out = subprocess.check_output(
             ['git', '-C', str(repository), 'diff', '--name-only',
-             f'{installed_sha}..{repo_sha}', '--', *files],
+             f'{installed_sha}..{repo_sha}', '--', *watched],
             stderr=subprocess.DEVNULL,
         ).decode().splitlines()
         changed = [line.strip() for line in diff_out if line.strip()]

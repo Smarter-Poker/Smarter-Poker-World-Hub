@@ -41,9 +41,19 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
+    let user;
+    try {
+        const authRes = await getServerUserWithFallback(req, client);
+        if (authRes?.error || !authRes?.user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
+        user = authRes.user;
+    } catch (error) {
+        try { reportApiError(error, { route: 'trivia/streak-freeze', operation: 'auth' }); } catch (_) {}
+        if (!res.headersSent) {
+            return res.status(503).json({ success: false, error: 'auth_service_unavailable' });
+        }
+        return undefined;
     }
 
     if (req.method === 'GET') {

@@ -260,7 +260,7 @@ function ratioNumber(ratio) {
     return w > 0 && h > 0 ? Number((w / h).toFixed(4)) : undefined;
 }
 
-function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href }) {
+function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional }) {
     if (!src) return null;
     // fill: the figure takes whatever height the page has left and, through a
     // container query in magazine-print.css, drops out entirely when that space
@@ -280,6 +280,7 @@ function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = fa
         <figure
             className={`spm-figure${fill ? ' spm-figure--fill' : ''}`}
             data-spm-figure="1"
+            data-spm-optional={optional ? String(optional) : undefined}
             style={flex ? { flex, minHeight: '18cqw', display: 'flex', flexDirection: 'column' } : undefined}
         >
             {href && !isPrint(mode) ? (
@@ -645,6 +646,9 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
         ...grp,
         entries: sortMagazineTocEntries(rawItems.filter((it) => (it?.tocGroup || it?.group || 'departments') === grp.key)),
     })).filter((g) => g.entries.length);
+    // Groups on one page read in page order too, so Strategy Lab (26) never follows Departments (38).
+    const firstPage = (g) => Number(g.entries.find((e) => Number(e?.pageNumber))?.pageNumber) || Infinity;
+    grouped.sort((a, b) => firstPage(a) - firstPage(b));
     const groups = grouped.length ? grouped : [{ key: 'all', label: 'In This Issue', entries: sortMagazineTocEntries(rawItems) }];
     const art = pagePicture(page, mode);
     const canJump = !isPrint(mode) && typeof onSelectPage === 'function';
@@ -682,7 +686,8 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                     <span className="spm-kicker">{period}</span>
                 </div>
             ) : null}
-            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" /> : null}
+            {/* The contents list comes first: the picture is the first thing a crowded page drops. */}
+            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
             <div className="spm-stack">
                 {groups.map((g) => (
                     <section key={g.key} className="spm-toc-group">
@@ -691,7 +696,7 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                     </section>
                 ))}
             </div>
-            {!isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" /> : null}
+            {!isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
         </Frame>
     );
 }
@@ -823,7 +828,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 </div>
             )}
             {/* A numbered coaching column keeps every point; its art takes only the room left over. */}
-            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} />
+            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} credit={cleanText(page?.imageCredit) ? `Photo: ${cleanText(page.imageCredit)}` : ''} />
             {allNumbered ? (
                 <div className="spm-stack spm-stack--keep">
                     {numbered.map((pt) => (
@@ -842,7 +847,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                     dropcap={isOpener && kind !== 'platform_feature'}
                     cols={!pic && isStory}
                     endmark={isLast && isStory}
-                    style={!pic && isStory ? { fontSize: '2.5cqw' } : undefined}
+                    style={!pic && isStory ? { fontSize: 'calc(2.5cqw * var(--spm-fit, 1))' } : undefined}
                 />
             )}
             <PullQuote text={page?.pullQuote} />
@@ -853,7 +858,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                     <Stats stats={page.stats} cols={3} />
                 </div>
             ) : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -932,7 +937,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
             <Copy paragraphs={page?.paragraphs} />
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1172,7 +1177,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                         ? `You picked ${picked}. Turn the page for the solver verdict.`
                         : cleanText(rest.join(' '), 'Lock in your answer, then turn the page for the solver verdict.')}
                 </p>
-                <div className="spm-push">
+                <div className="spm-push" data-spm-optional="3">
                     <QrBlock page={page} mode={mode} />
                 </div>
             </Frame>
@@ -1213,7 +1218,7 @@ function StrategyColumnLayout({ page, issueMeta, mode }) {
                 <Copy paragraphs={analysis.length ? analysis : [spot.evSummary]} style={{ textAlign: 'left' }} />
             </div>
             {takeaway ? <PullQuote text={String(takeaway).replace(/^key takeaway:\s*/i, '')} /> : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1238,7 +1243,8 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                 size="md"
                 deck={isOpener ? page?.subheadline : ''}
             />
-            <div className="spm-stack">
+            {/* The questions never shrink under the answer key; a crowded page drops the QR first. */}
+            <div className="spm-stack spm-stack--keep">
                 {questions.map((q, qIdx) => {
                     const qNum = Number(q?.number || qIdx + 1);
                     const qKey = String(q?.slug || qNum);
@@ -1282,16 +1288,19 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
             </div>
             {isLast && answerKey.length ? (
                 <div className="spm-box spm-answer-key">
-                    <div className="spm-box__title">Answer Key</div>
-                    {answerKey.map((a, i) => (
-                        <p key={i} className="spm-caption spm-answer">
-                            <b>{`${a.number || i + 1}. ${cleanText(a.answerKey)}`}</b>
-                            {cleanText(a.explanation)}
-                        </p>
-                    ))}
+                    <div className="spm-box__title">Answer Key • Printed Upside Down, No Peeking</div>
+                    {/* As in print magazines, the key sits upside down beside the questions. */}
+                    <div className="spm-answer-key__body">
+                        {answerKey.map((a, i) => (
+                            <p key={i} className="spm-caption spm-answer">
+                                <b>{`${a.number || i + 1}. ${cleanText(a.answerKey)}`}</b>
+                                {cleanText(a.explanation)}
+                            </p>
+                        ))}
+                    </div>
                 </div>
             ) : null}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1366,7 +1375,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
             ) : (
                 <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill />
             )}
-            <div className="spm-push">
+            <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
@@ -1426,21 +1435,38 @@ function bodyOverflows(body) {
     return body.scrollHeight > body.clientHeight + 1;
 }
 
-/** True when a fixed-shape picture has been squeezed shorter than its shape. */
-function figuresSqueezed(body) {
+/**
+ * True when a fixed-shape picture has been squeezed shorter than `keep` of its
+ * shape (0.97: its full shape; 0.7: a moderate crop a reader still reads as a
+ * photo; 0: any squeeze is acceptable).
+ */
+function figuresSqueezed(body, keep = 0.97) {
+    if (!(keep > 0)) return false;
     return Array.from(body.querySelectorAll('.spm-figure__frame[data-spm-ratio]')).some((frame) => {
         if (frame.closest('[data-spm-fit-hidden="1"]')) return false;
         const ratio = Number(frame.dataset.spmRatio);
         const box = frame.getBoundingClientRect();
-        return ratio > 0 && box.width > 0 && box.height < (box.width / ratio) * 0.97;
+        return ratio > 0 && box.width > 0 && box.height < (box.width / ratio) * keep;
     });
 }
 
+// Moderate crop and the smallest scale it may pair with, before blocks drop.
+export const MAGAZINE_FIGURE_KEEP = 0.7;
+const SQUEEZE_SCALE_FLOOR = 0.9;
+
 /**
- * Fit one page body: shrink figures that became slivers out of the page, then
- * search the largest text scale that still fits, then drop optional blocks
- * (highest data-spm-optional first) until the page fits. Pure DOM, no React
- * state, so the first paint is already the fitted page.
+ * Fit one page body. Order:
+ *   1. the largest text scale where the page fits and every fixed-shape
+ *      picture keeps its full shape (capped at 1.0 when a flexible picture
+ *      would otherwise give its height to oversized text);
+ *   2. else a scale down to 0.9 where pictures keep at least 70% of their shape;
+ *   3. else drop optional blocks (highest data-spm-optional first) until the
+ *      page fits at the smallest scale, put back every dropped block that
+ *      still fits (most important first), and search the scale again, so the
+ *      page never ends with a blank bottom half;
+ *   4. last, a picture squeezed to a sliver leaves the page and the scale is
+ *      searched once more for the room it freed.
+ * Pure DOM, no React state, so the first paint is already the fitted page.
  */
 export function fitMagazineBody(body, sheetWidth) {
     if (!body || !sheetWidth) return { scale: 1, dropped: 0 };
@@ -1458,35 +1484,62 @@ export function fitMagazineBody(body, sheetWidth) {
         });
         return hidden;
     };
-    // Pass 1: the largest text scale where the page fits and every fixed
-    // shape picture keeps its full shape. Pass 2 (a long page): the largest
-    // scale down to 0.94 that fits by trimming picture height. Otherwise the
-    // smallest scale, and optional blocks go.
-    setScale(1);
-    hideSlivers();
+    const hasFlexFigure = typeof body.querySelector === 'function' && !!body.querySelector('.spm-figure__frame:not([data-spm-ratio])');
+    const cap = hasFlexFigure ? Math.min(1, MAGAZINE_FIT_MAX) : MAGAZINE_FIT_MAX;
     const grid = [];
-    for (let v = MAGAZINE_FIT_MAX; v >= MAGAZINE_FIT_MIN - 1e-9; v -= FIT_STEP) grid.push(Number(v.toFixed(2)));
-    const fitsAt = (v, allowSqueeze) => {
+    for (let v = cap; v >= MAGAZINE_FIT_MIN - 1e-9; v -= FIT_STEP) grid.push(Number(v.toFixed(2)));
+    const fitsAt = (v, keep) => {
         setScale(v);
-        return !bodyOverflows(body) && (allowSqueeze || !figuresSqueezed(body));
+        return !bodyOverflows(body) && !figuresSqueezed(body, keep);
     };
-    let scale = grid.find((v) => fitsAt(v, false));
-    if (scale === undefined) scale = grid.filter((v) => v >= 0.94).find((v) => fitsAt(v, true));
-    if (scale === undefined) scale = MAGAZINE_FIT_MIN;
-    setScale(scale);
-    hideSlivers();
-    let dropped = 0;
-    if (bodyOverflows(body)) {
+    const search = () => {
+        const full = grid.find((v) => fitsAt(v, 0.97));
+        if (full !== undefined) return full;
+        return grid.filter((v) => v >= SQUEEZE_SCALE_FLOOR).find((v) => fitsAt(v, MAGAZINE_FIGURE_KEEP));
+    };
+    let scale = search();
+    let dropped = [];
+    if (scale === undefined) {
         const optional = Array.from(body.querySelectorAll('[data-spm-optional]')).sort(
             (a, b) => Number(b.dataset.spmOptional) - Number(a.dataset.spmOptional)
         );
-        for (const el of optional) {
-            if (!bodyOverflows(body)) break;
-            el.style.display = 'none';
-            dropped += 1;
+        const dropUntil = (keep) => {
+            const out = [];
+            for (const el of optional) {
+                if (fitsAt(MAGAZINE_FIT_MIN, keep)) break;
+                el.style.display = 'none';
+                out.push(el);
+            }
+            return out;
+        };
+        // Drop for the page's copy and its pictures' shape; when no amount of
+        // dropping saves a picture's shape, drop for the copy alone.
+        dropped = dropUntil(MAGAZINE_FIGURE_KEEP);
+        let keep = MAGAZINE_FIGURE_KEEP;
+        if (!fitsAt(MAGAZINE_FIT_MIN, keep)) {
+            dropped.forEach((el) => {
+                el.style.display = '';
+            });
+            keep = 0;
+            dropped = dropUntil(keep);
         }
+        // Restore pass: the most important dropped block first.
+        for (const el of dropped.slice().reverse()) {
+            el.style.display = '';
+            if (!fitsAt(MAGAZINE_FIT_MIN, keep)) el.style.display = 'none';
+        }
+        dropped = dropped.filter((el) => el.style.display === 'none');
+        scale = search();
+        if (scale === undefined) scale = grid.find((v) => fitsAt(v, keep));
+        if (scale === undefined) scale = MAGAZINE_FIT_MIN;
     }
-    return { scale, dropped };
+    setScale(scale);
+    if (hideSlivers()) {
+        const again = search();
+        if (again !== undefined) scale = again;
+        setScale(scale);
+    }
+    return { scale, dropped: dropped.length };
 }
 
 // COPYFIT_END

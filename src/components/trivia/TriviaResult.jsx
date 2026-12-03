@@ -16,6 +16,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
 import { buildSpoilerFreeShareGrid } from '../../lib/trivia/studySpacedRepetition.mjs';
+import {
+    buildTriviaResultCardUrl,
+    downloadResultCardAsPng,
+    sanitizeCardFilenameBase,
+} from '../../lib/trivia/resultCardDownload.mjs';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
 import ShareResultCardModal from './ShareResultCardModal';
 import PostSettlementReviewDrawer from './PostSettlementReviewDrawer';
@@ -150,11 +156,7 @@ export default function TriviaResult({
 
         if (isPerfect) {
             audio.victoryFanfare();
-            try {
-                navigator.vibrate?.([30, 50, 30]);
-            } catch (e) {
-                console.warn('[App] Handled exception:', e?.message || e);
-            }
+            triggerTriviaHaptic('victory');
             flawlessTimer = setTimeout(() => {
                 fireConfetti({
                     particleCount: 100,
@@ -197,6 +199,34 @@ export default function TriviaResult({
     const resolvedModeTitle = modeTitle || MODE_TITLES[mode] || 'Poker Trivia';
     const showPlayAgain = isArcade || mode !== 'daily';
     const settledSessionId = settled !== false ? sessionId : null;
+    const [savingPng, setSavingPng] = useState(false);
+
+    const directResultCardUrl = useMemo(
+        () => buildTriviaResultCardUrl({
+            mode: mode || 'daily',
+            score: safeCorrect,
+            total: safeTotal,
+            diamonds: totalAwardedDiamonds,
+            streak: streak || 0,
+            player: playerName || 'Smarter.Poker Player',
+            grid: shareGrid,
+            sessionId: settledSessionId,
+            settled: settled !== false,
+        }),
+        [mode, playerName, safeCorrect, safeTotal, settled, settledSessionId, shareGrid, streak, totalAwardedDiamonds],
+    );
+
+    const handleSaveResultPng = async () => {
+        if (savingPng) return;
+        setSavingPng(true);
+        try {
+            await downloadResultCardAsPng(directResultCardUrl, sanitizeCardFilenameBase(mode));
+        } catch (_err) {
+            if (typeof window !== 'undefined') window.open(directResultCardUrl, '_blank', 'noopener,noreferrer');
+        } finally {
+            setSavingPng(false);
+        }
+    };
 
     const handleCopyShareGrid = async () => {
         const text = buildSpoilerFreeShareGrid({
@@ -281,16 +311,15 @@ export default function TriviaResult({
                     Share Result Card
                 </button>
 
-                <a
-                    href={sessionId
-                        ? `/api/trivia/og-result-card?sessionId=${encodeURIComponent(sessionId)}`
-                        : `/api/trivia/og-result-card?mode=${encodeURIComponent(mode || 'daily')}&score=${safeCorrect}&total=${safeTotal}&diamonds=${Math.max(0, Math.trunc(Number(diamondsEarned) || 0))}&streak=${Math.max(0, Math.trunc(Number(streak) || 0))}`}
-                    download={`smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.png`}
+                <button
+                    type="button"
                     data-save-result-png="true"
                     className="result-action result-action--save-png tc-word tc-ink--cyan"
+                    onClick={() => void handleSaveResultPng()}
+                    disabled={savingPng}
                 >
-                    Save Result Card (PNG)
-                </a>
+                    {savingPng ? 'Saving Result Card...' : 'Save Result Card (PNG)'}
+                </button>
 
                 {shareGrid ? (
                     <button
