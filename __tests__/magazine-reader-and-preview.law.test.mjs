@@ -460,8 +460,8 @@ test('LAW 5: the spread width is capped by viewport height so a whole spread and
     assert.match(issueSrc, /maxWidth: spreadMaxWidth\(\{ pageCount: currentSpread\.pages\.length, zoomed \}\)/);
     assert.doesNotMatch(issueSrc, /\? '1140px'/, 'the uncapped width literal is gone');
 
-    // A turned spread scrolls into view (keys, buttons and scrubber).
-    assert.equal((issueSrc.match(/turnScrollPendingRef\.current = true;/g) || []).length, 3);
+    // A turned spread scrolls into view (keys, buttons, scrubber and the thumbnail strip).
+    assert.equal((issueSrc.match(/turnScrollPendingRef\.current = true;/g) || []).length, 4);
     assert.match(issueSrc, /el\.scrollIntoView\(\{ behavior: 'smooth', block: 'start' \}\)/);
     assert.match(issueSrc, /ref=\{spreadWrapRef\}/);
     assert.match(issueSrc, /e\.key === 'ArrowLeft'[\s\S]*?goPrevSpread\(\)/);

@@ -2743,7 +2743,17 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                                     }}
                                                 >
                                                     {thumb ? (
-                                                        <img src={thumb} alt="" loading="lazy" decoding="async" width={92} height={61} />
+                                                        <img
+                                                            src={thumb}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            width={92}
+                                                            height={61}
+                                                            onError={(e) => {
+                                                                e.currentTarget.style.visibility = 'hidden';
+                                                            }}
+                                                        />
                                                     ) : (
                                                         <div className="sp-mag-thumb-blank" />
                                                     )}
