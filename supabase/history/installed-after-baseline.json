@@ -969,6 +969,12 @@
       "installedName": "invoice_outstanding_reader_and_one_tap_mark_paid"
     },
     {
+      "path": "supabase/migrations/20261203005106_union_balance_board_and_paid_history.sql",
+      "sha256": "989479e9640e2b45f81b26667e2223b3764585276cf17167637b9668a27a43c7",
+      "installedVersion": "20261203010602",
+      "installedName": "union_balance_board_and_paid_history"
+    },
+    {
       "path": "supabase/migrations/20261203010000_unpaid_invoice_reminders_tables.sql",
       "sha256": "1e5ceada783cce3ae522d9a00b4d4a01bd1a6e68fc4cc772f0b401f013d6cd48",
       "installedVersion": "20261203010934",

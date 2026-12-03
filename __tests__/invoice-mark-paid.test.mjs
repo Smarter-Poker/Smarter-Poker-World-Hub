@@ -301,7 +301,8 @@ test('the hub dock shows a payable invoice as a readable card with the same two-
 
 test('the Invoices folder uses the outstanding list and the old weekly tracker is gone', () => {
     const page = fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
-    assert.match(page, /<OutstandingInvoices /);
+    assert.match(page, /<InvoicesFolder /);
+    assert.match(fs.readFileSync(new URL('../src/components/messenger/InvoicesFolder.js', import.meta.url), 'utf8'), /<OutstandingInvoices /);
     assert.doesNotMatch(page, /InvoicePaymentsPanel/);
     assert.equal(fs.existsSync(new URL('../src/components/messenger/InvoicePaymentsPanel.js', import.meta.url)), false);
     for (const file of ['../src/lib/invoiceDisplay.mjs', '../src/components/messenger/OutstandingInvoices.js', '../src/components/messenger/dock/DockInvoiceCard.jsx',
