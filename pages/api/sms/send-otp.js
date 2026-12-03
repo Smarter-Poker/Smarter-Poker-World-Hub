@@ -17,6 +17,13 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    normalizeChannel,
+    buildVoiceOtpTwiml,
+    toWhatsAppAddress,
+} from '../../../src/lib/phoneVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -40,6 +47,9 @@ function getSupabase() {
 const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
+const twilioWhatsAppPhone = (process.env.TWILIO_WHATSAPP_NUMBER || '').trim();
+const whatsappContentSid = (process.env.TWILIO_WHATSAPP_CONTENT_SID || '').trim();
 
 let _twilioClient = null;
 function getTwilioClient() {
@@ -47,17 +57,6 @@ function getTwilioClient() {
         _twilioClient = twilio(accountSid, authToken);
     }
     return _twilioClient;
-}
-
-
-
-
-/* ── Shared utility: normalise any phone input to E.164 ────────────────── */
-function normalizePhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '+1' + digits;   // US 10-digit
-    if (digits.length === 11 && digits.startsWith('1')) return '+' + digits; // US with leading 1
-    return '+' + digits;                               // passthrough
 }
 
 /* ── Durable send log (2026-10-23) ─────────────────────────────────────────
@@ -92,6 +91,18 @@ export default async function handler(req, res) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
 
+      if (req.method === 'GET') {
+          return res.status(200).json({
+              success: true,
+              international: true,
+              channels: {
+                  sms: Boolean(accountSid && authToken && twilioPhone),
+                  call: Boolean(accountSid && authToken && twilioPhone),
+                  whatsapp: Boolean(accountSid && authToken && (verifyServiceSid || twilioWhatsAppPhone)),
+              },
+          });
+      }
+
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
@@ -112,20 +123,41 @@ export default async function handler(req, res) {
       // sends and the user is locked out of signup for a full hour by codes
       // that never existed. We undo the insert when the send fails.
       let persistedOtp = null;
+      let requestedChannel = 'sms';
 
       try {
-          const { phone } = req.body;
+          const { phone, countryCode, channel: rawChannel } = req.body || {};
+
+          // ── Guard: delivery channel ('sms' | 'call' | 'whatsapp') ────────
+          const channel = normalizeChannel(rawChannel || 'sms');
+          if (!channel) {
+              return res.status(400).json({ success: false, error: 'Invalid verification method. Choose SMS, Phone Call, or WhatsApp.' });
+          }
+          requestedChannel = channel;
 
           // ── Guard: phone required ────────────────────────────────────────
           if (!phone) {
               return res.status(400).json({ success: false, error: 'Phone number is required' });
           }
 
-          const cleanPhone = normalizePhone(phone);
+          const cleanPhone = normalizePhone(phone, countryCode || '+1');
 
-          // ── Guard: must look like a valid US phone (+1 + 10 digits) ──────
-          if (!/^\+1\d{10}$/.test(cleanPhone)) {
-              return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit US phone number' });
+          // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
+          if (!isValidPhoneE164(cleanPhone)) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'Please enter a valid phone number (select your country code for international numbers)',
+              });
+          }
+
+          // ── Guard: WhatsApp channel availability before persisting OTP ───
+          if (channel === 'whatsapp' && !verifyServiceSid && !twilioWhatsAppPhone) {
+              return res.status(503).json({
+                  success: false,
+                  error: 'WhatsApp verification is not enabled yet. Please use SMS Text or Phone Call instead.',
+                  channelUnavailable: 'whatsapp',
+                  suggestedChannel: 'call',
+              });
           }
 
           // ── [Phase 6.1.19] Phone Uniqueness — MOVED downstream ──────────
@@ -177,7 +209,10 @@ export default async function handler(req, res) {
           // is safe: they can't be verified, they just make the cap functional.
 
           // ── Generate & store new 4-digit OTP (crypto-strong, not Math.random) ──
-          const otpCode = crypto.randomInt(1000, 10000).toString();
+          const useTwilioVerifyForWhatsApp = channel === 'whatsapp' && Boolean(verifyServiceSid);
+          const otpCode = useTwilioVerifyForWhatsApp
+              ? '__TWILIO_VERIFY__'
+              : crypto.randomInt(1000, 10000).toString();
 
           const { error: insertError } = await supabase
               .from('sms_otp_codes')
@@ -196,8 +231,61 @@ export default async function handler(req, res) {
           // Row is live from here on — anything that throws below must undo it.
           persistedOtp = { phone: cleanPhone, code: otpCode };
 
-          // ── Send SMS via Twilio ──────────────────────────────────────────
+          // ── Deliver OTP via selected channel (SMS / Voice Call / WhatsApp) ─
           const client = getTwilioClient();
+
+          if (channel === 'call') {
+              const call = await client.calls.create({
+                  to: cleanPhone,
+                  from: twilioPhone,
+                  twiml: buildVoiceOtpTwiml(otpCode),
+              });
+              await logSendAttempt(supabase, 'sent', null, call?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'call',
+                  phone: cleanPhone,
+                  message: 'Verification phone call placed',
+                  messageId: null,
+              });
+          }
+
+          if (channel === 'whatsapp') {
+              if (useTwilioVerifyForWhatsApp) {
+                  const verification = await client.verify.v2
+                      .services(verifyServiceSid)
+                      .verifications.create({
+                          to: cleanPhone,
+                          channel: 'whatsapp',
+                      });
+                  await logSendAttempt(supabase, 'sent', null, verification?.sid);
+                  return res.status(200).json({
+                      success: true,
+                      channel: 'whatsapp',
+                      phone: cleanPhone,
+                      message: 'Verification code sent via WhatsApp',
+                      messageId: null,
+                  });
+              }
+
+              const waPayload = {
+                  from: toWhatsAppAddress(twilioWhatsAppPhone),
+                  to: toWhatsAppAddress(cleanPhone),
+                  statusCallback: smsStatusCallbackUrl(),
+                  ...(whatsappContentSid
+                      ? { contentSid: whatsappContentSid, contentVariables: JSON.stringify({ '1': otpCode }) }
+                      : { body: `Your Smarter.Poker verification code is: ${otpCode}. Expires in 10 min.` }),
+              };
+              const waMessage = await client.messages.create(waPayload);
+              await logSendAttempt(supabase, 'sent', null, waMessage?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'whatsapp',
+                  phone: cleanPhone,
+                  message: 'Verification code sent via WhatsApp',
+                  messageId: waMessage?.sid || null,
+              });
+          }
 
           // statusCallback (2026-11-06): "sent" only ever meant Twilio accepted
           // the code. A new player asked for a code 42 s after signing up on
@@ -215,6 +303,8 @@ export default async function handler(req, res) {
 
           return res.status(200).json({
               success: true,
+              channel: 'sms',
+              phone: cleanPhone,
               message: 'Verification code sent',
               // The verify screen asks /api/sms/otp-status for its carrier answer.
               messageId: message?.sid || null,
@@ -246,9 +336,31 @@ export default async function handler(req, res) {
           if (persistedOtp) await logSendAttempt(supabase, 'failed', error?.code ?? null);
 
           // ── Twilio-specific error codes ──────────────────────────────────
-          if (error.code === 21211) return res.status(400).json({ success: false, error: 'Invalid phone number format' });
-          if (error.code === 21614) return res.status(400).json({ success: false, error: 'Phone number is not a valid mobile number' });
-          if (error.code === 21608) return res.status(400).json({ success: false, error: 'Cannot send SMS to this phone number' });
+          if (error.code === 21211) return res.status(400).json({ success: false, error: 'Invalid phone number format. Check your country code and number.' });
+          if (error.code === 21408) {
+              const fallback = requestedChannel === 'call' ? 'whatsapp' : 'call';
+              return res.status(400).json({
+                  success: false,
+                  error: 'International delivery is not enabled for this country on this channel yet. Please try Phone Call or WhatsApp instead.',
+                  geoBlocked: true,
+                  suggestedChannel: fallback,
+              });
+          }
+          if (error.code === 21614 || error.code === 21612 || error.code === 30006) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'This number cannot receive SMS text messages. Tap Phone Call or WhatsApp to verify instead.',
+                  suggestedChannel: 'call',
+              });
+          }
+          if (error.code === 21608) return res.status(400).json({ success: false, error: 'Cannot send SMS to this phone number. Please try Phone Call or WhatsApp.' });
+          if (error.code === 63016 || error.code === 63007 || error.code === 63024) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'Could not deliver via WhatsApp to this number. Please try Phone Call or SMS Text instead.',
+                  suggestedChannel: 'call',
+              });
+          }
 
           return res.status(500).json({
               success: false, error: 'Failed to send verification code',

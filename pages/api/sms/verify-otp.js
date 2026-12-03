@@ -49,11 +49,25 @@
         OTP, which means the caller physically controls that handset.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import twilio from 'twilio';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
+import { normalizePhone, isValidPhoneE164 } from '../../../src/lib/phoneVerification.mjs';
+
+const verifyAccountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+const verifyAuthToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
+
+let _verifyTwilioClient = null;
+function getVerifyTwilioClient() {
+    if (!_verifyTwilioClient && verifyAccountSid && verifyAuthToken) {
+        _verifyTwilioClient = twilio(verifyAccountSid, verifyAuthToken);
+    }
+    return _verifyTwilioClient;
+}
 import { isValidDeviceUuid, verifyPromoSignupToken } from '../../../src/lib/promoCampaigns/promoSignupToken.mjs';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
@@ -65,14 +79,6 @@ function getSupabase() {
         _supabase = createClient(url, key);
     }
     return _supabase;
-}
-
-/* ── Shared utility: normalise any phone input to E.164 ────────────────── */
-function normalizePhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '+1' + digits;   // US 10-digit
-    if (digits.length === 11 && digits.startsWith('1')) return '+' + digits; // US with leading 1
-    return '+' + digits;                               // passthrough
 }
 
 const MAX_ATTEMPTS = 5;
@@ -144,7 +150,7 @@ export default async function handler(req, res) {
       }
 
       try {
-          const { phone, code } = req.body;
+          const { phone, countryCode, code } = req.body || {};
 
           // Loud breadcrumb if a client still ships userId in the body — it is
           // inert now, but it tells us which callers still need updating.
@@ -161,16 +167,16 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Phone number and code are required' });
           }
 
-          // ── Guard: code must be exactly 4 digits ─────────────────────
+          // ── Guard: code must be 4-6 digits (4 for SMS/Call, 4-6 for Verify) ─
           const trimmedCode = String(code).trim();
-          if (!/^\d{4}$/.test(trimmedCode)) {
+          if (!/^\d{4,6}$/.test(trimmedCode)) {
               return res.status(400).json({ success: false, error: 'Verification Code Must Be 4 Digits' });
           }
 
-          const cleanPhone = normalizePhone(phone);
+          const cleanPhone = normalizePhone(phone, countryCode || '+1');
 
-          // ── Guard: must look like a valid US phone ───────────────────────
-          if (!/^\+1\d{10}$/.test(cleanPhone)) {
+          // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
+          if (!isValidPhoneE164(cleanPhone)) {
               return res.status(400).json({ success: false, error: 'Invalid phone number format' });
           }
 
@@ -230,8 +236,27 @@ export default async function handler(req, res) {
               .eq('id', storedOtp.id);
           if (err_sms_otp_codes_e62kk) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_e62kk.message);
 
-          // ── Compare code ─────────────────────────────────────────────────
-          if (storedOtp.code !== trimmedCode) {
+          // ── Compare code (local sms_otp_codes OR Twilio Verify for WhatsApp) ─
+          let codeMatched = false;
+          if (storedOtp.code === '__TWILIO_VERIFY__') {
+              const verifyClient = getVerifyTwilioClient();
+              if (!verifyClient || !verifyServiceSid) {
+                  return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
+              }
+              try {
+                  const check = await verifyClient.verify.v2
+                      .services(verifyServiceSid)
+                      .verificationChecks.create({ to: cleanPhone, code: trimmedCode });
+                  codeMatched = check?.status === 'approved';
+              } catch (verifyErr) {
+                  console.warn('[verify-otp] Twilio Verify check failed:', verifyErr?.message || verifyErr);
+                  codeMatched = false;
+              }
+          } else {
+              codeMatched = storedOtp.code === trimmedCode;
+          }
+
+          if (!codeMatched) {
               const remaining = MAX_ATTEMPTS - newAttempts;
               return res.status(400).json({
                   success: false, error: `Invalid verification code. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`,

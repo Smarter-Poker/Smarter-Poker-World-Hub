@@ -1289,6 +1289,8 @@ import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
 // /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
 // and dynamic sitemap empty-on-failure 503 guard).
 import './sitemap-indexing-hygiene-20261203.law.test.mjs';
+// 2026-12-03: International E.164 phone verification plus SMS, Voice Call, and WhatsApp OTP.
+import './international-phone-verification.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
