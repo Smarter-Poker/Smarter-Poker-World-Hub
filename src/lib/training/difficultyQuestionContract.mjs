@@ -156,23 +156,40 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
       }
     }
 
+    const roundHalfAwayFromZero = (value, decimals = 2) => {
+      const factor = 10 ** decimals;
+      const sign = value < 0 ? -1 : 1;
+      const rounded = (sign * Math.round(Math.abs(value) * factor + Number.EPSILON * factor)) / factor;
+      return rounded === 0 ? 0 : rounded;
+    };
+
+    const policyEvByAction = question.solverPolicy?.chipEv?.measuredByAction === true
+      ? question.solverPolicy.chipEv.byAction
+      : (question.solverPolicy?.tournamentUtilityEv?.measuredByAction === true
+        ? question.solverPolicy.tournamentUtilityEv.byAction
+        : null);
+    const policyDist = question.solverPolicy?.distribution || null;
+
     const remapEVs = (evs) => {
-      if (!evs || typeof evs !== 'object') return evs;
+      const effectiveEvs = policyEvByAction || evs;
+      if (!effectiveEvs || typeof effectiveEvs !== 'object') return evs;
       const mapped = {};
       for (const option of simplified) {
         const id = option.id || option.action;
-        const members = memberIds(option).filter((member) => typeof evs[member] === 'number');
+        const members = memberIds(option).filter((member) => typeof effectiveEvs[member] === 'number' && Number.isFinite(effectiveEvs[member]));
         if (!members.length) continue;
         let weighted = 0;
         let totalFrequency = 0;
         let best = -Infinity;
         for (const member of members) {
-          const frequency = question.gtoFrequencies?.[member] || 0;
-          weighted += evs[member] * frequency;
+          const frequency = policyEvByAction && policyDist && typeof policyDist[member] === 'number'
+            ? policyDist[member]
+            : (question.gtoFrequencies?.[member] || 0);
+          weighted += effectiveEvs[member] * frequency;
           totalFrequency += frequency;
-          if (evs[member] > best) best = evs[member];
+          if (effectiveEvs[member] > best) best = effectiveEvs[member];
         }
-        mapped[id] = Math.round((totalFrequency > 0 ? weighted / totalFrequency : best) * 100) / 100;
+        mapped[id] = roundHalfAwayFromZero(totalFrequency > 0 ? weighted / totalFrequency : best, 2);
       }
       return mapped;
     };
@@ -180,7 +197,9 @@ export function applyDifficultyToQuestion(question, difficultyMode) {
     const actionEVs = remapEVs(question.actionEVs);
     const evData = question.evData
       ? { ...question.evData, actionEVs: remapEVs(question.evData.actionEVs) }
-      : question.evData;
+      : (policyEvByAction
+        ? { actionEVs, actionEVsMeasured: true, quality: 'SOLVER_EXACT_ACTION_EV' }
+        : question.evData);
 
     const contracted = enforceTrainingQuestionContract({
       ...question,

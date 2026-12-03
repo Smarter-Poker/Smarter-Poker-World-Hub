@@ -232,3 +232,63 @@ test('Forged grouped ids fail closed and browser RNG targets cannot affect gradi
   assert.equal(forgedTarget.grade.isCorrect, true);
   assert.equal(forgedTarget.rng.targetActionId, 'x');
 });
+
+test('Passthrough actions (allin/check) on grouped 4+ action solver spots grade with grouped rounded EVs matching Postgres', () => {
+  // Reproduces mtt-019 (Stop & Go): a 5-action solver spot grouped into
+  // [allin, x, grouped_medium, grouped_large] where clicking passthrough `allin`
+  // previously short-circuited into ungrouped `gradeCanonicalPolicyDecision`
+  // and tripped Postgres `training_answer_ev_evidence_mismatch`.
+  const canonicalQuestion = sealCanonicalTrainingQuestion({
+    id: 'q-mtt-019-grouped-passthrough',
+    question: 'Turn 6s (5.5 BB Pot). You have Jc 9s. What is your best action?',
+    correctAnswer: 'b75',
+    source: 'DETERMINISTIC_SOLVER',
+    heroCards: ['Jc', '9s'],
+    boardCards: ['8h', '7d', '6c', '6s'],
+    scenario: {
+      street: 'turn',
+      heroPosition: 'BB',
+      villainPosition: 'BTN',
+      nodeType: 'checked_to_hero',
+      pot: 5.5,
+      stackDepth: 10,
+    },
+    options: [
+      { id: 'allin', text: 'All-In 10 BB' },
+      { id: 'x', text: 'Check' },
+      { id: 'b50', text: 'Bet 50% Pot' },
+      { id: 'b75', text: 'Bet 75% Pot' },
+      { id: 'b95', text: 'Bet 95% Pot' },
+    ],
+    gtoFrequencies: { allin: 5, x: 15, b50: 25, b75: 45, b95: 10 },
+    actionEVs: { allin: -0.235, x: 1.114, b50: 1.484, b75: 1.526, b95: 1.412 },
+    evData: {
+      actionEVs: { allin: -0.235, x: 1.114, b50: 1.484, b75: 1.526, b95: 1.412 },
+      actionEVsMeasured: true,
+      quality: 'SOLVER_EXACT_ACTION_EV',
+    },
+  }, { sourceArtifactSystem: 'pio_v31_exact_gold', measuredActionEv: true });
+
+  const groupedAllIn = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'allin',
+    difficultyMode: 'standard',
+  });
+  // Grouped optimal action is grouped_medium (b50 25% @ 1.484 + b75 45% @ 1.526 => weighted 1.511 => rounded 1.51).
+  // allin EV is -0.235 => Postgres round(-0.235, 2) = -0.24 (half away from zero).
+  // Grouped EV loss = 1.51 - (-0.24) = 1.75 (NOT ungrouped 1.526 - (-0.235) = 1.761!).
+  assert.equal(groupedAllIn.grade.optimalAction, 'grouped_medium');
+  assert.equal(groupedAllIn.grade.optimalFrequency, 70);
+  assert.equal(groupedAllIn.grade.selectedFrequency, 5);
+  assert.equal(groupedAllIn.grade.evLossMeasured, true);
+  assert.equal(groupedAllIn.grade.evLoss, 1.75);
+
+  // Exact/expert mode still uses ungrouped canonical policy EVs (1.526 - (-0.235) = 1.761).
+  const exactAllIn = gradeTrainingAnswer({
+    canonicalQuestion,
+    selectedAnswer: 'allin',
+    difficultyMode: 'expert',
+  });
+  assert.equal(exactAllIn.grade.optimalAction, 'b75');
+  assert.equal(exactAllIn.grade.evLoss, 1.761);
+});
