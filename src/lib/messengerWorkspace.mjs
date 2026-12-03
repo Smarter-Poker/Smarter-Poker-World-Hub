@@ -594,7 +594,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
             ...(draftPreviewMap.has(id) ? { draftPreview: draftPreviewMap.get(id) } : {}),
             unreadCount: Number(c.unread_count || 0), last_read_at: c.last_read_at || null,
             isRequest: !!m.is_request, requestSenderId: m.request_sender_id,
-            otherUser: c.other_user_id ? {
+            otherUser: !c.is_group && c.other_user_id ? {
                 id: c.other_user_id, username: name,
                 display_name: name, full_name: name,
                 avatar_url: brand?.club_avatar || c.other_user_avatar,
@@ -643,7 +643,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
                 .select('id,is_group,group_name,is_request,request_sender_id').eq('id', resolvedId).limit(1));
             const empty = metadata[0];
             if (empty && (!empty.is_request || empty.request_sender_id === userId)) {
-                const others = await rows(db.from('social_conversation_participants').select('user_id')
+                const others = empty.is_group ? [] : await rows(db.from('social_conversation_participants').select('user_id')
                     .eq('conversation_id', resolvedId).neq('user_id', userId).limit(1));
                 const profiles = others.length ? await rows(db.from('profiles').select('id,username,display_name,avatar_url')
                     .eq('id', others[0].user_id).limit(1)) : [];
