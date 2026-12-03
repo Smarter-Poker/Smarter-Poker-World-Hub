@@ -115,7 +115,7 @@ const PHONE_DETAIL_COPY = {
   'lr-video': 'Watch Unlimited Poker Content From All Of Your Favorite Creators.',
 };
 
-function ArtworkSlice({ spot, image, width, height, onActivate }) {
+function ArtworkSlice({ spot, image, width, height, onActivate, priority = false }) {
   return (
     <>
     <div role={spot.action ? undefined : 'img'} aria-label={spot.action ? undefined : spot.label} style={{
@@ -125,6 +125,8 @@ function ArtworkSlice({ spot, image, width, height, onActivate }) {
       aspectRatio: `${width * spot.width} / ${height * spot.height}`,
     }}>
       <img src={image} alt="" width={width} height={height} draggable={false}
+        fetchpriority={priority ? 'high' : undefined}
+        loading={priority ? 'eager' : 'lazy'}
         style={{ position: 'absolute', maxWidth: 'none', height: 'auto',
           width: `${10000 / spot.width}%`, left: `${-100 * spot.left / spot.width}%`,
           top: `${-100 * spot.top / spot.height}%` }} />
@@ -232,10 +234,10 @@ export default function LandingPage() {
               push. A crawler follows an href; it cannot click a button. Same
               look, same destinations, now keyboard- and crawler-reachable. */}
           <div style={styles.navLinks}>
-            <Link href={signupHref} style={styles.navButton}>
+            <Link href={signupHref} style={styles.navButtonPrimary}>
               Sign Up
             </Link>
-            <Link href="/auth/login" style={styles.navButtonPrimary}>
+            <Link href="/auth/login" style={styles.navButton}>
               Sign In
             </Link>
           </div>
@@ -244,7 +246,7 @@ export default function LandingPage() {
         {/* ── FULL-WIDTH HERO IMAGE WITH HOTSPOTS ─────────────── */}
         <div style={styles.imageWrapper}>
           <picture className="landing-desktop-art">
-            <source media="(max-width: 480px)" srcSet="/images/landing-hero-v3.webp" />
+            <source media="(max-width: 480px)" srcSet="/images/landing-hero-v3-mobile.webp" />
             <img
             ref={heroImgRef}
             src="/images/landing-hero-v3.webp"
@@ -301,9 +303,9 @@ export default function LandingPage() {
             />
           ))}
           <div className="landing-phone-art">
-            {PHONE_PANELS.map((spot) => (
-              <ArtworkSlice key={spot.id} spot={spot} image="/images/landing-hero-v3.webp"
-                width={937} height={1678} onActivate={handleHotspotClick} />
+            {PHONE_PANELS.map((spot, index) => (
+              <ArtworkSlice key={spot.id} spot={spot} image="/images/landing-hero-v3-mobile.webp"
+                width={937} height={1678} onActivate={handleHotspotClick} priority={index === 0} />
             ))}
           </div>
         </div>

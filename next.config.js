@@ -1099,10 +1099,9 @@ const nextConfig = {
             key: 'X-DNS-Prefetch-Control',
             value: 'on',
           },
-          // [Phase 6.1.14] Expanded Permissions-Policy — explicitly deny features
-          // we never use. Stops ad-tech fingerprinting vectors (browsing-topics,
-          // interest-cohort) and prevents a compromised third-party script from
-          // silently tapping into sensors, USB, serial, Bluetooth, etc.
+          // Permissions-Policy lists only features browsers still recognise.
+          // bluetooth, ambient-light-sensor, browsing-topics and interest-cohort
+          // were removed because current browsers report them as unrecognised.
           {
             key: 'Permissions-Policy',
             value: [
@@ -1113,19 +1112,15 @@ const nextConfig = {
               'payment=()',
               'usb=()',
               'serial=()',
-              'bluetooth=()',
               'midi=()',
               'magnetometer=()',
               'gyroscope=()',
               'accelerometer=()',
-              'ambient-light-sensor=()',
               // YouTube embeds require autoplay, fullscreen, and PiP to function.
               // Without these origin allowances, Reels/Video Library won't play.
               'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
-              'browsing-topics=()',
-              'interest-cohort=()',
             ].join(', '),
           },
           {
