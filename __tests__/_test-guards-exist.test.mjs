@@ -1171,6 +1171,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './below-header-offsets-use-the-measured-header.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
 // 2026-11-29: a solved row's spot type is read from its recorded solver node,
