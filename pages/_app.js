@@ -36,7 +36,6 @@ import '../src/styles/worlds/trivia-console-play.css';
 import '../src/styles/worlds/trivia-console-challenge.css';
 import '../src/styles/worlds/trivia-console-strategy.css';
 import '../src/styles/worlds/trivia-console-pvp.css';
-import '../src/styles/worlds/trivia-console-tournaments.css';
 import '../src/styles/commander-futuristic.css';
 import '../styles/landing.css';
 import '../styles/avatar-shimmer.css';

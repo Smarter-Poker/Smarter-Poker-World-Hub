@@ -1,3 +1,5 @@
+// Page-scoped world CSS (site-wide payload budget): only this page renders tournament markup.
+import '../../../src/styles/worlds/trivia-console-tournaments.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
