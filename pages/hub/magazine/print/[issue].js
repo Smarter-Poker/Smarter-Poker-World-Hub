@@ -408,7 +408,7 @@ function MagazinePreviewAccessNotice({ checking }) {
                 </h1>
                 {!checking && (
                     <p style={{ margin: 0, fontSize: '14.5px', color: '#9fb3c8', maxWidth: '460px' }}>
-                        This issue is not published yet. Browse every published issue in the magazine archive.
+                        This Issue Is Not Published Yet. Browse Every Published Issue In The Magazine Archive.
                     </p>
                 )}
                 {!checking && (

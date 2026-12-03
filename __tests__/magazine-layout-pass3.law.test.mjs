@@ -173,7 +173,7 @@ test('LAW 4: contents entries read in page order inside each group', () => {
 test('LAW 5: brief categories read in Title Case', () => {
     const { magazineTitleCase } = loadPure();
     assert.equal(magazineTitleCase('news'), 'News');
-    assert.equal(magazineTitleCase('tournament of champions'), 'Tournament of Champions');
+    assert.equal(magazineTitleCase('tournament of champions'), 'Tournament Of Champions');
     assert.equal(magazineTitleCase('WSOP'), 'WSOP');
     assert.equal(magazineTitleCase('PokerGO'), 'PokerGO');
     assert.equal(magazineTitleCase(''), '');

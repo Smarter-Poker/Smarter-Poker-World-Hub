@@ -94,18 +94,15 @@ export function formatReadableShortPath(rawUrl) {
 }
 
 // RENDERER_PURE_HELPERS_START (pure, no React or DOM; the layout law test evaluates this block)
-const MAGAZINE_SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'vs']);
-
-/** Title Case for short player-facing labels (categories, tags). Leaves acronyms and brand casing alone. */
+/** Title Case for short player-facing labels (categories, tags): every word capitalized, acronyms and brand casing kept. */
 export function magazineTitleCase(val) {
     const raw = String(val ?? '').trim();
     if (!raw) return '';
     return raw
         .split(/\s+/)
-        .map((w, i) => {
+        .map((w) => {
             if (/[A-Z]/.test(w.slice(1)) || /\d/.test(w) || /\./.test(w)) return w;
             const lower = w.toLowerCase();
-            if (i > 0 && MAGAZINE_SMALL_WORDS.has(lower)) return lower;
             return lower.charAt(0).toUpperCase() + lower.slice(1);
         })
         .join(' ');
