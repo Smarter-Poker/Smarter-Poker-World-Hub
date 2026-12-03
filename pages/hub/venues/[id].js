@@ -64,15 +64,9 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
-import VenuePersonalStatsBadge from '../../../src/components/poker-near-me/VenuePersonalStatsBadge';
-import VenueActivityTrendsChart from '../../../src/components/poker-near-me/VenueActivityTrendsChart';
-import NextStartingEventBanner from '../../../src/components/poker-near-me/NextStartingEventBanner';
-import VenueTrustBreakdown from '../../../src/components/poker-near-me/VenueTrustBreakdown';
 import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
-import VenueMobileActionBar from '../../../src/components/poker-near-me/VenueMobileActionBar';
-import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
 import { reliableVenueHours } from '../../../src/lib/poker-near-me/venueHours.mjs';
 import {
@@ -89,6 +83,41 @@ import {
   loadPokerMapRuntime,
   resetPokerMapRuntime,
 } from '../../../src/lib/poker-near-me/mapRuntime';
+
+const VenuePersonalStatsBadge = dynamic(
+  () => import('../../../src/components/poker-near-me/VenuePersonalStatsBadge'),
+  { ssr: false }
+);
+
+const VenueActivityTrendsChart = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueActivityTrendsChart'),
+  { ssr: false }
+);
+
+const NextStartingEventBanner = dynamic(
+  () => import('../../../src/components/poker-near-me/NextStartingEventBanner'),
+  { ssr: false }
+);
+
+const VenueTrustBreakdown = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueTrustBreakdown'),
+  { ssr: false }
+);
+
+const VenueMobileActionBar = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueMobileActionBar'),
+  { ssr: false }
+);
+
+const VenueOfflineBanner = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueOfflineBanner'),
+  { ssr: false }
+);
+
+const VenueOwnerClaimCard = dynamic(
+  () => import('../../../src/components/poker-near-me/VenueOwnerClaimCard'),
+  { ssr: false }
+);
 
 const BestTimeToGoWidget = dynamic(
   () => import('../../../src/components/poker-near-me/BestTimeToGoWidget'),
@@ -2782,15 +2811,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 <p style={{ margin: 0 }}>{buildVenueFactKernel(venue)}</p>
               </div>
 
-              {typeof VenuePersonalStatsBadge === 'function' && (
-                <VenuePersonalStatsBadge venue={venue} />
-              )}
-              {typeof VenueTrustBreakdown === 'function' && (
-                <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
-              )}
-              {typeof VenueActivityTrendsChart === 'function' && (
-                <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
-              )}
+              <VenuePersonalStatsBadge venue={venue} />
+              <VenueTrustBreakdown venue={venue} promotions={promotions} totalReviews={totalReviews} avgRating={avgRating} />
+              <VenueActivityTrendsChart venueId={venue.id} venueName={venue.name} />
 
               {/* Action Buttons */}
               <div className="action-buttons">
@@ -3490,13 +3513,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <h2 className="section-title">Daily Tournament Schedule</h2>
-                {typeof NextStartingEventBanner === 'function' && (
-                  <NextStartingEventBanner
-                    tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
-                    timeZone={venueZone}
-                    title="Next Starting Event At This Room"
-                  />
-                )}
+                <NextStartingEventBanner
+                  tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
+                  timeZone={venueZone}
+                  title="Next Starting Event At This Room"
+                />
                 <div className="schedule-table-matrix-wrap" style={{ overflowX: 'auto', marginTop: '12px' }}>
                   <table className="daily-tournaments-matrix-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', background: 'rgba(255,255,255,0.02)', borderRadius: 0, overflow: 'hidden' }}>
                     <caption className="sr-only">
@@ -4538,12 +4559,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* ============================================ */}
             {/* CLAIM THIS PAGE SECTION                      */}
             {/* ============================================ */}
+            {venue.venue_type !== 'home_game' && venueContributionAccess?.is_claimed === false && (
+              <VenueOwnerClaimCard venue={venue} />
+            )}
             {venue.venue_type !== 'home_game' && (
-              <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
-                setVenueContributionAccess(access);
-                setClaimStatus(access?.claim?.status || null);
-                if (access?.permissions?.can_edit_games !== true) setShowScheduleEditor(false);
-              }} />
+              <div id="venue-contributions-section">
+                <VenueContributions key={id} venue={venue} onAccessChange={function (access) {
+                  setVenueContributionAccess(access);
+                  setClaimStatus(access?.claim?.status || null);
+                  if (access?.permissions?.can_edit_games !== true) setShowScheduleEditor(false);
+                }} />
+              </div>
             )}
 
             <div style={{ margin: '18px 0' }}>

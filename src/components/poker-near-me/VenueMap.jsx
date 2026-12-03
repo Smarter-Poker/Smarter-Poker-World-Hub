@@ -174,6 +174,7 @@ export default function VenueMap({
   mapDetail,
   mapControls,
   allowFullscreen = true,
+  onSearchBounds = null,
 }) {
   const normalizedUniformColor = typeof uniformColor === 'string' && /^#[0-9a-f]{6}$/i.test(uniformColor.trim())
     ? uniformColor.trim()
@@ -183,6 +184,9 @@ export default function VenueMap({
   const [viewportCount, setViewportCount] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(0);
   const [mapLoadMs, setMapLoadMs] = useState(null);
+  const [areaMovedByUser, setAreaMovedByUser] = useState(false);
+  const [pendingBounds, setPendingBounds] = useState(null);
+  const userInteractedRef = useRef(false);
   const mapContainerRef = useRef(null);
   const mountedRef = useRef(true);
   const venuesRef = useRef(venues || []);
@@ -480,7 +484,22 @@ export default function VenueMap({
       }).length;
       setViewportCount(count);
       setZoomLevel(map.getZoom());
+      if (userInteractedRef.current) {
+        const center = bounds.getCenter();
+        setPendingBounds({
+          north: bounds.getNorth(),
+          south: bounds.getSouth(),
+          east: bounds.getEast(),
+          west: bounds.getWest(),
+          centerLat: center.lat,
+          centerLng: center.lng,
+          count,
+        });
+        setAreaMovedByUser(true);
+      }
     }
+    const markUserInteraction = () => { userInteractedRef.current = true; };
+    map.on('dragstart', markUserInteraction);
     map.on('moveend', updateCoverage);
     map.on('zoomend', updateCoverage);
     // Set initial label visibility
@@ -912,6 +931,36 @@ export default function VenueMap({
       {/* Map Preference Chooser — gear icon */}
       {mapReady && (
         <MapPreferenceChooser position="top-right" />
+      )}
+      {mapReady && typeof onSearchBounds === 'function' && areaMovedByUser && pendingBounds && (
+        <button
+          type="button"
+          data-testid="map-search-this-area-btn"
+          onClick={() => {
+            onSearchBounds(pendingBounds);
+            setAreaMovedByUser(false);
+          }}
+          style={{
+            position: 'absolute',
+            top: '12px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 620,
+            minHeight: '40px',
+            padding: '8px 16px',
+            borderRadius: '999px',
+            border: '1px solid rgba(56, 189, 248, 0.7)',
+            background: 'rgba(15, 23, 42, 0.94)',
+            color: '#f8fafc',
+            fontSize: '13px',
+            fontWeight: 700,
+            boxShadow: '0 8px 24px rgba(2, 6, 23, 0.45)',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Search This Area ({pendingBounds.count})
+        </button>
       )}
     </div>
     </MapSurfaceFrame>

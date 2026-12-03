@@ -534,8 +534,8 @@ export async function getServerSideProps(context) {
   try {
     const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
     const host = context.req.headers.host || 'localhost:3000';
-    // [B3 FIX] Match server-side default (week, limit=500, sort=date) to client apiUrl so swrFallback hits immediately
-    const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=500&sort=date`;
+    // [B3 FIX] Match server-side default (week, limit=500, sort=date, compact=1) to client apiUrl so swrFallback hits immediately
+    const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=500&sort=date&compact=1`;
     const data = await fetchJsonWithDeadline(url, { timeoutMs: 5_000 });
     if (data?.success) {
       context.res?.setHeader?.(
@@ -683,6 +683,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (gameType !== 'all') params.set('gameType', gameType);
     if (minGuaranteed) params.set('minGuaranteed', minGuaranteed);
     if (sortBy) params.set('sort', sortBy);
+    params.set('compact', '1');
     if (deferredSearchQuery) params.set('search', deferredSearchQuery);
 
     const buyInConfig = BUY_IN_TIERS.find(t => t.key === buyInTier);
@@ -702,7 +703,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   }, [dateRange, buyInTier, minGuaranteed, gameType, eventType, sortBy, deferredSearchQuery, userLocation, distance, viewMode, calYear, calMonth]);
 
   const initSsrUrl = useMemo(
-    () => `/api/poker/events-calendar?dateRange=week&limit=500&sort=date`,
+    () => `/api/poker/events-calendar?dateRange=week&limit=500&sort=date&compact=1`,
     []
   );
   const swrFallback = useMemo(
@@ -710,11 +711,66 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     [fallbackData, initSsrUrl]
   );
 
+  const [offlineFallbackData, setOfflineFallbackData] = useState(null);
+  const urlHydratedRef = useRef(false);
+
+  // Hydrate shareable filter query parameters on initial route readiness
+  useEffect(() => {
+    if (urlHydratedRef.current || !router?.isReady) return;
+    urlHydratedRef.current = true;
+    const q = router.query || {};
+    if (typeof q.dateRange === 'string' && DATE_RANGES.some((r) => r.key === q.dateRange)) setDateRange(q.dateRange);
+    if (typeof q.eventType === 'string' && EVENT_TYPES.some((t) => t.key === q.eventType)) setEventType(q.eventType);
+    if (typeof q.gameType === 'string' && q.gameType) setGameType(q.gameType);
+    if (typeof q.buyInTier === 'string' && BUY_IN_TIERS.some((b) => b.key === q.buyInTier)) setBuyInTier(q.buyInTier);
+    if (typeof q.minGuaranteed === 'string' && /^\d+$/.test(q.minGuaranteed)) setMinGuaranteed(q.minGuaranteed);
+    if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
+    if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
+  }, [router?.isReady, router?.query]);
+
+  // Keep active non-default filters shareable in the URL bar without full reload
+  useEffect(() => {
+    if (!urlHydratedRef.current || typeof router?.replace !== 'function') return;
+    const nextQuery = {};
+    if (dateRange && dateRange !== 'week') nextQuery.dateRange = dateRange;
+    if (eventType && eventType !== 'all') nextQuery.eventType = eventType;
+    if (gameType && gameType !== 'all') nextQuery.gameType = gameType;
+    if (buyInTier && buyInTier !== 'all') nextQuery.buyInTier = buyInTier;
+    if (minGuaranteed) nextQuery.minGuaranteed = minGuaranteed;
+    if (sortBy && sortBy !== 'date') nextQuery.sort = sortBy;
+    if (deferredSearchQuery) nextQuery.q = deferredSearchQuery;
+    const prevStr = JSON.stringify(router.query || {});
+    const nextStr = JSON.stringify(nextQuery);
+    if (prevStr !== nextStr) {
+      router.replace({ pathname: '/hub/events-calendar', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
+    }
+  }, [dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery, router]);
+
   const { data: apiData, error, isLoading: loading, mutate } = useSWR(
     apiUrl,
     fetchCalendarData,
     { fallback: swrFallback, revalidateOnFocus: false, dedupingInterval: 30000 }
   );
+
+  // Offline cache write + read fallback for travel / poor-signal poker rooms
+  useEffect(() => {
+    if (apiData?.success && Array.isArray(apiData.events) && apiData.events.length > 0) {
+      try {
+        localStorage.setItem('pnm_offline_v1:events_calendar', JSON.stringify({
+          cachedAt: Date.now(),
+          data: { ...apiData, events: apiData.events.slice(0, 120) },
+        }));
+      } catch { /* ignore quota */ }
+    } else if (error && !apiData) {
+      try {
+        const raw = localStorage.getItem('pnm_offline_v1:events_calendar');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.data?.events) setOfflineFallbackData(parsed.data);
+        }
+      } catch { /* ignore */ }
+    }
+  }, [apiData, error]);
 
   const selectedDateUrl = useMemo(() => {
     if (viewMode !== 'calendar' || !selectedCalDate) return null;
@@ -745,11 +801,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     }, 500 + Math.random() * 2000); 
   });
 
-  const events = apiData?.events || [];
-  const totalCount = apiData?.total || 0;
-  const dateCounts = apiData?.dateCounts || {};
-  const stats = apiData?.stats || {};
-  const useSmartAgg = apiData?.useSmartAgg || false;
+  const effectiveData = apiData || offlineFallbackData;
+  const events = effectiveData?.events || [];
+  const totalCount = effectiveData?.total || 0;
+  const dateCounts = effectiveData?.dateCounts || {};
+  const stats = effectiveData?.stats || {};
+  const useSmartAgg = effectiveData?.useSmartAgg || false;
 
   // Reset visible count when filters change
   useEffect(() => { setVisibleCount(50); }, [apiUrl]);
@@ -963,6 +1020,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}>{mode === 'map' ? 'Map' : mode === 'list' ? 'List' : 'Calendar'}</button>
           ))}
         </div>
+        <span className="sr-only" role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap' }}>
+          {loading ? 'Loading Poker Events' : `${totalCount.toLocaleString()} Poker Events Found`}
+        </span>
         <details className="ec-map-filter-disclosure">
           <summary>Filters And Location{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>
         {/* ── Location Active Strip — always at top, just below Global Header ── */}

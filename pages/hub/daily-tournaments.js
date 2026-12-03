@@ -24,6 +24,29 @@ import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import NextStartingEventBanner from '../../src/components/poker-near-me/NextStartingEventBanner';
+import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
+import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
+
+function readDailyOfflineCache(key) {
+    if (typeof window === 'undefined' || !key) return undefined;
+    try {
+        const raw = window.localStorage?.getItem(`pnm_offline_v1:${key}`);
+        if (!raw) return undefined;
+        const parsed = JSON.parse(raw);
+        return parsed?.data || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function writeDailyOfflineCache(key, data) {
+    if (typeof window === 'undefined' || !key || !data) return;
+    try {
+        window.localStorage?.setItem(`pnm_offline_v1:${key}`, JSON.stringify({ cachedAt: Date.now(), data }));
+    } catch {
+        /* ignore quota */
+    }
+}
 import { homeGameUrl } from '../../src/lib/home-games/urls';
 import { buildDailyTournamentSchema, serializePokerJsonLd } from '../../src/lib/poker-near-me/structuredData';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
@@ -210,6 +233,8 @@ export default function DailyTournaments() {
     const [calendarMonth, setCalendarMonth] = useState(null);
     const [selectedDate, setSelectedDate] = useState(null); // null = use day-of-week mode
 
+    const urlHydratedRef = useRef(false);
+
     useEffect(() => {
         const now = new Date();
         setViewerNow(now);
@@ -228,6 +253,46 @@ export default function DailyTournaments() {
         searchDebounceRef.current = setTimeout(() => setDebouncedSearch(val), 500);
     };
     useEffect(() => () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); }, []);
+
+    // Hydrate shareable filter parameters from URL on initial readiness
+    useEffect(() => {
+        if (urlHydratedRef.current || !router?.isReady) return;
+        urlHydratedRef.current = true;
+        const q = router.query || {};
+        if (typeof q.day === 'string' && (DAYS.includes(q.day) || q.day.toLowerCase() === 'all')) {
+            setSelectedDay(q.day.toLowerCase() === 'all' ? 'All' : q.day);
+        }
+        if (typeof q.state === 'string' && q.state.trim()) {
+            const abbr = q.state.trim().toUpperCase();
+            if (US_STATES_BY_CODE[abbr]) setSelectedState({ abbr, name: US_STATES_BY_CODE[abbr] });
+        }
+        if (typeof q.type === 'string' && q.type) setSelectedType(q.type);
+        if (typeof q.game === 'string' && q.game) setSelectedGameType(q.game);
+        if (typeof q.minGtd === 'string' && /^\d+$/.test(q.minGtd)) setMinGuaranteed(q.minGtd);
+        if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
+        if (typeof q.q === 'string' && q.q.trim()) {
+            setSearchQuery(q.q.trim());
+            setDebouncedSearch(q.q.trim());
+        }
+    }, [router?.isReady, router?.query]);
+
+    // Sync active filters into URL query string for bookmarking & sharing
+    useEffect(() => {
+        if (!urlHydratedRef.current || !router?.isReady || typeof router?.replace !== 'function') return;
+        const nextQuery = {};
+        if (selectedDay) nextQuery.day = selectedDay;
+        if (selectedState?.abbr) nextQuery.state = selectedState.abbr;
+        if (selectedType) nextQuery.type = selectedType;
+        if (selectedGameType && selectedGameType !== 'all') nextQuery.game = selectedGameType;
+        if (minGuaranteed) nextQuery.minGtd = minGuaranteed;
+        if (sortBy && sortBy !== 'start_time') nextQuery.sort = sortBy;
+        if (debouncedSearch) nextQuery.q = debouncedSearch;
+        const prevStr = JSON.stringify(router.query || {});
+        const nextStr = JSON.stringify(nextQuery);
+        if (prevStr !== nextStr) {
+            router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
+        }
+    }, [selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, router]);
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
@@ -252,6 +317,7 @@ export default function DailyTournaments() {
         return p;
     }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow]);
 
+    const offlineCacheKey = selectedDay ? `daily_tournaments:${selectedDay.toLowerCase()}` : null;
     const { data: swrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
         selectedDay ? `/api/poker/daily-tournaments?${swrParams}` : null,
         (url) => fetch(url).then(async r => {
@@ -259,6 +325,9 @@ export default function DailyTournaments() {
             if (!r.ok) throw new Error(d?.error || `Schedule returned ${r.status}`);
             // BUG FIX: SWR gracefully passes soft 200 JSON errors. Force strict extraction.
             if (d && d.success === false) throw new Error(d.error || 'Failed to fetch API events');
+            if (d?.tournaments?.length > 0 && offlineCacheKey) {
+                writeDailyOfflineCache(offlineCacheKey, { ...d, tournaments: d.tournaments.slice(0, 150) });
+            }
             return d;
         }),
         {
@@ -266,6 +335,7 @@ export default function DailyTournaments() {
             dedupingInterval: 0,
             // Don’t auto-refetch on window focus (realtime handles updates)
             revalidateOnFocus: false,
+            fallbackData: readDailyOfflineCache(offlineCacheKey),
         }
     );
     const loading = !selectedDay || scheduleLoading;
@@ -773,6 +843,8 @@ export default function DailyTournaments() {
                         >
                             Subscribe Calendar
                         </a>
+
+                        <PrintScheduleButton label="Print Schedule" />
 
                         {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all') ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
@@ -1648,6 +1720,7 @@ function TournamentCard({ tournament }) {
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.venueType && t.venueType !== 'Unknown' && <span className="tag venue-type">{formatVenueType(t.venueType)}</span>}
+                        <TournamentValueBadges tournament={t} max={2} />
                     </div>
                 </div>
                 <span className="card-buyin">{typeof t.buy_in === 'number' && t.buy_in > 0 ? `$${t.buy_in}` : (t.buy_in === 0 ? 'Free' : 'TBD')}</span>
