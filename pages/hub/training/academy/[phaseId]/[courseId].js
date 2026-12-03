@@ -124,9 +124,9 @@ export default function AcademyCoursePlayerPage({
   const [progress, setProgress] = useState(null);
   const [progressFailed, setProgressFailed] = useState(false);
   const [progressRequest, setProgressRequest] = useState(0);
-  const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
+  const [activeTab, setActiveTab] = useState(queryTab === 'lab' ? 'lab' : 'lesson');
   const [activeLessonId, setActiveLessonId] = useState(
-    () => course?.lessons?.[0]?.id || ''
+    () => course?.lessons.some(lesson => lesson.id === queryLesson) ? queryLesson : course?.lessons?.[0]?.id || ''
   );
   const [clientLessonMap, setClientLessonMap] = useState(() => ssrLessons || {});
   const [offlinePack, setOfflinePack] = useState(null);
@@ -142,6 +142,12 @@ export default function AcademyCoursePlayerPage({
   const [lingoOpen, setLingoOpen] = useState(false);
   const syncedCourseIdRef = useRef(courseId);
   const labRequestRef = useRef(0);
+  const lastViewedLesson = useRef(null);
+  const recordLessonView = useCallback((lessonId) => {
+    if (!lessonId || lastViewedLesson.current === lessonId) return;
+    lastViewedLesson.current = lessonId;
+    recordAcademyFunnelEvent({ eventType: 'lesson_view', phaseId, courseId, lessonId });
+  }, [phaseId, courseId]);
 
   const activeLessonMeta = course
     ? course.lessons.find((l) => l.id === activeLessonId) || course.lessons[0]
@@ -1439,6 +1445,7 @@ export default function AcademyCoursePlayerPage({
                     <LessonCanvas
                       key={activeLessonMeta.id}
                       lesson={lessonContent}
+                      onLessonView={recordLessonView}
                       course={course}
                       playlistMode={playlistMode}
                       onTogglePlaylistMode={() => setPlaylistMode((p) => !p)}

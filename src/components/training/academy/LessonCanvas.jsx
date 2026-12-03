@@ -51,7 +51,6 @@ import {
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
-import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
@@ -297,15 +296,6 @@ function deriveCourseIdFromLessonId(lessonId) {
   return '';
 }
 
-function derivePhaseIdFromLessonId(lessonId) {
-  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
-  const parts = lessonId.split('-');
-  if (parts.length >= 2 && parts[1]) {
-    return `phase-${parts[1]}`;
-  }
-  return '';
-}
-
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
@@ -409,6 +399,7 @@ export default function LessonCanvas({
   course = null,
   playlistMode = false,
   onTogglePlaylistMode,
+  onLessonView,
   onRequestNextLesson,
   onRequestPrevLesson,
   hasNextLesson = false,
@@ -584,17 +575,8 @@ export default function LessonCanvas({
   }, [lesson?.id, lesson?.headline]);
 
   useEffect(() => {
-    const lid = String(lesson?.id || '');
-    if (!lid) return;
-    const phaseId = course?.phaseId || derivePhaseIdFromLessonId(lid);
-    const courseId = course?.id || deriveCourseIdFromLessonId(lid);
-    recordAcademyFunnelEvent({
-      eventType: 'lesson_view',
-      phaseId,
-      courseId,
-      lessonId: lid,
-    });
-  }, [lesson?.id, course?.id, course?.phaseId]);
+    if (lesson?.id) onLessonView?.(lesson.id);
+  }, [lesson?.id, onLessonView]);
 
   // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
   useEffect(() => {

@@ -18,11 +18,17 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         storageState: state, viewport: { width, height: 900 }, reducedMotion: 'reduce',
       });
       const page = await context.newPage();
+      const receivedLessonViews = new Set();
       // Preserve only public route paths and error types in the downloadable receipt.
       page.on('pageerror', error => report.browserFailures.push({ width, page: new URL(page.url()).pathname, type: error.name }));
       page.on('response', response => {
         const { origin: responseOrigin, pathname } = new URL(response.url());
-        if (responseOrigin !== base || response.status() < 400) return;
+        if (responseOrigin !== base) return;
+        if (full && mobile && pathname === '/api/training/academy/telemetry' && response.ok()) {
+          const event = response.request().postDataJSON();
+          if (event?.eventType === 'lesson_view') receivedLessonViews.add(event.lessonId);
+        }
+        if (response.status() < 400) return;
         const type = response.request().resourceType();
         if (pathname.startsWith('/api/training/academy/') || ['script', 'stylesheet', 'image', 'document'].includes(type)) {
           report.browserFailures.push({ width, page: new URL(page.url()).pathname, path: pathname, status: response.status() });
@@ -66,6 +72,15 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
           }
           await saveEvidence();
         }
+        // A rapid reader can finish before the rate-limited telemetry queue drains.
+        // Verify actual server responses for every lesson, even across full navigations.
+        const expectedViews = report.lessons?.filter(lesson => lesson.stage === 'passed') ?? [];
+        const deadline = Date.now() + 6 * 60_000;
+        while (expectedViews.some(lesson => !receivedLessonViews.has(lesson.id)) && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        report.telemetry = { acceptedLessonViews: expectedViews.filter(lesson => receivedLessonViews.has(lesson.id)).length };
+        assert.equal(report.telemetry.acceptedLessonViews, 100, 'Server must accept a view for each lesson');
       }
       await context.close();
     }

@@ -588,6 +588,7 @@ export const VILLAIN_STORY_SPOTS = Object.freeze([
 
 export default function VillainStoryLab({
   onComplete,
+  courseContext,
   soundEnabled = true,
 }) {
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -627,12 +628,14 @@ export default function VillainStoryLab({
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
       const durationSec = Math.max(1, Math.round((Date.now() - runStartRef.current) / 1000));
 
-      recordAcademyFunnelEvent({
-        eventType: 'lab_complete',
-        labId: 'villain-story',
-        result: `story_reading_${accuracyPct}pct`,
-        durationSec,
-      });
+      if (!courseContext) {
+        recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
+          labId: 'villain-story',
+          result: `story_reading_${accuracyPct}pct`,
+          durationSec,
+        });
+      }
 
       return reportAcademyLabRun(onComplete, {
         labId: 'villain-story',
@@ -645,7 +648,7 @@ export default function VillainStoryLab({
         completed: true,
       });
     },
-    [onComplete]
+    [courseContext, onComplete]
   );
 
   const spot = VILLAIN_STORY_SPOTS[spotIdx];
