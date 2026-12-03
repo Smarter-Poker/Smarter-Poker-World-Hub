@@ -346,7 +346,8 @@ export async function middleware(request: NextRequest) {
   const PUBLIC_AUTH_PREFIX_EXEMPT = new Set<string>([
     '/api/bankroll/fx-rates',
   ]);
-  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(pathname);
+  const normalizedPublicPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const isPublicAuthExempt = PUBLIC_AUTH_PREFIX_EXEMPT.has(normalizedPublicPath);
 
   const needsAuth =
     !isTombstoned

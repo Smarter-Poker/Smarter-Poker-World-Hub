@@ -207,6 +207,45 @@ test('a failed delete un-hides the row, reports, and clears its record', async (
   assert.equal(storage.getItem(pendingDeletesKey('alice')), null);
 });
 
+test('unsettle() removes a restored row from settled so it reappears immediately', async () => {
+  const storage = memoryStorage(); const clock = fakeClock(); const log = [];
+  const q = queueFor('alice', { storage, clock, log });
+  q.schedule({ kind: 'ledger', id: 'e-restore' });
+  await q.flush();
+  assert.equal(q.hiddenKeys().has('ledger:e-restore'), true, 'settled delete stays hidden until reload');
+  q.unsettle('ledger', 'e-restore');
+  assert.equal(q.hiddenKeys().has('ledger:e-restore'), false, 'restoring clears settled suppression immediately');
+});
+
+test('QuotaExceededError on localStorage does not silently cancel a scheduled delete', async () => {
+  const fullStorage = {
+    getItem() { return null; },
+    setItem() { throw new Error('QuotaExceededError'); },
+    removeItem() {},
+  };
+  const clock = fakeClock(); const log = []; const committed = [];
+  const q = queueFor('alice', { storage: fullStorage, clock, log, committed });
+  q.schedule({ kind: 'ledger', id: 'e-quota' });
+  clock.advance(UNDO_WINDOW_MS);
+  await tick();
+  assert.deepEqual(committed, ['e-quota'], 'delete still commits even when storage.setItem throws');
+  assert.deepEqual(log, [['delete', 'alice', 'e-quota'], ['release-receipts', 'e-quota']]);
+});
+
+test('concurrent deletes across two tabs merge in localStorage without clobbering each other', () => {
+  const storage = memoryStorage(); const clock = fakeClock(); const log = [];
+  const tabA = queueFor('alice', { storage, clock, log });
+  const tabB = queueFor('alice', { storage, clock, log });
+  tabA.schedule({ kind: 'ledger', id: 'e-from-A' });
+  tabB.schedule({ kind: 'ledger', id: 'e-from-B' });
+  const saved = JSON.parse(storage.getItem(pendingDeletesKey('alice')));
+  assert.deepEqual(saved.map((r) => `${r.kind}:${r.id}`).sort(), ['ledger:e-from-A', 'ledger:e-from-B']);
+  // Undoing in Tab B removes only B's key, keeping A's pending delete intact
+  tabB.undo('ledger:e-from-B');
+  const afterUndo = JSON.parse(storage.getItem(pendingDeletesKey('alice')));
+  assert.deepEqual(afterUndo.map((r) => `${r.kind}:${r.id}`), ['ledger:e-from-A']);
+});
+
 test('Undo in another tab (same storage) stops this tab sending the delete', async () => {
   const storage = memoryStorage(); const clock = fakeClock(); const log = [];
   const tabA = queueFor('alice', { storage, clock, log });
