@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { authedFetch } from '../../../../src/lib/authUtils.js';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ErrorBanner from '../../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../../src/components/training/ConnectionToast';
@@ -156,11 +157,54 @@ export default function TrainingArenaPage() {
         return () => window.removeEventListener('sp-training-synced-hand', onSyncedHand);
     }, []);
 
+    const [serverDrillPack, setServerDrillPack] = useState(null);
+
+    useEffect(() => {
+        if (!router.isReady) {
+            setServerDrillPack(null);
+            return undefined;
+        }
+        const rawPack = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
+        if (!rawPack || rawPack.startsWith('sp1.')) {
+            setServerDrillPack(null);
+            return undefined;
+        }
+        let cancelled = false;
+        authedFetch(`/api/training/drill-pack?pack=${encodeURIComponent(rawPack)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+                if (cancelled) return;
+                if (json?.success && json?.pack) {
+                    const p = json.pack;
+                    setServerDrillPack({
+                        title: p.title || 'Shared GTO Drill Pack',
+                        gameId: p.gameId || null,
+                        variant: p.variant || null,
+                        format: p.format || null,
+                        targetStreet: p.street && p.street !== 'all' ? p.street : null,
+                        heroPosition: p.position && p.position !== 'all' ? p.position : null,
+                        stackDepthBb: Number(p.stackDepth) || 100,
+                        questionsCount: Number(p.handCount) || 12,
+                        studyMode: p.mode && p.mode !== 'standard' ? p.mode : null,
+                        creatorName: p.creatorName || null,
+                        drillPackToken: rawPack,
+                    });
+                } else {
+                    setServerDrillPack(null);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setServerDrillPack(null);
+            });
+        return () => { cancelled = true; };
+    }, [router.isReady, router.query.pack]);
+
     const sharedDrillPack = useMemo(() => {
         if (!router.isReady) return null;
         const rawPack = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
-        return rawPack ? decodeSharedDrillPack(rawPack) : null;
-    }, [router.isReady, router.query.pack]);
+        if (!rawPack) return null;
+        return decodeSharedDrillPack(rawPack) || serverDrillPack;
+    }, [router.isReady, router.query.pack, serverDrillPack]);
 
     const coopStudyRoom = useMemo(() => {
         if (!router.isReady) return null;
@@ -215,7 +259,23 @@ export default function TrainingArenaPage() {
                 : router.query.duelRole === 'challenger'
                     ? 'challenger'
                     : null;
-            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment) {
+            const rawArtifactId = typeof router.query.artifactId === 'string' ? router.query.artifactId.trim() : '';
+            const artifactId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawArtifactId)
+                ? rawArtifactId
+                : null;
+            const holding = typeof router.query.holding === 'string' && router.query.holding.trim()
+                ? router.query.holding.trim()
+                : null;
+            const rawStudyMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
+            const studyMode = ['adaptive', 'strict_rng'].includes(rawStudyMode)
+                ? rawStudyMode
+                : (sharedDrillPack?.studyMode || null);
+            const rawPackQuery = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
+            const drillPackToken = rawPackQuery && !rawPackQuery.startsWith('sp1.') ? rawPackQuery : (sharedDrillPack?.drillPackToken || null);
+            const matchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
+                ? router.query.matchCode.trim().toUpperCase()
+                : null;
+            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !drillPackToken && !matchCode) {
                 return { config: null, error: null };
             }
             return {
@@ -249,6 +309,11 @@ export default function TrainingArenaPage() {
                     ...(duelToken ? { duelToken } : {}),
                     ...(duelRole ? { duelRole } : {}),
                     ...(syncedHandId ? { syncedHandId } : {}),
+                    ...(artifactId ? { artifactId } : {}),
+                    ...(holding ? { holding } : {}),
+                    ...(studyMode ? { studyMode } : {}),
+                    ...(drillPackToken ? { drillPackToken } : {}),
+                    ...(matchCode ? { matchCode } : {}),
                 },
                 error: null,
             };

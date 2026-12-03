@@ -141,9 +141,31 @@ function isOffsuitBroadway(hand) {
   return r1 >= 9 && r2 >= 8;
 }
 
+function isPlayableBbAnteBorderline(hand, position) {
+  // Never widen unplayable offsuit trash (72o, 82o, 92o, 32o, etc.)
+  if (hand.length === 2) return true;
+  const r1 = RANKS.indexOf(hand[0]);
+  const r2 = RANKS.indexOf(hand[1]);
+  if (r1 < 0 || r2 < 0) return false;
+  const isLateOpen = position === 'BTN' || position === 'SB' || position === 'CO';
+  if (hand.endsWith('s')) {
+    // Suited high cards (Axs, Kxs, Qxs, Jxs) or suited connectors/gappers (gap <= 2, 53s+)
+    if (r1 >= 9) return true;
+    if ((r1 - r2) <= 2 && r1 >= 3) return true;
+    return isLateOpen && r1 >= 7 && (r1 - r2) <= 3;
+  }
+  // Offsuit: only Aces (A5o+), Broadways (T8o+), or late-position connectors (87o+)
+  if (r1 === 12 && r2 >= 3) return true;
+  if (r1 >= 8 && r2 >= 6) return true;
+  return isLateOpen && (r1 - r2) <= 1 && r1 >= 6;
+}
+
 export function resolveMultiStackProfile(gameType, stackDepth) {
-  const key = `${String(gameType || 'cash_6max')}_${Number(stackDepth || 100)}`;
-  return MULTI_STACK_PROFILES[key] || null;
+  if (typeof gameType !== 'string' || !gameType.trim()) return null;
+  const depth = Number(stackDepth);
+  if (!Number.isInteger(depth) || depth <= 0) return null;
+  const key = `${gameType.trim()}_${depth}`;
+  return Object.hasOwn(MULTI_STACK_PROFILES, key) ? MULTI_STACK_PROFILES[key] : null;
 }
 
 /**
@@ -165,24 +187,40 @@ export function getMultiStackHandFrequencies(profile, scenario, position, hand) 
   }
 
   let active = Math.max(0, 1 - (Number(base.fold) || 0));
+  let widenedBorderline = false;
   if (active <= 0.005) {
-    // Only widen borderline hands for BB ante defense or 200BB deep suited connectors
-    const canWiden = (scenario === 'bb_defense' && (profile.bbAnteBonus || 0) > 0)
-      || (profile.stackDepth >= 200 && isSuitedConnectorOrSmallPair(hand));
-    if (!canWiden) return { raise: 0, call: 0, fold: 1 };
-    active = scenario === 'bb_defense' ? 0.35 : 0.25;
+    // Only widen playable borderline hands for BB ante defense, or 200BB deep
+    // suited connectors in non-UTG RFI / BB defense (never vs3bet or trash).
+    const canWidenBbAnte = scenario === 'bb_defense'
+      && (profile.bbAnteBonus || 0) > 0
+      && isPlayableBbAnteBorderline(hand, position);
+    const canWidenDeep = profile.stackDepth >= 200
+      && scenario !== 'vs3bet'
+      && !(profile.gameType === 'cash_9max_live' && position === 'UTG')
+      && isSuitedConnectorOrSmallPair(hand);
+    if (!canWidenBbAnte && !canWidenDeep) return { raise: 0, call: 0, fold: 1 };
+    active = canWidenBbAnte ? 0.35 : 0.25;
+    widenedBorderline = true;
   } else {
     let mult = profile.tightenFactor || 1.0;
     if (isSuitedConnectorOrSmallPair(hand)) mult -= (profile.suitedConnectorPenalty || 0);
     if (isOffsuitBroadway(hand)) mult += (profile.broadwayBoost || 0);
     if (scenario === 'bb_defense' && profile.bbAnteBonus) mult += profile.bbAnteBonus;
-    active = Math.min(1, Math.max(0, active * mult));
+    // Pure core hands (AA/KK/QQ/AKs etc. at 100% continue) never fold due to
+    // generic stack/format tightening (mult < 1); only marginal/mixed hands tighten.
+    if (active >= 0.99 && mult < 1) {
+      active = 1;
+    } else {
+      active = Math.min(1, Math.max(0, active * mult));
+    }
   }
 
   if (active <= 0.02) return { raise: 0, call: 0, fold: 1 };
 
   const baseActive = (Number(base.raise) || 0) + (Number(base.call) || 0);
-  const raiseShare = baseActive > 0.01 ? (Number(base.raise) || 0) / baseActive : (scenario === 'rfi' ? 1 : 0.2);
+  const raiseShare = baseActive > 0.01
+    ? (Number(base.raise) || 0) / baseActive
+    : (scenario === 'rfi' ? 1 : (widenedBorderline && scenario === 'bb_defense' ? 0 : 0.2));
   const raise = +(active * raiseShare).toFixed(4);
   const call = +(active - raise).toFixed(4);
   const fold = +(Math.max(0, 1 - raise - call)).toFixed(4);

@@ -132,41 +132,38 @@ export default function VenueDetailPage({ seoVenue = null }) {
     if (!id) return;
 
     try {
-      const [venueRes, gamesRes, promosRes, reviewsRes, liveGamesRes] = await Promise.all([
+      const [publicRes, venueRes, promosRes, reviewsRes] = await Promise.all([
+        fetch(`/api/public/venue/${id}`, { cache: 'no-store' }).catch(() => ({ ok: false })),
         fetch(`/api/commander/venues/${id}`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/games/venue/${id}`).catch(() => ({ ok: false })),
         fetch(`/api/commander/promotions?venue_id=${id}&active=true`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false })),
-        fetch(`/api/commander/games/live?venue_id=${id}`).catch(() => ({ ok: false }))
+        fetch(`/api/commander/venues/${id}/reviews?limit=10`).catch(() => ({ ok: false }))
       ]);
 
-      if (!venueRes.ok) throw new Error(`Request failed (${venueRes.status})`);
-      const venueData = await venueRes.json();
-      if (!gamesRes.ok) throw new Error(`Request failed (${gamesRes.status})`);
-      const gamesData = await gamesRes.json();
-      if (!promosRes.ok) throw new Error(`Request failed (${promosRes.status})`);
-      const promosData = await promosRes.json();
-      if (!reviewsRes.ok) throw new Error(`Request failed (${reviewsRes.status})`);
-      const reviewsData = await reviewsRes.json();
-      if (!liveGamesRes.ok) throw new Error(`Request failed (${liveGamesRes.status})`);
-      const liveGamesData = await liveGamesRes.json();
+      const publicData = publicRes.ok ? await publicRes.json() : null;
+      const venueData = venueRes.ok ? await venueRes.json() : null;
+      const promosData = promosRes.ok ? await promosRes.json() : null;
+      const reviewsData = reviewsRes.ok ? await reviewsRes.json() : null;
 
-      if (venueData.success || venueData.venue) {
+      if (venueData?.success || venueData?.venue) {
         setVenue(venueData.venue || venueData.data?.venue);
-        setVenueTournaments(venueData.data?.todaysTournaments || []);
+        setVenueTournaments(venueData.data?.todaysTournaments || publicData?.data?.upcoming_tournaments || []);
+      } else if (publicData?.success && publicData.data?.venue) {
+        setVenue(publicData.data.venue);
+        setVenueTournaments(publicData.data.upcoming_tournaments || []);
       }
-      if (gamesData.success) {
-        setGames(gamesData.data?.games || []);
+      if (publicData?.success && publicData.data) {
+        const floorGames = publicData.data.live_games || [];
+        setGames(floorGames);
+        setLiveGames(floorGames);
       }
-      if (promosData.success) {
+      if (promosData?.success) {
         setPromotions(promosData.data?.promotions || []);
+      } else if (publicData?.success && publicData.data?.promotions) {
+        setPromotions(publicData.data.promotions || []);
       }
-      if (reviewsData.success && reviewsData.data) {
+      if (reviewsData?.success && reviewsData.data) {
         setReviews(reviewsData.data.reviews || []);
         setReviewsTotal(reviewsData.data.total || 0);
-      }
-      if (liveGamesData.success && liveGamesData.data) {
-        setLiveGames(liveGamesData.data.games || []);
       }
     } catch (err) {
       console.warn('Fetch failed:', err);
@@ -192,15 +189,17 @@ export default function VenueDetailPage({ seoVenue = null }) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-  // Realtime listener - live updates for venues/[id].js
+  // Realtime listener - live floor updates for venues/[id].js
   useEffect(() => {
     if (!id) return;
     const ch = supabase
       .channel(`venue-detail:${id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_games', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [id]);
+  }, [id, fetchData]);
 
   function handleJoinWaitlist(game) {
     router.push(`/hub/commander/waitlist/${id}?game=${game.id}`);

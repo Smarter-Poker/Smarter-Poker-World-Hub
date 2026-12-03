@@ -13,6 +13,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { resolveNicknameQuery, parseSmartDiscoveryQuery } from '../../lib/poker-near-me/smartSearch.mjs';
+import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -309,6 +310,8 @@ function parseNaturalLanguageQuery(raw) {
       .replace(/\bbuy[\s-]?ins?\b|\bdaily\b/g, '')
       .replace(/\bnext\s+month\b|\bthis\s+week\b|\bnext\s+week\b|\bthis\s+weekend\b|\bweekend\b|\btoday\b|\btonight\b|\btomorrow\b/g, '')
       .replace(/\$?\d+(?:\.\d+)?\s*\/\s*\$?\d+(?:\.\d+)?/g, '')
+      .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
+      .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
       .replace(/\bplo8?\b|\bomaha\b|\bnlh?\b|\b(?:texas\s+)?hold\s*'?\s*em\b|\bno[\s-]?limit\b|\bmixed\b|\bhorse\b/g, '')
       .replace(/\btournament[s]?\b|\btourneys?\b|\bcash\s+games?\b|\blive\s+games?\b|\bgames?\b/g, '')
       .replace(/\b(in|at|near|around|for|the|show|me|all|find|with)\b/g, '')
@@ -1014,6 +1017,27 @@ export default function GlobalSearchOverlay({
         intent.buyIn = { minBuyIn: null, maxBuyIn: Number(smartParsed.maxBuyin) };
         intent.isNaturalLanguage = true;
       }
+      if (!intent.minGuaranteed && Number.isFinite(Number(smartParsed.minGuaranteed)) && Number(smartParsed.minGuaranteed) > 0) {
+        intent.minGuaranteed = Number(smartParsed.minGuaranteed);
+        intent.tournament = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (smartParsed.open24h) {
+        intent.open24h = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (smartParsed.openNow) {
+        intent.openNow = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (intent.minGuaranteed || intent.open24h || intent.openNow) {
+        intent.cleanQuery = String(intent.cleanQuery || rawQuery)
+          .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
+          .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
+          .replace(/\btoday\b|\btonight\b|\btomorrow\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
     }
     const saved = (
       savedSearchRef.current?.query === submittedRaw
@@ -1042,7 +1066,17 @@ export default function GlobalSearchOverlay({
 
     // Track which detected intents actually shaped the results — only those get a chip,
     // so the header never claims a filter that was never applied.
-    const applied = { stateCode: !!intent.stateCode, timeWindow: false, gameType: false, stakes: false, buyIn: false, dailyWindow: false };
+    const applied = {
+      stateCode: !!intent.stateCode,
+      timeWindow: false,
+      gameType: false,
+      stakes: false,
+      buyIn: false,
+      minGuaranteed: false,
+      openNow: false,
+      open24h: false,
+      dailyWindow: false,
+    };
     // Local tallies for the zero-result record (state updates are async).
     let venueCount = 0;
     let venueScope = null;
@@ -1152,6 +1186,19 @@ export default function GlobalSearchOverlay({
         list = list.filter(v => v._cashEvidence || venueMatchesStakes(v, intent.stakes));
         applied.stakes = true;
       }
+      if (intent.open24h) {
+        list = list.filter((v) => {
+          const st = getVenueOpenStatus(v);
+          return st.is24Hours || st.state === 'open_24h';
+        });
+        applied.open24h = true;
+      } else if (intent.openNow) {
+        list = list.filter((v) => {
+          const st = getVenueOpenStatus(v);
+          return st.state === 'open' || st.state === 'open_24h' || st.state === 'closing_soon';
+        });
+        applied.openNow = true;
+      }
       if (saved?.filters.type === 'series' || saved?.filters.type === 'tours') list = [];
       if (wantsCash) list = [...list.filter(v => v._cashEvidence), ...list.filter(v => !v._cashEvidence)];
       setVenueResults(list);
@@ -1191,16 +1238,17 @@ export default function GlobalSearchOverlay({
     // read per date in the window (today when none was named), scoped to the
     // named state, or to the rooms around the player for a "near me" search.
     let dailyCount = 0;
-    const wantsDaily = (intent.tournament || !!intent.buyIn) && ['all', 'tournaments'].includes(category);
+    const wantsDaily = (intent.tournament || !!intent.buyIn || !!intent.minGuaranteed) && ['all', 'tournaments'].includes(category);
     if (wantsDaily) {
       const dates = datesForTimeWindow(intent.timeWindow || 'today', viewerTodayIso());
       if (dates.length) {
         try {
           const readDaily = async (date) => {
-            const qs = new URLSearchParams({ exact_date: date, limit: '999' });
+            const qs = new URLSearchParams({ exact_date: date, limit: '999', compact: '1' });
             if (intent.stateCode) qs.set('state', intent.stateCode);
             if (intent.buyIn?.minBuyIn != null) qs.set('minBuyin', String(intent.buyIn.minBuyIn));
             if (intent.buyIn?.maxBuyIn != null) qs.set('maxBuyin', String(intent.buyIn.maxBuyIn));
+            if (intent.minGuaranteed != null) qs.set('minGuaranteed', String(intent.minGuaranteed));
             const url = `/api/poker/daily-tournaments?${qs}`;
             if (cachedFetch) return cachedFetch(url);
             const response = await fetch(url, { signal });
@@ -1213,6 +1261,7 @@ export default function GlobalSearchOverlay({
           const daily = filterDailyTournamentRows(rows, {
             minBuyIn: intent.buyIn?.minBuyIn ?? null,
             maxBuyIn: intent.buyIn?.maxBuyIn ?? null,
+            minGuaranteed: intent.minGuaranteed ?? null,
             gameType: GAME_TYPE_PATTERNS[intent.gameType] ? intent.gameType : null,
             venueIds: venueScope,
           });
@@ -1220,6 +1269,7 @@ export default function GlobalSearchOverlay({
           dailyCount = daily.matches.length;
           applied.dailyWindow = true;
           if (intent.buyIn) applied.buyIn = true;
+          if (intent.minGuaranteed) applied.minGuaranteed = true;
           if (GAME_TYPE_PATTERNS[intent.gameType]) applied.gameType = true;
         } catch (dailyError) {
           if (!isCurrentSubmit()) return;
@@ -1229,7 +1279,7 @@ export default function GlobalSearchOverlay({
     }
 
     const seriesCount = ['all', 'series', 'tournaments'].includes(category) ? matchedSeries.length : 0;
-    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.dailyWindow)
+    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.minGuaranteed || applied.openNow || applied.open24h || applied.dailyWindow)
       ? { ...intent, applied }
       : null);
     if (isCurrentSubmit()) setIsLoading(false);
@@ -1420,6 +1470,9 @@ export default function GlobalSearchOverlay({
       nlIntent.applied?.timeWindow && `Series Dates: ${TIME_WINDOW_LABELS[nlIntent.timeWindow] || nlIntent.timeWindow}`,
       nlIntent.applied?.dailyWindow && `Daily Tournaments: ${TIME_WINDOW_LABELS[nlIntent.timeWindow || 'today'] || 'Today'}`,
       nlIntent.applied?.buyIn && buyInLabel(nlIntent.buyIn),
+      nlIntent.applied?.minGuaranteed && `$${Number(nlIntent.minGuaranteed).toLocaleString('en-US')}+ GTD`,
+      nlIntent.applied?.open24h && 'Open 24/7',
+      nlIntent.applied?.openNow && 'Open Now',
       nlIntent.applied?.stakes && `$${nlIntent.stakes[0]}/$${nlIntent.stakes[1]} Published Stakes`,
       nlIntent.applied?.stateCode && `In ${nlIntent.stateCode}`,
     ].filter(Boolean)

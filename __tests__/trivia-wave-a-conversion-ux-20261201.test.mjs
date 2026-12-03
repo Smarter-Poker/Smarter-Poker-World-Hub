@@ -181,7 +181,7 @@ test('Wave A Wiring & #SMARTERDESIGN Hygiene: all Wave A upgrades are wired clea
     // Nightly payout ladder, Path-to-Final, tie-break callout, receipt copy, copy-friction, 5s heartbeat
     assert.match(files.tournamentSections, /data-nightly-payout-ladder="true"/);
     assert.match(files.tournamentSections, /data-bracket-path-summary="true"/);
-    assert.match(files.tournamentSections, /data-tie-break-callout="true"/);
+    assert.match(read('src/components/trivia/tournaments/TournamentLiveDeck.jsx'), /data-tie-break-callout="true"/);
     assert.match(files.tournamentSections, /data-copy-tournament-receipt="true"/);
     assert.match(files.tournamentSections, /data-copy-protected="true"/);
     assert.match(files.tournamentsPage, /clockHeartbeatTick\(questionSeconds\)/);

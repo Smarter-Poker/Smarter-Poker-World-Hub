@@ -564,7 +564,7 @@ export default async function handler(req, res) {
                 ).catch(() => ({ data: [], error: null }));
             };
 
-            const [magIssuesRes, magVaultRes, magRoomsRes, magActiveCopiesRes] = await Promise.all([
+            const [magIssuesRes, magVaultRes, magRoomsRes, magActiveCopiesRes, magGateRes] = await Promise.all([
                 Promise.resolve(
                     supabase
                         .from('magazine_issues')
@@ -590,6 +590,15 @@ export default async function handler(req, res) {
                         // in-list: bounded by 3 active room subscription statuses
                         .in('status', ['pending', 'verified', 'active'])
                         .limit(500)
+                ).catch(() => ({ data: null, error: null })),
+                // The stored quality gate report for the selected issue, so the studio can show
+                // why a draft is held back before anyone presses Publish (MAG LAW 38).
+                Promise.resolve(
+                    supabase
+                        .from('magazine_issues')
+                        .select('issue_period, status, quality_gate:manifest_json->meta->qualityGate')
+                        .eq('issue_period', selectedPeriod)
+                        .limit(1)
                 ).catch(() => ({ data: null, error: null })),
             ]);
 
@@ -653,6 +662,13 @@ export default async function handler(req, res) {
                 vaultCandidates,
                 roomSubscriptions,
                 totalRequestedCopies,
+                selectedIssueQualityGate: (() => {
+                    const row = Array.isArray(magGateRes?.data) ? magGateRes.data[0] : null;
+                    const gate = row?.quality_gate;
+                    return gate && typeof gate === 'object'
+                        ? { issueStatus: row?.status || null, ...gate }
+                        : null;
+                })(),
             };
         } catch (_magErr) {
             /* non-blocking magazine summary telemetry */

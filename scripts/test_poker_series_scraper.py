@@ -2082,6 +2082,10 @@ class RestartPublishesTheLiveSession(unittest.TestCase):
             scraper.resolve_series_venue_id({"venue_name": "Unknown Room", "state": "NV"}, rooms)
         )
 
+    def test_state_tz_includes_canadian_provinces(self):
+        for prov, expected in [("ON", "America/Toronto"), ("BC", "America/Vancouver"), ("QC", "America/Toronto"), ("AB", "America/Edmonton")]:
+            self.assertEqual(scraper.STATE_TZ.get(prov), expected)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

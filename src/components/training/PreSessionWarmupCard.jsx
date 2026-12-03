@@ -27,8 +27,8 @@ const WARMUP_PROFILES = [
   },
   {
     id: 'sm2-leaks',
-    label: 'My SM-2 Leaks',
-    detail: 'Due Spaced-Repetition Queue',
+    label: '5-Min GTO Diagnostic',
+    detail: 'BB/100 Leak Index & 14-Day Plan',
     href: '/hub/training/diagnostic?source=pre-session-warmup',
   },
 ];

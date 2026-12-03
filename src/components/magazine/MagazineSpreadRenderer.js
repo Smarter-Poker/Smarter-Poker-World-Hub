@@ -800,6 +800,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
               ? page.items
               : [];
     const displayRows = rows.slice(0, 13);
+    const hand = page?.spot?.kind === 'hand_of_month' ? page.spot : null;
     const isOpener = !page?.runIndex;
     const art = pagePicture(page, mode);
     // A page may carry its own kicker and column labels, so a real results
@@ -814,6 +815,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
             <SectionHead kicker={kicker} headline={page?.headline} size="md" deck={isOpener ? page?.subheadline : ''} />
             {isOpener ? <Figure src={art} mode={mode} ratio={isKings ? '16 / 7' : '16 / 5'} /> : null}
+            {displayRows.length ? (
             <table className="spm-table">
                 <thead>
                     {isKings ? (
@@ -858,11 +860,38 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
                     )}
                 </tbody>
             </table>
+            ) : null}
+            {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
             <Copy paragraphs={page?.paragraphs} />
             <div className="spm-push">
                 <QrBlock page={page} mode={mode} />
             </div>
         </Frame>
+    );
+}
+
+/**
+ * Hand Of The Month (MAG LAW 37): the biggest pot a Club Arena player shared
+ * this month. Everything printed comes from the shared hand itself; the
+ * printed replay link replaces a QR code so page 24 keeps the join QR.
+ */
+function HandOfTheMonthBox({ hand }) {
+    return (
+        <div className="spm-box spm-hand">
+            <div className="spm-box__title">{cleanText(hand.title) || 'Hand Of The Month'}</div>
+            <div className="spm-hand__headline">{cleanText(hand.headline)}</div>
+            <div className="spm-hand__board">
+                <span className="spm-hand__label">Board</span>
+                <PlayingCards cards={hand.board} />
+            </div>
+            {hand.factsLine ? <p className="spm-hand__facts">{cleanText(hand.factsLine)}</p> : null}
+            {hand.summary ? <p className="spm-hand__summary">{cleanText(hand.summary)}</p> : null}
+            {hand.replayLabel ? (
+                <p className="spm-hand__replay">
+                    Watch The Replay: <b>{cleanText(hand.replayLabel)}</b>
+                </p>
+            ) : null}
+        </div>
     );
 }
 

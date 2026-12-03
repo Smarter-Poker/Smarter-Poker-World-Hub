@@ -1659,7 +1659,7 @@ export default function UniversalHeader({
                    was installed with. Icons added while this site declared
                    black-translucent still run the page UNDER the status bar
                    (safe-area-inset-top above 0 in standalone), and there iOS 26+
-                   draws its scroll-edge blur about 43pt past the status bar with
+                   draws its scroll-edge blur about 40pt past the status bar with
                    no page-side switch, softening the top chrome rail. Icons added
                    without the override start the page below the status bar
                    (inset 0) and the opaque fixed header removes the blur. So only
@@ -1672,9 +1672,9 @@ export default function UniversalHeader({
                     @media (display-mode: standalone) {
                         .approved-global-header,
                         .approved-global-header__clearance {
-                            --approved-header-safe-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(44px, env(safe-area-inset-top, 0px) * 1000));
+                            --approved-header-safe-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000));
                         }
-                        .approved-global-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(44px, env(safe-area-inset-top, 0px) * 1000)); }
+                        .approved-global-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
                     }
                 }
             `,

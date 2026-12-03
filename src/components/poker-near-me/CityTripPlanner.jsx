@@ -23,6 +23,7 @@ import {
   validateCityTrip,
   CITY_TRIP_MAX_DAYS,
 } from '../../lib/poker-near-me/discoverySearch.mjs';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { recordSearchGap } from '../../services/pokerNearMeSearchGaps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
@@ -199,6 +200,7 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
         const icsFeedHref = tripVenueIds.length > 0
           ? `/api/poker/calendar-feed?venue_ids=${encodeURIComponent(tripVenueIds.join(','))}&start=${encodeURIComponent(plan.first)}&end=${encodeURIComponent(plan.last)}`
           : null;
+        const webcalHref = icsFeedHref ? buildWebcalFeedUrl(icsFeedHref) : null;
         return (
         <div className={styles.list} data-pnm-city-trip-result="ready">
           <p className={styles.copy} role="status">
@@ -208,7 +210,8 @@ export default function CityTripPlanner({ venues = [], favorites = {}, defaultPl
           <div className={styles.actions}>
             <button type="button" className={styles.button} onClick={copyLink}>Copy Trip Link</button>
             <a className={styles.button} href={shareUrl}>Open Trip Link</a>
-            {icsFeedHref && <a className={styles.button} href={icsFeedHref}>Subscribe Calendar (ICS)</a>}
+            {webcalHref && <a className={styles.button} href={webcalHref}>Subscribe Live Feed</a>}
+            {icsFeedHref && <a className={styles.button} href={icsFeedHref}>Download ICS</a>}
           </div>
           {copied && <p className={styles.copy} role="status">{copied}</p>}
 

@@ -1,0 +1,185 @@
+/**
+ * Nightly Trivia Tournament: owner laws of 2026-12-02.
+ *
+ *  1. No opponent, entrant, label or line of copy on a tournament surface is
+ *     ever named "Horse" (Dan: "it can NEVER EVER say HORSE as any opponent or
+ *     name").
+ *  2. The phone layout is one screen: the live deck leads, the Event Ledger
+ *     opens from it, and only the open view scrolls.
+ *  3. Countdown clocks, answer feedback and the end-of-round recap exist and
+ *     read server data only.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import {
+    buildLiveDeckModel,
+    buildRoundRecapModel,
+    clockParts,
+    participantLabel,
+    shotClockFraction,
+} from '../src/components/trivia/tournaments/tournamentModel.mjs';
+
+const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+const TOURNAMENT_SURFACES = [
+    'pages/hub/trivia/tournaments.js',
+    'src/components/trivia/tournaments/TournamentSections.jsx',
+    'src/components/trivia/tournaments/TournamentLiveDeck.jsx',
+    'src/components/trivia/NightlySpectatorBanner.jsx',
+    'src/components/trivia/NightlyCountdownBanner.jsx',
+    'src/components/trivia/NightlyReminderButton.jsx',
+    'src/components/trivia/daily/NightlyInviteCard.jsx',
+    'src/components/trivia/MonthlyChampionshipPanel.jsx',
+];
+
+test('no tournament surface prints the word Horse', () => {
+    for (const rel of TOURNAMENT_SURFACES) {
+        // Capitalised whole word only: identifiers such as isHorse and the
+        // server enum value 'horse' are data, not copy.
+        assert.doesNotMatch(stripComments(read(rel)), /\bHorses?\b/, `${rel} must not print "Horse"`);
+    }
+});
+
+test('the tournament page summary and FAQ schema do not print the word Horse', async () => {
+    const summaries = read('src/lib/seo/hubPageSummariesData.js');
+    const start = summaries.indexOf("'trivia-tournaments': {");
+    const block = summaries.slice(start, summaries.indexOf('\n  },', start));
+    assert.ok(start > 0 && block.length > 100);
+    assert.doesNotMatch(block, /horse/i);
+    const schema = read('src/lib/seo/summarySchema.js');
+    assert.doesNotMatch(schema, /Smarter Horse/i);
+    assert.match(schema, /Is The Nightly Poker Trivia Bracket Always Full\?/);
+});
+
+test('an opponent shows under its own name and is never labelled Horse', () => {
+    assert.equal(participantLabel({ displayName: 'RiverKing', participantKind: 'horse' }), 'RiverKing');
+    assert.equal(participantLabel({ displayName: 'RiverKing', participantKind: 'human' }), 'RiverKing');
+    for (const name of ['Smarter Horse', 'Horse 014', 'smarter horse', '']) {
+        const label = participantLabel({ displayName: name, participantKind: 'horse' });
+        assert.equal(label, 'House Player');
+        assert.doesNotMatch(label, /horse/i);
+    }
+    assert.doesNotMatch(participantLabel({ displayName: 'Smarter Horse', participantKind: 'human' }, 'Opponent'), /horse/i);
+});
+
+test('clock tiles drop the hours under one hour and flag the last minute', () => {
+    assert.deepEqual(clockParts(7198).units.map(u => u.text), ['01', '59', '58']);
+    assert.deepEqual(clockParts(749).units.map(u => `${u.text} ${u.caption}`), ['12 Min', '29 Sec']);
+    assert.equal(clockParts(749).urgent, false);
+    assert.equal(clockParts(60).urgent, true);
+    assert.deepEqual(clockParts(90000).units.map(u => u.key), ['days', 'hours', 'minutes']);
+    assert.equal(clockParts(null).known, false);
+    assert.equal(clockParts(-5).units.at(-1).text, '00');
+    assert.equal(shotClockFraction(10, 20), 0.5);
+    assert.equal(shotClockFraction(25, 20), 1);
+    assert.equal(shotClockFraction(null, 20), 1);
+});
+
+const NOW = Date.parse('2026-12-03T01:47:30.000Z');
+const TOURNAMENT = {
+    tournamentId: 't1', state: 'registration', startsAt: '2026-12-03T02:00:00.000Z',
+    registrationOpensAt: '2026-12-02T02:00:00.000Z', registrationClosesAt: '2026-12-03T02:00:00.000Z',
+    entryFee: 100, bracketCapacity: 256, humansEntered: 31, horsesEntered: 118, humanSeatsRemaining: 100,
+    prizePoolBasis: 'projected', projectedPrizePool: 23040, estimatedPrizePool: 2790, viewer: { entered: false },
+};
+
+test('the live deck picks the running clock and the single next action', () => {
+    const open = buildLiveDeckModel({ tournament: TOURNAMENT, nowMs: NOW, signedIn: true });
+    assert.equal(open.clock.label, 'Starts In');
+    assert.equal(open.clock.seconds, 750);
+    assert.equal(open.cta.kind, 'enter');
+    assert.equal(open.cta.label, 'Enter For 100 Diamonds');
+    assert.deepEqual(open.stats.map(s => s.label), ['Projected Prize Pool', 'Players', 'Entry']);
+    assert.equal(open.stats[1].value, '149 / 256', 'every entrant counts as a player');
+
+    assert.equal(buildLiveDeckModel({ tournament: TOURNAMENT, nowMs: NOW, signedIn: false }).cta.kind, 'sign-in');
+    const free = buildLiveDeckModel({ tournament: { ...TOURNAMENT, viewer: { entered: false, firstNightlyFree: true } }, nowMs: NOW, signedIn: true });
+    assert.equal(free.cta.label, 'Enter Free Tonight');
+
+    const live = { ...TOURNAMENT, state: 'live', prizePoolBasis: 'actual', viewer: { entered: true } };
+    const playing = buildLiveDeckModel({
+        tournament: live,
+        myRun: { entered: true, entrant: { seed: 7 }, current: { phase: 'playing', roundNumber: 2, deadlineAt: '2026-12-03T01:49:00.000Z' }, history: [] },
+        nowMs: NOW,
+        signedIn: true,
+    });
+    assert.equal(playing.cta.kind, 'play');
+    assert.equal(playing.clock.label, 'Round 2 Closes In');
+    assert.equal(playing.clock.seconds, 90);
+    const countdown = buildLiveDeckModel({
+        tournament: live,
+        myRun: { entered: true, entrant: {}, current: { phase: 'countdown', roundNumber: 3, opensAt: '2026-12-03T01:48:00.000Z' }, history: [] },
+        nowMs: NOW,
+        signedIn: true,
+    });
+    assert.equal(countdown.clock.label, 'Round 3 Starts In');
+    assert.equal(countdown.cta, null);
+    assert.equal(buildLiveDeckModel({ tournament: null }), null);
+    assert.doesNotMatch(JSON.stringify([open, playing, countdown]), /horse/i);
+});
+
+test('the round recap arranges the server result and never grades', () => {
+    const won = buildRoundRecapModel({
+        recap: {
+            roundNumber: 1, matchupId: 'm1', result: 'won', resultLabel: 'Round Won', resultInk: 'green', opponentName: 'RiverKing',
+            myAnswered: 10, myCorrect: 8, opponentCorrect: 6, decidedReason: 'more correct', sessionId: 's1', roundsWon: 1, totalRounds: 8, payout: 0,
+        },
+        myRun: { current: { phase: 'countdown', roundNumber: 2, opensAt: '2026-12-03T01:48:00.000Z' } },
+    });
+    assert.equal(won.pips.filter(p => p === 'correct').length, 8);
+    assert.equal(won.pips.filter(p => p === 'missed').length, 2);
+    assert.equal(won.nextRoundNumber, 2);
+    assert.equal(won.nextOpensAt, '2026-12-03T01:48:00.000Z');
+    assert.deepEqual(won.stats.map(s => `${s.label}: ${s.value}`), ['Accuracy: 80%', 'Rounds Cleared: 1 Of 8', 'Decision: More Correct Answers']);
+
+    const lost = buildRoundRecapModel({
+        recap: {
+            roundNumber: 2, result: 'lost', resultLabel: 'Eliminated', resultInk: 'red', opponentName: 'AlicePro',
+            myAnswered: 10, myCorrect: 7, opponentCorrect: 7, decidedReason: 'lower total answer ms', roundsWon: 1, totalRounds: 8, payout: 0,
+        },
+    });
+    assert.equal(lost.nextRoundNumber, null);
+    assert.equal(lost.tieBreakLabel, 'Tie-Break: Faster Total Answer Speed');
+    assert.equal(lost.nextLabel, 'Your Run Ends Here. The Bracket Plays On.');
+
+    const hidden = buildRoundRecapModel({ recap: { roundNumber: 1, result: 'resolved', resultLabel: 'Round Complete', resultInk: 'green', opponentName: 'X', myAnswered: 10, myCorrect: null, opponentCorrect: null, roundsWon: 0, totalRounds: 8, payout: 0 } });
+    assert.deepEqual(hidden.pips, [], 'no verdict is shown before the server reveals one');
+    assert.equal(hidden.hasScores, false);
+    assert.equal(buildRoundRecapModel({ recap: null }), null);
+});
+
+test('the page wires the deck, the feedback stamp and the recap from server data only', () => {
+    const page = read('pages/hub/trivia/tournaments.js');
+    const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
+    const deck = read('src/components/trivia/tournaments/TournamentLiveDeck.jsx');
+    assert.match(page, /<TournamentCommandDeck/);
+    assert.ok(page.indexOf('<TournamentCommandDeck') < page.indexOf('<div className="tt-console-grid"'), 'the deck leads the page');
+    assert.match(page, /data-details-open=\{detailsOpen \? 'true' : 'false'\}/);
+    // A verdict animation plays only when the server response carries the verdict.
+    assert.match(page, /typeof payload\?\.wasCorrect === 'boolean' \? payload\.wasCorrect : null/);
+    assert.doesNotMatch(page, /correctIndex|correct_index|correctDisplayIndex/, 'the page never holds an answer key');
+    assert.match(page, /sp\.trivia\.nightly-recap-seen:/, 'the recap opens once per resolved round');
+    assert.match(page, /<RoundRecapPanel/);
+    assert.match(sections, /<ShotClockRing secondsLeft=\{secondsLeft\}/);
+    assert.match(sections, /<AnswerFeedbackStamp feedback=\{feedback\} \/>/);
+    assert.match(deck, /role="timer"/);
+    assert.match(deck, /prefers-reduced-motion: reduce/);
+});
+
+test('the phone layout is one screen and honours reduced motion', () => {
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    assert.match(css, /@media \(max-width: 899px\) and \(min-height: 560px\) \{/);
+    assert.match(css, /height: calc\(100dvh - var\(--active-world-footer-height, 61px\)\);/);
+    assert.match(css, /\.tt-console-grid\[data-details-open='false'\] \.tt-ledger \{\s*display: none;/);
+    assert.match(css, /\.tt-console-grid > :is\(\.tt-run, \.tt-center, \.tt-ledger\) \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;/, 'only the open view scrolls');
+    assert.doesNotMatch(css, /position: sticky/, 'the tab strip is held by the frame, not by a sticky bar');
+    assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.trivia-tournaments-page :is\(\.tt-deck__dot/);
+    for (const frame of ['tt-digit-drop', 'tt-stamp-in', 'tt-option-correct', 'tt-option-wrong', 'tt-pip-pop', 'tt-badge-pop']) {
+        assert.match(css, new RegExp(`@keyframes ${frame} \\{`), `${frame} animation exists`);
+    }
+    // The module class names differ between the dev and production bundlers.
+    assert.doesNotMatch(css, /TriviaConsole_|TriviaConsole-module/);
+});

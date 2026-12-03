@@ -251,6 +251,7 @@ const EVENT_ALIASES = {
     // Invoice and rakeback receipts honor the existing financial push toggle.
     accounting_invoice: 'cashier',
     weekly_rakeback_credit: 'cashier',
+    agent_weekly_statement: 'cashier',
     // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
     invoice_reminder: 'cashier',
 

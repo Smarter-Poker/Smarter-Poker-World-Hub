@@ -51,6 +51,7 @@ const Card = compile('../src/components/messenger/AccountingInvoiceCard.js',
 const Bubble = compile('../src/components/messenger/MessageBubble.js', name => {
     if (name === './InvoicePaymentStatus') return { default: () => null, __esModule: true };
     if (name === './AccountingInvoiceCard') return { default: Card, __esModule: true };
+    if (name === './AgentStatementCard') return { default: () => null, __esModule: true };
     if (name === '../../lib/accountingMessage.mjs') return accounting;
     if (name === '../../lib/unionEco.mjs') return unionEco;
     if (name === './MessengerTheme') return { defaultTheme: theme };

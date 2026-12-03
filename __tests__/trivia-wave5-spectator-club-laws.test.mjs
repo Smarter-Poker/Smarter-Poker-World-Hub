@@ -82,7 +82,7 @@ test('extractSpectatorFollowTargets deduplicates players across rounds and prese
     });
     assert.deepEqual(byId.get('ent-horse'), {
         id: 'ent-horse',
-        name: 'RiverKing (Smarter Horse)',
+        name: 'RiverKing',
         isHorse: true,
         roundLabel: 'Championship Final',
         status: 'live',
@@ -104,7 +104,7 @@ test('resolveFollowedPlayerStatus resolves live, advanced, champion, eliminated,
     assert.equal(liveStatus.isHorse, false);
     assert.equal(liveStatus.roundLabel, 'Championship Final');
     assert.equal(liveStatus.status, 'live');
-    assert.equal(liveStatus.opponentName, 'RiverKing (Smarter Horse)');
+    assert.equal(liveStatus.opponentName, 'RiverKing');
     assert.match(liveStatus.scoreLabel, /4 Correct/);
 
     const elimStatus = resolveFollowedPlayerStatus(SAMPLE_SPECTATOR, 'ent-bob');

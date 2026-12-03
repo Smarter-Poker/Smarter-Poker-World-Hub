@@ -715,6 +715,49 @@
     color: var(--spm-teal);
 }
 
+/* ── Hand Of The Month box (Kings Club results page) ───────────────────── */
+
+.spm-hand {
+    margin-top: 2cqw;
+}
+
+.spm-hand__headline {
+    font-family: var(--spm-display);
+    font-weight: 800;
+    font-size: 3cqw;
+    line-height: 1.15;
+    color: var(--spm-ink);
+    margin-bottom: 1.4cqw;
+}
+
+.spm-hand__board {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    margin-bottom: 1.4cqw;
+}
+
+.spm-hand__label {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 1.6cqw;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--spm-teal-ink);
+}
+
+.spm-hand__facts,
+.spm-hand__summary,
+.spm-hand__replay {
+    font-size: 1.9cqw;
+    line-height: 1.4;
+    margin: 0 0 0.8cqw;
+}
+
+.spm-hand__facts {
+    font-weight: 700;
+}
+
 /* ── Cards (playing cards for strategy spots) ───────────────────────────── */
 
 .spm-cards {

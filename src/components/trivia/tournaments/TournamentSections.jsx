@@ -4,6 +4,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
 import {
     TOURNAMENT_TABS,
     buildBracketPathSummary,
@@ -160,7 +161,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     { label: 'Rake', value: `${exactDiamonds(tournament.rakePerEntry)} Diamond${Number(tournament.rakePerEntry) === 1 ? '' : 's'}` },
                     ...prizePoolRows(tournament),
                     { label: 'Human Field', value: exactDiamonds(tournament.humansEntered) },
-                    { label: 'Smarter Horses', value: formatTournamentHorseCount(tournament), ink: 'blue' },
+                    { label: 'House Players', value: formatTournamentHorseCount(tournament), ink: 'blue' },
                     { label: 'Capacity', value: exactDiamonds(tournament.bracketCapacity) },
                     { label: 'Rules', value: tournament.rulesVersionId, wrap: true, preserveCase: true },
                     { label: 'Questions Per Round', value: exactDiamonds(format.questionsPerRound) },
@@ -229,7 +230,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                 <summary>How The Bracket Decides</summary>
                 <p>More Correct Answers, Then Lower Total Answer Time, Then Earlier Completion, Then Better Seed.</p>
                 <p>No-Shows Score Zero With Maximum Time. A Double No-Show Advances The Better Seed.</p>
-                <p>Byes Go To The Top Seeds. Every Smarter Horse Is Labeled.</p>
+                <p>Byes Go To The Top Seeds. Open Seats Are Filled By Smarter.Poker House Players, Counted In The Event Ledger.</p>
             </details>
         </section>
     );
@@ -383,80 +384,22 @@ function BracketPathStrip({ pathSummary }) {
     );
 }
 
-function PostRoundRecapCard({ recap, myFocus, onJumpToMyMatch, onReviewSession }) {
+function PostRoundRecapCard({ recap, myRun = null, nowMs, myFocus, onJumpToMyMatch, onReviewSession }) {
     if (!recap) return null;
-    const hasScores = recap.myCorrect !== null && recap.opponentCorrect !== null;
-    const tieBreakInfo = formatTieBreakReason(recap.decidedReason);
     return (
         <section
             className="tt-post-round-recap"
             data-post-round-recap="true"
             aria-label={`Round ${exactDiamonds(recap.roundNumber)} Bracket Recap`}
-            style={{
-                marginTop: '12px',
-                padding: '12px',
-                border: '1px solid #86daff',
-                borderRadius: '8px',
-                background: '#0a1829',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-            }}
         >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span className="tc-label">Round {exactDiamonds(recap.roundNumber)} Recap</span>
-                <strong className={`tc-ink--${recap.resultInk}`}>{recap.resultLabel}</strong>
-            </div>
-            <p style={{ margin: 0, color: '#f2f7ff', fontSize: '0.92rem' }}>
-                Vs <strong data-preserve-case="true">{recap.opponentName}</strong>
-                {hasScores
-                    ? ` | Score: ${exactDiamonds(recap.myCorrect)} To ${exactDiamonds(recap.opponentCorrect)} Correct`
-                    : recap.myAnswered !== null
-                        ? ` | ${exactDiamonds(recap.myAnswered)} Answered`
-                        : ''}
-            </p>
-            {tieBreakInfo?.isTieBreak ? (
-                <p
-                    data-tie-break-callout="true"
-                    className="tc-ink--cyan"
-                    style={{
-                        margin: 0,
-                        padding: '6px 8px',
-                        border: '1px solid #86daff',
-                        borderRadius: '6px',
-                        background: '#050607',
-                        fontSize: '0.84rem',
-                        fontWeight: 700,
-                    }}
-                >
-                    {tieBreakInfo.label}
-                </p>
-            ) : null}
-            <p style={{ margin: 0, color: '#bdd0e2', fontSize: '0.84rem' }}>
-                {recap.totalRounds > 0
-                    ? `Bracket Progress: ${exactDiamonds(recap.roundsWon)} Of ${exactDiamonds(recap.totalRounds)} Rounds Cleared`
-                    : `Rounds Cleared: ${exactDiamonds(recap.roundsWon)}`}
-                {tieBreakInfo && !tieBreakInfo.isTieBreak ? ` | ${tieBreakInfo.label}` : ''}
-                {recap.payout > 0 ? ` | Payout: ${exactDiamonds(recap.payout)} Diamonds` : ''}
-            </p>
-            {(onJumpToMyMatch && myFocus) || (onReviewSession && recap.sessionId) ? (
-                <div className="tt-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
-                    {onJumpToMyMatch && myFocus ? (
-                        <TriviaGlassAction
-                            label="Jump To My Match"
-                            ink="blue"
-                            onClick={onJumpToMyMatch}
-                        />
-                    ) : null}
-                    {onReviewSession && recap.sessionId ? (
-                        <TriviaGlassAction
-                            label={`Review Round ${exactDiamonds(recap.roundNumber)}`}
-                            ink="blue"
-                            onClick={() => onReviewSession(recap.sessionId)}
-                        />
-                    ) : null}
-                </div>
-            ) : null}
+            <span className="tc-label">Round {exactDiamonds(recap.roundNumber)} Recap</span>
+            <RoundRecapPanel
+                recap={recap}
+                myRun={myRun}
+                nowMs={nowMs}
+                onReviewSession={onReviewSession}
+                onViewBracket={onJumpToMyMatch && myFocus ? onJumpToMyMatch : null}
+            />
         </section>
     );
 }
@@ -723,6 +666,8 @@ export function TournamentMyRun({
                     {postRoundRecap ? (
                         <PostRoundRecapCard
                             recap={postRoundRecap}
+                            myRun={myRun}
+                            nowMs={nowMs}
                             myFocus={myBracketFocus}
                             onJumpToMyMatch={onJumpToMyMatch}
                             onReviewSession={onReviewSession}
@@ -927,7 +872,7 @@ export function TournamentFieldList({ field, loading, error, query, kind, onQuer
             <div className="tt-section-head"><h2 id="tt-field-title" className="tc-label">Searchable Field</h2><span className="tc-ink--muted">{exactDiamonds(total)} Players</span></div>
             <form className="tt-field-search" onSubmit={event => { event.preventDefault(); onSearch(); }}>
                 <label className="tt-search"><span>Player Name</span><input value={query} onChange={event => onQuery(event.target.value)} placeholder="Search The Field" /></label>
-                <label className="tt-search"><span>Player Type</span><select value={kind} onChange={event => onKind(event.target.value)}><option value="">Everyone</option><option value="human">Humans</option><option value="horse">Smarter Horses</option></select></label>
+                <label className="tt-search"><span>Player Type</span><select value={kind} onChange={event => onKind(event.target.value)}><option value="">Everyone</option><option value="human">Humans</option><option value="horse">House Players</option></select></label>
                 <TriviaGlassAction label="Search Field" disabled={loading} onClick={onSearch} />
             </form>
             {loading ? <TournamentStateBanner title="Loading Field" message="Reading The Server Roster." tone="muted" /> : null}
@@ -1081,7 +1026,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
     );
 }
 
-export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, syncing = false, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null }) {
+export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, syncing = false, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null, feedback = null, shotClockSeconds = 20 }) {
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
     return (
@@ -1092,9 +1037,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         Question {exactDiamonds(question?.position)} Of {exactDiamonds(progress.total)}
                     </span>
                     <div className="trivia-play-topbar__badges">
-                        <span className={`trivia-play-topbar__badge ${secondsLeft <= 5 ? 'tc-ink--red' : 'tc-ink--blue'}`}>
-                            {Number.isFinite(secondsLeft) ? `${secondsLeft}s` : 'Syncing'}
-                        </span>
+                        <ShotClockRing secondsLeft={secondsLeft} totalSeconds={shotClockSeconds} />
                     </div>
                 </div>
                 {progress.total > 0 ? (
@@ -1124,11 +1067,19 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
             >
                 <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
             </h2>
-            <div className="tt-options" data-thumb-zone="true" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+            <div
+                className="tt-options"
+                data-thumb-zone="true"
+                data-feedback={feedback?.state || undefined}
+                data-feedback-index={feedback && feedback.index >= 0 ? feedback.index : undefined}
+                style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+            >
+                <AnswerFeedbackStamp feedback={feedback} />
                 {/* TRAIN-WIRE-TRIVIA-ANSWER-OPTION-3: shared accessible option primitive, driven only by the authoritative tournament answer state. */}
                 {(question?.options || []).map((option, index) => (
                     <TriviaAnswerOption
                         key={`${question.id}-${index}`}
+                        className={feedback && feedback.index === index ? `tt-option--${feedback.state}` : ''}
                         index={index}
                         option={toTitleCase(String(option))}
                         rawOption={String(option)}

@@ -40,19 +40,36 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const user = await getServerUserWithFallback(req, supabase).catch(() => null);
+    const authResult = await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 401 }));
+    const user = authResult?.user || null;
 
     let leakProfile = null;
+    let recentAnswers = [];
     if (user?.id) {
       const { data: answers, error } = await supabase
         .from('training_answers')
-        .select('game_id, is_correct, ev_loss, hero_position, street, answered_at')
+        .select('game_id, question_id, answer_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, answered_at')
         .eq('user_id', user.id)
         .order('answered_at', { ascending: false })
         .limit(500);
-      if (!error) {
-        leakProfile = computeLeakIndexFromAnswers(answers || []);
+      if (error) {
+        reportApiError(error, req);
+        return res.status(503).json({ success: false, error: 'Diagnostic telemetry temporarily unavailable' });
       }
+      const rows = answers || [];
+      leakProfile = computeLeakIndexFromAnswers(rows);
+      recentAnswers = rows.slice(0, 100).map((r) => ({
+        gameId: r.game_id || null,
+        street: r.street || null,
+        heroPosition: r.hero_position || null,
+        chosenAction: r.answer_id || null,
+        correct: Boolean(r.is_correct),
+        evLossBb: r.ev_loss_measured === true && r.solver_verified === true && Number.isFinite(Number(r.ev_loss))
+          ? Number(r.ev_loss)
+          : null,
+        classification: r.classification || null,
+        answeredAt: r.answered_at || null,
+      }));
     }
 
     return res.status(200).json({
@@ -60,6 +77,7 @@ export default async function handler(req, res) {
       authenticated: Boolean(user?.id),
       pillars: DIAGNOSTIC_PILLARS,
       leakProfile,
+      recentAnswers,
     });
   } catch (err) {
     reportApiError(err, req);
