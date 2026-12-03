@@ -257,11 +257,11 @@
 
 .mediaDialog {
   position: fixed;
-  z-index: 10000;
+  z-index: 10120;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 76px 24px 24px;
+  padding: calc(env(safe-area-inset-top, 0px) + 76px) 24px max(24px, env(safe-area-inset-bottom, 0px));
   background-color: #040d18;
 }
 
@@ -276,7 +276,7 @@
 .closeMedia {
   position: fixed;
   z-index: 1;
-  top: 18px;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
   right: 18px;
   min-width: 126px;
 }

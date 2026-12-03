@@ -410,7 +410,7 @@ body.world-training .sp-arena-reset-btn {
 
 body.world-training .sp-arena-sticky-dock {
   position: sticky;
-  top: calc(var(--universal-header-height, 56px) + env(safe-area-inset-top, 0px));
+  top: var(--sp-header-height, 56px);
   z-index: 25;
   margin-top: 4px;
   background: #040d18;
@@ -1163,7 +1163,7 @@ body.world-training .sp-arena-results-range {
 }
 
 body.world-training #training-results {
-  scroll-margin-block-start: calc(var(--universal-header-height, 56px) + env(safe-area-inset-top, 0px) + 110px);
+  scroll-margin-block-start: calc(var(--sp-header-height, 56px) + 110px);
 }
 
 body.world-training .sp-arena-deck { position: relative; }

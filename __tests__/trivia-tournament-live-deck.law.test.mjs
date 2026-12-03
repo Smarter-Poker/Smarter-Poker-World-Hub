@@ -223,3 +223,114 @@ test('the question header carries the round clock, not a copy of the shot clock'
     assert.match(page, /pill=\{roundSecondsLeft !== null \? `Round \$\{formatCountdown\(roundSecondsLeft\)\}` : 'Round Live'\}/);
     assert.doesNotMatch(page, /pill=\{Number\.isFinite\(questionSeconds\)/);
 });
+
+test('the race bar counts answered questions only and never a correct count', async () => {
+    const { buildRaceBarModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const session = { questionCount: 10, questions: [{ state: 'answered' }, { state: 'timeout' }, { state: 'unanswered' }] };
+    const race = buildRaceBarModel({ session, pulse: { opponentName: 'RiverKing', answered: 4, questionCount: 10, seatState: 'playing', correct: 4 } });
+    assert.deepEqual(race.lanes.map(l => [l.key, l.answered, l.pct]), [['you', 2, 20], ['opponent', 4, 40]]);
+    assert.equal(race.lead, 'opponent');
+    assert.equal(race.statusLabel, 'Opponent Leads By 2');
+    assert.doesNotMatch(JSON.stringify(race), /correct/i);
+    assert.equal(buildRaceBarModel({ session, pulse: null }), null);
+    assert.equal(buildRaceBarModel({ session, pulse: { answered: 99, questionCount: 10 } }).lanes[1].pct, 100);
+    const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
+    assert.match(sections, /<TournamentRaceBar session=\{session\} pulse=\{opponentPulse\} \/>/);
+    assert.match(sections, /data-final-seconds=\{Number\.isFinite\(secondsLeft\) && secondsLeft <= 5 && selected === null \? 'true' : undefined\}/);
+});
+
+test('the round-start splash only draws the server countdown and never holds a request', async () => {
+    const { roundStartSplash } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const opensAt = '2026-12-03T02:05:00.000Z';
+    const at = (ms) => Date.parse(opensAt) + ms;
+    const current = { phase: 'countdown', roundNumber: 2, opensAt };
+    assert.equal(roundStartSplash({ current, nowMs: at(-5000) }), null);
+    assert.deepEqual(roundStartSplash({ current, nowMs: at(-2400) }), { kind: 'count', label: 'Round 2 Starts In', big: '3' });
+    assert.equal(roundStartSplash({ current, nowMs: at(-400) }).big, '1');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(900) }).big, 'Go');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(4500) }), null, 'Go clears itself');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing' }, nowMs: at(900), hasQuestion: true }), null, 'never over a question');
+    assert.equal(roundStartSplash({ current: { ...current, phase: 'playing', seat: { answered: 3 } }, nowMs: at(900) }), null);
+    assert.equal(roundStartSplash({ current: null, nowMs: at(0) }), null);
+    const moments = read('src/components/trivia/tournaments/TournamentLiveMoments.jsx');
+    const splash = moments.slice(moments.indexOf('export function RoundStartSplash'), moments.indexOf('function CountUpDiamonds'));
+    assert.doesNotMatch(splash, /setTimeout|await|fetch|nightlyRequest|onOpen/, 'the splash is display only');
+    assert.match(read('src/styles/worlds/trivia-console-tournaments.css'), /\.tt-splash \{[^}]*pointer-events: none;/);
+});
+
+test('the celebration shows the receipt amount only, once per event', async () => {
+    const { buildCelebrationModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const tournament = { tournamentId: 't1', name: 'Tonight', humansEntered: 31, horsesEntered: 118 };
+    const champ = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'champion' }, history: [{ result: 'won' }, { result: 'bye' }] }, receipt: { payout: { amount: 9216, rank: 1 } } });
+    assert.equal(champ.kind, 'champion');
+    assert.equal(champ.amount, 9216);
+    assert.equal(champ.title, 'Champion');
+    assert.deepEqual(champ.stats.map(s => s.value), ['1st', '2', '149']);
+    const pending = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'champion' }, history: [] }, receipt: null });
+    assert.equal(pending.amount, 0, 'no amount is invented before the receipt exists');
+    const paid = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'eliminated' }, history: [] }, receipt: { payout: { amount: 1152, rank: 5 } } });
+    assert.equal(paid.title, '5th Place');
+    assert.equal(buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'eliminated' }, history: [] }, receipt: null }), null);
+    assert.equal(buildCelebrationModel({ tournament, myRun: { entered: false }, receipt: { payout: { amount: 5 } } }), null);
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /sp\.trivia\.nightly-celebrated:/);
+    assert.match(page, /<TournamentCelebration/);
+    assert.match(read('src/components/trivia/tournaments/TournamentLiveMoments.jsx'), /role="dialog" aria-modal="true"/);
+});
+
+test('loading shows a deck-shaped skeleton and still announces itself', () => {
+    const page = read('pages/hub/trivia/tournaments.js');
+    assert.match(page, /<TournamentDeskSkeleton \/>/);
+    const moments = read('src/components/trivia/tournaments/TournamentLiveMoments.jsx');
+    assert.match(moments, /data-tournament-skeleton="true" role="status"/);
+    assert.match(moments, /Opening Tournament Desk/);
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    for (const frame of ['tt-final-seconds', 'tt-splash-pop', 'tt-rain', 'tt-skeleton-breathe']) {
+        assert.match(css, new RegExp(`@keyframes ${frame} \\{`));
+    }
+    assert.match(css, /\.tt-play\[data-final-seconds='true'\], \.tt-celebrate__card/, 'reduced motion covers the live moments');
+});
+
+// Round 2 (2026-12-03) fixes. Each law fails on the code before its fix.
+test('desktop bracket, field and results controls do not inherit the console-width font', () => {
+    // Root cause: .tc-word sets font-size max(14px, 2.6cqw); in the 1300px desktop
+    // console that is about 34px, and only the ledger, My Run and the tab strip had
+    // a desktop override. The open view (.tt-center) now has its own.
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const desktop = css.slice(css.indexOf('@media (min-width: 900px) {'));
+    assert.match(desktop, /\.trivia-tournaments-page \.tt-center \.tc-word \{\s*padding-inline: 14px;\s*font-size: 14px;/);
+    const base = read('src/styles/worlds/trivia-console.css');
+    assert.match(base, /\.tc-word \{[\s\S]*?font: 700 max\(14px, 2\.6cqw\)/, 'if the base stops scaling, this override can go');
+});
+
+test('short phones compact the deck so the tab strip stays on screen above the seat dock', () => {
+    // Root cause: at 375x667 with the seat dock the frame lost 68px, the deck kept
+    // its 322px and the tab strip fell below the frame edge.
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const short = css.slice(css.indexOf('@media (max-width: 899px) and (min-height: 560px) and (max-height: 740px) {'));
+    const block = short.slice(0, short.indexOf('\n}\n'));
+    for (const rule of [/\.tt-deck \.tt-clock__digits \{\s*font-size: clamp\(26px, 8\.5vw, 36px\);/, /\.tt-deck__stat \{\s*gap: 1px;/, /\.tt-console-grid \{\s*min-height: 170px;/]) {
+        assert.match(block, rule);
+    }
+    assert.match(css, /@media \(max-height: 559px\) \{[\s\S]*?header h1 \{\s*font-size: clamp\(16px, 3\.4vw, 20px\) !important;/, 'landscape heading stays on one or two lines');
+});
+
+test('the seat-dock clearance follows the dock when it appears late or grows', () => {
+    const deck = read('src/components/trivia/tournaments/TournamentLiveDeck.jsx');
+    const hook = deck.slice(deck.indexOf('export function useTournamentFrameInsets'), deck.indexOf('export function TournamentClock'));
+    assert.match(hook, /new ResizeObserver\(\(\) => schedule\(\)\)/);
+    assert.match(hook, /sizes\.observe\(dock\)/);
+    assert.match(hook, /sizes\?\.disconnect\(\)/);
+    assert.match(hook, /new MutationObserver\(schedule\)/, 'a dock that mounts later is still caught');
+});
+
+test('the celebration names the event with its time zone', async () => {
+    const { buildCelebrationModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const model = buildCelebrationModel({
+        tournament: { tournamentId: 't', name: 'Tonight at 8 - Trivia Nightly Dec 2, 2026', state: 'settled' },
+        myRun: { entered: true, entrant: { status: 'champion', finalRank: 1 } },
+        receipt: { payout: { amount: 9216 } },
+        viewState: 'champion',
+    });
+    assert.equal(model.eyebrow, 'Tonight At 8 PM CT - Trivia Nightly Dec 2, 2026');
+});

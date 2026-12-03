@@ -63,10 +63,19 @@ export function useTournamentFrameInsets(rootRef) {
         const root = rootRef?.current;
         if (!root || typeof window === 'undefined') return undefined;
         let frame = 0;
+        let watchedDock = null;
+        // The dock can grow after it mounts (a second seat wraps it to two
+        // lines), which changes no parent's children: watch its size too.
+        const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null;
         const measure = () => {
             frame = 0;
             const top = Math.max(0, Math.round(root.getBoundingClientRect().top + window.scrollY));
             const dock = document.querySelector('aside[aria-label="Return To Your Poker Seat"]');
+            if (sizes && dock !== watchedDock) {
+                if (watchedDock) sizes.unobserve(watchedDock);
+                if (dock) sizes.observe(dock);
+                watchedDock = dock;
+            }
             const dockHeight = dock ? Math.round(dock.getBoundingClientRect().height) + 8 : 0;
             root.style.setProperty('--tt-frame-top', `${top}px`);
             root.style.setProperty('--tt-dock-clearance', `${dockHeight}px`);
@@ -84,6 +93,7 @@ export function useTournamentFrameInsets(rootRef) {
         return () => {
             window.removeEventListener('resize', schedule);
             observer?.disconnect();
+            sizes?.disconnect();
             window.clearTimeout(late);
             if (frame) window.cancelAnimationFrame(frame);
         };

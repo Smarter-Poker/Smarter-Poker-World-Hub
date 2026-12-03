@@ -1,5 +1,6 @@
 import { getTrainingSpotForCategory, TRAINING_SPOT_MAP } from '../../../lib/trivia/trainingSpotMap.mjs';
 import { NO_REPEAT_WINDOW_DAYS } from '../../../lib/trivia/noRepeatPolicy.mjs';
+import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 
 const ACTIVE_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
 const POLLED_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
@@ -873,7 +874,7 @@ export function formatPvpSupportReceipt({ match = null, result = null } = {}) {
     const opponent = match?.opponent || result?.opponent || null;
     const opponentLabel = isPvpHorseOpponent({ opponent })
         ? 'House Player'
-        : (opponent?.displayName || opponent?.label || 'Player');
+        : opponentDisplayName(opponent, 'Player');
     const lines = [
         'Smarter.Poker 1v1 Trivia Receipt',
         `Outcome: ${pvpOutcomeLabel(result)} Vs ${opponentLabel}`,

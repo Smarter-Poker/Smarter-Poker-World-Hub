@@ -15,6 +15,9 @@ export const COMPETITIVE_JOURNEY_STAGES = Object.freeze([
     'commitment',
     'play',
     'verified_settlement_receipt',
+    // Show-up tracking (2026-12-02): taps on the live deck, the round recap and
+    // the tab strip. Emitted once per action (and per tab) for a mount.
+    'engagement',
 ]);
 
 const ALLOWED_PROPERTY_VALUES = Object.freeze({
@@ -31,7 +34,14 @@ const ALLOWED_PROPERTY_VALUES = Object.freeze({
         'enter',
         'open_play',
         'resume_play',
+        'deck_enter',
+        'deck_play',
+        'deck_sign_in',
+        'open_event_details',
+        'open_recap',
+        'view_tab',
     ]),
+    tab: Object.freeze(['run', 'bracket', 'field', 'results', 'championship', 'challenges', 'club-nights', 'receipt', 'history']),
     availability: Object.freeze(['both', 'pvp_only', 'tournament_only', 'off']),
     state: Object.freeze([
         'feature_off',
@@ -113,7 +123,9 @@ export function createCompetitiveJourneyTracker({ captureEvent = capture } = {})
             }
             if (!payload || typeof captureEvent !== 'function') return false;
 
-            const dedupeKey = `${mode}:${stage}`;
+            const dedupeKey = stage === 'engagement'
+                ? `${mode}:${stage}:${payload.properties.action || ''}:${payload.properties.tab || ''}`
+                : `${mode}:${stage}`;
             if (emitted.has(dedupeKey)) return false;
             emitted.add(dedupeKey);
 

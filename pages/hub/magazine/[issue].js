@@ -6,7 +6,6 @@ import {
     FALLBACK_MAGAZINE_IMAGE,
     MagazinePageSheet,
     deckEchoesCopy,
-    handleMagazineImageError,
     parseLiveSpotVotePayload,
     toInternalMagazineHref,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
@@ -15,6 +14,7 @@ import {
     MAGAZINE_SITE_URL,
     MAGAZINE_TOC_GROUPS,
     formatChipsOnly,
+    isMagazineFallbackImageUrl,
     isValidIssuePeriod,
     normalizeIssueManifest,
     stripMagazineDashes,
@@ -73,13 +73,27 @@ function buildBookSpreads(pages, singlePageMode) {
     return spreads;
 }
 
+const ISSUE_COLUMNS =
+    'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json';
+
+/**
+ * Draft issues (`review` / `accumulating`) stay private until an administrator
+ * publishes them. A browser never attaches an Authorization header to a
+ * document navigation, so this server render cannot prove who is asking: it
+ * reads published rows only, for everyone. An admin's `?preview=1` draft is
+ * loaded in the browser by `useAdminMagazinePreview`, which calls the
+ * admin-gated `/api/news/magazine?includeReview=1` endpoint with the signed-in
+ * bearer token (`authorizeAdminOrCron` checks `profiles.is_admin` / admin role).
+ * Anyone else with `?preview=1` gets the published-only behaviour: a
+ * draft-only issue is not found.
+ */
 export async function getServerSideProps({ params, query, res }) {
     const rawParam = String(params?.issue || '').trim();
     const lowerParam = rawParam.toLowerCase();
-    const allowPreview = query?.preview === '1' || query?.preview === 'true';
+    const wantsPreview = query?.preview === '1' || query?.preview === 'true';
     const initialView = query?.view === 'reader' ? 'reader' : 'flipbook';
 
-    if (!allowPreview) {
+    if (!wantsPreview) {
         res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     } else {
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -94,7 +108,16 @@ export async function getServerSideProps({ params, query, res }) {
         return { notFound: true };
     }
 
-    const allowedStatuses = allowPreview ? ['published', 'review', 'accumulating'] : ['published'];
+    const rawQueryPage = Array.isArray(query?.page) ? query.page[0] : query?.page;
+    const previewSelector = wantsPreview ? (isLatest ? 'latest' : lowerParam) : '';
+    const previewShell = {
+        props: {
+            issue: null,
+            previewSelector,
+            initialView,
+            initialPage: clampPageNumber(rawQueryPage, 44) || 1,
+        },
+    };
 
     try {
         const { createClient } = await import('../../../src/lib/supabaseServerClient.js');
@@ -102,11 +125,9 @@ export async function getServerSideProps({ params, query, res }) {
 
         let queryBuilder = sb
             .from('magazine_issues')
-            .select(
-                'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json'
-            )
-            // in-list: bounded to at most 3 magazine issue statuses
-            .in('status', allowedStatuses);
+            .select(ISSUE_COLUMNS)
+            // Published only: drafts are served to verified admins by the API, never by SSR.
+            .eq('status', 'published');
 
         if (isLatest) {
             queryBuilder = queryBuilder.order('issue_number', { ascending: false }).limit(1);
@@ -126,61 +147,227 @@ export async function getServerSideProps({ params, query, res }) {
         if ((!rows || rows.length === 0) && isPeriod) {
             const alt = await sb
                 .from('magazine_issues')
-                .select(
-                    'id, issue_number, volume_number, issue_period, slug, title, cover_headline, cover_subheadline, editor_note, cover_image_url, status, page_count, published_at, manifest_json'
-                )
-                // in-list: bounded to at most 3 magazine issue statuses
-                .in('status', allowedStatuses)
+                .select(ISSUE_COLUMNS)
+                .eq('status', 'published')
                 .eq('slug', lowerParam)
                 .limit(1);
             rows = alt.data || [];
         }
 
-        if (!Array.isArray(rows) || rows.length === 0) {
-            return { notFound: true };
+        // Defence in depth: a draft row never reaches the server render.
+        const publishedRows = Array.isArray(rows) ? rows.filter((r) => r && r.status === 'published') : [];
+        if (publishedRows.length === 0) {
+            return wantsPreview ? previewShell : { notFound: true };
         }
 
-        const chosen = rows.find((r) => r.status === 'published') || rows[0];
+        const chosen = publishedRows[0];
         const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
         const safeManifest = JSON.parse(JSON.stringify(manifest));
         const maxPage = safeManifest.pages?.length || safeManifest.pageCount || 44;
-        const rawQueryPage = Array.isArray(query?.page) ? query.page[0] : query?.page;
         const initialPage = clampPageNumber(rawQueryPage, maxPage) || 1;
 
         return {
             props: {
                 issue: {
                     id: String(chosen.id || safeManifest.slug),
-                    status: String(chosen.status || 'published'),
-                    isPreview: chosen.status !== 'published',
+                    status: 'published',
+                    isPreview: false,
                     publishedAt: chosen.published_at ? String(chosen.published_at) : null,
                     manifest: safeManifest,
                 },
+                previewSelector,
                 initialView,
                 initialPage,
             },
         };
     } catch (err) {
         console.warn('[magazine/[issue]] SSR error:', err?.message || err);
-        return { notFound: true };
+        return wantsPreview ? previewShell : { notFound: true };
     }
 }
 
-function formatReaderPrizeMetric(r, isPoy) {
-    if (isPoy) {
-        return `${Number(r?.points || r?.poy_points || r?.score || 0).toLocaleString('en-US')} Pts`;
-    }
-    const rawLabel = String(r?.prizePoolLabel || r?.prizeLabel || r?.prize || r?.value || '')
-        .replace(/\$/g, '')
-        .trim();
-    if (rawLabel) {
-        return /chips/i.test(rawLabel) ? stripMagazineDashes(rawLabel) : `${stripMagazineDashes(rawLabel)} Chips`;
-    }
-    const num = Number(
-        r?.prizePoolChips ?? r?.prizeChips ?? r?.prize_chips ?? r?.prize_pool ?? r?.prizePool ?? r?.chips ?? 0
-    );
-    return formatChipsOnly(Number.isFinite(num) ? num : 0);
+// READER_PURE_HELPERS_START
+// Pure, JSX-free helpers. __tests__/magazine-reader-and-preview.law.test.mjs
+// evaluates this block directly, so keep it free of imports and React.
+
+// A printed page is 8.375in x 10.875in, so width / height = 0.770.
+const SPREAD_PAGE_ASPECT = 0.77;
+// Room the site chrome above the spread (the fixed global header, which is
+// clamp(58px, 10.2vw, 168px) tall, plus this page's toolbar, search bar and
+// padding) and the prev/next controls below it take on screen. On a
+// 1440 x 992 window that is about 147 + 243 + 118 + 12 = 520px, so a whole
+// two-page spread and its controls fit without scrolling.
+const SPREAD_HEADROOM = 'calc(clamp(58px, 10.2vw, 168px) + 375px)';
+const SPREAD_ZOOM_SCALE = 1.35;
+
+function spreadMaxWidth({ pageCount, zoomed }) {
+    const isTwoPage = Number(pageCount) === 2;
+    const cap = isTwoPage ? (zoomed ? 1540 : 1140) : zoomed ? 770 : 570;
+    const floor = isTwoPage ? (zoomed ? 640 : 520) : zoomed ? 340 : 260;
+    const factor = Number((SPREAD_PAGE_ASPECT * (isTwoPage ? 2 : 1) * (zoomed ? SPREAD_ZOOM_SCALE : 1)).toFixed(4));
+    return `min(${cap}px, max(${floor}px, calc((100vh - ${SPREAD_HEADROOM}) * ${factor})))`;
 }
+
+function readerFiniteNumber(raw) {
+    if (raw === null || raw === undefined || typeof raw === 'boolean') return null;
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+    const text = String(raw).trim();
+    if (!/^-?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?$/.test(text) || !/\d/.test(text)) return null;
+    const num = Number(text.replace(/,/g, ''));
+    return Number.isFinite(num) ? num : null;
+}
+
+function readerSafeText(raw) {
+    if (raw === null || raw === undefined || typeof raw === 'object') return '';
+    const text = stripMagazineDashes(String(raw));
+    return /^(nan|-?infinity|undefined|null)$/i.test(text) ? '' : text;
+}
+
+function readerPrizeChips(row) {
+    const num = readerFiniteNumber(
+        row?.prizePoolChips ??
+            row?.prizeChips ??
+            row?.prize_chips ??
+            row?.prize_pool ??
+            row?.prizePool ??
+            row?.chips ??
+            row?.winnings ??
+            row?.earnings ??
+            row?.amount
+    );
+    if (num !== null && num > 0) return formatChipsOnly(num);
+    const label = readerSafeText(row?.prizePoolLabel || row?.prizeLabel || row?.prize || '').replace(/\$/g, '').trim();
+    if (!label) return '';
+    return /chips/i.test(label) ? label : `${label} Chips`;
+}
+
+/** Rank cell, exactly as the flipbook table prints it (`rank || position`), never NaN. */
+function formatReaderStandingRank(row, idx) {
+    const rawRank = row?.rank ?? row?.place;
+    const num = readerFiniteNumber(rawRank);
+    if (num !== null && num > 0) return `#${num}`;
+    const text = readerSafeText(rawRank);
+    if (text && readerFiniteNumber(text) === null && !/^[-+]?\d/.test(text) && text.length <= 6) return `#${text}`;
+    return `#${Number(idx) + 1}`;
+}
+
+/**
+ * Value cell for a standings / money list / champions board row. It shows
+ * what the flipbook table shows for that row: real points as "N Pts", a
+ * money list's prize in Chips, a champions board's source text. A value that
+ * is not a finite number is never printed (no "NaN Pts").
+ */
+function formatReaderStandingValue(row, { isKings = false, valueLabel = '' } = {}) {
+    if (!row || typeof row !== 'object') return '';
+    if (isKings) return readerPrizeChips(row);
+    const label = readerSafeText(valueLabel) || 'Points';
+    const isPointsColumn = /\b(points?|pts)\b/i.test(label);
+    const isMoneyColumn = /prize|chips?|money|winnings|earnings|cash|payout/i.test(label);
+    const raw = row.points ?? row.poy_points ?? row.score ?? row.value;
+    const num = readerFiniteNumber(raw);
+    let out = '';
+    if (num !== null) {
+        if (isMoneyColumn) out = num > 0 ? formatChipsOnly(num) : '';
+        else if (isPointsColumn) out = `${num.toLocaleString('en-US')} Pts`;
+        else out = num.toLocaleString('en-US');
+    } else if (readerSafeText(raw)) {
+        out = readerSafeText(raw);
+    } else {
+        out = readerPrizeChips(row);
+    }
+    return /\bNaN\b|Infinity|undefined/.test(out) ? '' : out;
+}
+
+/** Player-facing tags are Title Case ("news" -> "News"); acronyms keep their case. */
+function toTitleCaseCategory(raw) {
+    return readerSafeText(raw)
+        .replace(/[_]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => (word === word.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+        .join(' ');
+}
+
+/** Items in the page's own printed order: the flipbook prints the lead item first. */
+function orderReaderItems(page) {
+    const items = Array.isArray(page?.items) ? page.items.filter(Boolean) : [];
+    const kind = String(page?.kind || '');
+    const lead = page?.leadItemIndex;
+    if (kind === 'news_rail' || kind === 'final_table_live') {
+        const list = items.filter((it) => it.headline || it.title);
+        if (list.length === 0) return [];
+        const leadIdx = Number.isInteger(lead) && lead >= 0 && lead < list.length ? lead : 0;
+        return [list[leadIdx], ...list.filter((_, i) => i !== leadIdx)];
+    }
+    const hasArt = page?.imageRole !== 'none' && !isMagazineFallbackImageUrl(page?.imageUrl);
+    if (kind === 'video_tool_spotlight' && hasArt && Number.isInteger(lead) && lead >= 0 && lead < items.length) {
+        return [items[lead], ...items.filter((_, i) => i !== lead)];
+    }
+    return items;
+}
+
+/** Reader articles follow the magazine page by page; the cover and contents pages are not articles. */
+function sortReaderPages(pages) {
+    const list = Array.isArray(pages) ? pages : [];
+    return list
+        .map((page, idx) => ({ page, idx }))
+        .filter(({ page }) => page && page.kind !== 'front_cover' && page.kind !== 'toc_left' && page.kind !== 'toc_right')
+        .sort((a, b) => {
+            const pa = Number(a.page.pageNumber);
+            const pb = Number(b.page.pageNumber);
+            const na = Number.isFinite(pa) ? pa : Number.MAX_SAFE_INTEGER;
+            const nb = Number.isFinite(pb) ? pb : Number.MAX_SAFE_INTEGER;
+            return na - nb || a.idx - b.idx;
+        })
+        .map(({ page }) => page);
+}
+
+function readerEditionLabel(manifest) {
+    const vol = Math.max(1, parseInt(String(manifest?.volumeNumber ?? 1), 10) || 1);
+    const num = Math.max(1, parseInt(String(manifest?.issueNumber ?? 1), 10) || 1);
+    return `Reader Edition \u2022 Vol. ${vol}, No. ${num}`;
+}
+
+function usableImageUrl(raw) {
+    const url = typeof raw === 'string' ? raw.trim() : '';
+    return url && !isMagazineFallbackImageUrl(url) ? url : '';
+}
+
+/** The page pictures a spread shows on screen (art direction 'none' shows no page picture). */
+function spreadMainImageUrls(spread) {
+    const out = [];
+    for (const page of Array.isArray(spread?.pages) ? spread.pages : []) {
+        const url = page?.imageRole === 'none' ? '' : usableImageUrl(page?.imageUrl);
+        if (url && !out.includes(url)) out.push(url);
+    }
+    return out;
+}
+
+/** Every real picture on a spread: page pictures and item pictures, never fallback plates. */
+function collectSpreadImageUrls(spread) {
+    const out = spreadMainImageUrls(spread);
+    for (const page of Array.isArray(spread?.pages) ? spread.pages : []) {
+        for (const item of Array.isArray(page?.items) ? page.items : []) {
+            const url = usableImageUrl(item?.imageUrl);
+            if (url && !out.includes(url)) out.push(url);
+        }
+    }
+    return out;
+}
+
+/** Pictures of the next spread, then the previous one, that the current spread does not already show. */
+function adjacentSpreadImageUrls(spreads, index) {
+    const list = Array.isArray(spreads) ? spreads : [];
+    const current = new Set(collectSpreadImageUrls(list[index]));
+    const out = [];
+    for (const neighbour of [list[index + 1], list[index - 1]]) {
+        for (const url of collectSpreadImageUrls(neighbour)) {
+            if (!current.has(url) && !out.includes(url)) out.push(url);
+        }
+    }
+    return out;
+}
+// READER_PURE_HELPERS_END
 
 const SPOT_VOTE_BUS_EVENT = 'sp_magazine_spot_vote_updated';
 
@@ -265,8 +452,9 @@ function buildAudioNarrationChapters(pages, manifest) {
     ];
 }
 
-function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
+function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 }) {
     const [quizPick, setQuizPick] = useState({});
+    const [heroImageFailed, setHeroImageFailed] = useState(false);
     const [spotPick, setSpotPick] = useState('');
     const spot = page?.spot || null;
     const spotSlug = String(spot?.slug || '').trim();
@@ -360,7 +548,11 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
             ? page.standings
             : [];
     const isKings = page?.kind === 'kings_club_champions';
-    const isPoy = page?.kind === 'poy_standings';
+    const standingsLabels =
+        page?.standingsLabels && typeof page.standingsLabels === 'object' ? page.standingsLabels : {};
+    const standingsValueLabel = isKings ? 'Prize Pool' : readerSafeText(standingsLabels.value) || 'Points';
+    const standingsPlayerLabel = isKings ? 'Event' : readerSafeText(standingsLabels.player) || 'Player';
+    const readerItems = orderReaderItems(page);
     const isQuiz = page?.kind === 'the_test_quiz';
     const isStrategySpot =
         page?.kind === 'strategy_nlh' || page?.kind === 'strategy_icm' || page?.kind === 'strategy_plo';
@@ -375,8 +567,12 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
         page?.imageRole === 'none'
             ? ''
             : String((isStrategySpot ? spot?.cardImageUrl || page?.imageUrl : page?.imageUrl) || '');
-    const isFallbackBanner = !readerPicture || readerPicture.includes('/api/news/email-image?fallback=1');
+    const isFallbackBanner = !readerPicture || isMagazineFallbackImageUrl(readerPicture);
+    // The first few articles load their pictures at once; the rest load lazily
+    // into a box that already has its 16:9 size, so nothing jumps or collapses.
+    const heroImageEager = readerIndex < 3;
     const showHeroImage =
+        !heroImageFailed &&
         !isFallbackBanner &&
         page?.kind !== 'toc_left' &&
         page?.kind !== 'toc_right' &&
@@ -393,8 +589,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
         !isQuiz &&
         !isStrategySpot &&
         rows.length === 0 &&
-        Array.isArray(page?.items) &&
-        page.items.length > 0 &&
+        readerItems.length > 0 &&
         page?.kind !== 'toc_left' &&
         page?.kind !== 'toc_right';
     const sideStats = Array.isArray(page?.stats) ? page.stats.slice(0, 6) : [];
@@ -477,15 +672,34 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
             )}
 
             {showHeroImage && (
-                <div style={{ marginBottom: '14px', borderRadius: 0, overflow: 'hidden', border: '1px solid #1b2c3d' }}>
+                <div
+                    style={{
+                        marginBottom: '14px',
+                        borderRadius: 0,
+                        overflow: 'hidden',
+                        border: '1px solid #1b2c3d',
+                        aspectRatio: '16 / 9',
+                        maxHeight: '420px',
+                        background: '#05070a',
+                    }}
+                >
                     <img
-                        src={readerPicture || FALLBACK_MAGAZINE_IMAGE}
+                        src={readerPicture}
                         alt={stripMagazineDashes(page.headline || `Magazine Page ${page.pageNumber}`)}
-                        loading="lazy"
-                        onError={handleMagazineImageError}
+                        width={1280}
+                        height={720}
+                        loading={heroImageEager ? 'eager' : 'lazy'}
+                        decoding="async"
+                        onError={(e) => {
+                            // Never a broken box: a picture that fails to load is removed (loop-guarded).
+                            const el = e?.currentTarget;
+                            if (el?.dataset?.fb) return;
+                            if (el?.dataset) el.dataset.fb = '1';
+                            setHeroImageFailed(true);
+                        }}
                         style={{
                             width: '100%',
-                            maxHeight: '320px',
+                            height: '100%',
                             objectFit: 'cover',
                             display: 'block',
                             background: '#05070a',
@@ -783,14 +997,13 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
 
             {showGenericItems && (
                 <div style={{ display: 'grid', gap: '10px', marginBottom: '14px' }}>
-                    {page.items.slice(0, 8).map((item, idx) => {
-                        const itemMetaLine = stripMagazineDashes(
-                            item?.dates ||
-                                (item?.city && item?.state ? `${item.city}, ${item.state}` : '') ||
-                                item?.category ||
-                                item?.sourceName ||
-                                ''
-                        );
+                    {readerItems.slice(0, 8).map((item, idx) => {
+                        const itemMetaLine =
+                            stripMagazineDashes(
+                                item?.dates || (item?.city && item?.state ? `${item.city}, ${item.state}` : '') || ''
+                            ) ||
+                            toTitleCaseCategory(item?.category) ||
+                            stripMagazineDashes(item?.sourceName || '');
                         const rawItemUrl = item?.ctaUrl || item?.url || item?.watchPath || '';
                         const itemHref = rawItemUrl ? toInternalMagazineHref(rawItemUrl, '') : '';
 
@@ -807,10 +1020,9 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
                                 {itemMetaLine && (
                                     <div
                                         style={{
-                                            fontSize: '11.5px',
+                                            fontSize: '12px',
                                             fontWeight: 800,
-                                            letterSpacing: '1px',
-                                            textTransform: 'uppercase',
+                                            letterSpacing: '0.4px',
                                             color: '#60a5fa',
                                             marginBottom: '4px',
                                         }}
@@ -856,18 +1068,41 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
                         marginBottom: '12px',
                     }}
                 >
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            padding: '8px 14px',
+                            background: '#102131',
+                            borderBottom: '1px solid #1b2c3d',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            color: '#9fb3c8',
+                        }}
+                    >
+                        <span>{standingsPlayerLabel}</span>
+                        <span>{standingsValueLabel}</span>
+                    </div>
                     {rows.slice(0, 15).map((r, idx) => {
-                        const rank = Number(r?.rank || r?.place || idx + 1);
-                        const name = stripMagazineDashes(
-                            r?.playerName || r?.player_name || r?.username || r?.winner || r?.name || `Contender #${rank}`
-                        );
+                        const rank = formatReaderStandingRank(r, idx);
+                        const name = readerSafeText(
+                            r?.playerName ||
+                                r?.player_name ||
+                                r?.username ||
+                                r?.winner ||
+                                r?.name ||
+                                r?.eventName ||
+                                r?.headline ||
+                                ''
+                        ) || `Contender ${rank}`;
                         const subDetail = isKings
                             ? stripMagazineDashes(
                                   r?.eventDetail ||
                                       (r?.gameType && r?.buyInLabel ? `${r.gameType} \u2022 ${r.buyInLabel}` : r?.gameType || '')
                               )
                             : '';
-                        const metric = formatReaderPrizeMetric(r, isPoy);
+                        const metric = formatReaderStandingValue(r, { isKings, valueLabel: standingsValueLabel });
                         return (
                             <div
                                 key={idx}
@@ -883,14 +1118,18 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
                                 }}
                             >
                                 <div>
-                                    <span style={{ color: '#ffffff', fontWeight: 700 }}>{`#${rank} ${name}`}</span>
+                                    <span style={{ color: '#ffffff', fontWeight: 700 }}>{`${rank} ${name}`}</span>
                                     {subDetail && (
                                         <div style={{ fontSize: '12px', color: '#9fb3c8', marginTop: '2px' }}>
                                             {subDetail}
                                         </div>
                                     )}
                                 </div>
-                                <strong style={{ color: isKings ? '#4fc1b3' : '#60a5fa', flexShrink: 0 }}>{metric}</strong>
+                                {metric ? (
+                                    <strong style={{ color: isKings ? '#4fc1b3' : '#60a5fa', flexShrink: 0, textAlign: 'right' }}>
+                                        {metric}
+                                    </strong>
+                                ) : null}
                             </div>
                         );
                     })}
@@ -914,11 +1153,149 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage }) {
     );
 }
 
+/**
+ * Admin-only draft preview. Asks the admin-gated magazine API with the
+ * signed-in bearer token; the API answers 401 to anyone who is not an
+ * administrator, and the page then keeps its published-only behaviour.
+ */
+function useAdminMagazinePreview(previewSelector) {
+    const [state, setState] = useState(() => ({ status: previewSelector ? 'checking' : 'idle', issue: null }));
+
+    useEffect(() => {
+        if (!previewSelector || typeof window === 'undefined') {
+            setState({ status: 'idle', issue: null });
+            return undefined;
+        }
+        let cancelled = false;
+        setState({ status: 'checking', issue: null });
+        (async () => {
+            try {
+                const { authedFetch, getAccessToken } = await import('../../../src/lib/authUtils.js');
+                if (!getAccessToken()) {
+                    if (!cancelled) setState({ status: 'denied', issue: null });
+                    return;
+                }
+                const res = await authedFetch(
+                    `/api/news/magazine?issue=${encodeURIComponent(previewSelector)}&includeReview=1`,
+                    { method: 'GET', cache: 'no-store' }
+                );
+                const data = res.ok ? await res.json().catch(() => null) : null;
+                const row = data?.issue || null;
+                if (cancelled) return;
+                if (!data?.success || !row || !data?.manifest) {
+                    setState({ status: 'denied', issue: null });
+                    return;
+                }
+                const manifest = normalizeIssueManifest(data.manifest, row);
+                const status = String(row.status || 'published');
+                setState({
+                    status: 'granted',
+                    issue: {
+                        id: String(row.id || manifest.slug),
+                        status,
+                        isPreview: status !== 'published',
+                        publishedAt: row.published_at ? String(row.published_at) : null,
+                        manifest,
+                    },
+                });
+            } catch {
+                if (!cancelled) setState({ status: 'denied', issue: null });
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [previewSelector]);
+
+    return state;
+}
+
+/** Downloads an admin-only draft PDF with the bearer token (a plain link carries no Authorization header). */
+async function downloadAdminDraftPdf(href, filename) {
+    const { authedFetch } = await import('../../../src/lib/authUtils.js');
+    const res = await authedFetch(href, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    return true;
+}
+
+function MagazinePreviewAccessNotice({ checking }) {
+    return (
+        <>
+            <Head>
+                <title>{`${checking ? 'Checking Preview Access' : 'Issue Not Found'} | ${MAGAZINE_MASTHEAD}`}</title>
+                <meta name="robots" content="noindex,nofollow" />
+            </Head>
+            <div
+                style={{
+                    minHeight: '60vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '14px',
+                    padding: '40px 20px',
+                    background: '#05070a',
+                    color: '#ffffff',
+                    textAlign: 'center',
+                }}
+            >
+                <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 900 }}>
+                    {checking ? 'Checking Preview Access...' : 'Issue Not Found'}
+                </h1>
+                {!checking && (
+                    <p style={{ margin: 0, fontSize: '14.5px', color: '#9fb3c8', maxWidth: '460px' }}>
+                        This Issue Is Not Published Yet. Browse Every Published Issue In The Magazine Archive.
+                    </p>
+                )}
+                {!checking && (
+                    <Link
+                        href="/hub/magazine"
+                        style={{ color: '#4fc1b3', fontSize: '14px', fontWeight: 800, textDecoration: 'none' }}
+                    >
+                        &larr; All Issues
+                    </Link>
+                )}
+            </div>
+        </>
+    );
+}
+
 export default function SmarterPokerMagazineIssueReaderPage({
-    issue,
+    issue = null,
+    previewSelector = '',
     initialView = 'flipbook',
     initialPage = 1,
 }) {
+    const preview = useAdminMagazinePreview(previewSelector);
+    // A published issue already rendered by the server stays as is; only a real
+    // draft that the API released to a verified admin replaces it.
+    const draft =
+        preview.status === 'granted' && preview.issue && (preview.issue.isPreview || !issue) ? preview.issue : null;
+    const activeIssue = draft || issue;
+
+    if (!activeIssue) {
+        return <MagazinePreviewAccessNotice checking={preview.status === 'checking'} />;
+    }
+    return (
+        <MagazineIssueReader
+            key={`${activeIssue.id}:${activeIssue.status}`}
+            issue={activeIssue}
+            initialView={initialView}
+            initialPage={initialPage}
+        />
+    );
+}
+
+function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 }) {
     const router = useRouter();
     const manifest = issue?.manifest || normalizeIssueManifest({});
     const pages = manifest.pages || [];
@@ -943,6 +1320,10 @@ export default function SmarterPokerMagazineIssueReaderPage({
     const [shareCopied, setShareCopied] = useState(false);
 
     const activePageRef = useRef(boundedInitialPage);
+    const spreadWrapRef = useRef(null);
+    const turnScrollPendingRef = useRef(false);
+    const preloadedImageUrlsRef = useRef(new Set());
+    const preloadedImagesRef = useRef([]);
     const searchInputRef = useRef(null);
     const speechSessionRef = useRef(0);
     const copyTimerRef = useRef(null);
@@ -1067,6 +1448,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
     const currentSpread = spreads[boundedSpreadIndex] || { label: 'Page 1', pages: pages.slice(0, 1) };
 
     const goPrevSpread = useCallback(() => {
+        turnScrollPendingRef.current = true;
         setSpreadIndex((prev) => {
             const next = Math.max(0, prev - 1);
             const firstPage = Number(spreads[next]?.pages?.[0]?.pageNumber || 1);
@@ -1077,6 +1459,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
     }, [spreads]);
 
     const goNextSpread = useCallback(() => {
+        turnScrollPendingRef.current = true;
         setSpreadIndex((prev) => {
             const next = Math.min(Math.max(0, spreads.length - 1), prev + 1);
             const firstPage = Number(spreads[next]?.pages?.[0]?.pageNumber || 1);
@@ -1085,6 +1468,53 @@ export default function SmarterPokerMagazineIssueReaderPage({
             return next;
         });
     }, [spreads]);
+
+    // A turned spread (ArrowLeft / ArrowRight, the buttons or the scrubber)
+    // scrolls into view when any part of it, controls included, is off screen.
+    useEffect(() => {
+        if (!turnScrollPendingRef.current) return;
+        turnScrollPendingRef.current = false;
+        if (viewMode !== 'flipbook' || typeof window === 'undefined') return;
+        const el = spreadWrapRef.current;
+        if (!el || typeof el.getBoundingClientRect !== 'function') return;
+        const rect = el.getBoundingClientRect();
+        const topOffset = parseFloat(window.getComputedStyle(el).scrollMarginTop) || 0;
+        const fullyVisible = rect.top >= topOffset - 1 && rect.bottom <= window.innerHeight + 1;
+        if (!fullyVisible && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }, [boundedSpreadIndex, viewMode]);
+
+    // Once the current spread has rendered, warm the browser cache with the
+    // next and previous spreads' pictures so a turn never shows empty boxes.
+    useEffect(() => {
+        if (viewMode !== 'flipbook' || typeof window === 'undefined' || typeof window.Image !== 'function') {
+            return undefined;
+        }
+        const urls = adjacentSpreadImageUrls(spreads, boundedSpreadIndex).filter(
+            (url) => !preloadedImageUrlsRef.current.has(url)
+        );
+        if (urls.length === 0) return undefined;
+        const run = () => {
+            for (const url of urls) {
+                if (preloadedImageUrlsRef.current.has(url)) continue;
+                preloadedImageUrlsRef.current.add(url);
+                const img = new window.Image();
+                img.decoding = 'async';
+                img.src = url;
+                preloadedImagesRef.current.push(img);
+            }
+        };
+        const idleId =
+            typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run, { timeout: 700 }) : null;
+        const timerId = idleId === null ? window.setTimeout(run, 150) : null;
+        return () => {
+            if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+            if (timerId !== null) window.clearTimeout(timerId);
+        };
+    }, [spreads, boundedSpreadIndex, viewMode]);
+
+    const currentSpreadPreloadUrls = useMemo(() => spreadMainImageUrls(currentSpread).slice(0, 4), [currentSpread]);
 
     const jumpToPageNumber = useCallback(
         (pageNum) => {
@@ -1428,6 +1858,16 @@ export default function SmarterPokerMagazineIssueReaderPage({
     const robotsDirective = issue?.isPreview ? ['noindex', 'follow'].join(',') : 'index,follow';
     const printHref = `/hub/magazine/print/${manifest.slug}${issue?.isPreview ? '?preview=1' : ''}`;
     const pdfDownloadHref = `/api/news/magazine-pdf?issue=${encodeURIComponent(manifest.slug)}&download=1${issue?.isPreview ? '&preview=1' : ''}`;
+    const isDraftPreview = Boolean(issue?.isPreview);
+    const handlePdfDownloadClick = useCallback(
+        (e) => {
+            // A draft PDF is admin-only, and a plain link carries no Authorization header.
+            if (!isDraftPreview) return;
+            e.preventDefault();
+            downloadAdminDraftPdf(pdfDownloadHref, `Smarter-Poker-Magazine-${manifest.slug}.pdf`).catch(() => {});
+        },
+        [isDraftPreview, pdfDownloadHref, manifest.slug]
+    );
     const isCurrentPageBookmarked = bookmarkedPages.includes(activePageNumber);
 
     const jsonLd = {
@@ -1466,6 +1906,8 @@ export default function SmarterPokerMagazineIssueReaderPage({
             },
         ],
     };
+
+    const readerPages = useMemo(() => sortReaderPages(pages), [pages]);
 
     const tocEntries = useMemo(() => {
         if (Array.isArray(manifest.toc) && manifest.toc.length > 0) {
@@ -1507,9 +1949,17 @@ export default function SmarterPokerMagazineIssueReaderPage({
                 />
                 <style
                     dangerouslySetInnerHTML={{
-                        __html: '@media (max-width: 899px) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-wrap:not(.sp-mag-flipbook-spread-zoomed) { max-width: 570px !important; } .sp-mag-flipbook-spread-wrap.sp-mag-flipbook-spread-zoomed { max-width: 770px !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
+                        __html: [
+                            '@media (max-width: 899px) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-wrap:not(.sp-mag-flipbook-spread-zoomed) { max-width: 570px !important; } .sp-mag-flipbook-spread-wrap.sp-mag-flipbook-spread-zoomed { max-width: 770px !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
+                            '.sp-mag-phone-reader-tip { display: none; }',
+                            '@media (max-width: 600px) { .sp-mag-toolbar-actions { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; width: 100%; padding-bottom: 2px; } .sp-mag-toolbar-actions::-webkit-scrollbar { display: none; } .sp-mag-toolbar-actions > * { flex: 0 0 auto; white-space: nowrap; } .sp-mag-phone-reader-tip { display: flex; } .sp-mag-flipbook-main { padding-top: 12px !important; } }',
+                        ].join('\n'),
                     }}
                 />
+                {viewMode === 'flipbook' &&
+                    currentSpreadPreloadUrls.map((url) => (
+                        <link key={`mag-preload:${url}`} rel="preload" as="image" href={url} />
+                    ))}
                 <script
                     key="magazine-issue-jsonld"
                     type="application/ld+json"
@@ -1564,7 +2014,10 @@ export default function SmarterPokerMagazineIssueReaderPage({
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div
+                        className="sp-mag-toolbar-actions"
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+                    >
                         <button
                             type="button"
                             onClick={() => setViewMode('flipbook')}
@@ -1696,6 +2149,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
 
                         <a
                             href={pdfDownloadHref}
+                            onClick={handlePdfDownloadClick}
                             style={{
                                 background: '#05070a',
                                 color: '#4fc1b3',
@@ -2071,6 +2525,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
 
                 {viewMode === 'flipbook' ? (
                     <main
+                        className="sp-mag-flipbook-main"
                         style={{
                             padding: '24px 16px 96px 16px',
                             overflowX: zoomed ? 'auto' : 'hidden',
@@ -2079,17 +2534,52 @@ export default function SmarterPokerMagazineIssueReaderPage({
                         }}
                     >
                         <div
+                            className="sp-mag-phone-reader-tip"
+                            role="note"
+                            style={{
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                                maxWidth: '570px',
+                                margin: '0 auto 12px auto',
+                                padding: '8px 12px',
+                                background: '#0b1520',
+                                border: '1px solid #1b2c3d',
+                                borderRadius: 0,
+                                fontSize: '12.5px',
+                                fontWeight: 700,
+                                color: '#9fb3c8',
+                            }}
+                        >
+                            <span>Tip: Reader View Is Easier To Read On A Phone</span>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('reader')}
+                                style={{
+                                    flexShrink: 0,
+                                    background: '#4fc1b3',
+                                    color: '#05070a',
+                                    border: 'none',
+                                    borderRadius: 0,
+                                    padding: '6px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: 900,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Open Reader View
+                            </button>
+                        </div>
+                        <div
+                            ref={spreadWrapRef}
                             className={`sp-mag-flipbook-spread-wrap${zoomed ? ' sp-mag-flipbook-spread-zoomed' : ''}`}
                             style={{
-                                maxWidth: zoomed
-                                    ? currentSpread.pages.length === 2
-                                        ? '1540px'
-                                        : '770px'
-                                    : currentSpread.pages.length === 2
-                                      ? '1140px'
-                                      : '570px',
+                                // Capped by the viewport height so a whole spread and its
+                                // prev/next controls fit on screen (pages are 8.375 x 10.875).
+                                maxWidth: spreadMaxWidth({ pageCount: currentSpread.pages.length, zoomed }),
                                 width: zoomed ? '135%' : '100%',
                                 margin: '0 auto',
+                                scrollMarginTop: 'calc(clamp(58px, 10.2vw, 168px) + 8px)',
                                 transition: 'max-width 0.22s ease, width 0.22s ease',
                             }}
                         >
@@ -2202,6 +2692,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
                                             value={boundedSpreadIndex}
                                             onChange={(e) => {
                                                 const nextIdx = Number(e.target.value);
+                                                turnScrollPendingRef.current = true;
                                                 setSpreadIndex(nextIdx);
                                                 const firstPage = Number(spreads[nextIdx]?.pages?.[0]?.pageNumber || 1);
                                                 setActivePageNumber(firstPage);
@@ -2238,7 +2729,7 @@ export default function SmarterPokerMagazineIssueReaderPage({
                                     marginBottom: '6px',
                                 }}
                             >
-                                {`Clean Mobile Reader \u2022 Volume ${manifest.volumeNumber} Issue ${manifest.issueNumber}`}
+                                {readerEditionLabel(manifest)}
                             </div>
                             <h1
                                 style={{
@@ -2256,39 +2747,35 @@ export default function SmarterPokerMagazineIssueReaderPage({
                             </p>
                         </section>
 
-                        {MAGAZINE_TOC_GROUPS.map((grp) => {
-                            const sectionPages = pages.filter(
-                                (p) =>
-                                    p.kind !== 'front_cover' &&
-                                    p.kind !== 'toc_left' &&
-                                    p.kind !== 'toc_right' &&
-                                    (p.tocGroup || 'departments') === grp.key
-                            );
-                            if (sectionPages.length === 0) return null;
+                        {readerPages.map((page, idx) => {
+                            const groupKey = page.tocGroup || 'departments';
+                            const prevGroupKey = idx > 0 ? readerPages[idx - 1].tocGroup || 'departments' : '';
+                            const groupLabel =
+                                MAGAZINE_TOC_GROUPS.find((grp) => grp.key === groupKey)?.label || '';
                             return (
-                                <section key={grp.key} style={{ marginBottom: '30px' }}>
-                                    <h2
-                                        style={{
-                                            margin: '0 0 14px 0',
-                                            fontSize: '15px',
-                                            fontWeight: 900,
-                                            letterSpacing: '1.8px',
-                                            textTransform: 'uppercase',
-                                            color: '#60a5fa',
-                                            borderBottom: '1px solid #1b2c3d',
-                                            paddingBottom: '8px',
-                                        }}
-                                    >
-                                        {grp.label}
-                                    </h2>
-                                    {sectionPages.map((page) => (
-                                        <ArticleReaderSectionCard
-                                            key={page.pageNumber}
-                                            page={page}
-                                            onJumpFlipbookPage={jumpToPageNumber}
-                                        />
-                                    ))}
-                                </section>
+                                <div key={page.pageNumber}>
+                                    {groupKey !== prevGroupKey && groupLabel && (
+                                        <h2
+                                            style={{
+                                                margin: idx === 0 ? '0 0 14px 0' : '30px 0 14px 0',
+                                                fontSize: '15px',
+                                                fontWeight: 900,
+                                                letterSpacing: '1.8px',
+                                                textTransform: 'uppercase',
+                                                color: '#60a5fa',
+                                                borderBottom: '1px solid #1b2c3d',
+                                                paddingBottom: '8px',
+                                            }}
+                                        >
+                                            {groupLabel}
+                                        </h2>
+                                    )}
+                                    <ArticleReaderSectionCard
+                                        page={page}
+                                        readerIndex={idx}
+                                        onJumpFlipbookPage={jumpToPageNumber}
+                                    />
+                                </div>
                             );
                         })}
                     </main>

@@ -1659,16 +1659,33 @@ export async function harvestWeeklyWireEditionToVault(
         const cleanTitle = stripMagazineDashes(normalizeEditorialTitle(a.title)).slice(0, 500);
         if (!cleanTitle) continue;
         const allowNet = Date.now() < deadlineMs - 500;
-        const vaultImg = await vaultMagazineImage(client, {
-            sourceUrl: allowNet ? a.image_url || '' : '',
-            issuePeriod: period,
-            hintKey: `wire-art:${a.id}`,
-            fallbackHeadline: cleanTitle,
-            fallbackTag: 'Weekly Wire Pick',
-            fetchImpl,
-            assertFetchableFn,
-            timeoutMs: Math.min(3500, Math.max(400, deadlineMs - Date.now())),
-        });
+        // A story already vaulted with a real photo keeps it: banking the wire
+        // must never replace a real photograph with an editorial plate when
+        // this run's download fails.
+        const existingArt = existingMap.get(`poker_news::${String(a.id)}`);
+        const vaultImg =
+            existingArt?.vaulted_image_url &&
+            existingArt.vaulted_image_url !== IMAGE_VAULT_FALLBACK_URL &&
+            existingArt?.vaulted_master_url &&
+            !isVanguardPlateVaultRecord(existingArt)
+                ? {
+                      vaultedImageUrl: existingArt.vaulted_image_url,
+                      vaultedMasterUrl: existingArt.vaulted_master_url,
+                      storagePath: existingArt.vaulted_storage_path || null,
+                      width: Number(existingArt.image_width || 1200),
+                      height: Number(existingArt.image_height || 800),
+                      usedFallback: false,
+                  }
+                : await vaultMagazineImage(client, {
+                      sourceUrl: allowNet ? a.image_url || '' : '',
+                      issuePeriod: period,
+                      hintKey: `wire-art:${a.id}`,
+                      fallbackHeadline: cleanTitle,
+                      fallbackTag: 'Weekly Wire Pick',
+                      fetchImpl,
+                      assertFetchableFn,
+                      timeoutMs: Math.min(3500, Math.max(400, deadlineMs - Date.now())),
+                  });
 
         let bodyParagraphs = [];
         if (allowNet && a.source_url && i < 2) {
@@ -1713,6 +1730,7 @@ export async function harvestWeeklyWireEditionToVault(
                         byline: stripMagazineDashes(a.source_name || 'Weekly Wire'),
                         wireEditionNumber: edition.editionNumber || null,
                         campaignId: campaignId || null,
+                        usedFallbackImage: Boolean(vaultImg.usedFallback),
                     },
                 },
                 existingMap

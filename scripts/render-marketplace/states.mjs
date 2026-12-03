@@ -34,9 +34,9 @@ export const STATES = [
   { name: 'orders-populated', path: '/hub/diamond-store/orders', ready: 'text=/Merchandise Order/' },
   { name: 'order-detail', path: `/hub/diamond-store/orders/${F.ORDER_ID}?source=merchandise`, ready: 'text=/Diamond Altitude Hoodie/' },
   { name: 'wishlist-populated', path: '/hub/diamond-store/wishlist', ready: 'text=/500 Piece Chip Set|Premium Playing Cards/' },
-  { name: 'merch-purchase-dialog', path: '/hub/merch-store', ready: 'button[aria-label^="Buy Diamond Altitude Hoodie With"]', viewport: true,
+  { name: 'merch-image-lightbox', path: '/hub/merch-store/hoodie-neural', ready: 'button[aria-label^="Inspect "]', viewport: true,
     act: async (p) => {
-      await p.locator('button[aria-label^="Buy Diamond Altitude Hoodie With"][aria-label$="Diamonds"]').first().click();
+      await p.locator('button[aria-label^="Inspect "]').first().click();
       await p.waitForSelector('[role="dialog"]:visible', { timeout: 15000 });
     } },
   { name: 'help-dialog-diamond-store', path: '/hub/diamond-store', ready: 'button[aria-label="Help For Diamond Store"]', viewport: true,

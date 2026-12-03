@@ -42,9 +42,20 @@ const appCssImports = [...APP.matchAll(/^import\s+'(\.\.\/[^']+\.css)';/gm)].map
 // Moving one out of _app is proven safe by a live cascade comparison (computed
 // style of every element, before and after, at 375px and 1280px) and recorded
 // here. Add a world to this list when you move it; never move one back.
+const VIDEO_LIBRARY_SCOPE = { scope: /\.vl-|\.video-library-page/, rootPrefix: '--vl-', name: 'the Video Library' };
 const PAGE_SCOPED_WORLD_CSS = {
-  'src/styles/worlds/video-library.css': { classPattern: /(?:["'`\s{]|^)vl-[a-z]|video-library-page/ },
-  'src/styles/worlds/video-library-pages.css': { classPattern: /(?:["'`\s{]|^)vl-[a-z]|video-library-page/ },
+  'src/styles/worlds/video-library.css': { classPattern: /(?:["'`\s{]|^)vl-[a-z]|video-library-page/, ...VIDEO_LIBRARY_SCOPE },
+  'src/styles/worlds/video-library-pages.css': { classPattern: /(?:["'`\s{]|^)vl-[a-z]|video-library-page/, ...VIDEO_LIBRARY_SCOPE },
+  // 2026-12-02: the Nightly Trivia Tournament sheet grew past the _app budget
+  // with the live deck. Every rule hangs off .trivia-tournaments-page or a tt-
+  // class, and only pages/hub/trivia/tournaments.js renders that markup.
+  // Checked in the mocked page harness at 375, 390 and 1440 wide after the move.
+  'src/styles/worlds/trivia-console-tournaments.css': {
+    classPattern: /trivia-tournaments-page/,
+    scope: /\.trivia-tournaments-page|\.tt-[a-z]/,
+    rootPrefix: '--tt-',
+    name: 'the Nightly Trivia Tournament',
+  },
 };
 
 test('page-scoped world stylesheets are never imported by _app', () => {
@@ -95,7 +106,34 @@ test('every page that renders Video Library markup imports its stylesheets first
   }
 });
 
-test('Video Library CSS only styles Video Library markup', () => {
+test('the Nightly Trivia Tournament page imports its stylesheet first, and nothing else renders its markup', () => {
+  const css = 'src/styles/worlds/trivia-console-tournaments.css';
+  const sources = walkPages('pages').map((rel) => [rel, read(rel)]);
+  const users = sources.filter(([rel, src]) =>
+    rel !== path.normalize('pages/_app.js') && PAGE_SCOPED_WORLD_CSS[css].classPattern.test(src)
+  );
+  assert.deepEqual(users.map(([rel]) => rel), [path.normalize('pages/hub/trivia/tournaments.js')]);
+  for (const [rel, src] of users) {
+    const imports = [...src.matchAll(/^import\s+(?:[^'";]+?\s+from\s+)?'([^']+)';/gm)].map((m) => m[1]);
+    assert.equal(path.normalize(path.join(path.dirname(rel), imports[0])), path.normalize(css), `${rel}: first import`);
+  }
+});
+
+// Splits a selector list on top-level commas only, so :is(a, b) stays whole.
+function splitSelectorList(list) {
+  const out = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of list) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) { out.push(current); current = ''; } else current += ch;
+  }
+  out.push(current);
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+test('page-scoped world CSS only styles its own world markup', () => {
   // The move is safe because every rule hangs off a vl- class or
   // .video-library-page (plus :root tokens named --vl-*). A bare selector here
   // would have styled every page while the file was global and would now
@@ -103,16 +141,18 @@ test('Video Library CSS only styles Video Library markup', () => {
   for (const css of Object.keys(PAGE_SCOPED_WORLD_CSS)) {
     const text = read(css).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/([^{}@;]+)\{/g)) {
-      for (const selector of m[1].split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const selector of splitSelectorList(m[1])) {
         if (/^(from|to|\d+%)$/.test(selector) || /^(media|supports|container|keyframes)\b/.test(selector)) continue;
         if (/\)$/.test(selector) && !/[.#:[]/.test(selector)) continue; // tail of an @media condition
-        const ok = /\.vl-|\.video-library-page/.test(selector) || selector === ':root';
-        assert.ok(ok, `${css}: selector "${selector}" is not scoped to the Video Library`);
+        const world = PAGE_SCOPED_WORLD_CSS[css];
+        const ok = world.scope.test(selector) || selector === ':root';
+        assert.ok(ok, `${css}: selector "${selector}" is not scoped to ${world.name}`);
       }
     }
     for (const m of text.matchAll(/:root\s*\{([^}]*)\}/g)) {
       const props = m[1].split(';').map((d) => d.split(':')[0].trim()).filter(Boolean);
-      assert.ok(props.every((p) => p.startsWith('--vl-')), `${css}: :root declares non --vl- properties`);
+      const prefix = PAGE_SCOPED_WORLD_CSS[css].rootPrefix;
+      assert.ok(props.every((p) => p.startsWith(prefix)), `${css}: :root declares non ${prefix} properties`);
     }
   }
 });

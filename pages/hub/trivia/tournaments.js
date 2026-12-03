@@ -1,3 +1,5 @@
+// Page-scoped world CSS (site-wide payload budget): only this page renders tournament markup.
+import '../../../src/styles/worlds/trivia-console-tournaments.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -18,6 +20,9 @@ import NightlyReminderButton from '../../../src/components/trivia/NightlyReminde
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
 import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
+import TournamentEventSwitcher from '../../../src/components/trivia/tournaments/TournamentEventSwitcher';
+import { eventEyebrow } from '../../../src/components/trivia/tournaments/eventSlots.mjs';
+import { RoundStartSplash, TournamentCelebration, TournamentDeskSkeleton } from '../../../src/components/trivia/tournaments/TournamentLiveMoments';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -229,6 +234,7 @@ function TournamentPageExperience({ user, authLoading }) {
     const [online, setOnline] = useState(true);
     const [tournamentId, setTournamentId] = useState(null);
     const [tournament, setTournament] = useState(null);
+    const [scheduleInstances, setScheduleInstances] = useState([]);
     const [summary, setSummary] = useState(null);
     const [myRun, setMyRun] = useState(null);
     const [currentMatch, setCurrentMatch] = useState(null);
@@ -244,6 +250,7 @@ function TournamentPageExperience({ user, authLoading }) {
     useTournamentFrameInsets(pageRootRef);
     const [answerFeedback, setAnswerFeedback] = useState(null);
     const [recapDialogKey, setRecapDialogKey] = useState('');
+    const [celebrationKey, setCelebrationKey] = useState('');
     const [bracketRound, setBracketRound] = useState(1);
     const [bracketQuery, setBracketQuery] = useState('');
     const [fieldQuery, setFieldQuery] = useState('');
@@ -288,6 +295,34 @@ function TournamentPageExperience({ user, authLoading }) {
     }
 
     useEffect(() => () => requestAuthorityRef.current.invalidateAll(), []);
+
+    // Show-up tracking: allow-listed engagement events only (no ids, no answers).
+    const trackEngagement = useCallback((action, extra = {}) => {
+        journeyTrackerRef.current?.track('nightly_tournament', 'engagement', {
+            source: 'nightly_tournament',
+            action,
+            ...extra,
+        });
+    }, []);
+    const engagementTabSeenRef = useRef(false);
+    useEffect(() => {
+        // The first value is the default tab, not a choice the player made.
+        if (!engagementTabSeenRef.current) { engagementTabSeenRef.current = true; return; }
+        trackEngagement('view_tab', { tab: activeTab });
+    }, [activeTab, trackEngagement]);
+    useEffect(() => {
+        if (detailsOpen) trackEngagement('open_event_details');
+    }, [detailsOpen, trackEngagement]);
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        const actions = { enter: 'deck_enter', play: 'deck_play', 'sign-in': 'deck_sign_in' };
+        const onDeckTap = (event) => {
+            const kind = event.target?.closest?.('[data-deck-cta]')?.getAttribute('data-deck-cta');
+            if (kind && actions[kind]) trackEngagement(actions[kind]);
+        };
+        document.addEventListener('click', onDeckTap, true);
+        return () => document.removeEventListener('click', onDeckTap, true);
+    }, [trackEngagement]);
 
     // Single authoritative URL-tab resolver: explicit deep-link query params
     // (?tab=club-nights, ?clubCode=..., ?challenge=...) ALWAYS take precedence
@@ -478,6 +513,7 @@ function TournamentPageExperience({ user, authLoading }) {
         const selected = chooseTournamentInstance(payload.instances, requestedId);
         setViewingHistoricalId(null);
         beginTournamentContext(selected?.tournamentId || null);
+        setScheduleInstances(Array.isArray(payload.instances) ? payload.instances : []);
         setTournament(selected);
         if (!selected) setPageState('ready');
         return selected;
@@ -1348,6 +1384,9 @@ function TournamentPageExperience({ user, authLoading }) {
 
     // Post-Elimination "Why You Busted" 1-card leak summary (only unlocks once
     // server settlement opens /api/trivia/session-review for the lost round).
+    // The review stays locked until the round closes for every matchup, so the
+    // read repeats when the bracket moves to its next round.
+    const eliminationReviewRound = Number(summary?.currentRound) || 0;
     useEffect(() => {
         const lostSessionId = postRoundRecap?.result === 'lost' ? postRoundRecap?.sessionId : null;
         if (!signedIn || !lostSessionId) {
@@ -1381,7 +1420,7 @@ function TournamentPageExperience({ user, authLoading }) {
             }
         })();
         return () => controller.abort();
-    }, [postRoundRecap?.decidedReason, postRoundRecap?.result, postRoundRecap?.roundNumber, postRoundRecap?.sessionId, signedIn]);
+    }, [eliminationReviewRound, postRoundRecap?.decidedReason, postRoundRecap?.result, postRoundRecap?.roundNumber, postRoundRecap?.sessionId, signedIn]);
     const myBracketFocus = useMemo(
         () => findMyBracketFocus({ myRun }),
         [myRun],
@@ -1403,7 +1442,28 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         setRecapDialogKey(recapKey);
     }, [recapKey, signedIn]);
-    const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion);
+    // Champion or paid finish: one full-screen celebration per event, from the
+    // settlement receipt only. It waits for the round recap to be dismissed.
+    const celebrateKind = tournamentId && myRun?.entered
+        && (myRun?.entrant?.status === 'champion' || Number(receipt?.payout?.amount) > 0)
+        ? `${tournamentId}:${myRun?.entrant?.status === 'champion' ? 'champion' : 'paid'}:${Number(receipt?.payout?.amount) > 0 ? 'receipt' : 'pending'}`
+        : '';
+    useEffect(() => {
+        if (!celebrateKind || !signedIn || typeof window === 'undefined') return;
+        const storageKey = `sp.trivia.nightly-celebrated:${celebrateKind}`;
+        try {
+            if (window.sessionStorage?.getItem(storageKey) === '1') return;
+            window.sessionStorage?.setItem(storageKey, '1');
+        } catch {
+            // Storage unavailable: the celebration still shows once for this page view.
+        }
+        setCelebrationKey(celebrateKind);
+    }, [celebrateKind, signedIn]);
+    const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion && !(celebrationKey && celebrationKey === celebrateKind));
+    const celebrationOpen = Boolean(celebrationKey && celebrationKey === celebrateKind && !activeQuestion);
+    useEffect(() => {
+        if (recapDialogOpen) trackEngagement('open_recap');
+    }, [recapDialogOpen, trackEngagement]);
 
     const jumpToMyMatch = useCallback(() => {
         if (!myBracketFocus) return;
@@ -1604,7 +1664,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
                             <TriviaConsole eyebrow="Nightly Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="8 PM Central Every Night" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
-                                <TournamentStateBanner title="Opening Tournament Desk" message="Reading The Official Schedule And Your Active Run." tone="muted" />
+                                <TournamentDeskSkeleton />
                             </TriviaConsole>
                         ) : null}
 
@@ -1676,7 +1736,7 @@ function TournamentPageExperience({ user, authLoading }) {
 
                         {pageState === 'ready' && tournament && !activeQuestion ? (
                             <TriviaConsole
-                                eyebrow="8 PM CT Nightly"
+                                eyebrow={eventEyebrow(tournament)}
                                 title={title}
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
@@ -1685,6 +1745,15 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TournamentEventSwitcher
+                                    instances={scheduleInstances}
+                                    selectedId={tournamentId}
+                                    nowMs={nowMs}
+                                    disabled={Boolean(pending)}
+                                    onSelect={(eventId) => {
+                                        void router.replace({ pathname: router.pathname, query: { ...router.query, tournamentId: eventId } }, undefined, { shallow: true });
+                                    }}
+                                />
                                 <TournamentCommandDeck
                                     tournament={tournament}
                                     summary={summary}
@@ -1715,6 +1784,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     summary={summary}
                                     myRun={myRun}
                                     featuredMatchups={spectatorMatchups.length > 0 ? spectatorMatchups : (bracket?.items || []).slice(0, 4)}
+                                    followCandidates={bracket?.items || []}
                                     champion={summary?.result?.champion || null}
                                     nowMs={nowMs}
                                     realtimeConnected={realtimeSync.connected}
@@ -1866,6 +1936,19 @@ function TournamentPageExperience({ user, authLoading }) {
                     sessionId={reviewSessionId}
                     title="Tournament Round Review"
                 />
+                {pageState === 'ready' && tournament ? (
+                    <RoundStartSplash current={myRun?.current || null} nowMs={nowMs} hasQuestion={Boolean(activeQuestion)} />
+                ) : null}
+                {celebrationOpen ? (
+                    <TournamentCelebration
+                        tournament={tournament}
+                        myRun={myRun}
+                        receipt={receipt}
+                        viewState={viewState}
+                        onClose={() => setCelebrationKey('')}
+                        onShare={canShareResult ? () => { setCelebrationKey(''); setShareCardOpen(true); } : null}
+                    />
+                ) : null}
                 <TriviaConsoleDialog
                     open={recapDialogOpen}
                     onClose={() => setRecapDialogKey('')}

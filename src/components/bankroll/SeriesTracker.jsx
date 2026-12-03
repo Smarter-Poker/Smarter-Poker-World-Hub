@@ -28,7 +28,7 @@ import { formatCurrency, formatCurrencyWithSign } from '../../lib/bankroll/curre
 import toast from '../../stores/toastStore';
 import TripReport from './TripReport';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
-import { dateRangeProblem, entryNet, summarizeByTrip, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
+import { dateRangeProblem, entryNet, summarizeTripEntries, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash Games',
@@ -67,13 +67,13 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     const liveSeriesStats = useMemo(() => {
         if (!activeSeries) return null;
         if (entriesError) return activeSeries;
-        const summary = summarizeByTrip(seriesEntries.map(e => ({ ...e, trip_id: activeSeries.id }))).get(activeSeries.id);
+        const summary = summarizeTripEntries(seriesEntries);
         return {
             ...activeSeries,
-            totalNet: summary ? summary.totalNet : 0,
-            sessionCount: summary ? summary.sessionCount : 0,
-            totalExpenses: summary ? summary.totalExpenses : 0,
-            categoryBreakdown: summary ? summary.categoryBreakdown : {},
+            totalNet: summary.totalNet,
+            sessionCount: summary.sessionCount,
+            totalExpenses: summary.totalExpenses,
+            categoryBreakdown: summary.categoryBreakdown,
         };
     }, [activeSeries, seriesEntries, entriesError]);
 

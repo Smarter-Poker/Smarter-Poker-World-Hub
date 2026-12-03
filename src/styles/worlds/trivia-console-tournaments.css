@@ -537,6 +537,14 @@
         white-space: nowrap;
     }
 
+    /* The shared .tc-word font scales with the console width (2.6cqw), which
+       reads 30px and up in the wide desktop console. Hold the bracket, field
+       and results controls at the same size as the rest of the desk. */
+    .trivia-tournaments-page .tt-center .tc-word {
+        padding-inline: 14px;
+        font-size: 14px;
+    }
+
     .trivia-tournaments-page .tt-bracket-scroll {
         max-height: 720px;
     }
@@ -1309,6 +1317,11 @@
         display: none !important;
     }
 
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header h1 {
+        font-size: clamp(16px, 3.4vw, 20px) !important;
+        line-height: 1.15;
+    }
+
     .trivia-tournaments-page .tt-deck {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         align-items: center;
@@ -1380,13 +1393,372 @@
         font-size: 20px;
     }
 
+    /* Short phones: the deck gives up height so the tab strip and the open
+       view stay on screen (the seat dock and the sign-up bar shrink the frame). */
     .trivia-tournaments-page .tt-deck {
-        gap: 8px;
-        padding-block: 10px;
+        gap: 6px;
+        padding: 8px 10px 10px;
     }
 
-    .trivia-tournaments-page .tt-clock__digits {
-        font-size: clamp(30px, 10vw, 44px);
+    .trivia-tournaments-page .tt-deck .tt-clock {
+        gap: 3px;
+    }
+
+    .trivia-tournaments-page .tt-deck .tt-clock__tile {
+        min-width: 52px;
+        padding: 3px 6px 2px;
+    }
+
+    .trivia-tournaments-page .tt-deck .tt-clock__digits {
+        font-size: clamp(26px, 8.5vw, 36px);
+    }
+
+    .trivia-tournaments-page .tt-deck .tt-clock__colon {
+        font-size: clamp(24px, 8vw, 32px);
+    }
+
+    .trivia-tournaments-page .tt-deck .tt-clock__caption {
+        font-size: 9px;
+    }
+
+    .trivia-tournaments-page .tt-deck__note {
+        font-size: 12px;
+        line-height: 1.3;
+    }
+
+    .trivia-tournaments-page .tt-deck__stat {
+        gap: 1px;
+        padding: 4px 4px 5px;
+    }
+
+    .trivia-tournaments-page .tt-deck__stat dt {
+        font-size: 10px;
+    }
+
+    .trivia-tournaments-page .tt-deck__stat dd {
+        font-size: 15px;
+    }
+
+    .trivia-tournaments-page .tt-deck__cta {
+        min-height: 46px;
+        padding-block: 8px;
+    }
+
+    .trivia-tournaments-page .tt-console-grid {
+        min-height: 170px;
+    }
+}
+
+/* Follow a player and the Watch Final prompt (spectator desk). */
+.trivia-tournaments-page .tt-follow {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.trivia-tournaments-page .tt-follow__final {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: var(--sd-navy, #0a1829);
+    text-align: center;
+}
+
+/* Live moments: race bar, final seconds, round-start splash, celebration, skeleton. */
+.trivia-tournaments-page .tt-race {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+    background: #040d18;
+}
+
+.trivia-tournaments-page .tt-race__lane {
+    display: grid;
+    grid-template-columns: minmax(56px, 30%) minmax(0, 1fr) 52px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.trivia-tournaments-page .tt-race__name {
+    overflow: hidden;
+    color: var(--sd-white-ink, #f2f7ff);
+    font: 700 12px / 1.2 Inter, system-ui, sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trivia-tournaments-page .tt-race__track {
+    display: block;
+    height: 10px;
+    background: #0a1829;
+    box-shadow: inset 0 0 0 1px rgb(189 208 226 / 30%);
+    overflow: hidden;
+}
+
+.trivia-tournaments-page .tt-race__fill {
+    display: block;
+    width: var(--tt-race, 0%);
+    height: 100%;
+    transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.trivia-tournaments-page .tt-race__fill--you {
+    background: var(--sd-house-green, #4ade80);
+}
+
+.trivia-tournaments-page .tt-race__fill--opponent {
+    background: var(--sd-ice, #86daff);
+}
+
+.trivia-tournaments-page .tt-race__count {
+    color: var(--sd-silver, #bdd0e2);
+    font: 800 12px / 1 Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.trivia-tournaments-page .tt-race__status {
+    color: var(--sd-silver, #bdd0e2);
+    font: 700 11px / 1.2 Inter, system-ui, sans-serif;
+    text-align: center;
+}
+
+.trivia-tournaments-page .tt-race[data-race-lead='you'] .tt-race__status {
+    color: var(--sd-house-green, #4ade80);
+}
+
+.trivia-tournaments-page .tt-play[data-final-seconds='true'] {
+    animation: tt-final-seconds 1s ease-in-out infinite;
+}
+
+.tt-splash {
+    position: fixed;
+    z-index: 1200;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    background: rgb(4 13 24 / 82%);
+    pointer-events: none;
+}
+
+.tt-splash__label {
+    color: #86daff;
+    font: 800 clamp(16px, 5vw, 24px) / 1.2 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
+    letter-spacing: 0.04em;
+}
+
+.tt-splash__big {
+    color: #f2f7ff;
+    font: 900 clamp(96px, 34vw, 200px) / 0.95 Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 44px rgb(134 218 255 / 70%);
+    animation: tt-splash-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.tt-splash[data-round-start-splash='go'] .tt-splash__big {
+    color: #4ade80;
+    text-shadow: 0 0 44px rgb(74 222 128 / 70%);
+}
+
+.trivia-tournaments-page.tt-celebrate {
+    position: fixed;
+    z-index: 1300;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgb(4 13 24 / 94%);
+    overflow: hidden auto;
+}
+
+.trivia-tournaments-page .tt-celebrate__rain {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.trivia-tournaments-page .tt-celebrate__rain span {
+    position: absolute;
+    top: -24px;
+    left: var(--tt-rain-x, 50%);
+    width: 12px;
+    height: 12px;
+    background: var(--sd-house-green, #4ade80);
+    transform: rotate(45deg);
+    animation: tt-rain var(--tt-rain-time, 2.8s) var(--tt-rain-delay, 0s) linear infinite;
+}
+
+.trivia-tournaments-page .tt-celebrate__rain span:nth-child(3n) {
+    background: var(--sd-ice, #86daff);
+}
+
+.trivia-tournaments-page .tt-celebrate__rain span:nth-child(4n) {
+    width: 8px;
+    height: 8px;
+    background: var(--sd-white-ink, #f2f7ff);
+}
+
+.trivia-tournaments-page .tt-celebrate__card {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    justify-items: center;
+    width: min(100%, 460px);
+    padding: 22px 18px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: var(--sd-navy, #0a1829);
+    box-shadow: 0 0 60px rgb(74 222 128 / 30%), inset 0 34px 46px -30px rgb(25 129 236 / 55%);
+    text-align: center;
+    animation: tt-badge-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.trivia-tournaments-page .tt-celebrate__card > .tt-recap__stats {
+    width: 100%;
+}
+
+.trivia-tournaments-page .tt-celebrate__eyebrow {
+    color: var(--sd-ice, #86daff);
+    font: 800 13px / 1.3 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.trivia-tournaments-page .tt-celebrate__title {
+    margin: 0;
+    font: 900 clamp(40px, 13vw, 64px) / 1 'Arial Narrow', 'Roboto Condensed', Inter, system-ui, sans-serif !important;
+    text-shadow: 0 0 34px rgb(74 222 128 / 55%);
+}
+
+.trivia-tournaments-page .tt-celebrate__amount {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+}
+
+.trivia-tournaments-page .tt-celebrate__amount strong {
+    font: 900 clamp(44px, 15vw, 72px) / 1 Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.trivia-tournaments-page .tt-celebrate__amount span {
+    color: var(--sd-silver, #bdd0e2);
+    font: 700 14px / 1.3 Inter, system-ui, sans-serif;
+}
+
+.trivia-tournaments-page .tt-celebrate__continue {
+    animation: none;
+}
+
+.trivia-tournaments-page .tt-skeleton {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.trivia-tournaments-page .tt-skeleton__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.trivia-tournaments-page .tt-skeleton :is(.tt-skeleton__bar, .tt-skeleton__stat, .tt-skeleton__clock span, .tt-skeleton__tabs span) {
+    display: block;
+    background: #0e2236;
+    animation: tt-skeleton-breathe 1.4s ease-in-out infinite;
+}
+
+.trivia-tournaments-page .tt-skeleton__bar {
+    height: 14px;
+}
+
+.trivia-tournaments-page .tt-skeleton__bar--chip {
+    width: 42%;
+}
+
+.trivia-tournaments-page .tt-skeleton__bar--when {
+    width: 22%;
+}
+
+.trivia-tournaments-page .tt-skeleton__bar--short {
+    width: 60%;
+}
+
+.trivia-tournaments-page .tt-skeleton__bar--cta {
+    height: 52px;
+}
+
+.trivia-tournaments-page .tt-skeleton__clock {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+}
+
+.trivia-tournaments-page .tt-skeleton__clock span {
+    width: clamp(58px, 19vw, 96px);
+    height: clamp(64px, 20vw, 92px);
+}
+
+.trivia-tournaments-page .tt-skeleton__stat {
+    height: 58px;
+}
+
+.trivia-tournaments-page .tt-skeleton__tabs span {
+    flex: 1 1 0;
+    height: 44px;
+}
+
+.trivia-tournaments-page .tt-skeleton__pane {
+    min-height: 120px;
+}
+
+@keyframes tt-final-seconds {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(255 91 110 / 0%); }
+    50% { box-shadow: 0 0 0 3px rgb(255 91 110 / 85%), 0 0 30px rgb(255 91 110 / 45%); }
+}
+
+@keyframes tt-splash-pop {
+    0% { opacity: 0; transform: scale(1.9); }
+    25% { opacity: 1; transform: scale(1); }
+    80% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0.25; transform: scale(0.82); }
+}
+
+@keyframes tt-rain {
+    0% { transform: translateY(0) rotate(45deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(405deg); opacity: 0.4; }
+}
+
+@keyframes tt-skeleton-breathe {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trivia-tournaments-page :is(.tt-play[data-final-seconds='true'], .tt-celebrate__card, .tt-celebrate__rain span, .tt-skeleton__bar, .tt-skeleton__stat, .tt-skeleton__clock span, .tt-skeleton__tabs span),
+    .tt-splash__big {
+        animation: none !important;
+    }
+
+    .trivia-tournaments-page .tt-play[data-final-seconds='true'] {
+        box-shadow: 0 0 0 3px rgb(255 91 110 / 85%);
+    }
+
+    .trivia-tournaments-page .tt-race__fill {
+        transition: none;
     }
 }
 
@@ -1488,4 +1860,24 @@
         margin-bottom: 0;
         padding: 10px 12px;
     }
+}
+
+/* Event switcher: shown only when the schedule carries two public events a day. */
+.trivia-tournaments-page .tt-event-switch {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 16 / 4px stretch;
+    background: var(--sd-navy, #0a1829);
+}
+
+.trivia-tournaments-page .tt-event-switch .tc-word {
+    flex: 1 1 120px;
+    min-height: 44px;
+    white-space: normal;
 }

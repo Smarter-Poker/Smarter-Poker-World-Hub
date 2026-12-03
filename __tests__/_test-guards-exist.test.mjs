@@ -458,6 +458,7 @@ import './training-reference-is-public-c.test.mjs';
 // distinct middle artworks, a black canvas, the schema focus ring and the
 // default-off PvP and Tournament gates.
 import './trivia-console-contract.test.mjs';
+import './trivia-second-daily-start.law.test.mjs';
 import './trivia-pvp-containment.test.mjs';
 // Trivia Phase 5: server-owned PvP engine v2 (stable 20-45 s horse deadline, human first, ledger settlement).
 import './trivia-pvp-engine-v2.test.mjs';
@@ -880,6 +881,9 @@ const REQUIRED_TEST_FILES = [
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    '__tests__/magazine-reader-and-preview.law.test.mjs',
+    '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-layout-pass3.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
 ];
@@ -1048,6 +1052,10 @@ import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
+// Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
+import './magazine-reader-and-preview.law.test.mjs';
+import './magazine-vault-plate.law.test.mjs';
+import './magazine-layout-pass3.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
@@ -1171,6 +1179,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './below-header-offsets-use-the-measured-header.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
 // 2026-11-29: a solved row's spot type is read from its recorded solver node,
@@ -1196,10 +1205,12 @@ import './trivia-nightly-hardening-20261201.test.mjs';
 // 2026-12-01: Wave 1 forensic sweep - Nightly broadcast/results/timeout/slot/ITM/reminder/spectator,
 // 1v1 PvP decision/rematch/challenge/release-gate/rank/timestamps, serverless seen-history, cron health.
 import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
+import './trivia-follow-player.test.mjs';
 // 2026-12-01: Wave 2 forensic sweep - Arcade cash-out/stakePot recovery, Endless/Time-Attack/Mixed
 // restart & auth-refresh safety, TriviaResult review/voided/authoritative payout, Lobby cache/routing,
 // Achievements/Study/Stats/Leaderboard/Club-Nights/StreakFreeze/Admin-Pool hardening.
 import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
+import './trivia-nightly-showup-report.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
@@ -1209,6 +1220,7 @@ import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
 import './trivia-nightly-hub-countdown.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './trivia-round-question-recap.test.mjs';
+import './trivia-review-round-gate.law.test.mjs';
 import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
 import './trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs';
 import './trivia-wave-f-perf-seo-ux-ops-20261202.test.mjs';
@@ -1253,6 +1265,7 @@ import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
 // integration, home-game address shield, .ics calendar, embed board, waitlist pill,
 // and idempotent bankroll session sync.
 import './pnm-commander-social-triangle.law.test.mjs';
+import './marketplace-stacking-and-play-money-integrity.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

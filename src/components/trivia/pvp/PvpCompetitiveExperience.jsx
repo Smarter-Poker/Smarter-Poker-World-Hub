@@ -6,6 +6,7 @@ import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
 import { createCompetitiveJourneyTracker } from '../../../lib/trivia/competitiveJourneyAnalytics.mjs';
+import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 import { preloadTriviaDeckAhead } from '../../../lib/trivia/preloadTriviaCards';
 import { cardDealWhoosh, clockHeartbeatTick, victoryFanfare } from '../../../lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../lib/trivia/triviaHaptics';
@@ -74,8 +75,7 @@ function formatSeriesRecord(series) {
 }
 
 function displayOpponent(match) {
-    if (match?.opponent?.isHorse) return 'House Player';
-    return match?.opponent?.displayName || match?.opponent?.label || 'Player';
+    return opponentDisplayName(match?.opponent, 'Player');
 }
 
 function readableEndReason(reason) {
