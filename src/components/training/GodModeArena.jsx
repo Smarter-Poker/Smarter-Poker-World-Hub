@@ -1226,8 +1226,8 @@ function GodModeArenaInner({
     ...trainerConfig,
     ...(tableConfigOverride || {}),
     // Merge GodModeArena timer settings if no custom config timer; enforce PvP shot clock when active
-    timerEnabled: pvpMatchCode ? true : (trainerConfig?.timerEnabled ?? isTimerEnabled(timerMode)),
-    timerSeconds: pvpMatchCode ? (pvpShotClockSec || 15) : (trainerConfig?.timerSeconds ?? resolveTimerSeconds(timerMode)),
+    timerEnabled: trainerConfig?.timerEnabled ?? (pvpMatchCode ? true : isTimerEnabled(timerMode)),
+    timerSeconds: trainerConfig?.timerSeconds ?? (pvpMatchCode ? (pvpShotClockSec || 15) : resolveTimerSeconds(timerMode)),
     feedbackRule: 'every',
     autoAdvance: false,
     autoAdvanceDelayMs: 0,
