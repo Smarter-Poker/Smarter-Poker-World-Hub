@@ -1009,6 +1009,12 @@
       "sha256": "afc66e1121a6b2b2e52dd065d63dc97a97e3215c58c0e26b219971515331ad83",
       "installedVersion": "20261203013911",
       "installedName": "agent_weekly_statement_ledger_grants"
+    },
+    {
+      "path": "supabase/migrations/20261203024716_digest_rakeback_invoices_split_by_side.sql",
+      "sha256": "3b9236ff675015bb29c7c84796217eb5917ab67e270118f9338f87824a9cbba8",
+      "installedVersion": "20261203024716",
+      "installedName": "digest_rakeback_invoices_split_by_side"
     }
   ]
 }
