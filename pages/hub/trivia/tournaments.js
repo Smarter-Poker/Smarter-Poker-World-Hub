@@ -17,6 +17,7 @@ import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardContr
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
+import { RoundRecapPanel, TournamentCommandDeck } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -44,7 +45,7 @@ import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
-import { clockHeartbeatTick, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
+import { clockHeartbeatTick, dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import {
@@ -232,6 +233,9 @@ function TournamentPageExperience({ user, authLoading }) {
     const [results, setResults] = useState(null);
     const [history, setHistory] = useState(null);
     const [activeTab, setActiveTab] = useState('run');
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    const [answerFeedback, setAnswerFeedback] = useState(null);
+    const [recapDialogKey, setRecapDialogKey] = useState('');
     const [bracketRound, setBracketRound] = useState(1);
     const [bracketQuery, setBracketQuery] = useState('');
     const [fieldQuery, setFieldQuery] = useState('');
@@ -1190,6 +1194,20 @@ function TournamentPageExperience({ user, authLoading }) {
             }
             setAnswerSyncing(false);
             if (!canAdoptTournamentAction(actionLease)) return;
+            // Answer feedback: the server decides what a player may learn. A
+            // verdict is shown only when the response carries one; otherwise the
+            // choice is confirmed as locked and the verdicts play in the recap.
+            const verdict = typeof payload?.wasCorrect === 'boolean' ? payload.wasCorrect : null;
+            const feedbackState = displayIndex < 0
+                ? 'skipped'
+                : verdict === true ? 'correct' : verdict === false ? 'wrong' : 'locked';
+            setAnswerFeedback({ questionId, index: displayIndex, state: feedbackState });
+            if (feedbackState === 'correct') { dramaticRevealCorrect(); triggerTriviaHaptic('correct'); }
+            else if (feedbackState === 'wrong') { dramaticRevealWrong(); triggerTriviaHaptic('wrong'); }
+            else if (feedbackState === 'locked') { finalAnswerLock(); triggerTriviaHaptic('lock'); }
+            await new Promise((resolve) => window.setTimeout(resolve, feedbackState === 'skipped' ? 320 : 720));
+            if (!canAdoptTournamentAction(actionLease)) return;
+            setAnswerFeedback(null);
             setSelectedAnswer(null);
             if (payload.seat_finished) {
                 setSession(null);
@@ -1210,6 +1228,7 @@ function TournamentPageExperience({ user, authLoading }) {
                 setSelectedAnswer(null);
             }
         } finally {
+            setAnswerFeedback(null);
             setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
@@ -1342,6 +1361,24 @@ function TournamentPageExperience({ user, authLoading }) {
         () => findMyBracketFocus({ myRun }),
         [myRun],
     );
+
+    // End-of-round recap: opens once for each round the server resolves, the
+    // way a finished cash or tournament session shows its summary.
+    const recapKey = postRoundRecap && postRoundRecap.result !== 'bye' && tournamentId
+        ? `${tournamentId}:${postRoundRecap.roundNumber}:${postRoundRecap.result}`
+        : '';
+    useEffect(() => {
+        if (!recapKey || !signedIn || typeof window === 'undefined') return;
+        const storageKey = `sp.trivia.nightly-recap-seen:${recapKey}`;
+        try {
+            if (window.sessionStorage?.getItem(storageKey) === '1') return;
+            window.sessionStorage?.setItem(storageKey, '1');
+        } catch {
+            // Storage unavailable: the recap still opens once for this page view.
+        }
+        setRecapDialogKey(recapKey);
+    }, [recapKey, signedIn]);
+    const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion);
 
     const jumpToMyMatch = useCallback(() => {
         if (!myBracketFocus) return;
@@ -1531,7 +1568,7 @@ function TournamentPageExperience({ user, authLoading }) {
             <PageTransition>
                 <SEOHead
                     title="Nightly Trivia Tournament"
-                    description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, Disclosed Smarter Horses, Exact Diamond Terms, And Verifiable Settlement Receipts."
+                    description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, A Full 256-Seat Bracket, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
                     ogImage={dynamicOgImage}
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
@@ -1606,6 +1643,8 @@ function TournamentPageExperience({ user, authLoading }) {
                                     onFinish={finishRound}
                                     onRetry={refreshSession}
                                     opponentPulse={opponentPulse}
+                                    feedback={answerFeedback && answerFeedback.questionId === activeQuestion.id ? answerFeedback : null}
+                                    shotClockSeconds={Number(tournament.format?.shotClockSeconds) || 20}
                                 />
                             </TriviaConsole>
                         ) : null}
@@ -1621,6 +1660,21 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TournamentCommandDeck
+                                    tournament={tournament}
+                                    summary={summary}
+                                    myRun={myRun}
+                                    receipt={receipt}
+                                    viewState={viewState}
+                                    nowMs={nowMs}
+                                    signedIn={signedIn}
+                                    pending={pending}
+                                    onEnter={enterTournament}
+                                    onSignIn={signIn}
+                                    onPlay={() => { void openOrResume('open'); }}
+                                    detailsOpen={detailsOpen}
+                                    onToggleDetails={() => setDetailsOpen(open => !open)}
+                                />
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <NightlySpectatorBanner
                                     tournament={tournament}
@@ -1690,7 +1744,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         </ol>
                                     </section>
                                 ) : null}
-                                <div className="tt-console-grid" data-active-tab={activeTab}>
+                                <div className="tt-console-grid" data-active-tab={activeTab} data-details-open={detailsOpen ? 'true' : 'false'}>
                                     <TournamentEventLedger
                                         tournament={tournament}
                                         summary={summary}
@@ -1778,6 +1832,27 @@ function TournamentPageExperience({ user, authLoading }) {
                     sessionId={reviewSessionId}
                     title="Tournament Round Review"
                 />
+                <TriviaConsoleDialog
+                    open={recapDialogOpen}
+                    onClose={() => setRecapDialogKey('')}
+                    eyebrow="Nightly Tournament"
+                    title={postRoundRecap ? `Round ${postRoundRecap.roundNumber} Recap` : 'Round Recap'}
+                    pill={postRoundRecap?.resultLabel || 'Recap'}
+                    pillInk={postRoundRecap?.resultInk || 'blue'}
+                    primaryAction={{ label: 'Continue', onClick: () => setRecapDialogKey('') }}
+                >
+                    {recapDialogOpen ? (
+                        <div className="trivia-tournaments-page tt-recap-dialog">
+                            <RoundRecapPanel
+                                recap={postRoundRecap}
+                                myRun={myRun}
+                                nowMs={nowMs}
+                                onReviewSession={(sessionId) => { setRecapDialogKey(''); setReviewSessionId(sessionId); }}
+                                onViewBracket={myBracketFocus ? () => { setRecapDialogKey(''); jumpToMyMatch(); } : null}
+                            />
+                        </div>
+                    ) : null}
+                </TriviaConsoleDialog>
                 <TriviaConsoleDialog
                     open={Boolean(dialogError)}
                     onClose={() => setDialogError(null)}

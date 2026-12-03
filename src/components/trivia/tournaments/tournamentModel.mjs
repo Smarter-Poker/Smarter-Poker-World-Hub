@@ -143,10 +143,12 @@ export function exactDiamonds(value) {
 export function participantLabel(participant, fallback = 'Player') {
     if (!participant) return fallback;
     const name = String(participant.displayName || '').trim();
+    // Dan, 2026-12-02: an opponent is never named or labelled "Horse". A house
+    // player shows under its own display name like every other entrant.
     if (participant.participantKind === 'horse') {
-        return name && name !== 'Smarter Horse' ? `${name} (Smarter Horse)` : 'Smarter Horse';
+        return name && !/horse/i.test(name) ? name : 'House Player';
     }
-    return name || fallback;
+    return name && !/\bsmarter horse\b/i.test(name) ? name : fallback;
 }
 
 export function tournamentErrorMessage(code) {
@@ -797,7 +799,7 @@ export function tournamentConnectedPollDelay({
 }
 
 /**
- * Formats the Smarter Horse count in the Event Ledger.
+ * Formats the house-player count in the Event Ledger.
  * Before start time, horses ramp toward `horseTarget` while leaving open seats
  * for humans (`entered / target`). Once full-bracket fill admits horses past
  * `horseTarget` (or once registration closes), displays the exact entered count
@@ -817,7 +819,7 @@ export function formatTournamentHorseCount(tournament) {
 /**
  * Prize pool rows for the Event Ledger. The server owns both numbers
  * (trivia_tournament_instance_dto): projectedPrizePool is the field the engine
- * fills at registration close (every seat up to capacity while Smarter Horses
+ * fills at registration close (every seat up to capacity while house players
  * are on) times the entry less rake; estimatedPrizePool is the money actually
  * held now. Before the field locks the projection leads, labelled as such, and
  * the real amount is shown beside it once anyone has entered. After the field
@@ -1184,4 +1186,204 @@ export function formatTournamentSupportReceipt({ tournament, receipt, myRun } = 
         receipt.settlement?.idempotencyKey ? `Idempotency Key: ${receipt.settlement.idempotencyKey}` : null,
     ].filter(Boolean);
     return lines.join('\n');
+}
+
+/**
+ * Splits a countdown into two-digit clock tiles for the live deck. Under one
+ * hour the hours tile is dropped so the minutes and seconds stay large.
+ */
+export function clockParts(seconds) {
+    if (!Number.isFinite(seconds)) {
+        return {
+            known: false,
+            urgent: false,
+            spoken: 'Awaiting Server Time',
+            units: [
+                { key: 'minutes', text: '--', caption: 'Min' },
+                { key: 'seconds', text: '--', caption: 'Sec' },
+            ],
+        };
+    }
+    const whole = Math.max(0, Math.trunc(seconds));
+    const days = Math.floor(whole / 86400);
+    const hours = Math.floor((whole % 86400) / 3600);
+    const minutes = Math.floor((whole % 3600) / 60);
+    const secs = whole % 60;
+    const two = (value) => String(value).padStart(2, '0');
+    const units = [];
+    if (days > 0) units.push({ key: 'days', text: two(days), caption: days === 1 ? 'Day' : 'Days' });
+    if (days > 0 || hours > 0) units.push({ key: 'hours', text: two(hours), caption: 'Hr' });
+    units.push({ key: 'minutes', text: two(minutes), caption: 'Min' });
+    if (days === 0) units.push({ key: 'seconds', text: two(secs), caption: 'Sec' });
+    return { known: true, urgent: whole <= 60, spoken: formatCountdown(whole), units };
+}
+
+/** Share of the server shot clock still remaining, clamped to 0..1. */
+export function shotClockFraction(secondsLeft, totalSeconds) {
+    const total = Number(totalSeconds);
+    if (!Number.isFinite(secondsLeft) || !Number.isFinite(total) || total <= 0) return 1;
+    return Math.min(1, Math.max(0, secondsLeft / total));
+}
+
+const DECK_STATUS = Object.freeze({
+    'no-event': ['No Event', 'muted'],
+    'not-open': ['Registration Opens Soon', 'blue'],
+    open: ['Registration Open', 'green'],
+    full: ['Field Full', 'blue'],
+    closed: ['Registration Closed', 'blue'],
+    entered: ['You Are Entered', 'green'],
+    countdown: ['Round Countdown', 'blue'],
+    play: ['Your Round Is Live', 'green'],
+    playing: ['Playing', 'green'],
+    waiting: ['Waiting On Result', 'blue'],
+    advance: ['You Advanced', 'green'],
+    eliminated: ['Eliminated', 'red'],
+    champion: ['Champion', 'green'],
+    cancelled: ['Cancelled', 'red'],
+    refund: ['Refund Pending', 'red'],
+    refunded: ['Refunded', 'green'],
+    settling: ['Settling', 'blue'],
+    settled: ['Complete', 'blue'],
+    paid: ['Paid', 'green'],
+});
+
+/**
+ * One-screen summary of the event for the live deck: which clock is running,
+ * the three figures that matter, and the single next action. Every value is
+ * read from the server DTOs; nothing here decides a result or a price.
+ */
+export function buildLiveDeckModel({ tournament, summary = null, myRun = null, receipt = null, viewState, nowMs, signedIn = false } = {}) {
+    if (!tournament) return null;
+    const state = viewState || tournamentViewState({ tournament, myRun, receipt, nowMs });
+    const [statusLabel, tone] = DECK_STATUS[state] || ['Scheduled', 'blue'];
+    const current = myRun?.current || null;
+    const roundNumber = Number(current?.roundNumber) || Number(summary?.currentRound) || null;
+    const startsIn = secondsUntil(tournament.startsAt, nowMs);
+    const preStart = ['scheduled', 'registration', 'held'].includes(tournament.state);
+    const live = ['live', 'settling'].includes(tournament.state);
+
+    let clock = null;
+    if (current?.phase === 'playing' && current.deadlineAt) {
+        const left = secondsUntil(current.deadlineAt, nowMs);
+        clock = { seconds: left, label: `Round ${exactDiamonds(roundNumber || 1)} Closes In`, tone: left !== null && left <= 30 ? 'red' : 'green' };
+    } else if (current?.phase === 'countdown' && current.opensAt) {
+        clock = { seconds: secondsUntil(current.opensAt, nowMs), label: `Round ${exactDiamonds(roundNumber || 1)} Starts In`, tone: 'blue' };
+    } else if (preStart && startsIn !== null && startsIn > 0) {
+        clock = { seconds: startsIn, label: 'Starts In', tone: 'blue' };
+    } else if (live && summary?.roundDeadline) {
+        clock = { seconds: secondsUntil(summary.roundDeadline, nowMs), label: `Round ${exactDiamonds(roundNumber || 1)} Closes In`, tone: 'blue' };
+    }
+
+    const headline = state === 'champion' || state === 'paid'
+        ? (Number(receipt?.payout?.amount) > 0 ? `${exactDiamonds(receipt.payout.amount)} Diamonds Won` : statusLabel)
+        : live ? `Round ${exactDiamonds(roundNumber || 1)} In Progress` : statusLabel;
+
+    const players = (Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0);
+    const pool = prizePoolRows(tournament)[0];
+    const stats = [
+        pool ? { label: pool.label, value: pool.value.replace(/ Diamonds$/, ''), ink: 'green' } : null,
+        { label: 'Players', value: `${exactDiamonds(players)} / ${exactDiamonds(tournament.bracketCapacity)}` },
+        myRun?.entered && myRun.entrant?.seed
+            ? { label: 'Your Seed', value: `#${exactDiamonds(myRun.entrant.seed)}`, ink: 'blue' }
+            : { label: 'Entry', value: tournament.viewer?.firstNightlyFree === true ? 'Free' : exactDiamonds(tournament.entryFee), ink: tournament.viewer?.firstNightlyFree === true ? 'green' : undefined },
+    ].filter(Boolean);
+
+    let cta = null;
+    const action = registrationAction(tournament, myRun, nowMs);
+    if (current?.phase === 'playing') {
+        cta = { kind: 'play', label: `Play Round ${exactDiamonds(roundNumber || 1)} Now`, busyLabel: 'Opening Your Questions' };
+    } else if (action?.kind === 'enter') {
+        cta = signedIn
+            ? { kind: 'enter', label: action.free ? 'Enter Free Tonight' : `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds`, busyLabel: 'Entering' }
+            : { kind: 'sign-in', label: 'Sign In To Enter' };
+    }
+
+    const note = state === 'entered'
+        ? 'Stay On This Page. Round 1 Opens Automatically At 8:00 PM CT.'
+        : state === 'advance'
+            ? 'Your Next Round Opens Automatically On This Page.'
+            : state === 'waiting'
+                ? 'Your Answers Are In. Waiting For Your Opponent To Finish.'
+                : state === 'open' && tournament.viewer?.firstNightlyFree === true
+                    ? 'Your First Nightly Is Free. Any Prize You Win Is Yours.'
+                    : state === 'eliminated'
+                        ? 'Your Run Is Over. Watch The Bracket Play Out Below.'
+                        : null;
+
+    return {
+        state,
+        statusLabel,
+        tone,
+        live,
+        whenLabel: preStart ? '8:00 PM CT' : live ? 'Live Now' : tournament.localDate || '8:00 PM CT',
+        clock,
+        headline,
+        note,
+        stats,
+        cta,
+    };
+}
+
+/**
+ * End-of-round recap in the shape of a finished-session summary. `recap` is
+ * the server-derived round result from buildPostRoundRecap; this only arranges
+ * it for display and never grades anything.
+ */
+export function buildRoundRecapModel({ recap, myRun = null } = {}) {
+    if (!recap) return null;
+    const hasScores = recap.myCorrect !== null && recap.opponentCorrect !== null;
+    const answered = recap.myAnswered ?? 0;
+    const questionCount = Math.max(1, answered, recap.myCorrect ?? 0, recap.opponentCorrect ?? 0, 10);
+    const myCorrect = recap.myCorrect ?? 0;
+    const myMissed = Math.max(0, questionCount - myCorrect);
+    const pips = recap.myCorrect === null || recap.result === 'bye'
+        ? []
+        : [
+            ...Array.from({ length: Math.min(myCorrect, questionCount) }, () => 'correct'),
+            ...Array.from({ length: myMissed }, () => 'missed'),
+        ];
+    const tieBreak = formatTieBreakReason(recap.decidedReason);
+    const accuracy = recap.myCorrect === null ? null : Math.round((myCorrect / questionCount) * 100);
+    const stats = [
+        accuracy !== null && recap.result !== 'bye' ? { label: 'Accuracy', value: `${accuracy}%`, ink: accuracy >= 70 ? 'green' : undefined } : null,
+        {
+            label: 'Rounds Cleared',
+            value: recap.totalRounds > 0 ? `${exactDiamonds(recap.roundsWon)} Of ${exactDiamonds(recap.totalRounds)}` : exactDiamonds(recap.roundsWon),
+            ink: 'blue',
+        },
+        tieBreak && !tieBreak.isTieBreak ? { label: 'Decision', value: tieBreak.label.replace(/^Decided By /, '') } : null,
+        recap.payout > 0 ? { label: 'Payout', value: `${exactDiamonds(recap.payout)} Diamonds`, ink: 'green' } : null,
+    ].filter(Boolean);
+    const won = recap.result === 'won' || recap.result === 'bye';
+    const current = myRun?.current || null;
+    const nextRoundNumber = won ? (Number(current?.roundNumber) || recap.nextRoundNumber || null) : null;
+    const nextOpensAt = won && current?.phase === 'countdown' ? current.opensAt || null : null;
+    const nextLabel = recap.result === 'lost'
+        ? 'Your Run Ends Here. The Bracket Plays On.'
+        : myRun?.entrant?.status === 'champion'
+            ? 'You Won The Bracket.'
+            : current?.phase === 'playing'
+                ? `Round ${exactDiamonds(nextRoundNumber || recap.roundNumber + 1)} Is Live Now.`
+                : 'Your Next Round Opens Automatically On This Page.';
+    return {
+        key: `${recap.matchupId || 'round'}:${recap.roundNumber}:${recap.result}`,
+        roundNumber: recap.roundNumber,
+        result: recap.result,
+        resultLabel: recap.resultLabel,
+        resultInk: recap.resultInk,
+        badge: recap.result === 'lost' ? '✕' : '✓',
+        opponentName: recap.opponentName,
+        hasScores,
+        myCorrect,
+        myMissed,
+        opponentCorrect: recap.opponentCorrect ?? 0,
+        questionCount,
+        pips,
+        stats,
+        tieBreakLabel: tieBreak?.isTieBreak ? tieBreak.label : null,
+        nextRoundNumber,
+        nextOpensAt,
+        nextLabel,
+        sessionId: recap.sessionId || null,
+    };
 }
