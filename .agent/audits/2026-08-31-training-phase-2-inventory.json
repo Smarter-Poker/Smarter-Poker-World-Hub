@@ -55755,7 +55755,7 @@
         {
           "element": "button",
           "name": "Got It",
-          "line": 66,
+          "line": 77,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -55811,7 +55811,7 @@
         },
         {
           "name": "handleKeyDown",
-          "line": 18,
+          "line": 19,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -122198,11 +122198,11 @@
       "effectRef": "src/components/bankroll/BankrollImageHeader.jsx"
     },
     {
-      "id": "src/components/diamonds/CapHitPopup.jsx:66:1",
+      "id": "src/components/diamonds/CapHitPopup.jsx:77:1",
       "file": "src/components/diamonds/CapHitPopup.jsx",
       "element": "button",
       "name": "Got It",
-      "line": 66,
+      "line": 77,
       "handler": "onClose",
       "destination": null,
       "type": "button",
