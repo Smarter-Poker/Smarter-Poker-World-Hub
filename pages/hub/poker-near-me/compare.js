@@ -12,9 +12,31 @@ import {
   findNextStartingTournament,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
+import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 
 const MAX_COMPARE_ROOMS = 4;
 const DEFAULT_COMPARE_IDS = ['1828', '2499', '1832'];
+
+export function buildCompareSeoMeta(venues = [], isCustomComparison = false) {
+  const defaultTitle = 'Compare Poker Rooms Side By Side - Smarter.Poker';
+  const defaultDesc = 'Compare live cash games, hours, table counts, daily tournaments, drive times, and visitor rules across up to 4 US poker rooms side by side.';
+  const defaultOg = 'https://smarter.poker/api/og/tool-card?tool=pnm&title=Compare+Poker+Rooms+Side+By+Side&subtitle=Compare+Live+Cash+Games%2C+Daily+Tournaments%2C+Hours+%26+Drive+Times&statLabel=SIDE-BY-SIDE+COMPARE&statValue=UP+TO+4+ROOMS';
+  const names = (Array.isArray(venues) ? venues : [])
+    .map((v) => String(v?.name || '').trim())
+    .filter(Boolean);
+  if (!isCustomComparison || names.length < 2) {
+    return { title: defaultTitle, description: defaultDesc, ogImage: defaultOg };
+  }
+  const shortLabel = names.length <= 2
+    ? `${names[0]} vs ${names[1]}`
+    : `${names[0]} vs ${names[1]} (+${names.length - 2} More)`;
+  const headline = shortLabel.length > 44 ? `${shortLabel.slice(0, 41)}...` : shortLabel;
+  return {
+    title: `${headline} - Compare Rooms`,
+    description: `Side-by-side comparison of ${names.slice(0, 4).join(', ')}: live cash games, hours, table counts, daily tournaments, drive times, and visitor rules.`,
+    ogImage: `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(names.slice(0, 3).join(' vs '))}&subtitle=${encodeURIComponent('Compare Live Cash Games, Daily Tournaments, Hours & Drive Times')}&statLabel=SIDE-BY-SIDE+COMPARE&statValue=${encodeURIComponent(`${names.length} ROOMS`)}`,
+  };
+}
 
 function pickCompactVenue(v) {
   if (!v || v.id == null) return null;
@@ -65,7 +87,12 @@ export function resolveCompareVenues(rawParam, catalog = []) {
   return picked;
 }
 
-export default function PokerRoomComparePage({ initialVenues = [], defaultVenues = [], hadUnknownParam = false }) {
+export default function PokerRoomComparePage({
+  initialVenues = [],
+  defaultVenues = [],
+  hadUnknownParam = false,
+  isCustomComparison = false,
+}) {
   const router = useRouter();
   const [selectedVenues, setSelectedVenues] = useState(initialVenues);
   const [catalog, setCatalog] = useState([]);
@@ -114,9 +141,17 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
       .then((snap) => {
         if (cancelled || !snap) return;
         const list = Array.isArray(snap) ? snap : (snap.venues || []);
-        setCatalog(list.map(pickCompactVenue).filter(Boolean));
+        const compactList = list.map(pickCompactVenue).filter(Boolean);
+        setCatalog(compactList);
+        writePnmOfflineCache('compare_catalog', compactList.slice(0, 600));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        const cached = readPnmOfflineCache('compare_catalog', { allowExpiredWhenOffline: true });
+        if (Array.isArray(cached?.data) && cached.data.length > 0) {
+          setCatalog(cached.data);
+        }
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -326,13 +361,18 @@ export default function PokerRoomComparePage({ initialVenues = [], defaultVenues
     };
   }, [enrichedVenues]);
 
+  const seoMeta = useMemo(
+    () => buildCompareSeoMeta(selectedVenues, isCustomComparison || Boolean(router?.query?.venues)),
+    [selectedVenues, isCustomComparison, router?.query?.venues],
+  );
+
   return (
     <>
       <SEOHead
-        title="Compare Poker Rooms Side By Side - Smarter.Poker"
-        description="Compare live cash games, hours, table counts, daily tournaments, drive times, and visitor rules across up to 4 US poker rooms side by side."
+        title={seoMeta.title}
+        description={seoMeta.description}
         canonical="/hub/poker-near-me/compare"
-        ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Compare+Poker+Rooms+Side+By+Side&subtitle=Compare+Live+Cash+Games%2C+Daily+Tournaments%2C+Hours+%26+Drive+Times&statLabel=SIDE-BY-SIDE+COMPARE&statValue=UP+TO+4+ROOMS"
+        ogImage={seoMeta.ogImage}
       />
       <UniversalHeader pageDepth={2} />
       <main className="pnm-cmp-page">
@@ -953,12 +993,13 @@ export async function getServerSideProps(context) {
   const queryStr = Array.isArray(rawQuery) ? rawQuery.join(',') : (rawQuery || '');
   const requested = queryStr ? resolveCompareVenues(queryStr, allVenues) : [];
   const hadUnknownParam = Boolean(queryStr.trim()) && requested.length === 0;
-  context.res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+  context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
   return {
     props: {
       initialVenues: requested.length > 0 ? requested : defaultVenues,
       defaultVenues,
       hadUnknownParam,
+      isCustomComparison: requested.length > 0,
     },
   };
 }

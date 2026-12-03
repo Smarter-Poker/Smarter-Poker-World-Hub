@@ -40,6 +40,8 @@ import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../.
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
+import { resolvePokerSearchQuery } from '../../../src/lib/poker-near-me/searchIntelligence.mjs';
+import { computeWeakEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import {
     shieldPublicHomeGameAddress,
     matchesStakesFilter,
@@ -586,6 +588,7 @@ export default async function handler(req, res) {
               commander_only: _commander_only,
               sort: _sort,
               stakes: _stakes,
+              compact: _compact,
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?search[]=A&search[]=B as an array.
@@ -597,7 +600,7 @@ export default async function handler(req, res) {
           const type = safeStr(_type);
           const venue_type = safeStr(_venue_type);
           const tournaments = safeStr(_tournaments);
-          const search = safeStr(_search);
+          let search = safeStr(_search);
           const lat = safeStr(_lat);
           const lng = safeStr(_lng);
           const radius = safeStr(_radius) || 100;
@@ -609,6 +612,8 @@ export default async function handler(req, res) {
           const commander_only = safeStr(_commander_only);
           const sort = safeStr(_sort);
           const stakes = safeStr(_stakes);
+          const compactMode = safeStr(_compact) === '1';
+          let searchMeta = null;
           const { bounds: viewportBounds, error: viewportError } = parsePokerMapBounds(req.query);
           if (viewportError) {
               return res.status(400).json({ success: false, error: viewportError });
@@ -618,39 +623,47 @@ export default async function handler(req, res) {
           // Used to include no-coordinate venues from the same state when GPS browsing.
           const user_state = safeStr(req.query.user_state);
 
-          // [GEOFENCE FIX] City-search auto-geocoding:
-          // If no GPS (lat/lng) was provided but search looks like "City, State",
-          // resolve the city to built-in coordinates so the bounding-box filter
-          // can capture cross-state venues (e.g. "Chicago, IL" → include Hammond IN).
+          // [GEOFENCE + SEARCH INTELLIGENCE] Nicknames, rebrands, airports, metros, 5-digit ZIPs & City, ST
           let effectiveLat = lat;
           let effectiveLng = lng;
           let effectiveRadius = radius;
           if (!lat && !lng && search) {
-              // Normalize to "city, state" format for lookup key matching
-              // "Chicago, IL" → "chicago, il" | "Chicago,IL" → "chicago, il"
-              const rawSearch = search.trim().toLowerCase()
-                  .replace(/\s*,\s*/g, ', ')   // normalize comma+space
-                  .replace(/[()'"\s;]+$/, '')  // strip trailing junk
-                  .replace(/^[()'"\s;]+/, ''); // strip leading junk
-              const cityCoords = BUILTIN_CITY_COORDS[rawSearch];
-              if (cityCoords) {
-                  effectiveLat = String(cityCoords.lat);
-                  effectiveLng = String(cityCoords.lng);
-                  effectiveRadius = effectiveRadius || '50'; // default 50mi for city searches
+              const intel = resolvePokerSearchQuery(search);
+              if (intel.geoHint) {
+                  effectiveLat = String(intel.geoHint.lat);
+                  effectiveLng = String(intel.geoHint.lng);
+                  effectiveRadius = _radius ? String(safeStr(_radius) || intel.geoHint.radiusMi) : String(intel.geoHint.radiusMi || 50);
+                  searchMeta = {
+                      resolvedLabel: intel.geoHint.label,
+                      zipMatched: intel.zipMatched,
+                      airportMatched: intel.airportMatched,
+                      metroMatched: intel.metroMatched,
+                  };
+                  search = '';
               } else {
-                  // [GEOFENCE SUBURB FIX] If not in builtin map, but looks like a valid City, State (min 2 chars for city)
-                  // dynamically resolve using free Nominatim API so suburban users (e.g. Oak Lawn, IL)
-                  // aren't stuck with 0 venues when searching for their city.
-                  const cityMatch = rawSearch.match(/^([^,]{2,}),\s*([a-z]{2})$/);
-                  if (cityMatch) {
-                      const geo = await geocodeCity(cityMatch[1].trim(), cityMatch[2].trim());
-                      if (geo) {
-                          effectiveLat = String(geo.lat);
-                          effectiveLng = String(geo.lng);
-                          effectiveRadius = effectiveRadius || '50';
+                  if (intel.aliasMatched) {
+                      search = intel.rewrittenSearch;
+                      searchMeta = { aliasMatched: intel.aliasMatched };
+                  }
+                  const rawSearch = search.trim().toLowerCase()
+                      .replace(/\s*,\s*/g, ', ')
+                      .replace(/[()'"\s;]+$/, '')
+                      .replace(/^[()'"\s;]+/, '');
+                  const cityCoords = BUILTIN_CITY_COORDS[rawSearch];
+                  if (cityCoords) {
+                      effectiveLat = String(cityCoords.lat);
+                      effectiveLng = String(cityCoords.lng);
+                      effectiveRadius = effectiveRadius || '50';
+                  } else {
+                      const cityMatch = rawSearch.match(/^([^,]{2,}),\s*([a-z]{2})$/);
+                      if (cityMatch) {
+                          const geo = await geocodeCity(cityMatch[1].trim(), cityMatch[2].trim());
+                          if (geo) {
+                              effectiveLat = String(geo.lat);
+                              effectiveLng = String(geo.lng);
+                              effectiveRadius = effectiveRadius || '50';
+                          }
                       }
-                      // On a miss/timeout we simply fall through to the state/city
-                      // filter path below rather than stalling the whole request.
                   }
               }
           }
@@ -1100,12 +1113,34 @@ export default async function handler(req, res) {
               // (and keeping `hasMore` true forever because the page always came
               // back full). The merged entries belong to the first page only.
               if (offset === 0) {
-                  // --- Merge public social pages (clubs, charities, home games) ---
-                  // Linked pages enrich their parent JSON venue; unlinked pages create new entries
-                  try {
-                      // Pass the effective GPS box through — the helper's radius logic
-                      // was dead code because lat/lng/radius were never supplied.
-                      homeGroups = await fetchPublicHomeGroups({
+                  // --- Parallelize public home groups + social pages reads (Phase 3 perf) ---
+                  let spQuery = getSupabase()
+                      .from('social_pages')
+                      .select('id, slug, name, description, avatar_url, page_type, location_city, location_state, follower_count, metadata, linked_venue_id, owner_id, linked_entity_id, linked_entity_type')
+                      .eq('is_public', true)
+                      .not('location_city', 'is', null);
+
+                  if (state) spQuery = spQuery.ilike('location_state', state);
+                  if (city) spQuery = spQuery.ilike('location_city', `%${city}%`);
+                  if (effectiveType && ['club', 'charity', 'home_game'].includes(effectiveType)) {
+                      spQuery = spQuery.eq('page_type', effectiveType);
+                  } else if (effectiveType && ['poker_club'].includes(effectiveType)) {
+                      spQuery = spQuery.eq('page_type', 'club');
+                  } else if (effectiveType && !['club', 'charity', 'home_game', 'poker_club'].includes(effectiveType)) {
+                      spQuery = null;
+                  }
+                  if (search) {
+                      const sanitizedSearch = search.trim().slice(0, 200).replace(/[()'",.;]/g, '');
+                      const searchAbbrev = resolveStateAbbrev(sanitizedSearch);
+                      const searchStateName = STATE_ABBREV_TO_NAME[sanitizedSearch.toUpperCase()];
+                      let orParts = [`name.ilike.%${sanitizedSearch}%`, `location_city.ilike.%${sanitizedSearch}%`, `location_state.ilike.%${sanitizedSearch}%`];
+                      if (searchAbbrev) orParts.push(`location_state.ilike.${searchAbbrev}`);
+                      if (searchStateName) orParts.push(`location_state.ilike.${searchStateName}`);
+                      spQuery = spQuery?.or(orParts.join(','));
+                  }
+
+                  const [hgSettled, spSettled] = await Promise.all([
+                      fetchPublicHomeGroups({
                           state,
                           city,
                           search,
@@ -1113,47 +1148,26 @@ export default async function handler(req, res) {
                           lat: effectiveLat,
                           lng: effectiveLng,
                           radius: effectiveRadius,
-                      });
-                  } catch (e) {
-                      console.warn('[venues] Home group UNION failed (non-fatal):', e.message);
-                  }
+                      }).catch((e) => {
+                          console.warn('[venues] Home group UNION failed (non-fatal):', e.message);
+                          return [];
+                      }),
+                      spQuery
+                          ? spQuery.limit(500).then((r) => r?.data || []).catch((e) => {
+                              console.warn('[venues] Social pages lookup failed (non-fatal):', e.message);
+                              return [];
+                          })
+                          : Promise.resolve([]),
+                  ]);
+                  homeGroups = Array.isArray(hgSettled) ? hgSettled : [];
                   const homeGroupMap = new Map();
                   for (const hg of homeGroups) {
                       homeGroupMap.set(String(hg.id), hg);
                   }
 
                   try {
-                      let spQuery = getSupabase()
-                          .from('social_pages')
-                          .select('id, slug, name, description, avatar_url, page_type, location_city, location_state, follower_count, metadata, linked_venue_id, owner_id, linked_entity_id, linked_entity_type')
-                          .eq('is_public', true)
-                          .not('location_city', 'is', null);
-
-                  // Apply matching filters to social pages query
-                  if (state) spQuery = spQuery.ilike('location_state', state);
-                  if (city) spQuery = spQuery.ilike('location_city', `%${city}%`);
-                  if (effectiveType && ['club', 'charity', 'home_game'].includes(effectiveType)) {
-                      spQuery = spQuery.eq('page_type', effectiveType);
-                  } else if (effectiveType && ['poker_club'].includes(effectiveType)) {
-                      // poker_club maps to club page_type
-                      spQuery = spQuery.eq('page_type', 'club');
-                  } else if (effectiveType && !['club', 'charity', 'home_game', 'poker_club'].includes(effectiveType)) {
-                      // Type filter is for a poker_venues-only type (e.g. 'casino'), skip social pages
-                      spQuery = null;
-                  }
-                  if (search) {
-                      const sanitizedSearch = search.trim().slice(0, 200).replace(/[()'",.;]/g, '');
-                      const searchAbbrev = resolveStateAbbrev(sanitizedSearch);
-                      const searchStateName = STATE_ABBREV_TO_NAME[sanitizedSearch.toUpperCase()];
-                      // Build OR filter: name, city, state (verbatim), plus abbreviation/full-name if resolved
-                      let orParts = [`name.ilike.%${sanitizedSearch}%`, `location_city.ilike.%${sanitizedSearch}%`, `location_state.ilike.%${sanitizedSearch}%`];
-                      if (searchAbbrev) orParts.push(`location_state.ilike.${searchAbbrev}`);
-                      if (searchStateName) orParts.push(`location_state.ilike.${searchStateName}`);
-                      spQuery = spQuery?.or(orParts.join(','));
-                  }
-
                   if (spQuery) {
-                      const { data: rawSocialPages } = await spQuery.limit(500);
+                      const rawSocialPages = Array.isArray(spSettled) ? spSettled : [];
                       // A stale public social-page bit cannot republish a
                       // private/inactive/unlisted authoritative Home Game.
                       const socialPages = (rawSocialPages || []).filter(sp =>
@@ -2261,7 +2275,28 @@ export default async function handler(req, res) {
               if (row.name) row.name = venueDisplayName(row.name);
               // Internal capVenues marker — never part of the public shape.
               if (row._merged_social !== undefined) delete row._merged_social;
-              return row.venue_type === 'home_game' ? shieldPublicHomeGameAddress(row) : row;
+              const liveTablesCount = Number(row.live_summary?.active_tables ?? row.live_tables_count ?? 0);
+              if (liveTablesCount > 0) {
+                  row.live_tables_count = liveTablesCount;
+                  row.has_live_tables = true;
+              }
+              const shielded = row.venue_type === 'home_game' ? shieldPublicHomeGameAddress(row) : row;
+              if (!compactMode) return shielded;
+              const {
+                  about,
+                  tagline,
+                  tournament_schedule,
+                  social_links,
+                  cover_photo_url,
+                  scrape_status,
+                  scrape_confidence,
+                  last_scraped,
+                  last_scraped_at,
+                  location_integrity_revision,
+                  data_quality,
+                  ...compactRow
+              } = shielded;
+              return compactRow;
           });
 
           // ── PHASE 19: HOME GROUP UNION ────────────────────────────────
@@ -2272,7 +2307,7 @@ export default async function handler(req, res) {
               shieldPublicHomeGameAddress(hg)
           );
 
-          return res.status(200).json({
+          const responseBody = {
               success: true,
               data: redactPublicVenues(limited),
               home_groups: homeGroupsOut,
@@ -2284,7 +2319,27 @@ export default async function handler(req, res) {
               has_more: hasMore,
               paging_source: pagingSource,
               data_integrity: integritySummary,
-          });
+              ...(searchMeta ? { search_meta: searchMeta } : {}),
+          };
+
+          res.setHeader('Vary', 'Accept-Encoding');
+          if (commander_only !== 'true') {
+              const etag = computeWeakEtag(compactMode ? 'vc' : 'v', {
+                  total: responseBody.total,
+                  offset: responseBody.offset,
+                  hasMore: responseBody.has_more,
+                  count: responseBody.data.length,
+                  hgCount: responseBody.total_home_groups,
+                  data: responseBody.data,
+              });
+              res.setHeader('ETag', etag);
+              const inm = String(req.headers?.['if-none-match'] || '').trim();
+              if (inm && inm === etag && typeof res.end === 'function') {
+                  return res.status(304).end();
+              }
+          }
+
+          return res.status(200).json(responseBody);
       } catch (error) {
           console.warn('Venues API error:', error);
           reportApiError(error, req);

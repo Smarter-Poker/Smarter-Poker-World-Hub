@@ -19,6 +19,9 @@ import {
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
+import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
+import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
 import {
   fetchSeries,
   formatRange,
@@ -744,13 +747,17 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     const payload = rj.success ? (rj.data || {}) : {};
     const res = payload.results && Array.isArray(payload.results) ? payload.results : (Array.isArray(payload) ? payload : []);
     const lb = payload.leaderboard && Array.isArray(payload.leaderboard) ? payload.leaderboard : (Array.isArray(rj.leaderboard) ? rj.leaderboard : []);
-    return {
+    const resultPayload = {
       series: seriesObj,
       results: res,
       leaderboard: lb,
       followerCount: fj.success ? (fj.follower_count || 0) : 0,
       activities: aj.success ? (Array.isArray(aj.activities || aj.data) ? (aj.activities || aj.data) : []) : []
     };
+    if (seriesObj && safeId) {
+      writePnmOfflineCache(`series:${safeId}`, resultPayload);
+    }
+    return resultPayload;
   }, {
     // Bug Fix: Don't Retry 404s Or 410s (Series Not Found / Gone): Stops Hammering The API
     onErrorRetry: (error, key, config, revalidate, { retryCount }) => {
@@ -758,6 +765,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       if (retryCount >= 3) return; // max 3 retries for actual network errors
       setTimeout(() => revalidate({ retryCount }), Math.min(1000 * 2 ** retryCount, 30000));
     },
+    fallbackData: typeof window !== 'undefined' && safeId
+      ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })?.data || undefined
+      : undefined,
   });
 
   // Bind realtime venue and series updates to cache invalidation
@@ -1630,10 +1640,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
         {/* Events Section */}
         <PokerNearMePanelShell className="section-card" bodyClassName="section-card__body">
-          <h2 className="section-title">
-            Event Schedule
-            {events.length > 0 && <span className="event-count">{events.length + ' events'}</span>}
-          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+            <h2 className="section-title" style={{ marginBottom: 0 }}>
+              Event Schedule
+              {events.length > 0 && <span className="event-count">{events.length + ' events'}</span>}
+            </h2>
+            {events.length > 0 && typeof PrintScheduleButton === 'function' && (
+              <PrintScheduleButton label="Print Schedule" />
+            )}
+          </div>
 
           {events.length > 0 ? (
             <>
@@ -1642,6 +1657,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 title={series.name || 'Poker Series'}
                 events={events}
                 selectedIds={itineraryIds}
+                seriesId={series.id || id}
                 currency={safeSeriesCurrency(series)}
                 onClear={clearItinerary}
               />
@@ -1730,6 +1746,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                           <td className="event-name">
                             {rowEventLabel}
                             <span className="expand-indicator">{isExpanded ? '\u25B2' : '\u25BC'}</span>
+                            {typeof TournamentValueBadges === 'function' && (
+                              <div style={{ marginTop: '4px' }}>
+                                <TournamentValueBadges tournament={evt} max={2} />
+                              </div>
+                            )}
                           </td>
                           <td className="event-date">
                             <span className="event-date-main">{formatEventDate(evt.start_date)}</span>
