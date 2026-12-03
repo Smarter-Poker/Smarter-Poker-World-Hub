@@ -1,0 +1,65 @@
+/* GET /api/email/verify?t=<signed token>
+   The link in the verification email (Dan, 2026-12-02). A valid, unexpired
+   token issued for the account's CURRENT address stamps profiles.email_verified
+   (a trust column the browser cannot write) and then asks the KingFish signup
+   bonus door, public.fn_ca_kingfish_signup_bonus, which pays the 25 chips from
+   the union promo wallet when the player qualifies and answers a replay as
+   already claimed. The door decides who qualifies; this route never does. */
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { verifyEmailVerifyToken, emailFingerprint } from '../../../src/lib/email/emailVerifyToken.mjs';
+
+let _supabase = null;
+function getSupabase() {
+    if (!_supabase) {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+        _supabase = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    }
+    return _supabase;
+}
+
+const DONE = '/hub/club-arena/?emailVerified=1';
+const DONE_WITH_CHIPS = '/hub/club-arena/?emailVerified=1&welcome=chips';
+const FAILED = '/hub?emailVerify=expired';
+
+export default async function handler(req, res) {
+    try {
+        if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+        if (!applyRateLimit(req, res, LIMITS.write)) return undefined;
+
+        const check = verifyEmailVerifyToken(typeof req.query?.t === 'string' ? req.query.t : '');
+        if (!check.valid) return res.redirect(302, FAILED);
+
+        const supabase = getSupabase();
+        const { data, error } = await supabase.auth.admin.getUserById(check.userId);
+        const email = typeof data?.user?.email === 'string' ? data.user.email.trim() : '';
+        // The token proves control of the address it was sent to, so it must
+        // still be the account's address.
+        if (error || !email || emailFingerprint(email) !== check.emailHash) return res.redirect(302, FAILED);
+
+        const { data: updated, error: updateErr } = await supabase
+            .from('profiles')
+            .update({ email_verified: true })
+            .eq('id', check.userId)
+            .select('id');
+        if (updateErr || !updated || updated.length === 0) {
+            console.warn('[email-verify] profile update failed:', updateErr?.message || 'no row updated');
+            return res.status(503).send('We Could Not Save Your Email Verification. Please Open The Link Again.');
+        }
+
+        let granted = false;
+        try {
+            const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });
+            if (bonusErr) console.warn('[email-verify] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
+            else granted = bonus?.success === true && bonus?.status === 'granted';
+        } catch (bonusThrow) {
+            console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
+        }
+        return res.redirect(302, granted ? DONE_WITH_CHIPS : DONE);
+    } catch (err) {
+        try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
+        if (!res.headersSent) return res.status(500).send('Something Went Wrong. Please Open The Link Again.');
+        return undefined;
+    }
+}
