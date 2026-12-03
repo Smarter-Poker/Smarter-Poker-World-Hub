@@ -1,3 +1,4 @@
+import { eventClockLabel } from './eventSlots.mjs';
 import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
 
 export const TOURNAMENT_API_ACTIONS = Object.freeze([
@@ -846,7 +847,9 @@ export function prizePoolRows(tournament) {
 export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
     const list = Array.isArray(schedule?.instances) ? schedule.instances : [];
     const next = list
+        // This card is about the 8 PM CT Nightly; a second daily start has its own time.
         .filter(item => item && item.scheduleKind === 'public_nightly'
+            && String(item.localStartTime || '20:00') === '20:00'
             && ['scheduled', 'registration'].includes(item.state)
             && Date.parse(item.registrationClosesAt || '') > nowMs)
         .sort((a, b) => Date.parse(a.startsAt || '') - Date.parse(b.startsAt || ''))[0];
@@ -1299,7 +1302,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
     }
 
     const note = state === 'entered'
-        ? 'Stay On This Page. Round 1 Opens Automatically At 8:00 PM CT.'
+        ? `Stay On This Page. Round 1 Opens Automatically At ${eventClockLabel(tournament)}.`
         : state === 'advance'
             ? 'Your Next Round Opens Automatically On This Page.'
             : state === 'waiting'
@@ -1315,7 +1318,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         statusLabel,
         tone,
         live,
-        whenLabel: preStart ? '8:00 PM CT' : live ? 'Live Now' : tournament.localDate || '8:00 PM CT',
+        whenLabel: preStart ? eventClockLabel(tournament) : live ? 'Live Now' : tournament.localDate || eventClockLabel(tournament),
         clock,
         headline,
         note,

@@ -1184,22 +1184,22 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 89;
+  /* Above BottomNavBar (900) and sticky subbars (100), below UniversalHeader (10050)
+     so the top header stays reachable above the docked wallet dialog. */
+  z-index: 10010;
   background: rgb(2 7 13 / 70%);
   animation: walletFadeIn 0.2s ease;
 }
 
 .dialog {
   position: fixed;
-  /* Starts at the measured bottom of the global header, which already
-     includes the status-bar inset and any installed-app clearance. The
-     inset floor keeps the close control below the clock if the measured
-     height is ever unavailable (overlays-leave-room-to-close law). */
-  top: max(var(--sp-header-height, 60px), env(safe-area-inset-top, 0px));
+  /* Dock directly below UniversalHeader's live measured height (--sp-header-height),
+     falling back to safe-area-inset-top + 60px before hydration measures it. */
+  top: var(--sp-header-height, calc(env(safe-area-inset-top, 0px) + 60px));
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 90;
+  z-index: 10020;
   display: flex;
   flex-direction: column;
   overflow: hidden;

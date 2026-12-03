@@ -14,20 +14,31 @@ export default function CapHitPopup({ open, onClose, data }) {
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !data) return undefined;
+    const previouslyFocused = document.activeElement;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onCloseRef.current?.();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current?.();
+      }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     closeButtonRef.current?.focus();
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open]);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function' && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [open, data]);
 
   if (!open || !data) return null;
 
   const sent = data.amount_sent_24h;
   const cap = data.amount_cap_24h;
   const showMeter = typeof sent === 'number' && typeof cap === 'number';
+  const meterMax = showMeter ? Math.max(1, cap) : 1;
+  const meterNow = showMeter ? Math.max(0, Math.min(sent, Math.max(0, cap))) : 0;
   const usedPercent = showMeter ? (cap > 0 ? Math.min(100, (sent / cap) * 100) : 100) : 0;
 
   return (
@@ -56,8 +67,8 @@ export default function CapHitPopup({ open, onClose, data }) {
               role="meter"
               aria-label="Diamonds Sent Today"
               aria-valuemin={0}
-              aria-valuemax={cap}
-              aria-valuenow={Math.min(sent, cap)}
+              aria-valuemax={meterMax}
+              aria-valuenow={meterNow}
             >
               <span className={styles.meterFill} style={{ width: `${usedPercent}%` }} />
             </div>

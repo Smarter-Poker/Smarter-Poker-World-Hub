@@ -2,7 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import OperatorGlyph from '../../src/components/admin/OperatorGlyph';
-import { getFreshAccessToken } from '../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../src/lib/authUtils';
 import {
     MAGAZINE_POSTAL_ADDRESS,
     currentIssuePeriod,
@@ -14,6 +14,38 @@ import {
     extractRoomShippingAddress,
 } from '../../src/lib/magazine/magazineImposition.mjs';
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
+
+/**
+ * Draft issue PDFs are admin-only (the PDF route checks the bearer token on ?preview=1).
+ * A plain link carries no Authorization header, so a draft download is fetched with the
+ * token and saved from the blob. Published PDFs keep the plain link.
+ */
+async function downloadDraftMagazinePdf(event) {
+    const href = event?.currentTarget?.getAttribute('href') || '';
+    if (!href.includes('preview=1')) return;
+    event.preventDefault();
+    try {
+        const res = await authedFetch(href, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) {
+            console.warn('[newsletter] draft PDF download failed:', res.status);
+            return;
+        }
+        const issue = new URL(href, window.location.origin).searchParams.get('issue') || 'issue';
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `smarter-poker-magazine-${issue}-draft.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (err) {
+        console.warn('[newsletter] draft PDF download failed:', err?.message || err);
+        // Fall back to opening the route; the API answers 404 to a caller without access.
+        window.open(href, '_blank', 'noopener');
+    }
+}
 
 const INITIAL_PROMO_DRAFT = {
     subject: 'Claim 25 Free Chips, 30-Day Free VIP & 500 Free Diamonds on Smarter.Poker',
@@ -1981,6 +2013,7 @@ export default function NewsletterOperations() {
                                 </Link>
                                 <a
                                     href={`/api/news/magazine-pdf?issue=${encodeURIComponent(activeMagPeriod)}&download=1&preview=1`}
+                                    onClick={downloadDraftMagazinePdf}
                                     className={styles.back}
                                     style={{
                                         padding: '8px 12px',
@@ -2375,6 +2408,7 @@ export default function NewsletterOperations() {
                                                     </Link>
                                                     <a
                                                         href={`/api/news/magazine-pdf?issue=${encodeURIComponent(iss.slug || iss.issue_period)}&download=1${iss.status !== 'published' ? '&preview=1' : ''}`}
+                                                        onClick={downloadDraftMagazinePdf}
                                                         style={{
                                                             background: '#05070a',
                                                             border: '1px solid #4fc1b3',
@@ -2425,6 +2459,7 @@ export default function NewsletterOperations() {
                                 </button>
                                 <a
                                     href={`/api/news/magazine-pdf?issue=${encodeURIComponent(activeMagPeriod)}&download=1&preview=1`}
+                                    onClick={downloadDraftMagazinePdf}
                                     className={styles.rowAction}
                                     style={{ borderColor: '#4fc1b3', color: '#4fc1b3', padding: '6px 11px', textDecoration: 'none' }}
                                 >
