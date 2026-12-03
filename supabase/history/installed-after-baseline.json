@@ -985,6 +985,12 @@
       "sha256": "07efa037f254cbb86b9b259af7aa01517d4806d263c4b5988a3a7a9da1d0dd3b",
       "installedVersion": "20261203011834",
       "installedName": "agent_weekly_statement_card_and_monday_delivery"
+    },
+    {
+      "path": "supabase/migrations/20261203013843_agent_weekly_statement_ledger_grants.sql",
+      "sha256": "afc66e1121a6b2b2e52dd065d63dc97a97e3215c58c0e26b219971515331ad83",
+      "installedVersion": "20261203013911",
+      "installedName": "agent_weekly_statement_ledger_grants"
     }
   ]
 }

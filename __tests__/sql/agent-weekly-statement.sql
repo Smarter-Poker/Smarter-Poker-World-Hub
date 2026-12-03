@@ -50,6 +50,7 @@ AS $function$ SELECT (date_trunc('week', (p_at AT TIME ZONE 'America/Los_Angeles
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
 \ir ../../supabase/migrations/20261203005628_agent_weekly_statement_ledger.sql
 \ir ../../supabase/migrations/20261203005629_agent_weekly_statement_card_and_monday_delivery.sql
+\ir ../../supabase/migrations/20261203013843_agent_weekly_statement_ledger_grants.sql
 
 -- People: 01 club owner, 02 agent on credit, 03 upline agent (prepaid),
 -- 04 stranger, 06 player, 07 sub agent of 02, 08 player of 07, 09 union
