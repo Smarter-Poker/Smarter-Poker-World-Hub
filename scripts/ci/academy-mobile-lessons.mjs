@@ -93,15 +93,22 @@ export async function exerciseLesson(page, meta, record, verifiedWidgets = new S
   const reader = page.locator('article').filter({ has: page.getByRole('heading', { name: insensitive(lesson.headline), level: 2 }) });
   const steps = reader.getByRole('group', { name: 'Lesson steps' });
   record.stage = 'learn';
+  record.learnAction = 'select reader';
   await steps.getByRole('button', { name: 'Learn', exact: true }).tap();
   const disclosure = reader.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Read The Full Lesson$/i }) });
+  record.learnAction = 'open full lesson';
   if (!(await disclosure.evaluate(node => node.open))) await disclosure.locator('summary').tap();
+  await expect(disclosure).toHaveJSProperty('open', true);
+  record.learnAction = 'read section headings';
   const headings = disclosure.getByRole('heading', { level: 3 });
   await expect(headings).toHaveCount(lesson.sections.length);
   await expect(headings.first()).toBeVisible();
+  record.learnAction = 'read expanded text';
   assert.ok((await disclosure.innerText()).length > lesson.headline.length);
+  record.learnAction = 'check reader width';
   await mobileFits(page);
   record.learn = { headline: lesson.headline, sections: lesson.sections.length };
+  delete record.learnAction;
 
   record.stage = 'practice';
   await reader.getByRole('button', { name: 'Try the Practice' }).tap();

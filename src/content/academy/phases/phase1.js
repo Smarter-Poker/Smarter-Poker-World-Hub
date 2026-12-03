@@ -482,8 +482,8 @@ export const PHASE_1_LESSONS = Object.freeze({
         ],
         bullets: [
           'Four hearts on board + 1 heart in hand = full 5-card Flush.',
-          'Five hearts on board = everyone has at least the board Flush, and only a higher heart in hand beats the board!',
-          'Never fold accidentally on a "playing the board" straight/flush if it checks down - you still get your share of the split pot!',
+          'With five hearts on the board, compare the best five hearts each player can use. Also check whether someone can make a straight flush.',
+          'If the last player checks, show your hand. You share the pot only if nobody can beat the five cards on the board.',
         ],
       },
     ],
@@ -539,7 +539,7 @@ export const PHASE_1_LESSONS = Object.freeze({
         heading: 'Counterfeited Two-Pair: The Classic Beginner Shock',
         paragraphs: [
           'Picture this exact hand: You hold A♦ 2♦ on a K♣ 7♠ 2♥ flop. You hit a pair of 2s, and on the 7♦ turn you think "Nice, Two Pair - Sevens and Twos!" Then the river lands K♠, making the final board K♣ K♠ 7♠ 7♦ 2♥.',
-          'What is your best 5-card hand now? NOT "Kings, Sevens, and Twos" (that would be 6 cards!). Your best 5-card hand is K-K-7-7-A! Your pair of 2s got completely erased ("counterfeited") because the board already contains TWO higher pairs (Kings and Sevens). Now ANYONE holding an Ace splits with you - and anyone with a King has a Full House!',
+          'What is your best 5-card hand now? NOT "Kings, Sevens, and Twos" (that would be 6 cards!). Your best 5-card hand is K-K-7-7-A! Your pair of 2s got completely erased ("counterfeited") because the board already contains TWO higher pairs (Kings and Sevens). An opponent with A-9 ties you. An opponent with A-K makes kings full of sevens and wins.',
         ],
         bullets: [
           'Example: Holding A♦ 2♦ on K♣ K♠ 7♠ 7♦ 2♥ gives K-K-7-7-A - your 2♦ is completely counterfeited and useless.',
@@ -600,7 +600,7 @@ export const PHASE_1_LESSONS = Object.freeze({
     summary:
       'An ace can finish ten-jack-queen-king-ace or start ace-two-three-four-five. A straight cannot wrap around from king to ace to two.',
     workedExample:
-      'Lay out ace, two, three, four and five. Count it as a five-high straight. A six-high straight wins against it.',
+      'You hold A-3 on a 5-4-2-K-9 board. Your five cards in order are A-2-3-4-5. An opponent holding 6-3 can use the same board to make 2-3-4-5-6 and win.',
     durationMin: 4,
     sections: [
       {
@@ -615,9 +615,9 @@ export const PHASE_1_LESSONS = Object.freeze({
           'NO WRAP-AROUND STRAIGHTS: K-A-2-3-4 or Q-K-A-2-3 is NOT a straight - it is just Ace-High!',
         ],
         cards: {
-          hero: ['As', '4d'],
-          board: ['5c', '3h', '2s', 'Kd', '9c'],
-          villain: ['6h', '4c'],
+          hero: ['As', '3d'],
+          board: ['5c', '4h', '2s', 'Kd', '9c'],
+          villain: ['6h', '3c'],
           caption: 'Hero makes the Wheel (5-4-3-2-A), but Villain\'s Six-high Straight (6-5-4-3-2) wins!',
         },
       },
@@ -643,9 +643,9 @@ export const PHASE_1_LESSONS = Object.freeze({
       truth: 'In A-2-3-4-5, the Ace acts as a 1 (making it a 5-high straight, beaten by 6-5-4-3-2), and wrap-around straights like K-A-2-3-4 do not exist.',
     },
     beginnerTrap:
-      'Betting all-in with A-3 on a 5-4-2-K-9 board thinking your Wheel is "the nuts" when any player holding a single 6 holds a higher Six-high straight.',
+      'On 5-4-2-K-9, your A-3 makes a wheel. A six alone cannot beat it. Compare 6-8, which lacks a three, with 6-3, which makes a six-high straight.',
     proTip:
-      'Whenever you hold an Ace on a low board (5-4-3-2), always scan whether a 6 completes a bigger straight before calling massive river raises.',
+      'If the board changes to 5-4-3-2-K, all four low ranks are shared. Now an opponent can make a higher straight with just a six.',
     lingoSlugs: ['wheel', 'broadway', 'the-nuts', 'split-pot'],
     quickCheck: {
       prompt: "Ace, two, three, four, five. How high is this straight?",

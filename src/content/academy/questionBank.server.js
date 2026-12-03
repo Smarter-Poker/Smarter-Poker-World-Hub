@@ -512,12 +512,12 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       options: [
         { id: 'a', label: 'You now have Three Pair (9s, 5s, and 4s)' },
         { id: 'b', label: 'Your Two Pair was completely counterfeited and you lose to Ace-high' },
-        { id: 'c', label: 'Wait - your 5-5 and 9-9 STILL beat Ace-high (opponent only has One Pair of Nines)!' },
+        { id: 'c', label: 'You win with nines and fives. Your opponent has one pair of nines.' },
         { id: 'd', label: 'Split pot because both players share the pair of Nines' },
       ],
       correctOptionId: 'c',
       explanation:
-        'Great catch! Your 4s were counterfeited (your best hand is 9-9-5-5-K, not 5-5-4-4), so if the board had paired TWICE (e.g., 9-9-K-K), your 5-4 would lose to Ace-high! Here only Nines paired, so your Two Pair (Nines and Fives) still beats opponent\'s One Pair (Nines, Ace kicker).',
+        'You play 9-9-5-5-K. The higher pair of nines replaces your pair of fours. Your opponent plays 9-9-A-K-5. Two pair beats one pair even when that player has an ace kicker.',
     },
     {
       id: 'c12-q8',

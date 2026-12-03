@@ -140,6 +140,52 @@ test('curriculum defines exactly 5 phases, 20 courses, 100 unique lessons, and v
   }
 });
 
+test('Phase 1 worked showdowns agree with their cards, explanations and graded answers', async () => {
+  const { resolveShowdown, evaluateBestHand } = await import('../src/lib/academy/showdownEvaluator.js');
+  function table(id) {
+    return getLessonContent(id).sections.find(section => section.cards?.villain)?.cards;
+  }
+  for (const [id, heroHand, opposingHand, winner] of [
+    ['lesson-1-1-2', 'One Pair', 'High Card', 'A'],
+    ['lesson-1-2-1', 'Three Of A Kind', 'Two Pair', 'A'],
+    ['lesson-1-2-2', 'Royal Flush', 'Three Of A Kind', 'A'],
+    ['lesson-1-2-3', 'Flush', 'Flush', 'A'],
+    ['lesson-1-2-4', 'Two Pair', 'Two Pair', 'split'],
+    ['lesson-1-2-5', 'Straight', 'Straight', 'B'],
+  ]) {
+    const { hero, villain, board } = table(id);
+    const result = resolveShowdown(hero, villain, board);
+    assert.deepEqual([result.playerA.categoryName, result.playerB.categoryName, result.winner],
+      [heroHand, opposingHand, winner], id);
+  }
+
+  const wheel = getLessonContent('lesson-1-2-5');
+  const { hero, villain, board } = table(wheel.id);
+  const ranks = cards => cards.map(card => card[0]).join('-');
+  for (const cards of [hero, board, villain]) assert.ok(wheel.workedExample.includes(ranks(cards)));
+  const straight = resolveShowdown(hero, villain, board);
+  assert.deepEqual([straight.playerA.tiebreakers, straight.playerB.tiebreakers], [[5], [6]]);
+  assert.match(wheel.beginnerTrap, /six alone cannot beat it/i);
+  assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
+  assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
+
+  const counterfeited = table('lesson-1-2-4');
+  const fullHouse = resolveShowdown(counterfeited.hero, ['Ac', 'Kh'], counterfeited.board);
+  assert.deepEqual([fullHouse.winner, fullHouse.playerB.categoryName], ['B', 'Full House']);
+  const quiz = getQuestionById('c12-q7');
+  const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);
+  assert.equal(graded.winner, 'A');
+  assert.deepEqual(graded.playerA.tiebreakers, [9, 5, 13]);
+  assert.deepEqual(graded.playerB.tiebreakers, [9, 14, 13, 5]);
+  assert.match(quiz.options.find(option => option.id === quiz.correctOptionId).label, /one pair of nines/i);
+
+  for (const five of ['5s', '5d']) {
+    assert.equal(evaluateBestHand(['As', five, '2h', '3d', '4c']).categoryName, 'Straight');
+  }
+  assert.equal(evaluateBestHand(['As', '5s', 'Ks', 'Ts', '2s']).categoryName, 'Flush');
+  assert.equal(evaluateBestHand(['As', '5d', 'Ks', 'Ts', '2s']).categoryName, 'High Card');
+});
+
 test('all 100 lessons have complete authored content with sections, takeaways, traps, and tips', () => {
   assert.equal(Object.keys(ALL_LESSON_CONTENT).length, 100);
   const answerSlotsByCourse = new Map();
