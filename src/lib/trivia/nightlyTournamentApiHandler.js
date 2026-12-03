@@ -40,7 +40,7 @@ export async function runNightlyAction(action, req, res, sb) {
         && !user?.id
         && !hasAuthHeaders;
     const input = req.method === 'GET' ? (req.query || {}) : (req.body || {});
-    const built = buildNightlyRpc(action, input, user?.id || null);
+    const built = buildNightlyRpc(action, input, user?.id || null, req.method);
     if (!built.ok) {
         return res.status(nightlyErrorStatus(built.error)).json({ success: false, error: built.error });
     }

@@ -1202,6 +1202,8 @@ import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
 import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
+// 2026-12-03: Nightly streak reward and standing entry (Lane B), both off by default.
+import './trivia-nightly-entry-programs.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
 import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
 import './trivia-nightly-production-dto-rehearsal.test.mjs';

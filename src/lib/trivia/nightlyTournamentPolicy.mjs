@@ -21,7 +21,14 @@ export const NIGHTLY_ACTIONS = Object.freeze({
     results: { methods: ['GET'], auth: 'optional', limit: 'read' },
     receipt: { methods: ['GET'], auth: 'required', limit: 'read' },
     history: { methods: ['GET'], auth: 'required', limit: 'read' },
+    // Nightly streak reward and standing entry (server switches, default off).
+    // GET reads the player's own status; POST opts in or cancels.
+    programs: { methods: ['GET', 'POST'], auth: 'required', limit: 'write' },
 });
+
+/** Consent version the server requires for a standing-entry opt-in. */
+export const NIGHTLY_STANDING_CONSENT_VERSION = 'nightly-standing-entry/1';
+export const NIGHTLY_PROGRAM_OPS = Object.freeze(['standing_opt_in', 'standing_cancel']);
 
 export const PLAY_ACTIONS = Object.freeze(['open', 'question', 'answer', 'finish', 'view']);
 
@@ -44,6 +51,7 @@ const ERROR_STATUS = Object.freeze({
     profile_not_found: 404,
     registration_closed: 409, registration_not_open: 409, tournament_full: 409, horse_target_reached: 409,
     round_not_open: 409, first_nightly_free_not_eligible: 409,
+    program_disabled: 409, price_changed: 409, consent_required: 400, nightly_streak_free_not_eligible: 409,
     // Ledger refusals that reach the browser through trivia_tournament_enter ->
     // trivia_tournament_admit -> trivia_ledger_hold (trivia_ledger_entry_settlement
     // and trivia_ledger_platform_move). seats_full / field_full are normalised to
@@ -100,11 +108,11 @@ function intIn(value, min, max, fallback) {
  * session only (never from the request body). Returns {ok, rpc, args} or
  * {ok:false, error}.
  */
-export function buildNightlyRpc(action, input = {}, userId = null) {
+export function buildNightlyRpc(action, input = {}, userId = null, method = 'GET') {
     const spec = NIGHTLY_ACTIONS[action];
     if (!spec) return { ok: false, error: 'invalid_action' };
     const tournamentId = uuidOrNull(input.tournamentId ?? input.tournament_id);
-    const needsTournament = !['schedule', 'history'].includes(action);
+    const needsTournament = !['schedule', 'history', 'programs'].includes(action);
     if (needsTournament && !tournamentId) return { ok: false, error: 'invalid_tournament_id' };
     const offset = intIn(input.offset, 0, 100000, 0);
     if (offset === undefined) return { ok: false, error: 'invalid_request' };
@@ -152,6 +160,23 @@ export function buildNightlyRpc(action, input = {}, userId = null) {
         }
         case 'receipt':
             return { ok: true, rpc: 'trivia_tournament_receipt_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
+        case 'programs': {
+            if (method !== 'POST') {
+                return { ok: true, rpc: 'trivia_tournament_nightly_programs_v1', args: { p_user_id: userId } };
+            }
+            const op = input.op;
+            if (!NIGHTLY_PROGRAM_OPS.includes(op)) return { ok: false, error: 'invalid_action' };
+            if (op === 'standing_cancel') {
+                return { ok: true, rpc: 'trivia_tournament_nightly_standing_entry_v1',
+                    args: { p_user_id: userId, p_op: 'cancel', p_expected_cost: null, p_consent_version: null } };
+            }
+            const expected = intIn(input.expectedCost ?? input.expected_cost, 0, 1000000, undefined);
+            if (expected === undefined) return { ok: false, error: 'invalid_request' };
+            if (input.consentVersion !== NIGHTLY_STANDING_CONSENT_VERSION) return { ok: false, error: 'consent_required' };
+            return { ok: true, rpc: 'trivia_tournament_nightly_standing_entry_v1',
+                args: { p_user_id: userId, p_op: 'opt_in', p_expected_cost: expected,
+                    p_consent_version: NIGHTLY_STANDING_CONSENT_VERSION } };
+        }
         case 'history': {
             const limit = intIn(input.limit, 1, 100, 20);
             if (limit === undefined) return { ok: false, error: 'invalid_request' };
@@ -345,6 +370,17 @@ export function projectNightlyDto(action, value) {
         }
         case 'enter':
             return pick(d, ['success', 'duplicate', 'entrant_id', 'entry_reference', 'entry_fee', 'journal_id', 'free_entry']);
+        case 'programs': {
+            const out = pick(d, ['success', 'duplicate', 'nextTournamentId', 'nextLocalDate']);
+            if (own(d, 'streak')) out.streak = pick(d.streak,
+                ['goal', 'nights', 'playedToday', 'rewardEnabled', 'freeNext', 'nightsTowardFree']);
+            if (own(d, 'standing')) {
+                out.standing = pick(d.standing, ['enabled', 'active', 'firstLocalDate', 'lastLocalDate', 'nights',
+                    'perNightCost', 'consentText', 'offerCost']);
+                out.standing.runs = list(d.standing.runs, (item) => pick(item, ['localDate', 'tournamentId', 'outcome', 'at']));
+            }
+            return out;
+        }
         case 'field': {
             const out = pick(d, ['success', 'total', 'offset', 'limit']);
             out.items = list(d.items, projectEntrant);

@@ -1502,3 +1502,45 @@
     font: 700 13px / 1.3 Inter, system-ui, sans-serif;
     text-align: center;
 }
+
+/* Nightly streak reward and standing entry (server switches, default off). */
+.trivia-tournaments-page .tt-programs {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px;
+    border: 3px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-stat.webp') 16 / 4px stretch;
+    background: rgb(4 13 24 / 72%);
+    text-align: center;
+}
+
+.trivia-tournaments-page :is(.tt-programs__reward, .tt-programs__standing) {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    margin: 0;
+    font: 700 13px / 1.35 Inter, system-ui, sans-serif;
+}
+
+.trivia-tournaments-page .tt-programs__runs {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    margin: 4px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.trivia-tournaments-page .tt-programs__runs li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: 600 12px / 1.3 Inter, system-ui, sans-serif;
+}
+
+.trivia-tournaments-page .tt-programs__error {
+    margin: 0;
+    font: 700 13px / 1.35 Inter, system-ui, sans-serif;
+}

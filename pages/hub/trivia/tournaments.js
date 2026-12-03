@@ -46,6 +46,7 @@ import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competi
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import NightlyAttendanceStreak from '../../../src/components/trivia/tournaments/NightlyAttendanceStreak';
 import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/NightlyLateArrivalCard';
+import NightlyEntryPrograms from '../../../src/components/trivia/tournaments/NightlyEntryPrograms';
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
@@ -1707,6 +1708,11 @@ function TournamentPageExperience({ user, authLoading }) {
                                     nowMs={nowMs}
                                     entered={Boolean(myRun?.entered || tournament.viewer?.entered)}
                                     eventLocalDate={['cancelled'].includes(tournament.state) ? null : tournament.localDate}
+                                />
+                                <NightlyEntryPrograms
+                                    signedIn={signedIn}
+                                    tournamentId={tournamentId}
+                                    entered={Boolean(myRun?.entered || tournament.viewer?.entered)}
                                 />
                                 {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
                                     <NightlyLateArrivalCard
