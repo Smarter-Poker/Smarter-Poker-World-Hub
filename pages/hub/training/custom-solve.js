@@ -293,6 +293,21 @@ export default function CustomSolvePage() {
   const [preflopGrid, setPreflopGrid] = useState(null);
   const [queueStatus, setQueueStatus] = useState(null);
   const [queueLoading, setQueueLoading] = useState(false);
+  const [queuedJobs, setQueuedJobs] = useState([]);
+
+  const refreshQueueJobs = useCallback(async () => {
+    try {
+      const res = await trainingFetch('/api/training/custom-solve-queue');
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.jobs)) {
+        setQueuedJobs(json.jobs);
+      }
+    } catch { /* non-blocking queue list */ }
+  }, []);
+
+  useEffect(() => {
+    refreshQueueJobs();
+  }, [refreshQueueJobs]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const selectedBoard = useMemo(() => boardCards.filter(Boolean), [boardCards]);
@@ -504,6 +519,7 @@ export default function CustomSolvePage() {
         setQueueStatus({ ok: false, text: json?.error || 'Sign In Required To Queue An On-Demand PioSOLVER 3.8.0 Solve.' });
       } else {
         setQueueStatus({ ok: true, text: 'Queued For M1/M2 PioSOLVER 3.8.0 Processing And Global Catalog Archival.' });
+        refreshQueueJobs();
       }
     } catch (_err) {
       setQueueStatus({ ok: false, text: 'Unable To Submit Custom Solve Request Right Now.' });
@@ -718,6 +734,45 @@ export default function CustomSolvePage() {
                   })}
                 </div>
               </>
+            )}
+          </section>
+
+          <section data-custom-solve-queue-list="true" className={`sd-panel ${at.panel}`} aria-labelledby="cs-queue-title">
+            <div className={at.panelHead}>
+              <div>
+                <h2 id="cs-queue-title" className={at.sectionTitle}>On-Demand M1/M2 PioSOLVER Queue</h2>
+                <p className={at.small}>
+                  Track Your Queued Custom Solves And Open Completed Matrices Directly In Pro Spot Lab.
+                </p>
+              </div>
+              <button type="button" className="sd-button" onClick={refreshQueueJobs}>
+                Refresh Queue
+              </button>
+            </div>
+            {queuedJobs.length === 0 ? (
+              <p className={at.small}>No Custom Solve Jobs Queued Yet. Pick A 3-Card Flop Above To Queue A Dedicated PioSOLVER 3.8.0 Solve.</p>
+            ) : (
+              <div className={at.list}>
+                {queuedJobs.map((job) => (
+                  <div key={job.id} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <strong>{(job.board_cards || []).join(' ')} ({job.hero_position} Vs {job.villain_position} · {job.stack_depth}BB)</strong>
+                      <div className={at.small}>Status: {String(job.status || 'queued').toUpperCase()}</div>
+                    </div>
+                    {job.status === 'completed' && job.result_artifact_id ? (
+                      <button
+                        type="button"
+                        className="sd-button sd-primary"
+                        onClick={() => router.push(`/hub/training/spot-lab?artifactId=${encodeURIComponent(job.result_artifact_id)}`)}
+                      >
+                        Open Solved Matrix →
+                      </button>
+                    ) : (
+                      <span className={at.tag}>{String(job.status || 'queued').toUpperCase()}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         </div>

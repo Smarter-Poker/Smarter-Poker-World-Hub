@@ -43,6 +43,16 @@ const MOTION = { fast: 0.12, standard: 0.2, slow: 0.32, glacial: 0.52 };
 const SUPPORTED_GAME_TYPE = 'cash_6max';
 const SUPPORTED_STACK_DEPTH = 100;
 
+const MULTI_STACK_OPTIONS = Object.freeze([
+  { key: 'cash_6max_40', gameType: 'cash_6max', stackDepth: 40, label: '6-Max 40BB' },
+  { key: 'cash_6max_60', gameType: 'cash_6max', stackDepth: 60, label: '6-Max 60BB' },
+  { key: 'cash_6max_100', gameType: 'cash_6max', stackDepth: 100, label: '6-Max 100BB' },
+  { key: 'cash_6max_200', gameType: 'cash_6max', stackDepth: 200, label: '6-Max 200BB' },
+  { key: 'cash_9max_live_200', gameType: 'cash_9max_live', stackDepth: 200, label: '9-Max Live 200BB' },
+  { key: 'mtt_bba_30', gameType: 'mtt_bba', stackDepth: 30, label: 'MTT 30BB (BBA)' },
+  { key: 'mtt_bba_50', gameType: 'mtt_bba', stackDepth: 50, label: 'MTT 50BB (BBA)' },
+]);
+
 const CALIBRATION_HERO_CARDS_BY_VARIANT = Object.freeze({
   nlh: ['As', 'Ks'],
   plo4: ['As', 'Ks', 'Qh', 'Jh'],
@@ -80,8 +90,13 @@ export default function PreflopCharts() {
   const { allowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal } = useVIPGate('gto-training');
   const [scenario, setScenario] = useState('rfi');
   const [position, setPosition] = useState('BTN');
-  const gameType = SUPPORTED_GAME_TYPE;
-  const stackDepth = SUPPORTED_STACK_DEPTH;
+  const [selectedStackKey, setSelectedStackKey] = useState('cash_6max_100');
+  const activeStackOption = useMemo(
+    () => MULTI_STACK_OPTIONS.find((opt) => opt.key === selectedStackKey) || MULTI_STACK_OPTIONS[2],
+    [selectedStackKey],
+  );
+  const gameType = activeStackOption.gameType;
+  const stackDepth = activeStackOption.stackDepth;
 
   // Data
   const [rangeData, setRangeData] = useState(null);
@@ -176,23 +191,31 @@ export default function PreflopCharts() {
           scenario,
         });
 
-        const res = await authedFetch(`/api/training/preflop-ranges?${params}`);
+        const isBaseline100 = gameType === SUPPORTED_GAME_TYPE && stackDepth === SUPPORTED_STACK_DEPTH;
+        const endpoint = isBaseline100 ? '/api/training/preflop-ranges' : '/api/training/preflop-multistack';
+        const res = await authedFetch(`${endpoint}?${params}`);
         const data = await res.json().catch(() => null);
         if (requestRef.current !== requestId) return;
         if (!res.ok || !data?.success) {
           throw new Error(data?.error || `Request failed (${res.status})`);
         }
 
-        if (data.success && data.range) {
+        const resolvedRange = data.range || (data.gridData ? {
+          gridData: data.gridData,
+          stats: data.stats,
+          actions: data.actions,
+          provenance: data.provenance,
+        } : null);
+        if (data.success && resolvedRange) {
           if (isCompare) {
-            setCompareData(data.range.gridData || null);
-            setCompareStats(data.range.stats || null);
-            setCompareActions(Array.isArray(data.range.actions) ? data.range.actions : []);
+            setCompareData(resolvedRange.gridData || null);
+            setCompareStats(resolvedRange.stats || null);
+            setCompareActions(Array.isArray(resolvedRange.actions) ? resolvedRange.actions : []);
           } else {
-            setRangeData(data.range.gridData || null);
-            setStats(data.range.stats || null);
-            setActions(Array.isArray(data.range.actions) ? data.range.actions : []);
-            setProvenance(data.range.provenance || null);
+            setRangeData(resolvedRange.gridData || null);
+            setStats(resolvedRange.stats || null);
+            setActions(Array.isArray(resolvedRange.actions) ? resolvedRange.actions : []);
+            setProvenance(resolvedRange.provenance || null);
           }
         }
       } catch (err) {
@@ -294,9 +317,24 @@ export default function PreflopCharts() {
               </div>
             </div>
 
-            <div className={at.panelHead}>
-              <span className={at.label}>Stack Depth</span>
-              <span className={at.tag}>100BB</span>
+            <div className={at.field} data-multistack-selector="true">
+              <div className={at.panelHead}>
+                <span className={at.label}>Format &amp; Stack Depth</span>
+                <span className={at.tag}>{activeStackOption.label}</span>
+              </div>
+              <div className={at.chips} role="group" aria-label="Format And Stack Depth">
+                {MULTI_STACK_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className="sd-button"
+                    aria-pressed={selectedStackKey === opt.key}
+                    onClick={() => setSelectedStackKey(opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <hr className={at.rule} />

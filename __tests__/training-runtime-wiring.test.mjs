@@ -220,6 +220,17 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
       __esModule: true,
       default: [{ id: 'cash-001' }],
     },
+    '../../../src/lib/training/drillPackSigner.mjs': {
+      verifyDrillPackToken: () => ({ ok: false, reason: 'not_used' }),
+    },
+    '../../../src/lib/training/pioV31Spot.mjs': {
+      readPioV31Spot: () => ({ ok: false, reason: 'not_used' }),
+      fetchValidatedPioV31SpotById: async () => null,
+    },
+    '../../../src/lib/training/pioV31Question.mjs': {
+      buildPioV31Question: () => ({ ok: false, reason: 'not_used' }),
+      pioV31ReachedHoldings: () => [],
+    },
   };
   const routeModule = { exports: {} };
   const evaluate = new Function('require', 'module', 'exports', compiled);

@@ -13,7 +13,14 @@
 
 // TRAIN-CSS-TOKENS-SHARED-5 — token adoption in UniversalDynamicTable (5496 lines, 366 hex)
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { authedFetch } from '../../../lib/authUtils';
+import { gradeStrictRngAction } from '../../../lib/training/wave9Logic.mjs';
+import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
+
+const ArenaTrustAndJarvisDrawer = dynamic(() => import('./ArenaTrustAndJarvisDrawer'), { ssr: false });
+const ArenaRangeMatrixOverlay = dynamic(() => import('./ArenaRangeMatrixOverlay'), { ssr: false });
+const ArenaHotkeyModal = dynamic(() => import('./ArenaHotkeyModal'), { ssr: false });
 import {
     getClubArenaTheme,
     fetchClubArenaThemeFromSupabase,
@@ -1507,6 +1514,13 @@ function TrainingResultPopupModal({
     const [nodeInsights, setNodeInsights] = React.useState(null);
     const [selectedMatrixHand, setSelectedMatrixHand] = React.useState(null);
     const [showTrustDrawer, setShowTrustDrawer] = React.useState(false);
+    const [showWave9MatrixOverlay, setShowWave9MatrixOverlay] = React.useState(false);
+    const [showHotkeyModal, setShowHotkeyModal] = React.useState(false);
+    const [strictRngMode, setStrictRngMode] = React.useState(false);
+    const [rngRollValue, setRngRollValue] = React.useState(() => Math.floor(Math.random() * 100));
+    const [chainNextNode, setChainNextNode] = React.useState(null);
+    const [chainFlipNode, setChainFlipNode] = React.useState(null);
+    const [sessionDossierHands, setSessionDossierHands] = React.useState([]);
     const [colorblindMatrix, setColorblindMatrix] = React.useState(() => {
         try { return typeof window !== 'undefined' && localStorage.getItem('sp_training_colorblind') === 'true'; } catch { return false; }
     });
@@ -1573,8 +1587,80 @@ function TrainingResultPopupModal({
                 if (data?.success && data.matrix) setNodeInsights(data);
             })
             .catch(() => { /* non-blocking enhancement */ });
+        if (solverArtifactId) {
+            authedFetch(`/api/training/node-chain?mode=next&artifactId=${encodeURIComponent(String(solverArtifactId))}`, { signal: controller.signal })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => setChainNextNode(d?.success ? d.target || null : null))
+                .catch(() => setChainNextNode(null));
+            authedFetch(`/api/training/node-chain?mode=flip&artifactId=${encodeURIComponent(String(solverArtifactId))}`, { signal: controller.signal })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => setChainFlipNode(d?.success ? d.target || null : null))
+                .catch(() => setChainFlipNode(null));
+        } else {
+            setChainNextNode(null);
+            setChainFlipNode(null);
+        }
+        setRngRollValue(Math.floor(Math.random() * 100));
+        if (solverArtifactId) {
+            cacheQuestionsOffline(String(solverScenarioHash || 'arena'), [{
+                id: String(solverArtifactId),
+                heroCards: Array.isArray(heroCards) ? heroCards : [],
+                selectedAnswer,
+                correctAnswer: effectiveCorrectAnswer,
+            }]).catch(() => {});
+            setSessionDossierHands((prev) => {
+                const key = `${solverArtifactId}:${heroCardsKey}`;
+                if (prev.some((p) => p._key === key)) return prev;
+                return [...prev.slice(-49), {
+                    _key: key,
+                    artifactId: solverArtifactId,
+                    heroCards: Array.isArray(heroCards) ? heroCards : [],
+                    chosenAction: selectedAnswer || '',
+                    bestAction: effectiveCorrectAnswer || '',
+                    correct: Boolean(verdictCorrect),
+                    evLossBb: Number(evLoss || 0),
+                    rngRoll: rngRollValue,
+                }];
+            });
+        }
         return () => controller.abort();
     }, [solverArtifactId, solverScenarioHash, heroCardsKey]);
+
+    const strictRngGrade = React.useMemo(() => {
+        if (!strictRngMode || !strategyMix || !selectedAnswer) return null;
+        const acts = (options || []).map((opt) => {
+            const id = typeof opt === 'object' ? opt.id : String(opt);
+            const label = typeof opt === 'object' ? (opt.text || opt.label || id) : String(opt);
+            return { id, label, frequencyPct: Number(strategyMix[id] ?? 0) };
+        });
+        return gradeStrictRngAction(acts, selectedAnswer, rngRollValue);
+    }, [strictRngMode, strategyMix, options, selectedAnswer, rngRollValue]);
+
+    const handleNavigateLinkedNode = React.useCallback((targetArtifactId) => {
+        if (!targetArtifactId || typeof window === 'undefined') return;
+        const url = new URL(window.location.href);
+        url.searchParams.set('artifactId', targetArtifactId);
+        if (heroCardsKey) url.searchParams.set('holding', heroCardsKey.replace(/,/g, ''));
+        window.location.href = url.toString();
+    }, [heroCardsKey]);
+
+    React.useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onKeyDown = (e) => {
+            const tag = String(e.target?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
+            const k = e.key;
+            if (k === 'v' || k === 'V') { e.preventDefault(); setShowTrustDrawer((v) => !v); }
+            else if (k === 'j' || k === 'J') { e.preventDefault(); setShowAskJarvis((v) => !v); }
+            else if (k === 'g' || k === 'G') { e.preventDefault(); setShowWave9MatrixOverlay((v) => !v); }
+            else if (k === 'r' || k === 'R') { e.preventDefault(); setStrictRngMode((v) => !v); }
+            else if (k === 'f' || k === 'F') {
+                if (chainFlipNode?.artifactId) { e.preventDefault(); handleNavigateLinkedNode(chainFlipNode.artifactId); }
+            } else if (k === '?') { e.preventDefault(); setShowHotkeyModal((v) => !v); }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [chainFlipNode, handleNavigateLinkedNode]);
 
     const mixEntries = strategyMix
         ? (options || [])
@@ -2046,8 +2132,129 @@ function TrainingResultPopupModal({
                                                     13×13 Full Range (G)
                                                 </button>
                                             )}
+                                            <button
+                                                type="button"
+                                                data-training-strict-rng-btn="true"
+                                                data-training-raw-control="true"
+                                                aria-pressed={strictRngMode}
+                                                onClick={() => setStrictRngMode((v) => !v)}
+                                                style={{
+                                                    padding: '4px 9px',
+                                                    borderRadius: 6,
+                                                    border: `1px solid ${strictRngMode ? 'rgba(56, 189, 248, 0.7)' : 'rgba(148, 163, 184, 0.35)'}`,
+                                                    background: strictRngMode ? 'rgba(14, 165, 233, 0.24)' : 'rgba(30, 41, 59, 0.65)',
+                                                    color: '#e0f2fe',
+                                                    fontSize: 12,
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {strictRngMode ? `Strict RNG: Roll ${rngRollValue}` : 'Strict RNG (R)'}
+                                            </button>
+                                            {chainNextNode?.artifactId && (
+                                                <button
+                                                    type="button"
+                                                    data-training-next-street-btn="true"
+                                                    data-training-raw-control="true"
+                                                    onClick={() => handleNavigateLinkedNode(chainNextNode.artifactId)}
+                                                    style={{
+                                                        padding: '4px 9px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid rgba(34, 197, 94, 0.55)',
+                                                        background: 'rgba(34, 197, 94, 0.18)',
+                                                        color: '#6ee7b7',
+                                                        fontSize: 12,
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Play {String(chainNextNode.street || 'Next').toUpperCase()} →
+                                                </button>
+                                            )}
+                                            {chainFlipNode?.artifactId && (
+                                                <button
+                                                    type="button"
+                                                    data-training-flip-seat-btn="true"
+                                                    data-training-raw-control="true"
+                                                    onClick={() => handleNavigateLinkedNode(chainFlipNode.artifactId)}
+                                                    style={{
+                                                        padding: '4px 9px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                                                        background: 'rgba(14, 165, 233, 0.14)',
+                                                        color: '#e0f2fe',
+                                                        fontSize: 12,
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Flip Seat (F)
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                data-training-hotkeys-btn="true"
+                                                data-training-raw-control="true"
+                                                onClick={() => setShowHotkeyModal(true)}
+                                                style={{
+                                                    padding: '4px 9px',
+                                                    borderRadius: 6,
+                                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                                    background: 'rgba(30, 41, 59, 0.65)',
+                                                    color: '#e2e8f0',
+                                                    fontSize: 12,
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                Hotkeys &amp; Export (?)
+                                            </button>
                                         </div>
                                     </div>
+                                    {strictRngGrade?.ok && (
+                                        <div
+                                            data-strict-rng-verdict="true"
+                                            style={{
+                                                padding: '6px 10px',
+                                                borderRadius: 6,
+                                                background: strictRngGrade.bandHit ? 'rgba(34, 197, 94, 0.16)' : 'rgba(248, 113, 113, 0.16)',
+                                                border: `1px solid ${strictRngGrade.bandHit ? 'rgba(34, 197, 94, 0.5)' : 'rgba(248, 113, 113, 0.5)'}`,
+                                                color: '#f8fafc',
+                                                fontSize: 12,
+                                            }}
+                                        >
+                                            <strong>Strict RNG Roll {strictRngGrade.roll}:</strong>{' '}
+                                            {strictRngGrade.bandHit ? 'Frequency Band Hit!' : `Roll Belonged To ${strictRngGrade.expectedActionLabel} (Band ${strictRngGrade.expectedBandLabel})`}
+                                        </div>
+                                    )}
+                                    <ArenaTrustAndJarvisDrawer
+                                        showTrust={showTrustDrawer}
+                                        showJarvis={showAskJarvis}
+                                        loadingMatrix={false}
+                                        matrixPayload={nodeInsights}
+                                        onCloseTrust={() => setShowTrustDrawer(false)}
+                                        onCloseJarvis={() => setShowAskJarvis(false)}
+                                        onOpenSpotLab={(artId) => {
+                                            if (typeof window !== 'undefined' && artId) {
+                                                window.location.href = `/hub/training/spot-lab?artifactId=${encodeURIComponent(artId)}`;
+                                            }
+                                        }}
+                                    />
+                                    <ArenaRangeMatrixOverlay
+                                        open={showWave9MatrixOverlay}
+                                        loading={false}
+                                        matrixPayload={nodeInsights}
+                                        heroHandClass={nodeInsights?.why?.handClass || null}
+                                        onClose={() => setShowWave9MatrixOverlay(false)}
+                                    />
+                                    <ArenaHotkeyModal
+                                        open={showHotkeyModal}
+                                        onClose={() => setShowHotkeyModal(false)}
+                                        sessionDossier={{
+                                            gameId: String(solverScenarioHash || 'arena'),
+                                            hands: sessionDossierHands,
+                                        }}
+                                    />
                                     {showTrustDrawer && (
                                         <div
                                             data-training-trust-drawer="true"

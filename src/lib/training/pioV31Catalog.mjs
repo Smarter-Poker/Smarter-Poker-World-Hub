@@ -23,6 +23,8 @@ const WAVE2 = 'training-wave2-pio380-20261201';
 const WAVE4 = 'training-wave4-spin-pio380-20261202';
 const WAVE5 = 'training-wave5-pio380-20261202';
 const WAVE6 = 'training-wave6-pio380-20261202';
+const WAVE8 = 'training-wave8-pio380-20261202';
+const WAVE9 = 'training-wave9-pio380-20261202';
 
 export const PIO_V31_LEVELS = 10;
 export const PIO_V31_QUESTIONS_PER_LEVEL = 60;
@@ -102,10 +104,12 @@ const blinds = new Set(['SB', 'BB']);
 export const PIO_V31_GAME_CATALOG = Object.freeze({
   'cash-002': Object.freeze({
     title: 'C-Bet Clinic',
+    formats: Object.freeze(['cash', 'cash_raked_wave8', 'multistreet_wave8']),
     acceptsSpot: (spot) => ['cbet', 'delayed_cbet'].includes(spot.nodeRole),
   }),
   'cash-003': Object.freeze({
     title: 'Barrel Strategy',
+    formats: Object.freeze(['cash', 'multistreet_wave8']),
     acceptsSpot: (spot) => spot.nodeRole === 'barrel',
   }),
   'cash-006': Object.freeze({
@@ -119,8 +123,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-009': Object.freeze({
     title: 'Deep Stack Cash',
-    formats: Object.freeze(['cash_wave2']),
-    acceptsSpot: (spot) => spot.dataset === WAVE2 && spot.wave2Family === 'deep200',
+    formats: Object.freeze(['cash_wave2', 'cash_live_wave8']),
+    acceptsSpot: (spot) => (spot.dataset === WAVE2 && spot.wave2Family === 'deep200')
+      || (spot.dataset === WAVE8 && spot.format === 'cash_live_wave8' && spot.stackDepth >= 180),
   }),
   'cash-010': Object.freeze({
     title: '40BB Short Stack',
@@ -133,6 +138,7 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-012': Object.freeze({
     title: 'River Decisions',
+    formats: Object.freeze(['cash', 'multistreet_wave8']),
     acceptsSpot: (spot) => spot.street === 'river',
   }),
   'cash-013': Object.freeze({
@@ -161,8 +167,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-019': Object.freeze({
     title: 'Straddle Games',
-    formats: Object.freeze(['cash_wave2']),
-    acceptsSpot: (spot) => spot.dataset === WAVE2 && spot.wave2Family === 'straddle',
+    formats: Object.freeze(['cash_wave2', 'cash_live_wave8']),
+    acceptsSpot: (spot) => (spot.dataset === WAVE2 && spot.wave2Family === 'straddle')
+      || (spot.dataset === WAVE8 && spot.wave5Family === 'live_cash_200bb_straddle'),
   }),
   'cash-021': Object.freeze({
     title: 'Mixed Strategies',
@@ -426,17 +433,17 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   'adv-003': Object.freeze({
     title: 'Node Locking',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
   }),
   'adv-015': Object.freeze({
     title: 'Population Reads',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
   }),
   'adv-016': Object.freeze({
     title: 'Exploit Ladder',
     formats: Object.freeze(['nodelock_wave5']),
-    acceptsSpot: (spot) => spot.dataset === WAVE5 && Boolean(spot.nodelockProfile),
+    acceptsSpot: (spot) => (spot.dataset === WAVE5 || spot.dataset === WAVE8) && Boolean(spot.nodelockProfile),
   }),
   'mtt-010': Object.freeze({
     title: 'Squeeze Master',
@@ -459,6 +466,7 @@ export function pioV31GamesForSpot(spot) {
   if (!spot || !spot.format) return [];
   if (
     spot.potType !== 'srp'
+    && !(spot.potType === 'straddle' && spot.format === 'cash_live_wave8')
     && !(spot.potType === '3bet' && spot.format === 'cash_wave2')
     && !(spot.potType === 'limped' && spot.format === 'spins_wave4')
     && !(spot.potType === '4bet' && spot.format === 'cash_wave5')
