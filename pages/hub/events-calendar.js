@@ -543,7 +543,7 @@ export async function getServerSideProps(context) {
         'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
       );
       const compactEvents = Array.isArray(data.events)
-        ? data.events.map((ev) => {
+        ? data.events.slice(0, 120).map((ev) => {
             if (!ev || typeof ev !== 'object') return ev;
             const out = {};
             for (const [k, v] of Object.entries(ev)) {
