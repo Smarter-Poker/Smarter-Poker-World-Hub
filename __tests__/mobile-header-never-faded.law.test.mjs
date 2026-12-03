@@ -145,11 +145,14 @@ test('legacy translucent Home Screen installs keep the artwork below the native 
 });
 
 
-test('the wordmark track is centred: both side tracks of the header frame are equal', () => {
+test('the wordmark track is centred: both side tracks of the header frame are identical', () => {
   // Owner, 2026-12-02: "Smarter.Poker should be directly in the middle" and
-  // the left controls larger. Equal side tracks are what centre the wordmark.
+  // the left controls larger. Identical side tracks centre the wordmark; their
+  // shared minimum keeps every action button at its touch-target width, so a
+  // narrow screen gives up wordmark width, never targets or the centre line.
   const skin = read('src/components/ui/approvedHeaderSkin.js');
-  const tracks = [...skin.matchAll(/grid-template-columns:\s*minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\);/g)];
+  const tracks = [...skin.matchAll(/grid-template-columns:\s*(minmax\(calc\(var\(--sp-header-action-count\) \* (\d+)px \+ \d+px\), 100fr\)) minmax\(0, \d+fr\) (minmax\([^;]+\));/g)];
   assert.equal(tracks.length, 2, 'the base rule and the phone rule each declare the three tracks');
-  for (const [, left, , right] of tracks) assert.equal(left, right, 'left and right tracks must be equal');
+  for (const [, left, , right] of tracks) assert.equal(left, right, 'left and right tracks must be identical');
+  assert.deepEqual(tracks.map((track) => track[2]), ['44', '24'], 'desktop keeps 44px targets, phones 24px');
 });

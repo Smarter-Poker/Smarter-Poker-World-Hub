@@ -34,7 +34,10 @@ export const approvedHeaderCss = `
   /* The side tracks are equal, so the wordmark's centre is the header's
      centre at every width (owner, 2026-12-02: "Smarter.Poker should be
      directly in the middle", with larger left controls). */
-  grid-template-columns: minmax(0, 36fr) minmax(0, 28fr) minmax(0, 36fr);
+  /* Each side track also never shrinks below the room its action buttons
+     need, so narrow widths give up wordmark width, never touch targets or
+     the centre line. */
+  grid-template-columns: minmax(calc(var(--sp-header-action-count) * 44px + 16px), 100fr) minmax(0, 78fr) minmax(calc(var(--sp-header-action-count) * 44px + 16px), 100fr);
   grid-template-rows: minmax(44px, 1fr);
   align-items: center;
   width: 100%;
@@ -219,7 +222,7 @@ export const approvedHeaderCss = `
 }
 @media (max-width: 599px) {
   .sp-header-frame {
-    grid-template-columns: minmax(0, 38fr) minmax(0, 24fr) minmax(0, 38fr);
+    grid-template-columns: minmax(calc(var(--sp-header-action-count) * 24px + 6px), 100fr) minmax(0, 63fr) minmax(calc(var(--sp-header-action-count) * 24px + 6px), 100fr);
     border-radius: 14px;
     background-size: 240px 240px, auto;
   }
