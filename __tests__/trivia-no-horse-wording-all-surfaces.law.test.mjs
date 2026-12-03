@@ -9,11 +9,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { toPvpDto, toPvpQuoteDto, toPvpHistoryDto } from '../src/lib/trivia/pvpMatchmakingPolicy.mjs';
 import { isAuthoritativePvpQuote } from '../src/components/trivia/pvp/pvpModel.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 const stripComments = (text) => text
     .replace(/\/\*[\s\S]*?\*\//g, '')
