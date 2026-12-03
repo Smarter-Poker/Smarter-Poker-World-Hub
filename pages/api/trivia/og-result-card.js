@@ -35,20 +35,33 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, LIMITS.read)) return undefined;
 
-    if (Array.isArray(req.query?.sessionId) || Array.isArray(req.query?.matchId)) {
+    if (
+        Array.isArray(req.query?.sessionId)
+        || Array.isArray(req.query?.matchId)
+        || Array.isArray(req.query?.tournamentId)
+        || Array.isArray(req.query?.entryId)
+    ) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ success: false, error: 'invalid_record_id' });
     }
 
     const rawSessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
     const rawMatchId = typeof req.query?.matchId === 'string' ? req.query.matchId.trim() : '';
+    const rawTournamentId = typeof req.query?.tournamentId === 'string' ? req.query.tournamentId.trim() : '';
+    const rawEntryId = typeof req.query?.entryId === 'string' ? req.query.entryId.trim() : '';
 
-    if ((rawSessionId && !isValidTriviaUuid(rawSessionId)) || (rawMatchId && !isValidTriviaUuid(rawMatchId))) {
+    if (
+        (rawSessionId && !isValidTriviaUuid(rawSessionId))
+        || (rawMatchId && !isValidTriviaUuid(rawMatchId))
+        || (rawTournamentId && !isValidTriviaUuid(rawTournamentId))
+        || (rawEntryId && !isValidTriviaUuid(rawEntryId))
+        || (Boolean(rawTournamentId) !== Boolean(rawEntryId))
+    ) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ success: false, error: 'invalid_record_id' });
     }
 
-    if (rawSessionId || rawMatchId) {
+    if (rawSessionId || rawMatchId || (rawTournamentId && rawEntryId)) {
         let client;
         try {
             client = serviceClient();
@@ -120,6 +133,66 @@ export default async function handler(req, res) {
                     player: playerLabel,
                     verified: true,
                     verificationId: session.id.slice(0, 8),
+                });
+                return sendSvg(res, svg);
+            }
+
+            if (rawTournamentId && rawEntryId) {
+                const [entryRes, tournamentRes] = await Promise.all([
+                    client
+                        .from('trivia_tournament_entries')
+                        .select('id, tournament_id, user_id, placement, rounds_survived, payout_diamonds, state')
+                        .eq('id', rawEntryId)
+                        .eq('tournament_id', rawTournamentId)
+                        .maybeSingle(),
+                    client
+                        .from('trivia_tournaments')
+                        .select('id, name, total_rounds, entrant_count, state')
+                        .eq('id', rawTournamentId)
+                        .maybeSingle(),
+                ]);
+
+                if (entryRes.error || tournamentRes.error) {
+                    try { reportApiError(entryRes.error || tournamentRes.error, { route: 'trivia/og-result-card', tournamentId: rawTournamentId, entryId: rawEntryId }); } catch (_) {}
+                    res.setHeader('Cache-Control', 'no-store');
+                    return res.status(500).json({ success: false, error: 'verified_result_lookup_failed' });
+                }
+
+                const entry = entryRes.data;
+                const tourney = tournamentRes.data;
+                if (!entry || !tourney) {
+                    res.setHeader('Cache-Control', 'no-store');
+                    return res.status(404).json({ success: false, error: 'verified_result_not_found' });
+                }
+
+                let playerLabel = 'Smarter.Poker Finalist';
+                if (entry.user_id) {
+                    const { data: profile } = await client
+                        .from('profiles')
+                        .select('display_name, username, is_horse')
+                        .eq('id', entry.user_id)
+                        .maybeSingle();
+                    playerLabel = resolveOgPlayerLabel(profile);
+                }
+
+                const rank = Number(entry.placement);
+                const fieldSize = Math.max(2, Number(tourney.entrant_count) || 2);
+                const totalRounds = Math.max(1, Number(tourney.total_rounds) || 4);
+                const roundsSurvived = Math.max(0, Math.min(totalRounds, Number(entry.rounds_survived) || 0));
+                const payout = Math.max(0, Number(entry.payout_diamonds) || 0);
+                const rankLabel = Number.isFinite(rank) && rank > 0
+                    ? `${playerLabel} | #${Math.trunc(rank)} Of ${fieldSize}`
+                    : `${playerLabel} | ${fieldSize}-Player Field`;
+
+                const svg = buildResultCardSvg({
+                    mode: 'tournament',
+                    score: roundsSurvived,
+                    total: totalRounds,
+                    diamonds: payout,
+                    streak: 0,
+                    player: rankLabel,
+                    verified: true,
+                    verificationId: entry.id.slice(0, 8),
                 });
                 return sendSvg(res, svg);
             }

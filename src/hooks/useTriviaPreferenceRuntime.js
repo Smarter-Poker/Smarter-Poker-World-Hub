@@ -18,12 +18,17 @@ export function isTriviaAutoAdvanceEnabled() {
     return readRuntimePreferences().autoAdvanceOnCorrect === true;
 }
 
+export function isFourColorDeckEnabled() {
+    return readRuntimePreferences().fourColorDeck !== false;
+}
+
 export function applyTriviaPreferenceRuntime(preferences = readRuntimePreferences()) {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
     root.dataset.triviaReducedMotion = preferences.reducedMotion === true ? 'true' : 'false';
     root.dataset.triviaHighContrast = preferences.highContrast === true ? 'true' : 'false';
     root.dataset.triviaLargerText = preferences.largerText === true ? 'true' : 'false';
+    root.dataset.triviaFourColorDeck = preferences.fourColorDeck === false ? 'false' : 'true';
 }
 
 export function notifyTriviaPreferenceRuntime(preferences) {

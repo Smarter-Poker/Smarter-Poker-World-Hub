@@ -9,6 +9,8 @@ import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
+import TriviaLeakProfileCard from '../../../src/components/trivia/TriviaLeakProfileCard';
+import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
@@ -181,6 +183,7 @@ export default function TriviaStats() {
     const [nightlyHistoryItems, setNightlyHistoryItems] = useState([]);
     const [pvpHistoryItems, setPvpHistoryItems] = useState([]);
     const [pvpViewerRating, setPvpViewerRating] = useState(null);
+    const [upheldReportCount, setUpheldReportCount] = useState(0);
     const [ledgerCopiedNote, setLedgerCopiedNote] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -207,6 +210,7 @@ export default function TriviaStats() {
                 { data: dailyPlaysData, error: dailyPlaysError },
                 { data: freezeData, error: freezeError },
                 { data: shieldItemData, error: shieldError },
+                { count: upheldReportsTotal, error: upheldReportsError },
             ] = await Promise.all([
                 supabase
                     .from('trivia_streaks')
@@ -238,6 +242,11 @@ export default function TriviaStats() {
                     .eq('user_id', user.id)
                     .eq('item_type', 'streak_shield')
                     .maybeSingle(),
+                supabase
+                    .from('trivia_question_reports')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('user_id', user.id)
+                    .eq('state', 'upheld'),
             ]);
             if (cancelled()) return;
             if (streakError) partial.push('Streak Data Could Not Be Refreshed.');
@@ -250,6 +259,9 @@ export default function TriviaStats() {
             else setFreezeSavedDates((freezeData || []).map((row) => row?.missed_date).filter(Boolean));
             if (shieldError) partial.push('Streak Shield Count Could Not Be Refreshed.');
             else setStreakShieldCount(Math.max(0, Number(shieldItemData?.quantity) || 0));
+            if (!upheldReportsError) {
+                setUpheldReportCount(Math.max(0, Number(upheldReportsTotal) || 0));
+            }
             setPartialReasons(partial);
             setLoadedAt(new Date());
         } catch (error) {
@@ -318,6 +330,7 @@ export default function TriviaStats() {
             setNightlyHistoryItems([]);
             setPvpHistoryItems([]);
             setPvpViewerRating(null);
+            setUpheldReportCount(0);
             return undefined;
         }
         const controller = new AbortController();
@@ -859,7 +872,7 @@ export default function TriviaStats() {
                                                             <div style={{ fontSize: '0.76rem', color: '#bdd0e2' }}>1v1 PvP Rating</div>
                                                             <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#86daff' }}>
                                                                 {pvpViewerRating && !pvpViewerRating.unrated
-                                                                    ? `${formatTriviaDisplayNumber(pvpViewerRating.elo)} Elo`
+                                                                    ? `${formatTriviaDisplayNumber(pvpViewerRating.elo)} Elo (${pvpViewerRating.tier || eloTierForRating(pvpViewerRating.elo)})`
                                                                     : 'Unrated'}
                                                             </div>
                                                         </div>
@@ -893,6 +906,11 @@ export default function TriviaStats() {
                                                         </ul>
                                                     )}
                                                 </section>
+
+                                                <TriviaLeakProfileCard
+                                                    categoryMastery={categoryMastery}
+                                                    upheldReportCount={upheldReportCount}
+                                                />
 
                                                 <section className="trivia-progress-section trivia-progress-stats-study" aria-labelledby="trivia-stats-study">
                                                     <h2 id="trivia-stats-study" className="trivia-progress-heading">Missed Questions Study Deck</h2>

@@ -28,8 +28,8 @@ const TriviaKeyboardShortcutsModal = dynamic(
 // The route remains private until both the Phase 5 database contract and its
 // server release flag are enabled. Horse eligibility has its own independent
 // flag and is shown exactly as the server exposes it.
-export function getServerSideProps() {
-    return triviaPvpPageReleaseResult(process.env);
+export function getServerSideProps({ res } = {}) {
+    return triviaPvpPageReleaseResult(process.env, res);
 }
 
 function formatExactElo(value) {

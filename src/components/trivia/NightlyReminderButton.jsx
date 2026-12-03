@@ -4,6 +4,8 @@ import { authedFetch } from '../../lib/authUtils';
 import {
     enablePush,
     hasLocalSubscription,
+    isIos,
+    isIosStandalonePwa,
     isWebPushSupported,
     notificationPermission,
 } from '../../lib/push-client';
@@ -20,6 +22,7 @@ export default function NightlyReminderButton({
     const [statusNote, setStatusNote] = useState('');
     const [statusIsError, setStatusIsError] = useState(false);
     const [pushSupported, setPushSupported] = useState(false);
+    const [needsIosInstall, setNeedsIosInstall] = useState(false);
     const [pushPermission, setPushPermission] = useState('unsupported');
     const [devicePushSubscribed, setDevicePushSubscribed] = useState(false);
     const [pushPending, setPushPending] = useState(false);
@@ -74,7 +77,9 @@ export default function NightlyReminderButton({
             return undefined;
         }
         const supported = isWebPushSupported();
+        const iosBrowserOnly = !supported && isIos() && !isIosStandalonePwa();
         setPushSupported(supported);
+        setNeedsIosInstall(iosBrowserOnly);
         if (!supported) {
             setPushPermission('unsupported');
             setDevicePushSubscribed(false);
@@ -247,6 +252,23 @@ export default function NightlyReminderButton({
                         </ol>
                     </details>
                 </>
+            ) : null}
+            {signedIn && effectiveOptedIn && needsIosInstall ? (
+                <div
+                    data-ios-pwa-push-hint="true"
+                    role="status"
+                    style={{
+                        border: '1px solid #445e77',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        padding: '8px 10px',
+                        fontSize: '0.84rem',
+                        color: '#bdd0e2',
+                        lineHeight: 1.45,
+                    }}
+                >
+                    <strong className="tc-ink--blue">iPhone Device Alerts:</strong> Tap Share, choose Add To Home Screen, then open Smarter.Poker from your Home Screen to turn on 7:57 PM CT lock push alerts.
+                </div>
             ) : null}
             {showDevicePushCta ? (
                 <button

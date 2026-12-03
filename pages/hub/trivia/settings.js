@@ -71,6 +71,7 @@ function applyGameSettings(preferences) {
             shotClockTicks: preferences.shotClockTicks !== false,
             timerEnabled: preferences.timerEnabled === true,
             autoAdvanceOnCorrect: preferences.autoAdvanceOnCorrect === true,
+            fourColorDeck: preferences.fourColorDeck !== false,
             haptics: preferences.haptics === true,
             screenShake: preferences.screenShake === true,
             intensity: preferences.intensity,
@@ -451,6 +452,7 @@ export default function TriviaSettings() {
                                         <SettingsSection id="trivia-settings-gameplay" title="Gameplay">
                                             <SettingRow title="Timer Visibility" description="Show The Countdown During Questions" status={messageKey === 'timerEnabled' ? statusMessage : null}><NativeToggle id="trivia-setting-timer" label="Timer Visibility" checked={preferences.timerEnabled} disabled={locked} onChange={(value) => update('timerEnabled', value)} /></SettingRow>
                                             <SettingRow title="Auto-Advance On Correct" description="Advance Automatically After A Correct Answer" status={messageKey === 'autoAdvanceOnCorrect' ? statusMessage : null}><NativeToggle id="trivia-setting-auto-advance" label="Auto-Advance On Correct" checked={preferences.autoAdvanceOnCorrect === true} disabled={locked} onChange={(value) => update('autoAdvanceOnCorrect', value)} /></SettingRow>
+                                            <SettingRow title="4-Color Poker Deck" description="Use Blue Diamonds And Green Clubs For Instant Suit Clarity" status={messageKey === 'fourColorDeck' ? statusMessage : null}><NativeToggle id="trivia-setting-four-color-deck" label="4-Color Poker Deck" checked={preferences.fourColorDeck !== false} disabled={locked} onChange={(value) => update('fourColorDeck', value)} /></SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-feedback" title="Feedback">

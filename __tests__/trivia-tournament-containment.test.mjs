@@ -83,7 +83,7 @@ test('every tournament entry or play surface uses the fail-closed server gate', 
     }
     assert.match(
         tournamentPage,
-        /export function getServerSideProps\(\)[\s\S]{0,180}triviaTournamentPageReleaseResult\(process\.env\)/,
+        /export function getServerSideProps\((?:\{ res \} = \{\})?\)[\s\S]{0,180}triviaTournamentPageReleaseResult\(process\.env(?:,\s*res)?\)/,
     );
     for (const source of [genericSessionStart, genericSessionAnswer, genericSessionSubmit]) {
         assert.match(

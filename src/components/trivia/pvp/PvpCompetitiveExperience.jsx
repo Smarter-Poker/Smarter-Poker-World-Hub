@@ -6,6 +6,7 @@ import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
 import { createCompetitiveJourneyTracker } from '../../../lib/trivia/competitiveJourneyAnalytics.mjs';
+import { computeJitteredPollDelay } from '../../../lib/trivia/realtimeJitter.mjs';
 import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 import { preloadTriviaDeckAhead } from '../../../lib/trivia/preloadTriviaCards';
 import { cardDealWhoosh, clockHeartbeatTick, dramaticRevealWrong, victoryFanfare } from '../../../lib/trivia/triviaAudio';
@@ -1233,19 +1234,19 @@ export default function PvpCompetitiveExperience({
                     action: dto.state === 'searching' ? 'heartbeat' : 'status',
                     signal: controller.signal,
                 });
-                if (!next && !disposed) timer = window.setTimeout(poll, Math.min(delay, 2_000));
+                if (!next && !disposed) timer = window.setTimeout(poll, computeJitteredPollDelay(Math.min(delay, 2_000)));
             } catch (error) {
                 if (disposed) return;
                 if (error?.name === 'AbortError') {
-                    timer = window.setTimeout(poll, Math.min(delay, 2_000));
+                    timer = window.setTimeout(poll, computeJitteredPollDelay(Math.min(delay, 2_000)));
                     return;
                 }
                 setConnection('reconnecting');
                 setConnectionMessage(pvpErrorCopy(error));
-                timer = window.setTimeout(poll, 2_000);
+                timer = window.setTimeout(poll, computeJitteredPollDelay(2_000));
             }
         };
-        timer = window.setTimeout(poll, delay);
+        timer = window.setTimeout(poll, computeJitteredPollDelay(delay));
         return () => {
             disposed = true;
             controller.abort();
