@@ -6,6 +6,7 @@ import {
     formatCountdown,
     secondsUntil,
 } from './tournaments/tournamentModel.mjs';
+import { eventDayWord, eventShortClockLabel, eventSlotName } from './tournaments/eventSlots.mjs';
 
 const DISMISS_KEY_PREFIX = 'sp.trivia.nightly-countdown-dismissed:';
 
@@ -77,7 +78,7 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
         : Number(event.estimatedPrizePool || 0);
     const poolLabel = poolAmount > 0
         ? `${exactDiamonds(poolAmount)} Diamond ${event.prizePoolBasis === 'projected' ? 'Projected Pool' : 'Pool'}`
-        : '8 PM CT Nightly Bracket';
+        : `${eventShortClockLabel(event)} ${eventSlotName(event)} Bracket`;
 
     const handleDismiss = () => {
         setDismissedId(event.tournamentId);
@@ -117,7 +118,7 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span className="tc-label" style={{ color: '#86daff' }}>
-                        {isLive ? 'Nightly Trivia Live Now' : isHeld ? 'Nightly Field Locked' : 'Tonight At 8 PM CT'}
+                        {isLive ? 'Nightly Trivia Live Now' : isHeld ? 'Nightly Field Locked' : `${eventDayWord(event)} At ${eventShortClockLabel(event)}`}
                     </span>
                     {isFreeFirst ? (
                         <span className="tc-ink--green" style={{ fontSize: '0.82rem', fontWeight: 700 }}>

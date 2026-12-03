@@ -5,6 +5,7 @@ import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
+import { eventClockLabel, eventReminderClockLabel } from './eventSlots.mjs';
 import {
     TOURNAMENT_TABS,
     buildBracketPathSummary,
@@ -666,7 +667,7 @@ export function TournamentMyRun({
                     ) : null}
                     {viewState === 'entered' ? (
                         <>
-                            <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p>
+                            <p className="tt-run__notice tc-ink--green">{`You Are In. We Send You A Push At ${eventReminderClockLabel(tournament)}, And Round 1 Starts Automatically On This Page At ${eventClockLabel(tournament)}.`}</p>
                             <div className="tt-actions" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }} data-nightly-invite-friend="true">
                                 <TriviaGlassAction
                                     label={inviteStatus || 'Invite A Friend'}

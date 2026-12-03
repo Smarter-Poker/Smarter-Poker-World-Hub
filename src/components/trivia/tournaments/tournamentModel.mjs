@@ -1,3 +1,4 @@
+import { eventClockLabel } from './eventSlots.mjs';
 import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
 
 export const TOURNAMENT_API_ACTIONS = Object.freeze([
@@ -1299,7 +1300,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
     }
 
     const note = state === 'entered'
-        ? 'Stay On This Page. Round 1 Opens Automatically At 8:00 PM CT.'
+        ? `Stay On This Page. Round 1 Opens Automatically At ${eventClockLabel(tournament)}.`
         : state === 'advance'
             ? 'Your Next Round Opens Automatically On This Page.'
             : state === 'waiting'
@@ -1315,7 +1316,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         statusLabel,
         tone,
         live,
-        whenLabel: preStart ? '8:00 PM CT' : live ? 'Live Now' : tournament.localDate || '8:00 PM CT',
+        whenLabel: preStart ? eventClockLabel(tournament) : live ? 'Live Now' : tournament.localDate || eventClockLabel(tournament),
         clock,
         headline,
         note,

@@ -455,6 +455,7 @@ import './training-reference-is-public-c.test.mjs';
 // distinct middle artworks, a black canvas, the schema focus ring and the
 // default-off PvP and Tournament gates.
 import './trivia-console-contract.test.mjs';
+import './trivia-second-daily-start.law.test.mjs';
 import './trivia-pvp-containment.test.mjs';
 // Trivia Phase 5: server-owned PvP engine v2 (stable 20-45 s horse deadline, human first, ledger settlement).
 import './trivia-pvp-engine-v2.test.mjs';
