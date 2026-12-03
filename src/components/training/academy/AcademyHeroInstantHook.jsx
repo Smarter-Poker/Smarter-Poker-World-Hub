@@ -10,13 +10,13 @@ const spots = [
   {
     id: 'one-chip-trap', title: 'Calling A Bet', correct: 'call',
     prompt: 'A player bets 15 chips in a tournament. Without saying anything, you put in one 100-chip piece. What does that mean?',
-    choices: [['call', 'Call 15'], ['raise', 'Raise To 100'], ['wait', 'Wait To Decide']],
+    choices: [['call', 'Call 15'], ['raise', 'Raise To 100'], ['wait', 'Wait To Decide'], ['raise-by', 'Raise By 100']],
     explain: 'This is a call. The dealer returns 85 chips in change. To raise with one larger chip, say “raise” before putting it in.',
   },
   {
     id: 'kicker-tiebreaker', title: 'Breaking A Tie', correct: 'you',
-    prompt: 'You both have two pairs, aces and eights. Whose fifth card decides the hand?',
-    choices: [['you', 'My King Wins'], ['other', 'Their Jack Wins'], ['split', 'We Split The Pot']],
+    prompt: 'You both have two pairs, aces and eights. Look at the fifth card in each hand. Who wins?',
+    choices: [['you', 'My King Wins'], ['other', 'Their Jack Wins'], ['split', 'We Split The Pot'], ['next', 'Deal Another Card']],
     explain: 'You win. Both players use two aces and two eights. Your king beats their jack as the fifth card. This tie-breaking card is called a kicker.',
   },
 ];

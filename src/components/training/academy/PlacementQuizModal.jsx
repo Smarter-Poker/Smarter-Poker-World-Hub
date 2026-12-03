@@ -215,8 +215,15 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         paddingTop: 'calc(16px + env(safe-area-inset-top, 0px))',
         boxSizing: 'border-box',
       }}
-      onClick={onClose}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Placement Check"
+        onClick={onClose}
+      />
       <div
         className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
@@ -224,7 +231,6 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         aria-modal="true"
         aria-labelledby="placement-quiz-modal-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(680px, 100%)',
           maxHeight: '90vh',

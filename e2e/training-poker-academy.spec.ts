@@ -716,6 +716,16 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /Pocket Cheat Sheet/i })).toBeFocused();
 
+    for (const name of ['Pocket Cheat Sheet', 'Poker Glossary', '60-Sec Placement Check']) {
+      const trigger = page.getByRole('button', { name, exact: true });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.mouse.click(2, 2);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+
     expect(pageErrors).toEqual([]);
   });
 

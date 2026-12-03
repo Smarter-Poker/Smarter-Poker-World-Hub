@@ -610,8 +610,15 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         alignItems: 'center',
         padding: 'max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom))',
       }}
-      onClick={onClose}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Pocket Cheat Sheet"
+        onClick={onClose}
+      />
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
 
       {/* Printable 1-Page Pocket Poker Cheat Card (display: none on screen) */}
@@ -790,7 +797,6 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         aria-labelledby="cheat-sheet-drawer-title"
         tabIndex={-1}
         className={`sp-cheat-sheet-panel smarterdesign sd-panel ${styles.dialog} ${styles.referencePanel}`}
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(720px, 100%)',
           height: 'min(88dvh, 760px)',

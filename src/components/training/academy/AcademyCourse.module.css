@@ -59,7 +59,9 @@
 .wager { display:flex; align-items:center; gap:clamp(12px,4vw,30px); color:var(--sd-ice,#86daff); }
 .wager span { display:grid; gap:2px; }
 .wager strong { font-size:1.25rem; color:var(--sd-text,#f2f7ff); }
+.backdropDismiss { display:none; }
 @media screen {
+  .backdropDismiss { display:block; position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; }
   .dialog.dialog, .tutor.tutor {
     box-sizing:border-box; min-width:0; border:5px solid transparent !important;
     border-image:url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;

@@ -376,7 +376,6 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   const modalNode = (
     <div
       role="presentation"
-      onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
@@ -390,6 +389,14 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         boxSizing: 'border-box',
       }}
     >
+      <button
+        type="button"
+        className={styles.backdropDismiss}
+        aria-hidden="true"
+        tabIndex={-1}
+        aria-label="Close Poker Dictionary"
+        onClick={onClose}
+      />
       <div
         className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
@@ -397,7 +404,6 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         aria-modal="true"
         aria-labelledby="lingo-vault-modal-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(920px, 100%)',
           maxHeight: '90vh',
