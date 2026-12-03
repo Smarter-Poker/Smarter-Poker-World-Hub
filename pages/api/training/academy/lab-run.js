@@ -41,6 +41,17 @@ const VALID_LAB_IDS = new Set([
   'felt-lab',
 ]);
 
+const MAX_METADATA_BYTES = 16 * 1024;
+
+function parseIntBound(val, min, max, fallback = min) {
+  if (val === null || val === undefined || (typeof val === 'string' && val.trim() === '')) {
+    return fallback;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
 export default async function handler(req, res) {
   try {
     withTiming(res);
@@ -65,30 +76,50 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    const body = req.body || {};
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const labId = String(body.labId || '').trim();
     if (!VALID_LAB_IDS.has(labId)) {
       return res.status(400).json({ success: false, error: 'Valid labId is required' });
     }
 
     const mode = String(body.mode || 'default').trim().slice(0, 64) || 'default';
-    const rawTier = body.tier != null ? Number(body.tier) : null;
+    const rawTier =
+      body.tier !== null && body.tier !== undefined && String(body.tier).trim() !== ''
+        ? Number(body.tier)
+        : null;
     const tier =
-      rawTier != null && Number.isInteger(rawTier) && rawTier >= 1 && rawTier <= 5 ? rawTier : null;
+      rawTier !== null && Number.isInteger(rawTier) && rawTier >= 1 && rawTier <= 5 ? rawTier : null;
 
-    const totalCount = Math.max(0, Math.min(500, Math.floor(Number(body.totalCount || 0))));
-    const correctCount = Math.max(
-      0,
-      Math.min(totalCount, Math.floor(Number(body.correctCount || 0)))
-    );
+    const totalCount = parseIntBound(body.totalCount, 0, 500, 0);
+    const correctCount = parseIntBound(body.correctCount, 0, totalCount, 0);
+    const rawFallbackAccuracy =
+      body.accuracyPct !== null &&
+      body.accuracyPct !== undefined &&
+      String(body.accuracyPct).trim() !== '' &&
+      Number.isFinite(Number(body.accuracyPct))
+        ? Math.max(0, Math.min(100, Math.round(Number(body.accuracyPct))))
+        : 0;
     const accuracyPct =
-      totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : Math.max(0, Math.min(100, Math.round(Number(body.accuracyPct || 0))));
-    const bestStreak = Math.max(0, Math.min(500, Math.floor(Number(body.bestStreak || 0))));
-    const durationSec = Math.max(0, Math.min(7200, Math.floor(Number(body.durationSec || 0))));
-    const safeMetadata =
-      body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)
-        ? body.metadata
-        : {};
+      totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : rawFallbackAccuracy;
+    const bestStreak = parseIntBound(body.bestStreak, 0, 500, 0);
+    const durationSec = parseIntBound(body.durationSec, 0, 7200, 0);
+
+    let safeMetadata = {};
+    if (body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)) {
+      let serialized = '';
+      try {
+        serialized = JSON.stringify(body.metadata);
+      } catch {
+        return res.status(400).json({ success: false, error: 'Invalid metadata payload' });
+      }
+      if (Buffer.byteLength(serialized, 'utf8') > MAX_METADATA_BYTES) {
+        return res.status(400).json({
+          success: false,
+          error: 'Metadata payload exceeds 16KB limit',
+        });
+      }
+      safeMetadata = JSON.parse(serialized);
+    }
 
     const nowIso = new Date().toISOString();
 
@@ -132,7 +163,7 @@ export default async function handler(req, res) {
             award_reason: 'mastery_badge_only',
             awarded_at: nowIso,
           },
-          { onConflict: 'user_id,milestone_key' }
+          { onConflict: 'user_id,milestone_key', ignoreDuplicates: true }
         );
         if (badgeWriteErr) throw badgeWriteErr;
         badgeAwarded = {

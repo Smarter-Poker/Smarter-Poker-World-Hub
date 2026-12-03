@@ -23,6 +23,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { safeAward } from '../../../../src/lib/rewards/awardGuard';
 import {
   ACADEMY_PROVENANCE,
+  CAPSTONE_EXAM,
   getCourseById,
   getPhaseById,
 } from '../../../../src/content/academy/curriculum';
@@ -84,9 +85,10 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    const body = req.body || {};
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const assessmentType = String(body.assessmentType || body.type || '').trim();
-    const targetId = String(body.targetId || assessmentType).trim();
+    const rawTargetId = String(body.targetId || assessmentType).trim();
+    const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
     const submittedAnswers = body.answers;
 
     if (!ALLOWED_TYPES.has(assessmentType)) {
@@ -241,23 +243,36 @@ export default async function handler(req, res) {
     if (attemptErr) throw attemptErr;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)
-    const { data: existingQueueRows } = await supabase
+    const { data: existingQueueRows, error: existingQueueErr } = await supabase
       .from('academy_review_queue')
-      .select('question_id, leitner_box, miss_count')
+      .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at')
       .eq('user_id', user.id)
       .limit(400);
+    if (existingQueueErr) throw existingQueueErr;
 
     const queueMap = new Map((existingQueueRows || []).map((row) => [row.question_id, row]));
     const queueUpserts = [];
 
     for (const r of graded.results) {
       const existing = queueMap.get(r.questionId);
+      if (assessmentType === 'warmup') {
+        if (r.isCorrect) {
+          const isDue = Boolean(
+            existing &&
+              !existing.mastered_at &&
+              (!existing.next_review_at || new Date(existing.next_review_at).getTime() <= now.getTime())
+          );
+          if (!isDue) continue;
+        }
+      }
       if (!r.isCorrect || existing) {
         const nextState = nextLeitnerState(existing, r.isCorrect, now);
+        const preservedTargetId =
+          assessmentType === 'warmup' && existing?.target_id ? existing.target_id : targetId;
         queueUpserts.push({
           user_id: user.id,
           question_id: r.questionId,
-          target_id: targetId,
+          target_id: preservedTargetId,
           concept_tag: r.conceptTag || 'fundamentals',
           review_lesson_id: r.reviewLessonId || null,
           leitner_box: nextState.leitner_box,
@@ -327,10 +342,26 @@ export default async function handler(req, res) {
           .upsert(lessonUpserts, { onConflict: 'user_id,lesson_id' });
         if (testoutErr) throw testoutErr;
         testedOutLessonIds = course.lessons.map((l) => l.id);
+
+        const coursePhase = getPhaseById(course.phaseId);
+        const maxCourseDay = Math.max(
+          1,
+          ...course.lessons.map((l) => Number(l.day || 1)),
+          ...(Array.isArray(course.days) ? course.days.map((d) => Number(d || 1)) : [])
+        );
+        enrollPatch.current_day = Math.min(
+          30,
+          Math.max(enrollPatch.current_day || enrollment.current_day || 1, maxCourseDay)
+        );
+        enrollPatch.current_phase = Math.max(
+          enrollPatch.current_phase || enrollment.current_phase || 1,
+          coursePhase?.number || 1
+        );
       }
     }
 
     let milestoneAwarded = null;
+    let needsFreshCertCode = false;
     if (graded.passed) {
       const milestone = milestoneForPassedAssessment(assessmentType, targetId);
       if (milestone) {
@@ -339,19 +370,38 @@ export default async function handler(req, res) {
           milestone.unlocksPhase
         );
 
+        if (assessmentType === 'phase_exam') {
+          const passedPhase = getPhaseById(targetId);
+          enrollPatch.current_phase = Math.max(
+            enrollPatch.current_phase || enrollment.current_phase || 1,
+            milestone.unlocksPhase
+          );
+          if (passedPhase?.dayRange?.[1]) {
+            enrollPatch.current_day = Math.min(
+              30,
+              Math.max(enrollPatch.current_day || enrollment.current_day || 1, passedPhase.dayRange[1])
+            );
+          }
+        }
+
         if (milestone.grantsGraduation && !enrollment.graduated_at) {
           enrollPatch.graduated_at = nowIso;
           enrollPatch.current_day = 30;
-          enrollPatch.certificate_code = enrollment.certificate_code || generateCertificateCode();
+          if (enrollment.certificate_code) {
+            enrollPatch.certificate_code = enrollment.certificate_code;
+          } else {
+            needsFreshCertCode = true;
+          }
         }
 
         // Check if user already holds this milestone
-        const { data: existingMilestone } = await supabase
+        const { data: existingMilestone, error: existingMilestoneErr } = await supabase
           .from('academy_milestones')
           .select('id, diamonds_awarded')
           .eq('user_id', user.id)
           .eq('milestone_key', milestone.milestoneKey)
           .maybeSingle();
+        if (existingMilestoneErr) throw existingMilestoneErr;
 
         if (!existingMilestone) {
           // Grant +1 Streak Shield (max 5) on first-time milestone pass
@@ -389,7 +439,7 @@ export default async function handler(req, res) {
               award_reason: awardReason,
               awarded_at: nowIso,
             },
-            { onConflict: 'user_id,milestone_key' }
+            { onConflict: 'user_id,milestone_key', ignoreDuplicates: true }
           );
           if (milestoneUpsertErr) throw milestoneUpsertErr;
 
@@ -405,10 +455,23 @@ export default async function handler(req, res) {
       }
     }
 
-    const { error: updateEnrollErr } = await supabase
-      .from('academy_enrollments')
-      .update(enrollPatch)
-      .eq('user_id', user.id);
+    let updateEnrollErr = null;
+    const maxEnrollAttempts = needsFreshCertCode ? 3 : 1;
+    for (let attempt = 0; attempt < maxEnrollAttempts; attempt += 1) {
+      if (needsFreshCertCode) {
+        enrollPatch.certificate_code = generateCertificateCode();
+      }
+      const { error } = await supabase
+        .from('academy_enrollments')
+        .update(enrollPatch)
+        .eq('user_id', user.id);
+      updateEnrollErr = error;
+      if (!updateEnrollErr) break;
+      const isUniqueCollision =
+        updateEnrollErr.code === '23505' ||
+        /duplicate key|unique constraint/i.test(String(updateEnrollErr.message || ''));
+      if (!isUniqueCollision || !needsFreshCertCode) break;
+    }
     if (updateEnrollErr) throw updateEnrollErr;
 
     const snapshot = await loadAcademyProgressSnapshot(supabase, user.id);

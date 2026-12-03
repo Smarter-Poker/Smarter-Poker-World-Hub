@@ -53,6 +53,7 @@ import PageTransition from '../../../../src/components/transitions/PageTransitio
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/authUtils';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import {
+  clearAcademyProgressCache,
   flushOfflineCompletionQueue,
   loadAcademyProgressCache,
   saveAcademyProgressCache,
@@ -164,7 +165,7 @@ const ACADEMY_COURSE_SCHEMA = {
   '@type': 'Course',
   name: 'Smarter.Poker Zero-To-Hero Poker Academy',
   description:
-    'A Free 30-Day Interactive Poker Course Taking Complete Beginners Through Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop And Postflop Strategy, Exploits, And Mental Game. Play-Credit Only, No Real-Money Gambling.',
+    'A Free 30-Day Interactive Poker Course Taking Complete Beginners Through Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop And Postflop Strategy, Exploits, And Mental Game. Play-Credit Only, No Real-Money Gambling.',
   provider: {
     '@type': 'Organization',
     name: 'Smarter.Poker',
@@ -241,6 +242,7 @@ const WALL_TRACKER_EXAM_LABELS = Object.freeze({
   10: 'Phase 2 Boss Exam',
   16: 'Phase 3 Boss Exam',
   23: 'Phase 4 Boss Exam',
+  29: 'Phase 5 Boss Exam',
   30: 'Day 30 Capstone Exam',
 });
 
@@ -369,6 +371,13 @@ export default function PokerAcademyCommandCenter() {
     }
   }, [router.isReady, queryChallenge, queryDuel]);
 
+  const handleCloseDuel = useCallback(() => {
+    setDuelOpen(false);
+    if (queryChallenge || queryDuel || querySeed) {
+      router.replace('/hub/training/academy', undefined, { shallow: true });
+    }
+  }, [queryChallenge, queryDuel, querySeed, router]);
+
   const loadProgress = useCallback(async (user) => {
     if (!user?.id || !getAccessToken()) {
       setLoading(false);
@@ -379,7 +388,7 @@ export default function PokerAcademyCommandCenter() {
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
-        saveAcademyProgressCache(data);
+        saveAcademyProgressCache(data, user.id);
         if (data.enrollment?.currentPhase) {
           setActivePhaseId(`phase-${data.enrollment.currentPhase}`);
         }
@@ -406,7 +415,7 @@ export default function PokerAcademyCommandCenter() {
                 const refreshedJson = await refreshed.json();
                 if (refreshedJson?.success) {
                   setProgress(refreshedJson);
-                  saveAcademyProgressCache(refreshedJson);
+                  saveAcademyProgressCache(refreshedJson, user.id);
                 }
               } catch {
                 // Keep existing progress snapshot
@@ -423,8 +432,8 @@ export default function PokerAcademyCommandCenter() {
         }
       }
     } catch {
-      // Honest degraded state: use cached snapshot if present, or browse Phase 1 preview
-      const cached = loadAcademyProgressCache();
+      // Honest degraded state: use user-scoped cached snapshot if present, or browse Phase 1 preview
+      const cached = loadAcademyProgressCache(user.id);
       if (cached) {
         setProgress((prev) => prev || cached);
       }
@@ -434,9 +443,18 @@ export default function PokerAcademyCommandCenter() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const user = getAuthUser();
     setAuthUser(user);
-    const cached = loadAcademyProgressCache();
+    if (!user?.id) {
+      setProgress(null);
+      setCertificate(null);
+      clearAcademyProgressCache();
+      setLoading(false);
+      return undefined;
+    }
+
+    const cached = loadAcademyProgressCache(user.id);
     if (cached) {
       setProgress(cached);
       if (cached.enrollment?.currentPhase) {
@@ -446,9 +464,32 @@ export default function PokerAcademyCommandCenter() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true);
       setLoading(false);
-    } else {
-      loadProgress(user);
+      return undefined;
     }
+
+    (async () => {
+      if (getAccessToken()) {
+        try {
+          const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
+          if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
+            setProgress(flushed.lastProgress);
+            saveAcademyProgressCache(flushed.lastProgress, user.id);
+            setSyncNotice(
+              `Synced ${countLabel(flushed.flushedCount, 'Offline Lesson')} To Your Academy Progress.`
+            );
+          }
+        } catch {
+          // Keep queue intact and proceed to fresh load
+        }
+      }
+      if (active) {
+        loadProgress(user);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [loadProgress]);
 
   useEffect(() => {
@@ -457,12 +498,12 @@ export default function PokerAcademyCommandCenter() {
     const handleOnline = async () => {
       setIsOffline(false);
       const user = getAuthUser();
-      if (!user?.id) return;
+      if (!user?.id || !getAccessToken()) return;
       try {
-        const flushed = await flushOfflineCompletionQueue(authedFetch);
+        const flushed = await flushOfflineCompletionQueue(authedFetch, user.id);
         if (flushed.flushedCount > 0 && flushed.lastProgress) {
           setProgress(flushed.lastProgress);
-          saveAcademyProgressCache(flushed.lastProgress);
+          saveAcademyProgressCache(flushed.lastProgress, user.id);
           setSyncNotice(
             `Synced ${countLabel(flushed.flushedCount, 'Offline Lesson')} To Your Academy Progress.`
           );
@@ -493,7 +534,7 @@ export default function PokerAcademyCommandCenter() {
       const data = await res.json();
       if (data?.success) {
         setProgress(data);
-        saveAcademyProgressCache(data);
+        saveAcademyProgressCache(data, authUser.id);
       }
     } finally {
       setSavingTrack(false);
@@ -548,23 +589,54 @@ export default function PokerAcademyCommandCenter() {
     remainingLessons === 0 ? 0 : Math.ceil(remainingLessons / selectedPace.lessonsPerDay);
 
   const weakestPillar = useMemo(() => {
-    const sorted = [...pillars].sort((a, b) => Number(a.scorePct || 0) - Number(b.scorePct || 0));
-    const pick = sorted[0] || pillars[0];
     const labByPillar = {
-      rules: { href: '/hub/training/academy/phase-1/course-1-2?tab=lab', label: 'Hand Rank Battle Lab' },
-      math: { href: '/hub/training/academy/phase-3/course-3-1?tab=lab', label: 'Outs & Pot Odds Speed Lab' },
-      preflop: { href: '/hub/training/academy/phase-3/course-3-2?tab=lab', label: 'Preflop Position & Range Lab' },
-      postflop: { href: '/hub/training/academy/phase-4/course-4-2?tab=lab', label: 'Postflop Board & Sizing Lab' },
-      strategy: { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab 6-Max Practice Table' },
+      rules: {
+        phaseNumber: 1,
+        href: '/hub/training/academy/phase-1/course-1-2?tab=lab',
+        label: 'Hand Rank Battle Lab',
+      },
+      etiquette: {
+        phaseNumber: 2,
+        href: '/hub/training/academy/phase-2/course-2-2?tab=lab',
+        label: 'TDA Floor Rulings & Verbal Rehearsal Lab',
+      },
+      preflop_math: {
+        phaseNumber: 3,
+        href: '/hub/training/academy/phase-3/course-3-4?tab=lab',
+        label: 'Outs & Pot Odds Speed Lab',
+      },
+      postflop: {
+        phaseNumber: 4,
+        href: '/hub/training/academy/phase-4/course-4-1?tab=lab',
+        label: 'Postflop Board & Sizing Lab',
+      },
+      winning_mindset: {
+        phaseNumber: 5,
+        href: '/hub/training/academy/felt-lab',
+        label: 'The Felt Lab 6-Max Practice Table',
+      },
     };
+    const unlockedPillars = pillars.filter((p) => {
+      const key = String(p?.id || '').toLowerCase();
+      const phaseNum = labByPillar[key]?.phaseNumber || 1;
+      return phaseNum <= highestUnlockedPhase;
+    });
+    const candidates = unlockedPillars.length > 0 ? unlockedPillars : pillars;
+    const sorted = [...candidates].sort((a, b) => Number(a.scorePct || 0) - Number(b.scorePct || 0));
+    const pick = sorted[0] || pillars[0];
     const key = String(pick?.id || '').toLowerCase();
-    const fallback = labByPillar[key] || labByPillar.rules;
+    const matched = labByPillar[key] || labByPillar.rules;
+    const safeTarget =
+      matched.phaseNumber <= highestUnlockedPhase
+        ? matched
+        : { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab 6-Max Practice Table' };
     return {
       name: pick?.name || 'Rules & Mechanics',
       scorePct: Number(pick?.scorePct || 0),
-      ...fallback,
+      href: safeTarget.href,
+      label: safeTarget.label,
     };
-  }, [pillars]);
+  }, [pillars, highestUnlockedPhase]);
 
   const resumeHref = lastVisited?.phaseId && lastVisited?.courseId
     ? `/hub/training/academy/${lastVisited.phaseId}/${lastVisited.courseId}${
@@ -646,7 +718,7 @@ export default function PokerAcademyCommandCenter() {
     <PageTransition disableInitialAnimation>
       <SEOHead
         title="Zero-To-Hero Poker Academy"
-        description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 100+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
+        description="Free 30-Day Interactive Learn-To-Play Poker Course Inside Smarter.Poker Training Games: Hand Rankings, Mechanics, 120+ Lingo Terms, Live Casino Etiquette, Poker Math, Preflop & Postflop Strategy, And Guided Felt Lab Practice."
         canonical="/hub/training/academy"
         jsonLd={ACADEMY_COURSE_SCHEMA}
       />
@@ -929,13 +1001,13 @@ export default function PokerAcademyCommandCenter() {
             </div>
           )}
 
-          {(duelOpen || Boolean(queryChallenge) || Boolean(queryDuel)) && (
+          {duelOpen && (
             <AcademyWidgetErrorBoundary label="5-Hand Friend Duel">
               <ChallengeFriendDuelCard
                 initialMode={queryChallenge || 'showdown'}
                 initialSeed={querySeed}
                 inboundDuelCode={queryDuel}
-                onClose={() => setDuelOpen(false)}
+                onClose={handleCloseDuel}
               />
             </AcademyWidgetErrorBoundary>
           )}
@@ -963,7 +1035,7 @@ export default function PokerAcademyCommandCenter() {
                 </h1>
                 <p style={{ margin: '0 0 14px', fontSize: 14.5, lineHeight: 1.6, color: '#CBD5E1', maxWidth: 660 }}>
                   Built For Players Who Have Never Played A Single Hand Of Poker. Master The Rules, Hand Rankings,
-                  100+ Lingo Terms, Live Casino &amp; Home-Game Etiquette, Poker Math, Preflop &amp; Postflop Strategy,
+                  120+ Lingo Terms, Live Casino &amp; Home-Game Etiquette, Poker Math, Preflop &amp; Postflop Strategy,
                   And Exploitative Winning Play Across 5 Phases, 20 Courses, And 100 Interactive Lessons.
                 </p>
 
@@ -1207,7 +1279,7 @@ export default function PokerAcademyCommandCenter() {
               aria-label="Today's 5-Minute Smart Study Session"
               style={{
                 padding: 18,
-                borderRadius: 10,
+                borderRadius: 8,
                 background: 'linear-gradient(135deg, rgba(74, 222, 128, 0.12) 0%, rgba(11, 18, 32, 0.96) 65%)',
                 border: '1px solid rgba(74, 222, 128, 0.42)',
                 display: 'grid',
@@ -1335,7 +1407,7 @@ export default function PokerAcademyCommandCenter() {
                   onCompleted={(fresh) => {
                     if (fresh) {
                       setProgress(fresh);
-                      saveAcademyProgressCache(fresh);
+                      if (authUser?.id) saveAcademyProgressCache(fresh, authUser.id);
                     }
                   }}
                 />
@@ -1422,7 +1494,7 @@ export default function PokerAcademyCommandCenter() {
                 </div>
 
                 <Link
-                  href="/hub/training/academy/phase-5/course-5-4?tab=lab"
+                  href="/hub/training/academy/felt-lab"
                   style={{
                     minHeight: 40,
                     padding: '0 14px',
@@ -1447,7 +1519,10 @@ export default function PokerAcademyCommandCenter() {
 
           {/* Interactive Lab Arcade (All 10 Labs) */}
           <AcademyWidgetErrorBoundary label="Interactive Lab Arcade">
-            <AcademyLabArcadeCard labSummary={progress?.labSummary} />
+            <AcademyLabArcadeCard
+              labSummary={progress?.labSummary}
+              highestUnlockedPhase={highestUnlockedPhase}
+            />
           </AcademyWidgetErrorBoundary>
 
           {/* 5-Pillar Winning Player Readiness Meter */}
@@ -1506,6 +1581,7 @@ export default function PokerAcademyCommandCenter() {
               labSummary={progress?.labSummary}
               summary={progress?.summary}
               enrollment={progress?.enrollment}
+              highestUnlockedPhase={highestUnlockedPhase}
               onOpenCheatSheet={() => setCheatSheetOpen(true)}
               onOpenWalkthrough={() => setWalkthroughOpen((prev) => !prev)}
             />
@@ -1523,6 +1599,7 @@ export default function PokerAcademyCommandCenter() {
             <AcademyAttemptHistoryCard
               recentAttempts={progress?.recentAttempts || []}
               milestones={progress?.milestones || []}
+              bestScoresByTarget={progress?.bestScoresByTarget}
               playerName={
                 authUser?.user_metadata?.display_name ||
                 authUser?.email?.split('@')[0] ||
@@ -2175,7 +2252,7 @@ export default function PokerAcademyCommandCenter() {
           onCompleted={(data) => {
             if (data?.progress) {
               setProgress(data.progress);
-              saveAcademyProgressCache(data.progress);
+              if (authUser?.id) saveAcademyProgressCache(data.progress, authUser.id);
             }
           }}
         />

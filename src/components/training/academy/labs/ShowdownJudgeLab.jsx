@@ -25,7 +25,7 @@ import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 
 /**
  * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
- * 22 handcrafted visual Texas Hold'em showdown puzzles covering all 10 hand rankings,
+ * 25 handcrafted visual Texas Hold'em showdown puzzles covering all 10 hand rankings,
  * kickers, counterfeited two-pair, playing the board, wheel vs broadway, flush vs straight,
  * full-house trips tiebreakers, suit-equality, and the Odd-Chip Rule on split pots.
  */
@@ -368,6 +368,34 @@ const PUZZLES = [
         oddChipExplanation:
             'The $37 pot splits $18 each with $1 odd chip. Player B (SB) is first to the left of the Dealer Button (Player A), so Player B wins $19 and Player A wins $18.',
     },
+    {
+        id: 'two-pair-second-pair-tiebreaker',
+        category: 'edge',
+        tag: 'Two Pair Tiebreaker - Second Pair Decides',
+        pot: 115,
+        buttonPlayer: 'B',
+        playerA: { label: 'Player A', seat: 'SB', cards: ['Kh', '9d'], handName: 'Two Pair (Kings & Nines, Queen Kicker)' },
+        playerB: { label: 'Player B', seat: 'BTN', cards: ['Kd', 'Ts'], handName: 'Two Pair (Kings & Tens, Queen Kicker)' },
+        board: ['Ks', 'Tc', '9s', 'Qc', '3h'],
+        winner: 'B',
+        winningCards: ['Ks', 'Kd', 'Ts', 'Tc', 'Qc'],
+        explanation:
+            'Both players share the exact same top pair (Kings), so the SECOND pair decides the showdown. Player B\'s Kings and Tens outrank Player A\'s Kings and Nines.',
+    },
+    {
+        id: 'steel-wheel-vs-nut-flush',
+        category: 'rankings',
+        tag: 'Steel Wheel Straight Flush vs Ace-High Flush',
+        pot: 210,
+        buttonPlayer: 'A',
+        playerA: { label: 'Player A', seat: 'BTN', cards: ['5d', '2d'], handName: 'Five-High "Steel Wheel" Straight Flush' },
+        playerB: { label: 'Player B', seat: 'BB', cards: ['Kd', 'Jd'], handName: 'Ace-High Flush (Diamonds)' },
+        board: ['Ad', '4d', '3d', '9c', '8s'],
+        winner: 'A',
+        winningCards: ['5d', '4d', '3d', '2d', 'Ad'],
+        explanation:
+            'An Ace plays low in a Straight Flush too! Player A combines 5d-2d with Ad-4d-3d on board for a Five-High "Steel Wheel" Straight Flush, crushing Player B\'s Ace-King High Flush.',
+    },
 ];
 
 const parseCardCode = (code) => ({
@@ -677,7 +705,7 @@ function dealLiveShowdownHand(rngFn, handNumber) {
 const PERSONAL_BEST_STORAGE_KEY = 'sp-academy-showdown-endless-best';
 
 const FILTER_OPTIONS = [
-    { id: 'all', label: 'All 23 Hands' },
+    { id: 'all', label: 'All 25 Hands' },
     { id: 'rankings', label: 'Hand Rankings' },
     { id: 'edge', label: 'Kicker & Traps' },
     { id: 'split', label: 'Split & Odd-Chip' },
@@ -740,24 +768,55 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         }
     }, []);
 
-    const persistEndlessRun = useCallback((correctCount, totalCount, runBestStreak) => {
+    const persistCuratedRunAndComplete = useCallback(
+        async (correctCount, totalCount, runBestStreak) => {
+            try {
+                if (getAccessToken()) {
+                    const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+                    await authedFetch('/api/training/academy/lab-run', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            labId: 'showdown-judge',
+                            mode: 'curated',
+                            correctCount,
+                            totalCount,
+                            accuracyPct,
+                            bestStreak: runBestStreak,
+                        }),
+                    });
+                }
+            } catch {
+                // Preserve completion callback even on network errors
+            } finally {
+                onComplete?.({ score: correctCount, total: totalCount });
+            }
+        },
+        [onComplete]
+    );
+
+    const persistEndlessRun = useCallback(async (correctCount, totalCount, runBestStreak) => {
         if (totalCount < 5 || totalCount === lastPersistedEndlessRef.current) return;
         if (!getAccessToken()) return;
         lastPersistedEndlessRef.current = totalCount;
         const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
-        authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                labId: 'showdown-judge',
-                mode: 'endless_live_deck',
-                correctCount,
-                totalCount,
-                accuracyPct,
-                bestStreak: runBestStreak,
-                metadata: { duelSeed },
-            }),
-        }).catch(() => {});
+        try {
+            await authedFetch('/api/training/academy/lab-run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    labId: 'showdown-judge',
+                    mode: 'endless_live_deck',
+                    correctCount,
+                    totalCount,
+                    accuracyPct,
+                    bestStreak: runBestStreak,
+                    metadata: { duelSeed },
+                }),
+            });
+        } catch {
+            // Ignore network errors
+        }
     }, [duelSeed]);
 
     const filteredPuzzles = useMemo(() => {
@@ -778,8 +837,6 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         (name) => {
             if (!localSound) return;
             try {
-                trainingSounds.init();
-                trainingSounds.setEnabled(true);
                 trainingSounds.play(name);
             } catch (_) {
                 // Ignore audio errors when context is blocked
@@ -827,14 +884,19 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 playSfx('incorrect');
             }
 
-            if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
-                persistEndlessRun(nextScore, nextAnswered, nextBest);
-            }
             if (nextAnswered >= ROUND_TARGET && !completedRef.current) {
                 completedRef.current = true;
                 setRoundCompleteBanner(true);
                 playSfx('mastery');
-                onComplete?.({ score: nextScore, total: nextAnswered });
+                (async () => {
+                    try {
+                        await persistEndlessRun(nextScore, nextAnswered, nextBest);
+                    } finally {
+                        onComplete?.({ score: nextScore, total: nextAnswered });
+                    }
+                })();
+            } else if (nextAnswered >= ROUND_TARGET && nextAnswered % 5 === 0) {
+                persistEndlessRun(nextScore, nextAnswered, nextBest);
             }
             return;
         }
@@ -842,17 +904,17 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
         setChoice(selected);
         const nextAnswered = answered + 1;
         const nextScore = isCorrect ? score + 1 : score;
+        const nextStreak = isCorrect ? streak + 1 : 0;
+        const nextBest = Math.max(bestStreak, nextStreak);
         setAnswered(nextAnswered);
         setScore(nextScore);
+        setStreak(nextStreak);
+        setBestStreak(nextBest);
 
         if (isCorrect) {
-            const nextStreak = streak + 1;
-            setStreak(nextStreak);
-            setBestStreak((prev) => Math.max(prev, nextStreak));
             haptic('success');
             playSfx(nextStreak >= 3 ? 'streak' : 'correct');
         } else {
-            setStreak(0);
             haptic('medium');
             playSfx('incorrect');
         }
@@ -861,7 +923,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
             completedRef.current = true;
             setRoundCompleteBanner(true);
             playSfx('mastery');
-            onComplete?.({ score: nextScore, total: nextAnswered });
+            persistCuratedRunAndComplete(nextScore, nextAnswered, nextBest);
         }
     };
 

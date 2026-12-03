@@ -236,6 +236,7 @@ function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = fa
             {caption || credit ? (
                 <figcaption className="spm-caption">
                     {credit ? <b>{credit}</b> : null}
+                    {credit && caption ? ' ' : null}
                     {caption}
                 </figcaption>
             ) : null}
@@ -450,7 +451,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
                                 <span className="spm-coverline__label">{l.label}</span>
                                 <span className="spm-coverline__text">
                                     {l.line}
-                                    {l.pageNumber ? <span className="spm-coverline__page">{` p. ${l.pageNumber}`}</span> : null}
+                                    {l.pageNumber ? <span className="spm-coverline__page">{`\u00a0p.\u00a0${l.pageNumber}`}</span> : null}
                                 </span>
                             </>
                         );
@@ -517,7 +518,7 @@ function AdLayout({ page, mode }) {
                 <Stats stats={page?.stats} cols={3} />
                 {!items.length ? <Copy paragraphs={page?.paragraphs} /> : null}
                 <div className="spm-ad__action">
-                    {page?.ctaLabel ? (
+                    {page?.ctaLabel && !(isPrint(mode) && page?.showQr) ? (
                         <MagLink href={href} mode={mode} className="spm-cta">
                             {cleanText(page.ctaLabel)}
                         </MagLink>
@@ -700,8 +701,7 @@ function CaptureTheMomentLayout({ page, mode }) {
                 <Copy paragraphs={page?.paragraphs} />
                 {caption && normKey(caption) !== normKey(page?.headline) ? (
                     <div className="spm-caption">
-                        <b>Photo</b>
-                        {caption}
+                        <b>Photo</b> {caption}
                     </div>
                 ) : null}
             </div>
@@ -1156,19 +1156,21 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                                     <div className="spm-brief__title">{cleanText(q?.question)}</div>
                                 </div>
                             </div>
-                            {(Array.isArray(q?.options) ? q.options.slice(0, 4) : []).map((o) => {
-                                const key = String(o?.key || '');
-                                const cls = `spm-option${picked && key === correct ? ' spm-option--correct' : ''}${picked && key === picked && key !== correct ? ' spm-option--wrong' : ''}`;
-                                return (
-                                    <OptionRow
-                                        key={key}
-                                        option={o}
-                                        className={cls}
-                                        interactive={interactive && !picked}
-                                        onPick={(k) => setAnswers((prev) => ({ ...prev, [qKey]: k }))}
-                                    />
-                                );
-                            })}
+                            <div className="spm-quiz-options">
+                                {(Array.isArray(q?.options) ? q.options.slice(0, 4) : []).map((o) => {
+                                    const key = String(o?.key || '');
+                                    const cls = `spm-option${picked && key === correct ? ' spm-option--correct' : ''}${picked && key === picked && key !== correct ? ' spm-option--wrong' : ''}`;
+                                    return (
+                                        <OptionRow
+                                            key={key}
+                                            option={o}
+                                            className={cls}
+                                            interactive={interactive && !picked}
+                                            onPick={(k) => setAnswers((prev) => ({ ...prev, [qKey]: k }))}
+                                        />
+                                    );
+                                })}
+                            </div>
                             {picked && q?.explanation ? (
                                 <p className="spm-caption spm-caption--note">
                                     <b>{picked === correct ? 'Correct.' : `Answer: ${correct}.`}</b>

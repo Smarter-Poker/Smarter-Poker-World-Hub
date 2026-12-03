@@ -16,7 +16,7 @@
  * ===========================================================================
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -29,6 +29,7 @@ import {
   Compass,
   ExternalLink,
   Eye,
+  Gamepad2,
   HelpCircle,
   Lightbulb,
   PenLine,
@@ -418,6 +419,10 @@ export default function LessonCanvas({ lesson, course = null }) {
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedNotice, setNoteSavedNotice] = useState(false);
   const [readingComfort, setReadingComfort] = useState(false);
+  const speechSeqRef = useRef(0);
+  const activeLessonIdRef = useRef(String(lesson?.id || ''));
+  const hadSavedNoteRef = useRef(false);
+  const prevSavedNoteTextRef = useRef('');
 
   useEffect(() => {
     let active = true;
@@ -446,8 +451,12 @@ export default function LessonCanvas({ lesson, course = null }) {
     } catch {
       setSpeechSupported(false);
     }
+    const initialNotes = readLessonNotesSafe();
     setBookmarks(readBookmarksSafe());
-    setLessonNotes(readLessonNotesSafe());
+    setLessonNotes(initialNotes);
+    const initialMatch = initialNotes.find((item) => item.lessonId === activeLessonIdRef.current);
+    hadSavedNoteRef.current = Boolean(initialMatch);
+    prevSavedNoteTextRef.current = initialMatch?.text || '';
     if (typeof window !== 'undefined') {
       try {
         setReadingComfort(window.localStorage.getItem(READING_COMFORT_KEY) === '1');
@@ -461,17 +470,37 @@ export default function LessonCanvas({ lesson, course = null }) {
         if (cancelled || !res?.synced) return;
         setBookmarks(res.bookmarks);
         setLessonNotes(res.notes);
-        const currentLid = String(lesson?.id || '');
+        const currentLid = activeLessonIdRef.current;
         const syncedNote = res.notes.find((item) => item.lessonId === currentLid);
         if (syncedNote?.text) {
+          hadSavedNoteRef.current = true;
+          prevSavedNoteTextRef.current = syncedNote.text;
           setNoteDraft((prev) => (prev ? prev : syncedNote.text));
         }
       })
       .catch(() => {});
 
     const syncBookmarks = () => {
-      setBookmarks(readBookmarksSafe());
-      setLessonNotes(readLessonNotesSafe());
+      const nextBookmarks = readBookmarksSafe();
+      const nextNotes = readLessonNotesSafe();
+      setBookmarks(nextBookmarks);
+      setLessonNotes(nextNotes);
+      const currentLid = activeLessonIdRef.current;
+      if (!currentLid) return;
+      const matchingNote = nextNotes.find((item) => item.lessonId === currentLid);
+      if (!matchingNote) {
+        if (hadSavedNoteRef.current) {
+          hadSavedNoteRef.current = false;
+          prevSavedNoteTextRef.current = '';
+          setNoteDraft('');
+          setNoteSavedNotice(false);
+        }
+      } else {
+        const previousSavedText = prevSavedNoteTextRef.current;
+        hadSavedNoteRef.current = true;
+        prevSavedNoteTextRef.current = matchingNote.text;
+        setNoteDraft((prev) => (prev === '' || prev === previousSavedText ? matchingNote.text : prev));
+      }
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('sp-academy-bookmarks-updated', syncBookmarks);
@@ -492,10 +521,14 @@ export default function LessonCanvas({ lesson, course = null }) {
     setSelectedQuickIdx(null);
     setActiveLingo(null);
     setInlineLingoPopover(null);
+    speechSeqRef.current += 1;
     setSpeaking(false);
     setNoteSavedNotice(false);
     const currentLid = String(lesson?.id || '');
+    activeLessonIdRef.current = currentLid;
     const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
+    hadSavedNoteRef.current = Boolean(existing);
+    prevSavedNoteTextRef.current = existing?.text || '';
     setNoteDraft(existing?.text || '');
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
@@ -503,6 +536,7 @@ export default function LessonCanvas({ lesson, course = null }) {
       }
     } catch {}
     return () => {
+      speechSeqRef.current += 1;
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
           window.speechSynthesis.cancel();
@@ -614,11 +648,17 @@ export default function LessonCanvas({ lesson, course = null }) {
         setSpeaking(false);
         return;
       }
+      speechSeqRef.current += 1;
+      const seq = speechSeqRef.current;
       synth.cancel();
       const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
       utterance.rate = rateValue;
-      utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => setSpeaking(false);
+      utterance.onend = () => {
+        if (seq === speechSeqRef.current) setSpeaking(false);
+      };
+      utterance.onerror = () => {
+        if (seq === speechSeqRef.current) setSpeaking(false);
+      };
       setSpeaking(true);
       synth.speak(utterance);
     } catch {
@@ -629,6 +669,7 @@ export default function LessonCanvas({ lesson, course = null }) {
   function handleToggleSpeech() {
     if (!speechSupported || typeof window === 'undefined') return;
     if (speaking) {
+      speechSeqRef.current += 1;
       try {
         window.speechSynthesis?.cancel();
       } catch {}
@@ -660,6 +701,8 @@ export default function LessonCanvas({ lesson, course = null }) {
       savedAt: Date.now(),
     };
     const updated = [entry, ...current.filter((item) => item.lessonId !== lessonId && item.id !== noteId)];
+    hadSavedNoteRef.current = true;
+    prevSavedNoteTextRef.current = trimmed;
     writeLessonNotesSafe(updated);
     setLessonNotes(updated);
     setNoteDraft(trimmed);
@@ -677,6 +720,8 @@ export default function LessonCanvas({ lesson, course = null }) {
     const current = readLessonNotesSafe();
     const noteId = `note::${lessonId}`;
     const updated = current.filter((item) => item.lessonId !== lessonId && item.id !== noteId);
+    hadSavedNoteRef.current = false;
+    prevSavedNoteTextRef.current = '';
     writeLessonNotesSafe(updated);
     setLessonNotes(updated);
     setNoteDraft('');
@@ -696,7 +741,7 @@ export default function LessonCanvas({ lesson, course = null }) {
       trainingSounds.play('correct');
       success();
     } else {
-      trainingSounds.play('wrong');
+      trainingSounds.play('incorrect');
       hapticError();
     }
   }
@@ -710,10 +755,10 @@ export default function LessonCanvas({ lesson, course = null }) {
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
-  const showBankrollBridge =
-    effectiveCourseId === 'course-5-2' || effectiveCourseId === 'course-5-3';
+  const showBankrollBridge = effectiveCourseId === 'course-5-3';
+  const showClubArenaBridge = lessonId === 'lesson-2-3-5' || lessonId === 'lesson-2-4-5';
   const showLiveRoomsBridge =
-    effectiveCourseId === 'course-2-3' || effectiveCourseId === 'course-2-4';
+    (effectiveCourseId === 'course-2-3' || effectiveCourseId === 'course-2-4') && !showClubArenaBridge;
 
   return (
     <article style={{ display: 'grid', gap: 18 }}>
@@ -1184,23 +1229,104 @@ export default function LessonCanvas({ lesson, course = null }) {
           <InlineExploitAndPloWidget variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-2-') && (
-        <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
-          <InlineTiltResetTimer />
+      {(lessonId === 'lesson-5-2-1' || lessonId === 'lesson-5-2-2') && (
+        <AcademyWidgetErrorBoundary label="Cash Vs Tournament Variance Simulator">
+          <InlineVarianceSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-3-') && (
+      {(lessonId === 'lesson-5-2-3' || lessonId === 'lesson-5-2-4') && (
+        <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Pot Odds Sandbox">
+          <InlinePotOddsSandbox />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-2-5' && (
+        <AcademyWidgetErrorBoundary label="Short-Handed Final Table Range Strip">
+          <InlinePositionRangeHeatStrip />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId.startsWith('lesson-5-3-') && lessonId !== 'lesson-5-3-4' && (
         <AcademyWidgetErrorBoundary label="Variance Simulator">
           <InlineVarianceSimulator />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-4-') && (
+      {lessonId === 'lesson-5-3-4' && (
+        <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
+          <InlineTiltResetTimer />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {(lessonId === 'lesson-5-4-1' || lessonId === 'lesson-5-4-2') && (
+        <AcademyWidgetErrorBoundary label="Street-By-Street Hold'Em Playbook Tree">
+          <InlineTurnRiverDecisionTree />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-3' && (
+        <AcademyWidgetErrorBoundary label="Capstone Pot Odds Sandbox">
+          <InlinePotOddsSandbox />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-4' && (
+        <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
+          <InlineExploitAndPloWidget variant="exploit" />
+        </AcademyWidgetErrorBoundary>
+      )}
+      {lessonId === 'lesson-5-4-5' && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
           <InlineExploitAndPloWidget variant="plo" />
         </AcademyWidgetErrorBoundary>
       )}
 
       {/* Contextual Smarter.Poker Ecosystem Graduation Bridges */}
+      {showClubArenaBridge && (
+        <aside
+          aria-label="Smarter.Poker Club Arena Bridge"
+          style={{
+            padding: '16px 18px',
+            borderRadius: 8,
+            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(74, 222, 128, 0.1) 100%)',
+            border: '1px solid rgba(0, 212, 255, 0.42)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
+            <Gamepad2 size={20} color="#00D4FF" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <div style={{ display: 'grid', gap: 4 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                Online &amp; Club Arena Practice Bridge
+              </div>
+              <div style={{ fontSize: 14 + fontOffset, fontWeight: 800, color: '#FFFFFF' }}>
+                Practice Clean Online Table Etiquette Inside Smarter.Poker Club Arena
+              </div>
+              <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
+                Rehearse Auto-Post Blinds, Time-Bank Discipline, And Friendly Play-Credit Tables At Zero Risk.
+              </div>
+            </div>
+          </div>
+          <Link
+            href="/hub/club-arena"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 6,
+              background: '#00D4FF',
+              color: '#06101F',
+              fontSize: 13,
+              fontWeight: 900,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>Open Club Arena</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </aside>
+      )}
       {showBankrollBridge && (
         <aside
           aria-label="Smarter.Poker Bankroll Manager Bridge"

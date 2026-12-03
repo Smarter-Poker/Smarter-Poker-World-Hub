@@ -76,46 +76,63 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     enrollment = inserted;
   }
 
-  const [lessonsRes, attemptsRes, milestonesRes, dueReviewRes, allVaultRes, labRunsRes] =
-    await Promise.all([
-      supabase
-        .from('academy_lesson_progress')
-        .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
-        .eq('user_id', userId),
-      supabase
-        .from('academy_assessment_attempts')
-        .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
-        .eq('user_id', userId)
-        .order('graded_at', { ascending: false })
-        .limit(200),
-      supabase
-        .from('academy_milestones')
-        .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
-        .eq('user_id', userId)
-        .order('awarded_at', { ascending: true }),
-      supabase
-        .from('academy_review_queue')
-        .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
-        .eq('user_id', userId)
-        .is('mastered_at', null)
-        .lte('next_review_at', new Date().toISOString())
-        .order('next_review_at', { ascending: true })
-        .limit(25),
-      supabase
-        .from('academy_review_queue')
-        .select('concept_tag, review_lesson_id, miss_count, mastered_at')
-        .eq('user_id', userId)
-        .limit(200),
-      supabase
-        .from('academy_lab_runs')
-        .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(200),
-    ]);
+  const [
+    lessonsRes,
+    coreAttemptsRes,
+    recentAttemptsRes,
+    milestonesRes,
+    dueReviewRes,
+    allVaultRes,
+    labRunsRes,
+  ] = await Promise.all([
+    supabase
+      .from('academy_lesson_progress')
+      .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
+      .eq('user_id', userId),
+    supabase
+      .from('academy_assessment_attempts')
+      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+      .eq('user_id', userId)
+      .neq('assessment_type', 'warmup')
+      .order('graded_at', { ascending: false })
+      .limit(500),
+    supabase
+      .from('academy_assessment_attempts')
+      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+      .eq('user_id', userId)
+      .order('graded_at', { ascending: false })
+      .limit(25),
+    supabase
+      .from('academy_milestones')
+      .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
+      .eq('user_id', userId)
+      .order('awarded_at', { ascending: true }),
+    supabase
+      .from('academy_review_queue')
+      .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
+      .eq('user_id', userId)
+      .is('mastered_at', null)
+      .lte('next_review_at', new Date().toISOString())
+      .order('next_review_at', { ascending: true })
+      .limit(25),
+    supabase
+      .from('academy_review_queue')
+      .select('concept_tag, review_lesson_id, miss_count, mastered_at')
+      .eq('user_id', userId)
+      .order('miss_count', { ascending: false })
+      .order('updated_at', { ascending: false })
+      .limit(400),
+    supabase
+      .from('academy_lab_runs')
+      .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+  ]);
 
   if (lessonsRes.error) throw lessonsRes.error;
-  if (attemptsRes.error) throw attemptsRes.error;
+  if (coreAttemptsRes.error) throw coreAttemptsRes.error;
+  if (recentAttemptsRes.error) throw recentAttemptsRes.error;
   if (milestonesRes.error) throw milestonesRes.error;
   if (dueReviewRes.error) throw dueReviewRes.error;
   if (allVaultRes.error) throw allVaultRes.error;
@@ -129,8 +146,11 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     lessonRows.filter((r) => r.lab_completed).map((r) => r.course_id)
   );
 
+  // Merge non-warmup core attempts (never evicted by warmup volume) with recent attempts
+  const coreAttempts = coreAttemptsRes.data || [];
+  const recentAttemptsAll = recentAttemptsRes.data || [];
   const bestScoresByTarget = {};
-  for (const row of attemptsRes.data || []) {
+  for (const row of [...coreAttempts, ...recentAttemptsAll]) {
     const prev = bestScoresByTarget[row.target_id];
     if (!prev || row.score_pct > prev.scorePct || (row.passed && !prev.passed)) {
       bestScoresByTarget[row.target_id] = {
@@ -153,7 +173,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   const labSummary = summarizeAcademyLabRuns(labRunsRes.data || [], milestonesRes.data || []);
   const beginnerLeakRadar = computeBeginnerLeakRadar({
     reviewQueueRows: allVaultRes.data || [],
-    attempts: attemptsRes.data || [],
+    attempts: coreAttempts,
   });
   const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
 
@@ -162,6 +182,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   const overallPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
   return {
+    userId,
     authority: ACADEMY_PROVENANCE.authority,
     enrollment: {
       currentPhase: enrollment.current_phase,
@@ -192,7 +213,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     completedLessonIds: [...completedLessonIds],
     completedLabCourseIds: [...completedLabCourseIds],
     bestScoresByTarget,
-    recentAttempts: (attemptsRes.data || []).slice(0, 12).map((row) => ({
+    recentAttempts: recentAttemptsAll.slice(0, 12).map((row) => ({
       assessmentType: row.assessment_type,
       targetId: row.target_id,
       scorePct: row.score_pct,
@@ -236,7 +257,8 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'PATCH') {
-      const { goalTrack } = req.body || {};
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const { goalTrack } = body;
       if (!VALID_TRACKS.has(goalTrack)) {
         return res.status(400).json({
           success: false,

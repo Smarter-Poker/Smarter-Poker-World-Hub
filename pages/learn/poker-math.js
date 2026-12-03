@@ -311,7 +311,7 @@ export default function PokerMathReferencePage() {
         <AcademyPublicEntryBanner
           title="Master Pot Odds & Rule Of 4 And 2 With Interactive Sliders"
           subtitle="Turn Draw Outs, Pot Odds, And Breakeven Equity Into Automatic Table Instincts Inside Our Guided Math Course And Procedural Drill Lab."
-          ctaHref="/hub/training/academy/phase-3/course-3-4"
+          ctaHref="/hub/training/academy/phase-3/course-3-4?tab=lab"
           ctaLabel="Launch Pot Odds Lab"
         />
 

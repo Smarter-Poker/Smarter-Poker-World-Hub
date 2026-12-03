@@ -82,18 +82,23 @@ export default async function handler(req, res) {
     }
 
     const type = String(req.query.type || '').trim();
-    const targetId = String(req.query.targetId || '').trim();
+    const rawTargetId = String(req.query.targetId || '').trim();
+    const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
 
     if (!ALLOWED_TYPES.has(type)) {
       return res.status(400).json({ success: false, error: 'Invalid assessment type' });
     }
+    if ((type === 'course_quiz' || type === 'course_testout' || type === 'phase_exam') && !targetId) {
+      return res.status(400).json({ success: false, error: 'targetId is required for this assessment type' });
+    }
 
-    // Check enrollment for unlock gates (placement, warmup, and phase 1-2 test-out are always eligible)
-    const { data: enrollment } = await supabase
+    // Check enrollment for unlock gates (placement and warmup are always eligible)
+    const { data: enrollment, error: enrollErr } = await supabase
       .from('academy_enrollments')
       .select('highest_unlocked_phase')
       .eq('user_id', user.id)
       .maybeSingle();
+    if (enrollErr) throw enrollErr;
 
     const highestUnlockedPhase = enrollment?.highest_unlocked_phase || 1;
 
@@ -110,6 +115,8 @@ export default async function handler(req, res) {
       if (dueErr) throw dueErr;
       const ids = (dueRows || []).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids);
+      // Shuffle question and option order while preserving option IDs for blind grading
+      const deliveredWarmup = shuffleAssessmentForAttempt(rawQuestions);
       return res.status(200).json({
         success: true,
         authority: ACADEMY_PROVENANCE.authority,
@@ -117,7 +124,9 @@ export default async function handler(req, res) {
         targetId: 'mistake-vault',
         title: '2-Minute Mistake Vault Warm-Up',
         passThreshold: passThresholdFor('warmup'),
-        questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+        totalQuestions: deliveredWarmup.length,
+        shuffled: true,
+        questions: deliveredWarmup.map(sanitizeQuestionForClient).filter(Boolean),
       });
     }
 

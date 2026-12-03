@@ -9,7 +9,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react';
@@ -60,6 +60,40 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
+  const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    previousFocusRef.current =
+      typeof document !== 'undefined' ? document.activeElement : null;
+    let rafId = null;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      rafId = window.requestAnimationFrame(() => {
+        dialogRef.current?.focus?.({ preventScroll: true });
+      });
+    } else {
+      dialogRef.current?.focus?.({ preventScroll: true });
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('keydown', onKey);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -137,9 +171,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
 
   const modalNode = (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="60-Second Placement Check"
+      role="presentation"
       style={{
         position: 'fixed',
         inset: 0,
@@ -153,11 +185,17 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
         boxSizing: 'border-box',
       }}
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose?.(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose?.();
+      }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="placement-quiz-modal-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
         style={{
           width: 'min(680px, 100%)',
           maxHeight: '90vh',
@@ -167,12 +205,15 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
           border: '1px solid rgba(0, 212, 255, 0.32)',
           padding: 20,
           color: '#F1F5F9',
+          outline: 'none',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Compass size={20} color="#00D4FF" aria-hidden="true" />
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>60-Second Placement Check</h2>
+            <h2 id="placement-quiz-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+              60-Second Placement Check
+            </h2>
           </div>
           <button
             type="button"

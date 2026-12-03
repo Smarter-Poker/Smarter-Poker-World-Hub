@@ -59,6 +59,22 @@ export function mergeStudyItems(localItems = [], remoteItems = []) {
   return Array.from(byId.values()).sort((a, b) => Number(b.savedAt || 0) - Number(a.savedAt || 0));
 }
 
+function hasLocalAdditionsOrUpdates(mergedItems = [], remoteItems = []) {
+  const remoteById = new Map();
+  for (const item of remoteItems || []) {
+    if (item && item.id) {
+      remoteById.set(item.id, Number(item.savedAt || 0));
+    }
+  }
+  for (const item of mergedItems || []) {
+    if (!item || !item.id) continue;
+    if (!remoteById.has(item.id)) return true;
+    const remoteTs = remoteById.get(item.id);
+    if (Number(item.savedAt || 0) > remoteTs) return true;
+  }
+  return false;
+}
+
 export async function hydrateAcademyStudyNotes({ authedFetchFn, getAccessTokenFn } = {}) {
   const localBookmarks = readJsonArray(ACADEMY_BOOKMARKS_KEY);
   const localNotes = readJsonArray(ACADEMY_LESSON_NOTES_KEY);
@@ -78,29 +94,76 @@ export async function hydrateAcademyStudyNotes({ authedFetchFn, getAccessTokenFn
     const json = await res.json();
     const records = Array.isArray(json?.records) ? json.records : [];
     const latest = records.find((r) => r?.payload && (Array.isArray(r.payload.bookmarks) || Array.isArray(r.payload.notes)));
+    const localVisited = loadLastVisited();
+
     if (!latest) {
-      return { bookmarks: localBookmarks, notes: localNotes, synced: true };
+      // Push pre-login local notes, bookmarks, or resume target so they are never stranded
+      if (localBookmarks.length > 0 || localNotes.length > 0 || localVisited) {
+        await persistAcademyStudyNotes({
+          bookmarks: localBookmarks,
+          notes: localNotes,
+          prefs: loadAcademyPrefs(),
+          lastVisited: localVisited,
+          authedFetchFn,
+          getAccessTokenFn,
+        });
+      }
+      return {
+        bookmarks: localBookmarks,
+        notes: localNotes,
+        prefs: loadAcademyPrefs(),
+        lastVisited: localVisited,
+        synced: true,
+      };
     }
-    const mergedBookmarks = mergeStudyItems(localBookmarks, latest.payload.bookmarks || []);
-    const mergedNotes = mergeStudyItems(localNotes, latest.payload.notes || []);
+
+    const remoteBookmarks = Array.isArray(latest.payload.bookmarks) ? latest.payload.bookmarks : [];
+    const remoteNotes = Array.isArray(latest.payload.notes) ? latest.payload.notes : [];
+    const mergedBookmarks = mergeStudyItems(localBookmarks, remoteBookmarks);
+    const mergedNotes = mergeStudyItems(localNotes, remoteNotes);
     writeJsonArray(ACADEMY_BOOKMARKS_KEY, mergedBookmarks);
     writeJsonArray(ACADEMY_LESSON_NOTES_KEY, mergedNotes);
+
     if (latest.payload.prefs && typeof latest.payload.prefs === 'object') {
       saveAcademyPrefs(latest.payload.prefs);
     }
-    if (latest.payload.lastVisited && typeof latest.payload.lastVisited === 'object') {
-      const localVisited = loadLastVisited();
-      const remoteTs = Number(latest.payload.lastVisited.visitedAt || 0);
-      const localTs = Number(localVisited?.visitedAt || 0);
-      if (!localVisited || remoteTs > localTs) {
-        saveLastVisited(latest.payload.lastVisited);
-      }
+
+    const remoteVisited =
+      latest.payload.lastVisited && typeof latest.payload.lastVisited === 'object'
+        ? latest.payload.lastVisited
+        : null;
+    const remoteTs = Number(remoteVisited?.visitedAt || 0);
+    const localTs = Number(localVisited?.visitedAt || 0);
+    if (remoteVisited && (!localVisited || remoteTs > localTs)) {
+      // Preserve exact remoteTs instead of clobbering with Date.now()
+      saveLastVisited({
+        ...remoteVisited,
+        visitedAt: remoteTs > 0 ? remoteTs : undefined,
+      });
     }
+
+    const nextLastVisited = loadLastVisited();
+    const needsPushBack =
+      hasLocalAdditionsOrUpdates(mergedBookmarks, remoteBookmarks) ||
+      hasLocalAdditionsOrUpdates(mergedNotes, remoteNotes) ||
+      Boolean(localVisited && localTs > remoteTs);
+
+    if (needsPushBack) {
+      await persistAcademyStudyNotes({
+        bookmarks: mergedBookmarks,
+        notes: mergedNotes,
+        prefs: loadAcademyPrefs(),
+        lastVisited: nextLastVisited,
+        authedFetchFn,
+        getAccessTokenFn,
+      });
+    }
+
     return {
       bookmarks: mergedBookmarks,
       notes: mergedNotes,
       prefs: loadAcademyPrefs(),
-      lastVisited: loadLastVisited(),
+      lastVisited: nextLastVisited,
       synced: true,
     };
   } catch {

@@ -105,6 +105,10 @@ export default async function handler(req, res) {
         .eq('user_id', enrollment.user_id),
     ]);
 
+    if (profileRes.error) throw profileRes.error;
+    if (capstoneRes.error) throw capstoneRes.error;
+    if (milestonesRes.error) throw milestonesRes.error;
+
     const profile = profileRes.data || {};
     const displayName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
 

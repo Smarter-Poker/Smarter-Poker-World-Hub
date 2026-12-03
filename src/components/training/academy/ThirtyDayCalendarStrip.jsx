@@ -17,6 +17,7 @@ const BOSS_EXAM_DAYS = {
   10: { id: 'phase-2', title: 'Phase 2 Boss Exam: Casino Rules & Etiquette', phaseNumber: 2 },
   16: { id: 'phase-3', title: 'Phase 3 Boss Exam: Preflop & Poker Math', phaseNumber: 3 },
   23: { id: 'phase-4', title: 'Phase 4 Boss Exam: Postflop Tactics', phaseNumber: 4 },
+  29: { id: 'phase-5', title: 'Phase 5 Boss Exam: Winning Player & Mindset', phaseNumber: 5 },
   30: { id: 'capstone', title: CAPSTONE_EXAM.title, phaseNumber: 5 },
 };
 

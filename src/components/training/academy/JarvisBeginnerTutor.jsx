@@ -270,9 +270,14 @@ export default function JarvisBeginnerTutor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text, lessonId, phaseNumber }),
       });
-      const data = await res.json();
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
       if (seq !== reqSeqRef.current) return;
-      if (data?.success && data.reply) {
+      if (res.ok && data?.success && data.reply) {
         const replyEntry = {
           id: nextMsgId('jarvis'),
           role: 'jarvis',
@@ -286,13 +291,17 @@ export default function JarvisBeginnerTutor({
           setSuggested(data.suggestedPrompts);
         }
       } else {
+        const fallbackError =
+          res.status === 429
+            ? 'Jarvis Coach is catching up on requests. Please wait a few seconds and try again.'
+            : data?.error || 'I could not load that explanation right now. Please try another question.';
         setMessages((prev) =>
           [
             ...prev,
             {
               id: nextMsgId('jarvis'),
               role: 'jarvis',
-              text: 'I could not load that explanation right now. Please try another question.',
+              text: fallbackError,
               domain: 'Jarvis Coach',
               timestamp: new Date().toISOString(),
             },
@@ -373,6 +382,7 @@ export default function JarvisBeginnerTutor({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls="jarvis-beginner-tutor-panel"
         style={{
           width: '100%',
           minHeight: 52,
@@ -392,7 +402,7 @@ export default function JarvisBeginnerTutor({
           <Bot size={18} color="#00D4FF" aria-hidden="true" />
           <span>
             <strong style={{ fontSize: 14, display: 'block' }}>
-              Ask Jarvis - Explain Like I&apos;M Brand New
+              Ask Jarvis - Explain Like I Am Brand New
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
               Phase {phaseNumber} Zero-Jargon Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
@@ -404,7 +414,7 @@ export default function JarvisBeginnerTutor({
       </button>
 
       {open && (
-        <div style={{ padding: 16, display: 'grid', gap: 12 }}>
+        <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
           {/* 10 Quick Topics Bar */}
           <div
             style={{
@@ -576,7 +586,7 @@ export default function JarvisBeginnerTutor({
                         maxWidth: isJarvis ? '94%' : '86%',
                         width: isJarvis ? '100%' : 'auto',
                         padding: '10px 12px',
-                        borderRadius: isJarvis ? '10px 10px 10px 3px' : '10px 10px 3px 10px',
+                        borderRadius: isJarvis ? '8px 8px 8px 3px' : '8px 8px 3px 8px',
                         background: isJarvis
                           ? 'rgba(15, 23, 42, 0.92)'
                           : 'rgba(0, 212, 255, 0.16)',

@@ -99,7 +99,7 @@ function resolveMilestoneSlug(row) {
 function buildMilestoneSharePath(slug, playerName, scorePct) {
   const safeName = encodeURIComponent(String(playerName || 'Academy Player').trim() || 'Academy Player');
   const params = [`milestone=${encodeURIComponent(slug)}`, `name=${safeName}`];
-  if (typeof scorePct === 'number' && Number.isFinite(scorePct)) {
+  if (typeof scorePct === 'number' && Number.isFinite(scorePct) && scorePct > 0) {
     params.push(`score=${Math.round(scorePct)}`);
   }
   return `/api/og/academy-certificate?${params.join('&')}`;
@@ -108,6 +108,7 @@ function buildMilestoneSharePath(slug, playerName, scorePct) {
 export default function AcademyAttemptHistoryCard({
   recentAttempts = [],
   milestones = [],
+  bestScoresByTarget = {},
   playerName = 'Academy Player',
 }) {
   const [copiedSlug, setCopiedSlug] = useState('');
@@ -135,13 +136,24 @@ export default function AcademyAttemptHistoryCard({
   const shareableMilestones = useMemo(() => {
     const bySlug = new Map();
 
-    // Best passed score per phase from recentAttempts
+    // Seed best passed score per phase from authoritative bestScoresByTarget (survives >12 attempts)
     const bestPhaseScores = {};
+    if (bestScoresByTarget && typeof bestScoresByTarget === 'object') {
+      for (const slug of SHAREABLE_PHASE_SLUGS) {
+        const record = bestScoresByTarget[slug];
+        if (record?.passed && typeof record.scorePct === 'number' && Number.isFinite(record.scorePct)) {
+          bestPhaseScores[slug] = Math.round(Number(record.scorePct));
+        }
+      }
+    }
+
+    // Also merge any passed score from recentAttempts (taking the higher value)
     for (const a of safeAttempts) {
       if (a?.passed && SHAREABLE_PHASE_SLUGS.has(a.targetId)) {
         const prev = bestPhaseScores[a.targetId];
-        if (prev == null || (Number(a.scorePct) || 0) > prev) {
-          bestPhaseScores[a.targetId] = Math.round(Number(a.scorePct) || 0);
+        const score = Math.round(Number(a.scorePct) || 0);
+        if (score > 0 && (prev == null || score > prev)) {
+          bestPhaseScores[a.targetId] = score;
         }
       }
     }
@@ -170,7 +182,7 @@ export default function AcademyAttemptHistoryCard({
     }
 
     return [...bySlug.values()];
-  }, [milestones, safeAttempts]);
+  }, [milestones, safeAttempts, bestScoresByTarget]);
 
   async function handleCopyShareLink(slug, scorePct) {
     if (typeof window === 'undefined') return;
