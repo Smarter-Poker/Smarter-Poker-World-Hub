@@ -194,7 +194,7 @@ function buildCharityEventBlock(venue) {
 }
 
 
-export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, checkinCount, reviewStats, index = 0 }) {
+export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, onOpenWaitlistModal, checkinCount, reviewStats, index = 0 }) {
     // === ALL HOOKS MUST BE UNCONDITIONAL — before any early return ===
     // Animated trust bar + staggered card entrance
     const [mounted, setMounted] = useState(false);
@@ -716,6 +716,123 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                     </button>
                 )}
             </div>
+
+            {/* === COMMANDER LIVE FLOOR BADGE & SOCIAL TRIANGLE LINKS === */}
+            {(() => {
+                const ls = venue.live_summary || null;
+                const liveTables = Number(ls?.tables_running || 0);
+                const liveWaiting = Number(ls?.total_waiting || 0);
+                const socialSeg = venue.social_page_slug || venue.social_page_id || (venue.is_social_page ? venue.slug : null);
+                const socialPageHref = socialSeg ? `/hub/social-pages/${encodeURIComponent(String(socialSeg))}` : null;
+                const isCommanderLiveCard = venue.commander_enabled === true || liveTables > 0 || liveWaiting > 0;
+                if (!isCommanderLiveCard && !socialPageHref && venue.venue_type !== 'home_game') return null;
+
+                return (
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 6,
+                            marginTop: 6,
+                            marginBottom: 4,
+                        }}
+                    >
+                        {isCommanderLiveCard && (liveTables > 0 || liveWaiting > 0 || ls?.room_open) && (
+                            <span
+                                data-testid="venue-commander-live-badge"
+                                style={{
+                                    padding: '3px 8px',
+                                    borderRadius: 999,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    background: 'rgba(34, 197, 94, 0.18)',
+                                    border: '1px solid rgba(34, 197, 94, 0.45)',
+                                    color: '#34D399',
+                                }}
+                            >
+                                Live · {liveTables} {liveTables === 1 ? 'Table' : 'Tables'} · {liveWaiting} Waiting
+                            </span>
+                        )}
+                        {venue.venue_type === 'home_game' && (
+                            <span
+                                style={{
+                                    padding: '3px 8px',
+                                    borderRadius: 999,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    background: 'rgba(56, 189, 248, 0.14)',
+                                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                                    color: '#38BDF8',
+                                }}
+                            >
+                                Address Revealed After Host Approval
+                            </span>
+                        )}
+                        {isCommanderLiveCard && venue.venue_type !== 'home_game' && (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (typeof onOpenWaitlistModal === 'function') {
+                                        onOpenWaitlistModal({
+                                            id: venue.social_page_id || venue.id,
+                                            name: venue.name,
+                                            slug: venue.social_page_slug || venue.slug || null,
+                                            linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
+                                            commander_enabled: true,
+                                            location_city: venue.city,
+                                            location_state: venue.state,
+                                            avatar_url: venue.profile_photo_url || venue.logo_url || null,
+                                            live_summary: ls,
+                                        });
+                                    } else if (socialPageHref && onNavigate) {
+                                        onNavigate(`${socialPageHref}?tab=games`);
+                                    } else if (onNavigate) {
+                                        onNavigate(detailUrl);
+                                    }
+                                }}
+                                style={{
+                                    padding: '4px 10px',
+                                    borderRadius: 8,
+                                    border: 'none',
+                                    background: '#1877F2',
+                                    color: '#FFFFFF',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Join Waitlist
+                            </button>
+                        )}
+                        {socialPageHref && (
+                            <a
+                                href={socialPageHref}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onNavigate) {
+                                        e.preventDefault();
+                                        onNavigate(socialPageHref);
+                                    }
+                                }}
+                                style={{
+                                    padding: '4px 9px',
+                                    borderRadius: 8,
+                                    border: '1px solid #334155',
+                                    background: '#0F172A',
+                                    color: '#38BDF8',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                }}
+                            >
+                                Club Social Page
+                            </a>
+                        )}
+                    </div>
+                );
+            })()}
 
             {/* Published cash-game count with its provenance (Live Now / Approx. /
                 Live + Estimated / Games Listed, Live Count Unknown) as live text. */}

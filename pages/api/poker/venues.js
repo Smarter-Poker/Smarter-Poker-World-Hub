@@ -39,6 +39,12 @@ import { venueCacheControl } from '../../../src/lib/poker-near-me/venueApiCache.
 import { listedRoomTotal, matchesScheduleDay, uniqueScheduleEntries } from '../../../src/lib/poker-near-me/venueListing.mjs';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, dailyTournamentDedupKey, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
+import { fetchLiveSummariesForVenues } from '../../../src/lib/social/clubLiveSnapshot.mjs';
+import {
+    shieldPublicHomeGameAddress,
+    matchesStakesFilter,
+    sortVenuesByLiveMetric,
+} from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 import {
     STATE_ABBREV_TO_NAME,
     STATE_NAME_TO_ABBREV,
@@ -319,23 +325,18 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
         // report different points for the same group.
         const _priv = jitterCoord(g.id, g.latitude, g.longitude);
 
-        return {
+        return shieldPublicHomeGameAddress({
             id: g.id,                                // UUID (intentionally string, not int)
             name: g.name,
             description: g.description,
             tagline: g.tagline,
             venue_type: 'home_game',                 // Discriminator for frontend
-            // UNIFICATION (audit 2026-08-14): the canonical destination for
-            // this group, from the ONE shared URL builder. VenueMap's popup
-            // reads venue.detailUrl; before this, no home-game adapter set it,
-            // so the popup fell through to /hub/venues/<uuid> while the
-            // marker's onVenueClick used slug/club_code — the same pin
-            // navigated to two different pages.
             detailUrl: homeGameUrl(g),
             club_code: g.club_code || null,
             city: g.city,
             state: g.state,
-            // Jittered ~0.3mi. Stable per-group. Do NOT replace with g.latitude.
+            neighborhood: settings.neighborhood || null,
+            // Jittered ~0.3mi + rounded to ~0.01 deg. Do NOT replace with g.latitude.
             latitude: _priv.lat,
             longitude: _priv.lng,
             approximate_lat: _priv.lat,
@@ -355,6 +356,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             follower_count: g.follower_count ?? 0,
             slug: g.slug,
             social_page_id: g.social_page_id,
+            social_page_slug: g.slug || null,
             owner_id: g.owner_id,
             created_at: g.created_at,
             last_activity_at: g.last_activity_at,
@@ -365,15 +367,15 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             daily_tournaments: tournaments,
             has_tournaments: tournaments.length > 0,
             settings: settings,
-            // Fields that regular venues have but home groups don't —
-            // nulled out so the frontend doesn't crash on missing keys.
+            // Home-game exact-address privacy shield
             address: null,
+            address_redacted: true,
             zip_code: null,
             phone: null,
             website: null,
-            commander_enabled: false,
+            commander_enabled: true,
             is_suppressed: false,
-        };
+        });
     });
 }
 
@@ -436,7 +438,7 @@ function getVenueById(venueId) {
 /**
  * Apply filters to a venues array (used for JSON fallback path)
  */
-function applyFilters(venues, { id, state, city, type, tournaments, search, featured }) {
+function applyFilters(venues, { id, state, city, type, tournaments, search, featured, commander_only }) {
     let filtered = [...venues];
 
     // Mirror Supabase's is_active + is_suppressed filters.
@@ -504,6 +506,10 @@ function applyFilters(venues, { id, state, city, type, tournaments, search, feat
 
     if (featured === 'true') {
         filtered = filtered.filter(v => v.is_featured === true);
+    }
+
+    if (commander_only === 'true') {
+        filtered = filtered.filter(v => v.commander_enabled === true);
     }
 
     return filtered;
@@ -577,6 +583,9 @@ export default async function handler(req, res) {
               hasNLH: _hasNLH,
               hasPLO: _hasPLO,
               hasMixed: _hasMixed,
+              commander_only: _commander_only,
+              sort: _sort,
+              stakes: _stakes,
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?search[]=A&search[]=B as an array.
@@ -597,6 +606,9 @@ export default async function handler(req, res) {
           const hasNLH = safeStr(_hasNLH);
           const hasPLO = safeStr(_hasPLO);
           const hasMixed = safeStr(_hasMixed);
+          const commander_only = safeStr(_commander_only);
+          const sort = safeStr(_sort);
+          const stakes = safeStr(_stakes);
           const { bounds: viewportBounds, error: viewportError } = parsePokerMapBounds(req.query);
           if (viewportError) {
               return res.status(400).json({ success: false, error: viewportError });
@@ -658,8 +670,11 @@ export default async function handler(req, res) {
               res.setHeader('Cache-Control', venueCacheControl({ req, homeGames: true }));
           }
           requestMaxResults = maxResults;
-          requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured };
+          requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured, commander_only };
           let venues = [];
+          if (commander_only === 'true') {
+              res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+          }
           let hasMore = false;
           let pagingSource = 'database';
           // Real count of the rows the filters match, for `total` (see below).
@@ -740,7 +755,7 @@ export default async function handler(req, res) {
                           });
                       }
 
-                      venues = [{
+                      venues = [shieldPublicHomeGameAddress({
                           id: homeGroup.id,
                           name: homeGroup.name,
                           description: homeGroup.description,
@@ -748,10 +763,7 @@ export default async function handler(req, res) {
                           venue_type: 'home_game',
                           city: homeGroup.city,
                           state: homeGroup.state,
-                          // PRIVACY (audit C-1): this single-venue-by-id branch
-                          // is a SECOND home-game emission site and was still
-                          // returning the raw host coordinate after the list
-                          // path was fixed. Same shared helper, same guarantee.
+                          neighborhood: hgSettings.neighborhood || null,
                           latitude: jitterCoord(homeGroup.id, homeGroup.latitude, homeGroup.longitude).lat,
                           longitude: jitterCoord(homeGroup.id, homeGroup.latitude, homeGroup.longitude).lng,
                           profile_photo_url: homeGroup.profile_photo_url,
@@ -768,20 +780,22 @@ export default async function handler(req, res) {
                           games_hosted: homeGroup.games_hosted,
                           follower_count: page?.follower_count || 0,
                           slug: page?.slug || null,
+                          social_page_slug: page?.slug || null,
                           settings: hgSettings,
                           owner_id: homeGroup.owner_id,
                           social_page_id: page?.id || null,
                           address: null,
+                          address_redacted: true,
                           zip_code: null,
                           phone: null,
                           website: null,
-                          commander_enabled: false,
+                          commander_enabled: true,
                           is_suppressed: false,
                           stakes_cash: hgStakes,
                           games_offered: hgGames,
                           daily_tournaments: hgTournaments,
                           has_tournaments: hgTournaments.length > 0,
-                      }];
+                      })];
                   }
               } else if (!isNaN(numericId) && numericId >= 1) {
                   // Numeric ID: standard lookup (include schedule_last_scraped_at internally
@@ -982,6 +996,7 @@ export default async function handler(req, res) {
                   // them (and home-game rows) out of every room listing.
                   if (tournaments === 'true') q = q.eq('has_tournaments', true);
                   if (featured === 'true') q = q.eq('is_featured', true);
+                  if (commander_only === 'true') q = q.eq('commander_enabled', true);
                   if (search) {
                       // [GEOFENCE FIX] Check for "City, State" format BEFORE sanitizing —
                       // the sanitizer strips commas which breaks the comma-based split.
@@ -1055,7 +1070,7 @@ export default async function handler(req, res) {
 
               // JSON fallback if Supabase returned nothing
               if (!usedSupabase) {
-                  venues = applyFilters(getJsonVenues(), { state, city, type: effectiveType, tournaments, search, featured })
+                  venues = applyFilters(getJsonVenues(), { state, city, type: effectiveType, tournaments, search, featured, commander_only })
                       // The same public-venue condition as the database branch.
                       .filter(v => isPublicVenueRecord({ is_active: true, ...v }))
                       .filter(v => effectiveType || search || !NON_ROOM_VENUE_TYPES.includes(String(v.venue_type || '').toLowerCase()))
@@ -1837,6 +1852,22 @@ export default async function handler(req, res) {
                   venue.game_schedule = null;
               }
 
+              // Hydrate single Commander venue with real-time live_summary + linked social page
+              if (venue.commander_enabled) {
+                  try {
+                      const { liveByVenueId, socialByVenueId } = await fetchLiveSummariesForVenues(getSupabase(), [venue]);
+                      const liveSnap = liveByVenueId.get(String(numericVenueId));
+                      const linkedSocial = socialByVenueId.get(String(numericVenueId));
+                      if (liveSnap) venue.live_summary = liveSnap;
+                      if (linkedSocial) {
+                          venue.social_page_id = venue.social_page_id || linkedSocial.id;
+                          venue.social_page_slug = venue.social_page_slug || linkedSocial.slug;
+                      }
+                  } catch (liveErr) {
+                      console.warn('[venues] Single venue live Commander hydration skipped:', liveErr?.message || liveErr);
+                  }
+              }
+
               return res.status(200).json({
                   success: true,
                   data: redactPublicVenue(venue),
@@ -2174,6 +2205,44 @@ export default async function handler(req, res) {
               }
           }
 
+          // --- Enforce commander_only=true across all merged sources ---
+          if (commander_only === 'true') {
+              venues = venues.filter(v => v.commander_enabled === true);
+          }
+
+          // --- Batch-hydrate Commander venues, clubs, & charities with real-time live_summary + social page slug (zero N+1) ---
+          if (venues.length > 0) {
+              try {
+                  const { liveByVenueId, socialByVenueId } = await fetchLiveSummariesForVenues(getSupabase(), venues);
+                  for (const v of venues) {
+                      if (!v || v.id == null) continue;
+                      const vidKey = String(v.id);
+                      const liveSnap = liveByVenueId.get(vidKey);
+                      const linkedSocial = socialByVenueId.get(vidKey);
+                      if (liveSnap) v.live_summary = liveSnap;
+                      if (linkedSocial) {
+                          v.social_page_id = v.social_page_id || linkedSocial.id;
+                          v.social_page_slug = v.social_page_slug || linkedSocial.slug;
+                      }
+                  }
+              } catch (liveErr) {
+                  console.warn('[venues] Batch Commander live hydration skipped (non-fatal):', liveErr?.message || liveErr);
+              }
+          }
+
+          // --- Exact stakes filter (e.g. stakes=2/5 PLO) ---
+          if (stakes && stakes.trim()) {
+              venues = venues.filter(v => matchesStakesFilter(v, stakes));
+              if (Array.isArray(homeGroups) && homeGroups.length > 0) {
+                  homeGroups = homeGroups.filter(hg => matchesStakesFilter(hg, stakes));
+              }
+          }
+
+          // --- Live sorting (most_tables | shortest_wait | starting_soon) ---
+          if (sort && ['most_tables', 'shortest_wait', 'starting_soon'].includes(String(sort).toLowerCase())) {
+              venues = sortVenuesByLiveMetric(venues, sort);
+          }
+
           // --- Apply limit and return ---
           // `total` is the real number of listed rooms the filters match, not
           // the size of this page (measured 2026-11-29: limit=200 reported 203,
@@ -2192,14 +2261,16 @@ export default async function handler(req, res) {
               if (row.name) row.name = venueDisplayName(row.name);
               // Internal capVenues marker — never part of the public shape.
               if (row._merged_social !== undefined) delete row._merged_social;
-              return row;
+              return row.venue_type === 'home_game' ? shieldPublicHomeGameAddress(row) : row;
           });
 
           // ── PHASE 19: HOME GROUP UNION ────────────────────────────────
           // Home groups enrich linked social_pages rows inside `data`, but the
           // documented top-level envelope was hardcoded to [] / 0, so standalone
           // groups (no linked social page) never reached the frontend.
-          const homeGroupsOut = Array.isArray(homeGroups) ? homeGroups : [];
+          const homeGroupsOut = (Array.isArray(homeGroups) ? homeGroups : []).map(hg =>
+              shieldPublicHomeGameAddress(hg)
+          );
 
           return res.status(200).json({
               success: true,

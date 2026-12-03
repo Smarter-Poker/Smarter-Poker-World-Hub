@@ -1238,6 +1238,10 @@ import './pnm-round4-hardening.law.test.mjs';
 // 2026-12-02: Social media <-> live club cards, club floor panels, waitlist signup,
 // PII redaction, and anti-regression wiring guards.
 import './social-club-live-cards.law.test.mjs';
+// 2026-12-03: Full Poker Near Me <-> Club Commander <-> Social Clubs triangle
+// integration, home-game address shield, .ics calendar, embed board, waitlist pill,
+// and idempotent bankroll session sync.
+import './pnm-commander-social-triangle.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

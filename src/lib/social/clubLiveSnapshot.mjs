@@ -30,6 +30,58 @@ const ACTIVE_TOURNAMENT_STATUSES = [
     'final_table',
 ];
 const WEB_WAITLIST_EXPIRY_MS = 60 * 60 * 1000; // 60 minutes
+export const MAX_ACTIVE_WEB_WAITLISTS = 3;
+
+/**
+ * Pure helper to estimate waitlist wait time in minutes based on queue length
+ * and number of running tables for that stake.
+ */
+export function estimateWaitMinutes(waitlistCount, tablesRunning = 0) {
+    const wl = Number(waitlistCount);
+    const tables = Number(tablesRunning);
+    if (!Number.isFinite(wl) || wl <= 0) return 0;
+    if (Number.isFinite(tables) && tables > 0) {
+        return Math.min(180, Math.max(5, Math.round((wl * 15) / tables)));
+    }
+    // Forming list (0 running tables yet)
+    return Math.min(120, Math.max(15, Math.round(wl * 10)));
+}
+
+/**
+ * Resolve a canonical URL-safe slug for a club/page record, providing a clean
+ * fallback for slugless clubs (e.g. "Midway Union" -> "midway-union").
+ */
+export function resolveCanonicalClubSlug(page) {
+    if (!page || typeof page !== 'object') return '';
+    if (page.slug && String(page.slug).trim()) {
+        return String(page.slug).trim();
+    }
+    if (page.name && String(page.name).trim()) {
+        const slugified = String(page.name)
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        if (slugified) return slugified;
+    }
+    if (page.id !== null && page.id !== undefined && String(page.id).trim()) {
+        return String(page.id).trim();
+    }
+    return '';
+}
+
+/**
+ * Build a reliable /hub/social-pages/<segment> href for a club page.
+ */
+export function resolveClubPageHref(page) {
+    if (!page || typeof page !== 'object') return '/hub/social-pages';
+    const segment = (page.slug && String(page.slug).trim())
+        || (page.social_page_slug && String(page.social_page_slug).trim())
+        || (page.social_page_id && String(page.social_page_id).trim())
+        || (page.id && String(page.id).trim())
+        || resolveCanonicalClubSlug(page);
+    return segment ? `/hub/social-pages/${encodeURIComponent(segment)}` : '/hub/social-pages';
+}
 
 /**
  * Redact a full name to "First L." for public display surfaces.
@@ -262,6 +314,7 @@ function buildSummaryForEntities({
             label: wl.label,
             count,
             tables_running: grp.tables_running,
+            estimated_wait_minutes: estimateWaitMinutes(count, grp.tables_running),
             forming: grp.tables_running === 0,
             source: 'commander',
             players: wl.players,
@@ -302,6 +355,7 @@ function buildSummaryForEntities({
                 label: g.game_name || grp.label,
                 count: wlCount,
                 tables_running: isRunning ? 1 : 0,
+                estimated_wait_minutes: estimateWaitMinutes(wlCount, isRunning ? 1 : 0),
                 forming: !isRunning,
                 source: 'social',
                 players: wlSeats.map((s, idx) => ({
@@ -331,11 +385,16 @@ function buildSummaryForEntities({
         grp.open_seats += open;
     }
 
-    const gamesSummary = Array.from(groupMap.values()).sort((a, b) => {
-        if (b.tables_running !== a.tables_running) return b.tables_running - a.tables_running;
-        if (b.waitlist_count !== a.waitlist_count) return b.waitlist_count - a.waitlist_count;
-        return a.label.localeCompare(b.label);
-    });
+    const gamesSummary = Array.from(groupMap.values())
+        .map((grp) => ({
+            ...grp,
+            estimated_wait_minutes: estimateWaitMinutes(grp.waitlist_count, grp.tables_running),
+        }))
+        .sort((a, b) => {
+            if (b.tables_running !== a.tables_running) return b.tables_running - a.tables_running;
+            if (b.waitlist_count !== a.waitlist_count) return b.waitlist_count - a.waitlist_count;
+            return a.label.localeCompare(b.label);
+        });
 
     const hasCommander = (cashTables || []).length > 0 || (waitlistRows || []).length > 0 || Boolean(venueId);
     const hasSocial = (socialGames || []).length > 0;
@@ -788,7 +847,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .select('id, club_id, name, game_type, stakes, small_blind, big_blind, max_players, current_players, status')
                       .eq('club_id', clubId)
                       .in('status', ['active', 'running', 'open', 'playing'])
-                      .limit(100)
+                      .limit(500)
               )
             : Promise.resolve([]),
     ]);
@@ -904,6 +963,10 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             seats: mappedSeats,
             seated_count: mappedSeats.length,
             waitlist_count: wlGroup ? wlGroup.players.length : 0,
+            estimated_wait_minutes: estimateWaitMinutes(
+                wlGroup ? wlGroup.players.length : 0,
+                cashTables.filter((ct) => normalizeGameKey(ct.game_type, ct.stakes) === gameKey).length || 1
+            ),
             waitlist_players: wlGroup ? wlGroup.players : [],
             dealer_name: dealerName,
             venue_type: venueType,
@@ -911,10 +974,11 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         };
     });
 
-    // Map social-native club_live_games
+    // Map social-native club_live_games (with redacted player names)
     const enrichedSocialGames = (socialGames || []).map((g) => {
         const seats = (socialSeatsByGame.get(g.id) || []).map((s) => ({
             ...s,
+            player_name: redactName(s.player_name),
             avatar_url: s.player_id ? socialProfilePicMap[s.player_id] || null : null,
         }));
         const seatedSeats = seats.filter((s) => s.status !== 'waitlist');
@@ -933,6 +997,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             seats,
             seated_count: seatedSeats.length,
             waitlist_count: wlSeats.length,
+            estimated_wait_minutes: estimateWaitMinutes(wlSeats.length, g.status === 'running' ? 1 : 0),
             waitlist_players: wlSeats.map((s, idx) => ({
                 id: s.id,
                 position: s.waitlist_position || idx + 1,
@@ -943,10 +1008,97 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         };
     });
 
-    // Map Club Arena tables
-    const enrichedArenaTables = (arenaTables || []).map((at) => {
+    // Hydrate redacted seated players for displayed Club Arena tables (bounded batch)
+    const arenaDisplayLimit = Number.isFinite(options.arenaDisplayLimit) && options.arenaDisplayLimit > 0
+        ? Math.min(500, Math.floor(options.arenaDisplayLimit))
+        : 100;
+    const displayedArenaTables = (arenaTables || []).slice(0, arenaDisplayLimit);
+    const arenaTableIds = displayedArenaTables.map((at) => at.id).filter(Boolean);
+    const arenaSeatsByTable = new Map();
+    if (arenaTableIds.length > 0) {
+        const [liveTableSeats, fallbackClubSeats] = await Promise.all([
+            safeQuery(() =>
+                supabase
+                    .from('table_seats')
+                    .select('id, table_id, user_id, seat_number, left_at')
+                    // in-list: bounded by displayedArenaTables (<= 100)
+                    .in('table_id', arenaTableIds.slice(0, 100))
+                    .is('left_at', null)
+                    .limit(1000)
+            ),
+            safeQuery(() =>
+                supabase
+                    .from('club_game_seats')
+                    .select('id, game_id, seat_number, player_id, player_name, status')
+                    // in-list: bounded by displayedArenaTables (<= 100)
+                    .in('game_id', arenaTableIds.slice(0, 100))
+                    .neq('status', 'waitlist')
+                    .limit(1000)
+            ),
+        ]);
+
+        const arenaUserIds = [
+            ...new Set([
+                ...(liveTableSeats || []).map((s) => s.user_id).filter(Boolean),
+                ...(fallbackClubSeats || []).map((s) => s.player_id).filter(Boolean),
+            ]),
+        ];
+        const arenaProfileMap = new Map();
+        if (arenaUserIds.length > 0) {
+            const arenaProfiles = await safeQuery(() =>
+                supabase
+                    .from('profiles')
+                    .select('id, display_name, username, avatar_url')
+                    // in-list: bounded to 200 player profiles
+                    .in('id', arenaUserIds.slice(0, 200))
+                    .limit(200)
+            );
+            for (const p of arenaProfiles || []) {
+                if (p && p.id) arenaProfileMap.set(String(p.id), p);
+            }
+        }
+
+        for (const s of liveTableSeats || []) {
+            if (!s || !s.table_id) continue;
+            const tid = String(s.table_id);
+            const prof = s.user_id ? arenaProfileMap.get(String(s.user_id)) : null;
+            const rawName = prof?.display_name || prof?.username || 'Player';
+            if (!arenaSeatsByTable.has(tid)) arenaSeatsByTable.set(tid, []);
+            arenaSeatsByTable.get(tid).push({
+                id: s.id,
+                game_id: s.table_id,
+                seat_number: s.seat_number,
+                player_name: redactName(rawName),
+                player_id: null,
+                avatar_url: prof?.avatar_url || null,
+                status: 'reserved',
+            });
+        }
+        for (const s of fallbackClubSeats || []) {
+            if (!s || !s.game_id) continue;
+            const tid = String(s.game_id);
+            const existing = arenaSeatsByTable.get(tid) || [];
+            if (existing.some((x) => Number(x.seat_number) === Number(s.seat_number))) continue;
+            const prof = s.player_id ? arenaProfileMap.get(String(s.player_id)) : null;
+            const rawName = s.player_name || prof?.display_name || prof?.username || 'Player';
+            existing.push({
+                id: s.id,
+                game_id: s.game_id,
+                seat_number: s.seat_number,
+                player_name: redactName(rawName),
+                player_id: null,
+                avatar_url: prof?.avatar_url || null,
+                status: s.status || 'reserved',
+            });
+            arenaSeatsByTable.set(tid, existing);
+        }
+    }
+
+    // Map Club Arena tables (display slice; summary uses ALL arenaTables up to 500)
+    const enrichedArenaTables = displayedArenaTables.map((at) => {
         const maxSeats = Number(at.max_players) || 9;
-        const seated = Number(at.current_players) || 0;
+        const hydratedSeats = arenaSeatsByTable.get(String(at.id)) || [];
+        const seated = Math.max(Number(at.current_players) || 0, hydratedSeats.length);
         const stakesStr = at.stakes || (at.small_blind && at.big_blind ? `${at.small_blind}/${at.big_blind}` : '');
         return {
             id: at.id,
@@ -962,7 +1114,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             status: 'running',
             source: 'club_arena',
             table_number: at.name || 'Club Arena Table',
-            seats: [],
+            seats: hydratedSeats,
             seated_count: seated,
             waitlist_count: 0,
             waitlist_players: [],
@@ -1014,5 +1166,86 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         venue_type: venueType,
         show_player_names: showPlayerNames,
         checkins_24h: checkins24h,
+        arena_tables_total: (arenaTables || []).length,
+        arena_tables_displayed: displayedArenaTables.length,
     };
+}
+
+/**
+ * Batch-hydrate Poker Near Me venue records with live Commander floor summaries
+ * and linked social_page_id / social_page_slug in parallel with zero N+1.
+ *
+ * @param {object} supabase - Supabase server client
+ * @param {Array<object>} venues - Array of venue rows (numeric poker_venues.id)
+ * @param {object} [options] - Optional { nowMs }
+ * @returns {Promise<{ liveByVenueId: Map<string, object>, socialByVenueId: Map<string, { id: string, slug: string | null }> }>}
+ */
+export async function fetchLiveSummariesForVenues(supabase, venues, options = {}) {
+    const liveByVenueId = new Map();
+    const socialByVenueId = new Map();
+    if (!supabase || typeof supabase.from !== 'function' || !Array.isArray(venues) || venues.length === 0) {
+        return { liveByVenueId, socialByVenueId };
+    }
+
+    const numericIds = [
+        ...new Set(
+            venues
+                .filter((v) => v && /^\d+$/.test(String(v.id ?? '')))
+                .map((v) => parseInt(String(v.id), 10))
+                .filter((id) => Number.isFinite(id) && id > 0)
+        ),
+    ];
+    if (numericIds.length === 0) return { liveByVenueId, socialByVenueId };
+
+    // Fetch linked social pages in bounded chunks of 100
+    const socialPages = [];
+    for (let i = 0; i < numericIds.length; i += 100) {
+        const chunk = numericIds.slice(i, i + 100).map(String);
+        const rows = await safeQuery(() =>
+            supabase
+                .from('social_pages')
+                .select('id, slug, name, linked_venue_id, linked_entity_type, linked_entity_id, is_public')
+                // in-list: bounded chunk of <= 100 venue IDs
+                .in('linked_venue_id', chunk)
+                .eq('is_public', true)
+                .limit(200)
+        );
+        socialPages.push(...(rows || []));
+    }
+    for (const sp of socialPages) {
+        if (!sp || !sp.linked_venue_id) continue;
+        const vidKey = String(sp.linked_venue_id);
+        if (!socialByVenueId.has(vidKey)) {
+            socialByVenueId.set(vidKey, {
+                id: sp.id,
+                slug: sp.slug || resolveCanonicalClubSlug(sp) || null,
+            });
+        }
+    }
+
+    // Hydrate Commander venues in bounded batches of 100
+    const commanderVenues = venues.filter((v) => v && (v.commander_enabled === true || socialByVenueId.has(String(v.id))));
+    const syntheticPages = commanderVenues
+        .filter((v) => /^\d+$/.test(String(v.id ?? '')))
+        .map((v) => {
+            const linked = socialByVenueId.get(String(v.id));
+            return {
+                id: linked?.id || `venue-${v.id}`,
+                linked_venue_id: parseInt(String(v.id), 10),
+                commander_enabled: true,
+            };
+        });
+
+    for (let i = 0; i < syntheticPages.length; i += 100) {
+        const batch = syntheticPages.slice(i, i + 100);
+        const snapMap = await fetchLiveSnapshotsForPages(supabase, batch, options);
+        for (const page of batch) {
+            const snap = snapMap.get(String(page.id));
+            if (snap) {
+                liveByVenueId.set(String(page.linked_venue_id), snap);
+            }
+        }
+    }
+
+    return { liveByVenueId, socialByVenueId };
 }

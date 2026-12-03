@@ -13,8 +13,26 @@
  *       * Full Waitlist queue per game/stakes (including forming lists with 0 running tables) with
  *         visible "First L." chips and instant "Put Name On List" CTA (never gated by !g.source!)
  */
-import React from 'react';
-import { Users, Clock, Eye, ListPlus, RefreshCw, Trophy, Flame, MapPin, UserCheck } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Users,
+  Clock,
+  Eye,
+  ListPlus,
+  RefreshCw,
+  Trophy,
+  Flame,
+  MapPin,
+  UserCheck,
+  Bell,
+  BellOff,
+  ArrowLeftRight,
+  Wallet,
+} from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { getAccessToken, getFreshAccessToken } from '../../lib/authUtils';
+import { estimateWaitMinutes } from '../../lib/social/clubLiveSnapshot.mjs';
 
 export default function LiveClubFloorPanel({
   page,
@@ -30,21 +48,293 @@ export default function LiveClubFloorPanel({
   friendsHere = null,
   compact = false,
 }) {
-  const games = Array.isArray(floorData?.games) ? floorData.games : [];
-  const waitlists = Array.isArray(floorData?.waitlists) ? floorData.waitlists : [];
-  const highHands = Array.isArray(floorData?.high_hands) ? floorData.high_hands : [];
-  const activeTournaments = Array.isArray(floorData?.active_tournaments) ? floorData.active_tournaments : [];
-  const summary = floorData?.summary || page?.live_summary || {};
+  const [liveFloorOverride, setLiveFloorOverride] = useState(null);
+  const [watchAlert, setWatchAlert] = useState(null); // { id, active }
+  const [watchBusy, setWatchBusy] = useState(false);
+  const [watchNotice, setWatchNotice] = useState('');
+  const [seatChangeBusy, setSeatChangeBusy] = useState(false);
+  const [seatChangeNotice, setSeatChangeNotice] = useState('');
+  const [showBankrollForm, setShowBankrollForm] = useState(false);
+  const [bankrollBuyIn, setBankrollBuyIn] = useState('300');
+  const [bankrollCashOut, setBankrollCashOut] = useState('');
+  const [bankrollStakes, setBankrollStakes] = useState('1/3');
+  const [bankrollBusy, setBankrollBusy] = useState(false);
+  const [bankrollNotice, setBankrollNotice] = useState('');
+  const [fetchedFriends, setFetchedFriends] = useState(null);
+  const realtimeDebounceRef = useRef(null);
+
+  const effectiveFloor = liveFloorOverride || floorData || {};
+  const games = Array.isArray(effectiveFloor?.games) ? effectiveFloor.games : [];
+  const waitlists = Array.isArray(effectiveFloor?.waitlists) ? effectiveFloor.waitlists : [];
+  const highHands = Array.isArray(effectiveFloor?.high_hands) ? effectiveFloor.high_hands : [];
+  const activeTournaments = Array.isArray(effectiveFloor?.active_tournaments) ? effectiveFloor.active_tournaments : [];
+  const summary = effectiveFloor?.summary || page?.live_summary || {};
+
+  const resolvedVenueId = effectiveFloor?.venue_id || page?.linked_venue_id || summary.venue_id || null;
+  const resolvedPageId = page?.id || summary.page_id || null;
+  const venueDisplayName = page?.name || 'Poker Club';
+
+  const triggerFloorRefresh = useCallback(async () => {
+    if (typeof onRefresh === 'function') {
+      onRefresh();
+      return;
+    }
+    if (!resolvedPageId && !resolvedVenueId) return;
+    try {
+      const url = resolvedPageId
+        ? `/api/social/pages/games?page_id=${encodeURIComponent(resolvedPageId)}`
+        : `/api/public/venue/${encodeURIComponent(resolvedVenueId)}`;
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json.success) return;
+      if (resolvedPageId) {
+        setLiveFloorOverride({
+          games: json.data || [],
+          waitlists: json.waitlists || [],
+          summary: json.summary || null,
+          high_hands: json.high_hands || [],
+          active_tournaments: json.active_tournaments || [],
+          room_open: json.room_open === true,
+          source: json.source || null,
+          venue_id: json.venue_id || resolvedVenueId,
+          checkins_24h: json.checkins_24h || 0,
+        });
+      } else {
+        const d = json.data || {};
+        setLiveFloorOverride({
+          games: d.live_games || [],
+          waitlists: d.waitlists || [],
+          summary: d.live_summary || null,
+          high_hands: d.high_hands || [],
+          active_tournaments: d.active_tournaments || [],
+          room_open: d.room_open === true,
+          source: d.venue?.commander_enabled ? 'commander' : null,
+          venue_id: d.venue?.id || resolvedVenueId,
+          checkins_24h: d.checkins_24h || 0,
+        });
+      }
+    } catch {
+      /* non-fatal realtime refresh miss */
+    }
+  }, [onRefresh, resolvedPageId, resolvedVenueId]);
+
+  useEffect(() => {
+    if (floorData) setLiveFloorOverride(null);
+  }, [floorData]);
+
+  // Sub-second debounced Supabase Realtime subscription for live floor state
+  useEffect(() => {
+    if (!resolvedVenueId && !resolvedPageId) return undefined;
+    if (!supabase || typeof supabase.channel !== 'function') return undefined;
+
+    const scheduleRealtimeRefresh = () => {
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
+      realtimeDebounceRef.current = setTimeout(() => {
+        triggerFloorRefresh();
+      }, 350);
+    };
+
+    const chName = `live-club-floor:${resolvedVenueId || resolvedPageId}:${compact ? 'compact' : 'full'}`;
+    let ch = supabase.channel(chName);
+    if (resolvedVenueId) {
+      ch = ch
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_high_hands', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh);
+    }
+    if (resolvedPageId) {
+      ch = ch
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_games', filter: `page_id=eq.${resolvedPageId}` }, scheduleRealtimeRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games', filter: `page_id=eq.${resolvedPageId}` }, scheduleRealtimeRefresh);
+    }
+    ch.subscribe();
+
+    return () => {
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
+      supabase.removeChannel(ch);
+    };
+  }, [resolvedVenueId, resolvedPageId, compact, triggerFloorRefresh]);
+
+  // Load existing alert watch status when signed in
+  useEffect(() => {
+    if (!user || !venueDisplayName) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+        if (!token || cancelled) return;
+        const res = await fetch('/api/poker/venue-alerts', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const match = (json.alerts || []).find(
+          (a) => String(a.venue_name || '').toLowerCase() === String(venueDisplayName).toLowerCase()
+        );
+        if (!cancelled && match) setWatchAlert({ id: match.id, active: true });
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, venueDisplayName]);
+
+  // Opt-in privacy-safe friends playing here lookup when parent didn't pass friendsHere
+  useEffect(() => {
+    if (friendsHere !== null || !user || !resolvedVenueId) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+        if (!token || cancelled) return;
+        const res = await fetch(`/api/poker/checkins/whos-here?venue_id=${encodeURIComponent(resolvedVenueId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        if (!cancelled && json.success) setFetchedFriends(json);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [friendsHere, user, resolvedVenueId]);
+
+  const handleToggleWatchAlert = async () => {
+    setWatchNotice('');
+    const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+    if (!token) {
+      setWatchNotice('Sign In To Enable Seat-Open And Game-Launch Alerts.');
+      return;
+    }
+    setWatchBusy(true);
+    try {
+      if (watchAlert?.active && watchAlert.id) {
+        const res = await fetch('/api/poker/venue-alerts', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ id: watchAlert.id }),
+        });
+        if (res.ok) {
+          setWatchAlert(null);
+          setWatchNotice('Seat Alert Watch Removed.');
+        }
+      } else {
+        const primaryGame = (summary.games_summary && summary.games_summary[0]?.label) || 'Any Cash Game';
+        const res = await fetch('/api/poker/venue-alerts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            venue_name: venueDisplayName,
+            game_type: primaryGame,
+            alert_via: 'push',
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.alert?.id) {
+          setWatchAlert({ id: json.alert.id, active: true });
+          setWatchNotice('Watching This Room For Open Seats And Game Launches.');
+        } else {
+          setWatchNotice(json.error || 'Could Not Save Alert Preference.');
+        }
+      }
+    } catch {
+      setWatchNotice('Network Error Updating Alert Preference.');
+    } finally {
+      setWatchBusy(false);
+    }
+  };
+
+  const handleRequestSeatChange = async (game) => {
+    if (!resolvedVenueId) return;
+    setSeatChangeNotice('');
+    const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+    if (!token) {
+      setSeatChangeNotice('Sign In To Request A Seat Change.');
+      return;
+    }
+    setSeatChangeBusy(true);
+    try {
+      const res = await fetch('/api/social/pages/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'request_seat_change',
+          venue_id: resolvedVenueId,
+          current_table: game?.table_number || 'Current Table',
+          game_type: game?.game_type || 'NLH',
+          stakes: game?.stakes || '',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setSeatChangeNotice('Seat Change Request Sent To The Brush Stand.');
+      } else {
+        setSeatChangeNotice(json.error || 'Could Not Submit Seat Change Request.');
+      }
+    } catch {
+      setSeatChangeNotice('Network Error Submitting Seat Change Request.');
+    } finally {
+      setSeatChangeBusy(false);
+    }
+  };
+
+  const handleSyncBankroll = async (e) => {
+    e.preventDefault();
+    setBankrollNotice('');
+    const token = (await getFreshAccessToken().catch(() => null)) || getAccessToken();
+    if (!token) {
+      setBankrollNotice('Sign In To Log Sessions To Your Bankroll Tracker.');
+      return;
+    }
+    setBankrollBusy(true);
+    try {
+      const res = await fetch('/api/bankroll/import-commander-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          session_id: `floor-${resolvedVenueId || resolvedPageId}-${new Date().toISOString().slice(0, 13)}`,
+          venue_id: resolvedVenueId || undefined,
+          venue_name: venueDisplayName,
+          category: 'poker_cash',
+          stakes: bankrollStakes || '1/3',
+          game_type: 'NLH',
+          buy_in: Number(bankrollBuyIn) || 0,
+          cash_out: Number(bankrollCashOut) || 0,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setBankrollNotice(json.already_imported ? 'Session Already Logged In Bankroll Tracker.' : 'Session Logged To Your Bankroll Tracker.');
+        setShowBankrollForm(false);
+      } else {
+        setBankrollNotice(json.error || 'Could Not Log Session To Bankroll.');
+      }
+    } catch {
+      setBankrollNotice('Network Error Syncing Session To Bankroll.');
+    } finally {
+      setBankrollBusy(false);
+    }
+  };
 
   const tablesRunning = Number(summary.tables_running ?? games.filter((g) => g.status === 'running').length ?? 0);
   const totalSeated = Number(summary.total_seated ?? games.reduce((sum, g) => sum + Number(g.seated_count ?? g.current_players ?? 0), 0));
   const openSeats = Number(summary.open_seats ?? games.reduce((sum, g) => sum + Math.max(0, Number(g.max_seats || 9) - Number(g.seated_count ?? g.current_players ?? 0)), 0));
   const totalWaiting = Number(summary.total_waiting ?? waitlists.reduce((sum, w) => sum + Number(w.count || 0), 0));
-  const checkins24h = Number(floorData?.checkins_24h ?? summary.checkins_24h ?? 0);
+  const checkins24h = Number(effectiveFloor?.checkins_24h ?? summary.checkins_24h ?? 0);
   const gamesSummary = Array.isArray(summary.games_summary) ? summary.games_summary : [];
-  const roomOpen = floorData?.room_open === true || summary.room_open === true || tablesRunning > 0 || totalWaiting > 0;
-  const hasVenue = Boolean(floorData?.venue_id || page?.linked_venue_id || summary.venue_id);
-  const friendsList = Array.isArray(friendsHere?.friends) ? friendsHere.friends : [];
+  const roomOpen = effectiveFloor?.room_open === true || summary.room_open === true || tablesRunning > 0 || totalWaiting > 0;
+  const hasVenue = Boolean(resolvedVenueId);
+  const effectiveFriends = friendsHere || fetchedFriends;
+  const friendsList = Array.isArray(effectiveFriends?.friends) ? effectiveFriends.friends : [];
 
   // ── COMPACT HERO MODE (above Posts / Tabs) ────────────────────────────────
   if (compact) {
@@ -192,30 +482,34 @@ export default function LiveClubFloorPanel({
           )}
         </div>
 
-        {/* Game/Stakes Pills + Friends Here */}
+        {/* Game/Stakes Pills + ETA + Friends Playing Here */}
         {(gamesSummary.length > 0 || friendsList.length > 0) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' }}>
-            {gamesSummary.slice(0, 6).map((gs) => (
-              <button
-                key={gs.key}
-                type="button"
-                onClick={() => onOpenWaitlistModal?.(gs)}
-                style={{
-                  padding: '4px 9px',
-                  borderRadius: 999,
-                  border: '1px solid #334155',
-                  background: '#1E293B',
-                  color: '#E2E8F0',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {gs.label}
-                {gs.tables_running > 0 ? ` · ${gs.tables_running}T` : ' · Forming'}
-                {gs.waitlist_count > 0 ? ` · ${gs.waitlist_count}W` : ''}
-              </button>
-            ))}
+            {gamesSummary.slice(0, 6).map((gs) => {
+              const eta = gs.estimated_wait_minutes ?? estimateWaitMinutes(gs.waitlist_count, gs.tables_running);
+              return (
+                <button
+                  key={gs.key}
+                  type="button"
+                  onClick={() => onOpenWaitlistModal?.(gs)}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: 999,
+                    border: '1px solid #334155',
+                    background: '#1E293B',
+                    color: '#E2E8F0',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {gs.label}
+                  {gs.tables_running > 0 ? ` · ${gs.tables_running}T` : ' · Forming'}
+                  {gs.waitlist_count > 0 ? ` · ${gs.waitlist_count}W` : ''}
+                  {eta > 0 ? ` · ~${eta}m ETA` : ''}
+                </button>
+              );
+            })}
             {friendsList.length > 0 && (
               <span
                 style={{
@@ -232,12 +526,62 @@ export default function LiveClubFloorPanel({
                 }}
               >
                 <UserCheck size={12} />
-                {friendsList.length} Friend{friendsList.length === 1 ? '' : 's'} Here:{' '}
+                {friendsList.length} {friendsList.length === 1 ? 'Friend' : 'Friends'} Playing Here:{' '}
                 {friendsList.slice(0, 3).map((f) => f.full_name || f.username || f.user_name).join(', ')}
               </span>
             )}
           </div>
         )}
+
+        {/* One-Tap Watch Alert Toggle in Compact Mode */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          {user ? (
+            <button
+              type="button"
+              disabled={watchBusy}
+              onClick={handleToggleWatchAlert}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 8,
+                border: watchAlert?.active ? '1px solid #22C55E' : '1px solid #334155',
+                background: watchAlert?.active ? 'rgba(34, 197, 94, 0.16)' : '#1E293B',
+                color: watchAlert?.active ? '#34D399' : '#E2E8F0',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: watchBusy ? 'default' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              {watchAlert?.active ? <BellOff size={12} /> : <Bell size={12} />}
+              {watchAlert?.active ? 'Watching Seat Alerts' : 'Notify Me When A Seat Opens'}
+            </button>
+          ) : (
+            <Link
+              href="/auth/login"
+              style={{
+                padding: '5px 10px',
+                borderRadius: 8,
+                border: '1px solid #334155',
+                background: '#1E293B',
+                color: '#38BDF8',
+                fontSize: 11,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Bell size={12} />
+              Sign In For Seat Open Alerts
+            </Link>
+          )}
+          {watchNotice && (
+            <span style={{ fontSize: 11, color: '#38BDF8', fontWeight: 600 }}>{watchNotice}</span>
+          )}
+        </div>
       </div>
     );
   }
@@ -285,11 +629,76 @@ export default function LiveClubFloorPanel({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {onRefresh && (
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            {user ? (
               <button
                 type="button"
-                onClick={onRefresh}
+                disabled={watchBusy}
+                onClick={handleToggleWatchAlert}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: watchAlert?.active ? '1px solid #22C55E' : '1px solid #475569',
+                  background: watchAlert?.active ? 'rgba(34, 197, 94, 0.16)' : '#1E293B',
+                  color: watchAlert?.active ? '#34D399' : '#E2E8F0',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: watchBusy ? 'default' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                {watchAlert?.active ? <BellOff size={13} /> : <Bell size={13} />}
+                {watchAlert?.active ? 'Watching Seat Alerts' : 'Notify Me When A Seat Opens'}
+              </button>
+            ) : (
+              <Link
+                href="/auth/login"
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #475569',
+                  background: '#1E293B',
+                  color: '#38BDF8',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Bell size={13} />
+                Notify Me
+              </Link>
+            )}
+            {user && hasVenue && (
+              <button
+                type="button"
+                onClick={() => setShowBankrollForm((prev) => !prev)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #475569',
+                  background: '#1E293B',
+                  color: '#34D399',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Wallet size={13} />
+                Log To Bankroll
+              </button>
+            )}
+            {(onRefresh || resolvedVenueId || resolvedPageId) && (
+              <button
+                type="button"
+                onClick={triggerFloorRefresh}
                 style={{
                   padding: '8px 12px',
                   borderRadius: 8,
@@ -332,6 +741,79 @@ export default function LiveClubFloorPanel({
             )}
           </div>
         </div>
+
+        {(watchNotice || seatChangeNotice || bankrollNotice) && (
+          <div style={{ marginBottom: 10, padding: '8px 12px', borderRadius: 8, background: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', color: '#E2E8F0', fontSize: 12, fontWeight: 600 }}>
+            {watchNotice || seatChangeNotice || bankrollNotice}
+          </div>
+        )}
+
+        {showBankrollForm && user && hasVenue && (
+          <form
+            onSubmit={handleSyncBankroll}
+            style={{
+              marginBottom: 12,
+              padding: 12,
+              borderRadius: 10,
+              background: '#1E293B',
+              border: '1px solid #334155',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'flex-end',
+            }}
+          >
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94A3B8' }}>
+              Stakes
+              <input
+                type="text"
+                value={bankrollStakes}
+                onChange={(e) => setBankrollStakes(e.target.value)}
+                placeholder="1/3"
+                style={{ width: 78, padding: '6px 8px', borderRadius: 6, border: '1px solid #475569', background: '#0F172A', color: '#F8FAFC', fontSize: 12 }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94A3B8' }}>
+              Buy-In USD
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={bankrollBuyIn}
+                onChange={(e) => setBankrollBuyIn(e.target.value)}
+                style={{ width: 92, padding: '6px 8px', borderRadius: 6, border: '1px solid #475569', background: '#0F172A', color: '#F8FAFC', fontSize: 12 }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94A3B8' }}>
+              Cash-Out USD
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={bankrollCashOut}
+                onChange={(e) => setBankrollCashOut(e.target.value)}
+                placeholder="0"
+                style={{ width: 96, padding: '6px 8px', borderRadius: 6, border: '1px solid #475569', background: '#0F172A', color: '#F8FAFC', fontSize: 12 }}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={bankrollBusy}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 8,
+                border: 'none',
+                background: '#16A34A',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: bankrollBusy ? 'default' : 'pointer',
+              }}
+            >
+              {bankrollBusy ? 'Saving...' : 'Save Session'}
+            </button>
+          </form>
+        )}
 
         <div
           style={{
@@ -627,8 +1109,8 @@ export default function LiveClubFloorPanel({
                     </span>
                   </div>
 
-                  {/* Live Look Felt Seat Grid — Visible "First L." player chips (mobile-friendly!) */}
-                  {!isArena && (
+                  {/* Live Look Felt Seat Grid - Visible "First L." player chips (mobile-friendly!) */}
+                  {(!isArena || (Array.isArray(g.seats) && g.seats.length > 0)) && (
                     <div
                       style={{
                         padding: 14,
@@ -737,7 +1219,30 @@ export default function LiveClubFloorPanel({
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      {isCommander && user && (
+                        <button
+                          type="button"
+                          disabled={seatChangeBusy}
+                          onClick={() => handleRequestSeatChange(g)}
+                          style={{
+                            padding: '7px 12px',
+                            borderRadius: 8,
+                            border: '1px solid #475569',
+                            background: '#1E293B',
+                            color: '#38BDF8',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: seatChangeBusy ? 'default' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <ArrowLeftRight size={13} />
+                          Request Seat Change
+                        </button>
+                      )}
                       {isSocial && user && isFollowing && openCount > 0 && onTakeSocialSeat && (
                         <button
                           type="button"
@@ -847,6 +1352,10 @@ export default function LiveClubFloorPanel({
                     }}
                   >
                     {wl.count} Waiting
+                    {(() => {
+                      const eta = wl.estimated_wait_minutes ?? estimateWaitMinutes(wl.count, wl.tables_running);
+                      return eta > 0 ? ` · ~${eta}m ETA` : '';
+                    })()}
                   </span>
                 </div>
 

@@ -127,6 +127,8 @@ const PodVenueSearchEngine = dynamic(() => import('../../../src/components/poker
 const PodHomeGames = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodHomeGames'), { ssr: false });
 const PodTours = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodTours'), { ssr: false });
 const PodSeries = dynamic(() => import('../../../src/components/poker-near-me/lobby/PodSeries'), { ssr: false });
+const ClubWaitlistModal = dynamic(() => import('../../../src/components/social/ClubWaitlistModal'), { ssr: false });
+const ActiveWaitlistPill = dynamic(() => import('../../../src/components/social/ActiveWaitlistPill'), { ssr: false });
 
 // ─── Constants (cache/retry/page-size imported from PnmApiCache) ───
 
@@ -282,6 +284,10 @@ export default function PokerNearMeLobby() {
 
   // ─── Core State ───
   const [activePod, setActivePod] = useState(null);
+  const [waitlistModalClub, setWaitlistModalClub] = useState(null);
+  const handleOpenWaitlistModal = useCallback((club) => {
+    if (club) setWaitlistModalClub(club);
+  }, []);
   const [showPanel, setShowPanel] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1914,7 +1920,9 @@ export default function PokerNearMeLobby() {
           // the CDN cache key.
           const apiGame = GAME_TYPE_API_PARAM[String(filters.svGameType || '').toLowerCase()];
           const apiGameParam = apiGame ? `&${apiGame}=true` : '';
-          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}`;
+          const apiCommanderParam = filters.svCommanderOnly ? '&commander_only=true' : '';
+          const apiSortParam = ['most_tables', 'shortest_wait', 'starting_soon'].includes(filters.svSort) ? `&sort=${filters.svSort}` : '';
+          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}${apiCommanderParam}${apiSortParam}`;
           
           setLoading(true);
           cachedFetch(apiUrl).then(data => {
@@ -1942,6 +1950,7 @@ export default function PokerNearMeLobby() {
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             checkinCounts={checkinCounts} reviewStatsMap={reviewStatsMap}
             handleVenueNavigate={handleVenueNavigate} router={router}
+            onOpenWaitlistModal={handleOpenWaitlistModal}
             triggerSearch={doVenueSearch}
             fetchError={fetchError}
             onRetry={() => fetchVenues(searchQuery)}
@@ -1987,7 +1996,9 @@ export default function PokerNearMeLobby() {
           // nmSort drives client-side ordering; the endpoint has no `sort` param.
           const apiGame = GAME_TYPE_API_PARAM[String(filters.nmGameType || '').toLowerCase()];
           const apiGameParam = apiGame ? `&${apiGame}=true` : '';
-          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}`;
+          const apiCommanderParam = filters.nmCommanderOnly ? '&commander_only=true' : '';
+          const apiSortParam = ['most_tables', 'shortest_wait', 'starting_soon'].includes(filters.nmSort) ? `&sort=${filters.nmSort}` : '';
+          const apiUrl = `/api/poker/venues?limit=200&offset=0${apiLoc}${apiRadius}${apiState}${apiVenueType}${apiGameParam}${apiCommanderParam}${apiSortParam}`;
           
           setLoading(true);
           cachedFetch(apiUrl).then(data => applyWideVenueFetch(apiUrl, data))
@@ -2012,6 +2023,7 @@ export default function PokerNearMeLobby() {
             favorites={favorites} handleToggleFavorite={handleToggleFavorite}
             checkinCounts={checkinCounts} reviewStatsMap={reviewStatsMap}
             handleVenueNavigate={handleVenueNavigate} router={router}
+            onOpenWaitlistModal={handleOpenWaitlistModal}
             triggerSearch={triggerNmSearch}
             fetchError={fetchError}
             onRetry={() => fetchVenues(searchQuery)}
@@ -2270,6 +2282,7 @@ export default function PokerNearMeLobby() {
                 isFavorited={true}
                 onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(v.id, v); }}
                 onNavigate={(url) => handleVenueNavigate(url, v)}
+                onOpenWaitlistModal={handleOpenWaitlistModal}
                 userLocation={userLocation}
                 checkinCount={checkinCounts[String(v.id)] || 0}
                 reviewStats={reviewStatsMap[String(v.id)]}
@@ -2988,6 +3001,14 @@ export default function PokerNearMeLobby() {
               onDismiss={() => setGeofenceAlert(null)}
           />
       )}
+
+      <ClubWaitlistModal
+        isOpen={Boolean(waitlistModalClub)}
+        onClose={() => setWaitlistModalClub(null)}
+        club={waitlistModalClub}
+      />
+
+      <ActiveWaitlistPill />
 
       </HubPageShell>
 

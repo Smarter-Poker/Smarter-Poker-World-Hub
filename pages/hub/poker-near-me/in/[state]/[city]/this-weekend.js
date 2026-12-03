@@ -81,7 +81,14 @@ export default function CityWeekendTournamentsPage({ state, city, tournaments, r
         { name: title, href: path },
       ]}
       tournaments={tournaments}
-      related={related}
+      related={[
+        ...related,
+        ...(city ? [{
+          name: `Commander Home Games In ${city}, ${state.code}`,
+          href: `/hub/home-games/in/${state.code.toLowerCase()}/${cityTitleToSlug(city)}`,
+          meta: 'Address Revealed After Host Approval',
+        }] : []),
+      ]}
     />
   );
 }
