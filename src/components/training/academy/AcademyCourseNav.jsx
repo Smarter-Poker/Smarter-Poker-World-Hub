@@ -1,3 +1,4 @@
+import { ReportedSpotPreview } from './AcademySpotReport';
 import Link from 'next/link';
 import { BookOpen, Club, Gamepad2, Map } from 'lucide-react';
 import styles from './AcademyCourse.module.css';
@@ -11,13 +12,13 @@ const destinations = [
 
 export default function AcademyCourseNav({ current }) {
   return (
-    <nav className={styles.nav} aria-label="Poker Academy">
+    <><ReportedSpotPreview /><nav className={styles.nav} aria-label="Poker Academy">
       {destinations.map(({ id, href, label, icon: Icon }) => (
         <Link key={id} href={href} prefetch={false} className="sd-button"
           aria-current={current === id ? 'page' : undefined}>
           <Icon size={18} aria-hidden="true" />{label}
         </Link>
       ))}
-    </nav>
+    </nav></>
   );
 }

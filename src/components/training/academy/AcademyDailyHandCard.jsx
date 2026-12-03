@@ -15,6 +15,7 @@
  * ===========================================================================
  */
 
+import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -1581,6 +1582,7 @@ export default function AcademyDailyHandCard() {
         gap: 14,
       }}
     >
+      <AcademySpotHelp href="/hub/poker-academy" label={hand.title + ' · ' + activeStreet.name} excerpt={`Your cards: ${hand.heroCards.join(' ')} · Board: ${activeStreet.board.join(' ') || 'none'} · ${activeStreet.potLabel}\n${activeStreet.prompt}`} />
       {/* Header Row */}
       <div
         style={{

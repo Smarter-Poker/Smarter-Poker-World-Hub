@@ -1,0 +1,31 @@
+.practice {
+  margin-block: 12px;
+  padding-inline: 12px;
+  border-inline-start: 3px solid #5a9ef7;
+  color: #e0ebf8;
+  background: #0c1b30;
+  border-radius: 4px;
+}
+.practice summary {
+  padding-block: 14px;
+  min-height: 48px;
+  box-sizing: border-box;
+  color: #c8e7ff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.practice p { margin: 0; padding-block: 4px 12px; line-height: 1.55; }
+.choices { display: grid; gap: 8px; padding-bottom: 12px; }
+.choices button {
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: start;
+  color: white;
+  background: #162a43;
+  border: 1px solid #6689ad;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+}
+.choices button[aria-pressed="true"] { background: #214f94; border-color: #99d3ff; }
+.practice :is(summary, button):focus-visible { outline: 2px solid #b8ddff; outline-offset: 2px; }

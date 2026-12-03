@@ -82,6 +82,13 @@ INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amoun
  ('00000000-0000-4000-8000-0000000000a8','00000000-0000-4000-8000-000000000099','MIDWAY-HUB','union_weekly_squareup',700,'generated',null,'2026-12-07T16:00Z',
   '{"union_id":"00000000-0000-4000-8000-000000000099","direction":"club owes union"}',null),
  ('00000000-0000-4000-8000-0000000000a9','00000000-0000-4000-8000-000000000010','CA-DISPUTED','transaction_receipt',90,'generated','2026-12-09T08:00Z','2026-12-07T16:00Z','{"kind":"credit_invoice"}','00000000-0000-4000-8000-000000000033');
+-- A credit note may clear a nonzero invoice before a payment receipt exists.
+INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,created_at,breakdown)
+VALUES ('00000000-0000-4000-8000-0000000000f2','00000000-0000-4000-8000-000000000011','MIDWAY-CREDITED',
+ 'union_weekly_squareup',80,'generated','2026-12-07T16:00Z','{"union_id":"00000000-0000-4000-8000-000000000099","direction":"club owes union"}');
+INSERT INTO settlement_invoices(id,club_id,invoice_number,invoice_type,net_amount,status,created_at,breakdown,adjusts_invoice_id)
+VALUES ('00000000-0000-4000-8000-0000000000f3','00000000-0000-4000-8000-000000000011','MIDWAY-CREDITED-CN',
+ 'union_weekly_credit_note',80,'generated','2026-12-07T17:00Z','{}','00000000-0000-4000-8000-0000000000f2');
 -- Twin's bill was delivered into an accounting thread.
 INSERT INTO social_conversations(id,is_group,group_name) VALUES('00000000-0000-4000-8000-0000000000c0',true,'Kings Club Accounting');
 INSERT INTO social_messages(id,conversation_id,sender_id,content,message_type) VALUES('00000000-0000-4000-8000-0000000000c9','00000000-0000-4000-8000-0000000000c0','00000000-0000-4000-8000-000000000001','Invoice CA-TWIN','invoice');
@@ -203,6 +210,19 @@ BEGIN
  THEN RAISE EXCEPTION 'Day 3 recipients wrong %',(SELECT jsonb_agg(to_jsonb(m)) FROM invoice_reminder_messages m WHERE run_id=(r->>'run_id')::uuid); END IF;
  IF (SELECT count(*) FROM invoice_reminder_ledger WHERE stage='nudge')<>8 OR (SELECT count(*) FROM invoice_reminder_ledger WHERE stage='flag')<>6 THEN RAISE EXCEPTION 'Ledger counts wrong'; END IF;
  IF fn_invoice_reminders_tick(t+interval '3 days 30 minutes')->>'outcome'<>'nothing_due' THEN RAISE EXCEPTION 'Day 3 re-run sent again'; END IF;
+
+ -- Both reminder deadlines have passed. A fully credited invoice stays out
+ -- of reminder history and offers neither party a payment action.
+ IF EXISTS(SELECT FROM invoice_reminder_ledger WHERE invoice_id='00000000-0000-4000-8000-0000000000f2') THEN
+  RAISE EXCEPTION 'Fully credited invoice generated a reminder';
+ END IF;
+ IF EXISTS(SELECT FROM unnest(ARRAY[kingfish,savage]) viewer
+   CROSS JOIN LATERAL (SELECT fn_messenger_invoice_row(viewer,'00000000-0000-4000-8000-0000000000f2') AS doc) card
+   WHERE (doc->>'remaining')::numeric IS DISTINCT FROM 0
+    OR (doc->>'nothing_owed')::boolean IS DISTINCT FROM true
+    OR (doc->>'can_mark_paid')::boolean IS DISTINCT FROM false) THEN
+  RAISE EXCEPTION 'Fully credited invoice presented an amount or payment action';
+ END IF;
 
  -- Disabled switch.
  UPDATE invoice_reminder_settings SET enabled=false;
