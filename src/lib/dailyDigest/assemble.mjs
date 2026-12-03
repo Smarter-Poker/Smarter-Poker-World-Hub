@@ -1,5 +1,5 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText, promoViolationTitle } from './render.mjs';
+import { buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 
@@ -102,6 +102,75 @@ export async function loadDailyResults(sb, day, retry = {}) {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_daily_results', { p_day: day }, retry);
         return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
     } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
+ * Rakeback And Invoices (fn_sp_digest_rakeback_invoices, Dan 2026-12-02): the
+ * weekly union rakeback run (rounds, amounts, start against the 4:00 AM Chicago
+ * due time, union books close) and every open and paid union square-up and
+ * agent credit bill by who owes whom, read through the Messenger invoice
+ * reader. A failure never stops the digest; the card then says it could not be
+ * read and Needs Your Attention says so too.
+ */
+export async function loadRakebackInvoices(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_rakeback_invoices', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/** Minutes a rakeback run may run past its 4:00 AM due time before it is raised as not finished. */
+export const RAKEBACK_GRACE_MIN = 30;
+/** Minutes after the due time a start counts as late. */
+export const RAKEBACK_LATE_START_MIN = 5;
+/** Hours after the due time the union books should be closed. */
+export const UNION_BOOKS_HOURS = 24;
+
+/**
+ * Needs Your Attention lines from the rakeback and invoice report: a run not
+ * finished past its grace, a late start, a shortfall, union books still open a
+ * day after the due time, invoices overdue, or the report unreadable.
+ */
+export function addRakebackInvoiceAttention(digest, ri) {
+    if (!digest) return;
+    digest.rakeback_invoices = ri;
+    const push = (rule, severity, title, detail) => pushAttention(digest, { rule, severity, status: 'not_picked_up', title, detail, dispatch: false });
+    if (!ri || ri.error) {
+        push('rakeback_invoices_unreadable', 'warning', 'The rakeback and invoice report could not be read (fn_sp_digest_rakeback_invoices)', { error: ri?.error || 'Report unavailable' });
+        return;
+    }
+    const rb = ri.rakeback || {};
+    const nowMs = Date.parse(ri.generated_at) || Date.now();
+    const dueMs = Date.parse(rb.due_at);
+    for (const u of Array.isArray(rb.unions) ? rb.unions : []) {
+        if (rb.run_due_yet && !u.complete && Number.isFinite(dueMs) && nowMs >= dueMs + RAKEBACK_GRACE_MIN * 60000) {
+            push('rakeback_not_finished', 'critical',
+                `${u.union} rakeback for ${rb.week_label} is not finished: ${Number(u.rounds_done) || 0} of 3 rounds paid (due ${rb.due_ct} Central)`,
+                { union: u.union, rounds: u.rounds });
+        } else if (rb.run_in_window && Number(u.start_minutes_late) > RAKEBACK_LATE_START_MIN) {
+            push('rakeback_started_late', 'warning',
+                `${u.union} rakeback started ${u.started_ct} Central, ${Number(u.start_minutes_late)} minutes after the 4:00 AM due time`,
+                { union: u.union, started_ct: u.started_ct });
+        }
+        if (Number(u.shortfalls) > 0) {
+            push('rakeback_shortfalls', 'warning',
+                `${u.union} rakeback for ${rb.week_label} had ${Number(u.shortfalls)} shortfall${Number(u.shortfalls) === 1 ? '' : 's'}`,
+                { union: u.union, rounds: u.rounds });
+        }
+        if (u.books_status !== 'complete' && Number.isFinite(dueMs) && nowMs >= dueMs + UNION_BOOKS_HOURS * 3600000) {
+            push('union_books_not_closed', 'warning',
+                `${u.union} books for ${rb.week_label} are not closed (${String(u.books_status || 'not started').replace(/_/g, ' ')}) more than ${UNION_BOOKS_HOURS} hours after the due time`,
+                { union: u.union, books_status: u.books_status, attempts: u.books_attempts });
+        }
+    }
+    const inv = ri.invoices || {};
+    if (Number(inv.overdue_count) > 0) {
+        const top = (Array.isArray(inv.groups) ? inv.groups : []).filter((g) => Number(g.overdue) > 0).slice(0, 3)
+            .map((g) => `${g.payer} owes ${g.payee} ${fmtChips(g.overdue_remaining)}`);
+        push('invoices_overdue', 'warning',
+            `${Number(inv.overdue_count)} invoice${Number(inv.overdue_count) === 1 ? ' is' : 's are'} overdue for ${fmtChips(inv.overdue_remaining)} chips, oldest due ${inv.oldest_overdue_ct} (${top.join('; ')})`,
+            { overdue_count: inv.overdue_count, overdue_remaining: inv.overdue_remaining });
+    }
 }
 
 /** One Needs Your Attention line naming every event funded over or under. */
@@ -414,6 +483,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const houseFigures = await loadHouseFigures(sb, day, withBudget);
     const dailyResults = await loadDailyResults(sb, day, withBudget);
     const promoChips = await loadPromoChips(sb, day, withBudget);
+    const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -476,6 +546,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             dispatch: false,
         });
     }
+    if (digest) addRakebackInvoiceAttention(digest, rakebackInvoices);
     if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };
