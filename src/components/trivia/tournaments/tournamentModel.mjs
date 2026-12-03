@@ -1,5 +1,6 @@
 import { eventClockLabel } from './eventSlots.mjs';
 import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
+import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 
 export const TOURNAMENT_API_ACTIONS = Object.freeze([
     'schedule',
@@ -1484,7 +1485,7 @@ export function buildCelebrationModel({ tournament, myRun, receipt, viewState } 
     return {
         kind: champion ? 'champion' : 'paid',
         key: `${tournament.tournamentId}:${champion ? 'champion' : 'paid'}`,
-        eyebrow: tournament.name || 'Nightly Trivia Tournament',
+        eyebrow: nightlyDisplayName(tournament.name),
         title: champion ? 'Champion' : rank ? `${PLACE_ORDINAL(rank)} Place` : 'In The Money',
         amount,
         stats: [

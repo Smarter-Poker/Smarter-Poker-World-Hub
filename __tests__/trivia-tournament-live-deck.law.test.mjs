@@ -290,3 +290,47 @@ test('loading shows a deck-shaped skeleton and still announces itself', () => {
     }
     assert.match(css, /\.tt-play\[data-final-seconds='true'\], \.tt-celebrate__card/, 'reduced motion covers the live moments');
 });
+
+// Round 2 (2026-12-03) fixes. Each law fails on the code before its fix.
+test('desktop bracket, field and results controls do not inherit the console-width font', () => {
+    // Root cause: .tc-word sets font-size max(14px, 2.6cqw); in the 1300px desktop
+    // console that is about 34px, and only the ledger, My Run and the tab strip had
+    // a desktop override. The open view (.tt-center) now has its own.
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const desktop = css.slice(css.indexOf('@media (min-width: 900px) {'));
+    assert.match(desktop, /\.trivia-tournaments-page \.tt-center \.tc-word \{\s*padding-inline: 14px;\s*font-size: 14px;/);
+    const base = read('src/styles/worlds/trivia-console.css');
+    assert.match(base, /\.tc-word \{[\s\S]*?font: 700 max\(14px, 2\.6cqw\)/, 'if the base stops scaling, this override can go');
+});
+
+test('short phones compact the deck so the tab strip stays on screen above the seat dock', () => {
+    // Root cause: at 375x667 with the seat dock the frame lost 68px, the deck kept
+    // its 322px and the tab strip fell below the frame edge.
+    const css = read('src/styles/worlds/trivia-console-tournaments.css');
+    const short = css.slice(css.indexOf('@media (max-width: 899px) and (min-height: 560px) and (max-height: 740px) {'));
+    const block = short.slice(0, short.indexOf('\n}\n'));
+    for (const rule of [/\.tt-deck \.tt-clock__digits \{\s*font-size: clamp\(26px, 8\.5vw, 36px\);/, /\.tt-deck__stat \{\s*gap: 1px;/, /\.tt-console-grid \{\s*min-height: 170px;/]) {
+        assert.match(block, rule);
+    }
+    assert.match(css, /@media \(max-height: 559px\) \{[\s\S]*?header h1 \{\s*font-size: clamp\(16px, 3\.4vw, 20px\) !important;/, 'landscape heading stays on one or two lines');
+});
+
+test('the seat-dock clearance follows the dock when it appears late or grows', () => {
+    const deck = read('src/components/trivia/tournaments/TournamentLiveDeck.jsx');
+    const hook = deck.slice(deck.indexOf('export function useTournamentFrameInsets'), deck.indexOf('export function TournamentClock'));
+    assert.match(hook, /new ResizeObserver\(\(\) => schedule\(\)\)/);
+    assert.match(hook, /sizes\.observe\(dock\)/);
+    assert.match(hook, /sizes\?\.disconnect\(\)/);
+    assert.match(hook, /new MutationObserver\(schedule\)/, 'a dock that mounts later is still caught');
+});
+
+test('the celebration names the event with its time zone', async () => {
+    const { buildCelebrationModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
+    const model = buildCelebrationModel({
+        tournament: { tournamentId: 't', name: 'Tonight at 8 - Trivia Nightly Dec 2, 2026', state: 'settled' },
+        myRun: { entered: true, entrant: { status: 'champion', finalRank: 1 } },
+        receipt: { payout: { amount: 9216 } },
+        viewState: 'champion',
+    });
+    assert.equal(model.eyebrow, 'Tonight At 8 PM CT - Trivia Nightly Dec 2, 2026');
+});
