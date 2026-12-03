@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
@@ -648,25 +649,59 @@ export default function HomeGamesPage() {
             filtered = filtered.filter(v => v.state === filters.selectedState);
         }
 
+        // Apply game type filter
+        if (filters.gameType && filters.gameType !== 'all') {
+            const targetGame = filters.gameType.toLowerCase();
+            filtered = filtered.filter(v => {
+                const raw = String(v.default_game_type || '').toLowerCase();
+                const offered = Array.isArray(v.games_offered) ? v.games_offered.join(' ').toLowerCase() : '';
+                if (targetGame === 'nlh') return raw === 'nlh' || raw === 'nlhe' || offered.includes('nlh') || offered.includes('hold');
+                if (targetGame === 'plo') return raw.startsWith('plo') || offered.includes('plo') || offered.includes('omaha');
+                if (targetGame === 'mixed') return raw === 'mixed' || offered.includes('mixed') || offered.includes('horse') || offered.includes('dealer');
+                return raw.includes(targetGame) || offered.includes(targetGame);
+            });
+        }
+
         // Calculate distance if we have user location
         if (userLocation) {
-            filtered = filtered.map(v => ({
-                ...v,
-                _distance: (v.latitude && v.longitude)
+            filtered = filtered.map(v => {
+                const apiDist = v.distance_miles != null && Number.isFinite(Number(v.distance_miles))
+                    ? Number(v.distance_miles)
+                    : null;
+                const coordDist = (v.latitude && v.longitude)
                     ? haversineMiles(userLocation.lat, userLocation.lng, v.latitude, v.longitude)
-                    : 99999
-            }));
+                    : null;
+                return {
+                    ...v,
+                    _distance: apiDist ?? coordDist ?? null,
+                };
+            });
 
-            // Apply radius filter
+            // Apply radius filter only against known distances so privacy-omitted
+            // coordinates returned by the geo API are never silently dropped.
             if (filters.radius !== 'Any') {
-                filtered = filtered.filter(v => v._distance <= Number(filters.radius));
+                const maxMiles = Number(filters.radius);
+                filtered = filtered.filter(v => v._distance == null || v._distance <= maxMiles);
             }
         }
 
         // Sort
         switch (sortBy) {
             case 'distance':
-                filtered.sort((a, b) => (a._distance || 99999) - (b._distance || 99999));
+                filtered.sort((a, b) => (a._distance ?? 99999) - (b._distance ?? 99999));
+                break;
+            case 'members-desc':
+                filtered.sort((a, b) => (b.member_count || 0) - (a.member_count || 0) || (a.name || '').localeCompare(b.name || ''));
+                break;
+            case 'next-game':
+                filtered.sort((a, b) => {
+                    const da = a.next_game_date || '9999-12-31';
+                    const db = b.next_game_date || '9999-12-31';
+                    return da.localeCompare(db) || (b.member_count || 0) - (a.member_count || 0);
+                });
+                break;
+            case 'saves-desc':
+                filtered.sort((a, b) => (b.saves_count || 0) - (a.saves_count || 0) || (b.member_count || 0) - (a.member_count || 0));
                 break;
             case 'name-az':
                 filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -674,12 +709,9 @@ export default function HomeGamesPage() {
             case 'name-za':
                 filtered.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
                 break;
-            case 'trust-desc':
-                filtered.sort((a, b) => (b.trust_score || 0) - (a.trust_score || 0));
-                break;
             default:
                 if (userLocation) {
-                    filtered.sort((a, b) => (a._distance || 99999) - (b._distance || 99999));
+                    filtered.sort((a, b) => (a._distance ?? 99999) - (b._distance ?? 99999));
                 }
         }
 
@@ -707,6 +739,7 @@ export default function HomeGamesPage() {
                 title="Poker Home Games Near You: Find Or Host One"
                 description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
                 canonical="/hub/home-games"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
             />
 
@@ -820,6 +853,22 @@ export default function HomeGamesPage() {
                                 </div>
 
                                 <div className="hgd-filter-field">
+                                    <label htmlFor="home-games-game-type">Game Type</label>
+                                    <div className="hgd-select-well">
+                                        <select
+                                            id="home-games-game-type"
+                                            value={filters.gameType}
+                                            onChange={e => setFilters(f => ({ ...f, gameType: e.target.value }))}
+                                        >
+                                            <option value="all">All Games</option>
+                                            <option value="nlh">No-Limit Hold&apos;Em</option>
+                                            <option value="plo">Pot-Limit Omaha (PLO)</option>
+                                            <option value="mixed">Mixed Games</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="hgd-filter-field">
                                     <label htmlFor="home-games-state">State</label>
                                     <div className="hgd-select-well">
                                         <select
@@ -832,6 +881,18 @@ export default function HomeGamesPage() {
                                                 <option key={st} value={st}>{st}</option>
                                             ))}
                                         </select>
+                                    </div>
+                                </div>
+
+                                <div className="hgd-filter-field">
+                                    <span>Browse Directories</span>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                                        <Link href="/hub/home-games/in" className="hgd-painted-button hgd-painted-button--secondary">
+                                            Browse By State
+                                        </Link>
+                                        <Link href="/hub/home-games/near-me" className="hgd-painted-button hgd-painted-button--secondary">
+                                            Near Me Finder
+                                        </Link>
                                     </div>
                                 </div>
                             </div>
@@ -908,7 +969,9 @@ export default function HomeGamesPage() {
                                                 >
                                                     <option value="default">{userLocation ? 'Nearest First' : 'Default'}</option>
                                                     <option value="distance">Distance (Nearest)</option>
-                                                    <option value="trust-desc">Trust Score (High To Low)</option>
+                                                    <option value="next-game">Next Scheduled Game</option>
+                                                    <option value="members-desc">Most Members</option>
+                                                    <option value="saves-desc">Most Followers</option>
                                                     <option value="name-az">Name (A To Z)</option>
                                                     <option value="name-za">Name (Z To A)</option>
                                                 </select>

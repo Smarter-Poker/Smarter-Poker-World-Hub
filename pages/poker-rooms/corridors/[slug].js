@@ -50,6 +50,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderCorridorDetailMarkdown(corridor);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -225,6 +226,12 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
             </Link>
             <Link href="/poker-rooms/by-game" style={styles.crossBtnOutline}>
               Poker Rooms By Game Format
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Live Map &amp; Waitlists
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms
             </Link>
           </div>
         </header>
@@ -486,7 +493,7 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
           ]}
         />
 
-        <HubPageSummary page="poker-rooms-international" path={canonicalPath} />
+        <HubPageSummary page="poker-rooms-corridors" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate

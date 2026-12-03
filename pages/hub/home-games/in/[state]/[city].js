@@ -17,6 +17,7 @@ import {
   isGroupPubliclyVisible,
 } from '../../../../../src/lib/home-games/locationUtils';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
+import FaqSection from '../../../../../src/components/seo/FaqSection';
 import PokerNearMeFamilyNav from '../../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import { firstThatFits } from '../../../../../src/lib/seo/titleFit';
 import { safeImageUrl } from '../../../../../src/lib/security/imageHosts.js';
@@ -26,27 +27,18 @@ import {
   homeGameDirectoryUnavailable,
 } from '../../../../../src/lib/home-games/geoDirectoryServer.mjs';
 
-// Phase 18 auto-hide window, mirrored from /api/public/home-games/discover
-// and from the sibling state page (in/[state]/index.js).
-const HOME_GROUP_INACTIVITY_DAYS = 45;
-
-// A home group is publicly listable only while it is active, not private, and
-// showing signs of life: engagement in the last 45 days, inside its new-group
-// grace window, or covered by a host visibility override. Kept byte-identical
-// to the copy in in/[state]/index.js — without it this page kept advertising
-// deactivated / private / auto-hidden groups (and emitting them into the
-// ItemList JSON-LD) long after every other surface stopped returning them.
 // isGroupPubliclyVisible now lives in locationUtils (audit M-4) — it was
 // copy-pasted byte-identically into three geo pages and MISSING from the
 // sitemap, which is how the sitemap ended up advertising 404s.
 
-export async function getServerSideProps({ params, res }) {
+export async function getServerSideProps({ params, req, res, query }) {
   const stateCode = stateSlugToCode(params?.state);
-  const citySlug = String(params?.city || '').toLowerCase();
+  const rawCity = String(params?.city || '');
+  const citySlug = rawCity.toLowerCase();
   if (!stateCode || !citySlug) return { notFound: true };
 
-  // Redirect non-canonical state slugs first
-  if (params.state.toLowerCase() !== stateCode.toLowerCase()) {
+  // Redirect non-canonical state or uppercase city slugs first
+  if (params.state.toLowerCase() !== stateCode.toLowerCase() || rawCity !== citySlug) {
     return {
       redirect: {
         destination: `/hub/home-games/in/${stateCode.toLowerCase()}/${citySlug}`,
@@ -55,6 +47,7 @@ export async function getServerSideProps({ params, res }) {
     };
   }
 
+  res.setHeader('Vary', 'Accept');
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -129,7 +122,7 @@ export async function getServerSideProps({ params, res }) {
       // __NEXT_DATA__ in the HTML, so selecting them published raw home
       // coordinates on a page built specifically to be crawled and cached.
       // Do not re-add them.
-      .select('id, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, member_count, is_active, is_private, last_activity_at, created_at, visibility_override_until')
+      .select('id, default_game_type, default_stakes, typical_buyin_min, typical_buyin_max, frequency, typical_day, typical_time, member_count, is_active, is_private, last_activity_at, created_at, visibility_override_until')
       .in('id', ids));
     if (groupResult.error || !groupResult.complete) {
       console.warn(`[home-games/in/${stateCode}/${citySlug}] group fetch failed:`, groupResult.error?.message || 'incomplete response');
@@ -153,11 +146,13 @@ export async function getServerSideProps({ params, res }) {
         cover_url: p.cover_url || null,
         follower_count: Number(p.follower_count || 0),
         member_count: Number(g.member_count || 0),
+        default_game_type: g.default_game_type || null,
         default_stakes: g.default_stakes || null,
         buyin_min: g.typical_buyin_min || null,
         buyin_max: g.typical_buyin_max || null,
         frequency: g.frequency || null,
         typical_day: g.typical_day || null,
+        typical_time: g.typical_time || null,
         // No latitude/longitude — see the privacy note on the select above.
       };
     })
@@ -176,11 +171,33 @@ export async function getServerSideProps({ params, res }) {
     matching.find(p => String(p.id) === String(games[0].id))?.location_city
     || citySlugToTitle(citySlug);
 
+  const stateName = stateCodeToName(stateCode);
+  const stateSlug = stateCodeToSlug(stateCode);
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested =
+    acceptHeader.includes('text/markdown') ||
+    query?.format === 'md' ||
+    req?.url?.includes('format=md');
+  if (isMarkdownRequested) {
+    const { renderHomeGamesDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
+    const md = renderHomeGamesDirectoryMarkdown({
+      title: `Poker Home Games In ${cityTitle}, ${stateCode}`,
+      description: `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${cityTitle}, ${stateName}.`,
+      canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`,
+      games: games.map(g => ({ ...g, city: cityTitle, state: stateCode })),
+    });
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.write(md);
+    res.end();
+    return { props: {} };
+  }
+
   return {
     props: {
       stateCode,
-      stateName: stateCodeToName(stateCode),
-      stateSlug: stateCodeToSlug(stateCode),
+      stateName,
+      stateSlug,
       cityTitle,
       citySlug,
       games,
@@ -224,6 +241,9 @@ function GameCard({ game }) {
         <div className="p-4 space-y-2">
           <h3 className="font-semibold text-white leading-tight line-clamp-2">{game.name}</h3>
           <div className="flex flex-wrap gap-1.5 pt-1">
+            {game.default_game_type && (
+              <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-white font-medium">{String(game.default_game_type).toUpperCase()}</span>
+            )}
             {stakes && (
               <span className="px-2 py-0.5 rounded bg-[#1E293B] text-xs text-[#C4B5FD]">{stakes}</span>
             )}
@@ -285,11 +305,49 @@ export default function HomeGamesByCity({
     : `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${cityTitle}, ${stateName}. Find weekly cash games, tournaments, and friendly home games near you.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`;
+  const cityFaqs = [
+    {
+      question: `How Do I Request A Seat In A ${cityTitle}, ${stateCode} Poker Home Game?`,
+      answer: `Select Any Listed ${cityTitle} Home Game Card Above To View Its Typical Stakes, Game Variant, And Schedule, Then Click Request A Seat To Message The Verified Local Host Directly.`,
+    },
+    {
+      question: `Are Home Game Locations In ${cityTitle}, ${stateCode} Private?`,
+      answer: `Yes. Exact Residential Street Addresses In ${cityTitle} Are Never Published On Public Directory Pages And Are Disclosed Only To Players Whose RSVP Seat Request Is Approved By The Host.`,
+    },
+    {
+      question: `What Free Tools Can ${cityTitle} Home Game Hosts Use?`,
+      answer: `Hosts In ${cityTitle}, ${stateCode} Can Use Smarter.Poker's Free Tournament Blind Structure Calculator (https://smarter.poker/tools/blind-structure-calculator) And Multi-Way Side Pot Calculator (https://smarter.poker/tools/side-pot-calculator) To Run Their Games Smoothly.`,
+    },
+  ];
 
   return (
     <>
-      <SEOHead title={pageTitle} description={pageDescription} canonical={canonical} />
+      <SEOHead
+        title={pageTitle}
+        description={pageDescription}
+        canonical={canonical}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(`Poker Home Games In ${cityTitle}, ${stateCode}`)}&statLabel=HOME%20GAMES&statValue=${encodeURIComponent(`${games.length} ACTIVE`)}`}
+      />
       <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              '@id': `${canonical}#collection`,
+              name: pageTitle,
+              description: pageDescription,
+              url: canonical,
+              inLanguage: 'en-US',
+              isAccessibleForFree: true,
+              speakable: {
+                '@type': 'SpeakableSpecification',
+                cssSelector: ['h1', 'p'],
+              },
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
         <script
           type="application/ld+json"
           // F119: g.name is user-authored. See [slug].js for the threat
@@ -382,7 +440,7 @@ export default function HomeGamesByCity({
           <nav aria-label="Breadcrumb" className="text-xs text-[#64748B] mb-6 flex items-center gap-2 flex-wrap">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
-            <Link href="/hub/home-games/near-me" className="hover:text-white transition-colors">Home Games</Link>
+            <Link href="/hub/home-games" className="hover:text-white transition-colors">Home Games</Link>
             <span>/</span>
             <Link href="/hub/home-games/in" className="hover:text-white transition-colors">By State</Link>
             <span>/</span>
@@ -420,6 +478,12 @@ export default function HomeGamesByCity({
                 All {stateName} Games
               </Link>
               <Link
+                href={`/hub/poker-near-me/in/${stateSlug}/${citySlug}`}
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+              >
+                Live Poker Rooms In {cityTitle} →
+              </Link>
+              <Link
                 href="/tools/blind-structure-calculator"
                 className="inline-flex items-center px-4 py-2.5 rounded-lg border border-[#334155] hover:border-[#C4B5FD] text-[#C4B5FD] font-medium text-sm transition-colors"
               >
@@ -453,6 +517,14 @@ export default function HomeGamesByCity({
               </ul>
             )}
           </section>
+
+          <div className="mt-12">
+            <FaqSection
+              title={`Poker Home Games In ${cityTitle}, ${stateCode} FAQ`}
+              faqs={cityFaqs}
+              id="home-games-city-faq"
+            />
+          </div>
         </div>
       </main>
     </>

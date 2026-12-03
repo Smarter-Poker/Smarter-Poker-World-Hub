@@ -294,7 +294,23 @@ export default async function handler(req, res) {
       });
 
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return res.status(200).json({ venues, truncated, rows_scanned: rows.length });
+      res.setHeader('Vary', 'Accept-Encoding');
+      const listBody = { venues, truncated, rows_scanned: rows.length };
+      const rawList = JSON.stringify(listBody);
+      let lh1 = 0x811c9dc5;
+      let lh2 = 5381;
+      for (let i = 0; i < rawList.length; i += 1) {
+        const c = rawList.charCodeAt(i);
+        lh1 = Math.imul(lh1 ^ c, 0x01000193);
+        lh2 = ((lh2 << 5) + lh2) ^ c;
+      }
+      const listEtag = `W/"ltl-${(lh1 >>> 0).toString(36)}${(lh2 >>> 0).toString(36)}-${rawList.length}"`;
+      res.setHeader('ETag', listEtag);
+      const listInm = String(req.headers?.['if-none-match'] || '').trim();
+      if (listInm && listInm === listEtag && typeof res.end === 'function') {
+        return res.status(304).end();
+      }
+      return res.status(200).json(listBody);
     }
 
     // Mode 2: Get live games for specific venue(s)
@@ -899,8 +915,7 @@ export default async function handler(req, res) {
     // Live Commander floor data updates in real time — never serve stale cached floor counts.
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
-    return res.status(200).json({
-      metadata: {
+    const payloadMetadata = {
         contract_version: PNM_TRUTH_CONTRACT_VERSION,
         commander_live_venues: (commanderBridge.commanderVenues || []).length,
         commander_home_games: (commanderBridge.homeGameVenues || []).length,
@@ -975,9 +990,40 @@ export default async function handler(req, res) {
           truncated,
           stale_threshold_hours: STALE_THRESHOLD_MS / 3600000,
         },
-      },
-      venues: outputVenues,
-    });
+      };
+      const livePayload = {
+        metadata: payloadMetadata,
+        venues: outputVenues,
+      };
+      res.setHeader('Vary', 'Accept-Encoding');
+      // Deterministic weak ETag excluding volatile age_minutes / data_age_minutes
+      const stableSig = JSON.stringify({
+        last_scrape: payloadMetadata.last_scrape,
+        last_catalog_scrape: payloadMetadata.last_catalog_scrape,
+        data_mode: payloadMetadata.data_mode,
+        filters_applied: payloadMetadata.filters_applied,
+        venues: outputVenues.map((v) => ({
+          id: v.venue_id ?? v.venue_name,
+          m: v.data_mode,
+          t: v.tables_running_total ?? v.total_tables ?? null,
+          w: v.players_waiting_total ?? v.total_waiting ?? null,
+          gc: v.games_count ?? (Array.isArray(v.games) ? v.games.length : 0),
+        })),
+      });
+      let mh1 = 0x811c9dc5;
+      let mh2 = 5381;
+      for (let i = 0; i < stableSig.length; i += 1) {
+        const c = stableSig.charCodeAt(i);
+        mh1 = Math.imul(mh1 ^ c, 0x01000193);
+        mh2 = ((mh2 << 5) + mh2) ^ c;
+      }
+      const liveEtag = `W/"lt-${(mh1 >>> 0).toString(36)}${(mh2 >>> 0).toString(36)}-${stableSig.length}"`;
+      res.setHeader('ETag', liveEtag);
+      const liveInm = String(req.headers?.['if-none-match'] || '').trim();
+      if (liveInm && liveInm === liveEtag && typeof res.end === 'function') {
+        return res.status(304).end();
+      }
+      return res.status(200).json(livePayload);
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Live tables API error:', err);

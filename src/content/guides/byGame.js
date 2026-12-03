@@ -249,7 +249,7 @@ export const POKER_ROOMS_BY_GAME = [
         location: 'Salem & Nashua, New Hampshire',
         stakes: '$100 To $250 Daily New England Deepstack Tournaments',
         rakeOrTimeCharge: '16% To 19% Entry Fee Ratio (0% NH State Income Tax)',
-        regionLink: '/poker-rooms/guides/new-england-boston-foxwoods',
+        regionLink: '/poker-rooms/guides/new-england-connecticut-boston',
       },
       {
         venueName: 'Borgata Hotel Casino & Parx Casino',

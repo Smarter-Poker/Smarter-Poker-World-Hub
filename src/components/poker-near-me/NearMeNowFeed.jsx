@@ -81,6 +81,7 @@ export function nearMeTournamentRequestPath(venues, isWithinRadius, computeDista
     const params = new URLSearchParams({
         starts_after_min: String(-TOURNAMENT_UNDERWAY_MIN),
         starts_before_min: String(TOURNAMENT_LOOKAHEAD_MIN),
+        compact: '1',
     });
     if (hasUserFix) {
         const ids = (venues || [])
@@ -311,7 +312,9 @@ export default function NearMeNowFeed({ userLocation, venues = [], onRequestGPS,
                         subtitle: venue.name,
                         detail: [
                             minsAway <= 0 ? 'Underway' : `Starts ${t.start_time}`,
-                            buyIn > 0 ? `$${buyIn.toLocaleString()} buy-in` : null,
+                            buyIn > 0 ? `$${buyIn.toLocaleString()} Buy-In` : null,
+                            Number(t.guaranteed) > 0 ? `$${Number(t.guaranteed).toLocaleString()} GTD` : null,
+                            t.structure_speed || null,
                         ].filter(Boolean).join(' - '),
                         venue,
                         time: startDate.toISOString(),

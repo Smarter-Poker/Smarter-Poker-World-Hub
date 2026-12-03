@@ -840,21 +840,37 @@ export default function PokerNearMeLobby() {
 
   // ─── Batch fetch review stats for venue cards (star ratings) ───
   const [reviewStatsMap, setReviewStatsMap] = useState({});
-  const reviewStatsMapRef = useRef(reviewStatsMap);
-  reviewStatsMapRef.current = reviewStatsMap;
+  const requestedReviewIdsRef = useRef(new Set());
   useEffect(() => {
     if (venues.length === 0) return;
-    // Only fetch stats for IDs we haven't already fetched
+    // Only fetch stats for numeric catalog venue IDs we haven't requested yet
     const newIds = venues
-      .map(v => v.id)
-      .filter(id => id && !reviewStatsMapRef.current[String(id)])
-      .slice(0, 50);
+      .map(v => String(v?.id || '').trim())
+      .filter(id => /^\d+$/.test(id) && !requestedReviewIdsRef.current.has(id));
     if (newIds.length === 0) return;
-    const idStr = newIds.join(',');
-    fetch('/api/poker/reviews?stats_only=true&venue_ids=' + idStr)
-      .then(r => r.json())
-      .then(j => { if (j.success && j.stats) setReviewStatsMap(prev => ({ ...prev, ...j.stats })); })
-      .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
+    newIds.forEach(id => requestedReviewIdsRef.current.add(id));
+    const chunks = [];
+    for (let i = 0; i < newIds.length; i += 50) {
+      chunks.push(newIds.slice(i, i + 50));
+    }
+    let cancelled = false;
+    Promise.all(
+      chunks.map((chunk) =>
+        fetch('/api/poker/reviews?stats_only=true&venue_ids=' + chunk.join(','))
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const merged = {};
+      for (const j of results) {
+        if (j?.success && j.stats) Object.assign(merged, j.stats);
+      }
+      if (Object.keys(merged).length > 0) {
+        setReviewStatsMap(prev => ({ ...prev, ...merged }));
+      }
+    });
+    return () => { cancelled = true; };
   }, [venues]);
 
   // [AUDIT] The global check-in leaderboard fetch was removed. `globalLeaders`
@@ -2168,7 +2184,7 @@ export default function PokerNearMeLobby() {
             </div>
           );
         } else {
-          component = <DailyTournamentsPanel tournaments={dailyTournaments} onDayChange={fetchDaily} />;
+          component = <DailyTournamentsPanel tournaments={dailyTournaments} onDayChange={fetchDaily} openVenueModal={(url) => router.push(url)} />;
         }
         break;
 
@@ -2331,7 +2347,14 @@ export default function PokerNearMeLobby() {
             )}
             {favVenues.length >= 2 && (
               <button
-                onClick={() => { setActivePod('compare'); }}
+                onClick={() => {
+                  const ids = favVenues.map((v) => String(v.id)).filter((vid) => /^\d+$/.test(vid)).slice(0, 4);
+                  if (ids.length >= 2) {
+                    router.push(`/hub/poker-near-me/compare?venues=${encodeURIComponent(ids.join(','))}`);
+                  } else {
+                    setActivePod('compare');
+                  }
+                }}
                 style={{
                   width: '100%', padding: '10px 16px', borderRadius: 10, marginTop: 12,
                   border: '1px solid rgba(134,218,255,0.25)',
