@@ -744,7 +744,19 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
         await expect(nav).toHaveAttribute('data-footer-scroll-armed', 'true');
 
         await page.evaluate(() => {
+          document.documentElement.style.minHeight = '400vh';
           document.body.style.minHeight = '400vh';
+          // overflow-x: clip computes overflow-y to auto. WebKit then scrolls
+          // that shell and window.scrollTo never moves, so the footer stays
+          // shown. This contract forces the page tall in order to measure
+          // document travel, so those shells must not keep the scroll.
+          for (const el of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(el);
+            if (style.overflowX === 'clip' || style.overflowX === 'hidden' || style.overflowY === 'auto' || style.overflowY === 'scroll') {
+              el.style.overflowX = 'visible';
+              el.style.overflowY = 'visible';
+            }
+          }
           window.scrollTo(0, 0);
         });
         await page.waitForTimeout(60);
