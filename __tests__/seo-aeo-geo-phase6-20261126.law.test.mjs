@@ -162,7 +162,7 @@ test('4. GSC CTR title and meta description budgets hold across all lessons, res
     assert.ok(desc.length > 40 && desc.length <= 158, `Starting hand ${hand.slug} description length ${desc.length} out of range`);
   }
 
-  assert.match(read('pages/learn/[topic].js'), /fitMetaDescription\(lesson\.summary,\s*158\)/);
+  assert.match(read('pages/learn/[topic].js'), /fitMetaDescription\(lesson\.metaDescription \|\| lesson\.summary,\s*158\)/);
   assert.match(read('pages/research/[slug].js'), /fitMetaDescription\(report\.summary,\s*158\)/);
   assert.match(read('pages/learn/hands/[hand].js'), /fitMetaDescription\(hand\.summary,\s*158\)/);
 });
