@@ -465,7 +465,7 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                             <div>
                                 <h2 style={{ margin: 0, fontSize: 17, color: '#f2f7ff' }}>Embed This Quiz On Your Site Or Newsletter</h2>
                                 <p style={{ margin: '4px 0 0', fontSize: 13, color: '#bdd0e2' }}>
-                                    Drop a lightweight 3-question interactive preview onto any poker blog, Substack, or coaching page.
+                                    Drop A Lightweight 3-Question Interactive Preview Onto Any Poker Blog, Substack, Or Coaching Page.
                                 </p>
                             </div>
                             <button

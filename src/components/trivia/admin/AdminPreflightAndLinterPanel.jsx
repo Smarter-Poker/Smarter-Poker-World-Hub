@@ -58,7 +58,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                             7:50 PM CT Go/No-Go Preflight & Fair-Play Anomaly Scanner
                         </h3>
                         <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
-                            Verifies release flags, pool depth, open reports, SEO catalog, active Nightly instance, and pre-payout fair-play anomalies in one pass.
+                            Verifies Release Flags, Pool Depth, Open Reports, SEO Catalog, Active Nightly Instance, And Pre-Payout Fair-Play Anomalies In One Pass.
                         </p>
                     </div>
                     <button
@@ -133,7 +133,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         Pre-Publish Question Quality Linter
                     </h3>
                     <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
-                        Check mobile compact fit, longest-option-is-correct bias, duplicate options, and explanation completeness before adding questions to the pool.
+                        Check Mobile Compact Fit, Longest-Option-Is-Correct Bias, Duplicate Options, And Explanation Completeness Before Adding Questions To The Pool.
                     </p>
                 </div>
                 <textarea

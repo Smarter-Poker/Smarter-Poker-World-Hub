@@ -267,7 +267,7 @@ export default function NightlyReminderButton({
                         lineHeight: 1.45,
                     }}
                 >
-                    <strong className="tc-ink--blue">iPhone Device Alerts:</strong> Tap Share, choose Add To Home Screen, then open Smarter.Poker from your Home Screen to turn on 7:57 PM CT lock push alerts.
+                    <strong className="tc-ink--blue">Apple Mobile Device Alerts:</strong> Tap Share, Choose Add To Home Screen, Then Open Smarter.Poker From Your Home Screen To Turn On 7:57 PM CT Lock Push Alerts.
                 </div>
             ) : null}
             {showDevicePushCta ? (
