@@ -474,7 +474,7 @@ export default function TriviaHubPage({ modeAvailability }) {
     );
 
     return (
-        <PageTransition>
+        <PageTransition disableInitialAnimation>
             <SEOHead
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
