@@ -15,6 +15,8 @@ import {
     normalizeChannel,
     buildVoiceOtpTwiml,
     toWhatsAppAddress,
+    otpDeliveryRoute,
+    describeOtpDeliveryError,
 } from '../src/lib/phoneVerification.mjs';
 import {
     savePendingPhoneVerification,
@@ -95,7 +97,12 @@ test('send-otp and verify-otp allow international E.164 numbers plus SMS, Voice 
     assert.match(send, /channel === 'whatsapp'/);
     assert.match(send, /TWILIO_VERIFY_SERVICE_SID/);
     assert.match(send, /TWILIO_WHATSAPP_NUMBER/);
-    assert.match(send, /error\.code === 21408/);
+    assert.match(send, /describeOtpDeliveryError\(error\?\.code, requestedChannel\)/);
+    assert.match(send, /deliveryRoute === 'verify'/);
+    assert.match(send, /TWILIO_VERIFY_WHATSAPP_ENABLED/);
+    // A Verify service alone never switches WhatsApp on (Twilio answers 68008
+    // until the account's own WhatsApp sender is registered).
+    assert.doesNotMatch(send, /verifyServiceSid \|\| twilioWhatsAppPhone/);
 
     assert.match(verify, /isValidPhoneE164\(cleanPhone\)/);
     assert.match(verify, /__TWILIO_VERIFY__/);
@@ -108,4 +115,59 @@ test('VerificationConsole exposes country code selector and SMS / Phone Call / W
     assert.match(consoleSrc, /SMS Text/);
     assert.match(consoleSrc, /Phone Call/);
     assert.match(consoleSrc, /WhatsApp/);
+});
+
+test('a text outside +1 goes through Twilio Verify, because the toll-free sender only reaches the US and Canada', () => {
+    const verifyServiceSid = 'VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
+    // International SMS: Verify when a service exists, the direct sender otherwise.
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', verifyServiceSid }), 'verify');
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+61412345678', verifyServiceSid }), 'verify');
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+447911123456', verifyServiceSid: '' }), 'direct');
+    // US and Canada keep the existing sender and its delivery receipts.
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+12025550123', verifyServiceSid }), 'direct');
+    assert.equal(otpDeliveryRoute({ channel: 'sms', phone: '+14165550123', verifyServiceSid }), 'direct');
+    // Calls stay direct everywhere (voice dialing permissions carry them).
+    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+447911123456', verifyServiceSid }), 'direct');
+    assert.equal(otpDeliveryRoute({ channel: 'call', phone: '+12025550123', verifyServiceSid }), 'direct');
+});
+
+test('WhatsApp is on only with a registered sender, never from a Verify service alone', () => {
+    const verifyServiceSid = 'VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
+    assert.equal(otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', verifyServiceSid }), 'unavailable');
+    assert.equal(
+        otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', verifyServiceSid, verifyWhatsAppEnabled: false }),
+        'unavailable'
+    );
+    assert.equal(
+        otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', verifyServiceSid, verifyWhatsAppEnabled: true }),
+        'verify'
+    );
+    assert.equal(
+        otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', verifyServiceSid: '', verifyWhatsAppEnabled: true }),
+        'unavailable'
+    );
+    assert.equal(
+        otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456', whatsappNumber: '+18885550100' }),
+        'direct'
+    );
+    assert.equal(otpDeliveryRoute({ channel: 'whatsapp', phone: '+447911123456' }), 'unavailable');
+});
+
+test('Twilio refusals from Messaging, Voice and Verify reach the player as a next step, not a 500', () => {
+    for (const code of [21408, 21215, 60605]) {
+        const sms = describeOtpDeliveryError(code, 'sms');
+        assert.equal(sms.status, 400);
+        assert.equal(sms.body.geoBlocked, true);
+        assert.equal(sms.body.suggestedChannel, 'call');
+        assert.equal(describeOtpDeliveryError(code, 'call').body.suggestedChannel, 'whatsapp');
+    }
+    assert.equal(describeOtpDeliveryError(60410, 'sms').body.suggestedChannel, 'call');
+    assert.equal(describeOtpDeliveryError(60203, 'sms').status, 429);
+    assert.equal(describeOtpDeliveryError(60200, 'sms').status, 400);
+    assert.equal(describeOtpDeliveryError(21211, 'sms').status, 400);
+    assert.equal(describeOtpDeliveryError(68008, 'whatsapp').body.suggestedChannel, 'call');
+    assert.equal(describeOtpDeliveryError(21614, 'sms').body.suggestedChannel, 'call');
+    assert.equal(describeOtpDeliveryError('60605', 'sms').status, 400);
+    assert.equal(describeOtpDeliveryError(99999, 'sms'), null);
+    assert.equal(describeOtpDeliveryError(undefined, 'sms'), null);
 });

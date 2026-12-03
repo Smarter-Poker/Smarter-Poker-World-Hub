@@ -202,3 +202,100 @@ export function toWhatsAppAddress(e164) {
     if (!trimmed) return '';
     return trimmed.startsWith('whatsapp:') ? trimmed : `whatsapp:${trimmed}`;
 }
+
+/**
+ * WHICH TWILIO PRODUCT CARRIES A CODE (2026-12-03).
+ *
+ * Measured on the production Twilio account the day international verification
+ * shipped: its only sender is a US toll-free number, and Twilio carries
+ * toll-free SMS to the US and Canada only. A text to any other country from
+ * that number is never delivered. Twilio Verify sends from Twilio's own
+ * senders worldwide, so when a Verify service is configured every SMS outside
+ * +1 goes through it. Voice calls from the toll-free number do reach other
+ * countries (voice dialing permissions), so calls stay direct.
+ *
+ * WhatsApp through Verify needs the account's own registered WhatsApp sender
+ * (Twilio retired its shared sender on 2024-03-01). A Verify service alone is
+ * not that, so Verify carries WhatsApp only when the operator has said the
+ * sender is registered (TWILIO_VERIFY_WHATSAPP_ENABLED=true). A directly
+ * configured WhatsApp number (TWILIO_WHATSAPP_NUMBER) still works on its own.
+ *
+ * Returns 'verify' | 'direct' | 'unavailable'.
+ */
+export function otpDeliveryRoute({ channel, phone, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber } = {}) {
+    const hasVerify = Boolean(verifyServiceSid);
+    if (channel === 'whatsapp') {
+        if (hasVerify && verifyWhatsAppEnabled === true) return 'verify';
+        if (whatsappNumber) return 'direct';
+        return 'unavailable';
+    }
+    if (channel === 'sms') {
+        const northAmerica = typeof phone === 'string' && phone.startsWith('+1');
+        return hasVerify && !northAmerica ? 'verify' : 'direct';
+    }
+    return 'direct';
+}
+
+/**
+ * What a Twilio refusal means to the player. Messaging/Voice codes (21xxx,
+ * 30xxx, 63xxx) and Verify codes (60xxx, 68xxx). Returns null for anything
+ * this map does not know, which the route reports as a plain failure.
+ */
+export function describeOtpDeliveryError(code, requestedChannel = 'sms') {
+    const other = requestedChannel === 'call' ? 'whatsapp' : 'call';
+    switch (Number(code)) {
+        case 21211:
+        case 60200:
+        case 60033:
+            return { status: 400, body: { error: 'Invalid phone number format. Check your country code and number.' } };
+        case 21408:
+        case 21215:
+        case 60605:
+            return {
+                status: 400,
+                body: {
+                    error: 'International delivery is not enabled for this country on this channel yet. Please try Phone Call or WhatsApp instead.',
+                    geoBlocked: true,
+                    suggestedChannel: other,
+                },
+            };
+        case 60410:
+            return {
+                status: 400,
+                body: {
+                    error: 'Text messages to this number are blocked right now. Tap Phone Call to verify instead.',
+                    suggestedChannel: 'call',
+                },
+            };
+        case 60203:
+        case 60202:
+        case 20429:
+            return { status: 429, body: { error: 'Too many verification codes requested. Please wait 10 minutes and try again.' } };
+        case 21614:
+        case 21612:
+        case 30006:
+        case 60205:
+            return {
+                status: 400,
+                body: {
+                    error: 'This number cannot receive SMS text messages. Tap Phone Call or WhatsApp to verify instead.',
+                    suggestedChannel: 'call',
+                },
+            };
+        case 21608:
+            return { status: 400, body: { error: 'Cannot send SMS to this phone number. Please try Phone Call or WhatsApp.' } };
+        case 63016:
+        case 63007:
+        case 63024:
+        case 68008:
+            return {
+                status: 400,
+                body: {
+                    error: 'Could not deliver via WhatsApp to this number. Please try Phone Call or SMS Text instead.',
+                    suggestedChannel: 'call',
+                },
+            };
+        default:
+            return null;
+    }
+}
