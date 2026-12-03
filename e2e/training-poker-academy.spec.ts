@@ -10,7 +10,16 @@ test.beforeEach(async ({ context }) => {
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 const MOCK_UID = '00000000-0000-4000-8000-00000000a001';
-const MOCK_TOKEN = 'e2e-mock-access-token-2026';
+const MOCK_JWT_PAYLOAD = Buffer.from(
+  JSON.stringify({
+    sub: MOCK_UID,
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: 'e2e-hero@smarter.poker',
+    exp: Math.floor(Date.now() / 1000) + 86400,
+  })
+).toString('base64url');
+const MOCK_TOKEN = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${MOCK_JWT_PAYLOAD}.e2e_mock_signature`;
 
 async function gotoReady(page: Page, url: string) {
   const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -135,10 +144,14 @@ async function installMockAuthAndAcademyRoutes(page: Page) {
     ({ uid, token, rows }) => {
       const authPayload = {
         access_token: token,
+        refresh_token: 'e2e-mock-refresh-token-2026',
         token_type: 'bearer',
+        expires_in: 7200,
         expires_at: Math.floor(Date.now() / 1000) + 7200,
         user: {
           id: uid,
+          aud: 'authenticated',
+          role: 'authenticated',
           email: 'e2e-hero@smarter.poker',
           user_metadata: { display_name: 'E2E Hero' },
         },
@@ -160,14 +173,28 @@ async function installMockAuthAndAcademyRoutes(page: Page) {
   // Stub unrelated global header/social/auth background calls so mock-auth E2E
   // never hits real Supabase with a synthetic token or stalls network settle.
   await page.route('**/auth/v1/**', async (route) => {
+    const reqUrl = route.request().url();
+    const mockUser = {
+      id: MOCK_UID,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: 'e2e-hero@smarter.poker',
+      user_metadata: { display_name: 'E2E Hero' },
+    };
+    const body = reqUrl.includes('/token')
+      ? {
+          access_token: MOCK_TOKEN,
+          refresh_token: 'e2e-mock-refresh-token-2026',
+          token_type: 'bearer',
+          expires_in: 7200,
+          expires_at: Math.floor(Date.now() / 1000) + 7200,
+          user: mockUser,
+        }
+      : mockUser;
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        id: MOCK_UID,
-        email: 'e2e-hero@smarter.poker',
-        user_metadata: { display_name: 'E2E Hero' },
-      }),
+      body: JSON.stringify(body),
     });
   });
 
@@ -586,11 +613,11 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // Placement Quiz Modal: Tab focus-trap + Escape dismissal
     await page.getByRole('button', { name: /60-Sec Placement Check/i }).click();
-    const placementDialog = page.locator('[role="dialog"]').first();
-    await expect(placementDialog).toBeVisible();
+    const placementDialog = page.locator('[role="dialog"][aria-labelledby="placement-quiz-modal-title"]');
+    await expect(placementDialog).toBeVisible({ timeout: 10000 });
     await page.keyboard.press('Tab');
     const focusInsideDialog = await page.evaluate(() => {
-      const dlg = document.querySelector('[role="dialog"]');
+      const dlg = document.querySelector('[role="dialog"][aria-labelledby="placement-quiz-modal-title"]');
       return Boolean(dlg && document.activeElement && dlg.contains(document.activeElement));
     });
     expect(focusInsideDialog).toBe(true);
@@ -654,7 +681,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText('Offline Ready').first()).toBeVisible({ timeout: 15000 });
 
     // Switch to lesson 3 in syllabus and verify URL does not snap back to lesson-1-1-2
-    const syllabusButtons = page.locator('aside[aria-label="Course lessons"] button');
+    const syllabusButtons = page.locator('aside[aria-label="Course Lessons" i] button');
+    await expect(syllabusButtons.nth(2)).toBeVisible({ timeout: 10000 });
     await syllabusButtons.nth(2).click();
     await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
     await page.waitForTimeout(300);
@@ -747,7 +775,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(verdictChoices.first()).toBeVisible();
     await verdictChoices.first().click();
 
-    await expect(page.getByText(/Next Hand|Verdict|Story|Correct|Close/i).first()).toBeVisible({
+    await expect(
+      page.getByRole('button', { name: /Next 3-Street Spot|Finish Hand-Reading Lab/i })
+    ).toBeVisible({
       timeout: 10000,
     });
     expect(pageErrors).toEqual([]);
