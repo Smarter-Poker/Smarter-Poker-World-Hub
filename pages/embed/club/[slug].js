@@ -12,6 +12,7 @@ import { useRouter } from 'next/router';
 import { Users, Clock, Trophy, ListPlus, RefreshCw, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../src/lib/supabase';
 import { estimateWaitMinutes } from '../../../src/lib/social/clubLiveSnapshot.mjs';
+import LivePromoTickerBar from '../../../src/components/social/LivePromoTickerBar';
 
 export default function EmbedClubLiveBoard() {
   const router = useRouter();
@@ -74,16 +75,24 @@ export default function EmbedClubLiveBoard() {
           return;
         }
       }
-      // Fallback: direct page_id lookup via /api/social/pages/games
-      const gRes = await fetch(`/api/social/pages/games?page_id=${target}`, { cache: 'no-store' });
+      // Fallback: direct canonical slug or page_id lookup via /api/social/pages/games
+      const gRes = await fetch(`/api/social/pages/games?slug=${target}`, { cache: 'no-store' });
       if (gRes.ok) {
         const gJson = await gRes.json();
         if (gJson.success) {
-          setClub({ id: String(slug), name: 'Live Poker Floor', slug: String(slug), venue_id: gJson.venue_id || null });
+          setClub({
+            id: gJson.page?.id || String(slug),
+            name: gJson.page?.name || 'Live Poker Floor',
+            slug: gJson.page?.slug || gJson.page?.canonical_slug || String(slug),
+            city: gJson.page?.location_city || null,
+            state: gJson.page?.location_state || null,
+            venue_id: gJson.venue_id || null,
+          });
           setFloor({
             games: gJson.data || [],
             waitlists: gJson.waitlists || [],
             summary: gJson.summary || null,
+            high_hand_ticker: gJson.high_hand_ticker || null,
             active_tournaments: gJson.active_tournaments || [],
             room_open: gJson.room_open === true,
             venue_id: gJson.venue_id || null,
@@ -291,6 +300,10 @@ export default function EmbedClubLiveBoard() {
               <div style={{ padding: 20, textAlign: 'center', color: '#F87171', fontSize: 13 }}>{error}</div>
             ) : (
               <>
+                <LivePromoTickerBar
+                  highHandTicker={floor?.high_hand_ticker || summary.high_hand_ticker || null}
+                  tournaments={tournaments}
+                />
                 {(summary.games_summary || []).length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {summary.games_summary.map((gs) => {
@@ -386,15 +399,25 @@ export default function EmbedClubLiveBoard() {
             }}
           >
             <span>Powered By Smarter.Poker Club Commander</span>
-            <a
-              href={joinUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: '#38BDF8', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
-              Open Full Floor
-              <ExternalLink size={11} />
-            </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <a
+                href={`/display/${encodeURIComponent(String(club?.slug || slug || ''))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: '#34D399', fontWeight: 700, textDecoration: 'none' }}
+              >
+                Wall TV Mode
+              </a>
+              <a
+                href={joinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: '#38BDF8', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                Open Full Floor
+                <ExternalLink size={11} />
+              </a>
+            </div>
           </div>
         </div>
       </div>

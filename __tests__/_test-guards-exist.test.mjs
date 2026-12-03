@@ -1280,6 +1280,10 @@ import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
 // 2026-12-03: mobile signup friction and the six /learn strategy guides.
 import './signup-mobile-friction-20261203.test.mjs';
 import './learn-guides-in-sitemap-20261203.test.mjs';
+// 2026-12-03: Wave 3 — synthetic club filtering, canonical slug resolution,
+// High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
+// delta patching, player rewards/self-exclusion, and live triangle canary.
+import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 
