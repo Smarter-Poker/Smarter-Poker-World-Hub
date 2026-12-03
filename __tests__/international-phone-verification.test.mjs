@@ -171,3 +171,17 @@ test('Twilio refusals from Messaging, Voice and Verify reach the player as a nex
     assert.equal(describeOtpDeliveryError(99999, 'sms'), null);
     assert.equal(describeOtpDeliveryError(undefined, 'sms'), null);
 });
+
+test('a verification code is only sent for a signed-in account', () => {
+    const send = read('pages/api/sms/send-otp.js');
+    const guard = send.indexOf("error: 'Sign in to verify your phone number'");
+    assert.ok(guard > -1);
+    assert.match(send, /supabase\.auth\.getUser\(token\)/);
+    // The session is checked before anything is stored or sent.
+    for (const effect of [".from('sms_otp_codes')", 'client.calls.create(', 'client.messages.create(', '.verifications.create(']) {
+        const at = send.indexOf(effect);
+        assert.ok(at > guard, effect);
+    }
+    // The page that calls it already sends the session token.
+    assert.match(read('pages/hub/verify-phone.js'), /authedFetch\('\/api\/sms\/send-otp'/);
+});
