@@ -4,8 +4,12 @@ import { CalendarDays, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import shift from './ShiftConsole.module.css';
 import controls from './TokeForm.module.css';
 import { formatCurrency } from '../../../lib/bankroll/currencyUtils';
+import { parseLedgerDay } from '../../../lib/bankroll/localDates.mjs';
 
-const date = value => new Date(value + 'T12:00:00').toLocaleDateString();
+const date = value => {
+    const parsed = parseLedgerDay(value);
+    return parsed ? parsed.toLocaleDateString() : '';
+};
 
 function CompletedEventsList({ completedGigs, isLoading, loadError, onRetry, onViewReport, onSaveEdit, onDeleteGig, displayEUR = false }) {
     // Memoised: subscribe so the one switch from the dated rate to today's ECB

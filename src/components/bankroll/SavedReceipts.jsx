@@ -38,6 +38,7 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
                 // name lives on bankroll_locations via the location_id FK.
                 .select('id, category, entry_date, net_result, media_urls, notes, location:bankroll_locations(name)')
                 .eq('user_id', userId)
+                .eq('is_revision', false)
                 .not('media_urls', 'is', null)
                 .order('entry_date', { ascending: false })
                 .limit(100);
@@ -52,7 +53,12 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
         }
     }, [userId]);
 
-    useEffect(() => { loadReceipts(); }, [loadReceipts]);
+    useEffect(() => {
+        loadReceipts();
+        if (typeof window === 'undefined') return undefined;
+        window.addEventListener('bankroll-updated', loadReceipts);
+        return () => window.removeEventListener('bankroll-updated', loadReceipts);
+    }, [loadReceipts]);
 
     useEffect(() => {
         if (!lightboxUrl || typeof window === 'undefined') return undefined;

@@ -548,26 +548,33 @@ export default function ReceiptScanner({
     // handleConfirm is declared below the auto-confirm effect, so the effect
     // reaches it through a ref rather than the file being reordered around it.
     const handleConfirmRef = useRef(() => {});
+    const confirmingRef = useRef(false);
     const handleConfirm = useCallback(() => {
-        if (uploadedUrl && onScanComplete) {
-            setHandedOver(true);
-            onScanComplete({
-                imageUrl: uploadedUrl,
-                extractedData,
-                tripId,
-                imageHash: imageHashRef.current,
-                // What it was read as and where it belongs, so the page can
-                // open the right destination already filled in.
-                documentType: scanKind ? scanKind.scan.documentType : 'unknown',
-                route: scanKind ? scanKind.route : null,
-                typeConfirmedByUser: typeOverridden,
-                // Recorded on the row so the failures can be counted without
-                // an analytics key nobody has set.
-                readOutcome: readOutcomeRef.current.outcome,
-                ocrConfidence: readOutcomeRef.current.ocrConfidence,
-            });
+        if (confirmingRef.current) return;
+        confirmingRef.current = true;
+        try {
+            if (uploadedUrl && onScanComplete) {
+                setHandedOver(true);
+                onScanComplete({
+                    imageUrl: uploadedUrl,
+                    extractedData,
+                    tripId,
+                    imageHash: imageHashRef.current,
+                    // What it was read as and where it belongs, so the page can
+                    // open the right destination already filled in.
+                    documentType: scanKind ? scanKind.scan.documentType : 'unknown',
+                    route: scanKind ? scanKind.route : null,
+                    typeConfirmedByUser: typeOverridden,
+                    // Recorded on the row so the failures can be counted without
+                    // an analytics key nobody has set.
+                    readOutcome: readOutcomeRef.current.outcome,
+                    ocrConfidence: readOutcomeRef.current.ocrConfidence,
+                });
+            }
+            resetScanner();
+        } finally {
+            confirmingRef.current = false;
         }
-        resetScanner();
     }, [uploadedUrl, onScanComplete, extractedData, tripId, resetScanner, scanKind, typeOverridden]);
     // Keep the ref pointing at the current closure, so the auto-confirm effect
     // above calls the handler that has today's extractedData in it.
@@ -791,7 +798,7 @@ export default function ReceiptScanner({
                                     <span style={styles.dataValue}>{extractedData.vendor || '-'}</span>
                                 </div>
                             )}
-                            {extractedData.amount != null && (
+                            {extractedData.amount != null && Number.isFinite(parseFloat(extractedData.amount)) && (
                                 <div style={{
                                     ...styles.dataRow,
                                     ...(parseFloat(extractedData.amount) <= 0 ? { border: '2px solid rgba(239,68,68,0.4)' } : {}),

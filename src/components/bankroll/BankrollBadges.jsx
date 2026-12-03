@@ -52,7 +52,20 @@ export default function BankrollBadges({ userId }) {
         return () => { live = false; };
     }, [userId]);
 
-    useEffect(() => load(), [load]);
+    useEffect(() => {
+        const cancel = load();
+        if (typeof window === 'undefined') return cancel;
+        let currentCancel = cancel;
+        const onUpdated = () => {
+            if (typeof currentCancel === 'function') currentCancel();
+            currentCancel = load();
+        };
+        window.addEventListener('bankroll-updated', onUpdated);
+        return () => {
+            window.removeEventListener('bankroll-updated', onUpdated);
+            if (typeof currentCancel === 'function') currentCancel();
+        };
+    }, [load]);
 
     if (!userId) return <p role="status">Sign In To See Your Badges</p>;
     if (state.status === 'loading') return <p role="status">Loading Your Badges…</p>;
