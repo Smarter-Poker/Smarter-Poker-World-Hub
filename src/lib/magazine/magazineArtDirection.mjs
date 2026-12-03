@@ -143,6 +143,8 @@ function buildPhotoLedger(vaultItems = []) {
             masterUrl: row.vaulted_master_url || row.vaulted_image_url,
             headline: stripMagazineDashes(String(row.headline || prev?.headline || '')).trim(),
             section: String(row.section || prev?.section || ''),
+            // Who took or published the photo, printed as the photo credit.
+            credit: stripMagazineDashes(String(row.author_byline || prev?.credit || '')).trim(),
             width: Number(row.image_width || 0),
             height: Number(row.image_height || 0),
             isRemoteVideo: row.source_type === 'video_library',
@@ -302,11 +304,10 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
         if (p.kind === 'front_cover') {
             pick = takeFromPool(p, { requireRelevance: true }) || takeFromPool(p, { requireRelevance: false });
         } else if (STORY_PHOTO_KINDS.has(p.kind)) {
+            // Every page of a story asks for a related photo of its own; a page that finds
+            // none prints its story's numbers and a pull quote instead of a blank column.
             const wantsPhoto =
-                ri === 0 ||
-                (p.kind === 'cover_feature' && ri === 2) ||
-                (p.kind === 'secondary_feature' && ri === 1) ||
-                p.kind.startsWith('capture_the_moment');
+                ri === 0 || p.kind === 'cover_feature' || p.kind === 'secondary_feature' || p.kind.startsWith('capture_the_moment');
             if (wantsPhoto) pick = takeFromPool(p, { requireRelevance: true });
         } else if (p.kind === 'toc_left' || p.kind === 'toc_right') {
             pick = takeFromPool(p, { requireRelevance: false });
@@ -348,8 +349,10 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
             p.masterImageUrl = pick.master;
             p.imageRole = pick.role;
             p.imageCaption = pick.caption || '';
+            p.imageCredit = pick.role === 'photo' ? ledger.get(magazineImageAssetKey(pick.url))?.credit || '' : '';
             p.leadItemIndex = Number.isInteger(pick.leadItemIndex) ? pick.leadItemIndex : -1;
         } else {
+            p.imageCredit = '';
             p.imageUrl = '';
             p.masterImageUrl = '';
             p.imageRole = 'none';
@@ -414,6 +417,59 @@ export function pickStoryPullQuote(sourceParagraphs = [], usedKeys = new Set()) 
     return candidates[0] || null;
 }
 
+const STAT_NOUNS = [
+    ['prize pool', 'Prize Pool'],
+    ['guarantee', 'Guarantee'],
+    ['guaranteed', 'Guarantee'],
+    ['first prize', 'First Prize'],
+    ['first-place prize', 'First Prize'],
+    ['top prize', 'Top Prize'],
+    ['buy-in', 'Buy-In'],
+    ['entries', 'Entries'],
+    ['entrants', 'Entrants'],
+    ['players', 'Players'],
+    ['runners', 'Runners'],
+    ['tables', 'Tables'],
+    ['events', 'Events'],
+    ['flights', 'Flights'],
+];
+
+/**
+ * Up to three numbers a story states outright ("4,172 entries", "a $750,000 guarantee"),
+ * each labelled by the noun that follows it in the copy. Nothing is inferred: a number
+ * with no plain noun after it is left out.
+ */
+export function pickStoryStats(paragraphs = [], max = 3) {
+    const text = (Array.isArray(paragraphs) ? paragraphs : []).map((p) => stripMagazineDashes(p)).join(' ');
+    const out = [];
+    const seen = new Set();
+    const re = /(\$\s?\d[\d,]*(?:\.\d+)?\s?(?:[MK]\b|million\b)?|\b\d{1,3}(?:,\d{3})+\b|\b\d{2,4}\b)\s+(?:in\s+)?([A-Za-z-]+(?:\s[A-Za-z-]+){0,2})/g;
+    let m;
+    while ((m = re.exec(text)) && out.length < max) {
+        const value = m[1].replace(/\s+/g, ' ').replace(/ million$/i, 'M').trim();
+        // The noun follows the number, or follows a capitalized event name ("$750,000 Mini Main guarantee").
+        const words = m[2].split(' ');
+        let noun = null;
+        for (let i = 0; i < words.length && !noun; i += 1) {
+            if (i > 0 && !/^[A-Z]/.test(words[i - 1])) break;
+            const tail = words.slice(i).join(' ').toLowerCase();
+            noun = STAT_NOUNS.find(([word]) => tail === word || tail.startsWith(`${word} `)) || null;
+        }
+        if (!noun) {
+            re.lastIndex = m.index + m[1].length;
+            continue;
+        }
+        if (!value.startsWith('$') && /^(prize|guarantee|buy)/i.test(noun[1])) continue;
+        if (value.startsWith('$') && /^(entries|entrants|players|runners|tables|events|flights)$/i.test(noun[1])) continue;
+        if (/^(19|20)\d\d$/.test(value)) continue;
+        const key = noun[1];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ value, label: noun[1] });
+    }
+    return out.length >= 2 ? out : [];
+}
+
 /**
  * Story pages get pull quotes from their own story, and no stat box or pull quote prints twice
  * in one issue. Mutates pages in place.
@@ -451,6 +507,7 @@ function applyEditorialHygiene(pages, runIndex) {
             p.pullQuote = pick.clean;
             usedQuotes.add(pick.key);
         }
+        if (!(Array.isArray(p.stats) && p.stats.length)) p.stats = pickStoryStats(p.paragraphs || []);
     });
 
     const seenQuotes = new Set();

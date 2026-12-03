@@ -885,6 +885,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
 ];
@@ -1057,6 +1058,7 @@ import './smarter-poker-magazine.law.test.mjs';
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+import './magazine-layout-pass4.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';

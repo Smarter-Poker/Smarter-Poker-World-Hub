@@ -55,7 +55,7 @@ function loadCopyfit() {
 }
 
 /** A fake page body: content height grows with the text scale; optional blocks and figures can be hidden. */
-function fakeBody({ textHeight, clientHeight, optional = [], figures = [] }) {
+function fakeBody({ textHeight, clientHeight, optional = [], figures = [], flexFigure = false }) {
     const props = {};
     const opt = optional.map((o) => ({ dataset: { spmOptional: String(o.rank) }, style: { display: '' }, height: o.height }));
     const figs = figures.map((f) => {
@@ -73,6 +73,7 @@ function fakeBody({ textHeight, clientHeight, optional = [], figures = [] }) {
             const figH = figs.filter((f) => f.style.display !== 'none').reduce((t, f) => t + f.frame.frameHeight, 0);
             return textHeight * fit() + optH + figH;
         },
+        querySelector: (sel) => (flexFigure && sel === '.spm-figure__frame:not([data-spm-ratio])' ? {} : null),
         querySelectorAll: (sel) => {
             if (sel === '[data-spm-optional]') return opt;
             if (sel === '.spm-figure') return figs;
@@ -109,9 +110,11 @@ test('LAW 1: a long page shrinks, then drops the highest-ranked optional blocks 
         ],
     });
     const out = fitMagazineBody(body, 1000);
-    assert.equal(out.scale, MAGAZINE_FIT_MIN);
     // 700 x 0.86 = 602; + 200 optional = 802 > 700. Drop rank 12 (742), then rank 11 (682) and stop.
     assert.equal(out.dropped, 2);
+    // Then the text regrows into the room the drops freed: 700 x 0.88 + 80 = 696.
+    assert.ok(out.scale > MAGAZINE_FIT_MIN);
+    assert.equal(out.scale, 0.88);
     assert.equal(opt[1].style.display, 'none');
     assert.equal(opt[2].style.display, 'none');
     assert.equal(opt[0].style.display, '', 'the lowest rank stays');
@@ -119,11 +122,70 @@ test('LAW 1: a long page shrinks, then drops the highest-ranked optional blocks 
 
 test('LAW 1: a picture squeezed to a sliver is left out of the page', () => {
     const { fitMagazineBody } = loadCopyfit();
-    const { body, figs } = fakeBody({ textHeight: 500, clientHeight: 700, figures: [{ frameHeight: 60 }, { frameHeight: 300 }] });
-    fitMagazineBody(body, 1000); // 11% of 1000 = 110
+    const { body, figs } = fakeBody({ textHeight: 400, clientHeight: 700, figures: [{ frameHeight: 60 }, { frameHeight: 300 }] });
+    const out = fitMagazineBody(body, 1000); // 11% of 1000 = 110
     assert.equal(figs[0].style.display, 'none');
+    // The sliver goes last, and the text regrows into its room: 400 x 1.0 + 300 = 700.
+    assert.equal(out.scale, 1);
     assert.equal(figs[0].dataset.spmFitHidden, '1');
     assert.equal(figs[1].style.display, '');
+});
+
+test('LAW 1: a dropped block that fits again is put back, most important first', () => {
+    const { fitMagazineBody } = loadCopyfit();
+    const { body, opt } = fakeBody({
+        textHeight: 600,
+        clientHeight: 700,
+        optional: [
+            { rank: 12, height: 20 },
+            { rank: 6, height: 200 },
+        ],
+    });
+    // 516 + 220 = 736: drop rank 12 (716), still long, drop rank 6 (516). Rank 12 fits again (536) and comes back.
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(opt[0].style.display, '', 'the small block is restored');
+    assert.equal(opt[1].style.display, 'none');
+    assert.equal(out.dropped, 1);
+    // 600 x 1.12 + 20 = 692: the page regrows instead of ending half blank.
+    assert.equal(out.scale, 1.12);
+});
+
+test('LAW 1: a page with a pull quote and a stats box keeps the stats and regrows after the quote drops', () => {
+    const { fitMagazineBody } = loadCopyfit();
+    const { body, opt } = fakeBody({
+        textHeight: 600,
+        clientHeight: 700,
+        optional: [
+            { rank: 6, height: 100 },
+            { rank: 4, height: 150 },
+        ],
+    });
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(opt[0].style.display, 'none');
+    assert.equal(opt[1].style.display, '');
+    assert.equal(out.scale, 0.9);
+});
+
+test('LAW 1: a page with a flexible picture never grows its text past 1.0', () => {
+    const { fitMagazineBody } = loadCopyfit();
+    const { body } = fakeBody({ textHeight: 200, clientHeight: 700, flexFigure: true });
+    assert.equal(fitMagazineBody(body, 1000).scale, 1);
+});
+
+test('LAW 1: a fixed-shape picture may crop to 70% of its shape, never further, before blocks drop', () => {
+    assert.match(rendererSrc, /export const MAGAZINE_FIGURE_KEEP = 0\.7;/);
+    assert.match(rendererSrc, /const SQUEEZE_SCALE_FLOOR = 0\.9;/);
+    assert.doesNotMatch(rendererSrc, /v >= 0\.94/);
+});
+
+test('LAW 4: contents pictures drop before contents entries, and groups read in page order', () => {
+    assert.equal((rendererSrc.match(/flex="1 1 auto" optional=\{20\}/g) || []).length, 2);
+    assert.match(rendererSrc, /grouped\.sort\(\(a, b\) => firstPage\(a\) - firstPage\(b\)\)/);
+});
+
+test('LAW 1: text-only story pages scale with the copyfit', () => {
+    assert.match(rendererSrc, /fontSize: 'calc\(2\.5cqw \* var\(--spm-fit, 1\)\)'/);
+    assert.doesNotMatch(rendererSrc, /fontSize: '2\.5cqw'/);
 });
 
 test('LAW 1: the copyfit is wired into every page sheet and re-runs after fonts, images and resizes', () => {

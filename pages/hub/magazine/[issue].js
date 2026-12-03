@@ -333,6 +333,14 @@ function usableImageUrl(raw) {
     return url && !isMagazineFallbackImageUrl(url) ? url : '';
 }
 
+/** A small optimized copy of a page picture for the spread thumbnail strip. */
+function magazineThumbUrl(raw) {
+    const url = usableImageUrl(raw);
+    if (!url) return '';
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\//i.test(url) && !url.startsWith('/')) return '';
+    return `/_next/image?url=${encodeURIComponent(url)}&w=256&q=60`;
+}
+
 /** The page pictures a spread shows on screen (art direction 'none' shows no page picture). */
 function spreadMainImageUrls(spread) {
     const out = [];
@@ -1952,6 +1960,13 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         __html: [
                             '@media (max-width: 899px) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-wrap:not(.sp-mag-flipbook-spread-zoomed) { max-width: 570px !important; } .sp-mag-flipbook-spread-wrap.sp-mag-flipbook-spread-zoomed { max-width: 770px !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
                             '.sp-mag-phone-reader-tip { display: none; }',
+                            // Every reader control is a 44px touch target.
+                            '.sp-mag-toolbar-actions button, .sp-mag-flipbook-nav button, .sp-mag-toc-drawer button, .sp-mag-thumbs button { min-height: 44px; }',
+                            '.sp-mag-thumbs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }',
+                            '.sp-mag-thumbs button { flex: 0 0 auto; width: 92px; padding: 0; background: #05070a; border: 1px solid #1b2c3d; color: #9fb3c8; cursor: pointer; display: flex; flex-direction: column; }',
+                            '.sp-mag-thumbs button[aria-current="true"] { border-color: #4fc1b3; color: #ffffff; }',
+                            '.sp-mag-thumbs img, .sp-mag-thumbs .sp-mag-thumb-blank { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; background: #102131; }',
+                            '.sp-mag-thumbs span { font-size: 11px; font-weight: 800; padding: 4px 2px; text-align: center; }',
                             '@media (max-width: 600px) { .sp-mag-toolbar-actions { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; width: 100%; padding-bottom: 2px; } .sp-mag-toolbar-actions::-webkit-scrollbar { display: none; } .sp-mag-toolbar-actions > * { flex: 0 0 auto; white-space: nowrap; } .sp-mag-phone-reader-tip { display: flex; } .sp-mag-flipbook-main { padding-top: 12px !important; } }',
                         ].join('\n'),
                     }}
@@ -2449,6 +2464,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
 
                 {tocOpen && (
                     <aside
+                        className="sp-mag-toc-drawer"
                         aria-label="Magazine Table Of Contents Drawer"
                         style={{
                             position: 'fixed',
@@ -2619,6 +2635,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             </div>
 
                             <div
+                                className="sp-mag-flipbook-nav"
                                 style={{
                                     marginTop: '20px',
                                     background: '#0b1520',
@@ -2703,6 +2720,48 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         />
                                         <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#9fb3c8' }}>Back Cover</span>
                                     </div>
+                                )}
+
+                                {spreads.length > 1 && (
+                                    <nav className="sp-mag-thumbs" aria-label="Magazine Spread Thumbnails">
+                                        {spreads.map((spread, sIdx) => {
+                                            const thumb = magazineThumbUrl(spreadMainImageUrls(spread)[0]);
+                                            const first = Number(spread?.pages?.[0]?.pageNumber || 1);
+                                            const last = Number(spread?.pages?.[spread.pages.length - 1]?.pageNumber || first);
+                                            const short = last > first ? `${first}-${last}` : String(first);
+                                            return (
+                                                <button
+                                                    key={spread.label}
+                                                    type="button"
+                                                    aria-current={sIdx === boundedSpreadIndex ? 'true' : undefined}
+                                                    aria-label={`Go To ${spread.label}`}
+                                                    onClick={() => {
+                                                        turnScrollPendingRef.current = true;
+                                                        setSpreadIndex(sIdx);
+                                                        setActivePageNumber(first);
+                                                        activePageRef.current = first;
+                                                    }}
+                                                >
+                                                    {thumb ? (
+                                                        <img
+                                                            src={thumb}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            width={92}
+                                                            height={61}
+                                                            onError={(e) => {
+                                                                e.currentTarget.style.visibility = 'hidden';
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <div className="sp-mag-thumb-blank" />
+                                                    )}
+                                                    <span>{sIdx === 0 ? 'Cover' : `P. ${short}`}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </nav>
                                 )}
                             </div>
                         </div>
