@@ -20,6 +20,7 @@ import tourRegistry from '../../../data/tour-source-registry.json';
 import tourSeriesData from '../../../data/poker-tour-series-2026.json';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { fetchLiveSnapshotsForPages } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -124,13 +125,13 @@ function buildSeriesPagesUncached(includeExpired = false) {
         .sort((a, b) => new Date(a.start_date) - new Date(b.start_date));
 }
 
-// Build social pages (club, home_game, charity) from Supabase social_pages table
+// Build social pages (club, venue, home_game, charity) from Supabase social_pages table
 async function buildSocialPages(pageType) {
     try {
         // Query by column page_type OR metadata->page_type (dashboard writes to both)
         let query = getSupabase()
             .from('social_pages')
-            .select('id, name, description, avatar_url, cover_url, category, page_type, location_city, location_state, follower_count, metadata, is_public, created_at')
+            .select('id, slug, name, description, avatar_url, cover_url, category, page_type, location_city, location_state, follower_count, linked_venue_id, linked_entity_type, linked_entity_id, metadata, is_public, created_at')
             .eq('is_public', true)
                 .limit(100);
 
@@ -155,10 +156,18 @@ async function buildSocialPages(pageType) {
             const locationStr = [p.location_city, p.location_state].filter(Boolean).join(', ');
             const categoryLabel = CATEGORY_LABELS[p.category] || p.category || 'Club';
             return {
+                id: p.id,
                 page_type: effectiveType,
                 page_id: p.id,
+                slug: p.slug || null,
+                linked_venue_id: p.linked_venue_id || p.metadata?.linked_venue_id || null,
+                linked_entity_type: p.linked_entity_type || null,
+                linked_entity_id: p.linked_entity_id || null,
+                detail_url: `/hub/social-pages/${p.slug || p.id}`,
                 name: p.name,
                 subtitle: locationStr,
+                location_city: p.location_city || null,
+                location_state: p.location_state || null,
                 category: categoryLabel,
                 avatar_url: p.avatar_url || p.metadata?.logo_url || null,
                 cover_url: p.cover_url,
@@ -191,6 +200,8 @@ export default async function handler(req, res) {
           const state = safeQ(req.query.state);
           const sort = safeQ(req.query.sort) || 'popular';
           const limit = safeQ(req.query.limit) || 60;
+          const includeVenuePages = safeQ(req.query.include_venue_pages) === 'true';
+          const includeLive = safeQ(req.query.include_live) !== 'false';
 
           // SECURITY: `is_following` / `summary.user_following` expose the complete
           // list of venues, tours, series, clubs and home games a user follows —
@@ -232,7 +243,7 @@ export default async function handler(req, res) {
           if (category === 'all' || category === 'series') {
               pages.push(...buildSeriesPages(followed_only === 'true'));
           }
-          // Social pages: home games, charity, clubs from Supabase
+          // Social pages: home games, charity, clubs, and venue social pages from Supabase
           if (category === 'all' || category === 'home_games') {
               pages.push(...await buildSocialPages('home_game'));
           }
@@ -241,6 +252,9 @@ export default async function handler(req, res) {
           }
           if (category === 'all' || category === 'clubs') {
               pages.push(...await buildSocialPages('club'));
+          }
+          if (category === 'venue_pages' || includeVenuePages) {
+              pages.push(...await buildSocialPages('venue'));
           }
 
           // Filter by state (venues only)
@@ -315,12 +329,15 @@ export default async function handler(req, res) {
               }
           } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
 
-          // Attach follow data to pages
-          pages = pages.map(p => ({
-              ...p,
-              follower_count: followerCounts[`${p.page_type}:${p.page_id}`] || 0,
-              is_following: userFollows.has(`${p.page_type}:${p.page_id}`),
-          }));
+          // Attach follow data to pages (preserve social_pages.follower_count instead of wiping to 0)
+          pages = pages.map(p => {
+              const tableCount = followerCounts[`${p.page_type}:${p.page_id}`] || 0;
+              return {
+                  ...p,
+                  follower_count: p.is_social_page ? Math.max(Number(p.follower_count || 0), tableCount) : tableCount,
+                  is_following: userFollows.has(`${p.page_type}:${p.page_id}`),
+              };
+          });
 
           // Filter to followed only
           if (followed_only === 'true') {
@@ -373,6 +390,18 @@ export default async function handler(req, res) {
           const offsetNum = Math.max(Number.isFinite(parsedOffset) ? parsedOffset : 0, 0);
 
           pages = pages.slice(offsetNum, offsetNum + limitNum);
+
+          if (includeLive && pages.length > 0) {
+              const liveTargets = pages.filter(p => p.is_social_page || p.linked_venue_id);
+              if (liveTargets.length > 0) {
+                  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+                  const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), liveTargets);
+                  pages = pages.map(p => {
+                      const snap = snapMap.get(String(p.id || p.page_id)) || null;
+                      return snap ? { ...p, live_summary: snap } : p;
+                  });
+              }
+          }
 
           return res.status(200).json({
               success: true,

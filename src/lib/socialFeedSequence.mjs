@@ -5,6 +5,7 @@
  * Reel element instead of unmounting it with a former third-post parent.
  */
 export const SOCIAL_FEED_REELS_KEY = 'reels-carousel';
+export const SOCIAL_FEED_LIVE_CLUBS_KEY = 'live-clubs-strip';
 
 export function buildSocialFeedSequence(posts) {
   if (!Array.isArray(posts) || posts.length === 0) return [];
@@ -17,6 +18,7 @@ export function buildSocialFeedSequence(posts) {
       items.push({ kind: 'reels', key: SOCIAL_FEED_REELS_KEY });
     }
     if (index === 0) {
+      items.push({ kind: 'live-clubs', key: SOCIAL_FEED_LIVE_CLUBS_KEY });
       items.push({ kind: 'trending-venues', key: 'trending-venues' });
     }
     if (index === 4) {

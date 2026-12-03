@@ -42,36 +42,35 @@ export default function VenueDetail() {
     if (!id) return;
 
     try {
-      const fo = signal ? { signal } : {};
-      const [venueRes, gamesRes, waitlistRes] = await Promise.all([
-        fetch(`/api/commander/venues/${id}`, fo).catch(() => ({ ok: false })),
-        fetch(`/api/commander/games/venue/${id}`, fo).catch(() => ({ ok: false })),
+      const fo = signal ? { signal, cache: 'no-store' } : { cache: 'no-store' };
+      const [publicRes, waitlistRes] = await Promise.all([
+        fetch(`/api/public/venue/${id}`, fo).catch(() => ({ ok: false })),
         fetch(`/api/commander/waitlist/venue/${id}`, fo).catch(() => ({ ok: false }))
       ]);
 
-      const [venueData, gamesData, waitlistData] = await Promise.all([
-        venueRes.json(),
-        gamesRes.json(),
-        waitlistRes.json()
-      ]);
+      const publicData = publicRes.ok ? await publicRes.json() : null;
+      const waitlistData = waitlistRes.ok ? await waitlistRes.json() : null;
 
-      if (venueData.success) {
-        setVenue(venueData.data.venue);
+      if (publicData?.success && publicData.data) {
+        if (publicData.data.venue) setVenue(publicData.data.venue);
+        setGames(publicData.data.live_games || []);
+        if (Array.isArray(publicData.data.waitlists) && publicData.data.waitlists.length > 0) {
+          setWaitlists(publicData.data.waitlists.map((w) => ({
+            ...w,
+            estimated_wait: w.estimated_wait ?? Math.max(5, (w.count || 0) * 10),
+          })));
+        }
       }
 
-      if (gamesData.success) {
-        setGames(gamesData.data.games || []);
-      }
-
-      if (waitlistData.success) {
-        setWaitlists(waitlistData.data.waitlists || []);
+      if (waitlistData?.success && Array.isArray(waitlistData.data?.waitlists) && waitlistData.data.waitlists.length > 0) {
+        setWaitlists(waitlistData.data.waitlists);
       }
     } catch (error) {
       console.warn('Failed to fetch venue data:', error);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, router.isReady]);
 
   // Commander Data Bus - instant sync when games/waitlist change
   useCommanderSync(id || '', fetchData, { entities: ['games', 'tables', 'waitlist'] });
@@ -83,16 +82,17 @@ export default function VenueDetail() {
     const interval = setInterval(() => fetchData(_c.signal), 60000);
     return () => { _c.abort(); clearInterval(interval); };
   }, [id]);
-  // Realtime listener - live updates for venue/[id].js
+  // Realtime listener - live floor updates for venue/[id].js
   useEffect(() => {
     if (!id) return;
     const ch = supabase
       .channel(`venue-live:${id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_games', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${id}` }, () => { fetchData(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [id]);
+  }, [id, fetchData]);
 
   // Handle join waitlist
   async function handleJoinWaitlist(gameType, stakes) {
