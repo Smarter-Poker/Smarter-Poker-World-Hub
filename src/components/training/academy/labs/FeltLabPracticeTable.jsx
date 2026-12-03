@@ -750,9 +750,11 @@ export default function FeltLabPracticeTable({ initialTier = 1, onComplete, cour
     }
     setSaveNotice(saveStatus === 'failed' ? 'We Could Not Confirm Your Practice Results Were Saved.' :
       saveStatus === 'guest' ? 'Sign In To Save Your Practice Results.' : 'Practice Results Saved.');
-    recordAcademyFunnelEvent({
-      eventType: 'lab_complete', labId: run.labId, phaseId: run.mode, result: `${run.accuracyPct}pct`,
-    });
+    if (!courseContext) {
+      recordAcademyFunnelEvent({
+        eventType: 'lab_complete', labId: run.labId, phaseId: run.mode, result: `${run.accuracyPct}pct`,
+      });
+    }
     onComplete?.({ ...payload, saveStatus, progress, completed });
     return saveStatus;
   }, [courseContext, onComplete]);

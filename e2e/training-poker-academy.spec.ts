@@ -1024,14 +1024,69 @@ test('one complete lab on a phone emits one measured run and reports an unconfir
   });
   await gotoReady(page, BASE + '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story');
   const choices = page.getByLabel('Villain Story Verdict Choices').getByRole('button');
+  await expect(choices.first()).toBeVisible();
+  expect(await academyEventCount(page, 'lesson_view')).toBe(0);
   for (let question = 0; question < 8; question++) {
     await choices.nth(question % 3).click();
     await page.getByRole('button', { name: /Next 3-Street Spot|Finish Hand-Reading Lab/i }).click();
   }
   await expect(page.getByText(/We Could Not Confirm Your Score Was Saved/)).toBeVisible();
   await expect(page.getByText('Practice Score Saved To Your Profile.')).toHaveCount(0);
+  expect(await academyEventCount(page, 'lab_complete')).toBe(1);
   expect(submissions).toHaveLength(1);
   expect(submissions[0]).toMatchObject({ labId: 'villain-story', mode: 'story_reading', totalCount: 8,
     metadata: { courseId: 'course-4-3', courseLabId: 'villain-story', completed: true } });
   expect(submissions[0].accuracyPct).toBe(Math.round(100 * submissions[0].correctCount / 8));
 });
+
+async function academyEventCount(page: Page, type: string): Promise<number> {
+  return page.evaluate(event => JSON.parse(sessionStorage.getItem('sp_academy_funnel_session_v1') || '{}').counts?.[event] || 0, type);
+}
+
+test('returning from Practice Lab keeps the same lesson view while another lesson counts', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page);
+  await gotoReady(page, BASE + '/hub/training/academy/phase-1/course-1-1');
+  const lessonSteps = page.getByRole('group', { name: 'Lesson steps' });
+  await expect(lessonSteps).toBeVisible();
+  await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(1);
+  await page.getByRole('button', { name: 'Practice Lab', exact: true }).click();
+  await expect(lessonSteps).toHaveCount(0);
+  await page.getByRole('button', { name: /^Lessons \(5\)$/i }).click();
+  await expect(lessonSteps).toBeVisible();
+  expect(await academyEventCount(page, 'lesson_view')).toBe(1);
+  const syllabus = page.getByRole('complementary', { name: 'Course Lessons' }).getByRole('button');
+  await syllabus.nth(1).click();
+  await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(2);
+  await syllabus.first().click();
+  await expect.poll(() => academyEventCount(page, 'lesson_view')).toBe(3);
+});
+
+
+test('PLO completion emits a single course event', async ({ page }) => {
+  await installMockAuthAndAcademyRoutes(page);
+  await gotoReady(page, BASE + '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap');
+  const choices = page.getByRole('group', { name: 'PLO hand choices' }).getByRole('button');
+  for (let hand = 0; hand < 8; hand++) {
+    await choices.first().click();
+    await page.getByRole('button', { name: /Next PLO Hand|View PLO Summary/i }).click();
+  }
+  await expect.poll(() => academyEventCount(page, 'lab_complete')).toBe(1);
+});
+
+for (const [entry, path] of [
+  ['course', '/hub/training/academy/phase-5/course-5-4?tab=lab'],
+  ['standalone', '/hub/training/academy/felt-lab'],
+]) {
+  test(`Felt Lab emits a single completion event from its ${entry} entry`, async ({ page }) => {
+    await installMockAuthAndAcademyRoutes(page);
+    await gotoReady(page, BASE + path);
+    await page.getByText('Table Settings And Practice Levels', { exact: true }).click();
+    await page.getByRole('tab', { name: /Phase 1/i }).click();
+    await page.getByText('Table Settings And Practice Levels', { exact: true }).click();
+    for (let hand = 0; hand < 5; hand++) {
+      await page.getByRole('button', { name: /^Fold/i }).click();
+      await page.getByRole('button', { name: /^Deal Hand|^View Jarvis Coaching Scorecard/i }).click();
+    }
+    await expect.poll(() => academyEventCount(page, 'lab_complete')).toBe(1);
+  });
+}

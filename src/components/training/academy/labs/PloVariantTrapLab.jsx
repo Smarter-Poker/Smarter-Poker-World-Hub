@@ -380,6 +380,7 @@ function normalizePloTab(rawMode) {
 export default function PloVariantTrapLab({
   initialMode = 'plo',
   onComplete,
+  courseContext,
   soundEnabled = true,
 }) {
   const arenaTheme = useClubArenaTableTheme('PLO');
@@ -436,12 +437,14 @@ export default function PloVariantTrapLab({
       const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
       const durationSec = Math.max(1, Math.round((Date.now() - runStartRef.current) / 1000));
 
-      recordAcademyFunnelEvent({
-        eventType: 'lab_complete',
-        labId: 'plo-variant-trap',
-        result: `${modeName}_${accuracyPct}pct`,
-        durationSec,
-      });
+      if (!courseContext) {
+        recordAcademyFunnelEvent({
+          eventType: 'lab_complete',
+          labId: 'plo-variant-trap',
+          result: `${modeName}_${accuracyPct}pct`,
+          durationSec,
+        });
+      }
 
       return reportAcademyLabRun(onComplete, {
         labId: 'plo-variant-trap',
@@ -454,7 +457,7 @@ export default function PloVariantTrapLab({
         completed: true,
       });
     },
-    [onComplete]
+    [courseContext, onComplete]
   );
 
   const ploSpot = PLO_TRAP_SPOTS[ploIdx];
