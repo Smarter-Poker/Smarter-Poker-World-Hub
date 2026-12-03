@@ -109598,7 +109598,7 @@
         },
         {
           "name": "getCoachingTip",
-          "line": 237,
+          "line": 250,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -109606,7 +109606,7 @@
         },
         {
           "name": "getNextGameSuggestion",
-          "line": 275,
+          "line": 288,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -109631,7 +109631,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 262,
+          "line": 275,
           "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Test Your Ranges Against A Simulated Coach' },",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -109639,7 +109639,7 @@
         },
         {
           "kind": "SIMULATED",
-          "line": 266,
+          "line": 279,
           "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Put It All Together Against A Simulated Coach' },",
           "disposition": "domain-simulation",
           "review": "accepted",
@@ -175027,7 +175027,7 @@
       {
         "file": "src/utils/shareCard.js",
         "kind": "SIMULATED",
-        "line": 262,
+        "line": 275,
         "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Test Your Ranges Against A Simulated Coach' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -175036,7 +175036,7 @@
       {
         "file": "src/utils/shareCard.js",
         "kind": "SIMULATED",
-        "line": 266,
+        "line": 279,
         "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Put It All Together Against A Simulated Coach' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -186858,7 +186858,7 @@
       {
         "file": "src/utils/shareCard.js",
         "name": "getCoachingTip",
-        "line": 237,
+        "line": 250,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -186876,7 +186876,7 @@
       {
         "file": "src/utils/shareCard.js",
         "name": "getNextGameSuggestion",
-        "line": 275,
+        "line": 288,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -191476,7 +191476,7 @@
       {
         "file": "src/utils/shareCard.js",
         "kind": "SIMULATED",
-        "line": 262,
+        "line": 275,
         "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Test Your Ranges Against A Simulated Coach' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -191485,7 +191485,7 @@
       {
         "file": "src/utils/shareCard.js",
         "kind": "SIMULATED",
-        "line": 266,
+        "line": 279,
         "excerpt": "high: { mode: 'tournament', title: 'Local VS Practice', reason: 'Put It All Together Against A Simulated Coach' },",
         "disposition": "domain-simulation",
         "review": "accepted",
@@ -203307,7 +203307,7 @@
       {
         "file": "src/utils/shareCard.js",
         "name": "getCoachingTip",
-        "line": 237,
+        "line": 250,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -203325,7 +203325,7 @@
       {
         "file": "src/utils/shareCard.js",
         "name": "getNextGameSuggestion",
-        "line": 275,
+        "line": 288,
         "references": 1,
         "exported": true,
         "defaultExport": false,
