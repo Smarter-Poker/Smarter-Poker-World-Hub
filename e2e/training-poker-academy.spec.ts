@@ -1285,3 +1285,18 @@ test.describe('First table touch path', () => {
     await page.goto(BASE + link.pathname + link.search + link.hash);
     await expect(page.getByRole('complementary', { name: 'Reported Academy Spot' })).toContainText('preflop');
 });
+
+
+test('a guest opening a graded quiz can start a playable preview on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await gotoReady(page, BASE + '/hub/training/academy/exam/course-3-4');
+  await expect(page.getByRole('link', { name: 'Sign In To Start Assessment' }))
+    .toHaveAttribute('href', '/auth/login?redirect=%2Fhub%2Ftraining%2Facademy%2Fexam%2Fcourse-3-4');
+  await Promise.all([
+    page.waitForURL('**/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1'),
+    page.getByRole('link', { name: 'Try A Free Lesson' }).click(),
+  ]);
+  await expect(page.getByRole('button', { name: 'Try the Practice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try the Practice' }).click();
+  await expect(page.getByRole('button', { name: 'Check My Understanding' })).toBeVisible();
+});

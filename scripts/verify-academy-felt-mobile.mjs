@@ -109,7 +109,7 @@ export async function verifyAcademyFeltMobile({ page, baseURL, report, auditUser
 export async function verifyFoundationHands({ page, baseURL, report }) {
   const link = (name) => page.getByRole('link', { name });
   const table = page.locator('[data-arena-table]');
-  const pot = async amount => assert.match(await table.locator('[data-arena-pot]').innerText(), new RegExp('\\b' + amount + ' chips?\\b', 'i'));
+  const pot = amount => table.locator('[data-arena-pot]').getByText(new RegExp('^' + amount + ' chips?$', 'i')).waitFor();
   async function chooseHand(id, title) {
     await page.goto(baseURL + '/hub/training/academy/felt-lab?drill=' + id, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', {name: title, exact: true}).waitFor();
@@ -147,7 +147,7 @@ export async function verifyFoundationHands({ page, baseURL, report }) {
   await chooseHand('fold', /Make a Good Fold/i);
   await pot(80);
   await link(/^Fold · Add 0$/i).tap();
-  await page.getByRole('heading', {name: /Good Fold/i}).waitFor();
+  await page.getByRole('heading', {name: 'Good Fold', exact: true}).waitFor();
   await pot(20);
   assert.equal(await table.locator('[data-arena-villain-cards]').count(), 0);
   await link(/^Explore a Possible River$/i).tap();
