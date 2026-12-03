@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { checkStrategyReveal, orderCatalogGames, selectCatalogGames } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
+import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
 import { readDeploymentIdentity } from '../scripts/training-phase6-production-delivery-attestation.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
@@ -177,4 +178,30 @@ test('course navigation waits for late HTTP acknowledgments and identifies missi
   const result = collectCourseViewReceipts(lessons, received);
   setTimeout(() => received.add(lessons[1].id), 10);
   assert.deepEqual(await result, { expected: 2, missing: [] });
+});
+
+
+test('warmup opens and reopens against the new document’s own progress receipt', async () => {
+  const origin = 'https://smarter.poker';
+  let documentURL = origin + '/hub/training/academy/felt-lab';
+  let pending;
+  let due = 1;
+  const page = {
+    async goto(url) {
+      documentURL = url;
+      if (url === 'about:blank') return;
+      assert.equal(url, origin + '/hub/poker-academy');
+      pending({ url: () => origin + '/api/training/academy/progress',
+        request: () => ({ method: () => 'GET' }), status: () => 200,
+        json: async () => ({ userId: AUDIT_UUID, summary: { dueWarmupCount: due } }) });
+    },
+    waitForResponse(matches) {
+      assert.equal(documentURL, 'about:blank', 'departing document must be unloaded before subscribing');
+      return new Promise(resolve => { pending = response => { assert.ok(matches(response)); resolve(response); }; });
+    },
+  };
+  assert.equal((await openWarmupProgress(page, origin, AUDIT_UUID)).summary.dueWarmupCount, 1);
+  due = 0;
+  assert.equal((await openWarmupProgress(page, origin, AUDIT_UUID)).summary.dueWarmupCount, 0);
+  await assert.rejects(openWarmupProgress(page, origin, 'wrong-account'));
 });
