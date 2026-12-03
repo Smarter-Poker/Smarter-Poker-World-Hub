@@ -484,6 +484,7 @@ export default function TriviaHubPage({ modeAvailability }) {
             <HubPageSummarySchema page="trivia" />
 
             <div className={`${styles.page} smarterdesign`} style={{ background: 'var(--tc-black, #040d18)' }}>
+                <span className={styles.horizontalClip} hidden />
                 <UniversalHeader
                     pageDepth={1}
                     commandMenuOpen={menuOpen}
