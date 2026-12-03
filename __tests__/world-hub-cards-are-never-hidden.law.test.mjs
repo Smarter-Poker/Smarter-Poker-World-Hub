@@ -42,7 +42,7 @@ test('Customize My Hub and search offer every card to every account', () => {
 
 test('every expected card id still exists on the hub', () => {
     const registry = read('src/orbs/manifest/registry.ts');
-    for (const id of ['club-arena', 'trivia', 'personal-assistant', 'training', 'club-commander', 'toke-tracker', 'marketplace', 'news', 'video-library', 'social-media', 'bankroll-manager', 'poker-tools', 'preflop-charts', 'poker-near-me']) {
+    for (const id of ['club-arena', 'trivia', 'personal-assistant', 'training', 'poker-academy', 'club-commander', 'toke-tracker', 'marketplace', 'news', 'video-library', 'social-media', 'bankroll-manager', 'poker-tools', 'preflop-charts', 'poker-near-me']) {
         assert.match(registry, new RegExp(`id: '${id}'`), `${id} card missing`);
     }
 });

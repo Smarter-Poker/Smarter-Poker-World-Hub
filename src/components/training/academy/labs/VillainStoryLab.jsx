@@ -31,7 +31,7 @@ import {
   VolumeX,
   XCircle,
 } from 'lucide-react';
-import Card from '../../Card';
+import AcademyHandDiagram from '../AcademyHandDiagram';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { trainingSounds } from '../../../../utils/trainingSounds';
@@ -914,9 +914,7 @@ export default function VillainStoryLab({
                 padding: '18px 14px',
                 borderRadius: 8,
                 border: '2px solid #283654',
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+                background: '#081829',
                 display: 'grid',
                 gap: 14,
               }}
@@ -957,7 +955,7 @@ export default function VillainStoryLab({
                     disabled={activeStreetIdx === 0}
                     aria-label="Previous Street"
                     style={{
-                      minHeight: 34,
+                      minHeight: 44,
                       minWidth: 34,
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -980,7 +978,7 @@ export default function VillainStoryLab({
                         aria-pressed={isCurrent}
                         onClick={() => setActiveStreetIdx(sIdx)}
                         style={{
-                          minHeight: 34,
+                          minHeight: 44,
                           padding: '0 10px',
                           borderRadius: 6,
                           border: isCurrent
@@ -1003,7 +1001,7 @@ export default function VillainStoryLab({
                     disabled={activeStreetIdx === 3}
                     aria-label="Next Street"
                     style={{
-                      minHeight: 34,
+                      minHeight: 44,
                       minWidth: 34,
                       borderRadius: 6,
                       border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -1020,83 +1018,9 @@ export default function VillainStoryLab({
                 </div>
               </div>
 
-              {/* Community Board + Hero Cards */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                  gap: 12,
-                  alignItems: 'center',
-                }}
-              >
-                <div style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#E2E8F0',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      marginBottom: 8,
-                    }}
-                  >
-                    Board ({currentStreet.label} · Pot {currentStreet.potText})
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
-                    {spot.board.map((c, bIdx) => {
-                      const isFaceUp = bIdx < dealtBoardCount;
-                      return (
-                        <Card
-                          key={`${spot.id}-b-${c.rank}${c.suit}`}
-                          rank={c.rank}
-                          suit={c.suit}
-                          faceDown={!isFaceUp}
-                          size="small"
-                          animate="none"
-                          fourColorDeck={prefs.fourColorDeck}
-                          cardBackUrl={arenaTheme?.cardBackUrl}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    textAlign: 'center',
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    background: 'rgba(6, 16, 31, 0.8)',
-                    border: '1px solid rgba(56, 189, 248, 0.34)',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#00D4FF',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      marginBottom: 8,
-                    }}
-                  >
-                    Your Hand ({spot.heroPos})
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-                    {spot.hero.map((c) => (
-                      <Card
-                        key={`${spot.id}-h-${c.rank}${c.suit}`}
-                        rank={c.rank}
-                        suit={c.suit}
-                        size="medium"
-                        animate="none"
-                        fourColorDeck={prefs.fourColorDeck}
-                        cardBackUrl={arenaTheme?.cardBackUrl}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <AcademyHandDiagram hero={spot.hero} board={spot.board.slice(0, dealtBoardCount)}
+                heroPosition={spot.heroPos} opponents={[spot.villainPos]}
+                fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
 
               {/* Active Street Action Highlight */}
               <div

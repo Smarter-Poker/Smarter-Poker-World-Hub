@@ -6,6 +6,7 @@
  * ===========================================================================
  */
 
+import styles from './AcademyCourse.module.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -376,9 +377,6 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     <div
       role="presentation"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
-      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -393,6 +391,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       }}
     >
       <div
+        className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -419,10 +418,10 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             <BookOpen size={20} color="#00D4FF" aria-hidden="true" />
             <div>
               <h2 id="lingo-vault-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-                120-Term Poker Lingo &amp; Etiquette Vault
+                Poker Glossary
               </h2>
               <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                Plain-English Table Talk, Hand Shorthand &amp; Official Live Rules
+                Look Up A Poker Word Or Practice With Flashcards.
               </span>
             </div>
           </div>
@@ -460,7 +459,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 }}
               >
                 <Layers size={14} aria-hidden="true" />
-                <span>Browse All (120+)</span>
+                <span>Browse Terms</span>
               </button>
 
               <button
@@ -493,7 +492,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Lingo Vault"
+              className={styles.dialogClose}
+              aria-label="Close Poker Glossary"
               style={{
                 minWidth: 44,
                 minHeight: 44,
@@ -523,7 +523,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 setQuery(e.target.value);
                 setFlipped(false);
               }}
-              placeholder="Search Lingo (e.g., String Bet, 3-Bet, Kicker, Nuts)..."
+              placeholder="Search a term, such as “flop” or “call”"
               aria-label="Search poker lingo terms"
               style={{
                 width: '100%',

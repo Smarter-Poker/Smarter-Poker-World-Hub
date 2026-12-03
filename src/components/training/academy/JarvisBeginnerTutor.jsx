@@ -8,6 +8,7 @@
  * ===========================================================================
  */
 
+import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot,
@@ -178,7 +179,8 @@ export default function JarvisBeginnerTutor({
   defaultOpen = false,
 }) {
   const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
-  const [showQuickTopics, setShowQuickTopics] = useState(true);
+  const [showQuickTopics, setShowQuickTopics] = useState(false);
+  const toggleRef = useRef(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -370,6 +372,14 @@ export default function JarvisBeginnerTutor({
 
   return (
     <div
+      className={`smarterdesign sd-panel ${styles.tutor}`}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          setOpen(false);
+          toggleRef.current?.focus();
+        }
+      }}
       style={{
         marginTop: 20,
         borderRadius: 8,
@@ -380,6 +390,7 @@ export default function JarvisBeginnerTutor({
     >
       <button
         type="button"
+        ref={toggleRef}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="jarvis-beginner-tutor-panel"
@@ -402,10 +413,10 @@ export default function JarvisBeginnerTutor({
           <Bot size={18} color="#00D4FF" aria-hidden="true" />
           <span>
             <strong style={{ fontSize: 14, display: 'block' }}>
-              Ask Jarvis - Explain Like I Am Brand New
+              Ask Jarvis About This Lesson
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
-              Phase {phaseNumber} Zero-Jargon Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
+              Phase {phaseNumber} Poker Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
               {turnCount > 0 ? ` · ${turnCount}/${MAX_THREAD_TURNS} Turns` : ''}
             </span>
           </span>

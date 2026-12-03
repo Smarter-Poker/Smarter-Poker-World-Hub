@@ -108,9 +108,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-1': {
     id: 'lesson-3-1-1',
     phaseNumber: 3,
-    headline: 'How To Read The 13x13 Poker Hand Grid (Pairs, Suited, Offsuit)',
+    headline: 'Read a Starting-Hand Chart',
     summary:
-      'Every single two-card Texas Hold’em starting hand lives inside one 13-by-13 square called the 169 Hand Matrix. Master its three zones and you can read any poker chart in seconds.',
+      'Each square represents two starting ranks. Pairs run down the diagonal. Suited and offsuit versions of a hand sit on opposite sides.',
+    workedExample:
+      'Find AA on a starting-hand chart, then AKs and AKo. The last two share their ranks but occupy separate cells because only one has matching suits.',
     durationMin: 5,
     sections: [
       {
@@ -161,12 +163,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Where do suited hands live on a standard 13x13 poker hand matrix, and how many exact combinations does each suited cell represent?',
       options: [
-        'Upper-right triangle above the diagonal; 4 combinations each',
         'Lower-left triangle below the diagonal; 12 combinations each',
         'Along the main diagonal; 6 combinations each',
         'Upper-right triangle above the diagonal; 6 combinations each',
+        'Upper-right triangle above the diagonal; 4 combinations each',
       ],
-      answerIndex: 0,
+      answerIndex: 3,
       feedback: `Suited hands always occupy the upper-right triangle above the pocket-pair diagonal, and each suited class (such as AQs) has exactly ${SUITED_COMBOS} combinations - one for spades, hearts, diamonds, and clubs.`,
     },
   },
@@ -174,9 +176,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-2': {
     id: 'lesson-3-1-2',
     phaseNumber: 3,
-    headline: 'The 5 Beginner Hand Tiers: From Pocket Aces To Auto-Folds',
+    headline: 'Compare Starting Hands',
     summary:
-      'Instead of memorizing 169 individual rules on Day 11, sort every starting hand into 5 intuitive strength tiers so you immediately know whether to raise, play selectively, or muck.',
+      'A pair is already made. High cards can make strong pairs, while close ranks and matching suits can help make straights and flushes.',
+    workedExample:
+      'Compare a pair of aces with seven-two in different suits. The aces start with a made pair. Seven-two usually needs more help from the board.',
     durationMin: 6,
     sections: [
       {
@@ -223,8 +227,13 @@ export const PHASE_3_LESSONS = Object.freeze({
     lingoSlugs: ['range', 'rfi', 'in-position'],
     quickCheck: {
       prompt: 'Which starting hand belongs in Tier 5 (Auto-Fold from early/middle seats) rather than Tier 3 or Tier 4?',
-      options: ['K6o', 'JTs', '88', 'AQs'],
-      answerIndex: 0,
+      options: [
+        'AQs',
+        'JTs',
+        'K6o',
+        '88',
+      ],
+      answerIndex: 2,
       feedback: 'K6o is an offsuit disconnected hand with severe kicker domination issues and poor playability. JTs, 88, and AQs all belong in playable tiers with strong equity or postflop flexibility.',
     },
   },
@@ -232,9 +241,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-3': {
     id: 'lesson-3-1-3',
     phaseNumber: 3,
-    headline: 'Suitedness & Connectivity: Why Suited Only Adds about 2.5% Raw Equity',
+    headline: 'Look for Connected Cards',
     summary:
-      'Being suited helps a hand play smoother after the flop, but it adds far less raw all-in equity than beginners believe. Learn what suitedness and connectivity actually buy you.',
+      'Matching suits create flush possibilities. Nearby ranks create straight possibilities. Check the ranks and your position before deciding to enter.',
+    workedExample:
+      'Eight-seven of hearts can make a flush with three more hearts. It can also make a straight on a board containing six, nine and ten.',
     durationMin: 5,
     sections: [
       {
@@ -286,12 +297,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Roughly how much raw preflop equity does being suited add to a starting hand compared to its offsuit version?',
       options: [
-        'About 2.5% to 3.5%',
-        'About 15% to 20%',
-        'About 10% to 12%',
         'Zero - suits have no effect on equity',
+        'About 2.5% to 3.5%',
+        'About 10% to 12%',
+        'About 15% to 20%',
       ],
-      answerIndex: 0,
+      answerIndex: 1,
       feedback: 'Being suited adds only about 2.5% to 3.5% raw preflop equity. Its bigger strategic benefit is postflop playability through flush draws and backdoor draws when paired with decent ranks or connectivity.',
     },
   },
@@ -299,9 +310,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-4': {
     id: 'lesson-3-1-4',
     phaseNumber: 3,
-    headline: 'Domination & Reverse Implied Odds: The A5o / K8o Beginner Trap',
+    headline: 'When a Pair Is Second Best',
     summary:
-      'The costliest beginner mistake is not missing a flop - it is hitting top pair with a weak kicker against a better Ace or King and paying off three streets.',
+      'Two players can pair the same high card. If one holds ace-king and the other ace-five, the king often decides who wins.',
+    workedExample:
+      'You hold ace-five and your opponent holds ace-king. On ace-nine-three-two-eight with no flush, both have a pair of aces. The king beats your kicker.',
     durationMin: 6,
     sections: [
       {
@@ -353,12 +366,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You hold K♦ 8♣ and call an Under the Gun raise. The flop comes K♠ 6♥ 2♣. Why is this a classic reverse implied odds spot?',
       options: [
-        'Your opponent’s UTG range contains many stronger Kings (AK, KQ, KJ) that dominate you and win a big pot while worse hands fold.',
-        'Your King-high pair automatically beats every pocket pair in the deck.',
         'You have 9 outs to improve to a straight by the river.',
         'Reverse implied odds only apply when the board has three cards of the same suit.',
+        'Your opponent’s UTG range contains many stronger Kings (AK, KQ, KJ) that dominate you and win a big pot while worse hands fold.',
+        'Your King-high pair automatically beats every pocket pair in the deck.',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: 'An UTG raiser’s range is packed with AK, KQ, and KJ. When a King falls, worse hands rarely pay you off while stronger Kings extract huge value from your dominated top pair.',
     },
   },
@@ -366,9 +379,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-1-5': {
     id: 'lesson-3-1-5',
     phaseNumber: 3,
-    headline: 'Patience Pays: Why Folding about 75% Preflop Instantly Prints Win-Rate',
+    headline: 'Fold and Wait for a Better Spot',
     summary:
-      'Most losing beginners play 45% to 65% of their hands out of boredom. Disciplined winning players fold roughly 75% of hands preflop and enter pots with a built-in equity edge.',
+      'Folding before the flop is a normal part of poker. The decision depends on your cards, seat, stack and the action ahead of you.',
+    workedExample:
+      'A player raises before your turn and you hold seven-two in different suits. Folding keeps your remaining chips for another deal.',
     durationMin: 5,
     sections: [
       {
@@ -418,12 +433,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'What is a healthy overall VPIP (voluntary preflop play percentage) for a disciplined 6-max Tight-Aggressive player?',
       options: [
-        'Roughly 22% to 26% (folding about 75% of hands preflop)',
         'Roughly 55% to 65% to see lots of flops',
-        'Roughly 5% - only pocket Aces and Kings',
         'Over 80% so opponents cannot read you',
+        'Roughly 5% - only pocket Aces and Kings',
+        'Roughly 22% to 26% (folding about 75% of hands preflop)',
       ],
-      answerIndex: 0,
+      answerIndex: 3,
       feedback: 'A disciplined 6-max TAG player enters roughly 22%-26% of pots voluntarily (and about 17%-21% at 9-max), folding around three-quarters of starting hands preflop to enter pots with an equity and positional edge.',
     },
   },
@@ -435,9 +450,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-1': {
     id: 'lesson-3-2-1',
     phaseNumber: 3,
-    headline: 'Never Open-Limp: 3 Mathematical Reasons Raising First In Wins More',
+    headline: 'Be First to Raise',
     summary:
-      'When everyone folds to you preflop, your only two profitable buttons are Raise or Fold. Learn the three mathematical reasons why open-limping silently destroys win-rate.',
+      'When everyone folds to you, raising can win the blinds immediately or build a pot with a strong hand. Think about what a call would achieve before putting chips in.',
+    workedExample:
+      'Everyone folds to you and you hold two queens. A raise asks anyone who wants to continue to put more chips into a pot you often lead.',
     durationMin: 5,
     sections: [
       {
@@ -488,12 +505,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Which of the following is NOT one of the 3 core mathematical reasons to Raise First In instead of open-limping?',
       options: [
+        'Raising preserves postflop betting initiative and disguises your hand strength',
+        'Raising thins the field so your equity holds up heads-up instead of 5-way',
         'Raising guarantees you will flop top pair more often than limping',
         'Raising creates immediate fold equity to win the blinds uncontested',
-        'Raising thins the field so your equity holds up heads-up instead of 5-way',
-        'Raising preserves postflop betting initiative and disguises your hand strength',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: 'The deck does not care whether you raised or limped - raising never changes what cards fall. It wins more because of fold equity, field thinning, and postflop initiative.',
     },
   },
@@ -501,9 +518,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-2': {
     id: 'lesson-3-2-2',
     phaseNumber: 3,
-    headline: 'Early Position (UTG / UTG+1): The Disciplined about 15% Core',
+    headline: 'Starting From Early Position',
     summary:
-      'Acting first preflop means facing the maximum number of unknown hands behind you and playing out of position postflop. Build a rock-solid about 15% UTG opening core.',
+      'With several players still to act, someone may wake up with a strong hand. Begin with hands that can stand up to a raise.',
+    workedExample:
+      'From the earliest seat you have king-eight of different suits. Five people behind you could hold a stronger king or a pair. You can pass on this hand.',
     durationMin: 5,
     sections: [
       {
@@ -552,8 +571,13 @@ export const PHASE_3_LESSONS = Object.freeze({
     lingoSlugs: ['rfi', 'out-of-position', 'range-advantage'],
     quickCheck: {
       prompt: 'At a standard 6-max table, action starts on you Under the Gun (UTG). Which hand is a clear FOLD from this seat?',
-      options: ['A8o', 'KQs', '88', 'AJs'],
-      answerIndex: 0,
+      options: [
+        '88',
+        'KQs',
+        'A8o',
+        'AJs',
+      ],
+      answerIndex: 2,
       feedback: 'A8o is a weak offsuit Ace with severe domination problems against 5 unseen hands behind you. KQs, 88, and AJs all sit comfortably inside a disciplined about 15% 6-max UTG opening range.',
     },
   },
@@ -561,9 +585,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-3': {
     id: 'lesson-3-2-3',
     phaseNumber: 3,
-    headline: 'Middle & Hijack Expansion: Adding Suited Broadways & Medium Pairs',
+    headline: 'Add Hands in Middle Position',
     summary:
-      'Once early seats fold, fewer players remain behind you. Learn exactly which pocket pairs, suited Aces, and suited connectors unlock in Middle Position and the Hijack (about 20%-24%).',
+      'Fewer players remain behind you in middle position. Some pairs and high suited cards become easier to play when the action folds to you.',
+    workedExample:
+      'You have two nines with only three players left to act. Compare this spot with holding nines before eight other people have acted.',
     durationMin: 5,
     sections: [
       {
@@ -614,12 +640,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Moving from UTG (about 15%) to the Hijack (about 20%-24%) at 6-max, which group of hands makes the cleanest expansion?',
       options: [
-        'Medium-small pairs (55-44), suited wheel Aces (A5s-A2s), and suited connectors (98s-87s)',
-        'Weak offsuit Aces (A7o-A2o) and offsuit Kings (K8o-K5o)',
         'Any two offsuit cards ten or lower (97o, 86o, 75o)',
+        'Weak offsuit Aces (A7o-A2o) and offsuit Kings (K8o-K5o)',
         'No change - UTG and Hijack should play identical ranges',
+        'Medium-small pairs (55-44), suited wheel Aces (A5s-A2s), and suited connectors (98s-87s)',
       ],
-      answerIndex: 0,
+      answerIndex: 3,
       feedback: 'Expanding from UTG to HJ prioritizes high-playability suited hands (A5s-A2s, 98s, 87s) and medium/small pairs rather than dominated offsuit trash.',
     },
   },
@@ -627,9 +653,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-4': {
     id: 'lesson-3-2-4',
     phaseNumber: 3,
-    headline: 'Cutoff & Button Power: Opening Wide With Positional Advantage',
+    headline: 'Open From Late Position',
     summary:
-      'The Cutoff (about 28%) and Button (about 42%+) are the twin profit engines of Texas Hold’em. Learn why position lets you open wide and print chips stealing blinds.',
+      'Near the button, you often get to act last after the flop. This makes some hands playable that you would fold from an earlier seat.',
+    workedExample:
+      'You are on the button with ace-seven suited and everyone folds to you. Consider a raise, then plan what to do if a blind re-raises.',
     durationMin: 6,
     sections: [
       {
@@ -685,8 +713,8 @@ export const PHASE_3_LESSONS = Object.freeze({
       options: [
         'Raise First In (open-raise about 2.5BB)',
         'Fold - K6s is only playable in the Big Blind',
-        'Open-limp for 1BB to see a cheap flop',
         'Shove all-in for 100BB to protect your King',
+        'Open-limp for 1BB to see a cheap flop',
       ],
       answerIndex: 0,
       feedback: 'K6s is a clear, profitable Button open-raise (about 42% range). Only the two blinds remain behind you, you hold a King blocker and flush potential, and you will play every postflop street in position.',
@@ -696,9 +724,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-2-5': {
     id: 'lesson-3-2-5',
     phaseNumber: 3,
-    headline: 'Open Sizing (2.5BB Online / 3BB+1BB Per Limper Live) & Small Blind Play',
+    headline: 'Choose an Opening Size',
     summary:
-      'Pick one clean, consistent preflop raise size so you never telegraph your hand strength, adjust cleanly for live limpers, and handle the tricky Small Blind with confidence.',
+      'An opening raise sets the price to play. Measure it in big blinds and consider how many players have already entered.',
+    workedExample:
+      'At blinds of 1 and 2, a raise to 6 is three big blinds. Announce the total as “raise to six” so the table hears the price.',
     durationMin: 6,
     sections: [
       {
@@ -753,12 +783,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You are on the Button in a 1/2 live cash game (3BB = $6 standard open). Two players limp in front of you for $2 each, and you look down at A♠ Q♠. What is the best isolation raise size?',
       options: [
-        '$10 to $12 (standard open + 1BB per limper, slightly larger live)',
         '$4 (minimum raise to keep everyone in)',
         '$2 (limp behind to disguise your hand)',
+        '$10 to $12 (standard open + 1BB per limper, slightly larger live)',
         '$40 (20BB shove to end the hand now)',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: 'Adding at least 1BB per limper on top of your standard open ($6 base + $4 for two limpers = $10-$12 live) thins the field, punishes weak limps, and builds a pot in position with AQs.',
     },
   },
@@ -770,9 +800,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-3-1': {
     id: 'lesson-3-3-1',
     phaseNumber: 3,
-    headline: 'The Gap Concept: Why Calling A Raise Requires Stronger Cards Than Opening',
+    headline: 'Face an Opening Raise',
     summary:
-      'A hand strong enough to open-raise first in is often a clear fold once someone else has already raised. Master David Sklansky’s Gap Concept to stop bleeding chips to stronger ranges.',
+      'A player has already shown strength by raising. Ask how your cards compare with the hands they might have and who can act after you.',
+    workedExample:
+      'Someone raises and you hold king-jack. Compare your hand with ace-king and king-queen, two stronger hands the raiser might have.',
     durationMin: 5,
     sections: [
       {
@@ -822,12 +854,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Why does the Gap Concept dictate that you need a stronger hand to CALL an UTG raise than to open-raise first in yourself?',
       options: [
+        'Because calling costs twice as many chips as raising first in',
         'Because calling gives you zero fold equity and forces you to face a tight, already-filtered raising range',
         'Because the rules require callers to show their cards first at showdown',
-        'Because calling costs twice as many chips as raising first in',
         'Because pocket pairs cannot hit sets when you call a raise',
       ],
-      answerIndex: 0,
+      answerIndex: 1,
       feedback: 'When you call a raise, you surrender all chance of winning the pot immediately AND you are now battling an opponent who voluntarily represented a strong top-15% range instead of random cards.',
     },
   },
@@ -835,9 +867,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-3-2': {
     id: 'lesson-3-3-2',
     phaseNumber: 3,
-    headline: '3-Betting For Value (QQ+, AK) vs. 3-Betting Light With Blockers',
+    headline: 'Understand a Re-Raise',
     summary:
-      'Re-raising preflop (a 3-bet) builds huge pots with monsters, isolates opponents in position, and wins dead money with smart blocker bluffs. Learn both halves of a balanced 3-bet range.',
+      'Raising an opening raise is called a three-bet. Strong hands can welcome calls. A bluff instead needs opponents to fold often enough.',
+    workedExample:
+      'The big blind is 2. An opponent raises to 6 and you re-raise to 18 with two aces. Your re-raise is the three-bet.',
     durationMin: 6,
     sections: [
       {
@@ -901,9 +935,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-3-3': {
     id: 'lesson-3-3-3',
     phaseNumber: 3,
-    headline: 'Big Blind Defense: Closing The Action With A 1BB Discount',
+    headline: 'Defend the Big Blind',
     summary:
-      'The Big Blind is the one seat where you should call raises significantly wider - because you already have 1BB invested and nobody behind you can re-raise.',
+      'Your posted big blind already counts toward the call. Check how much more you need, the size of the pot and whether another player can raise.',
+    workedExample:
+      'You posted 2 and face a raise to 5. You need 3 more to call. A player who has posted nothing would need all 5.',
     durationMin: 6,
     sections: [
       {
@@ -959,12 +995,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Facing a 2.5BB Button open, you sit in the Big Blind (1BB already posted, 0.5BB in SB). How much raw equity does your 1.5BB call need on pot odds?',
       options: [
-        `${BB_DEFENSE_VS_25} (1.5BB divided by the 5.5BB final pot)`,
         `${COLD_CALL_VS_25} (same as calling from the Cutoff)`,
-        '50% - you always need to be a favorite to call',
         '10% - because you close the action',
+        '50% - you always need to be a favorite to call',
+        `${BB_DEFENSE_VS_25} (1.5BB divided by the 5.5BB final pot)`,
       ],
-      answerIndex: 0,
+      answerIndex: 3,
       feedback: `Calling 1.5BB into a 4BB pot creates a 5.5BB total pot: 1.5 / 5.5 = ${BB_DEFENSE_VS_25}. That discount plus closing the action is why the Big Blind defends much wider than other seats.`,
     },
   },
@@ -972,9 +1008,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-3-4': {
     id: 'lesson-3-3-4',
     phaseNumber: 3,
-    headline: 'Squeezing Against An Opener Plus Callers To Win Dead Money',
+    headline: 'Raise After a Raise and a Call',
     summary:
-      'When an opponent open-raises and one or more players flat-call in between, a large 3-bet - called a Squeeze - punishes capped calling ranges and sweeps up huge dead money.',
+      'A re-raise after one player opens and another calls is called a squeeze. Consider both opponents before committing chips.',
+    workedExample:
+      'A player raises to 6, another calls 6 and you raise to 24. Both the opener and the caller must now decide whether to continue.',
     durationMin: 5,
     sections: [
       {
@@ -1025,12 +1063,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Cutoff opens to 2.5BB, Button calls 2.5BB, and you hold Q♠ Q♥ in the Big Blind. What is the strongest play and sizing?',
       options: [
-        'Squeeze (3-bet) large to about 12BB-13BB to punish the capped caller and isolate or win dead money',
-        'Flat-call 1.5BB to trap both players out of position',
         'Mini-raise to 5.5BB so both players definitely call',
         'Fold because two opponents already like their hands',
+        'Squeeze (3-bet) large to about 12BB-13BB to punish the capped caller and isolate or win dead money',
+        'Flat-call 1.5BB to trap both players out of position',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: 'Pocket Queens is a prime value squeeze. Going to about 12BB-13BB OOP accounts for both the extra caller and positional disadvantage, preventing a multiway trap while charging worse hands heavily.',
     },
   },
@@ -1038,9 +1076,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-3-5': {
     id: 'lesson-3-3-5',
     phaseNumber: 3,
-    headline: 'Escaping Cold-Call Traps From Small Blind & Early Seats',
+    headline: 'Think Before Calling',
     summary:
-      'Calling a raise from the Small Blind or early seats is one of the highest-leak plays in poker. Discover the 3-Bet-or-Fold Small Blind rule that instantly plugs this leak.',
+      'Calling a raise with players still behind you leaves the betting open. A later player may raise again and change the price.',
+    workedExample:
+      'You call a raise from the small blind. The big blind can still raise, so your call did not guarantee seeing the flop at that price.',
     durationMin: 5,
     sections: [
       {
@@ -1091,12 +1131,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Action opens from Hijack to 2.5BB, folds to you in the Small Blind with K♦ T♣ (100BB deep). What is the most profitable long-term play?',
       options: [
-        'Fold cleanly - follow the Small Blind 3-Bet-or-Fold rule and avoid a dominated OOP trap',
         'Call 2BB because you already have 0.5BB in the pot',
         'Call 2BB and hope the Big Blind checks so you see a cheap flop',
         '3-Bet all-in for 100BB to force a fold',
+        'Fold cleanly - follow the Small Blind 3-Bet-or-Fold rule and avoid a dominated OOP trap',
       ],
-      answerIndex: 0,
+      answerIndex: 3,
       feedback: 'KTo is easily dominated by a Hijack open and plays terribly out of position with the Big Blind still left to act. Following the SB 3-Bet-or-Fold rule saves huge chips.',
     },
   },
@@ -1108,9 +1148,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-4-1': {
     id: 'lesson-3-4-1',
     phaseNumber: 3,
-    headline: 'Counting Clean vs. Dirty Outs (Flush=9, OESD=8, Gutshot=4, Set=2)',
+    headline: 'Count Helpful Cards',
     summary:
-      'An "out" is an unseen card left in the deck that improves your hand into the likely winner. Learn the core draw counts and how to discount "dirty" outs that actually hand your opponent a bigger monster.',
+      'An out is an unseen card that can improve your hand to a winner. Count each candidate once, and consider whether it also improves your opponent.',
+    workedExample:
+      'You hold two hearts and the flop has two more hearts. Thirteen hearts exist and four are visible to you, leaving nine unseen hearts.',
     durationMin: 6,
     sections: [
       {
@@ -1164,9 +1206,9 @@ export const PHASE_3_LESSONS = Object.freeze({
       prompt: 'You hold J♣ T♣ on a K♥ 9♥ 4♦ flop (a gutshot to a Queen). If your opponent could easily hold a flush draw in hearts, how many CLEAN outs do you have to an unbeatable straight?',
       options: [
         '3 clean outs (Q♠, Q♦, Q♣ - discounting the Q♥ because it completes a heart flush)',
+        '12 clean outs (Queens, Jacks, and Tens)',
         '4 clean outs (every Queen is always clean)',
         '8 clean outs (all Queens and Tens)',
-        '12 clean outs (Queens, Jacks, and Tens)',
       ],
       answerIndex: 0,
       feedback: 'A gutshot has 4 raw outs (four Queens), but the Q♥ is a dirty out on a two-heart board because it can complete an opponent’s heart flush - leaving 3 clean non-heart Queens.',
@@ -1176,9 +1218,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-4-2': {
     id: 'lesson-3-4-2',
     phaseNumber: 3,
-    headline: 'The Rule Of 4 And 2: Instant Mental Equity vs. Exact Deck Odds',
+    headline: 'Estimate a Draw',
     summary:
-      'You do not need a calculator at the poker table. Multiply your outs by 4 on the flop or by 2 on the turn to estimate your exact equity in one second - and know the two places where the shortcut bends.',
+      'With one card to come, twice your number of outs gives a rough percentage chance to hit. With two cards to come, four times your outs is a rough guide for common draws.',
+    workedExample:
+      'With nine outs and one card left, estimate about 18% using the rule of two. This is a quick approximation when making a decision.',
     durationMin: 6,
     sections: [
       {
@@ -1227,12 +1271,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'You hold a clean 8-out open-ended straight draw on the TURN (one card left to come). Using the Rule of 2 and exact deck odds, roughly how often do you hit on the river?',
       options: [
-        `Rule of 2 gives ${OESD_R2} (exact deck odds: ${OESD_RIVER})`,
-        `Rule of 2 gives ${OESD_R4} (exact deck odds: ${OESD_BY_RIVER})`,
         `Rule of 2 gives ${GUTSHOT_R2} (exact deck odds: ${GUTSHOT_RIVER})`,
+        `Rule of 2 gives ${OESD_R4} (exact deck odds: ${OESD_BY_RIVER})`,
+        `Rule of 2 gives ${OESD_R2} (exact deck odds: ${OESD_RIVER})`,
         'Exactly 25% because there are 4 suits',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: `With 1 card left to come on the turn, multiply 8 outs by 2 to get ${OESD_R2}. The exact deck probability is 8 / ${UNSEEN_ON_TURN} = ${OESD_RIVER}.`,
     },
   },
@@ -1240,9 +1284,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-4-3': {
     id: 'lesson-3-4-3',
     phaseNumber: 3,
-    headline: 'Pot Odds Made Dead-Simple: The 4 Sizing Cheat Numbers (20/25/29/33%)',
+    headline: 'Work Out the Price of a Call',
     summary:
-      'Stop dividing messy chip totals at the table. Memorize four exact sizing-to-equity cheat numbers and instantly know whether calling a bet is mathematically profitable.',
+      'Divide the chips you must call by the pot after your call. That fraction tells you how often you need to win to break even when there is no further betting.',
+    workedExample:
+      'The pot already contains 30 chips after your opponent’s bet. Calling costs 10. You would invest 10 of a final 40, so your break-even chance is 25%.',
     durationMin: 6,
     sections: [
       {
@@ -1293,12 +1339,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'The pot on the turn is 120 chips and your opponent bets 60 chips (a 1/2 pot bet). What exact equity do you need to break even on a call?',
       options: [
-        `${POT_ODDS_HALF} (60 to win a final pot of 240)`,
         `${POT_ODDS_FULL} (60 divided by 180)`,
         '50% (you must win at least half the time)',
+        `${POT_ODDS_HALF} (60 to win a final pot of 240)`,
         `${POT_ODDS_THIRD} (60 divided by 300)`,
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: `A 1/2 pot bet (60 into 120) puts 180 in the middle before you act. Calling 60 makes the final pot 240: 60 / 240 = ${POT_ODDS_HALF}.`,
     },
   },
@@ -1306,9 +1352,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-4-4': {
     id: 'lesson-3-4-4',
     phaseNumber: 3,
-    headline: 'Expected Value (+EV) & Implied Odds (Set-Mining & Suited Draws)',
+    headline: 'Look Beyond This One Result',
     summary:
-      'Expected Value (+EV) is the compass of winning poker, and Implied Odds explain when it pays to call with slightly worse direct odds because you will win a giant stack when you hit.',
+      'Expected value describes the average result of repeating a decision. Chips you might win later can matter, but those future calls are uncertain.',
+    workedExample:
+      'A call could be profitable on average even if it loses this particular hand. Write down both the possible wins and losses before judging it.',
     durationMin: 6,
     sections: [
       {
@@ -1360,9 +1408,9 @@ export const PHASE_3_LESSONS = Object.freeze({
       prompt: 'An opponent opens to 4BB and you consider calling with 4♥ 4♣ purely to flop a set. Using the 15:1 Set-Mining Rule, what minimum effective stack depth should both players have?',
       options: [
         'At least 60BB (15 × 4BB)',
+        'Stack depth does not matter when set-mining',
         'At least 16BB (4 × 4BB)',
         'At least 30BB (7.5 × 4BB)',
-        'Stack depth does not matter when set-mining',
       ],
       answerIndex: 0,
       feedback: `With a pocket pair flopping a set only ${FLOP_SET_PCT} of the time (about 1 in 8.5), the 15:1 rule requires at least 15 × 4BB = 60BB effective stacks so your postflop payouts cover the times you miss or do not get full action.`,
@@ -1372,9 +1420,11 @@ export const PHASE_3_LESSONS = Object.freeze({
   'lesson-3-4-5': {
     id: 'lesson-3-4-5',
     phaseNumber: 3,
-    headline: 'Stack-To-Pot Ratio (SPR): When One Pair Commits vs. Needs Caution',
+    headline: 'Compare Stacks With the Pot',
     summary:
-      'Stack-to-Pot Ratio (SPR) tells you on the flop whether top pair is a fist-pump all-in monster or a fragile bluff-catcher. Master the three SPR zones to stop stacking off too lightly.',
+      'Divide the smaller remaining stack by the pot. A low ratio means there are fewer chips left to bet relative to what is already in the middle.',
+    workedExample:
+      'The pot is 20 chips and the shorter remaining stack is 60. The stack-to-pot ratio is three. A pot-sized bet would use one third of that stack.',
     durationMin: 6,
     sections: [
       {
@@ -1425,12 +1475,12 @@ export const PHASE_3_LESSONS = Object.freeze({
     quickCheck: {
       prompt: 'Both players start 100BB deep. You open to 2.5BB, the Big Blind calls, and the flop pot is 5.5BB with 97.5BB remaining behind. What is the SPR zone, and what does it mean for one-pair hands?',
       options: [
-        `High SPR (${SPR_SRP_100}) - one-pair hands should control the pot and avoid stacking off against heavy multi-street raises`,
-        'Low SPR (1.5) - any top pair is an automatic all-in',
         'Medium SPR (5.0) - draws have zero implied odds',
+        'Low SPR (1.5) - any top pair is an automatic all-in',
+        `High SPR (${SPR_SRP_100}) - one-pair hands should control the pot and avoid stacking off against heavy multi-street raises`,
         'SPR only applies in multi-table tournaments',
       ],
-      answerIndex: 0,
+      answerIndex: 2,
       feedback: `97.5BB / 5.5BB = SPR ${SPR_SRP_100} (High SPR). At high SPR, one pair is far too vulnerable to play for 100BB stacks - save big stack-offs for two pair, sets, straights, and flushes.`,
     },
   },

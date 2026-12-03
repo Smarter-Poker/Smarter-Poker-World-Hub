@@ -403,6 +403,7 @@ export const MENU_CONFIGS = {
             ),
             createMenuItem.divider(),
             createMenuItem.section('Navigation'),
+            createMenuItem.navigation('Poker Academy', '/hub/poker-academy', MenuIcons.training),
             createMenuItem.navigation('Training Library', '/hub/training', MenuIcons.training),
             createMenuItem.navigation('My Progress', '/hub/training/progress', MenuIcons.chart),
             createMenuItem.navigation('Leaderboard', '/hub/training/leaderboard', MenuIcons.trophy),

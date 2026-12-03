@@ -82,7 +82,7 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
-  { path: '/hub/training/academy', priority: '0.9', changefreq: 'weekly' },
+  { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,

@@ -265,6 +265,12 @@ const NewsletterCaptureBar = dynamic(
 const OperatorConsoleShell = dynamic(() => import('../src/components/admin/OperatorConsoleShell'));
 
 const TRAINING_ROUTES_WITH_HEADER = new Set([
+  '/hub/poker-academy',
+  '/hub/training/academy',
+  '/hub/training/academy/felt-lab',
+  '/hub/training/academy/[phaseId]/[courseId]',
+  '/hub/training/academy/exam/[examId]',
+  '/hub/training/academy/verify/[code]',
   '/hub/training',
   '/hub/training/achievements',
   '/hub/training/blind-defense',
@@ -983,7 +989,7 @@ export default function App({ Component, pageProps }) {
   // Determine if this route requires global capitalization per User specification
   const path = router.asPath.split(/[?#]/, 1)[0];
   const automaticPlayerWrites = path !== '/horses' && !path.startsWith('/horses/');
-  const isTrainingRoute = path === '/hub/training' || path.startsWith('/hub/training/');
+  const isTrainingRoute = path === '/hub/poker-academy' || path === '/hub/training' || path.startsWith('/hub/training/');
   const trainingPathLeaf = path.split('/').filter(Boolean).at(-1);
   const candidateTrainingArtId =
     typeof router.query.gameId === 'string'
@@ -1128,6 +1134,7 @@ export default function App({ Component, pageProps }) {
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
   const isPokerTool =
+    path === '/hub/poker-academy' ||
     path.includes('/training') ||
     path.includes('/gto') ||
     path.includes('/solver') ||

@@ -17,6 +17,7 @@
  * ===========================================================================
  */
 
+import styles from './AcademyCourse.module.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -602,16 +603,14 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         position: 'fixed',
         inset: 0,
         zIndex: 10120,
-        paddingTop: 'env(safe-area-inset-top, 0px)',
         boxSizing: 'border-box',
         background: 'rgba(3, 7, 18, 0.72)',
         display: 'flex',
-        justifyContent: 'flex-end',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 'max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom))',
       }}
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
-      }}
     >
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
 
@@ -790,11 +789,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
         aria-modal="true"
         aria-labelledby="cheat-sheet-drawer-title"
         tabIndex={-1}
-        className="sp-cheat-sheet-panel"
+        className={`sp-cheat-sheet-panel smarterdesign sd-panel ${styles.dialog} ${styles.referencePanel}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(560px, 100vw)',
-          height: '100%',
+          width: 'min(720px, 100%)',
+          height: 'min(88dvh, 760px)',
           background: '#0B1220',
           borderLeft: '1px solid rgba(0, 212, 255, 0.25)',
           display: 'flex',
@@ -817,7 +816,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
             <strong id="cheat-sheet-drawer-title" style={{ fontSize: 16 }}>
-              Pocket Reference Cheat Sheet
+              Pocket Cheat Sheet
             </strong>
           </div>
           <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
@@ -868,10 +867,11 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
+              className={styles.dialogClose}
               aria-label="Close Pocket Reference"
               style={{
-                minWidth: 40,
-                minHeight: 40,
+                minWidth: 44,
+                minHeight: 44,
                 borderRadius: 6,
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 background: 'rgba(255,255,255,0.04)',
@@ -906,6 +906,17 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
                 key={id}
                 type="button"
                 role="tab"
+                id={`academy-reference-tab-${id}`}
+                aria-controls="academy-reference-content"
+                tabIndex={active ? 0 : -1}
+                onKeyDown={(event) => {
+                  const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+                  if (!direction) return;
+                  event.preventDefault();
+                  const next = (tabs.findIndex(item => item.id === id) + direction + tabs.length) % tabs.length;
+                  setTab(tabs[next].id);
+                  event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next]?.focus();
+                }}
                 aria-selected={active}
                 onClick={() => setTab(id)}
                 style={{
@@ -945,7 +956,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
           })}
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
+        <div role="tabpanel" id="academy-reference-content" aria-labelledby={`academy-reference-tab-${tab}`} style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
           {tab === 'rankings' && (
             <div style={{ display: 'grid', gap: 8 }}>
               <div

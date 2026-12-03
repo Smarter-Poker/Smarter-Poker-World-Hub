@@ -72,6 +72,14 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     description: '100 GAMES TO MASTER - LEVEL UP YOUR POKER IQ ONE DRILL AT A TIME',
   },
   {
+    id: 'poker-academy',
+    color: '#86daff',
+    label: 'Poker Academy',
+    gradient: ['#087cfa', '#002b68'],
+    imageUrl: '/cards/poker-academy.webp',
+    description: 'Learn the cards, follow your first hand and practice at the table.',
+  },
+  {
     id: 'news',
     color: '#ff6600',
     label: 'News',
