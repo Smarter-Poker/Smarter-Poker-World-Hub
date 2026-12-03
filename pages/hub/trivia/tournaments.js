@@ -44,6 +44,7 @@ import { TRIVIA_INTRO_ART_TOURNAMENTS } from '../../../src/config/triviaIntroArt
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
+import SecondChancePanel from '../../../src/components/trivia/tournaments/SecondChancePanel';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/NightlyLateArrivalCard';
@@ -1826,6 +1827,13 @@ function TournamentPageExperience({ user, authLoading }) {
                                         myBracketFocus={myBracketFocus}
                                         onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
                                         onReviewSession={setReviewSessionId}
+                                        secondChance={tournament?.tournamentId ? (
+                                            <SecondChancePanel
+                                                tournamentId={tournament.tournamentId}
+                                                signedIn={signedIn}
+                                                refreshKey={`${tournament.state || ''}:${myRun?.entrant?.status || ''}:${(myRun?.history || []).length}`}
+                                            />
+                                        ) : null}
                                         onWatchFinalTable={() => {
                                             const finalRound = Number(
                                                 summary?.field?.rounds
