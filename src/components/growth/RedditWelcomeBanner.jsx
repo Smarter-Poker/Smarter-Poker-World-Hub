@@ -7,11 +7,6 @@ export default function RedditWelcomeBanner({ show }) {
             data-reddit-welcome-banner="true"
             role="status"
             style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                zIndex: 80,
                 background: '#07111c',
                 borderBottom: '1px solid var(--sd-ice, #86daff)',
                 color: 'var(--sd-white-ink, #f4f8ff)',

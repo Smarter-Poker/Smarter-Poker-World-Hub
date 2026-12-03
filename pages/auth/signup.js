@@ -1739,7 +1739,7 @@ export default function SignUpPage() {
         noindex
       />
       <RedditWelcomeBanner show={redditOffer} />
-      <ArenaInviteBanner show={arenaInviteOffer} offset={redditOffer ? 52 : 0} />
+      <ArenaInviteBanner show={arenaInviteOffer} />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />
       {step === 'info' ? (

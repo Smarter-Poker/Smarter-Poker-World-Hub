@@ -1,17 +1,12 @@
 import { ARENA_INVITE_BANNER } from '../../lib/growth/arenaReferral.mjs';
 
-export default function ArenaInviteBanner({ show, offset = 0 }) {
+export default function ArenaInviteBanner({ show }) {
     if (!show) return null;
     return (
         <div
             data-arena-invite-banner="true"
             role="status"
             style={{
-                position: 'fixed',
-                top: offset,
-                left: 0,
-                right: 0,
-                zIndex: 79,
                 background: '#07111c',
                 borderBottom: '1px solid var(--sd-ice, #86daff)',
                 color: 'var(--sd-white-ink, #f4f8ff)',
