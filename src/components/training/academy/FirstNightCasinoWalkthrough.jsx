@@ -1571,7 +1571,7 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
       </>
       )}
 
-      {!(activeTab === 'walkthrough' && allCompleted) && (
+      {!(activeTab === 'walkthrough' && showComplete) && (
         <div
           style={{
             marginTop: 4,

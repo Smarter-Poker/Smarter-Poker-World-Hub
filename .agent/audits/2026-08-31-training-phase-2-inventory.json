@@ -6310,6 +6310,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6339,6 +6340,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6377,6 +6379,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6397,6 +6400,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6427,6 +6431,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6461,6 +6466,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6473,6 +6479,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
@@ -6491,12 +6498,14 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
       "existingTests": [
+        "__tests__/bottom-nav-clearance.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
       ],

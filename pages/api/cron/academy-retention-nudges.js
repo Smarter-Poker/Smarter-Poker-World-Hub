@@ -115,13 +115,12 @@ async function fetchAlreadyNudgedToday(supabase, userIds, todayDate) {
   const BATCH = 100;
 
   for (let i = 0; i < userIds.length; i += BATCH) {
-    const slice = userIds.slice(i, i + BATCH);
     try {
       const { data, error } = await supabase
         .from('notifications')
         .select('user_id, data')
         .eq('type', 'training')
-        .in('user_id', slice)
+        .in('user_id', userIds.slice(i, i + BATCH))
         .gte('created_at', lookbackIso)
         .limit(500);
 
