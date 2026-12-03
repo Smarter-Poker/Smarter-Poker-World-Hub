@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMcpRpc, MCP_TOOLS, MCP_SERVER_INFO } from '../src/lib/mcp/mcpServer.mjs';
+import { LESSONS } from '../src/content/learn/lessons.js';
 
 test('MCP Server Protocol Engine initializes properly', async () => {
   const initReq = {
@@ -242,7 +243,7 @@ test('MCP Server search_strategy_lessons returns lessons and markdown URLs', asy
   assert.equal(res.jsonrpc, '2.0');
   assert.equal(res.id, 12);
   const data = JSON.parse(res.result.content[0].text);
-  assert.equal(data.total_lessons_in_curriculum, 40);
+  assert.equal(data.total_lessons_in_curriculum, LESSONS.length);
   assert.ok(data.lessons.length > 0);
   assert.ok(data.lessons[0].markdown_url.endsWith('.md'));
   assert.ok(data.curriculum_markdown_url.includes('/learn.md'));
