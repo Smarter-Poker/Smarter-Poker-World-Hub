@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
-          ref: 886e57448f2b6b5a99276ebcbc1f8a7347af2ed8
+          ref: c97d7199177bf969f48f90e545702f74df06addf
           path: shared-schema-source
           sparse-checkout: |
             supabase/bootstrap

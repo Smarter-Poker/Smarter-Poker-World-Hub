@@ -33,7 +33,7 @@ hashes alone cannot admit any transition. This check supplies no production
 database access, solver execution, M2 release authority or full-restore claim.
 
 The current canonical source is
-`886e57448f2b6b5a99276ebcbc1f8a7347af2ed8`.
+`c97d7199177bf969f48f90e545702f74df06addf`.
 The December 3 native dump and independent catalog share one read-only
 snapshot. It captures the immutable World Hub migration source through
 `f9a8fd5f75694a28ed85bbe704a12abfdec27669` and includes extended statistics and captured index readiness.
