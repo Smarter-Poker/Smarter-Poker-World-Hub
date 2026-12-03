@@ -688,10 +688,11 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.waitForTimeout(300);
     await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
 
-    // Complete lesson and confirm status feedback
+    // Complete lesson and confirm progress increments and advances to Lesson 4
     const completeBtn = page.getByRole('button', { name: /Complete & Next Lesson|Mark Lesson Complete/i }).first();
     await completeBtn.click();
-    await expect(page.getByText(/Lesson Marked Complete|Completed/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/lesson=lesson-1-1-4/, { timeout: 10000 });
+    await expect(page.getByText(/Course Progress:\s*2\/5 Lessons/i)).toBeVisible({ timeout: 10000 });
 
     expect(pageErrors).toEqual([]);
   });
@@ -727,7 +728,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const lingoBtn = page.getByRole('button', { name: /Pot Odds|Continuation Bet|Button/i }).first();
     await expect(lingoBtn).toBeVisible({ timeout: 10000 });
     await lingoBtn.click();
-    await expect(page.locator('[role="region"][aria-label*="Poker lingo definition"]').first()).toBeVisible();
+    await expect(
+      page.locator('[role="region"][aria-label*="Poker lingo definition" i]').first()
+    ).toBeVisible({ timeout: 10000 });
 
     expect(pageErrors).toEqual([]);
   });
