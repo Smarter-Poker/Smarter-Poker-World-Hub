@@ -1234,6 +1234,7 @@ import './required-checks-run-in-the-merge-queue.law.test.mjs';
 import './seo-aeo-perf-complete-fortress-20261202.law.test.mjs';
 import './seo-phase2-hub-perf-fortress-20261202.law.test.mjs';
 import './pnm-round4-hardening.law.test.mjs';
+import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
