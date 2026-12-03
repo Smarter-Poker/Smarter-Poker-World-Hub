@@ -468,7 +468,7 @@ export default function TriviaSettings() {
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-notifications" title="Notifications">
-                                            <SettingRow title="Trivia Notifications" description="No Trivia-Specific Notification Subscription Is Active. Notification Controls Will Appear Only When A Maintained Delivery API Exists."><span className="tc-ink--muted">Not Available</span></SettingRow>
+                                            <SettingRow title="Nightly 8 PM CT Reminder" description="Manage The 7:57 PM CT Tournament Lock Push Reminder Directly From The Nightly Lobby On /hub/trivia/tournaments."><span className="tc-ink--blue">Managed In Nightly Lobby</span></SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-privacy" title="Privacy">

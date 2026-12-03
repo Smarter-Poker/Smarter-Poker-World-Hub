@@ -367,6 +367,25 @@ export default function TriviaPoolDashboard({
     const reasonInputRef = useRef(null);
     const approveBtnRef = useRef(null);
     const quarantineBtnRef = useRef(null);
+    const [clientNowIso, setClientNowIso] = useState('');
+
+    useEffect(() => {
+        setClientNowIso(new Date().toISOString());
+    }, []);
+
+    const refreshPoolStatus = useCallback(async () => {
+        try {
+            const { response: statusRes } = await fetchPoolWithTokenRefresh('/api/admin/trivia-pool-status');
+            if (!statusRes?.ok) return;
+            const statusPayload = await statusRes.json().catch(() => null);
+            if (!statusPayload?.categories) return;
+            setPoolByCat(buildCategoryCounts(statusPayload.categories, null));
+            setPoolRecommendations(Array.isArray(statusPayload.recommendations) ? statusPayload.recommendations : []);
+            setPoolGeneratedAt(new Date().toISOString());
+        } catch (_err) {
+            // Non-blocking refresh: confirmed mutation receipt stays visible.
+        }
+    }, []);
 
     useEffect(() => {
         if (!requiresClientAuth || byCat || error) return undefined;
@@ -574,6 +593,8 @@ export default function TriviaPoolDashboard({
             } catch (_refreshError) {
                 // Keep the confirmed curation receipt visible even if the follow-up workbench refresh fails.
             }
+            void refreshPoolStatus();
+            if (watchdogData) void loadWatchdog();
         } catch (_err) {
             setActionFeedback({ kind: 'error', text: 'Batch Curation Request Failed.' });
         } finally {
@@ -582,6 +603,12 @@ export default function TriviaPoolDashboard({
     };
 
     const queueItems = useMemo(() => workbenchData?.queue?.items || [], [workbenchData]);
+    const visibleQueueItems = useMemo(
+        () => (mobileCompactOnly
+            ? queueItems.filter((item) => item?.mobileReadability?.compact !== false)
+            : queueItems),
+        [mobileCompactOnly, queueItems]
+    );
     const calibrationOutliers = useMemo(() => workbenchData?.calibration?.outliers || [], [workbenchData]);
     const calibrationSummary = useMemo(() => workbenchData?.calibration?.summary || {}, [workbenchData]);
     const categoryDepthAlerts = useMemo(() => workbenchData?.categoryDepthAlerts || [], [workbenchData]);
@@ -636,7 +663,9 @@ export default function TriviaPoolDashboard({
                             ? 'Admin MFA Enrollment Is Required Before Bulk Re-Tiers.'
                             : 'Verify Your Admin MFA Session Before Bulk Re-Tiers.',
                         requiresEnrollment: payload.requiresEnrollment === true,
-                        stepUpUrl: payload.stepUpUrl || '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool',
+                        stepUpUrl: payload.stepUpUrl || (payload.requiresEnrollment === true
+                            ? '/auth/mfa?enroll=1&next=%2Fadmin%2Ftrivia-pool'
+                            : '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool'),
                     });
                     return;
                 }
@@ -644,7 +673,7 @@ export default function TriviaPoolDashboard({
                     setActionFeedback({ kind: 'error', text: payload?.error || `Bulk Re-Tier (${tier}) Failed` });
                     return;
                 }
-                totalUpdated += Number(payload.updatedCount || 0);
+                totalUpdated += Number(payload.affectedCount ?? payload.updatedCount ?? 0);
                 if (payload.receiptId) receipts.push(String(payload.receiptId));
             }
             setActionFeedback({
@@ -652,7 +681,11 @@ export default function TriviaPoolDashboard({
                 text: `Re-Tiered ${totalUpdated} High-Confidence Questions. Receipts: ${receipts.join(', ') || 'Recorded'}`,
             });
             try {
-                await loadWorkbench();
+                await Promise.all([
+                    loadWorkbench(),
+                    refreshPoolStatus(),
+                    watchdogData ? loadWatchdog() : Promise.resolve(),
+                ]);
             } catch (_refreshError) {
                 // Keep confirmed bulk re-tier receipt visible even if refresh fails.
             }
@@ -667,24 +700,34 @@ export default function TriviaPoolDashboard({
         setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
     }, []);
 
+    const visibleQueueIdSet = useMemo(
+        () => new Set(visibleQueueItems.map((item) => item.questionId)),
+        [visibleQueueItems]
+    );
+
+    const visibleSelectedCount = useMemo(
+        () => selectedIds.filter((id) => visibleQueueIdSet.has(id)).length,
+        [selectedIds, visibleQueueIdSet]
+    );
+
     const toggleSelectAll = () => {
-        if (selectedIds.length === queueItems.length && queueItems.length > 0) {
+        if (visibleSelectedCount === visibleQueueItems.length && visibleQueueItems.length > 0) {
             setSelectedIds([]);
         } else {
-            setSelectedIds(queueItems.map((item) => item.questionId));
+            setSelectedIds(visibleQueueItems.map((item) => item.questionId));
         }
     };
 
     const selectReadyOnly = () => {
         setSelectedIds(
-            queueItems
+            visibleQueueItems
                 .filter((item) => isQualityAuditPass(item.qualityAudit))
                 .map((item) => item.questionId)
         );
     };
 
     const selectTop10Clean = () => {
-        const cleanIds = queueItems
+        const cleanIds = visibleQueueItems
             .filter((item) => isCleanPerfectAudit(item.qualityAudit))
             .slice(0, 10)
             .map((item) => item.questionId);
@@ -695,17 +738,17 @@ export default function TriviaPoolDashboard({
     };
 
     const readyQueueCount = useMemo(
-        () => queueItems.filter((item) => isQualityAuditPass(item.qualityAudit)).length,
-        [queueItems]
+        () => visibleQueueItems.filter((item) => isQualityAuditPass(item.qualityAudit)).length,
+        [visibleQueueItems]
     );
 
     const clean100Count = useMemo(
-        () => queueItems.filter((item) => isCleanPerfectAudit(item.qualityAudit)).length,
-        [queueItems]
+        () => visibleQueueItems.filter((item) => isCleanPerfectAudit(item.qualityAudit)).length,
+        [visibleQueueItems]
     );
 
-    const safeFocusedIndex = queueItems.length > 0
-        ? Math.min(Math.max(focusedQueueIndex, 0), queueItems.length - 1)
+    const safeFocusedIndex = visibleQueueItems.length > 0
+        ? Math.min(Math.max(focusedQueueIndex, 0), visibleQueueItems.length - 1)
         : 0;
 
     useEffect(() => {
@@ -714,14 +757,14 @@ export default function TriviaPoolDashboard({
         const handleCurationKeyDown = (event) => {
             if (event.metaKey || event.ctrlKey || event.altKey) return;
             if (isEditableElement(document.activeElement) || isEditableElement(event.target)) return;
-            if (queueItems.length === 0) return;
+            if (visibleQueueItems.length === 0) return;
 
             const key = String(event.key || '');
             const lower = key.toLowerCase();
 
             if (lower === 'j') {
                 event.preventDefault();
-                setFocusedQueueIndex((prev) => Math.min(queueItems.length - 1, prev + 1));
+                setFocusedQueueIndex((prev) => Math.min(visibleQueueItems.length - 1, prev + 1));
                 return;
             }
             if (lower === 'k') {
@@ -731,7 +774,7 @@ export default function TriviaPoolDashboard({
             }
             if (key === ' ' || event.code === 'Space') {
                 event.preventDefault();
-                const focusedItem = queueItems[safeFocusedIndex];
+                const focusedItem = visibleQueueItems[safeFocusedIndex];
                 if (focusedItem?.questionId) {
                     toggleSelectId(focusedItem.questionId);
                 }
@@ -777,7 +820,7 @@ export default function TriviaPoolDashboard({
 
         window.addEventListener('keydown', handleCurationKeyDown);
         return () => window.removeEventListener('keydown', handleCurationKeyDown);
-    }, [actionBusy, activeTab, curationReason, queueItems, safeFocusedIndex, selectedIds, toggleSelectId]);
+    }, [actionBusy, activeTab, curationReason, visibleQueueItems, safeFocusedIndex, selectedIds, toggleSelectId]);
 
     if (clientLoading) {
         return <main className={`smarterdesign ${consoleStyles.surface}`}><div className={consoleStyles.state} role="status" style={{ padding: 24 }}>Loading Trivia Pool Dashboard...</div></main>;
@@ -794,7 +837,7 @@ export default function TriviaPoolDashboard({
     const overallPct = Math.round((totalCount / targetTotal) * 100);
     const trackATotal = TRACK_A.reduce((s, c) => s + (activeByCat[c]?.total || 0), 0);
     const trackBTotal = TRACK_B.reduce((s, c) => s + (activeByCat[c]?.total || 0), 0);
-    const displayGeneratedAt = poolGeneratedAt || new Date().toISOString();
+    const displayGeneratedAt = poolGeneratedAt || clientNowIso;
 
     return (
         <main className={`smarterdesign ${consoleStyles.surface}`} style={{ background: '#040d18', minHeight: '100vh', color: '#f2f7ff', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
@@ -802,7 +845,7 @@ export default function TriviaPoolDashboard({
                 <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
                     <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, color: '#f2f7ff' }}>Trivia Pool Dashboard</h1>
                     <div style={{ fontSize: 12, color: '#bdd0e2' }}>
-                        Generated {new Date(displayGeneratedAt).toLocaleString()} · <a href="/admin/trivia-pool" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: '0 8px' }}>Reload</a>
+                        {displayGeneratedAt ? `Generated ${new Date(displayGeneratedAt).toLocaleString()}` : 'Generated Live'} · <a href="/admin/trivia-pool" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: '0 8px' }}>Reload</a>
                     </div>
                 </div>
                 <div style={{ color: '#bdd0e2', fontSize: 14, marginBottom: 18 }}>
@@ -1098,7 +1141,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: 'review_queue', category: queueCategory, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         border: '1px solid rgba(255,255,255,0.22)',
                                         background: queueMode === 'review_queue' ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
                                         color: '#fff',
@@ -1114,7 +1157,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: 'unaudited', category: queueCategory, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         border: '1px solid rgba(255,255,255,0.22)',
                                         background: queueMode === 'unaudited' ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
                                         color: '#fff',
@@ -1162,7 +1205,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: queueMode, category: nextCat, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 10px', borderRadius: 6, fontSize: 12,
+                                        minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12,
                                         background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,0.22)',
                                     }}
                                 >
@@ -1176,7 +1219,7 @@ export default function TriviaPoolDashboard({
                                     onClick={() => loadWorkbench()}
                                     disabled={workbenchLoading}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         background: 'rgba(255,255,255,0.09)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)',
                                     }}
                                 >
@@ -1243,7 +1286,7 @@ export default function TriviaPoolDashboard({
                         {/* Batch action controls */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 12, marginBottom: 12, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
                             <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
-                                Selected: {selectedIds.length} / {queueItems.length} · Ready: {readyQueueCount} · Clean 100/100: {clean100Count}
+                                Selected: {visibleSelectedCount} / {visibleQueueItems.length} · Ready: {readyQueueCount} · Clean 100/100: {clean100Count}
                             </span>
                             <button
                                 type="button"
@@ -1346,7 +1389,7 @@ export default function TriviaPoolDashboard({
 
                         {workbenchLoading ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Loading Curation Queue</div>
-                        ) : queueItems.length === 0 ? (
+                        ) : visibleQueueItems.length === 0 ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>No Questions Match The Selected Queue Filter.</div>
                         ) : (
                             <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions">
@@ -1357,7 +1400,7 @@ export default function TriviaPoolDashboard({
                                                 <button
                                                     type="button"
                                                     role="checkbox"
-                                                    aria-checked={queueItems.length > 0 && selectedIds.length === queueItems.length}
+                                                    aria-checked={visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length}
                                                     aria-label="Select All Questions"
                                                     className="sd-button"
                                                     onClick={toggleSelectAll}
@@ -1371,8 +1414,8 @@ export default function TriviaPoolDashboard({
                                                         height: 44,
                                                         padding: 0,
                                                         borderRadius: 8,
-                                                        background: queueItems.length > 0 && selectedIds.length === queueItems.length ? 'rgba(25, 129, 236, 0.36)' : 'rgba(10, 24, 41, 0.9)',
-                                                        border: queueItems.length > 0 && selectedIds.length === queueItems.length ? '1px solid #86daff' : '1px solid rgba(189, 208, 226, 0.35)',
+                                                        background: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length ? 'rgba(25, 129, 236, 0.36)' : 'rgba(10, 24, 41, 0.9)',
+                                                        border: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length ? '1px solid #86daff' : '1px solid rgba(189, 208, 226, 0.35)',
                                                         color: '#f2f7ff',
                                                         fontSize: 16,
                                                         fontWeight: 700,
@@ -1386,13 +1429,13 @@ export default function TriviaPoolDashboard({
                                                             width: 16,
                                                             height: 16,
                                                             borderRadius: 4,
-                                                            border: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            border: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? '2px solid #86daff'
                                                                 : '2px solid rgba(189, 208, 226, 0.55)',
-                                                            background: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            background: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? '#1981ec'
                                                                 : 'transparent',
-                                                            boxShadow: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            boxShadow: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? 'inset 0 0 0 2px #0a1829'
                                                                 : 'none',
                                                         }}
@@ -1407,10 +1450,7 @@ export default function TriviaPoolDashboard({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {(mobileCompactOnly
-                                            ? queueItems.filter((item) => item?.mobileReadability?.compact !== false)
-                                            : queueItems
-                                        ).map((item, idx) => {
+                                        {visibleQueueItems.map((item, idx) => {
                                             const isFocused = idx === safeFocusedIndex;
                                             const auditPass = isQualityAuditPass(item.qualityAudit);
                                             const auditScore = item.qualityAudit ? Number(item.qualityAudit.score ?? 0) : null;
@@ -1742,7 +1782,7 @@ export default function TriviaPoolDashboard({
                                                 burnRateCritical: watchdogData.burnRateForecast?.criticalCount || 0,
                                                 thinCoverageBuckets: ALL.flatMap((cat) =>
                                                     ['easy', 'medium', 'hard']
-                                                        .map((diff) => ({ category: cat, difficulty: diff, count: Number(byCat?.[cat]?.[diff]) || 0 }))
+                                                        .map((diff) => ({ category: cat, difficulty: diff, count: Number(activeByCat?.[cat]?.[diff]) || 0 }))
                                                         .filter((bucket) => bucket.count < 25)
                                                 ),
                                                 horseRealism: watchdogData.horseAndFunnel?.horseRealism || null,
@@ -1815,12 +1855,12 @@ export default function TriviaPoolDashboard({
                                     Servable Pool Coverage Matrix (Category By Difficulty, Floor 25)
                                 </strong>
                                 <span style={{ fontSize: 12, color: '#86daff' }}>
-                                    {`${ALL.flatMap((cat) => ['easy', 'medium', 'hard'].filter((d) => (Number(byCat?.[cat]?.[d]) || 0) < 25)).length} Thin Buckets (<25)`}
+                                    {`${ALL.flatMap((cat) => ['easy', 'medium', 'hard'].filter((d) => (Number(activeByCat?.[cat]?.[d]) || 0) < 25)).length} Thin Buckets (<25)`}
                                 </span>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
                                 {ALL.map((cat) => {
-                                    const row = byCat?.[cat] || { easy: 0, medium: 0, hard: 0, total: 0 };
+                                    const row = activeByCat?.[cat] || { easy: 0, medium: 0, hard: 0, total: 0 };
                                     const hasThin = row.easy < 25 || row.medium < 25 || row.hard < 25;
                                     return (
                                         <div

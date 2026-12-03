@@ -944,6 +944,7 @@ function resolveCategories(mode, raw) {
 
 export default async function handler(req, res) {
     const startedAt = Date.now();
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     if (typeof res.json === 'function') {
         const origJson = res.json.bind(res);
         res.json = (payload) => {
@@ -1006,9 +1007,12 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'session_resume_failed' });
         }
         if (existing) {
+            if (existing.user_id !== userId) {
+                return res.status(409).json({ success: false, error: 'session_not_resumable' });
+            }
             if (existing.mode !== mode) return res.status(409).json({ success: false, error: 'session_mode_conflict' });
             if (existing.engine_version) {
-                if (existing.user_id !== userId || existing.status !== 'open') {
+                if (existing.status !== 'open') {
                     return res.status(409).json({ success: false, error: 'session_not_resumable' });
                 }
                 const deadline = validateTriviaSessionDeadline(existing.expires_at, {

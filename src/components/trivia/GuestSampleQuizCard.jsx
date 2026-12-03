@@ -37,7 +37,7 @@ export const GUEST_SAMPLE_QUESTIONS = Object.freeze([
     },
 ]);
 
-export default function GuestSampleQuizCard() {
+export default function GuestSampleQuizCard({ tournamentsEnabled = true } = {}) {
     const [step, setStep] = useState(0);
     const [picked, setPicked] = useState(null);
     const [correctCount, setCorrectCount] = useState(0);
@@ -103,11 +103,15 @@ export default function GuestSampleQuizCard() {
             {finished ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <p style={{ margin: 0, color: '#bdd0e2', fontSize: '0.92rem' }}>
-                        Create Your Free Account To Track Verified Accuracy, Build A Daily Streak, And Enter Tonight’s Nightly Trivia Free.
+                        {tournamentsEnabled
+                            ? 'Create Your Free Account To Track Verified Accuracy, Build A Daily Streak, And Enter Tonight’s Nightly Trivia Free.'
+                            : 'Create Your Free Account To Track Verified Accuracy, Build A Daily Streak, And Play Free Daily Poker Trivia.'}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                         <Link
-                            href="/auth/login?redirect=/hub/trivia/tournaments"
+                            href={tournamentsEnabled
+                                ? '/auth/login?redirect=/hub/trivia/tournaments'
+                                : '/auth/login?redirect=/hub/trivia/daily'}
                             className="sd-button sd-primary"
                             data-guest-sample-signup="true"
                             style={{
@@ -118,7 +122,7 @@ export default function GuestSampleQuizCard() {
                                 textDecoration: 'none',
                             }}
                         >
-                            Sign In Free For Tonight’s Nightly
+                            {tournamentsEnabled ? 'Sign In Free For Tonight’s Nightly' : 'Sign In Free For Daily Trivia'}
                         </Link>
                         <button
                             type="button"

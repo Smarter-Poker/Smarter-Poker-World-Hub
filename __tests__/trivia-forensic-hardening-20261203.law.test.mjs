@@ -152,9 +152,9 @@ test('Law 56: pages/api/ai/trivia.js enforces GET/OPTIONS, rate limits, 30s Time
 
 test('Law 57: ShareResultCardModal rasterizes SVG cards to real PNG bytes and isolates per-action reset timers', () => {
     const src = read('src/components/trivia/ShareResultCardModal.jsx');
-    assert.match(src, /rasterizeSvgBlobToPng/, 'must rasterize SVG blobs before saving as .png');
-    assert.match(src, /canvas\.toBlob\([\s\S]*?'image\/png'/, 'must emit genuine image/png bytes via canvas.toBlob');
-    assert.match(src, /let fileExtension = isSvg \? 'svg' : 'png'/, 'must never label raw SVG XML bytes with a fake .png extension');
+    const helperSrc = read('src/lib/trivia/resultCardDownload.mjs');
+    assert.match(src, /downloadResultCardAsPng\(/, 'must rasterize SVG cards through shared downloadResultCardAsPng helper');
+    assert.match(helperSrc, /image\/png/, 'resultCardDownload.mjs must emit genuine image/png bytes');
     assert.match(src, /resetTimersRef\s*=\s*useRef\(new Map\(\)\)/, 'must isolate reset timers per action key');
     assert.match(src, /for \(const timerId of resetTimersRef\.current\.values\(\)\)/, 'must clear every timer on unmount');
 });
@@ -175,8 +175,8 @@ test('Law 58: PvP <-> Leaderboard ?board=pvp_elo deep-link, stale-state resets, 
     );
     assert.match(
         pvpSrc,
-        /prevAccountIdRef\.current !== nextAccountId/,
-        'pvp.js must clear account-owned state on direct Account A -> Account B switch',
+        /Unconditionally clear all account-scoped PvP page state/,
+        'pvp.js must clear account-owned state on both sign-out and direct Account A -> Account B switch',
     );
     assert.match(pvpSrc, /setActiveChallenge\(null\)/, 'pvp.js must clear activeChallenge on account switch/sign-out');
 

@@ -25,6 +25,7 @@ export default function TriviaConsoleDialog({
     secondaryAction,
     inlineFoot = false,
     closeOnBackdrop = true,
+    isRevealDialog = false,
 }) {
     const generatedId = useId();
     const titleId = `trivia-console-dialog-${generatedId.replace(/:/g, '')}`;
@@ -106,6 +107,7 @@ export default function TriviaConsoleDialog({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
+                data-reveal-dialog={isRevealDialog ? 'true' : undefined}
                 tabIndex={-1}
             >
                 <TriviaConsole

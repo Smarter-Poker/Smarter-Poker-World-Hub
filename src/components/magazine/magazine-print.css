@@ -1503,3 +1503,40 @@
 .spm-stat__value {
     font-size: calc(4.4cqw * var(--spm-fit, 1));
 }
+
+/* Layout pass 4: strategy question pages fill the page through the copyfit:
+   the answer options and the closing note scale with --spm-fit, so a short
+   setup page grows its options instead of leaving a blank foot. */
+.spm-option {
+    font-size: calc(2.1cqw * var(--spm-fit, 1));
+    padding: calc(1.2cqw * var(--spm-fit, 1) * var(--spm-fit, 1)) 1.4cqw;
+}
+
+.spm-option + .spm-option {
+    margin-top: calc(1cqw * var(--spm-fit, 1) * var(--spm-fit, 1));
+}
+
+.spm-caption--note {
+    font-size: calc(1.6cqw * var(--spm-fit, 1));
+}
+
+.spm-quiz-options .spm-option {
+    font-size: calc(1.8cqw * var(--spm-fit, 1));
+}
+
+.spm-answer-key__body {
+    transform: rotate(180deg);
+}
+
+/* House ads: the copy, list and QR print whole; the art gives up height
+   (down to 14% of the page) instead of pushing the QR off the page. */
+.spm-ad__art {
+    flex: 1 1 38%;
+    height: auto;
+    min-height: 14%;
+    max-height: 38%;
+}
+
+.spm-ad__body {
+    flex: 0 0 auto;
+}

@@ -93,6 +93,7 @@ function sequencingFields(value) {
 
 export default async function handler(req, res) {
     const startedAt = Date.now();
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     if (typeof res.json === 'function') {
         const origJson = res.json.bind(res);
         res.json = (payload) => {

@@ -376,24 +376,26 @@ export default function TriviaStudyDeck() {
         return bookmarkedItems.filter((item) => item.category === categoryFilter);
     }, [bookmarkedItems, categoryFilter]);
 
+    const mergedMasteredItems = useMemo(() => {
+        const seen = new Set(deckPartition.mastered.map((card) => card.questionId));
+        const merged = [...deckPartition.mastered];
+        for (const item of items) {
+            if (!seen.has(item.questionId) && isRevengeGraduated(revengeState[item.questionId])) {
+                seen.add(item.questionId);
+                merged.push(item);
+            }
+        }
+        return merged;
+    }, [deckPartition.mastered, items, revengeState]);
+
     const modeItems = useMemo(() => {
         if (studyMode === 'revenge_queue') return revengeQueueItems;
         if (studyMode === 'due_today') return deckPartition.dueToday;
         if (studyMode === 'weakest_category') return deckPartition.weakestCategoryItems;
         if (studyMode === 'bookmarked') return filteredBookmarks;
-        if (studyMode === 'mastered') {
-            const seen = new Set(deckPartition.mastered.map((card) => card.questionId));
-            const merged = [...deckPartition.mastered];
-            for (const item of items) {
-                if (!seen.has(item.questionId) && isRevengeGraduated(revengeState[item.questionId])) {
-                    seen.add(item.questionId);
-                    merged.push(item);
-                }
-            }
-            return merged;
-        }
+        if (studyMode === 'mastered') return mergedMasteredItems;
         return items;
-    }, [deckPartition, filteredBookmarks, items, revengeQueueItems, revengeState, studyMode]);
+    }, [deckPartition, filteredBookmarks, items, mergedMasteredItems, revengeQueueItems, studyMode]);
 
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
@@ -698,7 +700,7 @@ export default function TriviaStudyDeck() {
         if (tabId === 'due_today') return deckPartition.counts.dueToday;
         if (tabId === 'weakest_category') return deckPartition.counts.weakestCategory;
         if (tabId === 'bookmarked') return filteredBookmarks.length;
-        if (tabId === 'mastered') return deckPartition.counts.mastered;
+        if (tabId === 'mastered') return mergedMasteredItems.length;
         return deckPartition.counts.all;
     };
 

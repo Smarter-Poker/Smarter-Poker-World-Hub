@@ -36,17 +36,20 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
-    }
-
-    const sessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
-    if (!UUID_RE.test(sessionId)) {
-        return res.status(400).json({ success: false, error: 'invalid_session_id' });
-    }
-
+    let userId = null;
+    let sessionId = '';
     try {
+        const { user, error: authError } = await getServerUserWithFallback(req, client);
+        if (authError || !user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
+        userId = user.id;
+
+        sessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
+        if (!UUID_RE.test(sessionId)) {
+            return res.status(400).json({ success: false, error: 'invalid_session_id' });
+        }
+
         // Nightly tournament sessions: the answer key stays locked until the
         // round closes for every matchup (see reviewReleaseGate.mjs).
         const { data: seatRows, error: seatError } = await client
@@ -130,7 +133,10 @@ export default async function handler(req, res) {
             items,
         });
     } catch (error) {
-        try { reportApiError(error, { route: 'trivia/session-review', userId: user.id, sessionId }); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'internal_error' });
+        try { reportApiError(error, { route: 'trivia/session-review', userId, sessionId }); } catch (_) {}
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'internal_error' });
+        }
+        return undefined;
     }
 }

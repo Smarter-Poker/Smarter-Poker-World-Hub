@@ -325,22 +325,28 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         void router.push(`/auth/login?redirect=${encodeURIComponent(target)}`);
     }, [challengeCode, router]);
 
-    const prevAccountIdRef = useRef(user?.id || null);
     useEffect(() => {
-        const nextAccountId = user?.id || null;
-        if (!nextAccountId || prevAccountIdRef.current !== nextAccountId) {
-            prevAccountIdRef.current = nextAccountId;
-            setActiveChallenge(null);
-            setPairedMatchId(null);
-            setSettledMatch(null);
-            setSettledSessionId('');
-            setRematchDraft(null);
-            setRematchStake(null);
-            setPreMatchRating(null);
-            setPairedToast(null);
-            viewerRatingRef.current = null;
-            lastPairedToastMatchRef.current = null;
-        }
+        // Unconditionally clear all account-scoped PvP page state on sign-out AND A->B account switch.
+        setActiveChallenge(null);
+        setMatchActive(false);
+        setSyncContext({
+            active: false,
+            state: 'idle',
+            ticketId: null,
+            matchId: null,
+            basePollMs: null,
+            heartbeatSeconds: null,
+        });
+        setPairedMatchId(null);
+        setSettledMatch(null);
+        setSettledSessionId('');
+        setRematchDraft(null);
+        setRematchStake(null);
+        setPreMatchRating(null);
+        setViewerRating(null);
+        setPairedToast(null);
+        viewerRatingRef.current = null;
+        lastPairedToastMatchRef.current = null;
     }, [user?.id]);
 
     useEffect(() => {
@@ -467,6 +473,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                     {challengeCode && !matchActive ? (
                         <div ref={friendChallengeDockRef} className="sd-panel trivia-pvp-challenge-dock" data-challenge-priority="incoming">
                             <FriendChallengePanel
+                                key={`incoming-${user?.id || 'signed-out'}`}
                                 signedIn={Boolean(user?.id)}
                                 onSignIn={handleChallengeSignIn}
                                 initialCode={challengeCode}
@@ -510,6 +517,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                         friendChallengeSlot={!challengeCode && !matchActive ? (
                             <div ref={friendChallengeDockRef} className="sd-panel trivia-pvp-challenge-dock" data-challenge-priority="standard">
                                 <FriendChallengePanel
+                                    key={`standard-${user?.id || 'signed-out'}`}
                                     signedIn={Boolean(user?.id)}
                                     onSignIn={handleChallengeSignIn}
                                     initialCode={challengeCode}

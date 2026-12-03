@@ -112,25 +112,25 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as House Player on 
                 };
             }
             if (table === 'trivia_sessions') {
+                const sessionPayload = async () => ({
+                    data: {
+                        id: sessionId,
+                        user_id: horseUserId,
+                        mode: 'daily',
+                        status: 'submitted',
+                        score: 900,
+                        correct_count: 9,
+                        diamonds_awarded: 10,
+                        question_ids: new Array(10).fill('q'),
+                        submitted_at: '2026-11-25T00:00:00Z',
+                    },
+                    error: null,
+                });
                 return {
                     select: () => ({
                         eq: () => ({
-                            eq: () => ({
-                                maybeSingle: async () => ({
-                                    data: {
-                                        id: sessionId,
-                                        user_id: horseUserId,
-                                        mode: 'daily',
-                                        status: 'submitted',
-                                        score: 900,
-                                        correct_count: 9,
-                                        diamonds_awarded: 10,
-                                        question_ids: new Array(10).fill('q'),
-                                        submitted_at: '2026-11-25T00:00:00Z',
-                                    },
-                                    error: null,
-                                }),
-                            }),
+                            eq: () => ({ maybeSingle: sessionPayload }),
+                            in: () => ({ maybeSingle: sessionPayload }),
                         }),
                     }),
                 };

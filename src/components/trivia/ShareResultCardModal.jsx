@@ -6,6 +6,11 @@ import {
     isValidTriviaUuid,
     normalizeGridString,
 } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import {
+    buildTriviaResultCardUrl,
+    downloadResultCardAsPng,
+    sanitizeCardFilenameBase,
+} from '../../lib/trivia/resultCardDownload.mjs';
 
 export default function ShareResultCardModal({
     open,
@@ -25,7 +30,14 @@ export default function ShareResultCardModal({
     const [linkCopyState, setLinkCopyState] = useState('idle');
     const [shareState, setShareState] = useState('idle');
     const [downloadState, setDownloadState] = useState('idle');
+    const [origin, setOrigin] = useState('https://smarter.poker');
     const resetTimersRef = useRef(new Map());
+
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.location?.origin) {
+            setOrigin(window.location.origin);
+        }
+    }, []);
 
     useEffect(() => () => {
         for (const timerId of resetTimersRef.current.values()) {
@@ -50,24 +62,19 @@ export default function ShareResultCardModal({
         if (verifiedSessionId) {
             return `/api/trivia/og-result-card?sessionId=${encodeURIComponent(verifiedSessionId)}`;
         }
-        const params = new URLSearchParams({
-            mode: String(mode || 'daily'),
-            score: String(Math.max(0, Math.trunc(Number(score) || 0))),
-            total: String(Math.max(0, Math.trunc(Number(total) || 0))),
-            diamonds: String(Math.max(0, Math.trunc(Number(diamonds) || 0))),
-            streak: String(Math.max(0, Math.trunc(Number(streak) || 0))),
-            player: String(player || 'Smarter.Poker Player').slice(0, 36),
+        return buildTriviaResultCardUrl({
+            mode,
+            score,
+            total,
+            diamonds,
+            streak,
+            player,
+            grid: normalizedGrid,
+            settled: false,
         });
-        if (normalizedGrid) params.set('grid', normalizedGrid);
-        return `/api/trivia/og-result-card?${params.toString()}`;
     }, [diamonds, mode, normalizedGrid, player, score, streak, total, verifiedMatchId, verifiedSessionId]);
 
-    const absoluteCardUrl = useMemo(() => {
-        if (typeof window !== 'undefined' && window.location?.origin) {
-            return `${window.location.origin}${cardUrl}`;
-        }
-        return `https://smarter.poker${cardUrl}`;
-    }, [cardUrl]);
+    const absoluteCardUrl = useMemo(() => `${origin}${cardUrl}`, [origin, cardUrl]);
 
     const shareText = useMemo(
         () => buildWordleShareText({
@@ -142,66 +149,10 @@ export default function ShareResultCardModal({
         await handleCopyGrid();
     };
 
-    const rasterizeSvgBlobToPng = (svgBlob) => new Promise((resolve) => {
-        if (typeof document === 'undefined' || typeof Image === 'undefined') {
-            resolve(null);
-            return;
-        }
-        const svgUrl = URL.createObjectURL(svgBlob);
-        const img = new Image();
-        img.onload = () => {
-            try {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.naturalWidth || 1200;
-                canvas.height = img.naturalHeight || 630;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) {
-                    URL.revokeObjectURL(svgUrl);
-                    resolve(null);
-                    return;
-                }
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                canvas.toBlob((pngBlob) => {
-                    URL.revokeObjectURL(svgUrl);
-                    resolve(pngBlob || null);
-                }, 'image/png');
-            } catch {
-                URL.revokeObjectURL(svgUrl);
-                resolve(null);
-            }
-        };
-        img.onerror = () => {
-            URL.revokeObjectURL(svgUrl);
-            resolve(null);
-        };
-        img.src = svgUrl;
-    });
-
     const handleDownloadPng = async () => {
         setDownloadState('saving');
         try {
-            const res = await fetch(cardUrl, { cache: 'no-store' });
-            if (!res.ok) throw new Error('download_failed');
-            const rawBlob = await res.blob();
-            const contentType = String(res.headers.get('content-type') || rawBlob.type || '').toLowerCase();
-            const isSvg = contentType.includes('svg');
-            let downloadBlob = rawBlob;
-            let fileExtension = isSvg ? 'svg' : 'png';
-            if (isSvg) {
-                const pngBlob = await rasterizeSvgBlobToPng(rawBlob);
-                if (pngBlob && pngBlob.type === 'image/png') {
-                    downloadBlob = pngBlob;
-                    fileExtension = 'png';
-                }
-            }
-            const objectUrl = URL.createObjectURL(downloadBlob);
-            const anchor = document.createElement('a');
-            anchor.href = objectUrl;
-            anchor.download = `smarter-poker-trivia-${String(mode || 'result').replace(/[^a-z0-9_-]/gi, '-')}.${fileExtension}`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+            await downloadResultCardAsPng(cardUrl, sanitizeCardFilenameBase(mode));
             setDownloadState('saved');
             scheduleReset('download', setDownloadState);
         } catch (_err) {

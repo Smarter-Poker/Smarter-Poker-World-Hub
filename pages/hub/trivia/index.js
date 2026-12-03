@@ -459,8 +459,29 @@ export default function TriviaHubPage({ modeAvailability }) {
         return () => { supabase.removeChannel(_ch); };
     }, [user?.id, loadUserData]);
 
+    const [chicagoHour, setChicagoHour] = useState(null);
+
+    useEffect(() => {
+        const readChicagoHour = () => {
+            try {
+                const raw = new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'America/Chicago',
+                    hour: 'numeric',
+                    hour12: false,
+                }).format(new Date());
+                const parsed = Number.parseInt(raw, 10);
+                setChicagoHour(Number.isFinite(parsed) ? (parsed % 24) : null);
+            } catch {
+                setChicagoHour(null);
+            }
+        };
+        readChicagoHour();
+        const intervalId = window.setInterval(readChicagoHour, 60_000);
+        return () => window.clearInterval(intervalId);
+    }, []);
+
     const isEveningStreakAtRisk = Boolean(
-        userId && !authLoading && currentStreak > 0 && !dailyCompleted && new Date().getHours() >= 18
+        userId && !authLoading && currentStreak > 0 && !dailyCompleted && chicagoHour !== null && chicagoHour >= 18
     );
 
     return (
@@ -513,7 +534,9 @@ export default function TriviaHubPage({ modeAvailability }) {
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
-                    {!authLoading && !userId ? <GuestSampleQuizCard /> : null}
+                    {!authLoading && !userId ? (
+                        <GuestSampleQuizCard tournamentsEnabled={modeAvailability?.tournaments === true} />
+                    ) : null}
                     <section
                         data-trivia-public-quiz-strip="true"
                         aria-label="Free Poker Quizzes"
@@ -540,7 +563,16 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     href="/hub/trivia/quiz"
                                     prefetch={false}
                                     data-quiz-library-link="true"
-                                    style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textDecoration: 'none' }}
+                                    style={{
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        color: '#86daff',
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        minHeight: 44,
+                                        padding: '0 4px',
+                                    }}
                                 >
                                     Browse Full Quiz Library
                                 </Link>
@@ -621,7 +653,15 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     <Link
                                         href="/hub/trivia/achievements"
                                         prefetch={false}
-                                        style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}
+                                        style={{
+                                            color: '#86daff',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            minHeight: 44,
+                                            padding: '0 4px',
+                                        }}
                                     >
                                         Streak Freeze Shield
                                     </Link>

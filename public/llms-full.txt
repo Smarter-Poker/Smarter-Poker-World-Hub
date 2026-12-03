@@ -292,7 +292,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
 - **Poker Glossary DefinedTermSet (80 Terms)**: https://smarter.poker/glossary (Raw Markdown Corpus: https://smarter.poker/glossary.md)
   - Individual term Markdown mirrors: `https://smarter.poker/glossary/<slug>.md`
   - AI Glossary Search API: `https://smarter.poker/api/ai/terms?q=straddle`
-- **GTO Strategy Lessons Curriculum (40 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
+- **GTO Strategy Lessons Curriculum (46 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
   - **Preflop Strategy Cluster**: https://smarter.poker/learn/category/preflop (Markdown: https://smarter.poker/learn/category/preflop.md)
   - **Postflop Strategy Cluster**: https://smarter.poker/learn/category/postflop (Markdown: https://smarter.poker/learn/category/postflop.md)
   - **Math Strategy Cluster**: https://smarter.poker/learn/category/math (Markdown: https://smarter.poker/learn/category/math.md)
@@ -342,6 +342,12 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
     - [GTO Versus Exploitative Poker](https://smarter.poker/learn/gto-vs-exploitative) ([Markdown](https://smarter.poker/learn/gto-vs-exploitative.md))
     - [Mixed Strategies And Frequencies](https://smarter.poker/learn/mixed-strategies) ([Markdown](https://smarter.poker/learn/mixed-strategies.md))
     - [Blockers: How Your Cards Change Theirs](https://smarter.poker/learn/blockers) ([Markdown](https://smarter.poker/learn/blockers.md))
+    - [How To Play Ace-Jack Facing A 3-Bet](https://smarter.poker/learn/ace-jack-facing-a-3-bet) ([Markdown](https://smarter.poker/learn/ace-jack-facing-a-3-bet.md))
+    - [Why Limping Loses Money](https://smarter.poker/learn/why-limping-loses-money) ([Markdown](https://smarter.poker/learn/why-limping-loses-money.md))
+    - [C-Betting On Dry Vs Wet Boards](https://smarter.poker/learn/c-betting-dry-vs-wet-boards) ([Markdown](https://smarter.poker/learn/c-betting-dry-vs-wet-boards.md))
+    - [How To Play Pocket Pairs Preflop](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop) ([Markdown](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop.md))
+    - [Bankroll Discipline For Poker Players](https://smarter.poker/learn/bankroll-discipline-for-poker-players) ([Markdown](https://smarter.poker/learn/bankroll-discipline-for-poker-players.md))
+    - [Pot Odds Made Simple](https://smarter.poker/learn/pot-odds-made-simple) ([Markdown](https://smarter.poker/learn/pot-odds-made-simple.md))
   - AI Strategy Lessons API: `https://smarter.poker/api/ai/lessons`
 - **Texas Holdem Starting Hand Encyclopedia (169 Canonical Hand Guides)**: https://smarter.poker/learn/hands (Raw Markdown Index: https://smarter.poker/learn/hands.md)
   - [AA (Pocket Aces)](https://smarter.poker/learn/hands/pocket-aces) ([Markdown](https://smarter.poker/learn/hands/pocket-aces.md))
