@@ -47,7 +47,7 @@ import {
 import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay';
 
 // ─── Lazy-load components ───
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const VenueMap = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.default })), { ssr: false });
 const MapErrorBoundary = dynamic(() => import('../../src/components/poker-near-me/VenueMap').then(m => ({ default: m.MapErrorBoundary })), { ssr: false });
