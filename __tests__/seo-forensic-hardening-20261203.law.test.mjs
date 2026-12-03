@@ -199,6 +199,7 @@ test('LAW 4: /api/poker/events-calendar runs 5 source fetches concurrently via P
 
   const pageSrc = read('pages/hub/events-calendar.js');
   assert.match(pageSrc, /fetchJsonWithDeadline\(url,\s*\{\s*timeoutMs:\s*5_000\s*\}\)/);
+  assert.match(pageSrc, /data\.events\.slice\(0,\s*120\)/);
 });
 
 test('LAW 5: /hub/poker-tours & /hub/poker-series emit RSS + hrefLang + llms.txt discovery links and SEOHead maps /hub/tournaments, /features, /sitemap to dynamic OG', () => {
