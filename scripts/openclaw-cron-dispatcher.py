@@ -134,7 +134,7 @@ JOB_TIMEOUTS = {
     '/api/news/digest?days=7':         300,
     '/api/news/magazine-vault':        300,
     '/api/news/magazine':              300,
-    '/api/news/magazine?action=monthly_publish': 300,
+    '/api/news/magazine?action=monthly_draft':   300,   # drafts only; an issue goes public only after the quality gate and an admin
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
     # the timeout IS a kill - subprocess.run() sends SIGKILL and the day's
     # ingestion stops wherever it was. The scraper walks 23 YouTube channels
@@ -1037,7 +1037,7 @@ ALL_CRONS = [
 
     # ══ Monthly Smarter.Poker Magazine — continuous vault harvester & 1st-of-month publisher ══
     ('/api/news/magazine-vault',                  dict(hour='*/6', minute=45)),
-    ('/api/news/magazine?action=monthly_publish', dict(day=1, hour=15, minute=0)),
+    ('/api/news/magazine?action=monthly_draft',   dict(day=1, hour=15, minute=0)),
 
     # ══ WEB PUSH (VAPID) — PepNationLab parity clone, added 2026-08-19 ═══════
     # push-dispatch drains push_outbox rows that inline delivery missed (crash

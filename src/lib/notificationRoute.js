@@ -242,6 +242,11 @@ export function resolveNotificationRoute(n) {
         return issueSlug && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(issueSlug) ? `/hub/magazine/${seg(issueSlug)}` : '/hub/magazine';
     }
 
+    // A monthly magazine draft waiting for its final check opens the studio (admins only receive it).
+    if (t === 'monthly_magazine_draft_ready') {
+        return '/admin/newsletter';
+    }
+
     // ── 8. Generic payload shapes, for types we do not know by name ────
     const pageType = pick(d, 'page_type', 'pageType');
     const pageId = pick(d, 'page_id', 'pageId');

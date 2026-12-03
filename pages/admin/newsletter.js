@@ -237,6 +237,7 @@ export default function NewsletterOperations() {
     const [magazineViewport, setMagazineViewport] = useState('desktop');
     const [magInlineNotice, setMagInlineNotice] = useState('');
     const [magInlineError, setMagInlineError] = useState('');
+    const [magQualityGate, setMagQualityGate] = useState(null);
     const [roomEdits, setRoomEdits] = useState({});
     const [showPackingLabelsModal, setShowPackingLabelsModal] = useState(false);
     const loadedPeriodRef = useRef('');
@@ -751,6 +752,22 @@ export default function NewsletterOperations() {
         ? magazineSummary.roomSubscriptions
         : [];
 
+    // The layout and fact check report for the issue on screen: the one this session
+    // just compiled or tried to publish, otherwise the one stored with the draft.
+    const storedMagGate =
+        magazineSummary?.selectedIssueQualityGate &&
+        (magazineSummary?.selectedPeriod || magazineSummary?.currentPeriod) === activeMagPeriod
+            ? magazineSummary.selectedIssueQualityGate
+            : null;
+    const activeMagGate =
+        magQualityGate && magQualityGate.issuePeriod === activeMagPeriod ? magQualityGate : storedMagGate;
+    const activeMagIssue = magIssuesList.find((iss) => iss?.issue_period === activeMagPeriod) || null;
+    const magIssueIsLive = activeMagIssue?.status === 'published';
+    const magGateBlocksPublish = Boolean(activeMagGate && activeMagGate.passed === false && !magIssueIsLive);
+    const magGateBlocking = Array.isArray(activeMagGate?.blocking) ? activeMagGate.blocking : [];
+    const magGateWarnings = Array.isArray(activeMagGate?.warnings) ? activeMagGate.warnings : [];
+    const magGateRepairs = Array.isArray(activeMagGate?.repairs) ? activeMagGate.repairs : [];
+
     const runMagazineAction = async (action, extra = {}) => {
         if (!token) {
             setMagInlineError('Sign In With An Administrator Account To Continue.');
@@ -764,6 +781,15 @@ export default function NewsletterOperations() {
         if (action === 'test_email' && !testEmail.trim()) {
             setMagInlineError('Enter A Test Email Recipient Before Sending Magazine Test Email.');
             return;
+        }
+        if (action === 'publish' && extra.overrideQualityGate === true) {
+            if (
+                !window.confirm(
+                    `This issue (${cleanPeriod}) has not passed the layout and fact checks. Publish it anyway and take responsibility for what is printed?`
+                )
+            ) {
+                return;
+            }
         }
         if (action === 'publish' && extra.sendEmail === true) {
             const label = formatPeriodLabel(cleanPeriod);
@@ -820,6 +846,9 @@ export default function NewsletterOperations() {
             const returnedHtml = body?.htmlPreview || body?.emailPreviewHtml || body?.coverEmailHtml || '';
             if (returnedHtml) {
                 setMagazineEmailHtml(returnedHtml);
+            }
+            if (body?.qualityGate && typeof body.qualityGate === 'object') {
+                setMagQualityGate({ issuePeriod: cleanPeriod, ...body.qualityGate });
             }
             if (!response.ok || body?.error || body?.success === false) {
                 throw new Error(body?.error || 'Magazine Studio operation failed');
@@ -1888,7 +1917,8 @@ export default function NewsletterOperations() {
                                     type="button"
                                     className={styles.previewButton}
                                     onClick={() => runMagazineAction('publish', { sendEmail: false })}
-                                    disabled={Boolean(running) || !token}
+                                    disabled={Boolean(running) || !token || magGateBlocksPublish}
+                                    title={magGateBlocksPublish ? 'This issue has not passed the layout and fact checks yet.' : undefined}
                                     style={{ borderColor: '#4fc1b3', color: '#4fc1b3' }}
                                 >
                                     {running === 'mag-publish-online' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="check" size={15} />}
@@ -1898,7 +1928,8 @@ export default function NewsletterOperations() {
                                     type="button"
                                     className={styles.sendButton}
                                     onClick={() => runMagazineAction('publish', { sendEmail: true })}
-                                    disabled={Boolean(running) || !token}
+                                    disabled={Boolean(running) || !token || magGateBlocksPublish}
+                                    title={magGateBlocksPublish ? 'This issue has not passed the layout and fact checks yet.' : undefined}
                                 >
                                     {running === 'mag-publish-email' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="send" size={15} />}
                                     Publish &amp; Email Subscribers
@@ -2006,6 +2037,85 @@ export default function NewsletterOperations() {
                                 </Link>
                             </div>
 
+                            {activeMagGate && (
+                                <div
+                                    data-testid="magazine-quality-gate"
+                                    style={{
+                                        marginTop: 10,
+                                        padding: '10px 12px',
+                                        borderRadius: 10,
+                                        border: `1px solid ${activeMagGate.passed ? 'rgba(79, 193, 179, 0.45)' : 'rgba(255, 138, 101, 0.55)'}`,
+                                        background: 'rgba(8, 20, 30, 0.55)',
+                                        display: 'grid',
+                                        gap: 6,
+                                    }}
+                                >
+                                    <p className={styles.previewLabel} style={{ margin: 0 }}>
+                                        <OperatorGlyph kind={activeMagGate.passed ? 'check' : 'alert'} size={14} />{' '}
+                                        {activeMagGate.passed
+                                            ? `Layout And Fact Checks Passed For ${activeMagPeriod}`
+                                            : `Layout And Fact Checks Found ${magGateBlocking.length} Problem${magGateBlocking.length === 1 ? '' : 's'} For ${activeMagPeriod}`}
+                                    </p>
+                                    {magGateBlocking.length > 0 && (
+                                        <ul style={{ margin: 0, paddingLeft: 18, color: '#ffb59a', fontSize: 13 }}>
+                                            {magGateBlocking.slice(0, 12).map((item, idx) => (
+                                                <li key={`gate-block-${idx}`}>
+                                                    {item?.pageNumber ? `Page ${item.pageNumber}: ` : ''}
+                                                    {item?.message || item?.code || 'Check failed'}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    {magGateWarnings.length > 0 && (
+                                        <details style={{ color: '#9fb3c8', fontSize: 13 }}>
+                                            <summary>{magGateWarnings.length} Note{magGateWarnings.length === 1 ? '' : 's'} To Look Over</summary>
+                                            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                                                {magGateWarnings.slice(0, 20).map((item, idx) => (
+                                                    <li key={`gate-warn-${idx}`}>
+                                                        {item?.pageNumber ? `Page ${item.pageNumber}: ` : ''}
+                                                        {item?.message || item?.code}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </details>
+                                    )}
+                                    {magGateRepairs.length > 0 && (
+                                        <details style={{ color: '#9fb3c8', fontSize: 13 }}>
+                                            <summary>{magGateRepairs.length} Automatic Fix{magGateRepairs.length === 1 ? '' : 'es'} Applied</summary>
+                                            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                                                {magGateRepairs.slice(0, 30).map((item, idx) => (
+                                                    <li key={`gate-fix-${idx}`}>
+                                                        {item?.pageNumber ? `Page ${item.pageNumber}: ` : ''}
+                                                        {item?.what}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </details>
+                                    )}
+                                    {magGateBlocksPublish && (
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                                            <span style={{ color: '#9fb3c8', fontSize: 13 }}>
+                                                Publishing is held until these are fixed. Recompile after fixing the vault, or publish anyway.
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className={styles.previewButton}
+                                                onClick={() =>
+                                                    runMagazineAction('publish', {
+                                                        sendEmail: false,
+                                                        overrideQualityGate: true,
+                                                        confirmOverride: 'PUBLISH_DESPITE_QUALITY_GATE',
+                                                    })
+                                                }
+                                                disabled={Boolean(running) || !token}
+                                                style={{ borderColor: '#ff8a65', color: '#ff8a65' }}
+                                            >
+                                                <OperatorGlyph kind="alert" size={14} /> Publish Online Anyway
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                             {magInlineError && (
                                 <div className={styles.inlineAlert} role="alert">
                                     <OperatorGlyph kind="alert" size={15} /> {magInlineError}
