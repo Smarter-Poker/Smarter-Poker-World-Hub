@@ -11,7 +11,7 @@ import { GRADIENTS, METAL } from './metalStyles';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useFxRates } from './useFxRates';
 import { motion, AnimatePresence } from 'framer-motion';
-import { isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
+import { flushPendingDelete, isHidden, scheduleDelete, usePendingDeletes } from './usePendingDeletes';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
 import {
     getActiveSeries,
@@ -28,7 +28,7 @@ import { formatCurrency, formatCurrencyWithSign } from '../../lib/bankroll/curre
 import toast from '../../stores/toastStore';
 import TripReport from './TripReport';
 import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
-import { dateRangeProblem, entryNet, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
+import { dateRangeProblem, entryNet, summarizeByTrip, tripDayLabel } from '../../lib/bankroll/tripMath.mjs';
 
 const CATEGORY_LABELS = {
     poker_cash: 'Cash Games',
@@ -60,7 +60,29 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     const [confirmComplete, setConfirmComplete] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [editMode, setEditMode] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [editForm, setEditForm] = useState({ name: '', location_id: null, purpose: '', notes: '', end_date: '' });
+
+    // Recompute active-series totals from visible entries so 8s undo deletes update stats immediately.
+    const liveSeriesStats = useMemo(() => {
+        if (!activeSeries) return null;
+        if (entriesError) return activeSeries;
+        const summary = summarizeByTrip(seriesEntries.map(e => ({ ...e, trip_id: activeSeries.id }))).get(activeSeries.id);
+        return {
+            ...activeSeries,
+            totalNet: summary ? summary.totalNet : 0,
+            sessionCount: summary ? summary.sessionCount : 0,
+            totalExpenses: summary ? summary.totalExpenses : 0,
+            categoryBreakdown: summary ? summary.categoryBreakdown : {},
+        };
+    }, [activeSeries, seriesEntries, entriesError]);
+
+    useEffect(() => {
+        if (!confirmDelete) return undefined;
+        const onKeyDown = (e) => { if (e.key === 'Escape') setConfirmDelete(false); };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [confirmDelete]);
 
     const [newSeries, setNewSeries] = useState({
         name: '',
@@ -129,11 +151,12 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
 
     // Fetch DB series + venues on mount (independent of userId)
     useEffect(() => {
+        const controller = new AbortController();
         // Fetch tournament series (tour names)
-        fetch('/api/poker/series?limit=200')
-            .then(r => r.json())
+        fetch('/api/poker/series?limit=200', { signal: controller.signal })
+            .then(r => (r.ok ? r.json().catch(() => ({})) : {}))
             .then(data => {
-                if (data.success && data.data) {
+                if (!controller.signal.aborted && data?.success && data.data) {
                     const tourSet = new Set();
                     data.data.forEach(s => {
                         if (s.short_name) tourSet.add(s.short_name);
@@ -142,13 +165,13 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                     setDbSeriesNames([...tourSet].sort());
                 }
             })
-            .catch(err => console.warn('Could not load series:', err));
+            .catch(err => { if (!controller.signal.aborted) console.warn('Could not load series:', err); });
 
         // Fetch all 483 poker venues
-        fetch('/api/poker/venues?limit=500')
-            .then(r => r.json())
+        fetch('/api/poker/venues?limit=500', { signal: controller.signal })
+            .then(r => (r.ok ? r.json().catch(() => ({})) : {}))
             .then(data => {
-                if (data.success && data.data) {
+                if (!controller.signal.aborted && data?.success && data.data) {
                     setDbVenues(data.data.map(v => ({
                         name: v.name,
                         city: v.city || '',
@@ -156,16 +179,27 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                     })).sort((a, b) => a.name.localeCompare(b.name)));
                 }
             })
-            .catch(err => console.warn('Could not load venues:', err));
+            .catch(err => { if (!controller.signal.aborted) console.warn('Could not load venues:', err); });
+
+        return () => controller.abort();
     }, []);
+
+    const notifyUpdated = () => {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
+    };
 
     const handleCreateSeries = async (e) => {
         e.preventDefault();
+        if (saving) return;
         if (!newSeries.name.trim()) {
-            toast.error('Please enter a series name');
+            toast.error('Please Enter A Series Name');
             return;
         }
+        setSaving(true);
         try {
+            if (loadedActiveSeries && isHidden(hiddenDeletes, 'series', loadedActiveSeries.id)) {
+                await flushPendingDelete(userId, 'series', loadedActiveSeries.id);
+            }
             let locationId = newSeries.location_id;
             if (locationId === '__new__' && newSeries.location_name?.trim()) {
                 const { getOrCreateLocation } = await import('../../lib/bankroll/locationMemory');
@@ -179,24 +213,31 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
             if (!seriesData.end_date) seriesData.end_date = null;
             if (!seriesData.start_date) seriesData.start_date = null;
             await createSeries(userId, seriesData);
-            toast.success('Series started!');
+            toast.success('Series Started!');
             setShowCreateForm(false);
             setNewSeries({ name: '', location_id: null, start_date: localDay(), end_date: null, purpose: '', notes: '' });
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to create series');
+            toast.error(err.message || 'Failed To Create Series');
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleCompleteSeries = async () => {
-        if (!activeSeries) return;
+        if (!activeSeries || saving) return;
+        setSaving(true);
         try {
             await completeSeries(userId, activeSeries.id);
-            toast.success('Series completed!');
+            toast.success('Series Completed!');
             setConfirmComplete(false);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to complete series');
+            toast.error(err.message || 'Failed To Complete Series');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -219,9 +260,9 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     };
 
     const handleSaveEdit = async () => {
-        if (!activeSeries) return;
+        if (!activeSeries || saving) return;
         if (!editForm.name.trim()) {
-            toast.error('Series name is required');
+            toast.error('Series Name Is Required');
             return;
         }
         const rangeProblem = dateRangeProblem(activeSeries.start_date, editForm.end_date || null);
@@ -229,13 +270,17 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
             toast.error(rangeProblem);
             return;
         }
+        setSaving(true);
         try {
             await updateSeries(userId, activeSeries.id, editForm);
-            toast.success('Series updated!');
+            toast.success('Series Updated!');
             setEditMode(false);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to update series');
+            toast.error(err.message || 'Failed To Update Series');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -249,13 +294,21 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
     };
 
     const handleReopenSeries = async (seriesId) => {
+        if (saving) return;
+        setSaving(true);
         try {
+            if (loadedActiveSeries && isHidden(hiddenDeletes, 'series', loadedActiveSeries.id)) {
+                await flushPendingDelete(userId, 'series', loadedActiveSeries.id);
+            }
             await reopenSeries(userId, seriesId);
             toast.success('Series Reopened');
             setSelectedSeriesReport(null);
+            notifyUpdated();
             await loadData();
         } catch (err) {
-            toast.error(err.message || 'Failed to reopen series');
+            toast.error(err.message || 'Failed To Reopen Series');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -360,34 +413,34 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                     )}
 
                     {/* Running Totals */}
-                    {!editMode && (
+                    {!editMode && liveSeriesStats && (
                         <div style={styles.runningStats}>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Net P/L</span>
                                 <span style={{
                                     ...styles.runningStatValue,
-                                    color: (activeSeries.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
+                                    color: (liveSeriesStats.totalNet || 0) >= 0 ? '#10b981' : '#ef4444',
                                 }}>
-                                    {formatCurrency(activeSeries.totalNet || 0, displayEUR)}
+                                    {formatCurrency(liveSeriesStats.totalNet || 0, displayEUR)}
                                 </span>
                             </div>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Sessions</span>
-                                <span style={styles.runningStatValue}>{activeSeries.sessionCount || 0}</span>
+                                <span style={styles.runningStatValue}>{liveSeriesStats.sessionCount || 0}</span>
                             </div>
                             <div style={styles.runningStat}>
                                 <span style={styles.runningStatLabel}>Expenses</span>
                                 <span style={{ ...styles.runningStatValue, color: '#ef4444' }}>
-                                    {formatCurrency(activeSeries.totalExpenses || 0, displayEUR)}
+                                    {formatCurrency(liveSeriesStats.totalExpenses || 0, displayEUR)}
                                 </span>
                             </div>
                         </div>
                     )}
 
                     {/* Category Breakdown */}
-                    {!editMode && activeSeries.categoryBreakdown && Object.keys(activeSeries.categoryBreakdown || {}).length > 0 && (
+                    {!editMode && liveSeriesStats?.categoryBreakdown && Object.keys(liveSeriesStats.categoryBreakdown || {}).length > 0 && (
                         <div style={styles.breakdownRow}>
-                            {Object.entries(activeSeries.categoryBreakdown || {}).map(([cat, data]) => (
+                            {Object.entries(liveSeriesStats.categoryBreakdown || {}).map(([cat, data]) => (
                                 <span key={cat} style={styles.breakdownTag}>
                                     {CATEGORY_LABELS[cat] || cat}: {formatCurrency(data.net, displayEUR)}
                                 </span>
@@ -459,24 +512,24 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                     <div style={styles.activeActions}>
                         {editMode ? (
                             <>
-                                <button onClick={handleSaveEdit} style={styles.completeBtn}>Save Changes</button>
-                                <button onClick={() => setEditMode(false)} style={styles.cancelEditBtn}>Cancel</button>
+                                <button type="button" disabled={saving} onClick={handleSaveEdit} style={styles.completeBtn}>Save Changes</button>
+                                <button type="button" disabled={saving} onClick={() => setEditMode(false)} style={styles.cancelEditBtn}>Cancel</button>
                             </>
                         ) : !confirmComplete ? (
                             <>
-                                <button onClick={startEditing} style={styles.editBtn}>Edit Series</button>
+                                <button type="button" onClick={startEditing} style={styles.editBtn}>Edit Series</button>
                                 {onOpenLog && (
-                                    <button onClick={onOpenLog} style={styles.addEntryBtn}>＋ Add Entry</button>
+                                    <button type="button" onClick={onOpenLog} style={styles.addEntryBtn}>＋ Add Entry</button>
                                 )}
-                                <button onClick={() => setConfirmComplete(true)} style={styles.completeBtn}>
+                                <button type="button" onClick={() => setConfirmComplete(true)} style={styles.completeBtn}>
                                     Complete Series
                                 </button>
                             </>
                         ) : (
                             <div style={styles.confirmRow}>
                                 <span style={styles.confirmText}>Finalize This Series?</span>
-                                <button onClick={handleCompleteSeries} style={styles.confirmYes}>Yes, Complete</button>
-                                <button onClick={() => setConfirmComplete(false)} style={styles.confirmNo}>Cancel</button>
+                                <button type="button" disabled={saving} onClick={handleCompleteSeries} style={styles.confirmYes}>Yes, Complete</button>
+                                <button type="button" disabled={saving} onClick={() => setConfirmComplete(false)} style={styles.confirmNo}>Cancel</button>
                             </div>
                         )}
                     </div>
@@ -489,13 +542,20 @@ function SeriesTracker({ userId, onOpenLog, onEditEntry, onDeleteEntry, refreshT
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
                                 style={styles.deleteOverlay}
+                                onClick={() => setConfirmDelete(false)}
                             >
-                                <div style={styles.deletePopup}>
-                                    <p style={styles.deletePopupText}>Are You Sure You Want To Delete This Series?</p>
+                                <div
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-labelledby="series-delete-title"
+                                    style={styles.deletePopup}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <p id="series-delete-title" style={styles.deletePopupText}>Are You Sure You Want To Delete This Series?</p>
                                     <p style={styles.deletePopupSub}>All Entries Will Be Unlinked From This Series.</p>
                                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-                                        <button onClick={handleDeleteSeries} style={styles.deleteConfirmBtn}>Yes, Delete</button>
-                                        <button onClick={() => setConfirmDelete(false)} style={styles.deleteCancelBtn}>Cancel</button>
+                                        <button type="button" onClick={handleDeleteSeries} style={styles.deleteConfirmBtn}>Yes, Delete</button>
+                                        <button type="button" onClick={() => setConfirmDelete(false)} style={styles.deleteCancelBtn}>Cancel</button>
                                     </div>
                                 </div>
                             </motion.div>

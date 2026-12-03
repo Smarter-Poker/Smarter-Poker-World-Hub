@@ -66,6 +66,12 @@ function useTaxYearLedger(userId, year, fallbackEntries) {
         return () => { live = false; };
     }, [userId, year, key]);
     const retry = useCallback(() => setAttempt(n => n + 1), []);
+    useEffect(() => {
+        if (!userId || typeof window === 'undefined') return undefined;
+        const onUpdated = () => setAttempt(n => n + 1);
+        window.addEventListener('bankroll-updated', onUpdated);
+        return () => window.removeEventListener('bankroll-updated', onUpdated);
+    }, [userId]);
     if (!userId) return { rows: fallbackEntries, error: null, loading: false, retry };
     const current = state.key === key ? state : { rows: null, error: null };
     return { rows: current.rows, error: current.error, loading: !current.rows && !current.error, retry };

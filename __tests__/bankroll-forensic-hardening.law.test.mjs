@@ -143,3 +143,126 @@ test('tokeSelectors preserves cash stakes/variant on double down, checks open-ro
   assert.match(src, /if \(openDaysError\) throw openDaysError/);
   assert.match(src, /const endYm = parseYm\(endDate\)/);
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI & WIRING HARDENING LAWS (PR B)
+// ═══════════════════════════════════════════════════════════════════════════
+
+function walkJsFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkJsFiles(full, out);
+    else if (/\.(js|jsx|ts|tsx|mjs)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+test('no Bankroll file calls a non-existent toast.<method> (prevents toast.show TypeError crashes)', () => {
+  const toastStore = stripComments(read('src/stores/toastStore.js'));
+  const validMethods = new Set(['success', 'error', 'warning', 'info', 'action', 'dismiss', 'clear', 'subscribe']);
+  for (const m of toastStore.matchAll(/\b([a-zA-Z_]\w*)\s*\(/g)) {
+    if (['success', 'error', 'warning', 'info', 'action', 'dismiss', 'clear'].includes(m[1])) {
+      validMethods.add(m[1]);
+    }
+  }
+  const files = [
+    path.join(ROOT, 'pages/hub/bankroll-manager.js'),
+    ...walkJsFiles(path.join(ROOT, 'src/components/bankroll')),
+    ...walkJsFiles(path.join(ROOT, 'src/lib/bankroll')),
+  ];
+  const bad = [];
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(file, 'utf8'));
+    for (const m of src.matchAll(/\btoast\.([a-zA-Z_]\w*)\s*\(/g)) {
+      if (!validMethods.has(m[1])) {
+        bad.push(`${path.relative(ROOT, file)}: toast.${m[1]}()`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], `Unknown toast methods found: ${bad.join(', ')}`);
+});
+
+test('LogEntryModal Cash-Out onFocus only clears zero values and never wipes an existing cash-out', () => {
+  const src = stripComments(read('src/components/bankroll/LogEntryModal.jsx'));
+  assert.doesNotMatch(
+    src,
+    /if\s*\([^)]*0\.00[^)]*\)\s*e\.target\.value\s*=\s*''\s*;\s*handleInputChange\('gross_out',\s*''\)/,
+    'missing braces around if caused every Cash-Out focus to wipe existing values'
+  );
+  assert.match(
+    src,
+    /if\s*\(\s*e\.target\.value\s*===\s*'0'\s*\|\|\s*e\.target\.value\s*===\s*'0\.00'\s*\)\s*\{\s*e\.target\.value\s*=\s*''\s*;\s*handleInputChange\('gross_out',\s*''\)/
+  );
+});
+
+test('every Bankroll direct bankroll_ledger reader filters out superseded is_revision rows', () => {
+  for (const rel of [
+    'src/components/bankroll/SavedReceipts.jsx',
+    'src/components/bankroll/ImportSessionsPrompt.jsx',
+    'src/components/bankroll/PlayerNotes.jsx',
+    'src/components/bankroll/LogEntryModal.jsx',
+    'src/lib/bankroll/clubArenaSessions.mjs',
+  ]) {
+    const src = stripComments(read(rel));
+    assert.match(src, /\.eq\('is_revision',\s*false\)/, `${rel} must exclude is_revision=true rows`);
+  }
+});
+
+test('RecentlyDeleted clears settled deletes on restore and Trip/Series trackers flush pending deletes and dispatch updates', () => {
+  const deleted = stripComments(read('src/components/bankroll/RecentlyDeleted.jsx'));
+  assert.match(deleted, /clearSettledDelete\(userId,\s*'ledger',\s*row\.entry_id\)/);
+
+  const trip = stripComments(read('src/components/bankroll/TripTracker.jsx'));
+  assert.match(trip, /flushPendingDelete\(userId,\s*'trip'/);
+  assert.match(trip, /summarizeByTrip\(/);
+  assert.match(trip, /new CustomEvent\('bankroll-updated'\)/);
+
+  const series = stripComments(read('src/components/bankroll/SeriesTracker.jsx'));
+  assert.match(series, /flushPendingDelete\(userId,\s*'series'/);
+  assert.match(series, /summarizeByTrip\(/);
+  assert.match(series, /new CustomEvent\('bankroll-updated'\)/);
+});
+
+test('TaxReportPanel cleans up orphaned W-2G storage on insert failure and deletes DB row before storage object', () => {
+  const src = stripComments(read('src/components/bankroll/TaxReportPanel.jsx'));
+  const uploadIdx = src.indexOf('const handleUpload = async');
+  const delIdx = src.indexOf('const handleDeleteW2g = async');
+  assert.ok(uploadIdx > -1 && delIdx > -1);
+  const uploadBody = src.slice(uploadIdx, delIdx);
+  assert.match(uploadBody, /if\s*\(publicUrl\)\s*await\s+removeBankrollObject\(supabase,\s*publicUrl\)/);
+
+  const delBody = src.slice(delIdx, delIdx + 900);
+  const dbDeletePos = delBody.indexOf(".from('w2g_forms')");
+  const storageRemovePos = delBody.indexOf('removeBankrollObject(');
+  assert.ok(dbDeletePos > -1 && storageRemovePos > -1);
+  assert.ok(dbDeletePos < storageRemovePos, 'w2g_forms DB row must be deleted and verified BEFORE deleting storage object');
+  assert.match(delBody, /\.eq\('user_id',\s*userId\)/);
+});
+
+test('ReceiptScannerSheet maps real DB categories, VenueSelector has no bare pin emoji, PlayerNotes has no alert(), and TokeTracker awaits deleteGig', () => {
+  const sheet = stripComments(read('src/components/bankroll/sections/ReceiptScannerSheet.jsx'));
+  assert.match(sheet, /poker_cash:\s*'Cash Game'/);
+  assert.match(sheet, /poker_mtt:\s*'Tournament'/);
+
+  const venue = stripComments(read('src/components/bankroll/VenueSelector.jsx'));
+  assert.doesNotMatch(venue, /📍/, 'VenueSelector must use Lucide MapPin icon instead of bare emoji');
+  assert.match(venue, /setSkippedMap\(true\)/);
+
+  const notes = stripComments(read('src/components/bankroll/PlayerNotes.jsx'));
+  assert.doesNotMatch(notes, /\balert\(/, 'PlayerNotes must use non-blocking toast errors instead of alert()');
+
+  const toke = stripComments(read('src/components/bankroll/TokeTracker.jsx'));
+  const delGigIdx = toke.indexOf('const handleDeleteGig = async');
+  const delGigBody = toke.slice(delGigIdx, delGigIdx + 600);
+  assert.ok(delGigBody.indexOf('await deleteGig(') < delGigBody.indexOf('setActiveGig(null)'), 'handleDeleteGig must await DB deletion before clearing activeGig');
+  assert.match(toke, /tournament_buyin:\s*downForm\.down_type\s*===\s*'tournament'/);
+
+  for (const rel of [
+    'src/components/bankroll/StakeAffordability.jsx',
+    'src/components/bankroll/AdvancedTaxReport.jsx',
+    'src/components/bankroll/BankrollBadges.jsx',
+    'src/components/bankroll/SavedReceipts.jsx',
+  ]) {
+    assert.match(stripComments(read(rel)), /addEventListener\('bankroll-updated'/, `${rel} must reload on bankroll-updated`);
+  }
+});

@@ -11,7 +11,7 @@
  * src/lib/bankroll/ledgerHistory.mjs.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { HISTORY_PAGE_SIZE, historyItems } from '../../lib/bankroll/ledgerHistory.mjs';
 
@@ -62,18 +62,31 @@ export function HistoryList({ items }) {
 export default function LedgerEntryHistory({ userId, entryId, displayEUR = false, client = supabase }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState({ loaded: false, loading: false, error: null, rows: [], more: false });
+  const generation = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
+
+  // Reset history disclosure and invalidate in-flight reads when switching entries.
+  useEffect(() => {
+    generation.current += 1;
+    setOpen(false);
+    setState({ loaded: false, loading: false, error: null, rows: [], more: false });
+  }, [entryId, userId]);
 
   const load = useCallback(async (from) => {
     if (!userId || !entryId) return;
+    const mine = ++generation.current;
     setState((prev) => ({ ...prev, loading: true, error: null }));
     try {
       const page = await fetchEntryHistoryPage(client, userId, entryId, from);
+      if (!mountedRef.current || mine !== generation.current) return;
       setState((prev) => ({
         loaded: true, loading: false, error: null,
         rows: from === 0 ? page.rows : [...prev.rows, ...page.rows],
         more: page.more,
       }));
     } catch (error) {
+      if (!mountedRef.current || mine !== generation.current) return;
       setState((prev) => ({ ...prev, loading: false, error: error?.message || String(error) }));
     }
   }, [client, userId, entryId]);
