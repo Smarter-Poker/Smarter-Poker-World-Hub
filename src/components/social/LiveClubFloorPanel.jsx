@@ -506,7 +506,7 @@ export default function LiveClubFloorPanel({
                   {gs.label}
                   {gs.tables_running > 0 ? ` · ${gs.tables_running}T` : ' · Forming'}
                   {gs.waitlist_count > 0 ? ` · ${gs.waitlist_count}W` : ''}
-                  {eta > 0 ? ` · ~${eta}m ETA` : ''}
+                  {eta > 0 ? ` · Est. ${eta}m Wait` : ''}
                 </button>
               );
             })}
@@ -1354,7 +1354,7 @@ export default function LiveClubFloorPanel({
                     {wl.count} Waiting
                     {(() => {
                       const eta = wl.estimated_wait_minutes ?? estimateWaitMinutes(wl.count, wl.tables_running);
-                      return eta > 0 ? ` · ~${eta}m ETA` : '';
+                      return eta > 0 ? ` · Est. ${eta}m Wait` : '';
                     })()}
                   </span>
                 </div>

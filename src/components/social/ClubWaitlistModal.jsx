@@ -1126,7 +1126,7 @@ export default function ClubWaitlistModal({
                                 color: '#38BDF8',
                               }}
                             >
-                              ~{etaMin}m ETA
+                              Est. {etaMin}m Wait
                             </span>
                           )}
                         </div>

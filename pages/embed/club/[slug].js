@@ -320,7 +320,7 @@ export default function EmbedClubLiveBoard() {
                               </span>
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#22D3EE', fontWeight: 700 }}>
                                 <Clock size={12} />
-                                {gs.waitlist_count} Waiting{eta > 0 ? ` · ~${eta}m ETA` : ''}
+                                {gs.waitlist_count} Waiting{eta > 0 ? ` · Est. ${eta}m Wait` : ''}
                               </span>
                             </div>
                           </div>

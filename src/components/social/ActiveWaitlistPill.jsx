@@ -235,7 +235,7 @@ export default function ActiveWaitlistPill() {
             <div style={{ fontSize: 11, color: '#94A3B8', display: 'flex', alignItems: 'center', gap: 6 }}>
               <Clock size={11} color="#22D3EE" />
               <span>
-                {primary.estimated_wait_minutes > 0 ? `~${primary.estimated_wait_minutes}m ETA` : 'Seat Ready Soon'}
+                {primary.estimated_wait_minutes > 0 ? `Est. ${primary.estimated_wait_minutes}m Wait` : 'Seat Ready Soon'}
                 {entries.length > 1 ? ` · +${entries.length - 1} More` : ''}
               </span>
             </div>
@@ -300,7 +300,7 @@ export default function ActiveWaitlistPill() {
                   </Link>
                 </div>
                 <span style={{ fontSize: 11, fontWeight: 700, color: '#22D3EE', whiteSpace: 'nowrap' }}>
-                  {entry.estimated_wait_minutes > 0 ? `~${entry.estimated_wait_minutes}m` : 'Now'}
+                  {entry.estimated_wait_minutes > 0 ? `Est. ${entry.estimated_wait_minutes}m` : 'Now'}
                 </span>
               </div>
 
