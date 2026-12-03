@@ -1,0 +1,28 @@
+{
+  "issues": [
+    {
+      "slug": "ace-jack-vs-a-3-bet",
+      "headline": "Ace-Jack Against A 3-Bet",
+      "breakdown": "You open from the cutoff with ace-jack and a player behind you 3-bets. Ace-jack looks strong in a vacuum, but a 3-bet range is heavy with ace-king, ace-queen and big pairs, so calling often leaves you dominated or flipping. Continue with suited ace-jack when you are in position and the 3-bet is small. Fold the offsuit hand when the 3-bet comes from early position. The chips on the table are play-money chips, and the same decision still decides who keeps them.",
+      "tip": "Name the positions before you decide. A 3-bet from the big blind against your button open is wider than a 3-bet from under the gun."
+    },
+    {
+      "slug": "why-limping-loses",
+      "headline": "Why Limping Loses",
+      "breakdown": "Limping means calling the big blind instead of raising. It lets every later player see a flop for a discount, and it gives up the chance to win the blinds before the flop. An open-raise with a planned range takes the pot down more often and builds a pot when you hold the best of it. If a hand is not worth a raise, it is usually not worth a limp. Fold it and wait. These are play-money chips, used to practice the decision.",
+      "tip": "Pick the hands you will open from each seat before the session. A limp is not on that list."
+    },
+    {
+      "slug": "c-betting-dry-boards",
+      "headline": "C-Betting Dry Boards",
+      "breakdown": "A dry board such as king-seven-two with three different suits hits the preflop raiser more often than the caller. A small continuation bet, one third of the pot, asks the caller to fold missed hands and protects the equity of your strong hands. On a wet board full of draws, that same small bet is too thin, and a check is often the better play. Choose the size from the board, not from a habit. The pot is counted in play-money chips.",
+      "tip": "Before you bet, name two hands the caller folds and two hands that continue. If you cannot name the folds, check."
+    },
+    {
+      "slug": "stack-discipline-basics",
+      "headline": "Stack Discipline Basics",
+      "breakdown": "Decide the stack you will sit down with, in big blinds, before the first hand. End the session when that stack of play-money chips is gone. Reloading because the last hand stung you means the next decision comes from emotion, not from the range you studied. A session limit is a poker skill, the same kind of skill as position. Play-money chips are for practice. They are not a payout.",
+      "tip": "Sit down with 100 big blinds of play-money chips. When they are gone, review one hand before you sit again."
+    }
+  ]
+}
