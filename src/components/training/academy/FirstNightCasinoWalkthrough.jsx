@@ -11,22 +11,170 @@
  * ===========================================================================
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
   Award,
   CheckCircle2,
+  Clock,
   Compass,
   MapPin,
+  Play,
   RefreshCw,
   ShieldCheck,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { safeGetItem, safeSetItem } from '../../../lib/academy/academyPrefs';
 
 const FIRST_NIGHT_STORAGE_KEY = 'sp_academy_first_night_v1';
+const SHOT_CLOCK_SECONDS = 8;
+
+export const DEALER_SHOT_CLOCK_CALLOUTS = Object.freeze([
+  {
+    id: 'clock-1-action-seat4',
+    number: 1,
+    ruleTag: 'Verbal Protection & Raising',
+    callout: 'Action is on Seat 4. Fifteen dollars to call.',
+    context: 'You are in Seat 4 holding Pocket Aces and want to raise to $45 using a single $100 chip.',
+    correctId: 'announce-raise-45',
+    ruling:
+      'Dealer Ruling: Saying "Raise to 45" clearly before touching chips locks your exact raise size and protects you from the One-Chip Rule.',
+    options: [
+      {
+        id: 'announce-raise-45',
+        label: 'Say "Raise to 45" clearly in turn, then set your $100 chip across the line',
+      },
+      {
+        id: 'silent-100',
+        label: 'Stay silent and toss your single $100 chip forward expecting a raise',
+      },
+      {
+        id: 'call-then-raise',
+        label: 'Say "I call 15 and raise 30 more" while counting two stacks',
+      },
+      {
+        id: 'wait-for-change',
+        label: 'Slide your cards forward first to show you have a strong hand',
+      },
+    ],
+  },
+  {
+    id: 'clock-2-single-25-chip',
+    number: 2,
+    ruleTag: 'TDA One-Chip Rule',
+    callout: 'Player tosses a single $25 chip across the line silently facing a $10 bet.',
+    context: 'Action is on you next and the opponent did not speak before dropping the single $25 chip.',
+    correctId: 'binding-call-10',
+    ruling:
+      'Dealer Ruling: Under the universal One-Chip Rule (TDA Rule 45), a single silent oversized chip facing a bet is always a binding Call of $10, with $15 change returned.',
+    options: [
+      {
+        id: 'binding-call-10',
+        label: 'Treat it as a binding $10 Call (dealer returns $15 change) and act on a $10 bet',
+      },
+      {
+        id: 'auto-raise-25',
+        label: 'Treat it as an automatic raise to $25 because the chip value is $25',
+      },
+      {
+        id: 'min-raise-20',
+        label: 'Force a legal minimum raise to $20 automatically',
+      },
+      {
+        id: 'dead-hand',
+        label: 'Ask the dealer to kill the player hand for staying silent',
+      },
+    ],
+  },
+  {
+    id: 'clock-3-string-motion',
+    number: 3,
+    ruleTag: 'String Bet & Forward Motion',
+    callout: 'Seat 2 announces Raise and reaches back to their stack twice.',
+    context: 'Seat 2 said "Raise" without stating a dollar total, pushed out a min-raise stack, then reached back a second time for more chips.',
+    correctId: 'one-motion-ruling',
+    ruling:
+      'Dealer Ruling: Announcing "Raise" without a number still requires all raise chips to enter in ONE continuous forward motion. Reaching back twice is a string bet, so only the first motion stands (or minimum legal raise).',
+    options: [
+      {
+        id: 'one-motion-ruling',
+        label: 'Stop the second trip: without a stated dollar total, chips must enter in one single motion',
+      },
+      {
+        id: 'unlimited-trips',
+        label: 'Allow unlimited trips back to the stack once the word "Raise" is spoken',
+      },
+      {
+        id: 'downgrade-fold',
+        label: 'Force Seat 2 to fold their hand immediately for a string motion',
+      },
+      {
+        id: 'force-all-in',
+        label: 'Require Seat 2 to put their entire remaining stack all-in',
+      },
+    ],
+  },
+  {
+    id: 'clock-4-river-nuts',
+    number: 4,
+    ruleTag: 'River Etiquette & Nuts Rule',
+    callout: 'You hold the nuts on the river and it checks to you.',
+    context: 'You are last to act on the river with the unbeatable Royal Flush after your opponent checks.',
+    correctId: 'value-bet-promptly',
+    ruling:
+      'Dealer Ruling: Bet promptly for value without stalling. Checking back the absolute nuts last to act on the river triggers a soft-play penalty in tournaments (TDA Rule 55) and leaves free value behind.',
+    options: [
+      {
+        id: 'value-bet-promptly',
+        label: 'Announce a clear value bet promptly (never slowroll or check back the nuts last to act)',
+      },
+      {
+        id: 'check-back-friendly',
+        label: 'Check back smoothly to avoid embarrassing your opponent',
+      },
+      {
+        id: 'tank-30-seconds',
+        label: 'Pretend to agonize for 30 seconds before flipping your cards over early',
+      },
+      {
+        id: 'show-one-card',
+        label: 'Flash one Ace to your neighbor and ask if you should bet',
+      },
+    ],
+  },
+  {
+    id: 'clock-5-all-in-turn',
+    number: 5,
+    ruleTag: 'All-In Card Reveal',
+    callout: 'Two players are all-in on the turn and the dealer asks to see cards.',
+    context: 'You and one opponent are all-in with no side action remaining before the river card is dealt.',
+    correctId: 'table-both-cards',
+    ruling:
+      'Dealer Ruling: Once all betting is complete in an all-in showdown, immediately table BOTH hole cards face-up flat on the felt so the dealer can verify hands and deal the river cleanly.',
+    options: [
+      {
+        id: 'table-both-cards',
+        label: 'Immediately table both hole cards face-up flat on the felt before the river lands',
+      },
+      {
+        id: 'hide-until-river',
+        label: 'Keep your cards face-down until after the river card hits the board',
+      },
+      {
+        id: 'verbally-announce-only',
+        label: 'Verbally announce your hand without turning your cards face-up',
+      },
+      {
+        id: 'toss-toward-muck',
+        label: 'Slide your cards face-down toward the dealer so only the dealer sees them',
+      },
+    ],
+  },
+]);
 
 export const FIRST_NIGHT_SCENES = Object.freeze([
   {
@@ -253,10 +401,38 @@ function loadSavedWalkthrough() {
 }
 
 export default function FirstNightCasinoWalkthrough({ onClose = null }) {
+  const [activeTab, setActiveTab] = useState('walkthrough'); // 'walkthrough' | 'shotclock'
   const [sceneIdx, setSceneIdx] = useState(0);
   const [picks, setPicks] = useState({});
   const [completedSaved, setCompletedSaved] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
+
+  // Spoken Live Dealer Shot-Clock state
+  const [clockIdx, setClockIdx] = useState(0);
+  const [clockStarted, setClockStarted] = useState(false);
+  const [clockTimeLeft, setClockTimeLeft] = useState(SHOT_CLOCK_SECONDS);
+  const [clockPicks, setClockPicks] = useState({});
+  const [clockMuted, setClockMuted] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [clockFinished, setClockFinished] = useState(false);
+  const clockIntervalRef = useRef(null);
+
+  const stopDealerSpeech = useCallback(() => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Ignore speech cleanup errors in restricted runtimes
+    }
+  }, []);
+
+  const clearClockTimer = useCallback(() => {
+    if (clockIntervalRef.current !== null) {
+      clearInterval(clockIntervalRef.current);
+      clockIntervalRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     const saved = loadSavedWalkthrough();
@@ -267,7 +443,109 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
       }
       setShowComplete(true);
     }
-  }, []);
+    try {
+      setSpeechSupported(
+        typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          Boolean(window.speechSynthesis) &&
+          typeof window.SpeechSynthesisUtterance !== 'undefined'
+      );
+    } catch {
+      setSpeechSupported(false);
+    }
+    return () => {
+      clearClockTimer();
+      stopDealerSpeech();
+    };
+  }, [clearClockTimer, stopDealerSpeech]);
+
+  const currentCallout = DEALER_SHOT_CLOCK_CALLOUTS[clockIdx] || DEALER_SHOT_CLOCK_CALLOUTS[0];
+  const currentClockPick = clockPicks[currentCallout.id] || null;
+  const clockScore = DEALER_SHOT_CLOCK_CALLOUTS.filter(
+    (item) => clockPicks[item.id] === item.correctId
+  ).length;
+  const isCurrentClockCorrect =
+    currentClockPick !== null && currentClockPick === currentCallout.correctId;
+  const isCurrentClockTimeout = currentClockPick === '__timeout__';
+
+  useEffect(() => {
+    if (activeTab !== 'shotclock' || !clockStarted || currentClockPick !== null || clockFinished) {
+      clearClockTimer();
+      return undefined;
+    }
+    clockIntervalRef.current = setInterval(() => {
+      setClockTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearClockTimer();
+          setClockPicks((existing) => {
+            if (existing[currentCallout.id]) return existing;
+            return { ...existing, [currentCallout.id]: '__timeout__' };
+          });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => {
+      clearClockTimer();
+    };
+  }, [activeTab, clockStarted, currentClockPick, clockFinished, currentCallout.id, clearClockTimer]);
+
+  function speakDealerLine(text) {
+    if (clockMuted || !speechSupported || typeof window === 'undefined') return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Graceful text-only fallback if speech fails
+    }
+  }
+
+  function handleStartDealerCallout() {
+    clearClockTimer();
+    setClockTimeLeft(SHOT_CLOCK_SECONDS);
+    setClockStarted(true);
+    speakDealerLine(currentCallout.callout);
+  }
+
+  function handlePickClockOption(optionId) {
+    if (!clockStarted || currentClockPick !== null) return;
+    clearClockTimer();
+    stopDealerSpeech();
+    setClockPicks((prev) => ({ ...prev, [currentCallout.id]: optionId }));
+  }
+
+  function handleNextClockCallout() {
+    clearClockTimer();
+    stopDealerSpeech();
+    if (clockIdx < DEALER_SHOT_CLOCK_CALLOUTS.length - 1) {
+      setClockIdx((prev) => prev + 1);
+      setClockStarted(false);
+      setClockTimeLeft(SHOT_CLOCK_SECONDS);
+    } else {
+      setClockFinished(true);
+      setClockStarted(false);
+    }
+  }
+
+  function handleResetShotClock() {
+    clearClockTimer();
+    stopDealerSpeech();
+    setClockIdx(0);
+    setClockStarted(false);
+    setClockTimeLeft(SHOT_CLOCK_SECONDS);
+    setClockPicks({});
+    setClockFinished(false);
+  }
+
+  function handleSwitchMode(nextTab) {
+    clearClockTimer();
+    stopDealerSpeech();
+    setActiveTab(nextTab);
+  }
 
   const currentScene = FIRST_NIGHT_SCENES[sceneIdx] || FIRST_NIGHT_SCENES[0];
   const selectedId = picks[currentScene.id] || null;
@@ -405,6 +683,464 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
         </div>
       </div>
 
+      {/* Mode Switcher: 6-Scene Walkthrough vs Spoken Live Dealer Shot-Clock */}
+      <div
+        role="tablist"
+        aria-label="Live Casino Rehearsal Mode"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'walkthrough'}
+            onClick={() => handleSwitchMode('walkthrough')}
+            style={{
+              minHeight: 40,
+              padding: '0 14px',
+              borderRadius: 6,
+              border: activeTab === 'walkthrough' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.28)',
+              background: activeTab === 'walkthrough' ? 'rgba(0, 212, 255, 0.18)' : '#06101F',
+              color: activeTab === 'walkthrough' ? '#FFFFFF' : '#CBD5E1',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Compass size={14} aria-hidden="true" />
+            <span>6-Scene Walkthrough</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'shotclock'}
+            onClick={() => handleSwitchMode('shotclock')}
+            style={{
+              minHeight: 40,
+              padding: '0 14px',
+              borderRadius: 6,
+              border: activeTab === 'shotclock' ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.28)',
+              background: activeTab === 'shotclock' ? 'rgba(74, 222, 128, 0.18)' : '#06101F',
+              color: activeTab === 'shotclock' ? '#86EFAC' : '#CBD5E1',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Clock size={14} aria-hidden="true" />
+            <span>Spoken Live Dealer Shot-Clock ({clockScore}/5 Live Ready)</span>
+          </button>
+        </div>
+
+        {activeTab === 'shotclock' && (
+          <button
+            type="button"
+            aria-pressed={clockMuted}
+            onClick={() => {
+              setClockMuted((prev) => {
+                const next = !prev;
+                if (next) stopDealerSpeech();
+                return next;
+              });
+            }}
+            style={{
+              minHeight: 36,
+              padding: '0 12px',
+              borderRadius: 6,
+              border: '1px solid rgba(56, 189, 248, 0.34)',
+              background: '#06101F',
+              color: '#BAE6FD',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {clockMuted || !speechSupported ? (
+              <VolumeX size={14} aria-hidden="true" />
+            ) : (
+              <Volume2 size={14} aria-hidden="true" />
+            )}
+            <span>
+              {!speechSupported ? 'Text Fallback Mode' : clockMuted ? 'Voice Muted' : 'Dealer Voice On'}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {activeTab === 'shotclock' ? (
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 6,
+            background: '#06101F',
+            border: '1px solid rgba(0, 212, 255, 0.32)',
+            display: 'grid',
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'grid', gap: 2 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                Spoken Live Dealer Shot-Clock · Callout {clockIdx + 1} Of {DEALER_SHOT_CLOCK_CALLOUTS.length}
+              </span>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#F8FAFC' }}>
+                Beat The 8-Second Table Clock On Live Dealer Rulings
+              </h3>
+            </div>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  background: 'rgba(74, 222, 128, 0.14)',
+                  border: '1px solid rgba(74, 222, 128, 0.4)',
+                  color: '#86EFAC',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                {clockScore}/5 Live Ready
+              </span>
+              <span
+                role="timer"
+                aria-label={`${clockTimeLeft} seconds remaining`}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  background:
+                    clockTimeLeft <= 3 && clockStarted && currentClockPick === null
+                      ? 'rgba(248, 113, 113, 0.2)'
+                      : 'rgba(0, 212, 255, 0.14)',
+                  border:
+                    clockTimeLeft <= 3 && clockStarted && currentClockPick === null
+                      ? '1px solid #F87171'
+                      : '1px solid rgba(0, 212, 255, 0.42)',
+                  color:
+                    clockTimeLeft <= 3 && clockStarted && currentClockPick === null
+                      ? '#FCA5A5'
+                      : '#00D4FF',
+                  fontSize: 13,
+                  fontWeight: 900,
+                  fontVariantNumeric: 'tabular-nums',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Clock size={14} aria-hidden="true" />
+                <span>{clockTimeLeft}s</span>
+              </span>
+            </div>
+          </div>
+
+          {clockFinished ? (
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 6,
+                background: '#0B1220',
+                border: '1px solid rgba(74, 222, 128, 0.42)',
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <ShieldCheck size={22} color="#4ADE80" aria-hidden="true" />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+                    Spoken Shot-Clock Complete
+                  </div>
+                  <strong style={{ fontSize: 18, color: '#F8FAFC' }}>
+                    Final Score: {clockScore}/5 Live Ready
+                  </strong>
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+                {clockScore >= 4
+                  ? 'Ice-cold live composure! You handled verbal declarations, the One-Chip Rule, string motions, river etiquette, and all-in card reveals under an 8-second clock.'
+                  : 'Solid rehearsal! Run the 5 dealer callouts one more time until all 5 verbal and chip rules feel automatic before sitting down at a live table.'}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={handleResetShotClock}
+                  style={{
+                    minHeight: 42,
+                    padding: '0 16px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontWeight: 800,
+                    fontSize: 13.5,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Replay Spoken Shot-Clock</span>
+                </button>
+                <Link
+                  href="/hub/poker-near-me/lobby"
+                  style={{
+                    minHeight: 42,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.16)',
+                    border: '1px solid rgba(74, 222, 128, 0.45)',
+                    color: '#86EFAC',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <MapPin size={14} aria-hidden="true" />
+                  <span>Browse Listed Cardrooms</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Shot-Clock Progress Bar */}
+              <div
+                style={{
+                  height: 8,
+                  borderRadius: 4,
+                  background: 'rgba(148, 163, 184, 0.18)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${(clockTimeLeft / SHOT_CLOCK_SECONDS) * 100}%`,
+                    height: '100%',
+                    background: clockTimeLeft <= 3 ? '#F87171' : '#00D4FF',
+                    transition: 'width 0.35s linear',
+                  }}
+                />
+              </div>
+
+              {/* Dealer Callout Prompt Box */}
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 6,
+                  background: '#0B1220',
+                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                  display: 'grid',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+                    {currentCallout.ruleTag}
+                  </span>
+                  {!clockStarted ? (
+                    <button
+                      type="button"
+                      onClick={handleStartDealerCallout}
+                      style={{
+                        minHeight: 40,
+                        padding: '0 16px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: '#00D4FF',
+                        color: '#06101F',
+                        fontSize: 13,
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Play size={14} aria-hidden="true" />
+                      <span>Start Dealer Callout</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => speakDealerLine(currentCallout.callout)}
+                      disabled={clockMuted || !speechSupported}
+                      style={{
+                        minHeight: 36,
+                        padding: '0 12px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(0, 212, 255, 0.38)',
+                        background: 'rgba(0, 212, 255, 0.12)',
+                        color: '#BAE6FD',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: clockMuted || !speechSupported ? 'not-allowed' : 'pointer',
+                        opacity: clockMuted || !speechSupported ? 0.5 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <Volume2 size={13} aria-hidden="true" />
+                      <span>Replay Callout Voice</span>
+                    </button>
+                  )}
+                </div>
+
+                {clockStarted ? (
+                  <>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#F8FAFC', lineHeight: 1.45 }}>
+                      &ldquo;{currentCallout.callout}&rdquo;
+                    </div>
+                    <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+                      {currentCallout.context}
+                    </p>
+                  </>
+                ) : (
+                  <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
+                    Press <strong>Start Dealer Callout</strong> To Hear The Live Table Dealer Announcement Aloud (With Instant On-Screen Text) And Answer Before The 8-Second Shot Clock Hits 0.
+                  </p>
+                )}
+              </div>
+
+              {/* Response Choices (unlocked once callout starts) */}
+              {clockStarted && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {currentCallout.options.map((opt, idx) => {
+                    const isPicked = currentClockPick === opt.id;
+                    const isRight = opt.id === currentCallout.correctId;
+                    const revealed = currentClockPick !== null;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={revealed}
+                        onClick={() => handlePickClockOption(opt.id)}
+                        style={{
+                          minHeight: 46,
+                          padding: '10px 14px',
+                          borderRadius: 6,
+                          textAlign: 'left',
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          lineHeight: 1.45,
+                          cursor: revealed ? 'default' : 'pointer',
+                          border:
+                            revealed && isRight
+                              ? '1px solid #4ADE80'
+                              : isPicked && !isRight
+                                ? '1px solid #F87171'
+                                : '1px solid rgba(148, 163, 184, 0.25)',
+                          background:
+                            revealed && isRight
+                              ? 'rgba(74, 222, 128, 0.16)'
+                              : isPicked && !isRight
+                                ? 'rgba(248, 113, 113, 0.16)'
+                                : 'rgba(255, 255, 255, 0.03)',
+                          color: '#F8FAFC',
+                        }}
+                      >
+                        <span style={{ color: '#94A3B8', fontWeight: 800, marginRight: 8 }}>
+                          {idx + 1}.
+                        </span>
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Instant Dealer Ruling Feedback */}
+              {currentClockPick !== null && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    padding: 14,
+                    borderRadius: 6,
+                    background: isCurrentClockCorrect
+                      ? 'rgba(74, 222, 128, 0.12)'
+                      : 'rgba(248, 113, 113, 0.14)',
+                    border: isCurrentClockCorrect
+                      ? '1px solid rgba(74, 222, 128, 0.42)'
+                      : '1px solid rgba(248, 113, 113, 0.45)',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 14,
+                      fontWeight: 800,
+                      color: isCurrentClockCorrect ? '#86EFAC' : '#FCA5A5',
+                    }}
+                  >
+                    {isCurrentClockCorrect ? (
+                      <CheckCircle2 size={17} aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle size={17} aria-hidden="true" />
+                    )}
+                    <span>
+                      {isCurrentClockCorrect
+                        ? `Sharp Live Response! (${clockTimeLeft}s Left On Shot Clock)`
+                        : isCurrentClockTimeout
+                          ? 'Shot Clock Expired (0s) - Review The Official Dealer Ruling'
+                          : 'Rookie Mistake Caught - Review The Official Dealer Ruling'}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.55 }}>
+                    {currentCallout.ruling}
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleNextClockCallout}
+                      style={{
+                        minHeight: 42,
+                        padding: '0 16px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: '#00D4FF',
+                        color: '#06101F',
+                        fontWeight: 800,
+                        fontSize: 13.5,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span>
+                        {clockIdx < DEALER_SHOT_CLOCK_CALLOUTS.length - 1
+                          ? `Next Dealer Callout (${clockIdx + 2} Of 5)`
+                          : 'See Final Shot-Clock Score'}
+                      </span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+      <>
       {/* 6-Scene Step Progress Strip */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -692,6 +1428,8 @@ export default function FirstNightCasinoWalkthrough({ onClose = null }) {
             </div>
           )}
         </div>
+      )}
+      </>
       )}
     </section>
   );

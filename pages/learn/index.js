@@ -140,6 +140,7 @@ export default function LearnIndex({ count, groups }) {
           </div>
 
           <AcademyPublicEntryBanner
+            topic="learn"
             title="Never Played Poker Before? Go Zero To Hero In 30 Days."
             subtitle="Follow A Structured 5-Phase Beginner Path With Guided Lessons, Interactive Practice Labs, And A Play-Credit Felt Table Built For New Players."
             ctaHref="/hub/training/academy"

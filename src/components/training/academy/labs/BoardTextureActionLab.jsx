@@ -18,6 +18,8 @@ import {
 import Card from '../../Card';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { trainingSounds } from '../../../../utils/trainingSounds';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 const VALID_MODES = new Set(['texture', 'cbet', 'exploit', 'multiway']);
 
@@ -616,6 +618,8 @@ const MULTIWAY_SPOTS = [
 ];
 
 export default function BoardTextureActionLab({ initialMode = 'texture', onComplete, soundEnabled = true }) {
+  const arenaTheme = useClubArenaTableTheme();
+  const [prefs] = useAcademyPrefs();
   const safeInitial = VALID_MODES.has(initialMode) ? initialMode : 'texture';
   const [activeTab, setActiveTab] = useState(safeInitial);
 
@@ -1113,7 +1117,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: '18px 12px',
                 borderRadius: 8,
-                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.12), rgba(10, 10, 10, 0.86))',
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #0A111D)',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1127,7 +1133,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               </div>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                 {texSpot.board.map((c) => (
-                  <Card key={`${texSpot.id}-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="large" />
+                  <Card
+                    key={`${texSpot.id}-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="large"
+                    fourColorDeck={prefs.fourColorDeck}
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                  />
                 ))}
               </div>
             </div>
@@ -1297,7 +1310,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: '16px 12px',
                 borderRadius: 8,
-                background: 'radial-gradient(circle at top, rgba(16, 185, 129, 0.12), rgba(10, 10, 10, 0.86))',
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #0A111D)',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -1313,7 +1328,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
                   {cbetSpot.hero.map((c) => (
-                    <Card key={`${cbetSpot.id}-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${cbetSpot.id}-h-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1324,7 +1346,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                   {cbetSpot.board.map((c) => (
-                    <Card key={`${cbetSpot.id}-b-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${cbetSpot.id}-b-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1554,7 +1583,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     }}
                     style={{
                       minHeight: 46,
-                      borderRadius: 10,
+                      borderRadius: 8,
                       border: '1px solid var(--sp-border-strong, #44446a)',
                       background: 'transparent',
                       color: '#cbd5e1',
@@ -1621,7 +1650,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: '16px 14px',
                 borderRadius: 8,
-                background: 'radial-gradient(circle at top, rgba(0, 212, 255, 0.12), rgba(6, 16, 31, 0.92))',
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #06101F)',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 marginBottom: 14,
               }}
@@ -1656,7 +1687,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                   </div>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
                     {mwSpot.hero.map((c) => (
-                      <Card key={`${mwSpot.id}-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                      <Card
+                        key={`${mwSpot.id}-h-${c.rank}${c.suit}`}
+                        rank={c.rank}
+                        suit={c.suit}
+                        size="medium"
+                        fourColorDeck={prefs.fourColorDeck}
+                        cardBackUrl={arenaTheme?.cardBackUrl}
+                      />
                     ))}
                   </div>
                 </div>
@@ -1676,7 +1714,14 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                     </div>
                     <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                       {mwSpot.board.map((c) => (
-                        <Card key={`${mwSpot.id}-b-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                        <Card
+                          key={`${mwSpot.id}-b-${c.rank}${c.suit}`}
+                          rank={c.rank}
+                          suit={c.suit}
+                          size="medium"
+                          fourColorDeck={prefs.fourColorDeck}
+                          cardBackUrl={arenaTheme?.cardBackUrl}
+                        />
                       ))}
                     </div>
                   </div>

@@ -16,6 +16,9 @@ import { X, Compass, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-r
 import { authedFetch, getAccessToken, getAuthUser } from '../../../lib/authUtils';
 import { getLessonMetaById } from '../../../content/academy/curriculum';
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const PLACEMENT_AXIS_BY_ID = Object.freeze({
   'pl-1': 'Hand Rankings',
   'pl-2': 'Position',
@@ -76,9 +79,34 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted }) {
       dialogRef.current?.focus?.({ preventScroll: true });
     }
     const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose?.();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const container = dialogRef.current;
+        const focusables = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          container.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement;
+        if (e.shiftKey) {
+          if (!container.contains(activeEl) || activeEl === first || activeEl === container) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!container.contains(activeEl) || activeEl === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKey);

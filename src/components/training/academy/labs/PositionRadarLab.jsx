@@ -20,6 +20,13 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import {
+    ARENA_BACKGROUND_REPEAT,
+    ARENA_BACKGROUND_SIZE,
+    ARENA_BACKDROP_COLOR,
+} from '../../../../lib/clubArenaTheme';
 
 /**
  * PositionRadarLab - Lab 3: Rotating Dealer Button Position Radar
@@ -373,6 +380,8 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
 
 export function PositionRadarLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const arenaTheme = useClubArenaTableTheme();
+    const [prefs] = useAcademyPrefs();
     const [labMode, setLabMode] = useState('curated'); // 'curated' | 'blitz'
     const [tableMode, setTableMode] = useState('6max'); // '6max' | '9max'
     const [promptIdx, setPromptIdx] = useState(0);
@@ -1179,49 +1188,69 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 <p className="pr-prompt-text">{activePrompt.prompt}</p>
             </div>
 
-            <div className="pr-table-stage" aria-label={`${tableMode} poker table`}>
+            <div
+                data-four-color-deck={prefs.fourColorDeck ? 'true' : 'false'}
+                style={{
+                    borderRadius: 8,
+                    padding: '14px 10px',
+                    marginBottom: 14,
+                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    backgroundColor: ARENA_BACKDROP_COLOR,
+                    backgroundImage:
+                        arenaTheme?.backgroundLayers ||
+                        'linear-gradient(180deg, #101828 0%, #0b1424 45%, #060a12 100%)',
+                    backgroundSize: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_SIZE : 'cover',
+                    backgroundRepeat: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_REPEAT : 'no-repeat',
+                }}
+            >
+            <div className="pr-table-stage" style={{ marginBottom: 0 }} aria-label={`${tableMode} poker table`}>
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        inset: 0,
+                        clipPath: 'ellipse(32.2% 27.3% at 50% 50%)',
+                        background:
+                            arenaTheme?.feltLayers ||
+                            'radial-gradient(ellipse at center, #16393A 0%, #0E232B 70%, #06101F 100%)',
+                        pointerEvents: 'none',
+                    }}
+                />
                 <svg className="pr-table-svg" viewBox="0 0 460 396" aria-hidden="true">
-                    <defs>
-                        <radialGradient id="prFeltGrad" cx="50%" cy="50%" r="55%">
-                            <stop offset="0%" stopColor="#16393A" />
-                            <stop offset="70%" stopColor="#0E232B" />
-                            <stop offset="100%" stopColor="#06101F" />
-                        </radialGradient>
-                    </defs>
                     {/* Outer rail */}
                     <ellipse
                         cx="230"
                         cy="198"
                         rx="162"
                         ry="122"
-                        fill="#111A2E"
+                        fill="none"
                         stroke="#283654"
-                        strokeWidth="6"
+                        strokeWidth="14"
                     />
-                    {/* Felt */}
+                    {/* Felt rim */}
                     <ellipse
                         cx="230"
                         cy="198"
                         rx="148"
                         ry="108"
-                        fill="url(#prFeltGrad)"
-                        stroke="rgba(0, 212, 255, 0.3)"
-                        strokeWidth="2"
+                        fill="none"
+                        stroke="rgba(0, 212, 255, 0.38)"
+                        strokeWidth="2.5"
                     />
                     {/* Clockwise directional arc */}
                     <path
                         d="M 188 156 A 56 42 0 0 1 274 156"
                         fill="none"
-                        stroke="rgba(0, 212, 255, 0.45)"
+                        stroke="rgba(0, 212, 255, 0.55)"
                         strokeWidth="2"
                         strokeDasharray="4 4"
                     />
-                    <polygon points="278,158 268,150 269,161" fill="#00D4FF" opacity="0.7" />
+                    <polygon points="278,158 268,150 269,161" fill="#00D4FF" opacity="0.85" />
                     <text
                         x="230"
                         y="194"
                         textAnchor="middle"
-                        fill="#CBD5E1"
+                        fill="#F8FAFC"
                         fontSize="12"
                         fontWeight="700"
                         letterSpacing="1.4"
@@ -1232,7 +1261,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                         x="230"
                         y="214"
                         textAnchor="middle"
-                        fill="#94A3B8"
+                        fill="#CBD5E1"
                         fontSize="12"
                         fontWeight="600"
                     >
@@ -1277,13 +1306,24 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                                 <span className="pr-seat-sub">{seat.seatLabel}</span>
                             )}
                             <div className="pr-badge-row">
-                                {seat.isBtn && <span className="pr-chip-tag pr-chip-d">D</span>}
+                                {seat.isBtn && (
+                                    <span
+                                        className="pr-chip-tag pr-chip-d"
+                                        style={{
+                                            background: arenaTheme?.dealerButton?.bg || '#38BDF8',
+                                            color: arenaTheme?.dealerButton?.color || '#0B1220',
+                                        }}
+                                    >
+                                        D
+                                    </span>
+                                )}
                                 {seat.isSb && <span className="pr-chip-tag pr-chip-sb">SB</span>}
                                 {seat.isBb && <span className="pr-chip-tag pr-chip-bb">BB</span>}
                             </div>
                         </button>
                     );
                 })}
+            </div>
             </div>
 
             {isBlitz && (

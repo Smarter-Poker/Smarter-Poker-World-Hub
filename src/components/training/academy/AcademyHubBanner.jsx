@@ -23,6 +23,19 @@ import {
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
+function getChicagoTodayYmd() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export default function AcademyHubBanner({ authUser }) {
   const [progress, setProgress] = useState(null);
 
@@ -47,6 +60,15 @@ export default function AcademyHubBanner({ authUser }) {
   const streakDays = progress?.enrollment?.streakDays || 0;
   const dueWarmupCount = progress?.summary?.dueWarmupCount || 0;
   const feltLabTiersClearedCount = progress?.summary?.feltLabTiersClearedCount || 0;
+  const todayCompleted =
+    typeof progress?.summary?.todayCompleted === 'boolean'
+      ? progress.summary.todayCompleted
+      : Boolean(
+          progress?.enrollment?.lastActivityDate &&
+            progress.enrollment.lastActivityDate === getChicagoTodayYmd()
+        );
+  const showWarmupNudge = Boolean(authUser?.id && progress && dueWarmupCount > 0);
+  const showStreakNudge = Boolean(authUser?.id && progress && streakDays > 0 && !todayCompleted);
   const capstonePassed = Boolean(progress?.summary?.capstonePassed);
   const graduated = Boolean(
     progress?.enrollment?.graduatedAt ||
@@ -171,6 +193,70 @@ export default function AcademyHubBanner({ authUser }) {
               </span>
             )}
           </div>
+
+          {(showWarmupNudge || showStreakNudge) && (
+            <div
+              aria-label="Academy Retention Nudges"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginTop: 12,
+              }}
+            >
+              {showWarmupNudge && (
+                <Link
+                  href="/hub/training/academy#mistake-vault"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    minHeight: 34,
+                    padding: '4px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.14)',
+                    border: '1px solid rgba(0, 212, 255, 0.45)',
+                    color: '#E0F2FE',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <Brain size={14} color="#00D4FF" aria-hidden="true" />
+                  <span>
+                    {dueWarmupCount === 1
+                      ? '1 Mistake Vault Review Due'
+                      : `${dueWarmupCount} Mistake Vault Reviews Due`}
+                  </span>
+                  <ArrowRight size={13} color="#38BDF8" aria-hidden="true" />
+                </Link>
+              )}
+
+              {showStreakNudge && (
+                <Link
+                  href="/hub/training/academy"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    minHeight: 34,
+                    padding: '4px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.14)',
+                    border: '1px solid rgba(74, 222, 128, 0.45)',
+                    color: '#DCFCE7',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <Flame size={14} color="#4ADE80" aria-hidden="true" />
+                  <span>Protect Your {streakDays}-Day Streak</span>
+                  <ArrowRight size={13} color="#4ADE80" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          )}
 
           {completed > 0 && (
             <div style={{ marginTop: 12, maxWidth: 420 }}>

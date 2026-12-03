@@ -46,6 +46,7 @@ const LAB_COMPONENTS = {
   'board-texture': dynamicLab(() => import('./BoardTextureActionLab')),
   'chip-stack-speed': dynamicLab(() => import('./ChipStackSpeedLab')),
   'felt-lab': dynamicLab(() => import('./FeltLabPracticeTable')),
+  'plo-variant-trap': dynamicLab(() => import('./PloVariantTrapLab')),
 };
 
 export default function LabDispatcher({
