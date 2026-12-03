@@ -87,6 +87,16 @@ test('all three club statement and legacy designs distinguish player results, ra
         for (const text of ['Players Lost', '7,896.86', 'Cash Rake', '4,830.99', 'Tournament Rake', '323.82', 'Total Rake', '5,154.81', 'Full Weekly Net · Club Owes Union', '4,511.16', 'Invoice Unpaid · Club Owes Union', '1,253.62', 'Not An Additional Payment Request']) assert.ok(html.includes(text), `${variant}/${legacy}: ${text}`);
     }
 });
+test('saved and delivered prospective statements collect only player results after rakeback', () => {
+    const collection = { version: 1, basis: 'player_result_plus_rakeback', player_win_loss: -236896.42,
+        rakeback_credit: 197480.26, net_before_advances: 39416.16 };
+    const details = { ...clubDetails, settlement: { ...clubDetails.settlement, weekly_collection: collection, remaining: 39000 }};
+    for (const delivered of [false, true]) {
+        const html = clubHtml(details, 'ledger', delivered);
+        for (const figure of ['236,896.42', '197,480.26', '39,416.16', '39,000.00']) assert.ok(html.includes(figure), figure);
+        assert.doesNotMatch(html, /Full Weekly Net|4,511.16|ECO/);
+    }
+});
 test('winning clubs and even weeks use explicit result conventions, never the ECO sign', () => {
     for (const variant of ['overview', 'ledger', 'compact']) {
         const html = clubHtml({ ...clubDetails, weekly_player_results: { ...clubDetails.weekly_player_results, total_net_loss: -200, weekly_net_due_to_union: -350, eco_charge: 999 }, settlement: { ...clubDetails.settlement, direction: 'union owes club', remaining: 80 } }, variant);
