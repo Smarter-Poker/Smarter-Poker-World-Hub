@@ -25,7 +25,7 @@ CREATE FUNCTION test_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
 CREATE TRIGGER immutable BEFORE UPDATE ON settlement_invoices FOR EACH ROW EXECUTE FUNCTION test_immutable();
 \ir ../../supabase/migrations/20261117190700_accounting_received_payments.sql
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
-\ir ../../supabase/migrations/20261203162000_messenger_payment_requires_receiving_side.sql
+\ir ../../supabase/migrations/20261203162500_messenger_payment_requires_receiving_side.sql
 
 -- People: 01 union owner (also owns club A), 02 agent, 03 parent agent,
 -- 04 stranger, 05 owner of club B.
