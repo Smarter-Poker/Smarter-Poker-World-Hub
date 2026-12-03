@@ -143,6 +143,8 @@ function buildPhotoLedger(vaultItems = []) {
             masterUrl: row.vaulted_master_url || row.vaulted_image_url,
             headline: stripMagazineDashes(String(row.headline || prev?.headline || '')).trim(),
             section: String(row.section || prev?.section || ''),
+            // Who took or published the photo, printed as the photo credit.
+            credit: stripMagazineDashes(String(row.author_byline || prev?.credit || '')).trim(),
             width: Number(row.image_width || 0),
             height: Number(row.image_height || 0),
             isRemoteVideo: row.source_type === 'video_library',
@@ -347,8 +349,10 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
             p.masterImageUrl = pick.master;
             p.imageRole = pick.role;
             p.imageCaption = pick.caption || '';
+            p.imageCredit = pick.role === 'photo' ? ledger.get(magazineImageAssetKey(pick.url))?.credit || '' : '';
             p.leadItemIndex = Number.isInteger(pick.leadItemIndex) ? pick.leadItemIndex : -1;
         } else {
+            p.imageCredit = '';
             p.imageUrl = '';
             p.masterImageUrl = '';
             p.imageRole = 'none';

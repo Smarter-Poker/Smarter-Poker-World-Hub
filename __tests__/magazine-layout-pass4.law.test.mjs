@@ -10,6 +10,9 @@
  *          states outright ("4,172 Entries", "$750,000 Guarantee"), each
  *          labelled by the noun that follows it in the copy. A number with no
  *          plain noun after it, a year, or a lone number prints nothing.
+ *   LAW 3: Benchmark rules (top magazines' print and digital editions): every
+ *          story photo prints its credit, the flipbook has a spread thumbnail
+ *          strip one tap away, and every reader control is a 44px touch target.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +23,8 @@ import { pickStoryStats } from '../src/lib/magazine/magazineArtDirection.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const artSrc = fs.readFileSync(path.join(REPO, 'src/lib/magazine/magazineArtDirection.mjs'), 'utf8');
+const rendererSrc = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+const readerSrc = fs.readFileSync(path.join(REPO, 'pages/hub/magazine/[issue].js'), 'utf8');
 
 test('LAW 1: every page of a cover or secondary story asks for a related photo', () => {
     assert.match(
@@ -51,4 +56,26 @@ test('LAW 2: years, unlabelled numbers and a lone number print no stat box', () 
 
 test('LAW 2: the stat box goes on story pages that have none, through the editorial hygiene pass', () => {
     assert.match(artSrc, /if \(!\(Array\.isArray\(p\.stats\) && p\.stats\.length\)\) p\.stats = pickStoryStats\(p\.paragraphs \|\| \[\]\);/);
+});
+
+test('LAW 3: a story photo carries its credit from the vault byline', () => {
+    assert.match(artSrc, /credit: stripMagazineDashes\(String\(row\.author_byline/);
+    assert.match(artSrc, /p\.imageCredit = pick\.role === 'photo'/);
+    assert.match(rendererSrc, /credit=\{cleanText\(page\?\.imageCredit\) \? `Photo: \$\{cleanText\(page\.imageCredit\)\}` : ''\}/);
+});
+
+test('LAW 3: the flipbook has a spread thumbnail strip with small optimized pictures', () => {
+    assert.match(readerSrc, /className="sp-mag-thumbs" aria-label="Magazine Spread Thumbnails"/);
+    assert.match(readerSrc, /aria-current=\{sIdx === boundedSpreadIndex \? 'true' : undefined\}/);
+    assert.match(readerSrc, /\/_next\/image\?url=\$\{encodeURIComponent\(url\)\}&w=256&q=60/);
+    assert.match(readerSrc, /loading="lazy"/);
+});
+
+test('LAW 3: every reader control is a 44px touch target', () => {
+    assert.match(
+        readerSrc,
+        /\.sp-mag-toolbar-actions button, \.sp-mag-flipbook-nav button, \.sp-mag-toc-drawer button, \.sp-mag-thumbs button \{ min-height: 44px; \}/
+    );
+    assert.match(readerSrc, /className="sp-mag-toc-drawer"/);
+    assert.match(readerSrc, /className="sp-mag-flipbook-nav"/);
 });
