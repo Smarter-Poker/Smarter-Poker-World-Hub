@@ -10,6 +10,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
 // TRAIN-WIRE-EMPTY-5f — adoption: shared empty-state primitive
@@ -441,7 +442,7 @@ export default function StudyGroupRoom() {
                     <div>
                       <strong style={{ color: '#e2e8f0', fontSize: 13 }}>{item.title}</strong>
                       <div className={st.small}>
-                        {item.gameId} · {String(item.position || 'BTN').toUpperCase()} {String(item.street || 'flop').toUpperCase()} · {item.handCount || 15} Hands
+                        {item.gameId} · {String(item.position || 'BTN').toUpperCase()} {String(item.street || 'flop').toUpperCase()} · {countLabel(item.handCount || 15, 'Hand')}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

@@ -621,7 +621,7 @@ function LeakReport({ hands }) {
       {/* Header */}
       <div className={at.panelHead}>
         <h2 id="hhu-report-title" className={at.sectionTitle}>Session Leak Summary &amp; Provenance-Audited Report</h2>
-        <span className={at.small}>{graded.length}/{validHands.length} Hands Audited · {total} Exact-Node Decisions</span>
+        <span className={at.small}>{graded.length}/{countLabel(validHands.length, 'Hand')} Audited · {total} Exact-Node Decisions</span>
       </div>
 
       {/* Grade Distribution Bar */}
