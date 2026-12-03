@@ -52,14 +52,16 @@ export default async function handler(req, res) {
         if (req.method === 'GET') {
             const rawLimit = Number.parseInt(String(req.query?.limit || '100'), 10);
             const limit = Number.isInteger(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 100;
-            const { data, error } = await client.rpc('trivia_question_report_queue_v1', {
-                p_limit: limit,
-            });
+            const { data, error } = await client
+                .from('trivia_question_report_queue_v1')
+                .select('report_id, question_id, state, valid, reason, note, created_at, age_hours, open_valid_for_question, reject_reasons, category, difficulty, triaged_at, triaged_by')
+                .order('created_at', { ascending: true })
+                .limit(limit);
             if (error) {
                 try { reportApiError(error, { route: 'admin/trivia-reports-workbench', method: 'GET' }); } catch (_) {}
                 return res.status(503).json({ success: false, error: 'report_queue_unavailable' });
             }
-            const reports = Array.isArray(data) ? data : (Array.isArray(data?.reports) ? data.reports : []);
+            const reports = Array.isArray(data) ? data : [];
             return res.status(200).json({
                 success: true,
                 count: reports.length,
@@ -84,8 +86,8 @@ export default async function handler(req, res) {
 
         const { data, error } = await client.rpc('trivia_triage_question_report_v1', {
             p_report_id: reportId,
-            p_operator_id: operator.user.id,
             p_state: state,
+            p_actor: `operator:${operator.user.id}`,
             p_note: note || `Triaged via /admin/trivia-pool as ${state}`,
         });
 
@@ -93,12 +95,16 @@ export default async function handler(req, res) {
             try { reportApiError(error, { route: 'admin/trivia-reports-workbench', method: 'POST', reportId, state }); } catch (_) {}
             return res.status(500).json({ success: false, error: 'report_triage_failed' });
         }
+        if (!data || data.success !== true) {
+            const status = data?.error === 'report_not_found' ? 404 : 409;
+            return res.status(status).json({ success: false, error: data?.error || 'report_triage_rejected' });
+        }
 
         return res.status(200).json({
             success: true,
             reportId,
             state,
-            result: data || null,
+            result: data,
         });
     } catch (error) {
         try { reportApiError(error, { route: 'admin/trivia-reports-workbench', method: req.method }); } catch (_) {}
