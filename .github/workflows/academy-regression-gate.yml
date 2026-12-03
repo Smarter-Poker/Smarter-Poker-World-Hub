@@ -7,7 +7,10 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'pages/hub/poker-academy.js'
       - 'pages/hub/training/academy/**'
+      - 'pages/learn/roadmaps/**'
+      - 'src/content/learn/roadmaps.js'
       - 'pages/api/training/academy/**'
       - 'pages/api/og/academy-certificate.js'
       - 'src/components/training/academy/**'

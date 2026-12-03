@@ -189,3 +189,9 @@ test('lifecycleEngine wires filterSuppressedPhones against hashed carrier suppre
     assert.match(src, /import\s*\{[^}]*filterSuppressedPhones[^}]*\}\s*from\s*'\.\.\/dailyDigest\/delivery\.mjs'/);
     assert.match(src, /await filterSuppressedPhones\(supabase,\s*candidateLifecyclePhones\)/);
 });
+
+test('MFA SMS codes check carrier suppression before sending and attach statusCallback', () => {
+    const src = readFileSync(new URL('../src/lib/mfaSmsCode.js', import.meta.url), 'utf8');
+    assert.match(src, /smsNumberSuppressed/);
+    assert.match(src, /statusCallback:\s*smsStatusCallbackUrl\(\)/);
+});

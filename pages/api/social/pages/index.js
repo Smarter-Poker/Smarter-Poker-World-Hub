@@ -14,7 +14,11 @@ import { formatSlug, validateSlug } from './check-slug';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { fetchLiveSnapshotsForPages } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
+import {
+    fetchLiveSnapshotsForPages,
+    isSyntheticTestClub,
+    resolveCanonicalClubSlug,
+} from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -373,10 +377,13 @@ export default async function handler(req, res) {
               }));
           }
 
+          enriched = enriched.filter((p) => !isSyntheticTestClub(p));
+
           if (includeLive && enriched.length > 0) {
               const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), enriched);
               enriched = enriched.map(p => ({
                   ...p,
+                  canonical_slug: resolveCanonicalClubSlug(p) || null,
                   live_summary: snapMap.get(String(p.id)) || null,
               }));
           }

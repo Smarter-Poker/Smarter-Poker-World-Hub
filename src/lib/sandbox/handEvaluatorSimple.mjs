@@ -645,6 +645,8 @@ export function formatStakeAmount(bbValue, stakesDisplay = 'bb') {
   const num = Number(bbValue);
   const safe = Number.isFinite(num) ? num : 0;
 
+  if (stakesDisplay === 'chips') return `${safe} ${safe === 1 ? 'chip' : 'chips'}`;
+
   if (stakesDisplay === '1_2' || stakesDisplay === '2_5') {
     const multiplier = stakesDisplay === '2_5' ? 5 : 2;
     const dollars = Math.round(safe * multiplier * 100) / 100;

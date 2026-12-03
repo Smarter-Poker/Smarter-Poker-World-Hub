@@ -15,7 +15,8 @@ import {
   Brain,
   Compass,
 } from 'lucide-react';
-import Card from '../../Card';
+import AcademyHandDiagram from '../AcademyHandDiagram';
+import Card from '../AcademyLessonCard';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
@@ -147,6 +148,8 @@ const ADVANTAGE_CHOICES = [
 const CBET_SPOTS = [
   {
     id: 'cb-1',
+    heroPosition: 'BTN',
+    opponents: ['BB'],
     tag: 'Dry Board C-Bet',
     context: 'You opened BTN · BB called · Heads-Up Flop · BB checks to you.',
     hero: [
@@ -164,6 +167,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-2',
+    heroPosition: 'CO',
+    opponents: ['BB'],
     tag: 'Wet Board Value & Protection',
     context: 'You opened CO · BB called · Heads-Up Flop · BB checks to you.',
     hero: [
@@ -181,6 +186,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-3',
+    heroPosition: 'HJ',
+    opponents: ['CO', 'BTN', 'BB'],
     tag: 'Multiway Restraint',
     context: 'You opened HJ · CO, BTN, and BB all called (4-Way Pot!) · Checked to you.',
     hero: [
@@ -198,6 +205,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-4',
+    heroPosition: 'BTN',
+    opponents: ['BB'],
     tag: 'Thin Value on Safe River',
     context: 'Heads-Up River · BB checked Flop, Turn, and River (capped range).',
     hero: [
@@ -217,6 +226,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-5',
+    heroPosition: 'BTN',
+    opponents: ['BB'],
     tag: 'The Baluga Theorem Fold',
     context: 'Heads-Up Turn · Tight opponent check-raises your turn barrel 3× on a blank 6c.',
     hero: [
@@ -235,6 +246,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-6',
+    heroPosition: 'BTN',
+    opponents: ['BB'],
     tag: 'High-Equity Semi-Bluff',
     context: 'You opened BTN · BB called · Heads-Up Flop · BB checks to you.',
     hero: [
@@ -252,6 +265,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-7',
+    heroPosition: 'BTN',
+    opponents: ['BB'],
     tag: 'Medium Showdown Pot Control',
     context: 'You opened BTN · BB called · Heads-Up Flop · BB checks to you.',
     hero: [
@@ -269,6 +284,8 @@ const CBET_SPOTS = [
   },
   {
     id: 'cb-8',
+    heroPosition: 'CO',
+    opponents: ['BTN', 'SB'],
     tag: 'Missed Air Facing Multiway Lead',
     context: '3-Way Pot (CO, BTN, SB) · SB donk-bets 75% pot into two players on a soaking wet board.',
     hero: [
@@ -437,6 +454,8 @@ const EXPLOIT_SPOTS = [
 const MULTIWAY_SPOTS = [
   {
     id: 'mw-1',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Isolating 3 Limpers In Position',
     stakes: '$1/$2 Live Cash · Preflop',
     context: 'UTG, MP, and HJ all limp for $2. You hold A-Q offsuit on the Button ($200 effective).',
@@ -457,6 +476,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-2',
+    heroPosition: 'CO',
+    opponents: ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Punishing 3 Limpers With Pocket Jacks',
     stakes: '$1/$2 Live Cash · Preflop',
     context: 'Three passive players limp ($2 each) into you in the Cutoff with Pocket Jacks ($250 effective).',
@@ -477,9 +498,11 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-3',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'HJ'],
     tag: 'Checking Back Weak Top Pair 4-Way',
     stakes: '$1/$2 Live Cash · 4-Way Limped Flop',
-    context: '4-way limped pot ($8 pot). You checked your option in the Big Blind or limped on the Button with K-8o. Checked to you on a wet K-J-9 two-tone flop.',
+    context: '4-way limped pot ($8 pot). You limped on the button with K-8o. Checked to you on a wet K-J-9 two-tone flop.',
     hero: [
       { rank: 'K', suit: 'c' },
       { rank: '8', suit: 'd' },
@@ -501,6 +524,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-4',
+    heroPosition: 'CO',
+    opponents: ['SB', 'BB', 'UTG'],
     tag: 'Folding Middle Pair To Lead + Call',
     stakes: '$1/$2 Live Cash · 4-Way Flop',
     context: '4-way limped pot ($10). Flop is Q-9-6 two-tone. Small Blind leads $8, UTG calls $8, and action is on you in the Cutoff with 9-8s (middle pair, no flush draw).',
@@ -525,6 +550,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-5',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'HJ'],
     tag: 'Betting Big With Flopped Two Pair 4-Way',
     stakes: '$1/$2 Live Cash · 4-Way Flop',
     context: '4-way pot ($16). You hold J-9 suited on the Button and smash Top Two Pair on J-9-4 two-tone. All three opponents check to you.',
@@ -549,6 +576,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-6',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'HJ'],
     tag: 'Fast-Playing A Set In A 4-Way Limped Pot',
     stakes: '$1/$2 Live Cash · 4-Way Limped Flop',
     context: '4-way limped pot ($10). You overlimped 6-6 on the Button and drill a Set of Sixes on T-8-6 two-tone. Checked to you.',
@@ -573,6 +602,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-7',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'HJ'],
     tag: 'Zero Air Bluffs Into 4 Callers',
     stakes: '$1/$2 Live Cash · 4-Way Flop',
     context: 'You raised A-4s preflop and got 3 callers (4-way pot, $48). Flop comes K-7-2 rainbow (complete miss, no flush draw). All three opponents check to you.',
@@ -597,6 +628,8 @@ const MULTIWAY_SPOTS = [
   },
   {
     id: 'mw-8',
+    heroPosition: 'BTN',
+    opponents: ['SB', 'BB', 'UTG', 'MP', 'HJ'],
     tag: 'Overlimping Small Suited Connectors On The Button',
     stakes: '$1/$2 Live Cash · Preflop',
     context: 'Three loose passive players limp ($2 each) ahead of you. You are on the Button with 6-5 suited ($250 effective stacks) and tight blinds behind you.',
@@ -1117,9 +1150,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: '18px 12px',
                 borderRadius: 8,
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(circle at top, #132A2E, #0A111D)',
+                background: '#081829',
                 border: '1px solid var(--sp-border-strong, #44446a)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1306,58 +1337,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               <span style={{ fontSize: 12, color: '#cbd5e1' }}>{cbetSpot.context}</span>
             </div>
 
-            <div
-              style={{
-                padding: '16px 12px',
-                borderRadius: 8,
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(circle at top, #132A2E, #0A111D)',
-                border: '1px solid var(--sp-border-strong, #44446a)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 18,
-                marginBottom: 16,
-              }}
-            >
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 6, textTransform: 'uppercase' }}>
-                  Your Hand
-                </div>
-                <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-                  {cbetSpot.hero.map((c) => (
-                    <Card
-                      key={`${cbetSpot.id}-h-${c.rank}${c.suit}`}
-                      rank={c.rank}
-                      suit={c.suit}
-                      size="medium"
-                      fourColorDeck={prefs.fourColorDeck}
-                      cardBackUrl={arenaTheme?.cardBackUrl}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginBottom: 6, textTransform: 'uppercase' }}>
-                  Board
-                </div>
-                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-                  {cbetSpot.board.map((c) => (
-                    <Card
-                      key={`${cbetSpot.id}-b-${c.rank}${c.suit}`}
-                      rank={c.rank}
-                      suit={c.suit}
-                      size="medium"
-                      fourColorDeck={prefs.fourColorDeck}
-                      cardBackUrl={arenaTheme?.cardBackUrl}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
+            <AcademyHandDiagram hero={cbetSpot.hero} board={cbetSpot.board}
+              heroPosition={cbetSpot.heroPosition} opponents={cbetSpot.opponents}
+              fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} acting />
 
             <div className="sp-bt-grid-2">
               {CBET_CHOICES.map((opt) => {
@@ -1650,9 +1632,7 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
               style={{
                 padding: '16px 14px',
                 borderRadius: 8,
-                background:
-                  arenaTheme?.feltLayers ||
-                  'radial-gradient(circle at top, #132A2E, #06101F)',
+                background: '#081829',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 marginBottom: 14,
               }}
@@ -1664,69 +1644,9 @@ export default function BoardTextureActionLab({ initialMode = 'texture', onCompl
                 {mwSpot.context}
               </p>
 
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 20,
-                }}
-              >
-                <div style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: '#00D4FF',
-                      marginBottom: 6,
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    Your Hand
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-                    {mwSpot.hero.map((c) => (
-                      <Card
-                        key={`${mwSpot.id}-h-${c.rank}${c.suit}`}
-                        rank={c.rank}
-                        suit={c.suit}
-                        size="medium"
-                        fourColorDeck={prefs.fourColorDeck}
-                        cardBackUrl={arenaTheme?.cardBackUrl}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {mwSpot.board.length > 0 && (
-                  <div style={{ textAlign: 'center' }}>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#CBD5E1',
-                        marginBottom: 6,
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      4-Way Flop Board
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      {mwSpot.board.map((c) => (
-                        <Card
-                          key={`${mwSpot.id}-b-${c.rank}${c.suit}`}
-                          rank={c.rank}
-                          suit={c.suit}
-                          size="medium"
-                          fourColorDeck={prefs.fourColorDeck}
-                          cardBackUrl={arenaTheme?.cardBackUrl}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <AcademyHandDiagram hero={mwSpot.hero} board={mwSpot.board}
+                heroPosition={mwSpot.heroPosition} opponents={mwSpot.opponents}
+                fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} acting />
             </div>
 
             {/* 4 Survival Options */}

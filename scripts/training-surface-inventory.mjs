@@ -107,9 +107,11 @@ function importBindingsFor(file, source) {
       if (imported) bindings.push({ from: rel(file), to: rel(target), imported });
     }
   }
-  for (const match of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  // A lazy module may select a named component instead of the default export.
+  const lazyImport = /\bimport\(\s*['"]([^'"]+)['"]\s*\)(?:\s*\.then\(\s*\(?\s*([\w$]+)\s*\)?\s*=>\s*\2\.([\w$]+)\s*\))?/g;
+  for (const match of source.matchAll(lazyImport)) {
     const target = resolveImport(file, match[1]);
-    if (target) bindings.push({ from: rel(file), to: rel(target), imported: 'default' });
+    if (target) bindings.push({ from: rel(file), to: rel(target), imported: match[3] || 'default' });
   }
   for (const match of source.matchAll(/\bconst\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     addCommonJsBindings(match[1], resolveImport(file, match[2]));

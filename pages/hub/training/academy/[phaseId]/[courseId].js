@@ -62,6 +62,9 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import { getGameById } from '../../../../../src/data/TRAINING_LIBRARY';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
+import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import JarvisBeginnerTutor from '../../../../../src/components/training/academy/JarvisBeginnerTutor';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
@@ -83,35 +86,11 @@ const FirstSessionChecklist = dynamic(
 
 const COURSE_PLAYER_STYLES = `
   .sp-academy-course-main button:focus-visible,
-  .sp-academy-course-main a:focus-visible,
-  .sp-academy-mobile-action-bar button:focus-visible {
+  .sp-academy-course-main a:focus-visible {
     outline: 2px solid #00D4FF;
     outline-offset: 2px;
   }
-  .sp-academy-mobile-action-bar {
-    display: none;
-  }
-  @media (max-width: 768px) {
-    .sp-academy-course-main {
-      padding-bottom: 148px !important;
-    }
-    .sp-academy-mobile-action-bar {
-      display: flex;
-      position: fixed;
-      left: 10px;
-      right: 10px;
-      bottom: 72px;
-      z-index: 40;
-      padding: 8px;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      border-radius: 8px;
-      background: #0B1220;
-      border: 1px solid rgba(0, 212, 255, 0.36);
-      box-shadow: 0 8px 24px rgba(4, 13, 24, 0.85);
-    }
-  }
+
 `;
 
 const SUPPORTED_LAB_OVERRIDES = Object.freeze({
@@ -182,7 +161,7 @@ export default function AcademyCoursePlayerPage({
         );
       }
       if (scrollTop && typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     },
     [phase?.id, course?.id, router]
@@ -224,7 +203,7 @@ export default function AcademyCoursePlayerPage({
         }
       }
       if (scrollTop && typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
     },
     [phase?.id, course?.id, course?.lessons, activeLessonMeta?.id, labOverrideId, router]
@@ -480,8 +459,8 @@ export default function AcademyCoursePlayerPage({
       <HubPageShell className="training" maxWidth={1120} header={<UniversalHeader />}>
         <main style={{ padding: 32, color: '#F1F5F9' }}>
           <h1>Course Not Found</h1>
-          <Link href="/hub/training/academy" style={{ color: '#00D4FF' }}>
-            Return To Zero-To-Hero Academy
+          <Link href="/hub/poker-academy" style={{ color: '#00D4FF' }}>
+            Return To Course Home
           </Link>
         </main>
       </HubPageShell>
@@ -544,8 +523,8 @@ export default function AcademyCoursePlayerPage({
         timeRequired: `PT${course.estMinutes || 20}M`,
         isPartOf: {
           '@type': 'Course',
-          name: 'Smarter.Poker Zero-To-Hero Poker Academy',
-          url: 'https://smarter.poker/hub/training/academy',
+          name: 'Smarter.Poker Poker Academy',
+          url: 'https://smarter.poker/hub/poker-academy',
         },
         provider: {
           '@type': 'Organization',
@@ -572,8 +551,8 @@ export default function AcademyCoursePlayerPage({
           {
             '@type': 'ListItem',
             position: 3,
-            name: 'Zero-to-Hero Poker Academy',
-            item: 'https://smarter.poker/hub/training/academy',
+            name: 'Poker Academy',
+            item: 'https://smarter.poker/hub/poker-academy',
           },
           {
             '@type': 'ListItem',
@@ -757,7 +736,7 @@ export default function AcademyCoursePlayerPage({
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`Course ${course.number}: ${course.title} - Zero-To-Hero Poker Academy`}
+        title={`Course ${course.number}: ${course.title} | Poker Academy`}
         description={courseDescription}
         canonical={`/hub/training/academy/${phase.id}/${course.id}`}
         ogImage={`/api/og/academy-certificate?course=${encodeURIComponent(course.id)}`}
@@ -773,20 +752,42 @@ export default function AcademyCoursePlayerPage({
         <style dangerouslySetInnerHTML={{ __html: COURSE_PLAYER_STYLES }} />
         <main
           id="main"
-          className="sp-academy-course-main"
+          className="sp-academy-course-main smarterdesign"
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          {/* Top Bar */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <Link
-              href="/hub/training/academy"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Academy Roadmap</span>
-            </Link>
+          <AcademyCourseNav />
+          {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
+          <BankrollImageHeader art={course.headerArt} title={course.title}
+            parent={`Chapter ${phase.number} · Unit ${course.number}`}
+            helpContent={<p>Read The Example, Try The Practice, Then Check Your Answer. Use The Lesson List To Revisit A Topic. Sign In To Save Your Progress.</p>} />
+          <div className={lessonStyles.unitControls}>
+            <div>
+              <div>
+                {offlinePack && (
+                  <span
+                    data-offline-ready="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '3px 9px',
+                      borderRadius: 6,
+                      background: 'rgba(74, 222, 128, 0.14)',
+                      border: '1px solid rgba(74, 222, 128, 0.42)',
+                      color: '#86EFAC',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
+                    <span>Offline Ready</span>
+                  </span>
+                )}
+              </div>
 
+              <details className={lessonStyles.disclosure}>
+                <summary>Course Tools &amp; Quizzes</summary>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
                 type="button"
@@ -807,7 +808,7 @@ export default function AcademyCoursePlayerPage({
                 }}
               >
                 <BookOpen size={15} color="#38BDF8" aria-hidden="true" />
-                <span>Lingo Vault (120)</span>
+                <span>Poker Dictionary</span>
               </button>
 
               <button
@@ -851,7 +852,7 @@ export default function AcademyCoursePlayerPage({
                   }}
                 >
                   <Zap size={15} aria-hidden="true" />
-                  <span>5-Q Rapid Test-Out</span>
+                  <span>Test Out (5 Questions)</span>
                 </Link>
               )}
 
@@ -876,49 +877,7 @@ export default function AcademyCoursePlayerPage({
                   <span>Take Course {course.number} Quiz</span>
                 </Link>
               )}
-            </div>
-          </div>
-
-          {/* Course Title Header + In-Flow 3px Reading Progress Hairline Bar */}
-          <header
-            style={{
-              padding: '18px 20px 0',
-              borderRadius: 8,
-              background: 'rgba(15, 23, 42, 0.85)',
-              border: `1px solid ${phase.color}55`,
-              overflow: 'hidden',
-            }}
-          >
-            <div style={{ paddingBottom: 18 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                  {phase.title} · Course {course.number} · Day {course.days.join('-')}
-                </div>
-                {offlinePack && (
-                  <span
-                    data-offline-ready="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '3px 9px',
-                      borderRadius: 6,
-                      background: 'rgba(74, 222, 128, 0.14)',
-                      border: '1px solid rgba(74, 222, 128, 0.42)',
-                      color: '#86EFAC',
-                      fontSize: 12,
-                      fontWeight: 800,
-                    }}
-                  >
-                    <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
-                    <span>Offline Ready</span>
-                  </span>
-                )}
-              </div>
-              <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
-                {course.title}
-              </h1>
-
+            </div>              </details>
               {/* Course Progress Bar */}
               <div style={{ marginBottom: 12, maxWidth: 460 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8', marginBottom: 4 }}>
@@ -934,6 +893,8 @@ export default function AcademyCoursePlayerPage({
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   type="button"
+                  className="sd-button"
+                  aria-pressed={activeTab === 'lesson'}
                   onClick={() => selectTab('lesson')}
                   style={{
                     minHeight: 44,
@@ -951,6 +912,8 @@ export default function AcademyCoursePlayerPage({
                 </button>
                 <button
                   type="button"
+                  className="sd-button"
+                  aria-pressed={activeTab === 'lab'}
                   onClick={() => selectTab('lab')}
                   style={{
                     minHeight: 44,
@@ -968,7 +931,7 @@ export default function AcademyCoursePlayerPage({
                   }}
                 >
                   <Gamepad2 size={15} aria-hidden="true" />
-                  <span>Interactive Lab: {effectiveLabTitle}</span>
+                  <span>Practice Lab</span>
                   {labClearedInProgress && (
                     <CheckCircle2 size={14} color="#4ADE80" aria-hidden="true" />
                   )}
@@ -999,7 +962,7 @@ export default function AcademyCoursePlayerPage({
                 }}
               />
             </div>
-          </header>
+          </div>
 
           {/* Streak Shield Activated Callout */}
           {shieldActivated && (
@@ -1033,7 +996,7 @@ export default function AcademyCoursePlayerPage({
                 type="button"
                 onClick={() => setShieldActivated(false)}
                 style={{
-                  minHeight: 36,
+                  minHeight: 48,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.45)',
@@ -1183,7 +1146,7 @@ export default function AcademyCoursePlayerPage({
                   </div>
                 </div>
                 <Link
-                  href="/hub/training/academy"
+                  href="/hub/poker-academy"
                   style={{
                     minHeight: 40,
                     padding: '0 14px',
@@ -1199,7 +1162,7 @@ export default function AcademyCoursePlayerPage({
                     gap: 6,
                   }}
                 >
-                  <span>Academy Roadmap</span>
+                  <span>Course Home</span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
@@ -1285,7 +1248,7 @@ export default function AcademyCoursePlayerPage({
 
           {/* Main Content Layout */}
           {!phaseLocked && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 18, alignItems: 'start' }}>
+            <div className={lessonStyles.workspace}>
               {/* Syllabus Selector */}
               <aside
                 aria-label="Course lessons"
@@ -1308,8 +1271,11 @@ export default function AcademyCoursePlayerPage({
                   return (
                     <button
                       key={l.id}
+                      className="sd-button"
                       type="button"
-                      onClick={() => selectLesson(l.id)}
+                      aria-pressed={selected}
+                      aria-current={selected ? 'step' : undefined}
+                      onClick={() => selectLesson(l.id, { scrollTop: true })}
                       style={{
                         minHeight: 48,
                         padding: '10px 12px',
@@ -1336,12 +1302,14 @@ export default function AcademyCoursePlayerPage({
                   );
                 })}
 
+                <details className={lessonStyles.disclosure}>
+                  <summary>More Practice</summary>
                 {/* GTO Training Bridge */}
                 <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'grid', gap: 6 }}>
                   {gtoBridges.length > 0 && (
                     <>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <Sparkles size={13} aria-hidden="true" /> PRACTICE IN GTO TRAINING GAMES
+                        <Sparkles size={13} aria-hidden="true" /> Related Training Games
                       </div>
                       {gtoBridges.map((g) => (
                         <Link
@@ -1378,13 +1346,14 @@ export default function AcademyCoursePlayerPage({
                       textAlign: 'center',
                     }}
                   >
-                    Open Live V31 Spot Lab →
+                    Explore The Spot Lab →
                   </Link>
                 </div>
+                </details>
               </aside>
 
               {/* Main Lesson OR Interactive Lab Workspace */}
-              <div style={{ gridColumn: 'span 2', minWidth: 0 }}>
+              <div className={lessonStyles.content}>
                 {activeTab === 'lab' ? (
                   <div style={{ display: 'grid', gap: 14 }}>
                     {labGuestNotice && !authUser?.id && (
@@ -1418,7 +1387,7 @@ export default function AcademyCoursePlayerPage({
                             padding: '0 16px',
                             borderRadius: 8,
                             background: '#00D4FF',
-                            color: '#06101F',
+                            color: '#fff',
                             fontWeight: 800,
                             fontSize: 13,
                             textDecoration: 'none',
@@ -1468,8 +1437,7 @@ export default function AcademyCoursePlayerPage({
                   <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
                     <h2 style={{ margin: '0 0 8px' }}>Sign In Free To Continue</h2>
                     <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                      You Have Previewed The Opening Lessons! Sign In Free To Unlock All 100 Lessons, 10 Interactive Labs,
-                      Server-Graded Boss Exams, And Up To 300 Diamonds In Lifetime Academy Milestones.
+                      Sign In To Read This Lesson And Save Your Place. Your Course Starts With The Cards, The Bets And The Order Of Play.
                     </p>
                     <Link
                       href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
@@ -1485,7 +1453,7 @@ export default function AcademyCoursePlayerPage({
                         alignItems: 'center',
                       }}
                     >
-                      Sign In Free To Unlock Full Academy
+                      Sign In To Continue
                     </Link>
                   </div>
                 ) : (
@@ -1567,8 +1535,8 @@ export default function AcademyCoursePlayerPage({
                             padding: '0 18px',
                             borderRadius: 8,
                             border: 'none',
-                            background: isCompleted ? '#4ADE80' : '#00D4FF',
-                            color: '#06101F',
+                            background: isCompleted ? '#244c72' : '#075aca',
+                            color: '#fff',
                             fontWeight: 800,
                             fontSize: 13.5,
                             cursor: 'pointer',
@@ -1581,7 +1549,9 @@ export default function AcademyCoursePlayerPage({
                           <span>
                             {saving
                               ? 'Saving...'
-                              : isCompleted
+                              : !authUser?.id
+                                ? 'Sign In to Save'
+                                : isCompleted
                                 ? 'Completed'
                                 : nextLessonMeta
                                   ? 'Complete & Next Lesson'
@@ -1675,94 +1645,6 @@ export default function AcademyCoursePlayerPage({
           )}
         </main>
       </HubPageShell>
-
-      {/* Mobile Sticky Bottom Lesson Action Bar */}
-      {!phaseLocked && activeTab === 'lesson' && !requiresLogin && (
-        <nav
-          className="sp-academy-mobile-action-bar"
-          aria-label="Mobile Lesson Navigation"
-        >
-          <button
-            type="button"
-            disabled={!prevLessonMeta}
-            onClick={() => {
-              if (!prevLessonMeta) return;
-              selectLesson(prevLessonMeta.id, { scrollTop: true });
-            }}
-            style={{
-              minHeight: 44,
-              padding: '0 12px',
-              borderRadius: 6,
-              border: '1px solid rgba(148, 163, 184, 0.32)',
-              background: '#06101F',
-              color: prevLessonMeta ? '#E2E8F0' : '#94A3B8',
-              opacity: prevLessonMeta ? 1 : 0.45,
-              fontSize: 12.5,
-              fontWeight: 800,
-              cursor: prevLessonMeta ? 'pointer' : 'not-allowed',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Prev</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => markLessonComplete(false, Boolean(nextLessonMeta))}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              padding: '0 12px',
-              borderRadius: 6,
-              border: 'none',
-              background: isCompleted ? '#4ADE80' : '#00D4FF',
-              color: '#06101F',
-              fontSize: 12.5,
-              fontWeight: 900,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-            }}
-          >
-            <CheckCircle2 size={15} aria-hidden="true" />
-            <span>{saving ? 'Saving...' : isCompleted ? 'Completed' : 'Mark Complete'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (nextLessonMeta) {
-                selectLesson(nextLessonMeta.id, { scrollTop: true });
-              } else {
-                selectTab('lab', { scrollTop: true });
-              }
-            }}
-            style={{
-              minHeight: 44,
-              padding: '0 12px',
-              borderRadius: 6,
-              border: '1px solid rgba(56, 189, 248, 0.4)',
-              background: '#06101F',
-              color: '#BAE6FD',
-              fontSize: 12.5,
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <span>{nextLessonMeta ? 'Next' : 'Lab'}</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </nav>
-      )}
 
       {cheatSheetOpen && (
         <CheatSheetDrawer isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
