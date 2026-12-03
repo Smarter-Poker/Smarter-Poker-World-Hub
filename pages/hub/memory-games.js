@@ -655,6 +655,9 @@ export default function MemoryGamesPage() {
 
   // Game state (keep local for game session)
   const [mode, setMode] = useState('menu'); // 'menu' | 'game' | 'result' | 'speed-drill' | ...
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const prevModeRef = useRef(mode);
   const [gameType, setGameType] = useState('range'); // 'range' | 'speed' | 'leaderboard' | 'daily'
   const [currentScenario, setCurrentScenario] = useState(null);
   const [userGrid, setUserGrid] = useState({});
@@ -667,9 +670,11 @@ export default function MemoryGamesPage() {
   const gridRedoRef = useRef([]);
   const strokeRef = useRef(null);
 
-  // Hamburger and deep links use ?mode=. Hydrate that route contract once so
-  // every advertised sub-function opens the matching game instead of landing
-  // silently on the default Range Lab menu.
+  // Hamburger and deep links use ?mode=. Keep route query and active mode in
+  // sync in both directions: clearing ?mode= (e.g. tapping Charts in the
+  // footer) returns to the menu, and exiting a deep-linked game restores
+  // gameType='range' (so Range Progression levels stay visible) and clears
+  // the stale ?mode= parameter so the same deep link can be re-triggered.
   useEffect(() => {
     if (!router.isReady) return;
     const requested = Array.isArray(router.query.mode) ? router.query.mode[0] : router.query.mode;
@@ -687,14 +692,35 @@ export default function MemoryGamesPage() {
       tournament: ['tournament', 'tournament'],
     };
     const mapped = routeModes[requested];
-    if (!mapped) return;
+    if (!mapped) {
+      if (!requested && LAZY_GAME_MODES.includes(modeRef.current)) {
+        setMode('menu');
+        setGameType('range');
+      }
+      return;
+    }
     setGameType(mapped[0]);
     setMode(mapped[1]);
   }, [router.isReady, router.query.mode]);
 
+  useEffect(() => {
+    const previousMode = prevModeRef.current;
+    prevModeRef.current = mode;
+    if (!router.isReady) return;
+    if (previousMode !== 'menu' && mode === 'menu') {
+      if (gameType !== 'range' && gameType !== 'daily' && gameType !== 'leaderboard') {
+        setGameType('range');
+      }
+      if (router.query.mode) {
+        router.replace('/hub/preflop-charts', undefined, { shallow: true });
+      }
+    }
+  }, [mode, gameType, router.isReady, router.query.mode]);
+
   // Leaderboard state
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardPaused, setLeaderboardPaused] = useState(false);
   const [leaderboardMode, setLeaderboardMode] = useState('range-memory');
   const [userRank, setUserRank] = useState(null);
 
@@ -1101,7 +1127,8 @@ export default function MemoryGamesPage() {
   // Local Range Lab sessions have no entry settlement. The guard prevents a
   // double launch; it is not an economy gate.
   const isGameStartingRef = useRef(false);
-  const startGame = async (level, filterOverrides = null) => {
+  const startGame = async (level, filterOverrides = null, options = {}) => {
+    const { scenarioOverride = null, bypassLevelLock = false } = options || {};
     // Double-click guard - protects ALL users (VIP + non-VIP)
     if (isGameStartingRef.current) return;
     isGameStartingRef.current = true;
@@ -1110,7 +1137,7 @@ export default function MemoryGamesPage() {
       const serverUnlockedLevel = getUnlockedLevel(memoryDashboard?.per_level_mastery || []);
       const sessionUnlockedLevel = Math.min(10, Math.floor(consecutivePasses / 5) + 1);
       const highestUnlocked = Math.max(serverUnlockedLevel, sessionUnlockedLevel);
-      if (Number(level) > highestUnlocked) {
+      if (!bypassLevelLock && Number(level) > highestUnlocked) {
         setGameNotice({
           type: 'warning',
           message: `Level ${level} is locked. Master Level ${highestUnlocked} at 85% or better first.`,
@@ -1136,7 +1163,7 @@ export default function MemoryGamesPage() {
 
       // Only the authenticated AI scenario request needs the network and a
       // resolved VIP entitlement. Static local practice remains free.
-      if (useAIGeneration) {
+      if (useAIGeneration && !scenarioOverride) {
         if (isVIP !== true) {
           setGameNotice({
             type: 'warning',
@@ -1148,10 +1175,10 @@ export default function MemoryGamesPage() {
         if (!requireOnline()) return;
       }
 
-      let scenario = null;
+      let scenario = scenarioOverride || null;
 
       // Use AI Generation if enabled (VIP feature)
-      if (useAIGeneration) {
+      if (!scenario && useAIGeneration) {
         setAIGenerating(true);
         try {
           // Build filter params from active filters
@@ -1512,13 +1539,14 @@ export default function MemoryGamesPage() {
   // Start adaptive training targeting weaknesses
   const startAdaptiveTraining = async () => {
     if (!userId) {
-      router.push('/login?redirect=/hub/preflop-charts');
+      router.push('/auth/login?redirect=/hub/preflop-charts');
       return;
     }
     if (!requireOnline()) return;
 
     haptic('light');
     setAdaptiveLoading(true);
+    setGameNotice(null);
 
     try {
       const response = await authedFetch('/api/gto/generate-adaptive', {
@@ -1577,9 +1605,21 @@ export default function MemoryGamesPage() {
         setTimerActive(true);
         setMode('game');
         playSound('levelUp');
+      } else {
+        setGameNotice({
+          type: 'warning',
+          message:
+            result?.error ||
+            'Smart Practice Could Not Build A Scenario Right Now. Try Again Or Pick A Local Level.',
+        });
       }
     } catch (error) {
       console.warn('[MemoryGames] Adaptive training error:', error);
+      setGameNotice({
+        type: 'warning',
+        message:
+          'Smart Practice Could Not Connect Right Now. Try Again Or Pick A Local Level.',
+      });
     } finally {
       setAdaptiveLoading(false);
     }
@@ -1598,7 +1638,6 @@ export default function MemoryGamesPage() {
         setLobbySuggestions(result.suggestions);
       }
     } catch (error) {
-      setAdaptiveLoading(false);
       console.warn('[MemoryGames] Lobby suggestions error:', error);
     }
   };
@@ -1664,7 +1703,11 @@ export default function MemoryGamesPage() {
     try {
       const result = await leaderboardService.getLeaderboard(leaderboardMode, null, 50);
       if (result.success) {
+        setLeaderboardPaused(false);
         setLeaderboardData(result.leaderboard);
+      } else {
+        setLeaderboardData([]);
+        setLeaderboardPaused(result.reason === 'server_authoritative_ranked_match_required');
       }
 
       // Get user rank if logged in
@@ -1672,6 +1715,8 @@ export default function MemoryGamesPage() {
         const rankResult = await leaderboardService.getUserRank(userId, leaderboardMode, null);
         if (rankResult.success) {
           setUserRank(rankResult);
+        } else {
+          setUserRank(null);
         }
       }
     } catch (error) {
@@ -1738,12 +1783,30 @@ export default function MemoryGamesPage() {
     if (!dailyChallenge) return;
     if (!requireOnline()) return;
     haptic('medium');
-    const challengeMode = dailyChallenge.game_mode;
+    const rawMode = String(dailyChallenge.game_mode || '')
+      .toLowerCase()
+      .replace(/_/g, '-');
+    const challengeMode = LAZY_GAME_MODES.includes(rawMode)
+      ? rawMode
+      : MODE_CARDS[rawMode]?.mode || rawMode;
     if (!challengeMode || challengeMode === 'range-memory' || challengeMode === 'range') {
-      setCurrentLevel(dailyChallenge.level || 1);
-      startGame(dailyChallenge.level || 1);
+      const parsedScenario =
+        dailyChallenge.scenario && isGradableRangeScenario(dailyChallenge.scenario)
+          ? dailyChallenge.scenario
+          : null;
+      setCurrentLevel(Number(dailyChallenge.level) || 1);
+      if (parsedScenario) {
+        startGame(dailyChallenge.level || 1, null, {
+          scenarioOverride: parsedScenario,
+          bypassLevelLock: true,
+        });
+      } else {
+        startGame(dailyChallenge.level || 1);
+      }
     } else if (LAZY_GAME_MODES.includes(challengeMode)) {
+      setGameType('range');
       setMode(challengeMode);
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
     } else {
       startGame(dailyChallenge.level || 1);
     }
@@ -1756,8 +1819,6 @@ export default function MemoryGamesPage() {
   // (PreflopMatrixPrimer holds the matrix / legend / submit ones), so the
   // page returns there first unless a game is genuinely in progress: a
   // live Range Lab timer, or any of the six lazy game screens.
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const timerActiveRef = useRef(timerActive);
   timerActiveRef.current = timerActive;
   useEffect(() => {
@@ -1816,8 +1877,9 @@ export default function MemoryGamesPage() {
   // Never pass a level 8-10 postflop object into their preflop hand picker.
   const preflopPracticeLevel = Math.min(7, Math.max(1, Number(currentLevel) || 1));
 
-  // Clicking any of the 7 visual mode cards launches that game or trainer
-  // immediately instead of making the player scroll to a secondary preview card.
+  // Clicking any of the 7 visual mode cards (or a Suggested Next game) launches
+  // that game or trainer immediately instead of making the player scroll to a
+  // secondary preview card.
   const openTrainingMode = (modeKey) => {
     haptic('medium');
     if (modeKey === 'range') {
@@ -1826,7 +1888,10 @@ export default function MemoryGamesPage() {
       startGame(currentLevel);
       return;
     }
-    const card = MODE_CARDS[modeKey];
+    const card =
+      MODE_CARDS[modeKey] ||
+      Object.values(MODE_CARDS).find((entry) => entry.mode === modeKey) ||
+      null;
     if (!card) {
       setGameType(modeKey);
       return;
@@ -2069,7 +2134,11 @@ export default function MemoryGamesPage() {
                         {leaderboardLoading ? (
                           <div className="preflop-board-empty">Loading Rankings...</div>
                         ) : leaderboardRows.length === 0 ? (
-                          <div className="preflop-board-empty">No Rankings Yet. Be The First!</div>
+                          <div className="preflop-board-empty">
+                            {leaderboardPaused
+                              ? 'Ranked Standings Are Paused While Server-Verified Matchmaking Is Prepared.'
+                              : 'No Verified Standings Are Available Yet.'}
+                          </div>
                         ) : (
                           <ResponsiveTable
                             columns={LEADERBOARD_COLUMNS}
@@ -2727,6 +2796,7 @@ export default function MemoryGamesPage() {
               <SpeedDrillGame
                 level={preflopPracticeLevel}
                 onExit={() => setMode('menu')}
+                onSelectMode={openTrainingMode}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2738,6 +2808,7 @@ export default function MemoryGamesPage() {
               <PressureCookerGame
                 level={preflopPracticeLevel}
                 onExit={() => setMode('menu')}
+                onSelectMode={openTrainingMode}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}
@@ -2749,6 +2820,7 @@ export default function MemoryGamesPage() {
               <PatternRecognitionGame
                 level={preflopPracticeLevel}
                 onExit={() => setMode('menu')}
+                onSelectMode={openTrainingMode}
                 onScoreUpdate={(newBalance) => setDiamondBalance(newBalance)}
                 DiamondEngine={economyReady ? DiamondEngine : null}
                 userId={userId}

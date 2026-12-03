@@ -67,8 +67,8 @@ export async function generateShareCard({
     ctx.textAlign = 'right';
     ctx.fillText(gameTitle.toUpperCase(), W - 24, 36);
 
-    // Grade circle
-    const GRADE_COLORS = { S: '#FFD700', A: '#22C55E', B: '#3B82F6', C: '#F59E0B', D: '#EF4444' };
+    // Grade circle (#SmarterDesign palette: ice S, green A, blue B, silver C, red D)
+    const GRADE_COLORS = { S: '#86daff', A: '#22C55E', B: '#3B82F6', C: '#bdd0e2', D: '#EF4444' };
     const gc = GRADE_COLORS[grade] || '#fff';
 
     ctx.beginPath();
@@ -186,14 +186,27 @@ export async function shareResult(cardOpts) {
  * @param {number} score - The score to potentially save
  * @param {string} grade - S/A/B/C/D
  */
-export function savePersonalBest(gameMode, score, grade) {
+export function savePersonalBest(gameMode, score, grade, accuracy = null) {
     if (typeof window === 'undefined') return;
     try {
         const key = `pb_${gameMode}`;
         const existing = JSON.parse(localStorage.getItem(key) || 'null');
         const plays = (existing?.plays || 0) + 1;
+        const boundedAccuracy =
+            Number.isFinite(Number(accuracy))
+                ? Math.max(0, Math.min(100, Math.round(Number(accuracy))))
+                : null;
         if (!existing || score > existing.score) {
-            localStorage.setItem(key, JSON.stringify({ score, grade, plays, updatedAt: Date.now() }));
+            localStorage.setItem(
+                key,
+                JSON.stringify({
+                    score,
+                    grade,
+                    ...(boundedAccuracy !== null ? { accuracy: boundedAccuracy } : {}),
+                    plays,
+                    updatedAt: Date.now(),
+                })
+            );
         } else {
             // Still increment plays count
             localStorage.setItem(key, JSON.stringify({ ...existing, plays }));
@@ -208,29 +221,29 @@ export function savePersonalBest(gameMode, score, grade) {
  */
 const COACHING_TIPS = {
     S: [
-        'Elite-level play. You\'re operating at GTO precision.',
-        'Flawless execution. Time to raise the stakes and push harder.',
-        'Near-perfect. Try a harder difficulty or faster speed next.',
+        'Elite-Level Play. You Are Operating At GTO Precision.',
+        'Flawless Execution. Time To Raise The Stakes And Push Harder.',
+        'Near-Perfect. Try A Harder Difficulty Or Faster Speed Next.',
     ],
     A: [
-        'Strong fundamentals. Tighten up marginal spots to reach S-tier.',
-        'Great session! Focus on the spots you missed to break through.',
-        'You\'re close to mastery. Review your weakest positions.',
+        'Strong Fundamentals. Tighten Up Marginal Spots To Reach S-Tier.',
+        'Great Session! Focus On The Spots You Missed To Break Through.',
+        'You Are Close To Mastery. Review Your Weakest Positions.',
     ],
     B: [
-        'Solid base. Drill the positions you\'re weakest on individually.',
-        'Good progress. Pay attention to how position changes optimal ranges.',
-        'Getting there. Try slowing down to build accuracy before speed.',
+        'Solid Base. Drill The Positions You Are Weakest On Individually.',
+        'Good Progress. Pay Attention To How Position Changes Optimal Ranges.',
+        'Getting There. Try Slowing Down To Build Accuracy Before Speed.',
     ],
     C: [
-        'Focus on memorizing core opening ranges before mixed spots.',
-        'Study one position at a time \u2014 mastery comes from depth, not breadth.',
-        'Try the easier levels first to build a strong foundation.',
+        'Focus On Memorizing Core Opening Ranges Before Mixed Spots.',
+        'Study One Position At A Time. Mastery Comes From Depth, Not Breadth.',
+        'Try The Easier Levels First To Build A Strong Foundation.',
     ],
     D: [
-        'Start with the fundamentals: EP is tight, LP is wide, blinds defend.',
-        'Review the basic range charts before speed-running drills.',
-        'No worries \u2014 every GTO master started where you are. Keep grinding!',
+        'Start With The Fundamentals: EP Is Tight, LP Is Wide, Blinds Defend.',
+        'Review The Basic Range Charts Before Speed-Running Drills.',
+        'No Worries. Every GTO Master Started Where You Are. Keep Grinding!',
     ],
 };
 

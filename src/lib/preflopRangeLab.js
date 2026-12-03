@@ -136,3 +136,75 @@ export function getUnlockedLevel(perLevelMastery = []) {
   }
   return unlocked;
 }
+
+/**
+ * Bounded 0..100 accuracy from actual correct / total hands played.
+ * Replaces the old Speed Drill formula `score / (handsPlayed * 110)` which
+ * exceeded 100% on streaks and Double Points.
+ */
+export function computeSpeedDrillAccuracy(correctCount, handsPlayed) {
+  const total = Number(handsPlayed) || 0;
+  if (total <= 0) return 0;
+  const correct = Math.max(0, Math.min(total, Number(correctCount) || 0));
+  return Math.max(0, Math.min(100, Math.round((correct / total) * 100)));
+}
+
+/**
+ * Single authoritative Speed Drill grade scale shared between gameover
+ * persistence (savePersonalBest / confetti) and result screen display.
+ */
+export function gradeSpeedDrill(accuracy) {
+  const pct = Math.max(0, Math.min(100, Number(accuracy) || 0));
+  if (pct >= 90) return 'S';
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B';
+  if (pct >= 50) return 'C';
+  return 'D';
+}
+
+/**
+ * Classifies a range solution for Pattern Recognition into one of its four
+ * selectable answers: 'raise', 'call', 'fold', or 'mixed'.
+ *
+ * Normalizes action aliases (raise_small, raise_big, all_in, 3bet, complete,
+ * check) so non-literal keys are never silently dropped. Returns 'mixed' when
+ * both raising/aggressive and calling hands each represent at least 25% of
+ * in-range hands.
+ */
+export function classifyRangePattern(solution = {}) {
+  const buckets = { raise: 0, call: 0, fold: 0 };
+  for (const rawAction of Object.values(solution || {})) {
+    const normalized = normalizeRangeAction(rawAction);
+    if (
+      normalized === 'raise' ||
+      normalized === 'raise_small' ||
+      normalized === 'raise_big' ||
+      normalized === 'all_in'
+    ) {
+      buckets.raise += 1;
+    } else if (normalized === 'call') {
+      buckets.call += 1;
+    } else if (normalized === 'fold') {
+      buckets.fold += 1;
+    }
+  }
+
+  const inRange = buckets.raise + buckets.call;
+  if (inRange === 0) {
+    return { dominantAction: 'fold', actionCounts: buckets };
+  }
+
+  const raiseShare = buckets.raise / inRange;
+  const callShare = buckets.call / inRange;
+  if (buckets.raise > 0 && buckets.call > 0 && raiseShare >= 0.25 && callShare >= 0.25) {
+    return { dominantAction: 'mixed', actionCounts: buckets };
+  }
+
+  const dominantAction =
+    buckets.fold > inRange
+      ? 'fold'
+      : buckets.raise >= buckets.call
+        ? 'raise'
+        : 'call';
+  return { dominantAction, actionCounts: buckets };
+}
