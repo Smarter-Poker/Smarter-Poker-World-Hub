@@ -68,8 +68,10 @@ import {
   shuffleAssessmentForAttempt,
   summarizeAcademyLabRuns,
 } from '../src/lib/academy/academyEngine.server.js';
+import { getAcademyFunnelSessionSummary } from '../src/lib/academy/academyTelemetry.js';
 import {
   clearOfflineCompletionQueue,
+  clearOfflinePhasePack,
   flushOfflineCompletionQueue,
   getOfflineCompletionQueue,
   loadAcademyProgressCache,
@@ -1330,4 +1332,195 @@ test('Forensic Hardening #5: Audio integrity, evaluator guards, Felt Lab poker m
   assert.match(duelSrc, /challengerTotal/, 'ChallengeFriendDuelCard must normalize head-to-head comparison across any total');
   const heroHookSrc = read('src/components/training/academy/AcademyHeroInstantHook.jsx');
   assert.match(heroHookSrc, /if\s*\(selectedId !== null\)\s*return;/, 'AcademyHeroInstantHook must block changing answer after reveal without clicking Retry');
+});
+
+test('1:1 Poker Arena Parity Law: Club Arena 10-theme controls, SSR-safe theme hook, Card backs/4-color & every Academy table surface', async () => {
+  const {
+    ACTION_CONTROL_STYLES,
+    ARENA_ACTION_PAINTS,
+    resolveArenaActionControls,
+    getClubArenaTheme,
+  } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/clubArenaTheme.js')).href
+  );
+
+  // 1. All 10 Club Arena Controls themes + semantic action paints ported verbatim
+  const expectedThemes = [
+    'classic-white',
+    'red-d-gear',
+    'gray-d-gear',
+    'blue-crystal',
+    'gold-star',
+    'sports-themed',
+    'jade-seal',
+    'amethyst-chip',
+    'carbon-ion',
+    'ocean-pearl',
+  ];
+  for (const key of expectedThemes) {
+    assert.ok(ACTION_CONTROL_STYLES[key], `Missing Club Arena control theme ${key}`);
+    const resolved = resolveArenaActionControls(key, null);
+    assert.equal(resolved.themeKey, key);
+    assert.ok(resolved.radius && resolved.border && resolved.overlay && resolved.inset && resolved.letterSpacing);
+    assert.deepEqual(resolved.paints, ARENA_ACTION_PAINTS);
+  }
+  assert.ok(ARENA_ACTION_PAINTS.fold && ARENA_ACTION_PAINTS.call && ARENA_ACTION_PAINTS.raise);
+  const defaultTheme = getClubArenaTheme();
+  assert.ok(defaultTheme.actionControls && defaultTheme.dealerButton && defaultTheme.feltLayers && defaultTheme.cardBackUrl);
+
+  // 2. Shared SSR-safe hook exists and never reads localStorage at module scope
+  const hookSrc = read('src/lib/academy/useClubArenaTableTheme.js');
+  assert.match(hookSrc, /useState\(null\)/, 'useClubArenaTableTheme must start null on SSR');
+  assert.match(hookSrc, /getClubArenaTheme/);
+  assert.match(hookSrc, /onClubArenaThemeChange/);
+
+  // 3. Card.tsx supports Club Arena cardBackUrl & universal fourColorDeck
+  const cardSrc = read('src/components/training/Card.tsx');
+  assert.match(cardSrc, /cardBackUrl/);
+  assert.match(cardSrc, /fourColorDeck/);
+
+  // 4. EVERY Academy table & card-game surface consumes useClubArenaTableTheme
+  const arenaSurfaces = [
+    'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
+    'pages/hub/training/academy/felt-lab.js',
+    'src/components/training/academy/labs/TableFlowSimulatorLab.jsx',
+    'src/components/training/academy/labs/PositionRadarLab.jsx',
+    'src/components/training/academy/labs/ShowdownJudgeLab.jsx',
+    'src/components/training/academy/labs/BoardTextureActionLab.jsx',
+    'src/components/training/academy/labs/PotOddsOutsLab.jsx',
+    'src/components/training/academy/labs/HandMatrixTierLab.jsx',
+    'src/components/training/academy/labs/FloorRulingLab.jsx',
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/labs/LingoDecoderLab.jsx',
+    'src/components/training/academy/labs/PloVariantTrapLab.jsx',
+    'src/components/training/academy/AcademyInlineWidgets.jsx',
+    'src/components/training/academy/AcademyDailyHandCard.jsx',
+    'src/components/training/academy/AcademyHeroInstantHook.jsx',
+    'src/components/training/academy/ChallengeFriendDuelCard.jsx',
+  ];
+  for (const rel of arenaSurfaces) {
+    assert.match(
+      read(rel),
+      /useClubArenaTableTheme/,
+      `${rel} must consume useClubArenaTableTheme for 1:1 Poker Arena visual lock-in`
+    );
+  }
+});
+
+test('Master Elevation Suite: Tier 6 Endless Arena, Replay Scrubber, ICM/Facing/Etiquette/PLO Labs, Exact Equity, Focus Traps, Offline Packs, SEO Micro-Tryouts & Telemetry', async () => {
+  // 1. Exact Hold'em Equity Calculator executable proof
+  const { computeExactHoldemEquity, resolveShowdown } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/showdownEvaluator.js')).href
+  );
+  const flopEq = computeExactHoldemEquity(['As', 'Ks'], ['Qd', 'Qc'], ['Ah', '7d', '2c']);
+  assert.equal(flopEq.exact, true);
+  assert.equal(flopEq.totalBoards, 990);
+  assert.ok(flopEq.equityAPct > 85 && flopEq.equityAPct < 96, `Expected AKs on A72 flop >85% vs QQ, got ${flopEq.equityAPct}`);
+  const turnEq = computeExactHoldemEquity(['As', 'Ks'], ['Qd', 'Qc'], ['Ah', '7d', '2c', '9s']);
+  assert.equal(turnEq.exact, true);
+  assert.equal(turnEq.totalBoards, 44);
+  const preflopEq1 = computeExactHoldemEquity(['As', 'Ah'], ['Ks', 'Kh'], []);
+  const preflopEq2 = computeExactHoldemEquity(['As', 'Ah'], ['Ks', 'Kh'], []);
+  assert.equal(preflopEq1.exact, false);
+  assert.equal(preflopEq1.equityAPct, preflopEq2.equityAPct, 'Preflop equity must be deterministic');
+  assert.ok(computeExactHoldemEquity(['As', 'As'], ['Ks', 'Kh'], []).error, 'Duplicate cards must return validation error');
+
+  // 2. Tier 6 Endless Procedural Felt Lab generator (15 hands, 0 duplicate cards, valid showdown)
+  const { CURATED_HANDS, FELT_LAB_TIERS, generateProceduralTier6Hand } = await import(
+    pathToFileURL(path.join(ROOT, 'src/components/training/academy/labs/feltLabHands.js')).href
+  );
+  assert.equal(CURATED_HANDS.length, 10);
+  assert.ok(FELT_LAB_TIERS.some((t) => t.id === 6 || t.tier === 6), 'FELT_LAB_TIERS must include Tier 6 Endless Arena');
+  for (let i = 1; i <= 15; i += 1) {
+    const h = generateProceduralTier6Hand(i, 42);
+    const allCodes = [...h.hero, ...h.villain, ...h.board].map((c) => `${c.rank}${c.suit}`);
+    assert.equal(allCodes.length, 9, `Tier 6 hand #${i} must have 9 cards`);
+    assert.equal(new Set(allCodes).size, 9, `Tier 6 hand #${i} must have zero duplicate cards`);
+    const sd = resolveShowdown(
+      h.hero.map((c) => `${c.rank}${c.suit}`),
+      h.villain.map((c) => `${c.rank}${c.suit}`),
+      h.board.map((c) => `${c.rank}${c.suit}`)
+    );
+    assert.ok(['A', 'B', 'split'].includes(sd.winner));
+  }
+  const feltSrc = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltSrc, /endless_tier6/);
+  assert.match(feltSrc, /streetSnapshots/);
+  assert.match(feltSrc, /InlineLingoHighlighter/);
+  assert.match(feltSrc, /actionControls/);
+
+  // 3. Last 3 curriculum-to-lab modes (etiquette, facing, icm) + InlineMttPushFoldWidget + PLO Variant Trap Lab
+  const courseMap = new Map(ALL_COURSES.map((c) => [c.id, c]));
+  assert.equal(courseMap.get('course-2-3')?.labMode, 'etiquette');
+  assert.equal(courseMap.get('course-3-3')?.labMode, 'facing');
+  assert.equal(courseMap.get('course-5-2')?.labMode, 'icm');
+  assert.match(read('src/components/training/academy/labs/FloorRulingLab.jsx'), /etiquette/);
+  assert.match(read('src/components/training/academy/labs/HandMatrixTierLab.jsx'), /facing/);
+  assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /icm/);
+  assert.match(read('src/components/training/academy/AcademyInlineWidgets.jsx'), /export function InlineMttPushFoldWidget/);
+  assert.match(read('src/components/training/academy/LessonCanvas.jsx'), /InlineMttPushFoldWidget/);
+  assert.match(read('src/components/training/academy/labs/LabDispatcher.jsx'), /plo-variant-trap/);
+  assert.match(read('pages/api/training/academy/lab-run.js'), /plo-variant-trap/);
+  assert.match(read('src/components/training/academy/AcademyLabArcadeCard.jsx'), /plo-variant-trap/);
+
+  // 4. WCAG 2.1 AA Tab/Shift+Tab focus traps on all 3 portaled modals + CheatSheet data split & Exact Equity tab
+  for (const modalRel of [
+    'src/components/training/academy/CheatSheetDrawer.jsx',
+    'src/components/training/academy/LingoEncyclopediaModal.jsx',
+    'src/components/training/academy/PlacementQuizModal.jsx',
+  ]) {
+    const src = read(modalRel);
+    assert.match(src, /e\.key === ['"]Tab['"]/, `${modalRel} must implement Tab/Shift+Tab focus trap`);
+    assert.match(src, /shiftKey/, `${modalRel} focus trap must handle Shift+Tab reverse wrap`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/cheatSheetData.js')));
+  const cheatSrc = read('src/components/training/academy/CheatSheetDrawer.jsx');
+  assert.match(cheatSrc, /computeExactHoldemEquity/);
+  assert.match(cheatSrc, /cheatSheetData/);
+
+  // 5. Spoken Live Dealer Shot-Clock, Shared InlineLingoHighlighter, Duel OG, Offline Phase Packs, Retention & SEO Micro-Tryouts
+  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /speechSynthesis/);
+  assert.match(read('src/components/training/academy/AcademyDailyHandCard.jsx'), /InlineLingoHighlighter/);
+  assert.match(read('pages/hub/training/academy/exam/[examId].js'), /InlineLingoHighlighter/);
+  assert.match(read('pages/api/og/academy-certificate.js'), /duel/);
+  assert.match(read('src/components/training/academy/ChallengeFriendDuelCard.jsx'), /duel=1/);
+  assert.match(read('src/components/training/academy/AcademyHubBanner.jsx'), /Mistake Vault Reviews Due|Protect Your/);
+
+  const idxSrc = read('pages/hub/training/academy/index.js');
+  assert.match(idxSrc, /savePhasePackOffline/);
+  assert.match(idxSrc, /sp_academy_grad_bridge_v1/);
+  assert.match(idxSrc, /Weakest-Spot Warmup/i);
+  assert.match(idxSrc, /ItemList/);
+  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /loadOfflinePhasePack/);
+
+  const pubBanner = read('src/components/training/academy/AcademyPublicEntryBanner.jsx');
+  assert.match(pubBanner, /topic/);
+  assert.doesNotMatch(pubBanner, /authedFetch|\bfetch\s*\(|useEffect/);
+  for (const seoRel of [
+    'pages/learn/index.js',
+    'pages/learn/poker-hand-rankings.js',
+    'pages/learn/poker-math.js',
+    'pages/rules/index.js',
+    'pages/glossary/index.js',
+  ]) {
+    assert.match(read(seoRel), /topic=/, `${seoRel} must pass topic prop to AcademyPublicEntryBanner`);
+  }
+
+  // 6. Zero-PII Funnel Telemetry, Offline Phase Packs & Authenticated E2E Spec
+  const { savePhasePackOffline, loadOfflinePhasePack, listOfflineCachedPhases } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/offlineCache.js')).href
+  );
+  const { recordAcademyFunnelEvent } = await import(
+    pathToFileURL(path.join(ROOT, 'src/lib/academy/academyTelemetry.js')).href
+  );
+  assert.equal(typeof savePhasePackOffline, 'function');
+  assert.equal(typeof loadOfflinePhasePack, 'function');
+  assert.equal(typeof listOfflineCachedPhases, 'function');
+  assert.equal(typeof clearOfflinePhasePack, 'function');
+  assert.equal(typeof recordAcademyFunnelEvent, 'function');
+  assert.equal(getAcademyFunnelSessionSummary(), null, 'SSR funnel summary safely returns null without window');
+  assert.ok(fs.existsSync(path.join(ROOT, 'pages/api/training/academy/telemetry.js')));
+  if (fs.existsSync(path.join(ROOT, 'e2e/training-poker-academy.spec.ts'))) {
+    assert.match(read('e2e/training-poker-academy.spec.ts'), /Authenticated Zero-to-Hero Academy Journey/);
+  }
 });

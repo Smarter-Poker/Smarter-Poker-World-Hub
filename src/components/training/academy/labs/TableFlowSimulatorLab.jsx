@@ -24,6 +24,13 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import {
+    ARENA_BACKGROUND_REPEAT,
+    ARENA_BACKGROUND_SIZE,
+    ARENA_BACKDROP_COLOR,
+} from '../../../../lib/clubArenaTheme';
 
 /**
  * TableFlowSimulatorLab - Lab 2: Animated 6-Max Hand Walkthrough & Side-Pot / Chip-Stack Lab
@@ -577,6 +584,23 @@ function VisualChipPile({ stacks }) {
 
 export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const arenaTheme = useClubArenaTableTheme();
+    const [prefs] = useAcademyPrefs();
+    const [stackUnit, setStackUnit] = useState('usd'); // 'usd' | 'bb'
+    const formatStackAmount = useCallback(
+        (amountUsd) => {
+            if (stackUnit === 'bb') {
+                const bbVal = amountUsd / 2;
+                return `${Number.isInteger(bbVal) ? bbVal : bbVal.toFixed(1)} BB`;
+            }
+            return `$${amountUsd}`;
+        },
+        [stackUnit]
+    );
+    const toggleStackUnit = useCallback(() => {
+        haptic('light');
+        setStackUnit((u) => (u === 'usd' ? 'bb' : 'usd'));
+    }, [haptic]);
     const [activeTab, setActiveTab] = useState('walkthrough'); // 'walkthrough' | 'chips' | 'blitz'
     const [subMode, setSubMode] = useState('hand'); // 'hand' | 'sidepot'
     const [localSound, setLocalSound] = useState(soundEnabled);
@@ -1649,15 +1673,47 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 ))}
                             </div>
 
-                            <div className="tf-felt">
+                            <div
+                                style={{
+                                    borderRadius: 8,
+                                    padding: 12,
+                                    marginBottom: 14,
+                                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                                    backgroundColor: ARENA_BACKDROP_COLOR,
+                                    backgroundImage:
+                                        arenaTheme?.backgroundLayers ||
+                                        'linear-gradient(180deg, #101828 0%, #0b1424 45%, #060a12 100%)',
+                                    backgroundSize: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_SIZE : 'cover',
+                                    backgroundRepeat: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_REPEAT : 'no-repeat',
+                                }}
+                            >
+                            <div
+                                className="tf-felt"
+                                style={{
+                                    marginBottom: 0,
+                                    position: 'relative',
+                                    borderRadius: 8,
+                                    border: '3px solid #283654',
+                                    background:
+                                        arenaTheme?.feltLayers ||
+                                        'radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%)',
+                                }}
+                            >
                                 <div className="tf-table-bar">
-                                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94A3B8' }}>
+                                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0' }}>
                                         6-Max · $1/$2 NLH
                                     </span>
-                                    <span className="tf-pot-pill">
+                                    <button
+                                        type="button"
+                                        className="tf-pot-pill"
+                                        onClick={toggleStackUnit}
+                                        aria-label="Toggle pot and stack display between dollars and Big Blinds"
+                                        title="Tap to toggle $ / BB"
+                                        style={{ cursor: 'pointer' }}
+                                    >
                                         <Coins size={15} />
-                                        Pot: ${pot}
-                                    </span>
+                                        Pot: {formatStackAmount(pot)} ({stackUnit === 'bb' ? 'BB' : '$'})
+                                    </button>
                                     <button
                                         type="button"
                                         className="tf-icon-btn"
@@ -1670,12 +1726,67 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 </div>
 
                                 <div className="tf-seat-strip">
-                                    <span className="tf-mini-seat">SB ($1)</span>
-                                    <span className="tf-mini-seat">BB ($2)</span>
+                                    <button
+                                        type="button"
+                                        className="tf-mini-seat"
+                                        onClick={toggleStackUnit}
+                                        aria-label="Toggle stack unit between dollars and Big Blinds"
+                                        style={{ cursor: 'pointer' }}
+                                    >
+                                        SB ({formatStackAmount(1)})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="tf-mini-seat"
+                                        onClick={toggleStackUnit}
+                                        aria-label="Toggle stack unit between dollars and Big Blinds"
+                                        style={{ cursor: 'pointer' }}
+                                    >
+                                        BB ({formatStackAmount(2)})
+                                    </button>
                                     <span className="tf-mini-seat">UTG</span>
-                                    <span className="tf-mini-seat villain">HJ (${villainStack})</span>
+                                    <button
+                                        type="button"
+                                        className="tf-mini-seat villain"
+                                        onClick={toggleStackUnit}
+                                        aria-label="Toggle Villain stack between dollars and Big Blinds"
+                                        style={{ cursor: 'pointer' }}
+                                    >
+                                        HJ ({formatStackAmount(villainStack)})
+                                    </button>
                                     <span className="tf-mini-seat">CO</span>
-                                    <span className="tf-mini-seat hero">YOU · BTN [D] (${heroStack})</span>
+                                    <button
+                                        type="button"
+                                        className="tf-mini-seat hero"
+                                        onClick={toggleStackUnit}
+                                        aria-label="Toggle Hero stack between dollars and Big Blinds"
+                                        style={{
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                        }}
+                                    >
+                                        <span>YOU · BTN</span>
+                                        <span
+                                            aria-label="Dealer Button"
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                width: 20,
+                                                height: 20,
+                                                borderRadius: 6,
+                                                fontSize: 12,
+                                                fontWeight: 900,
+                                                background: arenaTheme?.dealerButton?.bg || '#38BDF8',
+                                                color: arenaTheme?.dealerButton?.color || '#0B1220',
+                                            }}
+                                        >
+                                            D
+                                        </span>
+                                        <span>({formatStackAmount(heroStack)})</span>
+                                    </button>
                                 </div>
 
                                 <div className="tf-board-row" aria-label="Community cards">
@@ -1697,6 +1808,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 suit={code[1]}
                                                 size="small"
                                                 animate="none"
+                                                fourColorDeck={prefs.fourColorDeck}
+                                                cardBackUrl={arenaTheme?.cardBackUrl}
                                                 highlighted={isWinCard}
                                             />
                                         );
@@ -1713,13 +1826,25 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 marginBottom: 8,
                                             }}
                                         >
-                                            YOU (Button · In Position)
+                                            YOU (Button · In Position · {formatStackAmount(heroStack)})
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
                                             {streetStep === 0 ? (
                                                 <>
-                                                    <Card faceDown size="small" animate="none" />
-                                                    <Card faceDown size="small" animate="none" />
+                                                    <Card
+                                                        faceDown
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                    />
+                                                    <Card
+                                                        faceDown
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                    />
                                                 </>
                                             ) : (
                                                 <>
@@ -1728,6 +1853,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                         suit="s"
                                                         size="small"
                                                         animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
                                                         highlighted={streetStep === 5}
                                                     />
                                                     <Card
@@ -1735,6 +1862,8 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                         suit="d"
                                                         size="small"
                                                         animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
                                                         highlighted={streetStep === 5}
                                                     />
                                                 </>
@@ -1751,23 +1880,52 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                                 marginBottom: 8,
                                             }}
                                         >
-                                            VILLAIN (Hijack · Out Of Position)
+                                            VILLAIN (Hijack · Out Of Position · {formatStackAmount(villainStack)})
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
                                             {streetStep === 5 ? (
                                                 <>
-                                                    <Card rank="K" suit="c" size="small" animate="none" dimmed />
-                                                    <Card rank="Q" suit="c" size="small" animate="none" dimmed />
+                                                    <Card
+                                                        rank="K"
+                                                        suit="c"
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                        dimmed
+                                                    />
+                                                    <Card
+                                                        rank="Q"
+                                                        suit="c"
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                        dimmed
+                                                    />
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Card faceDown size="small" animate="none" />
-                                                    <Card faceDown size="small" animate="none" />
+                                                    <Card
+                                                        faceDown
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                    />
+                                                    <Card
+                                                        faceDown
+                                                        size="small"
+                                                        animate="none"
+                                                        fourColorDeck={prefs.fourColorDeck}
+                                                        cardBackUrl={arenaTheme?.cardBackUrl}
+                                                    />
                                                 </>
                                             )}
                                         </div>
                                     </div>
                                 </div>
+                            </div>
                             </div>
 
                             <div className="tf-note-box">
@@ -1977,7 +2135,15 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 5 }}>
                                             {p.hand.map((c) => (
-                                                <Card key={c} rank={c[0]} suit={c[1]} size="small" animate="none" />
+                                                <Card
+                                                    key={c}
+                                                    rank={c[0]}
+                                                    suit={c[1]}
+                                                    size="small"
+                                                    animate="none"
+                                                    fourColorDeck={prefs.fourColorDeck}
+                                                    cardBackUrl={arenaTheme?.cardBackUrl}
+                                                />
                                             ))}
                                         </div>
                                         <div
@@ -2159,7 +2325,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                         </span>
                     </div>
 
-                    <div className="tf-felt">
+                    <div
+                        className="tf-felt"
+                        style={{
+                            background:
+                                arenaTheme?.feltLayers ||
+                                'radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%)',
+                        }}
+                    >
                         <p
                             style={{
                                 margin: '0 0 12px',
@@ -2304,7 +2477,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                         </button>
                     </div>
 
-                    <div className="tf-felt">
+                    <div
+                        className="tf-felt"
+                        style={{
+                            background:
+                                arenaTheme?.feltLayers ||
+                                'radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%)',
+                        }}
+                    >
                         <div className="tf-seat-strip" aria-label="Spot context">
                             {blitzQ.activeSeats.map((tag) => (
                                 <span key={tag} className="tf-mini-seat hero">

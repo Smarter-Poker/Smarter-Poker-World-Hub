@@ -39,6 +39,7 @@ const VALID_LAB_IDS = new Set([
   'board-texture',
   'chip-stack-speed',
   'felt-lab',
+  'plo-variant-trap',
 ]);
 
 const MAX_METADATA_BYTES = 16 * 1024;

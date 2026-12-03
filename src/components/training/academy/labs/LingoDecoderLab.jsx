@@ -20,6 +20,8 @@ import { useHaptics } from '../../../../hooks/useHaptics';
 import { ACADEMY_LINGO } from '../../../../content/academy/lingo';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 /**
  * LingoDecoderLab - Lab 4: Poker Lingo Decoder & Hand Notation Builder
@@ -370,6 +372,8 @@ function dealLingoBlitzQuestion(recentSlugs = []) {
 
 export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const arenaTheme = useClubArenaTableTheme();
+    const [prefs] = useAcademyPrefs();
     const [mode, setMode] = useState('lingo'); // 'lingo' | 'notation' | 'blitz'
     const [localSound, setLocalSound] = useState(soundEnabled);
     const [mastered, setMastered] = useState(0);
@@ -1224,12 +1228,19 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
 
             {mode === 'notation' && (
                 <div>
-                    <div className="ld-builder-stage">
+                    <div
+                        className="ld-builder-stage"
+                        style={{
+                            background:
+                                arenaTheme?.feltLayers ||
+                                'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 75%, #06101F 100%)',
+                        }}
+                    >
                         <div
                             style={{
                                 fontSize: '0.75rem',
                                 fontWeight: 700,
-                                color: '#94A3B8',
+                                color: '#E2E8F0',
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.06em',
                                 marginBottom: 10,
@@ -1247,6 +1258,8 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                     suit={code[1]}
                                     size="large"
                                     animate="none"
+                                    fourColorDeck={prefs.fourColorDeck}
+                                    cardBackUrl={arenaTheme?.cardBackUrl}
                                     highlighted={notationSubmitted && builtNotation === currentHand.target}
                                 />
                             ))}

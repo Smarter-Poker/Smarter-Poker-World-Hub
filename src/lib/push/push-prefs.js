@@ -252,6 +252,8 @@ const EVENT_ALIASES = {
     accounting_invoice: 'cashier',
     weekly_rakeback_credit: 'cashier',
     agent_weekly_statement: 'cashier',
+    // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
+    invoice_reminder: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //

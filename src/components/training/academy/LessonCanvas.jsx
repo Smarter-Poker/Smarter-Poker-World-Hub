@@ -49,6 +49,7 @@ import {
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
@@ -104,6 +105,10 @@ const InlineTiltResetTimer = dynamic(
 );
 const InlineVarianceSimulator = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.InlineVarianceSimulator),
+  { ssr: false }
+);
+const InlineMttPushFoldWidget = dynamic(
+  () => import('./AcademyInlineWidgets').then((m) => m.InlineMttPushFoldWidget),
   { ssr: false }
 );
 const InlineDeckAndChipsExplorer = dynamic(
@@ -282,6 +287,15 @@ function deriveCourseIdFromLessonId(lessonId) {
   const parts = lessonId.split('-');
   if (parts.length >= 3 && parts[1] && parts[2]) {
     return `course-${parts[1]}-${parts[2]}`;
+  }
+  return '';
+}
+
+function derivePhaseIdFromLessonId(lessonId) {
+  if (typeof lessonId !== 'string' || !lessonId.startsWith('lesson-')) return '';
+  const parts = lessonId.split('-');
+  if (parts.length >= 2 && parts[1]) {
+    return `phase-${parts[1]}`;
   }
   return '';
 }
@@ -544,6 +558,19 @@ export default function LessonCanvas({ lesson, course = null }) {
       } catch {}
     };
   }, [lesson?.id, lesson?.headline]);
+
+  useEffect(() => {
+    const lid = String(lesson?.id || '');
+    if (!lid) return;
+    const phaseId = course?.phaseId || derivePhaseIdFromLessonId(lid);
+    const courseId = course?.id || deriveCourseIdFromLessonId(lid);
+    recordAcademyFunnelEvent({
+      eventType: 'lesson_view',
+      phaseId,
+      courseId,
+      lessonId: lid,
+    });
+  }, [lesson?.id, course?.id, course?.phaseId]);
 
   if (!lesson) return null;
 
@@ -1235,8 +1262,8 @@ export default function LessonCanvas({ lesson, course = null }) {
         </AcademyWidgetErrorBoundary>
       )}
       {(lessonId === 'lesson-5-2-3' || lessonId === 'lesson-5-2-4') && (
-        <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Pot Odds Sandbox">
-          <InlinePotOddsSandbox />
+        <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Bubble Simulator">
+          <InlineMttPushFoldWidget />
         </AcademyWidgetErrorBoundary>
       )}
       {lessonId === 'lesson-5-2-5' && (

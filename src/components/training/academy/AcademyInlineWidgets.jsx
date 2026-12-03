@@ -16,10 +16,11 @@
  *  11. InlinePositionRangeHeatStrip - 6-Max seat-by-seat opening range & advantage explorer
  *  12. InlineTurnRiverDecisionTree  - Turn/River hand class & MDF/Alpha decision matrix
  *  13. InlineTiltResetTimer         - 60-Second 4-4-4-4 box-breathing & honest tilt check
+ *  14. InlineMttPushFoldWidget      - Interactive MTT Push/Fold & ICM Bubble simulator
  * ===========================================================================
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -58,6 +59,7 @@ import {
 } from '../../../lib/learn/pokerMath';
 import { computeMatchupMathInsights } from '../../../lib/seo/matchupMathInsights.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 
 const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 const NINE_MAX_SEATS = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
@@ -82,6 +84,9 @@ export function SvgOvalPokerTable({
   label = '',
   showPostflopArrows = false,
 }) {
+  const arenaTheme = useClubArenaTableTheme();
+  const patternUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const feltPatternId = `sp-arena-felt-${patternUid}`;
   const [streetMode, setStreetMode] = useState(showPostflopArrows ? 'postflop' : 'preflop');
 
   const seatList = useMemo(() => {
@@ -219,63 +224,104 @@ export function SvgOvalPokerTable({
         </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        width="100%"
-        role="img"
-        aria-label={`${isNineMax ? '9-Max' : '6-Max'} Poker Table Diagram Showing ${isPostflop ? 'Postflop' : 'Preflop'} Clockwise Action`}
-        style={{ display: 'block', maxHeight: 310 }}
+      <div
+        style={{
+          borderRadius: 8,
+          padding: 6,
+          background: arenaTheme?.feltLayers
+            ? `linear-gradient(rgba(4, 13, 24, 0.84), rgba(4, 13, 24, 0.88)), ${arenaTheme.feltLayers}`
+            : '#040D18',
+          border: '1px solid rgba(56, 189, 248, 0.22)',
+        }}
       >
-        <defs>
-          <marker
-            id="sp-table-arrow-cyan"
-            viewBox="0 0 10 10"
-            refX="7"
-            refY="5"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#00D4FF" />
-          </marker>
-          <marker
-            id="sp-table-arrow-green"
-            viewBox="0 0 10 10"
-            refX="7"
-            refY="5"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ADE80" />
-          </marker>
-        </defs>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          width="100%"
+          role="img"
+          aria-label={`${isNineMax ? '9-Max' : '6-Max'} Poker Table Diagram Showing ${isPostflop ? 'Postflop' : 'Preflop'} Clockwise Action`}
+          style={{ display: 'block', maxHeight: 310 }}
+        >
+          <defs>
+            {arenaTheme?.feltUrl && (
+              <pattern
+                id={feltPatternId}
+                patternUnits="userSpaceOnUse"
+                x="100"
+                y="76"
+                width="460"
+                height="204"
+              >
+                <image
+                  href={arenaTheme.feltUrl}
+                  x="0"
+                  y="0"
+                  width="460"
+                  height="204"
+                  preserveAspectRatio="xMidYMid slice"
+                />
+              </pattern>
+            )}
+            <marker
+              id="sp-table-arrow-cyan"
+              viewBox="0 0 10 10"
+              refX="7"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#00D4FF" />
+            </marker>
+            <marker
+              id="sp-table-arrow-green"
+              viewBox="0 0 10 10"
+              refX="7"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ADE80" />
+            </marker>
+          </defs>
 
-        {/* Outer Metallic Rail */}
-        <rect
-          x="84"
-          y="60"
-          width="492"
-          height="236"
-          rx="118"
-          ry="118"
-          fill="#1E293B"
-          stroke="#38BDF8"
-          strokeWidth="2"
-        />
+          {/* Outer Metallic Rail */}
+          <rect
+            x="84"
+            y="60"
+            width="492"
+            height="236"
+            rx="118"
+            ry="118"
+            fill="#1E293B"
+            stroke="#38BDF8"
+            strokeWidth="2"
+          />
 
-        {/* Inner Dark Felt With Bright Cyan Border */}
-        <rect
-          x="100"
-          y="76"
-          width="460"
-          height="204"
-          rx="102"
-          ry="102"
-          fill="#071923"
-          stroke="#00D4FF"
-          strokeWidth="2.5"
-        />
+          {/* Inner Club Arena Felt With Bright Cyan Border */}
+          <rect
+            x="100"
+            y="76"
+            width="460"
+            height="204"
+            rx="102"
+            ry="102"
+            fill={arenaTheme?.feltUrl ? `url(#${feltPatternId})` : '#071923'}
+            stroke="#00D4FF"
+            strokeWidth="2.5"
+          />
+          {arenaTheme?.feltUrl && (
+            <rect
+              x="100"
+              y="76"
+              width="460"
+              height="204"
+              rx="102"
+              ry="102"
+              fill="rgba(4, 13, 24, 0.54)"
+              pointerEvents="none"
+            />
+          )}
 
         {/* Dashed Inner Betting Line */}
         <rect
@@ -348,17 +394,43 @@ export function SvgOvalPokerTable({
           <g key={`markers-${seat.name}`}>
             {seat.isButton && (
               <g transform={`translate(${seat.innerX}, ${seat.innerY})`}>
-                <circle r="13" fill="#F8FAFC" stroke="#00D4FF" strokeWidth="2.2" />
-                <text
-                  x="0"
-                  y="4"
-                  textAnchor="middle"
-                  fill="#040D18"
-                  fontSize="12"
-                  fontWeight="900"
-                >
-                  D
-                </text>
+                {arenaTheme?.dealerButton ? (
+                  <foreignObject x="-14" y="-14" width="28" height="28">
+                    <div
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        background: arenaTheme.dealerButton.bg,
+                        color: arenaTheme.dealerButton.color,
+                        border: '2px solid #00D4FF',
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 12,
+                        fontWeight: 900,
+                        lineHeight: 1,
+                      }}
+                    >
+                      D
+                    </div>
+                  </foreignObject>
+                ) : (
+                  <>
+                    <circle r="13" fill="#F8FAFC" stroke="#00D4FF" strokeWidth="2.2" />
+                    <text
+                      x="0"
+                      y="4"
+                      textAnchor="middle"
+                      fill="#040D18"
+                      fontSize="12"
+                      fontWeight="900"
+                    >
+                      D
+                    </text>
+                  </>
+                )}
               </g>
             )}
             {seat.isSB && (
@@ -489,6 +561,7 @@ export function SvgOvalPokerTable({
           );
         })}
       </svg>
+      </div>
 
       {/* Seat Badges & Note */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -527,9 +600,30 @@ export function SvgOvalPokerTable({
             color: '#BAE6FD',
             fontSize: 12,
             fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
           }}
         >
-          D = Dealer Button Puck
+          <span
+            aria-hidden="true"
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: 4,
+              background: arenaTheme?.dealerButton?.bg || '#F8FAFC',
+              color: arenaTheme?.dealerButton?.color || '#040D18',
+              border: '1px solid rgba(0, 212, 255, 0.7)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 12,
+              fontWeight: 900,
+            }}
+          >
+            D
+          </span>
+          <span>Dealer Button Puck</span>
         </span>
       </div>
 
@@ -962,6 +1056,7 @@ const CLASSIC_MATCHUPS = [
 ];
 
 export function InlineMatchupVisualizer() {
+  const arenaTheme = useClubArenaTableTheme();
   const [selectedId, setSelectedId] = useState('ako-vs-a5o');
 
   const active = useMemo(
@@ -1047,7 +1142,9 @@ export function InlineMatchupVisualizer() {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: '#0B1220',
+          background: arenaTheme?.feltLayers
+            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.78)), ${arenaTheme.feltLayers}`
+            : '#0B1220',
           border: '1px solid rgba(148, 163, 184, 0.2)',
           display: 'grid',
           gap: 14,
@@ -1963,7 +2060,7 @@ export function InlineHandRankingsExplorer() {
           </div>
 
           <div style={{ fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-            Both Players Share Two Pair (Aces And Eights), So The 5th Card Breaks The Tie. Hero&apos;S King Kicker Beats Opponent&apos;S Jack Kicker, And The Board 4c And 2h Do Not Play.
+            Both Players Share Two Pair (Aces And Eights), So The 5th Card Breaks The Tie. Hero King Kicker Beats Opponent Jack Kicker, And The Board 4c And 2h Do Not Play.
           </div>
         </div>
       )}
@@ -2757,6 +2854,7 @@ const CANONICAL_FLOP_TEXTURES = [
 ];
 
 export function InlineBoardTextureClassifier() {
+  const arenaTheme = useClubArenaTableTheme();
   const [selectedId, setSelectedId] = useState(CANONICAL_FLOP_TEXTURES[0].id);
   const [effectiveStack, setEffectiveStack] = useState(180);
   const [flopPot, setFlopPot] = useState(30);
@@ -2862,7 +2960,9 @@ export function InlineBoardTextureClassifier() {
         style={{
           padding: 14,
           borderRadius: 8,
-          background: '#0B1220',
+          background: arenaTheme?.feltLayers
+            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.78)), ${arenaTheme.feltLayers}`
+            : '#0B1220',
           border: '1px solid rgba(56, 189, 248, 0.26)',
           display: 'flex',
           flexWrap: 'wrap',
@@ -4287,6 +4387,474 @@ export function InlineTiltResetTimer() {
           {isTiltDetected
             ? `${countLabel(riskCount, 'Tilt Trigger')} Checked. Protect Your Bankroll Today - Close The Table, Run The 60-Second Reset, And Review 2 Key Hands Calmly.`
             : 'Zero Tilt Triggers Active. Stick To Your Pre-Session Ranges, Position Discipline, And Planned Stop-Loss.'}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 14. Interactive MTT Short-Stack Push/Fold & ICM Bubble Simulator
+ */
+const MTT_SEATS = [
+  { id: 'UTG', label: 'UTG', playersBehind: 5, baseNash10Bb: 16 },
+  { id: 'HJ', label: 'HJ', playersBehind: 4, baseNash10Bb: 21 },
+  { id: 'CO', label: 'CO', playersBehind: 3, baseNash10Bb: 28 },
+  { id: 'BTN', label: 'BTN', playersBehind: 2, baseNash10Bb: 42 },
+  { id: 'SB', label: 'SB', playersBehind: 1, baseNash10Bb: 58 },
+];
+
+const MTT_ICM_STAGES = [
+  {
+    id: 'early',
+    label: 'Early / Chip-EV',
+    bubbleFactor: 1.0,
+    factorText: '1.00x (Pure Chip-EV)',
+    pressureLabel: 'Low ICM Pressure',
+    accent: '#4ADE80',
+  },
+  {
+    id: 'bubble',
+    label: 'Money Bubble (High ICM)',
+    bubbleFactor: 1.5,
+    factorText: '1.50x (Bubble Survival Tax)',
+    pressureLabel: 'High ICM Pressure',
+    accent: '#00D4FF',
+  },
+  {
+    id: 'final-table',
+    label: 'Final Table (Extreme ICM)',
+    bubbleFactor: 1.85,
+    factorText: '1.85x (Pay-Jump Ladder)',
+    pressureLabel: 'Extreme ICM Pressure',
+    accent: '#F87171',
+  },
+];
+
+function getMttThresholdHands(pushPct) {
+  if (pushPct <= 11) {
+    return {
+      borderlinePush: '77+, ATs+, AJo+, KQs',
+      justFold: '66, A9s, ATo, KJs, QJs',
+    };
+  }
+  if (pushPct <= 18) {
+    return {
+      borderlinePush: '55+, A7s+, ATo+, KTs+, QJs, KJo',
+      justFold: '44, A5s, A9o, K9s, JTs',
+    };
+  }
+  if (pushPct <= 26) {
+    return {
+      borderlinePush: '44+, A2s+, A8o+, K9s+, QTs+, JTs, KTo+',
+      justFold: '33, A7o, K8s, Q9s, T9s',
+    };
+  }
+  if (pushPct <= 38) {
+    return {
+      borderlinePush: '22+, A2s+, A5o+, K5s+, K9o+, Q8s+, J9s+, T9s',
+      justFold: 'A4o, K8o, Q9o, 98s, 87s',
+    };
+  }
+  if (pushPct <= 52) {
+    return {
+      borderlinePush: '22+, A2+, K2s+, K7o+, Q6s+, Q9o+, J8s+, T8s+, 98s',
+      justFold: 'K6o, Q8o, J8o, 86s, 76s',
+    };
+  }
+  return {
+    borderlinePush: '22+, A2+, K2+, Q2s+, Q7o+, J6s+, J8o+, T7s+, 97s+, 87s',
+    justFold: 'Q6o, J7o, T7o, 75s, 64s',
+  };
+}
+
+export function InlineMttPushFoldWidget() {
+  const arenaTheme = useClubArenaTableTheme('MTT');
+  const [stackBb, setStackBb] = useState(10);
+  const [seatId, setSeatId] = useState('CO');
+  const [stageId, setStageId] = useState('early');
+
+  const seatObj = MTT_SEATS.find((s) => s.id === seatId) || MTT_SEATS[2];
+  const stageObj = MTT_ICM_STAGES.find((s) => s.id === stageId) || MTT_ICM_STAGES[0];
+
+  const zoneMeta = useMemo(() => {
+    if (stackBb <= 12) {
+      return {
+        label: 'Shove Zone <12BB',
+        badgeColor: '#4ADE80',
+        badgeBg: 'rgba(74, 222, 128, 0.14)',
+        badgeBorder: 'rgba(74, 222, 128, 0.42)',
+        plan: 'Direct Push Or Fold Preflop. Avoid Raise-Folding With Under 12BB Because You Cannot Afford To Commit 20% Of Your Stack And Fold To A 3-Bet.',
+      };
+    }
+    if (stackBb <= 20) {
+      return {
+        label: 'Re-Shove / Raise-Fold 13-20BB',
+        badgeColor: '#00D4FF',
+        badgeBg: 'rgba(0, 212, 255, 0.14)',
+        badgeBorder: 'rgba(0, 212, 255, 0.42)',
+        plan: 'Mix Min-Raises (2.0BB) With Selective 13-20BB Re-Shoves Over Late Opens. Keep Suited Aces And Medium Pairs Ready To Jam Over Loose Openers.',
+      };
+    }
+    return {
+      label: 'Standard Open 21-25BB',
+      badgeColor: '#38BDF8',
+      badgeBg: 'rgba(56, 189, 248, 0.14)',
+      badgeBorder: 'rgba(56, 189, 248, 0.42)',
+      plan: 'Too Deep To Open-Shove Profitably. Open 2.0BB To 2.2BB To Preserve Postflop Room And Protect Your Stack From Unnecessary Flip Variance.',
+    };
+  }, [stackBb]);
+
+  const computed = useMemo(() => {
+    // Stack multiplier: shorter stacks widen push %, deeper stacks tighten direct shove %
+    const stackFactor =
+      stackBb <= 12
+        ? 1 + (10 - stackBb) * 0.065
+        : stackBb <= 20
+          ? Math.max(0.58, 1 - (stackBb - 10) * 0.036)
+          : Math.max(0.42, 0.64 - (stackBb - 20) * 0.035);
+    const chipEvPct = Math.round(Math.min(78, Math.max(8, seatObj.baseNash10Bb * stackFactor)));
+    const icmDivisor =
+      stageObj.id === 'early'
+        ? 1
+        : stageObj.id === 'bubble'
+          ? 1.38
+          : 1.62;
+    const adjustedPct = Math.round(Math.min(72, Math.max(6, chipEvPct / icmDivisor)));
+    const icmCutPct = Math.max(0, chipEvPct - adjustedPct);
+    const hands = getMttThresholdHands(adjustedPct);
+
+    let icmTakeaway = '';
+    if (stageObj.id === 'early') {
+      icmTakeaway = `Pure Chip-EV Mode From ${seatObj.label} At ${stackBb}BB (${seatObj.playersBehind} ${seatObj.playersBehind === 1 ? 'Player' : 'Players'} Behind): Chips Won Equal Chips Lost, So Steal The Blinds And Ante Aggressively Near The ${adjustedPct}% Nash Threshold.`;
+    } else if (stageObj.id === 'bubble') {
+      icmTakeaway = `Money Bubble ICM Alert From ${seatObj.label} At ${stackBb}BB: Busting Costs Your Entire Min-Cash, So Tighten By About ${icmCutPct}% Versus Chip-EV (${chipEvPct}% Down To ${adjustedPct}%). Pressure Medium Stacks Only When You Cover Them, And Fold Marginal Offsuit Kickers.`;
+    } else {
+      icmTakeaway = `Final Table Extreme ICM From ${seatObj.label} At ${stackBb}BB: Every Pay Jump Magnifies Bustout Cost (1.85x Bubble Factor). Cut Marginal Shoves From ${chipEvPct}% Down To ${adjustedPct}% And Wait For High-Card Blockers Or Clear Fold Equity.`;
+    }
+
+    return {
+      chipEvPct,
+      adjustedPct,
+      icmCutPct,
+      hands,
+      icmTakeaway,
+    };
+  }, [seatObj, stageObj, stackBb]);
+
+  return (
+    <section
+      aria-label="Interactive MTT Push Fold And ICM Bubble Simulator"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.36)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Award size={17} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            MTT Short-Stack Push/Fold &amp; ICM Simulator
+          </h3>
+        </div>
+
+        <span
+          style={{
+            padding: '5px 10px',
+            borderRadius: 6,
+            background: zoneMeta.badgeBg,
+            border: `1px solid ${zoneMeta.badgeBorder}`,
+            color: zoneMeta.badgeColor,
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          {zoneMeta.label}
+        </span>
+      </div>
+
+      {/* Club Arena Felt Stage Header */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: arenaTheme?.feltLayers
+            ? `linear-gradient(rgba(4, 13, 24, 0.74), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
+            : '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span
+              aria-hidden="true"
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                background: arenaTheme?.dealerButton?.bg || '#F8FAFC',
+                color: arenaTheme?.dealerButton?.color || '#040D18',
+                border: '1px solid rgba(0, 212, 255, 0.7)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                fontWeight: 900,
+              }}
+            >
+              D
+            </span>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD', textTransform: 'uppercase' }}>
+                {seatObj.label} Seat · {stackBb} BB Effective · {stageObj.pressureLabel}
+              </div>
+              <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>
+                {seatObj.playersBehind} {seatObj.playersBehind === 1 ? 'Player' : 'Players'} Left To Act · Bubble Factor {stageObj.factorText}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '6px 12px',
+              borderRadius: 6,
+              background: '#06101F',
+              border: '1px solid rgba(0, 212, 255, 0.35)',
+              textAlign: 'right',
+            }}
+          >
+            <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+              {stackBb <= 12 ? 'Approx. Nash Push %' : 'Approx. Active Range %'}
+            </div>
+            <strong style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF' }}>
+              {computed.adjustedPct}%
+            </strong>
+          </div>
+        </div>
+
+        {/* Range Push vs Fold Bar */}
+        <div style={{ display: 'grid', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700 }}>
+            <span style={{ color: '#86EFAC' }}>
+              {stackBb <= 12 ? `Push / Shove: ${computed.adjustedPct}%` : `Playable Open / Shove: ${computed.adjustedPct}%`}
+            </span>
+            <span style={{ color: '#94A3B8' }}>
+              Fold: {100 - computed.adjustedPct}%
+              {computed.icmCutPct > 0 ? ` (Tightened -${computed.icmCutPct}% For ICM)` : ''}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Approximate Push Range Percentage"
+            aria-valuenow={computed.adjustedPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{
+              height: 12,
+              borderRadius: 6,
+              background: 'rgba(15, 23, 42, 0.9)',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              overflow: 'hidden',
+              display: 'flex',
+            }}
+          >
+            <div
+              style={{
+                width: `${computed.adjustedPct}%`,
+                background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+                transition: 'width 0.2s ease',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Controls: Stack Depth Slider + Seat + Stage/ICM */}
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#0B1220',
+            border: '1px solid rgba(148, 163, 184, 0.2)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+            <label htmlFor="sp-mtt-stack-slider" style={{ color: '#CBD5E1', fontWeight: 700 }}>
+              Effective Stack Depth (5 BB To 25 BB)
+            </label>
+            <strong style={{ color: '#00D4FF', fontSize: 14 }}>{stackBb} BB</strong>
+          </div>
+          <input
+            id="sp-mtt-stack-slider"
+            type="range"
+            min={5}
+            max={25}
+            step={1}
+            value={stackBb}
+            onChange={(e) => setStackBb(Number(e.target.value))}
+            style={{ width: '100%', accentColor: '#00D4FF', cursor: 'pointer' }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
+            <span>5 BB (Urgent Shove)</span>
+            <span>12 BB (Push/Fold Cap)</span>
+            <span>20 BB (Re-Shove)</span>
+            <span>25 BB (Standard Open)</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+            Hero Seat Position
+          </span>
+          <div role="group" aria-label="Tournament Hero Seat" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {MTT_SEATS.map((s) => {
+              const active = s.id === seatId;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSeatId(s.id)}
+                  style={{
+                    minHeight: 38,
+                    minWidth: 58,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                    color: active ? '#00D4FF' : '#CBD5E1',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
+            Tournament Stage / ICM Pressure
+          </span>
+          <div role="group" aria-label="Tournament ICM Stage" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {MTT_ICM_STAGES.map((st) => {
+              const active = st.id === stageId;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStageId(st.id)}
+                  style={{
+                    minHeight: 38,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: active ? `1px solid ${st.accent}` : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(0, 212, 255, 0.16)' : '#0B1220',
+                    color: active ? '#F8FAFC' : '#CBD5E1',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Threshold Example Hands */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(74, 222, 128, 0.1)',
+            border: '1px solid rgba(74, 222, 128, 0.36)',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC', textTransform: 'uppercase' }}>
+            {stackBb <= 12 ? 'Profitable Threshold Shoves' : 'Profitable Threshold Opens / Jams'}
+          </span>
+          <strong style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.45 }}>
+            {computed.hands.borderlinePush}
+          </strong>
+        </div>
+
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: 'rgba(248, 113, 113, 0.1)',
+            border: '1px solid rgba(248, 113, 113, 0.36)',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#FCA5A5', textTransform: 'uppercase' }}>
+            Disciplined Folds Just Below Threshold
+          </span>
+          <strong style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.45 }}>
+            {computed.hands.justFold}
+          </strong>
+        </div>
+      </div>
+
+      {/* Plain-English Zone & ICM Takeaway */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: 12,
+          borderRadius: 6,
+          background: '#0B1220',
+          border: '1px solid rgba(56, 189, 248, 0.32)',
+          display: 'grid',
+          gap: 6,
+          fontSize: 13,
+          color: '#E2E8F0',
+          lineHeight: 1.55,
+        }}
+      >
+        <div>
+          <strong style={{ color: '#00D4FF' }}>Stack Zone Plan ({zoneMeta.label}): </strong>
+          <span>{zoneMeta.plan}</span>
+        </div>
+        <div>
+          <strong style={{ color: '#86EFAC' }}>Plain-English ICM Takeaway: </strong>
+          <span>{computed.icmTakeaway}</span>
         </div>
       </div>
     </section>

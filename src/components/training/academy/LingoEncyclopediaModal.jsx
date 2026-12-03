@@ -27,6 +27,8 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 
 const LINGO_MASTERY_KEY = 'sp_academy_lingo_mastered_v1';
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const CATEGORY_WHY_IT_MATTERS = {
   'Hand Notation':
@@ -207,8 +209,33 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       return undefined;
     }
     function onKey(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         onClose?.();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const container = dialogRef.current;
+        const focusables = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          container.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement;
+        if (e.shiftKey) {
+          if (!container.contains(activeEl) || activeEl === first || activeEl === container) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!container.contains(activeEl) || activeEl === last) {
+          e.preventDefault();
+          first.focus();
+        }
         return;
       }
       if (mode === 'flashcards' && (e.code === 'Space' || e.key === ' ')) {

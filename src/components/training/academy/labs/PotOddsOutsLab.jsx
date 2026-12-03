@@ -30,6 +30,8 @@ import {
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { trainingSounds } from '../../../../utils/trainingSounds';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 const SCENARIOS = [
   {
@@ -522,16 +524,158 @@ function generateProceduralPotOddsHand(handNum) {
   };
 }
 
+const ICM_SPOTS = [
+  {
+    id: 'icm-btn-a5o-8bb',
+    title: 'Button Short-Stack Steal (Chip-EV)',
+    seat: 'BTN',
+    stackBb: 8,
+    stage: 'Normal MTT (Far From Bubble)',
+    pressure: 'Low ICM (Chip-EV)',
+    hero: [
+      { rank: 'A', suit: 's' },
+      { rank: '5', suit: 'd' },
+    ],
+    context:
+      'Action folds to you on the Button with 8 BB (1 BB ante in play). SB has 18 BB and BB has 22 BB. Still 120 players away from the money.',
+    correct: 'push',
+    explanation:
+      'With 8 BB on the Button in a normal chip-EV stage, Nash equilibrium shoves over 55% of hands including all Ax offsuit. Your Ace blocks villain calling ranges (AA, AK, AQ, AJ), and winning the 2.5 BB blinds and ante uncontested adds over 30% to your stack immediately.',
+  },
+  {
+    id: 'icm-utg-kjo-bubble',
+    title: 'Stone Money Bubble Survival',
+    seat: 'UTG (9-Max)',
+    stackBb: 11,
+    stage: 'Stone Money Bubble (1 Off Cash)',
+    pressure: 'Extreme ICM Pressure',
+    hero: [
+      { rank: 'K', suit: 'h' },
+      { rank: 'J', suit: 'c' },
+    ],
+    context:
+      'You are UTG at a 9-max table with 11 BB on the exact money bubble. Big stacks behind hold 35 to 55 BB, and two 2 BB micro-stacks at other tables are about to blind out.',
+    correct: 'fold',
+    explanation:
+      'In pure chip-EV, KJo at 11 BB is close, but on the stone money bubble with 2 BB stacks about to bust, ICM risk premium skyrockets. Busting from UTG destroys massive $EV while folding virtually locks up a cash. Disciplined ICM fold.',
+  },
+  {
+    id: 'icm-sb-q8s-ft-cover',
+    title: 'Final Table Blind-vs-Blind Cover',
+    seat: 'SB (Covers BB)',
+    stackBb: 12,
+    stage: 'Final Table (5 Players Left)',
+    pressure: 'ICM Leverage In Your Favor',
+    hero: [
+      { rank: 'Q', suit: 's' },
+      { rank: '8', suit: 's' },
+    ],
+    context:
+      'Folded to you in the Small Blind with 12 BB effective vs a 7 BB Big Blind. Another player sits on 6 BB with steep Final Table pay jumps ahead.',
+    correct: 'push',
+    explanation:
+      'When you cover the Big Blind at a Final Table, ICM pressure works FOR you, not against you! Because the 7 BB Big Blind risks busting before the next pay jump, they must fold strong hands like K7o, Q9o, and J8s. Shoving Q8s prints $EV through huge fold equity.',
+  },
+  {
+    id: 'icm-co-a9s-14bb',
+    title: 'Cutoff Suited Ace At 14 BB',
+    seat: 'CO',
+    stackBb: 14,
+    stage: 'Final Table Bubble (10 Left)',
+    pressure: 'Moderate ICM Pressure',
+    hero: [
+      { rank: 'A', suit: 'd' },
+      { rank: '9', suit: 'd' },
+    ],
+    context:
+      'Action folds to you in the Cutoff with 14 BB (1 BB ante). BTN (26 BB), SB (19 BB), and BB (30 BB) remain to act behind you.',
+    correct: 'push',
+    explanation:
+      'Even with Final Table bubble ICM in effect, A9s in the Cutoff at 14 BB has too much raw equity, flush playability, and Ace-blocker fold equity to fold. Shoving captures 2.5 BB dead money cleanly and holds live equity whenever called.',
+  },
+  {
+    id: 'icm-co-44-4left',
+    title: '4-Handed Final Table Pay-Jump Trap',
+    seat: 'CO',
+    stackBb: 12,
+    stage: 'Final Table (4 Players Left)',
+    pressure: 'Extreme ICM Pay Jump',
+    hero: [
+      { rank: '4', suit: 's' },
+      { rank: '4', suit: 'c' },
+    ],
+    context:
+      'Four players remain with huge pay jumps. You hold 12 BB in CO, BTN holds 42 BB, SB holds 38 BB, and the BB is crippled with just 2.5 BB total.',
+    correct: 'fold',
+    explanation:
+      'Pocket Fours is a clear chip-EV jam at 12 BB, but this is a textbook ICM trap! With the 2.5 BB short stack forced all-in immediately, risking your 12 BB stack against two 40 BB chip leaders burns huge $EV. Fold and let the micro-stack bust first.',
+  },
+  {
+    id: 'icm-utg-a7o-6bb',
+    title: '6 BB Danger-Zone Shove',
+    seat: 'UTG (6-Max)',
+    stackBb: 6,
+    stage: 'Mid-Stage Normal MTT',
+    pressure: 'Low ICM (Chip-EV)',
+    hero: [
+      { rank: 'A', suit: 'c' },
+      { rank: '7', suit: 'h' },
+    ],
+    context:
+      'You are UTG at a 6-max table with 6 BB remaining (1 BB ante). You pay the Big Blind plus Ante on the very next hand, and the money bubble is far away.',
+    correct: 'push',
+    explanation:
+      'At 6 BB in chip-EV, waiting one more hand costs 2.5 BB in blinds and ante and destroys your remaining fold equity. A7o blocks top calling hands and is a mandatory all-in shove from 6-max UTG.',
+  },
+  {
+    id: 'icm-sb-k6o-9bb',
+    title: 'Blind-vs-Blind 9 BB Nash Shove',
+    seat: 'SB',
+    stackBb: 9,
+    stage: 'Normal MTT (1 BB Ante)',
+    pressure: 'Low ICM (Chip-EV)',
+    hero: [
+      { rank: 'K', suit: 'd' },
+      { rank: '6', suit: 's' },
+    ],
+    context:
+      'Everyone folds to you in the Small Blind with 9 BB. Only the Big Blind (20 BB) is left to act with 2.5 BB already in the middle.',
+    correct: 'push',
+    explanation:
+      'Blind-vs-Blind at 9 BB with a Big Blind ante is one of the widest shove spots in poker. Facing just one random hand, Nash shoves over 75% of hands including K6o. Folding forfeits huge chip-EV.',
+  },
+  {
+    id: 'icm-utg-qto-15bb-bubble',
+    title: 'Dominated Broadway Under Bubble Pressure',
+    seat: 'UTG (9-Max)',
+    stackBb: 15,
+    stage: 'Money Bubble (2 Off Cash)',
+    pressure: 'High ICM Pressure',
+    hero: [
+      { rank: 'Q', suit: 'h' },
+      { rank: 'T', suit: 'd' },
+    ],
+    context:
+      'You are UTG at a full 9-max table with 15 BB, two eliminations away from cashing. Eight players act behind you including 50 BB big stacks in CO and BTN.',
+    correct: 'fold',
+    explanation:
+      'QTo is already too weak to open-shove 15 BB from 9-max UTG in chip-EV because callers dominate you with AQ, KQ, AT, KT, QQ, and TT. Under money-bubble ICM pressure, folding protects your entire tournament equity.',
+  },
+];
+
 const POT_ODDS_BEST_KEY = 'sp-academy-pot-odds-endless-best';
 
 function normalizePotOddsTab(rawMode) {
+  if (rawMode === 'icm' || rawMode === 'push-fold' || rawMode === 'pushfold') return 'icm';
   if (rawMode === 'endless' || rawMode === 'procedural') return 'endless';
   if (rawMode === 'sandbox' || rawMode === 'calculator') return 'sandbox';
   return 'trainer';
 }
 
 export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, soundEnabled = true }) {
-  const [activeTab, setActiveTab] = useState(() => normalizePotOddsTab(initialMode)); // 'trainer' | 'endless' | 'sandbox'
+  const arenaTheme = useClubArenaTableTheme();
+  const [prefs] = useAcademyPrefs();
+  const [activeTab, setActiveTab] = useState(() => normalizePotOddsTab(initialMode)); // 'trainer' | 'endless' | 'sandbox' | 'icm'
 
   useEffect(() => {
     if (initialMode) {
@@ -579,6 +723,16 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
   const [sbPot, setSbPot] = useState(100);
   const [sbBet, setSbBet] = useState(50);
   const [sbOuts, setSbOuts] = useState(9);
+
+  // Push/Fold & ICM Bubble state (Course 5.2)
+  const [icmIdx, setIcmIdx] = useState(0);
+  const [icmChoice, setIcmChoice] = useState(null);
+  const [icmCorrect, setIcmCorrect] = useState(0);
+  const [icmAnswered, setIcmAnswered] = useState(0);
+  const [icmStreak, setIcmStreak] = useState(0);
+  const [icmBestStreak, setIcmBestStreak] = useState(0);
+  const [icmDone, setIcmDone] = useState(false);
+  const icmPersistedRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -637,6 +791,76 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
       // Ignore network errors
     }
   }, []);
+
+  const persistIcmRun = useCallback(
+    async (correctCount, totalCount, bestStreakVal) => {
+      try {
+        if (getAccessToken()) {
+          const accuracyPct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+          await authedFetch('/api/training/academy/lab-run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              labId: 'pot-odds-outs',
+              mode: 'icm',
+              correctCount,
+              totalCount,
+              accuracyPct,
+              bestStreak: bestStreakVal,
+            }),
+          });
+        }
+      } catch {
+        // Preserve completion callback on network failure
+      } finally {
+        onComplete?.({ labId: 'pot-odds-outs', mode: 'icm', correctCount, totalCount });
+      }
+    },
+    [onComplete]
+  );
+
+  const icmSpot = ICM_SPOTS[icmIdx];
+
+  const handleIcmPick = (choice) => {
+    if (icmChoice !== null || icmDone) return;
+    setIcmChoice(choice);
+    const isRight = choice === icmSpot.correct;
+    const nextAnswered = icmAnswered + 1;
+    const nextCorrect = isRight ? icmCorrect + 1 : icmCorrect;
+    const nextStreak = isRight ? icmStreak + 1 : 0;
+    const nextBest = Math.max(icmBestStreak, nextStreak);
+    setIcmAnswered(nextAnswered);
+    setIcmCorrect(nextCorrect);
+    setIcmStreak(nextStreak);
+    setIcmBestStreak(nextBest);
+    playSfx(isRight ? 'correct' : 'incorrect');
+
+    if (nextAnswered >= ICM_SPOTS.length && !icmPersistedRef.current) {
+      icmPersistedRef.current = true;
+      setCompletionFired(true);
+      persistIcmRun(nextCorrect, nextAnswered, nextBest);
+    }
+  };
+
+  const handleNextIcm = () => {
+    if (icmIdx + 1 < ICM_SPOTS.length) {
+      setIcmIdx((i) => i + 1);
+      setIcmChoice(null);
+    } else {
+      setIcmDone(true);
+    }
+  };
+
+  const handleRestartIcm = () => {
+    setIcmIdx(0);
+    setIcmChoice(null);
+    setIcmCorrect(0);
+    setIcmAnswered(0);
+    setIcmStreak(0);
+    setIcmBestStreak(0);
+    setIcmDone(false);
+    icmPersistedRef.current = false;
+  };
 
   const scenario = SCENARIOS[index];
   const math = useMemo(() => computeScenarioMath(scenario), [scenario]);
@@ -790,6 +1014,22 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
     }
 
     const lower = e.key.toLowerCase();
+    if (activeTab === 'icm' && !icmDone) {
+      if (icmChoice === null) {
+        if (lower === 'p' || e.key === '1') {
+          e.preventDefault();
+          handleIcmPick('push');
+        } else if (lower === 'f' || e.key === '2') {
+          e.preventDefault();
+          handleIcmPick('fold');
+        }
+      } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextIcm();
+      }
+      return;
+    }
+
     if (activeTab === 'endless') {
       if (procAction === null) {
         if (lower === 'c' || e.key === '1') {
@@ -873,13 +1113,18 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
         }
         .sp-po-tabs {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 8px;
           background: var(--sp-bg, #0a0a0a);
           padding: 4px;
           border-radius: 8px;
           border: 1px solid var(--sp-border, #2f2f44);
           margin-bottom: 16px;
+        }
+        @media (max-width: 768px) {
+          .sp-po-tabs {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
         }
         @media (max-width: 600px) {
           .sp-po-tabs {
@@ -1070,9 +1315,313 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
             onClick={() => setActiveTab('sandbox')}
           >
             <SlidersHorizontal size={16} />
-            <span>Pot Odds Sandbox Slider</span>
+            <span>Pot Odds Sandbox</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'icm'}
+            data-active={activeTab === 'icm'}
+            className="sp-po-tab"
+            onClick={() => setActiveTab('icm')}
+          >
+            <Trophy size={16} />
+            <span>Push/Fold &amp; ICM</span>
           </button>
         </div>
+
+        {/* TAB: PUSH/FOLD & ICM BUBBLE (COURSE 5.2) */}
+        {activeTab === 'icm' && !icmDone && (
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginBottom: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.14)',
+                    color: '#00D4FF',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Spot {icmIdx + 1} / {ICM_SPOTS.length} · {icmSpot.seat} · {icmSpot.stackBb} BB
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#BAE6FD',
+                  }}
+                >
+                  {icmSpot.stage}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(74, 222, 128, 0.12)',
+                    color: '#86EFAC',
+                  }}
+                >
+                  {icmCorrect}/{icmAnswered} ({icmAnswered > 0 ? Math.round((icmCorrect / icmAnswered) * 100) : 0}%)
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#BAE6FD',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <Flame size={13} />
+                  Streak {icmStreak}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="sp-po-cards-stage"
+              style={{
+                borderRadius: 8,
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #0A111D)',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(6, 16, 31, 0.82)',
+                    border: '1px solid rgba(0, 212, 255, 0.45)',
+                    color: '#00D4FF',
+                  }}
+                >
+                  Stack: {icmSpot.stackBb} BB Effective
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(6, 16, 31, 0.82)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    color: '#E0F2FE',
+                  }}
+                >
+                  {icmSpot.pressure}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                {icmSpot.hero.map((c) => (
+                  <Card
+                    key={`${icmSpot.id}-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="large"
+                    fourColorDeck={prefs.fourColorDeck}
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--sp-surface-2, #1C1C2E)',
+                border: '1px solid var(--sp-border, #2F2F44)',
+                borderRadius: 8,
+                padding: 16,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC', marginBottom: 6 }}>
+                {icmSpot.title}
+              </div>
+              <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                {icmSpot.context}
+              </p>
+
+              <div className="sp-po-two-col">
+                <button
+                  type="button"
+                  className="sp-po-choice-btn"
+                  disabled={icmChoice !== null}
+                  onClick={() => handleIcmPick('push')}
+                  style={{
+                    minHeight: 54,
+                    borderRadius: 8,
+                    borderColor:
+                      icmChoice !== null && icmSpot.correct === 'push'
+                        ? '#4ADE80'
+                        : icmChoice === 'push' && icmSpot.correct !== 'push'
+                        ? '#F87171'
+                        : 'rgba(74, 222, 128, 0.4)',
+                    background:
+                      icmChoice !== null && icmSpot.correct === 'push'
+                        ? 'rgba(74, 222, 128, 0.2)'
+                        : 'rgba(74, 222, 128, 0.08)',
+                    color: '#4ADE80',
+                  }}
+                >
+                  <TrendingUp size={18} />
+                  <span>[1] Push All-In ({icmSpot.stackBb} BB)</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="sp-po-choice-btn"
+                  disabled={icmChoice !== null}
+                  onClick={() => handleIcmPick('fold')}
+                  style={{
+                    minHeight: 54,
+                    borderRadius: 8,
+                    borderColor:
+                      icmChoice !== null && icmSpot.correct === 'fold'
+                        ? '#4ADE80'
+                        : icmChoice === 'fold' && icmSpot.correct !== 'fold'
+                        ? '#F87171'
+                        : 'rgba(248, 113, 113, 0.4)',
+                    background:
+                      icmChoice !== null && icmSpot.correct === 'fold'
+                        ? 'rgba(74, 222, 128, 0.2)'
+                        : 'rgba(248, 113, 113, 0.08)',
+                    color: '#F87171',
+                  }}
+                >
+                  <TrendingDown size={18} />
+                  <span>[2] Disciplined Fold</span>
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: '#06101F',
+                    border: '1px solid rgba(148, 163, 184, 0.28)',
+                    color: '#94A3B8',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  Keys: 1 / P Push All-In · 2 / F Fold · Enter / Right Arrow Next
+                </span>
+              </div>
+
+              {icmChoice !== null && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    borderRadius: 8,
+                    background:
+                      icmChoice === icmSpot.correct
+                        ? 'rgba(74, 222, 128, 0.1)'
+                        : 'rgba(248, 113, 113, 0.1)',
+                    border: `1px solid ${
+                      icmChoice === icmSpot.correct
+                        ? 'rgba(74, 222, 128, 0.45)'
+                        : 'rgba(248, 113, 113, 0.45)'
+                    }`,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    {icmChoice === icmSpot.correct ? (
+                      <CheckCircle2 size={18} color="#4ADE80" />
+                    ) : (
+                      <AlertTriangle size={18} color="#F87171" />
+                    )}
+                    <span style={{ fontWeight: 800, fontSize: 15, color: '#F8FAFC' }}>
+                      {icmChoice === icmSpot.correct ? 'Optimal ICM Verdict: ' : 'ICM $EV Verdict: '}
+                      {icmSpot.correct === 'push' ? 'Push All-In' : 'Fold'}
+                    </span>
+                  </div>
+                  <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55, color: '#E2E8F0' }}>
+                    {icmSpot.explanation}
+                  </p>
+                  <button
+                    type="button"
+                    className="sp-po-primary-btn"
+                    style={{ borderRadius: 8 }}
+                    onClick={handleNextIcm}
+                  >
+                    <span>{icmIdx + 1 < ICM_SPOTS.length ? 'Next ICM Spot' : 'View ICM Summary'}</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'icm' && icmDone && (
+          <div
+            style={{
+              padding: 24,
+              borderRadius: 8,
+              background: 'var(--sp-surface-2, #1C1C2E)',
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <Sparkles size={34} color="#4ADE80" />
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#4ADE80' }}>
+              {icmCorrect} / {ICM_SPOTS.length} Correct ICM Push/Fold Reads
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+              Short-Stack Push/Fold &amp; ICM Bubble Drill Complete
+            </div>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 13, lineHeight: 1.55, color: '#CBD5E1' }}>
+              Remember The Golden ICM Law: Chips Lost Hurt Your Tournament $EV Far More Than Chips Won Help It. Shove Aggressively When You Cover Short Stacks And Tighten Up Whenever Micro-Stacks Are About To Bust.
+            </p>
+            <button
+              type="button"
+              className="sp-po-primary-btn"
+              style={{ borderRadius: 8 }}
+              onClick={handleRestartIcm}
+            >
+              <RotateCcw size={16} />
+              <span>Replay All 8 ICM Spots</span>
+            </button>
+          </div>
+        )}
 
         {/* TAB: ENDLESS PROCEDURAL MATH */}
         {activeTab === 'endless' && (
@@ -1170,7 +1719,15 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
             </div>
 
             {/* Cards Stage */}
-            <div className="sp-po-cards-stage">
+            <div
+              className="sp-po-cards-stage"
+              style={{
+                borderRadius: 8,
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #0A111D)',
+              }}
+            >
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
@@ -1185,7 +1742,14 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                   {procScenario.hero.map((c) => (
-                    <Card key={`${procScenario.id}-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${procScenario.id}-h-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1204,7 +1768,14 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                   {procScenario.board.map((c) => (
-                    <Card key={`${procScenario.id}-b-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${procScenario.id}-b-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1453,7 +2024,15 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
             </div>
 
             {/* Cards Stage */}
-            <div className="sp-po-cards-stage">
+            <div
+              className="sp-po-cards-stage"
+              style={{
+                borderRadius: 8,
+                background:
+                  arenaTheme?.feltLayers ||
+                  'radial-gradient(circle at top, #132A2E, #0A111D)',
+              }}
+            >
               <div style={{ textAlign: 'center' }}>
                 <div
                   style={{
@@ -1468,7 +2047,14 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                   {scenario.hero.map((c) => (
-                    <Card key={`${scenario.id}-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${scenario.id}-h-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1487,7 +2073,14 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
                   {scenario.board.map((c) => (
-                    <Card key={`${scenario.id}-b-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="medium" />
+                    <Card
+                      key={`${scenario.id}-b-${c.rank}${c.suit}`}
+                      rank={c.rank}
+                      suit={c.suit}
+                      size="medium"
+                      fourColorDeck={prefs.fourColorDeck}
+                      cardBackUrl={arenaTheme?.cardBackUrl}
+                    />
                   ))}
                 </div>
               </div>
@@ -1568,7 +2161,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     style={{
                       marginTop: 14,
                       padding: 12,
-                      borderRadius: 10,
+                      borderRadius: 8,
                       background:
                         outsPicked === scenario.cleanOuts
                           ? 'rgba(74, 222, 128, 0.1)'
@@ -1658,7 +2251,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                 </div>
 
                 <button type="button" className="sp-po-primary-btn" onClick={() => setStep(3)}>
-                  <span>Step 3: Face Villain&apos;S Bet (${scenario.bet} Into ${scenario.pot})</span>
+                  <span>Step 3: Face Villain's Bet (${scenario.bet} Into ${scenario.pot})</span>
                   <ChevronRight size={16} />
                 </button>
               </div>
@@ -1688,19 +2281,19 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                     marginBottom: 14,
                   }}
                 >
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
                     <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Pot Before Bet</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>${scenario.pot}</div>
                   </div>
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
                     <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Cost To Call</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#60A5FA' }}>${scenario.bet}</div>
                   </div>
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
                     <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Break-Even Needed</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8' }}>{pct(math.reqEq)}</div>
                   </div>
-                  <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.55)', border: '1px solid #2f2f44' }}>
                     <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>Your Draw Equity</div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#00D4FF' }}>{pct(math.exactEq)}</div>
                   </div>
@@ -1914,7 +2507,7 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
                   <label htmlFor="sp-po-pot" style={{ fontWeight: 700, color: '#cbd5e1' }}>
-                    Pot Size (Before Villain&apos;S Bet)
+                    Pot Size (Before Villain's Bet)
                   </label>
                   <strong style={{ color: '#f8fafc' }}>${sbPot}</strong>
                 </div>
@@ -2095,25 +2688,25 @@ export default function PotOddsOutsLab({ initialMode = 'trainer', onComplete, so
                   fontSize: 12,
                 }}
               >
-                <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Pot Odds Ratio</div>
                   <div style={{ fontWeight: 800, fontSize: 15, color: '#f8fafc' }}>
                     {sandboxMath.ratio.toFixed(2)} : 1
                   </div>
                 </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Price Of Call</div>
                   <div style={{ fontWeight: 800, fontSize: 15, color: '#38BDF8' }}>
                     {pct(sandboxMath.callPrice)}
                   </div>
                 </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>{sandboxMath.isFlop ? 'Rule of 4' : 'Rule of 2'}</div>
                   <div style={{ fontWeight: 800, fontSize: 15, color: '#00D4FF' }}>
                     {pct(sandboxMath.approxEq)}
                   </div>
                 </div>
-                <div style={{ padding: 10, borderRadius: 10, background: 'rgba(10,10,10,0.5)' }}>
+                <div style={{ padding: 10, borderRadius: 8, background: 'rgba(10,10,10,0.5)' }}>
                   <div style={{ color: '#94a3b8' }}>Next Card Only</div>
                   <div style={{ fontWeight: 800, fontSize: 15, color: '#cbd5e1' }}>
                     {pct(sandboxMath.nextCardEq)}

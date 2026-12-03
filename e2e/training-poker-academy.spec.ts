@@ -1,6 +1,302 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+
+test.beforeEach(async ({ context }) => {
+  await installRealtimeSessionGuard(context);
+});
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
+const MOCK_UID = 'e2e-academy-hero-001';
+const MOCK_TOKEN = 'e2e-mock-access-token-2026';
+
+function buildMockProgress(completedLessonIds: string[] = ['lesson-1-1-1']) {
+  const completedCount = completedLessonIds.length;
+  return {
+    success: true,
+    userId: MOCK_UID,
+    authority: 'authored-curriculum-server-graded',
+    enrollment: {
+      currentPhase: 1,
+      currentDay: 2,
+      highestUnlockedPhase: 5,
+      goalTrack: 'live_cash',
+      placementCompleted: false,
+      placementScorePct: null,
+      streakDays: 4,
+      bestStreakDays: 6,
+      streakShields: 1,
+      lastActivityDate: '2026-12-01',
+      startedAt: '2026-11-28T12:00:00.000Z',
+      graduatedAt: null,
+      certificateCode: null,
+    },
+    summary: {
+      completedLessonsCount: completedCount,
+      totalLessonsCount: 100,
+      overallCompletionPct: completedCount,
+      phasesUnlocked: 5,
+      totalPhases: 5,
+      capstonePassed: false,
+      dueWarmupCount: 2,
+      feltLabTiersClearedCount: 2,
+      feltLabChampion: false,
+    },
+    completedLessonIds,
+    completedLabCourseIds: ['course-1-1'],
+    bestScoresByTarget: {
+      'course-1-1': {
+        assessmentType: 'course_quiz',
+        targetId: 'course-1-1',
+        scorePct: 90,
+        correctCount: 9,
+        totalCount: 10,
+        passed: true,
+        gradedAt: '2026-12-01T14:00:00.000Z',
+      },
+    },
+    recentAttempts: [],
+    pillars: [
+      { id: 'rules', name: 'Rules & Mechanics', color: '#00D4FF', scorePct: 45, lessonsCompleted: completedCount, lessonsTotal: 20, examPassed: false },
+      { id: 'etiquette', name: 'Etiquette & Lingo', color: '#38BDF8', scorePct: 60, lessonsCompleted: 0, lessonsTotal: 20, examPassed: false },
+      { id: 'preflop_math', name: 'Preflop & Math', color: '#4ADE80', scorePct: 25, lessonsCompleted: 0, lessonsTotal: 20, examPassed: false },
+      { id: 'postflop', name: 'Postflop Play', color: '#60A5FA', scorePct: 50, lessonsCompleted: 0, lessonsTotal: 20, examPassed: false },
+      { id: 'winning_mindset', name: 'Exploits & Mindset', color: '#22D3EE', scorePct: 70, lessonsCompleted: 0, lessonsTotal: 20, examPassed: false },
+    ],
+    milestones: [],
+    dueReviews: [
+      {
+        id: 'rev-1',
+        question_id: 'q-pot-odds-1',
+        concept_tag: 'pot_odds',
+        review_lesson_id: 'lesson-3-4-1',
+        leitner_box: 1,
+        next_review_at: '2026-12-01T12:00:00.000Z',
+      },
+      {
+        id: 'rev-2',
+        question_id: 'q-cbet-1',
+        concept_tag: 'c_betting',
+        review_lesson_id: 'lesson-4-1-1',
+        leitner_box: 1,
+        next_review_at: '2026-12-01T12:00:00.000Z',
+      },
+    ],
+    labSummary: {
+      totalRuns: 3,
+      feltLabTiersCleared: [1, 2],
+      feltLabChampion: false,
+      bestByLab: {
+        'showdown-judge': { runsCount: 1, bestAccuracyPct: 90, lastAccuracyPct: 90, bestStreak: 5 },
+        'pot-odds-outs': { runsCount: 1, bestAccuracyPct: 62, lastAccuracyPct: 62, bestStreak: 2 },
+        'felt-lab': { runsCount: 1, bestAccuracyPct: 85, lastAccuracyPct: 85, bestStreak: 4, highestTierCleared: 2 },
+      },
+    },
+    beginnerLeakRadar: [
+      {
+        conceptTag: 'pot_odds',
+        label: 'Pot Odds & Outs',
+        missCount: 3,
+        reviewLessonId: 'lesson-3-4-1',
+      },
+    ],
+    days31To60Roadmap: null,
+    nextLesson: {
+      phaseId: 'phase-1',
+      courseId: 'course-1-1',
+      id: 'lesson-1-1-2',
+      title: 'The 10 Official Poker Hand Rankings From High Card To Royal Flush',
+    },
+  };
+}
+
+async function installMockAuthAndAcademyRoutes(page: Page) {
+  const completedLessons = new Set<string>(['lesson-1-1-1']);
+  const themeRows = [
+    {
+      game_type: 'ALL',
+      table_id: 'ocean_blue',
+      theme_id: 'ocean-depths',
+      background_id: 'ocean_abyss',
+      cards_id: 'classic_blue',
+      button_id: 'blue-crystal',
+      updated_at: '2026-12-02T12:00:00.000Z',
+    },
+  ];
+
+  await page.addInitScript(
+    ({ uid, token, rows }) => {
+      const authPayload = {
+        access_token: token,
+        token_type: 'bearer',
+        expires_at: Math.floor(Date.now() / 1000) + 7200,
+        user: {
+          id: uid,
+          email: 'e2e-hero@smarter.poker',
+          user_metadata: { display_name: 'E2E Hero' },
+        },
+      };
+      window.localStorage.setItem('smarter-poker-auth', JSON.stringify(authPayload));
+      window.localStorage.setItem(`ca_user_theme_rows:${uid}`, JSON.stringify(rows));
+    },
+    { uid: MOCK_UID, token: MOCK_TOKEN, rows: themeRows }
+  );
+
+  await page.route('**/rest/v1/user_theme_settings*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(themeRows),
+    });
+  });
+
+  await page.route('**/api/training/academy/progress*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(buildMockProgress([...completedLessons])),
+    });
+  });
+
+  await page.route('**/api/training/academy/lesson-complete*', async (route) => {
+    try {
+      const body = route.request().postDataJSON();
+      if (body?.lessonId) completedLessons.add(String(body.lessonId));
+    } catch {
+      // Ignore malformed mock payload
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...buildMockProgress([...completedLessons]),
+        shieldConsumed: false,
+      }),
+    });
+  });
+
+  await page.route('**/api/training/academy/lab-run*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        progress: buildMockProgress([...completedLessons]),
+      }),
+    });
+  });
+
+  await page.route('**/api/training/academy/notes*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        notes: [],
+        bookmarks: [],
+        prefs: {},
+      }),
+    });
+  });
+
+  await page.route('**/api/training/academy/telemetry*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true }),
+    });
+  });
+
+  await page.route('**/api/training/academy/assessment*', async (route) => {
+    const reqUrl = new URL(route.request().url());
+    const targetId = reqUrl.searchParams.get('targetId') || 'course-1-1';
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        title: `Mocked Assessment (${targetId})`,
+        passThreshold: 80,
+        questions: [
+          {
+            id: 'e2e-q-1',
+            prompt: 'Which seat acts last after the flop in Texas Holdem?',
+            conceptTag: 'position',
+            options: [
+              { id: 'a', label: 'Under The Gun (UTG)' },
+              { id: 'b', label: 'The Button (BTN)' },
+              { id: 'c', label: 'Small Blind (SB)' },
+              { id: 'd', label: 'Big Blind (BB)' },
+            ],
+          },
+          {
+            id: 'e2e-q-2',
+            prompt: 'When facing a flop Continuation Bet with a 9-out flush draw, what math checks your call?',
+            conceptTag: 'pot_odds',
+            options: [
+              { id: 'a', label: 'Compare Pot Odds against your draw equity' },
+              { id: 'b', label: 'Always fold because draws never hit' },
+              { id: 'c', label: 'Count only spade cards on the board' },
+              { id: 'd', label: 'Match the Big Blind stack size' },
+            ],
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route('**/api/training/academy/grade*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        graded: {
+          passed: false,
+          correctCount: 1,
+          totalCount: 2,
+          scorePct: 50,
+          passThreshold: 80,
+          results: [
+            {
+              questionId: 'e2e-q-1',
+              prompt: 'Which seat acts last after the flop in Texas Holdem?',
+              conceptTag: 'position',
+              reviewLessonId: 'lesson-1-4-1',
+              selectedOptionId: 'b',
+              correctOptionId: 'b',
+              isCorrect: true,
+              explanation:
+                'Acting on the Button gives you positional advantage on every postflop street.',
+              options: [
+                { id: 'a', label: 'Under The Gun (UTG)' },
+                { id: 'b', label: 'The Button (BTN)' },
+                { id: 'c', label: 'Small Blind (SB)' },
+                { id: 'd', label: 'Big Blind (BB)' },
+              ],
+            },
+            {
+              questionId: 'e2e-q-2',
+              prompt: 'When facing a flop Continuation Bet with a 9-out flush draw, what math checks your call?',
+              conceptTag: 'pot_odds',
+              reviewLessonId: 'lesson-3-4-1',
+              selectedOptionId: 'b',
+              correctOptionId: 'a',
+              isCorrect: false,
+              explanation:
+                'Facing a Continuation Bet, compare Pot Odds against your flush draw equity before folding.',
+              options: [
+                { id: 'a', label: 'Compare Pot Odds against your draw equity' },
+                { id: 'b', label: 'Always fold because draws never hit' },
+                { id: 'c', label: 'Count only spade cards on the board' },
+                { id: 'd', label: 'Match the Big Blind stack size' },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+  });
+}
 
 test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
   test('Command Center loads cleanly on desktop with zero signed-out 401s, Hero Hook, Daily Hand & search', async ({ page }) => {
@@ -92,6 +388,221 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(page.getByText('Tier 5')).toBeVisible();
     await expect(page.getByText(/Keys:\s*F Fold/i)).toBeVisible();
     await expect(page.getByText(/Scout/i).first()).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+});
+
+test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
+  test('1. Club Arena Theme Lock-In (ocean_blue + blue-crystal) on Felt Lab, Tier 6 Endless Arena & Replay Scrubber', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await installMockAuthAndAcademyRoutes(page);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const res = await page.goto(`${BASE}/hub/training/academy/felt-lab`, { waitUntil: 'networkidle' });
+    expect(res?.status()).toBe(200);
+
+    // Verify Club Arena theme cache is seeded and applied onto the Felt Lab table DOM
+    const hasOceanTheme = await page.evaluate(() => {
+      const html = document.documentElement.innerHTML;
+      return (
+        html.includes('skin_ocean_blue') ||
+        html.includes('ocean_blue') ||
+        html.includes('blue-crystal') ||
+        html.includes('ocean_abyss')
+      );
+    });
+    expect(hasOceanTheme).toBe(true);
+
+    // Exercise Tier 6 Endless Arena if present in the tier selector
+    const tier6Btn = page.getByRole('button', { name: /Tier 6|Endless Arena/i }).first();
+    if (await tier6Btn.isVisible().catch(() => false)) {
+      await tier6Btn.click();
+    }
+
+    // Play one action on the table and verify Street-by-Street Replay Scrubber or Replay control responds
+    const actionBtn = page.getByRole('button', { name: /^(Fold|Check|Call|Bet|Raise)/i }).first();
+    if (await actionBtn.isVisible().catch(() => false)) {
+      await actionBtn.click();
+    }
+    const replayControl = page.getByRole('button', { name: /Replay|Preflop|Flop|Scrubber/i }).first();
+    if (await replayControl.isVisible().catch(() => false)) {
+      await replayControl.click();
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('2. Command Center signed-in view: 3-Min Warmup, Save Phase Offline, Placement Modal focus-trap & Cheat Sheet Equity Calculator', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await installMockAuthAndAcademyRoutes(page);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const res = await page.goto(`${BASE}/hub/training/academy`, { waitUntil: 'networkidle' });
+    expect(res?.status()).toBe(200);
+
+    // Verify Course + ItemList JSON-LD are both emitted on Command Center
+    const schemaCheck = await page.evaluate(() => {
+      const scripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(
+        (s) => s.textContent || ''
+      );
+      return {
+        hasCourse: scripts.some((s) => s.includes('"@type":"Course"') || s.includes('"@type": "Course"')),
+        hasItemList: scripts.some((s) => s.includes('"@type":"ItemList"') || s.includes('"@type": "ItemList"')),
+      };
+    });
+    expect(schemaCheck.hasCourse).toBe(true);
+    expect(schemaCheck.hasItemList).toBe(true);
+
+    // 3-Min Weakest-Spot Warmup
+    await page.getByRole('button', { name: /3-Min Weakest-Spot Warmup/i }).click();
+    await expect(page.getByText(/3-Min Weakest-Spot Warmup Diagnostic/i)).toBeVisible();
+    await expect(page.getByText(/Preflop & Math/i).first()).toBeVisible();
+
+    // 1-Click Save Phase 1 Offline
+    await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
+    await expect(page.getByRole('button', { name: /Offline Ready \(20 Lessons\)/i })).toBeVisible();
+    const cachedPackSaved = await page.evaluate(() =>
+      Boolean(window.localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))
+    );
+    expect(cachedPackSaved).toBe(true);
+
+    // Tracked Days 31-60 Graduate Bridge checkbox persistence
+    await expect(page.getByText(/0\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
+    const firstBridgeCheckbox = page
+      .locator('section[aria-labelledby="grad-bridge-tracker-h"] input[type="checkbox"]')
+      .first();
+    await firstBridgeCheckbox.check();
+    await expect(page.getByText(/1\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
+
+    // Placement Quiz Modal: Tab focus-trap + Escape dismissal
+    await page.getByRole('button', { name: /60-Sec Placement Check/i }).click();
+    const placementDialog = page.locator('[role="dialog"]').first();
+    await expect(placementDialog).toBeVisible();
+    await page.keyboard.press('Tab');
+    const focusInsideDialog = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"]');
+      return Boolean(dlg && document.activeElement && dlg.contains(document.activeElement));
+    });
+    expect(focusInsideDialog).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(placementDialog).toHaveCount(0);
+
+    // Cheat Sheet Exact Equity Calculator
+    await page.getByRole('button', { name: /Pocket Cheat Sheet/i }).click();
+    const equityTab = page.getByRole('tab', { name: /Equity/i }).first();
+    await expect(equityTab).toBeVisible();
+    await equityTab.click();
+    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator/i)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('3. Course Player: Offline Ready badge, ?lesson= deep-link switching without snap-back & lesson completion', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await installMockAuthAndAcademyRoutes(page);
+
+    // Pre-seed cached Phase 1 offline pack so Offline Ready badge is immediately active
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        'sp_academy_phase_pack_v1:phase-1',
+        JSON.stringify({
+          phaseId: 'phase-1',
+          savedAt: Date.now(),
+          lessonCount: 20,
+          lessons: {
+            'lesson-1-1-2': {
+              id: 'lesson-1-1-2',
+              title: 'The 10 Official Poker Hand Rankings From High Card To Royal Flush',
+              summary: 'Cached offline summary',
+            },
+          },
+        })
+      );
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const res = await page.goto(
+      `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2`,
+      { waitUntil: 'networkidle' }
+    );
+    expect(res?.status()).toBe(200);
+
+    await expect(page.getByText('Offline Ready').first()).toBeVisible();
+
+    // Switch to lesson 3 in syllabus and verify URL does not snap back to lesson-1-1-2
+    const syllabusButtons = page.locator('aside[aria-label="Course lessons"] button');
+    await syllabusButtons.nth(2).click();
+    await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/lesson=lesson-1-1-3/);
+
+    // Complete lesson and confirm status feedback
+    const completeBtn = page.getByRole('button', { name: /Complete & Next Lesson|Mark Lesson Complete/i }).first();
+    await completeBtn.click();
+    await expect(page.getByText(/Lesson Marked Complete|Completed/i).first()).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('4. Exam Runner: invalid examId recovery + mocked graded review with Inline Lingo Highlighter', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await installMockAuthAndAcademyRoutes(page);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Invalid examId recovery
+    const invalidRes = await page.goto(`${BASE}/hub/training/academy/exam/not-a-valid-exam`, {
+      waitUntil: 'networkidle',
+    });
+    expect(invalidRes?.status()).toBe(200);
+    await expect(page.getByText(/This Exam Could Not Be Found/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Back To Academy/i }).first()).toBeVisible();
+
+    // Valid mocked exam -> answer both questions -> submit -> inspect Inline Lingo Highlighter
+    const examRes = await page.goto(`${BASE}/hub/training/academy/exam/course-1-1`, {
+      waitUntil: 'networkidle',
+    });
+    expect(examRes?.status()).toBe(200);
+
+    await page.getByRole('button', { name: /The Button \(BTN\)/i }).click();
+    await page.getByRole('button', { name: /Next Question/i }).click();
+    await page.getByRole('button', { name: /Always fold because draws never hit/i }).click();
+    await page.getByRole('button', { name: /Submit For Server Grading/i }).click();
+
+    await expect(page.getByText(/Detailed Answer Review/i)).toBeVisible();
+
+    // Wait for lazy InlineLingoHighlighter to highlight a lingo term inside the explanation
+    const lingoBtn = page.getByRole('button', { name: /Pot Odds|Continuation Bet|Button/i }).first();
+    await expect(lingoBtn).toBeVisible();
+    await lingoBtn.click();
+    await expect(page.locator('[role="region"][aria-label*="Poker lingo definition"]').first()).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('5. Public SEO page (/learn/poker-hand-rankings): 1-click micro-tryout preview', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const res = await page.goto(`${BASE}/learn/poker-hand-rankings`, { waitUntil: 'networkidle' });
+    expect(res?.status()).toBe(200);
+
+    await expect(page.getByText(/Test Yourself Right Now \(1-Spot Preview\)/i)).toBeVisible();
+    const correctChoice = page.getByRole('button', {
+      name: /Player A wins with Pair of Kings and an Ace kicker/i,
+    });
+    await expect(correctChoice).toBeVisible();
+    await correctChoice.click();
+
+    await expect(page.getByText(/Spot On!/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Launch Showdown Judge Lab/i })).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

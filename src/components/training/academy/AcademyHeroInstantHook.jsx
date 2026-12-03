@@ -31,6 +31,7 @@ import {
   recordGuestHeroHook,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 
 const INSTANT_SPOTS = Object.freeze([
   {
@@ -88,6 +89,7 @@ const INSTANT_SPOTS = Object.freeze([
 
 export default function AcademyHeroInstantHook() {
   const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme();
   const [spotIdx, setSpotIdx] = useState(0);
   const [answersBySpot, setAnswersBySpot] = useState({});
 
@@ -271,7 +273,9 @@ export default function AcademyHeroInstantHook() {
             style={{
               padding: '12px 14px',
               borderRadius: 6,
-              background: '#0B1220',
+              background: arenaTheme?.feltLayers
+                ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
+                : '#0B1220',
               border: '1px solid rgba(56, 189, 248, 0.22)',
               display: 'flex',
               flexWrap: 'wrap',
@@ -305,26 +309,36 @@ export default function AcademyHeroInstantHook() {
                 </strong>
               </div>
             </div>
-            <span
-              style={{
-                padding: '5px 10px',
-                borderRadius: 4,
-                background: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.34)',
-                color: '#BAE6FD',
-                fontSize: 12,
-                fontWeight: 800,
-              }}
-            >
-              No Verbal Announcement
-            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Card
+                faceDown
+                size="tiny"
+                animate="none"
+                cardBackUrl={arenaTheme?.cardBackUrl}
+              />
+              <span
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 4,
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.34)',
+                  color: '#BAE6FD',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                No Verbal Announcement
+              </span>
+            </div>
           </div>
         ) : (
           <div
             style={{
               padding: '14px 14px',
               borderRadius: 6,
-              background: '#0B1220',
+              background: arenaTheme?.feltLayers
+                ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
+                : '#0B1220',
               border: '1px solid rgba(56, 189, 248, 0.22)',
               display: 'flex',
               flexWrap: 'wrap',
@@ -345,6 +359,8 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                    fourColorDeck={prefs.fourColorDeck}
                     style={
                       prefs.fourColorDeck
                         ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }
@@ -367,6 +383,8 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                    fourColorDeck={prefs.fourColorDeck}
                     style={
                       prefs.fourColorDeck
                         ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }
@@ -389,6 +407,8 @@ export default function AcademyHeroInstantHook() {
                     suit={c.suit}
                     size="small"
                     animate="none"
+                    cardBackUrl={arenaTheme?.cardBackUrl}
+                    fourColorDeck={prefs.fourColorDeck}
                     style={
                       prefs.fourColorDeck
                         ? { boxShadow: `0 0 0 2px ${getSuitPalette(c.suit, true, false).fg}`, borderRadius: 6 }

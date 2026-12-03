@@ -39,6 +39,8 @@ interface CardProps {
     dimmed?: boolean;
     onClick?: () => void;
     cardBack?: 'black' | 'blue' | 'red' | 'white';
+    cardBackUrl?: string;
+    fourColorDeck?: boolean;
     optimized?: boolean;
     className?: string;
     style?: React.CSSProperties;
@@ -175,17 +177,31 @@ const Card: React.FC<CardProps> = ({
     dimmed = false,
     onClick,
     cardBack = 'blue',
+    cardBackUrl,
+    fourColorDeck = false,
     optimized = false,
     className = '',
     style: customStyle,
 }) => {
     const dims = SIZES[size] || SIZES.medium;
     const anim = animations[animate] || animations.none;
+    const [failedBackUrl, setFailedBackUrl] = React.useState<string | null>(null);
+
+    const useCustomBack = Boolean(faceDown && cardBackUrl && failedBackUrl !== cardBackUrl);
+    const fallbackBackSrc = getCardBackPath(cardBack);
 
     // Build the image source
     const imageSrc = faceDown
-        ? getCardBackPath(cardBack)
+        ? (useCustomBack ? (cardBackUrl as string) : fallbackBackSrc)
         : getCardImagePath(rank, suit, optimized);
+
+    const normalizedSuit = (SUIT_TO_FILENAME[suit] || SUIT_TO_FILENAME[String(suit).toLowerCase()] || '').toLowerCase();
+    const fourColorSuit =
+        !faceDown && fourColorDeck && (normalizedSuit === 'diamonds' || normalizedSuit === 'clubs')
+            ? normalizedSuit
+            : null;
+    const fourColorAccent = fourColorSuit === 'diamonds' ? '#38BDF8' : fourColorSuit === 'clubs' ? '#4ADE80' : null;
+    const badgeSize = dims.width <= 40 ? 14 : dims.width <= 56 ? 16 : 20;
 
     const containerStyle: React.CSSProperties = {
         width: dims.width,
@@ -196,7 +212,9 @@ const Card: React.FC<CardProps> = ({
         cursor: onClick ? 'pointer' : 'default',
         boxShadow: highlighted
             ? '0 4px 20px rgba(86, 216, 255, 0.5), 0 0 0 3px #56d8ff'
-            : '0 2px 8px rgba(0, 0, 0, 0.3)',
+            : fourColorAccent
+                ? `0 2px 8px rgba(0, 0, 0, 0.3), inset 0 0 0 2px ${fourColorAccent}`
+                : '0 2px 8px rgba(0, 0, 0, 0.3)',
         opacity: dimmed ? 0.4 : 1,
         ...customStyle,
     };
@@ -225,6 +243,11 @@ const Card: React.FC<CardProps> = ({
                 alt={faceDown ? 'Card (face down)' : `${rank} of ${SUIT_TO_FILENAME[suit] || suit}`}
                 width={dims.width}
                 height={dims.height}
+                onError={
+                    useCustomBack && cardBackUrl
+                        ? () => setFailedBackUrl(cardBackUrl)
+                        : undefined
+                }
                 style={{
                     width: '100%',
                     height: '100%',
@@ -236,6 +259,61 @@ const Card: React.FC<CardProps> = ({
                 draggable={false}
                 loading="lazy"
             />
+            {fourColorAccent && (
+                <>
+                    <div
+                        aria-hidden="true"
+                        style={{
+                            position: 'absolute',
+                            inset: 0,
+                            border: `2px solid ${fourColorAccent}`,
+                            borderRadius: Math.max(4, dims.width * 0.08),
+                            pointerEvents: 'none',
+                        }}
+                    />
+                    <span
+                        aria-hidden="true"
+                        data-four-color-suit={fourColorSuit}
+                        style={{
+                            position: 'absolute',
+                            right: 2,
+                            bottom: 2,
+                            width: badgeSize,
+                            height: badgeSize,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: 'rgba(11, 18, 32, 0.92)',
+                            border: `1px solid ${fourColorAccent}`,
+                            borderRadius: 3,
+                            pointerEvents: 'none',
+                        }}
+                    >
+                        {fourColorSuit === 'diamonds' ? (
+                            <svg
+                                width={Math.max(8, badgeSize - 6)}
+                                height={Math.max(8, badgeSize - 6)}
+                                viewBox="0 0 16 16"
+                                fill="#38BDF8"
+                            >
+                                <polygon points="8,1 14,8 8,15 2,8" />
+                            </svg>
+                        ) : (
+                            <svg
+                                width={Math.max(8, badgeSize - 6)}
+                                height={Math.max(8, badgeSize - 6)}
+                                viewBox="0 0 16 16"
+                                fill="#4ADE80"
+                            >
+                                <circle cx="8" cy="4.6" r="3" />
+                                <circle cx="4.6" cy="9.2" r="3" />
+                                <circle cx="11.4" cy="9.2" r="3" />
+                                <polygon points="8,8 6,15 10,15" />
+                            </svg>
+                        )}
+                    </span>
+                </>
+            )}
         </motion.div>
     );
 };
