@@ -259,9 +259,9 @@ function TournamentPageExperience({ user, authLoading }) {
     const [playError, setPlayError] = useState('');
     const [walkthroughDismissed, setWalkthroughDismissed] = useState(true);
     const [clockAnchor, setClockAnchor] = useState(null);
-    const [nowMs, setNowMs] = useState(Date.now());
+    const [nowMs, setNowMs] = useState(0);
     // Never ahead of the server: the automatic time-out skip waits for this clock.
-    const [timeoutNowMs, setTimeoutNowMs] = useState(Date.now());
+    const [timeoutNowMs, setTimeoutNowMs] = useState(0);
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [reviewSessionId, setReviewSessionId] = useState('');
     const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
@@ -287,7 +287,12 @@ function TournamentPageExperience({ user, authLoading }) {
         journeyTrackerRef.current = createCompetitiveJourneyTracker();
     }
 
-    useEffect(() => () => requestAuthorityRef.current.invalidateAll(), []);
+    useEffect(() => {
+        const now = Date.now();
+        setNowMs(now);
+        setTimeoutNowMs(now);
+        return () => requestAuthorityRef.current.invalidateAll();
+    }, []);
 
     // Single authoritative URL-tab resolver: explicit deep-link query params
     // (?tab=club-nights, ?clubCode=..., ?challenge=...) ALWAYS take precedence
@@ -1553,30 +1558,30 @@ function TournamentPageExperience({ user, authLoading }) {
     }, [activeQuestion, myRun?.entered]);
 
     // Live browser tab caption so desktop players in background tabs never miss 8 PM CT lock or round start.
+    // Writes only when the computed title changes and never resets document.title inside the ticking cleanup
+    // (which flickered the tab title every second and clobbered the destination route title on SPA navigation).
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const baseTitle = 'Nightly Trivia Tournament | Smarter.Poker';
+        let nextTitle = baseTitle;
         if (activeQuestion && session?.roundNumber) {
-            document.title = `Round ${session.roundNumber} Live | Nightly Trivia`;
+            nextTitle = `Round ${session.roundNumber} Live | Nightly Trivia`;
         } else if (viewState === 'settling') {
-            document.title = 'Settling Round | Nightly Trivia';
+            nextTitle = 'Settling Round | Nightly Trivia';
         } else if (viewState === 'champion') {
-            document.title = 'Champion! | Nightly Trivia';
-        } else if (tournament?.startsAt && ['registration', 'scheduled'].includes(tournament.state)) {
+            nextTitle = 'Champion! | Nightly Trivia';
+        } else if (nowMs > 0 && tournament?.startsAt && ['registration', 'scheduled'].includes(tournament.state)) {
             const diffSec = Math.max(0, Math.floor((Date.parse(tournament.startsAt) - nowMs) / 1000));
             if (diffSec > 0 && diffSec <= 3600) {
                 const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
                 const ss = String(diffSec % 60).padStart(2, '0');
-                document.title = `(${mm}:${ss}) Nightly Trivia | Smarter.Poker`;
-            } else {
-                document.title = baseTitle;
+                nextTitle = `(${mm}:${ss}) Nightly Trivia | Smarter.Poker`;
             }
-        } else {
-            document.title = baseTitle;
         }
-        return () => {
-            document.title = baseTitle;
-        };
+        if (document.title !== nextTitle) {
+            document.title = nextTitle;
+        }
+        return undefined;
     }, [activeQuestion, nowMs, session?.roundNumber, tournament?.startsAt, tournament?.state, viewState]);
 
     const sharedRoundNum = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;

@@ -56,7 +56,8 @@ async function resolveAdminAccess(req, supabase) {
         const { data: opCtx, error: opErr } = await supabase.rpc('trivia_operator_context_v1', {
             p_operator_id: authUser.id,
         });
-        return !opErr && opCtx?.allowed === true ? 'allowed' : 'forbidden';
+        if (opErr) return 'unavailable';
+        return opCtx?.allowed === true ? 'allowed' : 'forbidden';
     } catch (err) {
         console.warn('[Trivia Ops Watchdog] role lookup failed:', err?.message || err);
         return 'unauthenticated';
@@ -78,6 +79,9 @@ export default async function handler(req, res) {
         }
 
         const access = await resolveAdminAccess(req, supabase);
+        if (access === 'unavailable') {
+            return res.status(503).json({ success: false, error: 'operator_context_unavailable' });
+        }
         if (access === 'forbidden') {
             return res.status(403).json({ success: false, error: 'trivia_operator_required' });
         }
@@ -193,6 +197,7 @@ export default async function handler(req, res) {
 
         const pvpRatingsRows = Array.isArray(pvpRatingsRes?.data) ? pvpRatingsRes.data : [];
         const pvpMatchRows = Array.isArray(pvpMatches7dRes?.data) ? pvpMatches7dRes.data : [];
+        const dailyScoresRows = Array.isArray(dailyScores7dRes?.data) ? dailyScores7dRes.data : [];
         const profileIdsSet = new Set();
         for (const r of pvpRatingsRows) {
             if (r?.user_id) profileIdsSet.add(r.user_id);
@@ -201,11 +206,14 @@ export default async function handler(req, res) {
             if (m?.player1_id) profileIdsSet.add(m.player1_id);
             if (m?.player2_id) profileIdsSet.add(m.player2_id);
         }
-        const profileIds = Array.from(profileIdsSet).slice(0, 200);
+        for (const d of dailyScoresRows) {
+            if (d?.user_id) profileIdsSet.add(d.user_id);
+        }
+        const profileIds = Array.from(profileIdsSet);
         const profileMap = new Map();
         for (let offset = 0; offset < profileIds.length; offset += 50) {
             const batch = profileIds.slice(offset, offset + 50);
-            // in-list: bounded 50 user ids per batch from PvP ratings and 7d matches
+            // in-list: bounded 50 user ids per batch from PvP ratings, 7d matches, and 7d daily scores
             const { data: profRows } = await supabase
                 .from('profiles')
                 .select('id, is_horse')
@@ -214,6 +222,25 @@ export default async function handler(req, res) {
                 profileMap.set(p.id, p);
             }
         }
+
+        const sourceErrors = [
+            ['crons', cronRes?.error],
+            ['pushOutbox', outboxRes?.error],
+            ['dispatchRuns', dispatchRunsRes?.error],
+            ['answerStats', answerStatsRes?.error],
+            ['schedule', scheduleRes?.error],
+            ['poolHealth', poolHealthRes?.error],
+            ['ledgerHealth', ledgerHealthRes?.error],
+            ['integrityQueue', integrityQueueRes?.error],
+            ['calibration', calibrationRes?.error],
+            ['mutableQuestions', mutableQuestionsRes?.error],
+            ['pvpRatings', pvpRatingsRes?.error],
+            ['pvpMatches7d', pvpMatches7dRes?.error],
+            ['dailyScores7d', dailyScores7dRes?.error],
+            ['nightlyEntrants7d', nightlyEntrants7dRes?.error],
+        ]
+            .filter(([, err]) => Boolean(err))
+            .map(([source, err]) => ({ source, message: err?.message || String(err) }));
 
         const crons = evaluateCronWatchdog(cronRes?.data || [], nowMs);
         const pushOutbox = summarizePushOutboxHealth(outboxRes?.data || [], dispatchRunsRes?.data || [], nowMs);
@@ -243,6 +270,8 @@ export default async function handler(req, res) {
         return res.status(200).json({
             success: true,
             generatedAt: new Date(nowMs).toISOString(),
+            degraded: sourceErrors.length > 0,
+            sourceErrors,
             preflight,
             crons,
             pushOutbox,

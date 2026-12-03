@@ -121,25 +121,22 @@ export default function TimeAttackPage() {
 
     useEffect(() => triviaAudio.onMuteChange(setMuted), []);
 
-    // Synchronized 5-second Millionaire heartbeat pulse for the 30-second sprint
+    // Single authoritative 30-second countdown driven by TimeAttackGame via onTimeLeftChange.
+    // Fires the rising 5-second Millionaire heartbeat pulse strictly in lockstep with the visible clock.
+    const handleTimeAttackClockTick = (remaining) => {
+        const clamped = Math.max(0, Math.trunc(Number(remaining) || 0));
+        setUrgentClockSeconds(clamped);
+        if (gameStateRef.current === 'playing' && clamped <= 5 && clamped >= 1 && lastHeartbeatTickRef.current !== clamped) {
+            lastHeartbeatTickRef.current = clamped;
+            triviaAudio.clockHeartbeatTick(clamped);
+        }
+    };
+
     useEffect(() => {
         if (gameState !== 'playing') {
             lastHeartbeatTickRef.current = null;
             setUrgentClockSeconds(30);
-            return undefined;
         }
-        const deadlineMs = Date.now() + 30_000;
-        const syncClock = () => {
-            const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
-            setUrgentClockSeconds(remaining);
-            if (remaining <= 5 && remaining >= 1 && lastHeartbeatTickRef.current !== remaining) {
-                lastHeartbeatTickRef.current = remaining;
-                triviaAudio.clockHeartbeatTick(remaining);
-            }
-        };
-        syncClock();
-        const intervalId = setInterval(syncClock, 250);
-        return () => clearInterval(intervalId);
     }, [gameState]);
 
     useEffect(() => {
@@ -787,6 +784,7 @@ export default function TimeAttackPage() {
                                         serverGrader={gradeAnswer}
                                         sessionId={serverRun.sessionId}
                                         accountId={userId}
+                                        onTimeLeftChange={handleTimeAttackClockTick}
                                     />
                                 </section>
                             )}

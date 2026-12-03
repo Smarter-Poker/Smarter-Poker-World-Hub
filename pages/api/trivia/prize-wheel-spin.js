@@ -6,6 +6,7 @@ import { serviceClient } from './tournament-lifecycle';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');
@@ -60,6 +61,9 @@ export default async function handler(req, res) {
     } catch (error) {
         console.error('[trivia prize-wheel-spin] unexpected:', error);
         try { reportApiError(error, req); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'internal_error' });
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'internal_error' });
+        }
+        return undefined;
     }
 }

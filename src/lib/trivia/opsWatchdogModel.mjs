@@ -292,24 +292,26 @@ export function detectEmpiricalOutliers(
  * Builds the Post-Nightly Operational Scorecard from schedule RPC output + pool health RPC.
  */
 export function buildPostNightlyScorecard(scheduleData, poolHealthData = null) {
-    const rawEvents = Array.isArray(scheduleData?.events)
-        ? scheduleData.events
-        : Array.isArray(scheduleData?.tournaments)
-            ? scheduleData.tournaments
-            : Array.isArray(scheduleData)
-                ? scheduleData
-                : [];
+    const rawEvents = Array.isArray(scheduleData?.instances)
+        ? scheduleData.instances
+        : Array.isArray(scheduleData?.events)
+            ? scheduleData.events
+            : Array.isArray(scheduleData?.tournaments)
+                ? scheduleData.tournaments
+                : Array.isArray(scheduleData)
+                    ? scheduleData
+                    : [];
 
     const normalized = rawEvents
         .filter((ev) => ev && typeof ev === 'object')
         .map((ev) => ({
-            id: ev.id || ev.tournament_id || null,
+            id: ev.id || ev.tournament_id || ev.tournamentId || null,
             localDate: ev.local_date || ev.localDate || null,
             state: String(ev.state || 'unknown').toLowerCase(),
             entryFee: Number(ev.entry_fee ?? ev.entryFee ?? 0) || 0,
             humansEntered: Number(ev.human_entrants ?? ev.humans_entered ?? ev.humansEntered ?? 0) || 0,
             horsesEntered: Number(ev.horse_entrants ?? ev.horses_entered ?? ev.horsesEntered ?? 0) || 0,
-            prizePool: Number(ev.prize_pool ?? ev.prizePool ?? 0) || 0,
+            prizePool: Number(ev.prize_pool ?? ev.prizePool ?? ev.estimatedPrizePool ?? ev.estimated_prize_pool ?? 0) || 0,
             prizePoolBasis: ev.prize_pool_basis || ev.prizePoolBasis || null,
             startsAt: ev.starts_at || ev.startsAt || null,
             settledAt: ev.settled_at || ev.settledAt || null,
@@ -325,16 +327,24 @@ export function buildPostNightlyScorecard(scheduleData, poolHealthData = null) {
     const latestSettled = settledEvents[0] || null;
     const nextScheduled = upcomingEvents[0] || null;
 
-    const poolHealth = poolHealthData && typeof poolHealthData === 'object' ? {
-        eligiblePool: Number(poolHealthData.eligible_pool) || 0,
-        tournament256Ready: Boolean(poolHealthData.tournament_256),
-        reviewQueue: Number(poolHealthData.review_queue) || 0,
-        openReports: Number(poolHealthData.reports_open_valid) || 0,
-        staleSessions: Number(poolHealthData.sessions_stale_open) || 0,
-        repeatRate7d: Number.isFinite(Number(poolHealthData.repeat_rate_7d))
-            ? Number(poolHealthData.repeat_rate_7d)
+    const ph = poolHealthData && typeof poolHealthData === 'object'
+        ? (poolHealthData.metrics && typeof poolHealthData.metrics === 'object' ? poolHealthData.metrics : poolHealthData)
+        : null;
+    const rawT256 = ph?.tournament_256;
+    const tournament256Ready = typeof rawT256 === 'object' && rawT256 !== null
+        ? rawT256.supports === true
+        : Boolean(rawT256);
+    const rawRepeatRate = ph?.repeat_rate_7d;
+    const poolHealth = ph ? {
+        eligiblePool: Number(ph.eligible_pool) || 0,
+        tournament256Ready,
+        reviewQueue: Number(ph.review_queue) || 0,
+        openReports: Number(ph.reports_open_valid) || 0,
+        staleSessions: Number(ph.sessions_stale_open) || 0,
+        repeatRate7d: rawRepeatRate !== null && rawRepeatRate !== undefined && rawRepeatRate !== '' && Number.isFinite(Number(rawRepeatRate))
+            ? Number(rawRepeatRate)
             : null,
-        invalidVoids24h: Number(poolHealthData.invalid_question_voids_24h) || 0,
+        invalidVoids24h: Number(ph.invalid_question_voids_24h) || 0,
     } : null;
 
     const alerts = [];
@@ -381,9 +391,12 @@ export function evaluateNightlyPreflight({ scorecard, ledgerHealthData, pushOutb
 
     const metrics = ledgerHealthData?.metrics || ledgerHealthData || {};
     const rawBalance = metrics?.treasury_balance ?? metrics?.treasuryBalance;
-    const treasuryBalance = Number.isFinite(Number(rawBalance)) ? Number(rawBalance) : null;
-    const treasuryFloor = Number.isFinite(Number(metrics?.treasury_floor ?? metrics?.treasuryFloor))
-        ? Number(metrics?.treasury_floor ?? metrics?.treasuryFloor)
+    const treasuryBalance = rawBalance !== null && rawBalance !== undefined && rawBalance !== '' && Number.isFinite(Number(rawBalance))
+        ? Number(rawBalance)
+        : null;
+    const rawFloor = metrics?.treasury_floor ?? metrics?.treasuryFloor;
+    const treasuryFloor = rawFloor !== null && rawFloor !== undefined && rawFloor !== '' && Number.isFinite(Number(rawFloor))
+        ? Number(rawFloor)
         : 25000;
     const ledgerHealthy = ledgerHealthData?.healthy !== false;
     const treasuryOk = treasuryBalance !== null && treasuryBalance >= TREASURY_PREFLIGHT_MIN && ledgerHealthy;
@@ -653,7 +666,7 @@ export function summarizeHorseRealismAndFunnel({
         if (p2 && !p2Horse) pvpHumanUsers.add(p2);
 
         const status = String(m.status || '').toLowerCase();
-        const isSettled = status === 'completed' || status === 'settled' || Boolean(m.winner_id);
+        const isSettled = status === 'complete' || status === 'completed' || status === 'settled' || Boolean(m.winner_id);
         if (!isSettled || !p1 || !p2) continue;
 
         if (p1Horse !== p2Horse) {

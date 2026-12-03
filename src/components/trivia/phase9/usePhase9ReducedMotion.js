@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 
 export default function usePhase9ReducedMotion() {
-    const [reduced, setReduced] = useState(() => (
-        typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ));
+    // Hydrate with deterministic false on server & initial client pass, then sync in useEffect.
+    const [reduced, setReduced] = useState(false);
 
     useEffect(() => {
         if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
