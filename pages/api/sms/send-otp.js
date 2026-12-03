@@ -87,6 +87,28 @@ async function logSendAttempt(supabase, outcome, providerErrorCode = null, twili
     }
 }
 
+/* ── Identity: from the bearer token only (2026-12-03) ─────────────────────
+   This route places texts and phone calls that cost money, and since
+   2026-12-03 it reaches numbers in 45 countries. Its only caller,
+   /hub/verify-phone, is a signed-in page and already sends the session
+   token; verify-otp has required one since 2026-10-08. A caller with no
+   session could ask for a code to any number in the world, five an hour for
+   each number, so a send now needs a signed-in account as well. */
+async function resolveAuthedUser(req, supabase) {
+    const raw = req.headers.authorization || '';
+    if (!raw.startsWith('Bearer ')) return { userId: null };
+    const token = raw.slice(7).trim();
+    if (!token) return { userId: null };
+    try {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (error || !data?.user?.id) return { userId: null, error: 'Invalid or expired session' };
+        return { userId: data.user.id };
+    } catch (err) {
+        console.warn('[send-otp] auth.getUser threw:', err?.message || err);
+        return { userId: null, error: 'Invalid or expired session' };
+    }
+}
+
 /* ── Rate limit: max OTP requests per phone per hour ───────────────────── */
 const MAX_CODES_PER_HOUR = 5;
 
@@ -122,6 +144,15 @@ export default async function handler(req, res) {
       }
 
       const supabase = getSupabase();
+
+      // ── Guard: a signed-in account (see resolveAuthedUser) ───────────────
+      const { userId: authedUserId, error: authError } = await resolveAuthedUser(req, supabase);
+      if (authError) {
+          return res.status(401).json({ success: false, error: authError });
+      }
+      if (!authedUserId) {
+          return res.status(401).json({ success: false, error: 'Sign in to verify your phone number' });
+      }
 
       // [2026-08-04] Rollback bookkeeping for the Twilio-failure branch below.
       // The OTP row is written BEFORE the SMS is handed to Twilio (we must not
