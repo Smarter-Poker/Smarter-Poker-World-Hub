@@ -1261,6 +1261,7 @@ import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
 // integration, home-game address shield, .ics calendar, embed board, waitlist pill,
 // and idempotent bankroll session sync.
 import './pnm-commander-social-triangle.law.test.mjs';
+import './marketplace-stacking-and-play-money-integrity.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

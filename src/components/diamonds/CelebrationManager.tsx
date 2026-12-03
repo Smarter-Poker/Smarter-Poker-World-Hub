@@ -220,7 +220,7 @@ function CelebrationPopup({
                 transform: `translate(-50%, -50%) scale(${isVisible && !isExiting ? 1 : 0.5})`,
                 opacity: isVisible && !isExiting ? 1 : 0,
                 transition: 'all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                zIndex: 10000,
+                zIndex: 10160,
                 cursor: 'pointer',
             }}
         >
@@ -417,7 +417,7 @@ export function CelebrationManager() {
                     inset: 0,
                     background: 'rgba(0, 0, 0, 0.7)',
                     backdropFilter: 'blur(4px)',
-                    zIndex: 9999,
+                    zIndex: 10155,
                     animation: 'fadeIn 0.3s ease-out',
                 }}
             />
@@ -496,7 +496,7 @@ export function MiniCelebration({
             alignItems: 'center',
             gap: 10,
             boxShadow: '0 4px 20px rgba(0, 212, 255, 0.3)',
-            zIndex: 9000,
+            zIndex: 10150,
         }}>
             <span style={{ fontSize: 24 }}>{icon || <DiamondImg size={24} />}</span>
             <span style={{
