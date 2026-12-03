@@ -118,6 +118,9 @@ const dynamicSamples: Record<string, string> = {
 const reachableRouteOverrides: Record<string, string> = {
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
+  // "sample" is not a game, so the page 404s and the footer contract never
+  // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
+  '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
   '/hub/venues/[id]': '/hub/venues/1868',
 };
 
