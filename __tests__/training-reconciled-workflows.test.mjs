@@ -1033,7 +1033,8 @@ test('Phase 8 Master 12-Point Package: Zero route-state coverage gaps, 100% Hors
   assert.doesNotMatch(scanner, /data-positional-leak-heatmap|data-last-club-arena-hand-bar/);
 
   const aggregate = read('pages/hub/training/aggregate.js');
-  assert.match(aggregate, /Aggregate Reports Are Paused/);
+  assert.match(aggregate, /data-aggregate-explorer="true"/);
+  assert.match(aggregate, /\/api\/training\/texture-aggregate/);
   assert.match(aggregate, /href="\/hub\/training\/reports"/);
   assert.doesNotMatch(aggregate, /data-solver-provenance-telemetry|21212|data-specialty-brain-panel/);
 

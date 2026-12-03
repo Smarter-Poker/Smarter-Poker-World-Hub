@@ -213,18 +213,91 @@ function deterministicSeedFromState(parts) {
   return (hash >>> 0) || 1;
 }
 
-function withDeterministicRandom(seedParts, fn) {
-  const origRandom = Math.random;
+/**
+ * Pure local seeded PRNG (LCG) - zero global Math.random mutation.
+ */
+function createSeededPrng(seedParts) {
   let state = deterministicSeedFromState(seedParts);
-  Math.random = () => {
+  return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return (state >>> 8) / 16777216;
   };
-  try {
-    return fn();
-  } finally {
-    Math.random = origRandom;
+}
+
+/**
+ * Pure deterministic brain decision mapper using a local seeded PRNG instead of
+ * mutating global Math.random across concurrent requests.
+ */
+function deriveDeterministicBrainDecision({
+  handScore,
+  cleanToCall,
+  cleanPot,
+  cleanStack,
+  isPotLimit,
+  legalBounds,
+  potLimitBounds,
+  normStreet,
+  rng,
+}) {
+  const roll = typeof rng === 'function' ? rng() : 0.5;
+  const effectiveSpr = cleanPot > 0 ? cleanStack / cleanPot : 10;
+  if (legalBounds.isFixedLimit) {
+    if (cleanToCall > 0) {
+      if (legalBounds.canRaise && (handScore >= 72 || (handScore >= 64 && roll < 0.35))) {
+        return { type: 'raise', amount: legalBounds.minRaiseToBb };
+      }
+      if (handScore >= 44 || (handScore >= 36 && roll < 0.25)) {
+        return { type: 'call', amount: cleanToCall };
+      }
+      return { type: 'fold', amount: 0 };
+    }
+    if (handScore >= 62 || (handScore >= 48 && roll < 0.4)) {
+      return { type: 'bet', amount: legalBounds.fixedIncrementBb };
+    }
+    return { type: 'check', amount: 0 };
   }
+  if (cleanToCall > 0) {
+    if (!isPotLimit && effectiveSpr <= 1.2 && handScore >= 76) {
+      return { type: 'allin', amount: cleanStack };
+    }
+    if (handScore >= 78) {
+      const amt = isPotLimit
+        ? potLimitBounds.maxPotBetOrRaise
+        : Math.min(cleanStack, Number((cleanToCall * 3).toFixed(1)));
+      return { type: 'raise', amount: amt };
+    }
+    if (handScore >= 66 || (handScore >= 58 && roll < 0.3)) {
+      const amt = isPotLimit
+        ? potLimitBounds.halfPotBetOrRaise
+        : potLimitBounds.twoThirdsPotBetOrRaise;
+      return { type: 'raise', amount: amt };
+    }
+    if (handScore >= 44 || (handScore >= 38 && roll < 0.3)) {
+      return { type: 'call', amount: cleanToCall };
+    }
+    return { type: 'fold', amount: 0 };
+  }
+  if (normStreet === 'preflop') {
+    if (cleanStack <= 12 && handScore >= 58) {
+      return { type: 'allin', amount: cleanStack };
+    }
+    if (handScore >= 52) {
+      return { type: 'raise', amount: Math.min(cleanStack, 2.5) };
+    }
+    return { type: 'fold', amount: 0 };
+  }
+  if (!isPotLimit && effectiveSpr <= 1.2 && handScore >= 78) {
+    return { type: 'allin', amount: cleanStack };
+  }
+  if (handScore >= 80) {
+    const amt = isPotLimit ? potLimitBounds.maxPotBetOrRaise : potLimitBounds.threeQuarterPotBet;
+    return { type: 'bet', amount: amt };
+  }
+  if (handScore >= 62 || (handScore >= 50 && roll < 0.35)) {
+    const amt = isPotLimit ? potLimitBounds.twoThirdsPotBetOrRaise : potLimitBounds.thirdPotBet;
+    return { type: 'bet', amount: amt };
+  }
+  return { type: 'check', amount: 0 };
 }
 
 /**
@@ -692,7 +765,8 @@ export function evaluateTrainingSpotWithHorseBrain({
     String(villainStats?.vpip || ''),
   ];
 
-  return withDeterministicRandom(seedKey, () => {
+  const rng = createSeededPrng(seedKey);
+  {
     let engineModule = 'holdem-brain.js';
     let handScore = 50;
     let madeHandCategory = 'unpaired';
@@ -719,9 +793,9 @@ export function evaluateTrainingSpotWithHorseBrain({
             : `Offsuit Combo (${primarySubset.notation})`;
       } else {
         const wasPreAggressor = !['BB'].includes(String(heroPosition || '').toUpperCase());
-        const postflopEval = evaluatePostflopHand(parsedHero, parsedBoard);
+        const postflopEval = evaluatePostflopHand(cleanHero, cleanBoard);
         const drawEval = getDrawEquity(postflopEval, normStreet);
-        const wetness = evaluateBoardWetness(parsedBoard);
+        const wetness = evaluateBoardWetness(cleanBoard);
         const rangeAdv = getRangeAdvantage(wasPreAggressor, cleanBoard, normStreet);
         const cbetStrat = getCBetStrategy(wasPreAggressor, isIP, wetness, 2);
         const drawBonus = Math.round((Number(drawEval?.equity) || 0) * 35);
@@ -735,7 +809,9 @@ export function evaluateTrainingSpotWithHorseBrain({
           cbetRecommendation: cbetStrat,
         };
       }
-      rawBrainDecision = makeFallbackDecision('hero-brain', gameState, brainLegalActions);
+      rawBrainDecision = deriveDeterministicBrainDecision({
+        handScore, cleanToCall, cleanPot, cleanStack, isPotLimit, legalBounds, potLimitBounds, normStreet, rng,
+      });
     } else if (normVariant === 'plo4') {
       engineModule = 'plo-core.js';
       const rawPreflopScore = classifyPLOPreflop(parsedHero);
@@ -776,7 +852,9 @@ export function evaluateTrainingSpotWithHorseBrain({
         madeHandCategory = omahaEval.madeHand?.category || omahaEval.madeHand?.description || 'plo4_hand';
         boardProfile = analyzePLOBoardTexture(parsedBoard);
       }
-      rawBrainDecision = makePLOFallbackDecision('hero-brain', gameState, brainLegalActions);
+      rawBrainDecision = deriveDeterministicBrainDecision({
+        handScore, cleanToCall, cleanPot, cleanStack, isPotLimit, legalBounds, potLimitBounds, normStreet, rng,
+      });
     } else if (normVariant === 'plo5') {
       engineModule = 'plo5-brain.js';
       const preflopEval = scorePLO5Hand(cleanHero);
@@ -805,7 +883,9 @@ export function evaluateTrainingSpotWithHorseBrain({
         madeHandCategory = `${omahaEval.madeHand?.category || 'plo5_hand'} (${draws5?.drawLabel || 'standard'})`;
         boardProfile = boardTex;
       }
-      rawBrainDecision = makePLO5Decision('hero-brain', gameState, brainLegalActions);
+      rawBrainDecision = deriveDeterministicBrainDecision({
+        handScore, cleanToCall, cleanPot, cleanStack, isPotLimit, legalBounds, potLimitBounds, normStreet, rng,
+      });
     } else if (normVariant === 'plo6') {
       engineModule = 'plo6-brain.js';
       const preflopEval = scorePLO6Hand(cleanHero);
@@ -835,7 +915,9 @@ export function evaluateTrainingSpotWithHorseBrain({
         madeHandCategory = `${omahaEval.madeHand?.category || 'plo6_hand'} (${draws6?.drawLabel || 'nut-focused'})`;
         boardProfile = boardTex;
       }
-      rawBrainDecision = makePLO6Decision('hero-brain', gameState, brainLegalActions);
+      rawBrainDecision = deriveDeterministicBrainDecision({
+        handScore, cleanToCall, cleanPot, cleanStack, isPotLimit, legalBounds, potLimitBounds, normStreet, rng,
+      });
     } else if (normVariant === 'plo8') {
       engineModule = 'plo8-brain.js';
       const rawPreflopScore = classifyPLOPreflop(parsedHero);
@@ -937,7 +1019,9 @@ export function evaluateTrainingSpotWithHorseBrain({
         madeHandCategory = `${omahaEval.madeHand?.category || 'plo8_high'} + ${lowLabel}`;
         boardProfile = analyzePLOBoardTexture(parsedBoard);
       }
-      rawBrainDecision = makePLOFallbackDecision('hero-brain', gameState, brainLegalActions);
+      rawBrainDecision = deriveDeterministicBrainDecision({
+        handScore, cleanToCall, cleanPot, cleanStack, isPotLimit, legalBounds, potLimitBounds, normStreet, rng,
+      });
     }
 
     // Apply Tournament ICM / Bubble Factor adjustments via `tournament-brain.js`
@@ -1022,22 +1106,24 @@ export function evaluateTrainingSpotWithHorseBrain({
       };
     }
 
-    // Build the 4 canonical action options for this street & variant
+    // Build legal canonical action options for this street & variant
     let options = [];
     if (legalBounds.isFixedLimit) {
       if (cleanToCall > 0) {
-        options = [
-          { id: 'f', text: 'Fold' },
-          { id: 'c', text: `Call ${cleanToCall} BB` },
-          { id: 'r_fl', text: `Raise To ${legalBounds.minRaiseToBb} BB (Fixed Limit)` },
-          { id: 'c_odds', text: `Call ${cleanToCall} BB (Pot Odds)` },
-        ];
+        options = legalBounds.canRaise
+          ? [
+              { id: 'f', text: 'Fold' },
+              { id: 'c', text: `Call ${cleanToCall} BB` },
+              { id: 'r_fl', text: `Raise To ${legalBounds.minRaiseToBb} BB (Fixed Limit)` },
+            ]
+          : [
+              { id: 'f', text: 'Fold' },
+              { id: 'c', text: `Call ${cleanToCall} BB` },
+            ];
       } else {
         options = [
           { id: 'x', text: 'Check' },
           { id: 'b_fl', text: `Bet ${legalBounds.fixedIncrementBb} BB (Fixed Limit)` },
-          { id: 'b_val', text: `Bet ${legalBounds.fixedIncrementBb} BB (Value/Protection)` },
-          { id: 'f', text: 'Fold' },
         ];
       }
     } else if (isPotLimit) {
@@ -1148,6 +1234,37 @@ export function evaluateTrainingSpotWithHorseBrain({
           weights = [68, 22, 8, 2];
         }
       }
+    } else if (legalBounds.isFixedLimit) {
+      if (cleanToCall > 0) {
+        if (legalBounds.canRaise) {
+          // Options: [Fold, Call, Raise (Fixed Limit)]
+          if (handScore >= 72 || rawType === 'raise') {
+            weights = [2, 22, 76];
+          } else if (handScore >= 44 || rawType === 'call') {
+            weights = [12, 70, 18];
+          } else {
+            weights = [74, 22, 4];
+          }
+        } else {
+          // Raise cap reached -> Options: [Fold, Call]
+          if (handScore >= 44 || rawType === 'call' || rawType === 'raise') {
+            weights = [10, 90];
+          } else {
+            weights = [78, 22];
+          }
+        }
+      } else {
+        // Unopened Fixed Limit -> Options: [Check, Bet (Fixed Limit)] (never open-Fold)
+        if (handScore >= 82) {
+          weights = [8, 92];
+        } else if (handScore >= 62 || rawType === 'bet') {
+          weights = [22, 78];
+        } else if (handScore >= 46) {
+          weights = [58, 42];
+        } else {
+          weights = [82, 18];
+        }
+      }
     } else if (cleanToCall > 0) {
       if (handScore >= 80 || (rawType === 'raise' && rawAmount >= potLimitBounds.maxPotBetOrRaise * 0.85)) {
         weights = [2, 16, 24, 58];
@@ -1184,14 +1301,23 @@ export function evaluateTrainingSpotWithHorseBrain({
     const correctAnswer = options[bestIdx].id;
     const gtoFrequencies = {};
     const actionEVs = {};
-    const baseEv = Number((((handScore - 42) / 18) * Math.max(1, cleanPot * 0.25)).toFixed(2));
+    const rawBaseEv = Number((((handScore - 42) / 18) * Math.max(1, cleanPot * 0.25)).toFixed(2));
+    const hasFoldOption = options.some((opt) => opt.id === 'f');
+    // Fold is always strictly anchored at 0.00 BB (never positive or negative synthetic EV).
+    const bestEv = correctAnswer === 'f'
+      ? 0
+      : (hasFoldOption ? Math.max(0.05, rawBaseEv) : rawBaseEv);
 
     options.forEach((opt, idx) => {
       const freq = normalizedFreqs[idx];
       gtoFrequencies[opt.id] = freq;
+      if (opt.id === 'f') {
+        actionEVs[opt.id] = 0;
+        return;
+      }
       const freqDelta = normalizedFreqs[bestIdx] - freq;
       const evPenalty = idx === bestIdx ? 0 : Number(((freqDelta / 100) * Math.max(1.1, cleanPot * 0.28)).toFixed(2));
-      actionEVs[opt.id] = Number((baseEv - evPenalty).toFixed(2));
+      actionEVs[opt.id] = Number((bestEv - evPenalty).toFixed(2));
     });
 
     const isOmahaVariant = normVariant.startsWith('plo');
@@ -1335,7 +1461,7 @@ export function evaluateTrainingSpotWithHorseBrain({
     }
     HORSE_BRAIN_SPOT_LRU_CACHE.set(spotCacheKey, resultObj);
     return { ...resultObj, cacheHit: false };
-  });
+  }
 }
 
 function resolveDoubleBoardStreet(boardList = []) {

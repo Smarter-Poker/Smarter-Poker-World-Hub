@@ -18,31 +18,75 @@ function formatEvBb(val) {
   return n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2);
 }
 
+const EQUITY_BUCKET_LABELS = ['Nuts', 'Strong', 'Medium', 'Weak', 'Air'];
+const EQUITY_BUCKET_KEYS = ['nuts', 'strong', 'medium', 'weak', 'air'];
+
+function normalizeEquityBuckets(rawBuckets) {
+  if (!rawBuckets) return [];
+  if (Array.isArray(rawBuckets)) {
+    return rawBuckets.slice(0, 5).map((entry, idx) => ({
+      label: entry?.label || EQUITY_BUCKET_LABELS[idx] || `Bucket ${idx + 1}`,
+      heroPct: Number.isFinite(Number(entry?.heroPct)) ? Number(entry.heroPct) : 0,
+      villainPct: Number.isFinite(Number(entry?.villainPct)) ? Number(entry.villainPct) : 0,
+    }));
+  }
+  if (typeof rawBuckets === 'object' && (rawBuckets.hero || rawBuckets.villain)) {
+    const heroSrc = rawBuckets.hero || {};
+    const villainSrc = rawBuckets.villain || {};
+    return EQUITY_BUCKET_LABELS.map((label, idx) => {
+      const key = EQUITY_BUCKET_KEYS[idx];
+      const hVal = Array.isArray(heroSrc) ? heroSrc[idx] : heroSrc[key];
+      const vVal = Array.isArray(villainSrc) ? villainSrc[idx] : villainSrc[key];
+      return {
+        label,
+        heroPct: Number.isFinite(Number(hVal)) ? Number(hVal) : 0,
+        villainPct: Number.isFinite(Number(vVal)) ? Number(vVal) : 0,
+      };
+    });
+  }
+  return [];
+}
+
 /**
  * Code-split 13x13 Solver Range Matrix Overlay (portaled to document.body so
  * ancestor transform / overflow:hidden never clips the full-screen modal):
+ *   - View toggle: Strategy Matrix vs Hero vs. Villain Equity 5-Bucket Histogram
  *   - Hand-Category Breakdown Filter Pills (Sets/Two Pair+, Top Pair, Middle/Weak Pair, Draws, Air/Bluffs)
  *   - Clickable Suit-Combo Drill-Down with human action labels
- *   - Range Equity & Nut Advantage Bars
+ *   - Range Equity & Nut Advantage Bars + Highlighted Hand Class pulse
  */
 export default function ArenaRangeMatrixOverlay({
   open,
   loading,
   matrixPayload,
   heroHandClass,
+  highlightedHandClass = null,
   onClose,
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedClass, setSelectedClass] = useState(null);
+  const [activeView, setActiveView] = useState('matrix');
 
   useEffect(() => {
     setActiveCategory('all');
     setSelectedClass(null);
+    setActiveView('matrix');
   }, [matrixPayload?.artifactId]);
+
+  useEffect(() => {
+    if (highlightedHandClass) {
+      setSelectedClass(highlightedHandClass);
+      setActiveView('matrix');
+    }
+  }, [highlightedHandClass]);
 
   const matrix = matrixPayload?.matrix || null;
   const why = matrixPayload?.why || null;
   const categories = Array.isArray(matrix?.categoryBreakdown) ? matrix.categoryBreakdown : [];
+  const normalizedBuckets = useMemo(
+    () => normalizeEquityBuckets(why?.equityBuckets || matrix?.equityBuckets),
+    [why?.equityBuckets, matrix?.equityBuckets],
+  );
 
   const actionLabelMap = useMemo(() => {
     const map = {};
@@ -148,6 +192,144 @@ export default function ArenaRangeMatrixOverlay({
               </div>
             )}
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="tablist" aria-label="Range Matrix Views">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeView === 'matrix'}
+                onClick={() => setActiveView('matrix')}
+                style={{
+                  background: activeView === 'matrix' ? 'rgba(14, 165, 233, 0.25)' : '#1e293b',
+                  border: `1px solid ${activeView === 'matrix' ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)'}`,
+                  borderRadius: 6,
+                  color: '#f8fafc',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  padding: '6px 12px',
+                  cursor: 'pointer',
+                }}
+              >
+                13x13 Strategy Grid
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-oop-ip-compare-tab="true"
+                aria-selected={activeView === 'equity'}
+                onClick={() => setActiveView('equity')}
+                style={{
+                  background: activeView === 'equity' ? 'rgba(34, 197, 94, 0.24)' : '#1e293b',
+                  border: `1px solid ${activeView === 'equity' ? '#22c55e' : 'rgba(148, 163, 184, 0.35)'}`,
+                  borderRadius: 6,
+                  color: '#f8fafc',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  padding: '6px 12px',
+                  cursor: 'pointer',
+                }}
+              >
+                Hero Vs. Villain Equity
+              </button>
+            </div>
+
+            {activeView === 'equity' ? (
+              <div
+                data-oop-ip-equity-panel="true"
+                style={{
+                  background: '#1e293b',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  borderRadius: 8,
+                  padding: 12,
+                  display: 'grid',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
+                  <div style={{ background: '#0f172a', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: 6, padding: '8px 10px' }}>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>Hero Range Equity</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8' }}>
+                      {why?.rangeAdvantage?.heroRangeEquityPct ?? '--'}%
+                    </div>
+                  </div>
+                  <div style={{ background: '#0f172a', border: '1px solid rgba(148, 163, 184, 0.25)', borderRadius: 6, padding: '8px 10px' }}>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>Villain Range Equity</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#e2e8f0' }}>
+                      {why?.rangeAdvantage?.villainRangeEquityPct ?? '--'}%
+                    </div>
+                  </div>
+                  <div style={{ background: '#0f172a', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: 6, padding: '8px 10px' }}>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>Nut Advantage Gap</div>
+                    <div
+                      style={{
+                        fontSize: 18,
+                        fontWeight: 800,
+                        color: Number(why?.rangeAdvantage?.nutAdvantageGapPct || 0) >= 0 ? '#6ee7b7' : '#f87171',
+                      }}
+                    >
+                      {Number.isFinite(Number(why?.rangeAdvantage?.nutAdvantageGapPct))
+                        ? `${Number(why.rangeAdvantage.nutAdvantageGapPct) >= 0 ? '+' : ''}${why.rangeAdvantage.nutAdvantageGapPct}%`
+                        : '--'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: '#cbd5e1' }}>
+                    <strong style={{ color: '#f8fafc' }}>5-Bucket Equity Distribution (Nuts / Strong / Medium / Weak / Air)</strong>
+                    <span>
+                      <span style={{ color: '#38bdf8', fontWeight: 700 }}>Hero</span> · <span style={{ color: '#94a3b8', fontWeight: 700 }}>Villain</span>
+                    </span>
+                  </div>
+                  {normalizedBuckets.length > 0 ? (
+                    normalizedBuckets.map((bucket) => (
+                      <div
+                        key={bucket.label}
+                        style={{
+                          background: '#0f172a',
+                          border: '1px solid rgba(148, 163, 184, 0.2)',
+                          borderRadius: 6,
+                          padding: '8px 10px',
+                          display: 'grid',
+                          gap: 5,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                          <strong style={{ color: '#e2e8f0' }}>{bucket.label}</strong>
+                          <span style={{ color: '#cbd5e1' }}>
+                            Hero <strong style={{ color: '#38bdf8' }}>{bucket.heroPct.toFixed(1)}%</strong> · Villain <strong style={{ color: '#94a3b8' }}>{bucket.villainPct.toFixed(1)}%</strong>
+                          </span>
+                        </div>
+                        <div style={{ display: 'grid', gap: 4 }}>
+                          <div style={{ height: 7, background: '#1e293b', borderRadius: 4, overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${Math.max(0, Math.min(100, bucket.heroPct))}%`,
+                                height: '100%',
+                                background: '#38bdf8',
+                              }}
+                            />
+                          </div>
+                          <div style={{ height: 7, background: '#1e293b', borderRadius: 4, overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${Math.max(0, Math.min(100, bucket.villainPct))}%`,
+                                height: '100%',
+                                background: '#64748b',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>
+                      5-Bucket Equity Histogram Is Available On Validated Postflop PioSOLVER Nodes.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
             {categories.length > 0 && (
               <div data-hand-category-breakdown="true" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <button
@@ -201,6 +383,7 @@ export default function ArenaRangeMatrixOverlay({
                   const cls = cellLabel(rIdx, cIdx);
                   const cell = matrix.grid?.[cls];
                   const isHero = cls === heroHandClass;
+                  const isHighlighted = Boolean(highlightedHandClass && cls === highlightedHandClass);
                   const isSelected = cls === (activeCell?.handClass || '');
                   const dimmed = highlightedSet && !highlightedSet.has(cls);
                   const legacy = matrix.legacyGrid?.[cls];
@@ -222,15 +405,19 @@ export default function ArenaRangeMatrixOverlay({
                       type="button"
                       data-allow-small="true"
                       data-training-raw-control="true"
+                      data-highlighted-cell={isHighlighted ? 'true' : undefined}
                       onClick={() => cell && setSelectedClass(cls)}
                       style={{
                         background: bg,
                         opacity: dimmed ? 0.22 : (cell ? 1 : 0.35),
-                        border: isHero
-                          ? '2px solid #ffffff'
-                          : isSelected
-                            ? '2px solid #38bdf8'
-                            : '1px solid rgba(148, 163, 184, 0.18)',
+                        border: isHighlighted
+                          ? '2px solid #22c55e'
+                          : isHero
+                            ? '2px solid #ffffff'
+                            : isSelected
+                              ? '2px solid #38bdf8'
+                              : '1px solid rgba(148, 163, 184, 0.18)',
+                        boxShadow: isHighlighted ? '0 0 0 2px rgba(34, 197, 94, 0.45), 0 0 12px rgba(56, 189, 248, 0.65)' : undefined,
                         borderRadius: 4,
                         padding: '4px 2px',
                         color: '#f8fafc',
@@ -247,6 +434,8 @@ export default function ArenaRangeMatrixOverlay({
                 })
               ))}
             </div>
+              </>
+            )}
 
             {activeCell && (
               <div

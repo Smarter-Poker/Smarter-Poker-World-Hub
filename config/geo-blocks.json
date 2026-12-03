@@ -52,6 +52,7 @@
     "/Portfolio",
     "/Portfolio/",
     "/api/news/subscribe",
+    "/api/retention/unsubscribe",
     "/api/news/email-image",
     "/api/news/wire-rss",
     "/api/news/calendar-ics",

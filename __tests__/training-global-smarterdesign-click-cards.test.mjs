@@ -342,7 +342,7 @@ test('anti-regression: Training chrome CSS never clobbers active states, Phase 8
   assert.match(udt, /aria-pressed=\{showRangeGrid\}/, 'UniversalDynamicTable Range toggle must expose aria-pressed');
   assert.match(udt, /aria-pressed=\{isCurrentBookmarked\}/, 'UniversalDynamicTable Save bookmark button must expose aria-pressed');
 
-  const arena = read('src/components/training/GodModeArena.jsx');
+  const arena = read('src/components/training/GodModeArena.jsx') + '\n' + read('src/components/training/arena/PostSessionReviewScreen.jsx');
   assert.match(arena, /aria-pressed=\{difficulty === d\}/, 'GodModeArena difficulty buttons must expose aria-pressed');
   assert.match(arena, /aria-pressed=\{timerMode === t\.id\}/, 'GodModeArena timer buttons must expose aria-pressed');
 

@@ -25,6 +25,8 @@ function getSupabase() {
 
 export default async function handler(req, res) {
   try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
       withTiming(res);
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });

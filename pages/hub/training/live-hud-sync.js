@@ -301,8 +301,21 @@ export default function LiveHudSyncPage() {
                   role="status"
                 >
                   {lookupStatus.message}
-                  {lookupStatus.hand?.drillHref && (
-                    <p style={{ margin: '8px 0 0' }}><a className={`sd-button sd-primary ${s.button}`} href={lookupStatus.hand.drillHref}>Train This Hand</a></p>
+                  {(lookupStatus.hand?.drillHref || lookupStatus.hand?.matchedSolverNode?.spotLabHref) && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      {lookupStatus.hand?.drillHref && (
+                        <a className={`sd-button sd-primary ${s.button}`} href={lookupStatus.hand.drillHref}>Train This Hand</a>
+                      )}
+                      {lookupStatus.hand?.matchedSolverNode?.spotLabHref && (
+                        <a
+                          data-open-spot-lab-audit="true"
+                          className={`sd-button ${s.button}`}
+                          href={lookupStatus.hand.matchedSolverNode.spotLabHref}
+                        >
+                          Inspect In Spot Lab →
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -347,16 +360,27 @@ export default function LiveHudSyncPage() {
                       <span>Board: <strong className={s.ice}>{Array.isArray(hand.board) && hand.board.length > 0 ? hand.board.join(' ') : 'Preflop'}</strong></span>
                       <span>Recommended: <strong className={s.ice}>{hand.recommendedAction || 'Unavailable'}</strong></span>
                     </p>
-                    <a
-                      data-train-this-hand="true"
-                      data-train-top-imported-leak={hand.leakPriorityRank === 1 ? "true" : undefined}
-                      data-drill-similar-spot-cta="true"
-                      data-hand-id={hand.id}
-                      href={hand.drillHref || trainThisHandHref(hand)}
-                      className={`sd-button sd-primary ${s.button}`}
-                    >
-                      Train This Hand →
-                    </a>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <a
+                        data-train-this-hand="true"
+                        data-train-top-imported-leak={hand.leakPriorityRank === 1 ? "true" : undefined}
+                        data-drill-similar-spot-cta="true"
+                        data-hand-id={hand.id}
+                        href={hand.drillHref || trainThisHandHref(hand)}
+                        className={`sd-button sd-primary ${s.button}`}
+                      >
+                        Train This Hand →
+                      </a>
+                      {hand?.matchedSolverNode?.spotLabHref && (
+                        <a
+                          data-open-spot-lab-audit="true"
+                          href={hand.matchedSolverNode.spotLabHref}
+                          className={`sd-button ${s.button}`}
+                        >
+                          Inspect In Spot Lab →
+                        </a>
+                      )}
+                    </div>
                   </article>
                 ))
               )}

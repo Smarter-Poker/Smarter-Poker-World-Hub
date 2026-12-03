@@ -1337,31 +1337,50 @@ export default function AcademyCoursePlayerPage({
                 })}
 
                 {/* GTO Training Bridge */}
-                {gtoBridges.length > 0 && (
-                  <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'grid', gap: 6 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <Sparkles size={13} aria-hidden="true" /> PRACTICE IN GTO TRAINING GAMES
-                    </div>
-                    {gtoBridges.map((g) => (
-                      <Link
-                        key={g.id}
-                        href={`/hub/training?autoLaunch=${g.id}`}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: 8,
-                          background: 'rgba(96, 165, 250, 0.1)',
-                          border: '1px solid rgba(96, 165, 250, 0.28)',
-                          color: '#DBEAFE',
-                          fontSize: 12.5,
-                          fontWeight: 700,
-                          textDecoration: 'none',
-                        }}
-                      >
-                        {g.name} - {g.focus} →
-                      </Link>
-                    ))}
-                  </div>
-                )}
+                <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'grid', gap: 6 }}>
+                  {gtoBridges.length > 0 && (
+                    <>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <Sparkles size={13} aria-hidden="true" /> PRACTICE IN GTO TRAINING GAMES
+                      </div>
+                      {gtoBridges.map((g) => (
+                        <Link
+                          key={g.id}
+                          href={`/hub/training?autoLaunch=${g.id}`}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            background: 'rgba(96, 165, 250, 0.1)',
+                            border: '1px solid rgba(96, 165, 250, 0.28)',
+                            color: '#DBEAFE',
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          {g.name} - {g.focus} →
+                        </Link>
+                      ))}
+                    </>
+                  )}
+                  <Link
+                    href="/hub/training/spot-lab"
+                    data-academy-spot-lab-bridge="true"
+                    style={{
+                      padding: '9px 10px',
+                      borderRadius: 8,
+                      background: 'rgba(14, 165, 233, 0.18)',
+                      border: '1px solid #38bdf8',
+                      color: '#e2e8f0',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      textDecoration: 'none',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Open Live V31 Spot Lab →
+                  </Link>
+                </div>
               </aside>
 
               {/* Main Lesson OR Interactive Lab Workspace */}

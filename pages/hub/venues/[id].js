@@ -4547,7 +4547,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             <div style={{ margin: '18px 0' }}>
-              <PreSessionWarmupCard contextLabel="Warm Up For Tonight's Room" compact />
+              <PreSessionWarmupCard
+                contextLabel="Warm Up For Tonight's Room"
+                venueName={venue?.name}
+                gameFormat="live"
+                compact
+              />
             </div>
 
             <VenueMobileActionBar

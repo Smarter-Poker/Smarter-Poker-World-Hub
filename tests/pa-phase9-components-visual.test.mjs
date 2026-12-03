@@ -381,9 +381,9 @@ test('4. [LiveSpotQuickEntry] .pa-btn on all interactive buttons, GPU scaleX bul
     assert.match(btnTag, /className="pa-btn"/, `Button missing className="pa-btn": ${btnTag}`);
   }
 
-  // Sign In, Drill This Spot and both confirmed-save outcomes use action links.
+  // Sign In, Drill This Spot, Inspect In Spot Lab, and both confirmed-save outcomes use action links.
   const linkTags = liveSpotSrc.match(/<a\b[\s\S]*?>/g) || [];
-  assert.equal(linkTags.length, 4, 'Expected Sign In, Drill This Spot, Saved Review And Partial Saved Review Links');
+  assert.equal(linkTags.length, 6, 'Expected Sign In, Drill This Spot, Saved Review, Partial Saved Review, And Spot Lab Inspect Links');
   for (const destination of ['href="/auth/login"', 'href={summary.drillHref}', 'href={summary.reviewHref}', 'href={result.summary.reviewHref}']) {
     assert.ok(linkTags.some(tag => tag.includes(destination)), `Missing Action Destination ${destination}`);
   }

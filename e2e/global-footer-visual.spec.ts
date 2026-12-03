@@ -118,6 +118,9 @@ const dynamicSamples: Record<string, string> = {
 const reachableRouteOverrides: Record<string, string> = {
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
+  // "sample" is not a game, so the page 404s and the footer contract never
+  // sees the artwork. Illinois PLO is a live page with the Poker Near Me footer.
+  '/hub/poker-near-me/in/[state]/games/[game]': '/hub/poker-near-me/in/il/games/plo',
   '/hub/venues/[id]': '/hub/venues/1868',
 };
 
@@ -741,7 +744,19 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
         await expect(nav).toHaveAttribute('data-footer-scroll-armed', 'true');
 
         await page.evaluate(() => {
+          document.documentElement.style.minHeight = '400vh';
           document.body.style.minHeight = '400vh';
+          // overflow-x: clip computes overflow-y to auto. WebKit then scrolls
+          // that shell and window.scrollTo never moves, so the footer stays
+          // shown. This contract forces the page tall in order to measure
+          // document travel, so those shells must not keep the scroll.
+          for (const el of document.querySelectorAll('body *')) {
+            const style = getComputedStyle(el);
+            if (style.overflowX === 'clip' || style.overflowX === 'hidden' || style.overflowY === 'auto' || style.overflowY === 'scroll') {
+              el.style.overflowX = 'visible';
+              el.style.overflowY = 'visible';
+            }
+          }
           window.scrollTo(0, 0);
         });
         await page.waitForTimeout(60);

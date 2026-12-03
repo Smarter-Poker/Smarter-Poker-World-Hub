@@ -189,6 +189,32 @@ export function rankImportedHandsByEvLeak(hands = [], defaultVariant = 'nlh') {
 }
 
 let _supabase = null;
+let _solverCandidatesCache = null;
+let _solverCandidatesCacheAt = 0;
+const SOLVER_CANDIDATES_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
 
 function getSupabase() {
   if (!_supabase) {
@@ -321,6 +347,7 @@ function buildDrillHrefForHand(hand, analysis = null, navOptions = {}) {
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 
 export default async function handler(req, res) {
+  attachServerTiming(res);
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Vary', 'Authorization');
   try {
@@ -748,38 +775,47 @@ export default async function handler(req, res) {
     const rankedSyncedHands = rankImportedHandsByEvLeak(syncedHands);
 
     // Match each Club Arena / imported hand to its closest validated PioSOLVER 3.8.0 node
+    // (5-minute module-level cache avoids re-querying 80 full JSONB rows on every POST)
     let solverCandidates = [];
-    try {
-      const { data: spotRows, error: spotErr } = await getSupabase()
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, stack_depth, street, strategy_matrix_v2')
-        .eq('quality_status', 'validated')
-        .in('game_type', ['gto_v31_training_multistreet', 'gto_v31_training_cash_live', 'gto_v31_training_cash_raked', 'gto_v31_cash'])
-        .order('scenario_hash', { ascending: true })
-        .limit(80);
-      if (!spotErr && Array.isArray(spotRows)) {
-        solverCandidates = spotRows
-          .map((r) => {
-            const node = r?.strategy_matrix_v2?.nodes?.[0];
-            const ctx = node?.node_context;
-            const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '').replace(/[\s,]+/g, '');
-            const boardArr = [];
-            for (let i = 0; i + 1 < boardRaw.length; i += 2) boardArr.push(boardRaw.slice(i, i + 2));
-            return {
-              id: r.id,
-              scenarioHash: r.scenario_hash,
-              street: r.street || ctx?.street || 'flop',
-              stackDepth: Number(r.stack_depth || ctx?.depth_bucket || 100),
-              heroPosition: ctx?.hero_position || null,
-              villainPosition: ctx?.opponent_position || null,
-              textureClass: ctx?.texture_class || null,
-              board: boardArr,
-            };
-          })
-          .filter((c) => c.id && c.board.length >= 3);
+    if (_solverCandidatesCache && Date.now() - _solverCandidatesCacheAt < SOLVER_CANDIDATES_CACHE_TTL_MS) {
+      solverCandidates = _solverCandidatesCache;
+    } else {
+      try {
+        const { data: spotRows, error: spotErr } = await getSupabase()
+          .from('solved_spots_gold')
+          .select('id, scenario_hash, stack_depth, street, strategy_matrix_v2')
+          .eq('quality_status', 'validated')
+          .in('game_type', ['gto_v31_training_multistreet', 'gto_v31_training_cash_live', 'gto_v31_training_cash_raked', 'gto_v31_cash'])
+          .order('scenario_hash', { ascending: true })
+          .limit(80);
+        if (!spotErr && Array.isArray(spotRows)) {
+          solverCandidates = spotRows
+            .map((r) => {
+              const node = r?.strategy_matrix_v2?.nodes?.[0];
+              const ctx = node?.node_context;
+              const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '').replace(/[\s,]+/g, '');
+              const boardArr = [];
+              for (let i = 0; i + 1 < boardRaw.length; i += 2) boardArr.push(boardRaw.slice(i, i + 2));
+              return {
+                id: r.id,
+                scenarioHash: r.scenario_hash,
+                street: r.street || ctx?.street || 'flop',
+                stackDepth: Number(r.stack_depth || ctx?.depth_bucket || 100),
+                heroPosition: ctx?.hero_position || null,
+                villainPosition: ctx?.opponent_position || null,
+                textureClass: ctx?.texture_class || null,
+                board: boardArr,
+              };
+            })
+            .filter((c) => c.id && c.board.length >= 3);
+          if (solverCandidates.length > 0) {
+            _solverCandidatesCache = solverCandidates;
+            _solverCandidatesCacheAt = Date.now();
+          }
+        }
+      } catch (_) {
+        solverCandidates = [];
       }
-    } catch (_) {
-      solverCandidates = [];
     }
 
     for (const h of rankedSyncedHands) {

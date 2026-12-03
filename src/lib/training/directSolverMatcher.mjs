@@ -570,6 +570,14 @@ export async function findSolvedSpotV2Match(db, hand, point) {
   return matchedCandidates[0];
 }
 
+const MEMORY_CHART_HERO_SEATS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const MEMORY_CHART_JAM_OPENERS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+const MEMORY_CHART_RAISE_OPENERS = new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
+
+function seatToChartToken(seat) {
+  return String(seat ?? '').trim().toLowerCase().replace('+', 'p');
+}
+
 function mapChartAction(cell, point, villainAction) {
   const played = String(point?.action || '').toLowerCase();
   const keys = Object.keys(cell || {});
@@ -577,8 +585,11 @@ function mapChartAction(cell, point, villainAction) {
   if (played === 'call' && keys.includes('call')) return 'call';
   if (played === 'allin') {
     if (keys.includes('push')) return 'push';
-    // When BB faces an SB shove and calls all-in (shorter stack), Club Arena records 'all_in' -> 'allin'.
-    if (villainAction === 'sb_push' && keys.includes('call')) return 'call';
+    // When hero in SB/BB faces an earlier seat's all-in shove (`<seat>_push`) and calls all-in,
+    // Club Arena records 'all_in' -> 'allin'.
+    if (typeof villainAction === 'string' && villainAction.endsWith('_push') && keys.includes('call')) {
+      return 'call';
+    }
     return null;
   }
   if ((played === 'raise' || played === 'bet') && keys.includes('raise')) {
@@ -592,11 +603,62 @@ function hasPriorPreflopCalls(point) {
   return prior.some(a => String(a?.action || '').toLowerCase() === 'call');
 }
 
+function candidateMemoryChartGameTypes(hand, villainAction) {
+  if (hand?.format === 'cash') return ['Cash'];
+  const isPko = Boolean(
+    hand?.isPKO
+    || hand?.isPko
+    || hand?.pko
+    || /pko|bounty/i.test(String(hand?.tournamentType || hand?.gameType || '')),
+  );
+  const isLateStage = Boolean(
+    hand?.isLateStage
+    || /late|final|bubble/i.test(String(hand?.stage || hand?.tournamentStage || '')),
+  );
+  const tableSize = Number(hand?.tableSize);
+  const out = [];
+  const add = (gt) => { if (gt && !out.includes(gt)) out.push(gt); };
+
+  if (isPko) {
+    if (isLateStage) {
+      add('Tournament_PKO_6max_late');
+      add('Tournament_PKO_6max');
+    } else {
+      add('Tournament_PKO_6max');
+      add('Tournament_PKO_6max_late');
+    }
+  }
+  if (typeof villainAction === 'string' && villainAction.endsWith('_raise')) {
+    // Resteal charts (`<seat>_raise`) live under Tournament_6max_bba / Tournament_9max_bba / Tournament_PKO_6max
+    if (tableSize >= 7) add('Tournament_9max_bba');
+    add('Tournament_6max_bba');
+    if (tableSize === 3) add('Tournament_3max_bba');
+    add('Tournament');
+    return out;
+  }
+  if (typeof villainAction === 'string' && villainAction.endsWith('_push') && villainAction !== 'sb_push') {
+    if (tableSize >= 7) add('Tournament_9max_bba');
+    else if (tableSize === 3) add('Tournament_3max_bba');
+    else add('Tournament_6max_bba');
+    add('Tournament_6max_bba');
+    add('Tournament_9max_bba');
+    add('Tournament');
+    return out;
+  }
+  if (tableSize >= 7) add('Tournament_9max_bba');
+  else if (tableSize === 6) add('Tournament_6max_bba');
+  else if (tableSize === 3) add('Tournament_3max_bba');
+  add('Tournament');
+  return out;
+}
+
 /**
- * Exact preflop push/fold chart match against `public.memory_charts_gold`.
- * Covers both Cash and Tournament short-stack spots (2..20bb, 25bb) when hero's
- * stack, position, and villain action match the chart's unique index exactly.
- * Treats missing hands in a valid non-empty sparse chart as pure folds (`{ fold: 1 }`).
+ * Exact preflop push/fold, facing-shove, resteal, and PKO chart match against
+ * `public.memory_charts_gold`. Covers unopened (`fold_to_hero`), facing-jam
+ * (`<seat>_push`), and facing-open resteal (`<seat>_raise`) spots across Cash,
+ * Tournament, multiway BBA, and PKO charts when hero's stack, position, and
+ * villain action match the chart index exactly. Treats omitted hands in a valid
+ * non-empty sparse chart as pure folds (`{ fold: 1 }`).
  */
 export async function findMemoryChartMatch(db, hand, point) {
   if (!db || typeof db.from !== 'function') return null;
@@ -607,42 +669,66 @@ export async function findMemoryChartMatch(db, hand, point) {
   if (!notation) return null;
 
   const pos = String(point?.position || '').toUpperCase();
-  if (!['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].includes(pos)) return null;
+  if (!MEMORY_CHART_HERO_SEATS.has(pos)) return null;
 
   const stackDepth = nearestExactStack(resolveSolverStackDepthBb(hand, point), MEMORY_CHART_STACKS);
   if (stackDepth === null) return null;
 
-  // Reject limped or multiway pots — memory_charts_gold push/fold charts apply strictly
-  // to unopened (`fold_to_hero`) or heads-up SB-shove (`sb_push`) spots.
+  // Reject limped or cold-called multiway pots: push/fold, facing-jam, and resteal
+  // charts assume everyone between the opener and hero folded with zero prior callers.
   if (hasPriorPreflopCalls(point)) return null;
 
   let villainAction = null;
+  let matchedVillainSeat = null;
   if (point.nodeClass === 'preflop_open') {
     villainAction = 'fold_to_hero';
-  } else if (
-    point.nodeClass === 'preflop_facing_raise'
-    && pos === 'BB'
-    && String(point.villainPosition || '').toUpperCase() === 'SB'
-    && Array.isArray(point.priorActions)
-    && point.priorActions.some(a => String(a?.position || '').toUpperCase() === 'SB' && String(a?.action || '').toLowerCase() === 'allin')
-  ) {
-    villainAction = 'sb_push';
+  } else if (point.nodeClass === 'preflop_facing_raise') {
+    const prior = Array.isArray(point.priorActions) ? point.priorActions : [];
+    const priorAgg = prior.filter(a => ['allin', 'push', 'shove', 'raise', 'bet'].includes(String(a?.action || '').toLowerCase()));
+    if (priorAgg.length === 1) {
+      const openerAct = String(priorAgg[0]?.action || '').toLowerCase();
+      const openerSeat = String(priorAgg[0]?.position || point.villainPosition || '').toUpperCase();
+      if (openerSeat && openerSeat !== pos) {
+        if (['allin', 'push', 'shove'].includes(openerAct)) {
+          // Facing an earlier seat's first-in all-in jam (`<seat>_push`) from SB or BB
+          if (
+            MEMORY_CHART_JAM_OPENERS.has(openerSeat)
+            && (pos === 'BB' || (pos === 'SB' && openerSeat !== 'SB'))
+          ) {
+            villainAction = `${seatToChartToken(openerSeat)}_push`;
+            matchedVillainSeat = openerSeat;
+          }
+        } else if (['raise', 'bet'].includes(openerAct)) {
+          // Facing an earlier seat's first-in raise (`<seat>_raise` resteal / re-jam chart)
+          if (MEMORY_CHART_RAISE_OPENERS.has(openerSeat)) {
+            villainAction = `${seatToChartToken(openerSeat)}_raise`;
+            matchedVillainSeat = openerSeat;
+          }
+        }
+      }
+    }
   }
   if (!villainAction) return null;
 
-  const gameType = hand.format === 'tournament' ? 'Tournament' : 'Cash';
+  const candidateGameTypes = candidateMemoryChartGameTypes(hand, villainAction);
   let row = null;
   try {
-    const res = await db
-      .from('memory_charts_gold')
-      .select('chart_id, game_type, stack_depth, hero_position, villain_action, hand_matrix')
-      .eq('game_type', gameType)
-      .eq('stack_depth', stackDepth)
-      .eq('hero_position', pos)
-      .eq('villain_action', villainAction)
-      .maybeSingle();
-    if (res?.error || !res?.data) return null;
-    row = res.data;
+    for (const gameType of candidateGameTypes) {
+      const res = await db
+        .from('memory_charts_gold')
+        .select('chart_id, game_type, stack_depth, hero_position, villain_action, hand_matrix')
+        .eq('game_type', gameType)
+        .eq('stack_depth', stackDepth)
+        .eq('hero_position', pos)
+        .eq('villain_action', villainAction)
+        .maybeSingle();
+      if (res?.error) return null;
+      if (res?.data) {
+        row = res.data;
+        break;
+      }
+    }
+    if (!row) return null;
   } catch (_) {
     return null;
   }
@@ -657,7 +743,7 @@ export async function findMemoryChartMatch(db, hand, point) {
   const rawCell = matrix[notation];
   let cell;
   if (rawCell === undefined || rawCell === null) {
-    cell = villainAction === 'sb_push' ? { call: 0, fold: 1 } : { push: 0, fold: 1 };
+    cell = villainAction.endsWith('_push') ? { call: 0, fold: 1 } : { push: 0, fold: 1 };
   } else if (typeof rawCell === 'object' && !Array.isArray(rawCell)) {
     cell = rawCell;
   } else {
@@ -686,7 +772,7 @@ export async function findMemoryChartMatch(db, hand, point) {
     questionId: `mcg:${row.chart_id}`,
     gameId: hand.format === 'tournament' ? 'mtt-001' : 'cash-001',
     spotType: `preflop_${villainAction}_${stackDepth}bb`,
-    villainPosition: villainAction === 'sb_push' ? 'SB' : null,
+    villainPosition: matchedVillainSeat,
     solverSource: 'MEMORY_CHARTS_GOLD',
     solverAction: normalizeActionLabel(optKey),
     selectedFrequency,

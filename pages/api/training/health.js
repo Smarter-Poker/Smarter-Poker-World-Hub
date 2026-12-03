@@ -51,13 +51,15 @@ export default async function handler(req, res) {
             cacheFloorTargetPerGame: 20,
             minQuestionsPerSolverGame: null,
             gamesBelowFloor: [],
+            customSolveQueueStalled: null,
             maxExploitabilityPct: 0.5,
         };
 
         // 1. Supabase connectivity & exact Training SLO telemetry
         try {
             const supabase = getSupabase();
-            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes] = await Promise.all([
+            const stalledCutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes, stalledQueueRes] = await Promise.all([
                 supabase.from('training_progress').select('id').limit(1),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
                 supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO').eq('source_classification', 'SOLVER_EXACT'),
@@ -65,6 +67,7 @@ export default async function handler(req, res) {
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').in('game_type', ['gto_v31_tourney_icm', 'gto_v31_training_mtt_icm']),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').eq('game_type', 'gto_v31_training_multistreet'),
                 supabase.rpc('training_solver_cache_game_counts_v1'),
+                supabase.from('training_custom_solve_queue').select('id', { count: 'exact', head: true }).in('status', ['queued', 'running']).lt('created_at', stalledCutoffIso),
             ]);
 
             checks.supabase = probeRes.error ? 'degraded' : 'ok';
@@ -73,6 +76,7 @@ export default async function handler(req, res) {
             if (!chartsRes.error && Number.isFinite(chartsRes.count)) slo.chartFamiliesAvailable = chartsRes.count;
             if (!icmRes.error && Number.isFinite(icmRes.count)) slo.icmPostflopSpots = icmRes.count;
             if (!chainRes.error && Number.isFinite(chainRes.count)) slo.multistreetChainSpots = chainRes.count;
+            if (!stalledQueueRes.error && Number.isFinite(stalledQueueRes.count)) slo.customSolveQueueStalled = stalledQueueRes.count;
             if (!perGameRes.error && Array.isArray(perGameRes.data)) {
                 const counts = new Map();
                 for (const row of perGameRes.data) {
@@ -89,6 +93,9 @@ export default async function handler(req, res) {
                 }
             }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
+            const cacheFloorHealthy = slo.gamesBelowFloor.length === 0
+                && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+            checks.cacheFloor = cacheFloorHealthy ? 'ok' : 'degraded';
             if (probeRes.error) {
                 checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
                 console.warn('[TrainingHealth] Database probe failed:', probeRes.error.code || probeRes.error.message || probeRes.error);
@@ -96,12 +103,15 @@ export default async function handler(req, res) {
         } catch (err) {
             checks.supabase = 'down';
             checks.solverStore = 'down';
+            checks.cacheFloor = 'down';
             checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
             console.warn('[TrainingHealth] Database probe threw:', err?.message || err);
         }
 
         const latencyMs = Date.now() - start;
-        const overallStatus = checks.supabase === 'ok' && checks.solverStore === 'ok' ? 'ok' : 'degraded';
+        const cacheFloorOk = slo.gamesBelowFloor.length === 0
+            && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+        const overallStatus = checks.supabase === 'ok' && checks.solverStore === 'ok' && cacheFloorOk ? 'ok' : 'degraded';
 
         return res.status(overallStatus === 'ok' ? 200 : 503).json({
             status: overallStatus,

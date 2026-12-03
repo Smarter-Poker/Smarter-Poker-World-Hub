@@ -76,8 +76,32 @@ function isServableV31Row(row) {
   return Boolean(read.ok && Array.isArray(read.spot?.servingBlockers) && read.spot.servingBlockers.length === 0);
 }
 
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
+
 export default async function handler(req, res) {
   withTiming(res);
+  attachServerTiming(res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -117,33 +141,35 @@ export default async function handler(req, res) {
         return res.status(200).json(cached.value);
       }
 
-      // Paginated query strictly over turn nodes so flop/river rows cannot truncate available flops
-      const rows = [];
-      const PAGE_SIZE = 500;
-      for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
-        const { data, error } = await supabase
-          .from('solved_spots_gold')
-          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
-          .eq('quality_status', 'validated')
-          .eq('game_type', 'gto_v31_training_multistreet')
-          .eq('street', 'turn')
-          .order('scenario_hash', { ascending: true })
-          .range(offset, offset + PAGE_SIZE - 1);
-        if (error) {
-          reportApiError(error, req);
-          return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+      // Paginated strictly over turn nodes so flop/river rows cannot truncate available flops
+      let byFlop = new Map();
+      {
+        const rows = [];
+        const PAGE_SIZE = 500;
+        for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
+          const { data, error } = await supabase
+            .from('solved_spots_gold')
+            .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+            .eq('quality_status', 'validated')
+            .eq('game_type', 'gto_v31_training_multistreet')
+            .eq('street', 'turn')
+            .order('scenario_hash', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
+          if (error) {
+            reportApiError(error, req);
+            return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+          }
+          if (!Array.isArray(data) || data.length === 0) break;
+          rows.push(...data);
+          if (data.length < PAGE_SIZE) break;
         }
-        if (!Array.isArray(data) || data.length === 0) break;
-        rows.push(...data);
-        if (data.length < PAGE_SIZE) break;
-      }
 
-      const byFlop = new Map();
-      for (const r of rows) {
-        const meta = summarizeTreeNode(r);
-        if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
-        if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
-        byFlop.get(meta.rootBoard).push({ row: r, meta });
+        for (const r of rows) {
+          const meta = summarizeTreeNode(r);
+          if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
+          if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
+          byFlop.get(meta.rootBoard).push({ row: r, meta });
+        }
       }
       const availableFlops = [...byFlop.keys()].sort();
       if (resolvedFlopFilter && !byFlop.has(resolvedFlopFilter)) {

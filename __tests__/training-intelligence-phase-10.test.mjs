@@ -44,7 +44,7 @@ test('the complete reporting family adopts one intelligence-rail shell', () => {
 test('aggregate reports expose an honest solver-integrity boundary', () => {
   const source = read('pages/hub/training/aggregate.js');
   assert.match(source, /aggregate-boundary/);
-  assert.match(source, /Aggregate Reports Are Paused/);
+  assert.match(source, /\/api\/training\/texture-aggregate/);
   assert.match(source, /Canonical Row Identity/);
   assert.match(source, /Complete Solver Lineage/);
   assert.match(source, /Documented Weighting/);
