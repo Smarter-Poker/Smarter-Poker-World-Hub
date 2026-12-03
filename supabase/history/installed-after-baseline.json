@@ -967,6 +967,18 @@
       "sha256": "5555f068230aae692b79e94a6aab291e28ce5a6823a6f6dd5ad2c366d3de3d3c",
       "installedVersion": "20261202232929",
       "installedName": "invoice_outstanding_reader_and_one_tap_mark_paid"
+    },
+    {
+      "path": "supabase/migrations/20261203005628_agent_weekly_statement_ledger.sql",
+      "sha256": "a26f5f1396d024232294f8251612d22338fe09703df390bf3a9f1a7c69d20eef",
+      "installedVersion": "20261203011647",
+      "installedName": "agent_weekly_statement_ledger"
+    },
+    {
+      "path": "supabase/migrations/20261203005629_agent_weekly_statement_card_and_monday_delivery.sql",
+      "sha256": "07efa037f254cbb86b9b259af7aa01517d4806d263c4b5988a3a7a9da1d0dd3b",
+      "installedVersion": "20261203011834",
+      "installedName": "agent_weekly_statement_card_and_monday_delivery"
     }
   ]
 }

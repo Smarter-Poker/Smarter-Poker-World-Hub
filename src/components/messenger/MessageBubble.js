@@ -4,6 +4,7 @@ import { defaultTheme } from './MessengerTheme';
 import { Avatar } from './Avatar';
 import { Phone, PhoneMissed, Video } from 'lucide-react';
 import AccountingInvoiceCard from './AccountingInvoiceCard';
+import AgentStatementCard from './AgentStatementCard';
 import InvoicePaymentStatus from './InvoicePaymentStatus';
 import CashoutRequestActions, { formatChips } from './CashoutRequestActions';
 import ReliabilityIncidentControls, { ReliabilityMessageHeader, ReliabilityMessageDelete } from './ReliabilityIncidentControls';
@@ -693,7 +694,7 @@ export function MessageBubble({
 }) {
     const senderIsVip = sender?.is_vip || false;
     const isInvoice = message?.message_type === 'invoice';
-    const isFinancialDocument = isInvoice || (message?.media_metadata || message?.metadata)?.kind === 'weekly_agent_transaction_summary';
+    const isFinancialDocument = isInvoice || ['weekly_agent_transaction_summary', 'agent_weekly_statement'].includes((message?.media_metadata || message?.metadata)?.kind);
     const [showReactions, setShowReactions] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
     const [reactions, setReactions] = useState(message?.reactions || []);
@@ -1180,6 +1181,11 @@ export function MessageBubble({
                             (meta?.accounting_verified === true || isUnverifiedCorrectionPlaceholder(meta))) {
                             return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
+                        }
+                        // Weekly agent statement, sent with the Monday invoice. The
+                        // card reads the live statement through the authorized reader.
+                        if (meta?.kind === 'agent_weekly_statement') {
+                            return <AgentStatementCard meta={meta} content={content} theme={C} />;
                         }
                         // Auto-sent cashout request from the player to their agent.
                         // The card reads the live request; Accept / Cancel are

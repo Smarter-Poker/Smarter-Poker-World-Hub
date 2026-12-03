@@ -58,6 +58,7 @@ const MessageBubble = compiled('../src/components/messenger/MessageBubble.js', n
     './Avatar': { Avatar: Nothing },
     './InvoicePaymentStatus': { __esModule: true, default: Nothing },
     './AccountingInvoiceCard': { __esModule: true, default: Nothing },
+    './AgentStatementCard': { __esModule: true, default: Nothing },
     './CashoutRequestActions': { __esModule: true, default: Nothing, formatChips: String },
     '../../lib/authUtils': { getAccessToken: () => null, authedFetch: async () => ({}) },
     '../../lib/accountingMessage.mjs': accounting,
