@@ -285,6 +285,7 @@ export function rankEntriesForReceipt(entries, route) {
         return s;
     };
     return (Array.isArray(entries) ? entries : [])
+        .filter((e) => e && !e._isTripSummary && e.category !== 'trip_summary')
         .map((e, i) => ({ e, i, s: score(e) }))
         .sort((a, b) => b.s - a.s || a.i - b.i)
         .map((x) => x.e);
@@ -333,13 +334,14 @@ export function ledgerEntryFromReceipt(route, context = {}) {
         if (!category) return null;
         if (category === 'poker_mtt') {
             const buyIn = toNumber(prefill.buy_in_amount ?? prefill.gross_in);
-            if (buyIn === null) return null;
+            const grossIn = toNumber(prefill.gross_in ?? prefill.buy_in_amount);
+            if (grossIn === null) return null;
             return {
                 ...base,
                 category,
-                gross_in: buyIn,
+                gross_in: grossIn,
                 gross_out: 0,
-                buy_in_amount: buyIn,
+                buy_in_amount: buyIn ?? grossIn,
                 tournament_name: prefill.tournament_name || null,
                 game_type: prefill.game_type || null,
             };

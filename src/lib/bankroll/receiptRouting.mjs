@@ -180,11 +180,16 @@ export function routeScan(scan) {
     switch (s.documentType) {
         case 'tournament_buyin': {
             const buyIn = s.buyIn ?? s.amount;
+            const totalIn = s.amount !== null
+                ? s.amount
+                : (s.buyIn !== null && s.fee !== null
+                    ? Math.round((s.buyIn + s.fee) * 100) / 100
+                    : buyIn);
             return {
                 destination: DESTINATIONS.SESSION,
                 label: 'Log This Tournament Buy-In',
-                summary: describe('Tournament Buy-In', s.tournamentName || s.vendor, buyIn, s.date),
-                autoFile: confident && buyIn !== null,
+                summary: describe('Tournament Buy-In', s.tournamentName || s.vendor, totalIn, s.date),
+                autoFile: confident && totalIn !== null,
                 prefill: {
                     ...base,
                     entryKind: 'tournament',
@@ -192,7 +197,7 @@ export function routeScan(scan) {
                     buy_in_amount: buyIn,
                     tournament_name: s.tournamentName || '',
                     location_name: s.vendor,
-                    gross_in: buyIn,
+                    gross_in: totalIn,
                     fee: s.fee,
                     game_type: s.gameType || 'nlhe',
                 },

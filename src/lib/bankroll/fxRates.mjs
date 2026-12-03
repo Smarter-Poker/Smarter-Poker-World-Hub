@@ -48,16 +48,24 @@ const positive = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0 && 
  */
 export function parseEcbDaily(xml) {
   if (typeof xml !== 'string' || !xml.includes('Cube')) return { error: 'not an ECB reference rate file' };
-  const day = /<Cube\s+time\s*=\s*["']([^"']+)["']/.exec(xml);
-  const asOf = day ? realDay(day[1]) : null;
-  if (!asOf) return { error: 'no reference day' };
+  let asOf = null;
   const perEur = {};
-  const pair = /<Cube\s+currency\s*=\s*["']([A-Z]{3})["']\s+rate\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']\s*\/?>/g;
-  let match;
-  while ((match = pair.exec(xml)) !== null) {
-    const rate = Number(match[2]);
-    if (positive(rate) && !Object.hasOwn(perEur, match[1])) perEur[match[1]] = rate;
+  const cubeTag = /<Cube\b([^>]*)>/g;
+  let tagMatch;
+  while ((tagMatch = cubeTag.exec(xml)) !== null) {
+    const attrs = tagMatch[1];
+    if (!asOf) {
+      const timeAttr = /\btime\s*=\s*["']([^"']+)["']/.exec(attrs);
+      if (timeAttr) asOf = realDay(timeAttr[1]);
+    }
+    const currAttr = /\bcurrency\s*=\s*["']([A-Z]{3})["']/.exec(attrs);
+    const rateAttr = /\brate\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']/.exec(attrs);
+    if (currAttr && rateAttr) {
+      const rate = Number(rateAttr[1]);
+      if (positive(rate) && !Object.hasOwn(perEur, currAttr[1])) perEur[currAttr[1]] = rate;
+    }
   }
+  if (!asOf) return { error: 'no reference day' };
   if (!Object.keys(perEur).length) return { error: 'no rates' };
   return { asOf, perEur };
 }

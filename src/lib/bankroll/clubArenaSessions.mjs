@@ -257,14 +257,14 @@ export function groupTournamentEntries(legs, { ticketAwards = [] } = {}) {
       t.ticketInCents += cents;
     } else if (isIn) {
       t.debitCents += cents;
-      if (leg.category === 'tournament_buyin') {
+      if (leg.category === 'tournament_buyin' || leg.category === 'spin_entry') {
         if (t.entries === 0) t.firstEntryCents = cents;
         t.entries += 1;
         t.entryCents += cents;
       } else if (leg.category === 'addon') { t.addons += 1; t.addonCents += cents; }
       else t.rebuys += 1;
     } else if (leg.category === 'bounty') t.bountyCents += cents;
-    else if (leg.category === 'refund') t.refundCents += cents;
+    else if (leg.category === 'refund' || leg.category === 'tournament_refund') t.refundCents += cents;
     else t.prizeCents += cents;
   }
   for (const award of ticketAwards || []) {
@@ -396,22 +396,36 @@ export function buildClubArenaSessions({
   }
 
   for (const t of tournaments) {
-    if (Date.parse(t.firstLegAt) < since) continue;
     const club = get(clubs, t.clubId);
     if (club && club.asset === 'diamonds') { notes.diamonds += 1; continue; }
     const info = get(tournamentRows, t.key);
-    if (!info) { notes.unreadableTournaments += 1; continue; }
-    if (isCancelledTournament(info)) { notes.cancelledTournaments += 1; continue; }
-    if (!isFinishedTournament(info)) { notes.unfinishedTournaments += 1; continue; }
+    if (!info) {
+      if (Date.parse(t.firstLegAt) < since) continue;
+      notes.unreadableTournaments += 1;
+      continue;
+    }
+    if (isCancelledTournament(info)) {
+      if (Date.parse(t.firstLegAt) < since) continue;
+      notes.cancelledTournaments += 1;
+      continue;
+    }
+    if (!isFinishedTournament(info)) {
+      if (Date.parse(t.firstLegAt) < since) continue;
+      notes.unfinishedTournaments += 1;
+      continue;
+    }
+    const placing = get(placings, t.key);
+    const stakeCents = Math.max(0, t.debitCents - t.refundCents);
+    const outCents = t.prizeCents + t.bountyCents;
+    // A player who registered and unregistered for a full refund never played the tournament.
+    if (t.refundCents > 0 && stakeCents === 0 && outCents === 0) continue;
+    const endAt = placing?.eliminated_at || info.ended_at || t.lastLegAt;
+    const startAt = info.started_at && Date.parse(info.started_at) <= Date.parse(endAt) ? info.started_at : t.firstLegAt;
+    if (Date.parse(startAt) < since) continue;
     // A prize with no entry leg in the window is either a free entry (freeroll,
     // ticket, union promo) or the tail of an entry made before the read window.
     // Only the first is this window's session.
     if (t.entries === 0 && !(info.started_at && Date.parse(info.started_at) >= since)) continue;
-    const placing = get(placings, t.key);
-    const stakeCents = Math.max(0, t.debitCents - t.refundCents);
-    const outCents = t.prizeCents + t.bountyCents;
-    const endAt = placing?.eliminated_at || info.ended_at || t.lastLegAt;
-    const startAt = info.started_at && Date.parse(info.started_at) <= Date.parse(endAt) ? info.started_at : t.firstLegAt;
     const row = {
       kind: 'mtt', key: t.key, clubId: t.clubId, clubName: club?.name || null,
       title: info.name || 'Tournament', stakes: null,
@@ -612,12 +626,14 @@ export async function fetchLoggedMarkers(supabase, userId) {
       .from('bankroll_ledger')
       .select('id, external_ref')
       .eq('user_id', userId)
+      .eq('is_revision', false)
       .like('external_ref', `${EXTERNAL_REF_PREFIX}%`)
       .order('id', { ascending: true }), 'Your Bankroll Ledger'),
     readAllPages(() => supabase
       .from('bankroll_ledger')
       .select('id, notes')
       .eq('user_id', userId)
+      .eq('is_revision', false)
       .ilike('notes', '%[club-arena:%')
       .order('id', { ascending: true }), 'Your Bankroll Ledger'),
   ]);

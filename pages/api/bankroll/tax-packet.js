@@ -63,8 +63,9 @@ export default async function handler(req, res) {
         .order('id', { ascending: true }));
       gigs = await fetchAllRows(() => getSupabase()
         .from('toke_gigs')
-        .select('id, start_date, venue_name, mileage')
+        .select('id, start_date, venue_name, mileage, status')
         .eq('user_id', user.id)
+        .neq('status', 'deleted')
         .gte('start_date', startDate)
         .lte('start_date', endDate)
         .order('start_date', { ascending: true })
