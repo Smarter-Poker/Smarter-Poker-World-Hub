@@ -67,7 +67,9 @@ import { measuredActionFrequencies } from '../../../lib/training/decisionCoachin
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
 import {
     CLUB_ARENA_GEOMETRY_SOURCE,
-    CLUB_ARENA_SEAT_LAYOUTS,
+    TRAINING_SEAT_CONFIGS as SEAT_CONFIGS,
+    getHeroSeatIndex,
+    positionSeatIndex,
     clubArenaSeatPortrait,
     clubArenaHeroClearPx,
     clubArenaChipPosition,
@@ -698,25 +700,6 @@ function StreakToast({ message }) {
 // SEAT POSITIONS — 9-Max Layout (portrait orientation)
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Entry 0 is ALWAYS hero and the rest run clockwise from him. Coordinates are
-// the current Club Arena rings, while names remain Training's position labels.
-const SEAT_NAMES = {
-    9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'],
-    6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
-    3: ['BTN', 'SB', 'BB'],
-    2: ['BTN/SB', 'BB'],
-};
-const SEAT_CONFIGS = Object.fromEntries(
-    Object.entries(CLUB_ARENA_SEAT_LAYOUTS).map(([count, ring]) => [
-        count,
-        ring.map((position, index) => ({
-            id: index,
-            name: SEAT_NAMES[count][index],
-            ...position,
-        })),
-    ]),
-);
-
 // Height of the strip reserved under the felt on a phone for the countdown and
 // the question pill. Every pixel here comes straight off the felt, so it is
 // exactly the compact 42px countdown plate plus a hairline.
@@ -998,89 +981,6 @@ function buildCandidateRunoutCards(heroCards = [], boardCards = []) {
         { key: 'board_pairer', label: 'Board Pairer', card: boardPairer },
         { key: 'low_brick', label: 'Low Brick', card: lowBrick },
     ];
-}
-
-// Render miniature inline card images for question text
-// Parse hero position from string to seat index
-// Account for different table sizes having different position mappings
-function getHeroSeatIndex(heroPosition, playerCount) {
-    const normalized = (heroPosition || 'BTN').toUpperCase().trim();
-
-    // Position mappings for different table sizes
-    const positionMaps = {
-        9: {
-            'BTN': 0, 'BUTTON': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3,
-            'UTG+1': 4,
-            'MP': 5, 'MIDDLE': 5, 'UTG+2': 5,
-            'MP+1': 6, 'LJ': 6, 'LOJACK': 6,
-            'HJ': 7, 'HIJACK': 7,
-            'CO': 8, 'CUTOFF': 8,
-        },
-        6: {
-            'BTN': 0, 'BUTTON': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'LJ': 3, 'LOJACK': 3,
-            'HJ': 4, 'HIJACK': 4, 'MP': 4, 'MIDDLE': 4,
-            'CO': 5, 'CUTOFF': 5,
-        },
-        3: {
-            'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0,
-            'SB': 1, 'SMALL BLIND': 1,
-            'BB': 2, 'BIG BLIND': 2,
-        },
-        2: {
-            'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0,
-            'SB': 0, 'SMALL BLIND': 0,
-            'BB': 1, 'BIG BLIND': 1,
-        }
-    };
-
-    const map = positionMaps[playerCount] || positionMaps[6];
-    return map[normalized] ?? 0;
-}
-
-/**
- * Seat index for ANY position name, or null when the ring has no seat for it.
- *
- * getHeroSeatIndex's `?? 0` fallback is right for hero -- hero must sit
- * somewhere, and bottom-centre is the least-wrong somewhere -- and wrong for
- * everyone else: mapping an unknown villain onto the BTN seat is how a
- * mislabeled position ends up drawn on top of the button. Villain and
- * action-history matching need the honest answer instead.
- *
- * Why matching needs this at all: the seat filter and villainFolded compare
- * `a.position === seat.name` as raw strings, but the position maps above are
- * ALIAS tables -- on the 6-max ring, MP and HJ are the same seat 4 and the
- * ring has no seat literally named 'MP'. String matching therefore dropped
- * every MP entry on every 6-max game: the #18 derived history marks MP folded,
- * the plate never draws, and the player counts three folds in the question
- * text but sees two on the felt. Matching by RESOLVED INDEX makes the ring's
- * own alias table the single authority on which name lands on which seat.
- */
-function positionSeatIndex(position, playerCount) {
-    if (!position) return null;
-    const normalized = String(position).toUpperCase().trim();
-    const maps = {
-        9: {
-            'BTN': 0, 'BUTTON': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'UTG+1': 4, 'MP': 5, 'MIDDLE': 5, 'UTG+2': 5,
-            'MP+1': 6, 'LJ': 6, 'LOJACK': 6, 'HJ': 7, 'HIJACK': 7, 'CO': 8, 'CUTOFF': 8,
-        },
-        6: {
-            'BTN': 0, 'BUTTON': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2,
-            'UTG': 3, 'LJ': 3, 'LOJACK': 3, 'HJ': 4, 'HIJACK': 4, 'MP': 4, 'MIDDLE': 4,
-            'CO': 5, 'CUTOFF': 5,
-        },
-        3: { 'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0, 'SB': 1, 'SMALL BLIND': 1, 'BB': 2, 'BIG BLIND': 2 },
-        2: { 'BTN': 0, 'BUTTON': 0, 'BTN/SB': 0, 'SB': 0, 'SMALL BLIND': 0, 'BB': 1, 'BIG BLIND': 1 },
-    };
-    const map = maps[playerCount] || maps[6];
-    const idx = map[normalized];
-    return idx === undefined ? null : idx;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

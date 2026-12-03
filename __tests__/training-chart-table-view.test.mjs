@@ -1,3 +1,4 @@
+import { TRAINING_SEAT_CONFIGS } from '../src/lib/training/clubArenaTableGeometry.mjs';
 // A push/fold chart question draws the table its chart was solved for: one
 // table size, one depth on every plate, one all-in at most, the seats in
 // front folded, and a pot with the all-in in it. Seen live on 2026-11-30: a
@@ -157,8 +158,9 @@ test('heads-up the small blind is the button seat, and seat names match the felt
   for (const size of [9, 6, 3, 2]) {
     assert.deepEqual([...CHART_SEAT_ORDER[size]].map((seat) => feltSeatName(seat, size)).sort(), [...SEATS[size]].sort(), `${size}-handed`);
   }
-  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.match(table, /9: \['BTN', 'SB', 'BB', 'UTG', 'UTG\+1', 'MP', 'MP\+1', 'HJ', 'CO'\],\s*6: \['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'\],\s*3: \['BTN', 'SB', 'BB'\],\s*2: \['BTN\/SB', 'BB'\],/);
+  for (const size of [9, 6, 3, 2]) {
+    assert.deepEqual(TRAINING_SEAT_CONFIGS[size].map(seat => seat.name), [...SEATS[size]]);
+  }
 });
 
 test('every plate shows the chart depth, and other tables keep their varied stacks', () => {
