@@ -1052,6 +1052,11 @@
     gap: 1.3cqw;
 }
 
+/* A stack that must print whole: the page shrinks its fill art instead. */
+.spm-stack--keep {
+    flex-shrink: 0;
+}
+
 .spm-split {
     display: grid;
     grid-template-columns: 1.55fr 1fr;

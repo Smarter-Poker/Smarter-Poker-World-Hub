@@ -672,7 +672,7 @@ export function buildMagazineManifestFromVault({
             'Planning to make the trip? Poker Near Me on Smarter.Poker lists US cardrooms, daily tournament structures, and the full schedule for every major series stop on the calendar.',
             'The Live Series Radar beginning on Page 38 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
             'Want to see who is leading the season? The Global Player Of The Year standings on Page 20 rank the Top 25 contenders heading into the final stretch.',
-            'Before your next deep run, drill the exact No-Limit Holdem, Final-Table ICM, and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
+            'Before your next deep run, drill the exact No-Limit Hold\'em, ICM and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
             'Every spot in the Strategy Lab opens in the free Smarter.Poker Hand Lab, where you can replay the decision and compare your line against the solver.',
             'Bankroll planning for a festival run starts on Page 33, with the shot-taking budget and downswing rules our coaching desk recommends.',
             'Kings Club (Club Code 25450) on Club Arena runs nightly online tournaments in Chips, so you can keep your game sharp between live stops.',
@@ -998,7 +998,7 @@ export function buildMagazineManifestFromVault({
         kingsClubList.length
             ? `Kings Club 25450: ${monthName}'s Biggest Prize Pools (p. 24)`
             : `Kings Club 25450: Join The Midway Union Schedule (p. 24)`,
-        `The Strategy Lab: NLH Overbets, Final-Table ICM & PLO Wraps (p. 26)`,
+        `The Strategy Lab: NLH Overbets, ICM Pressure & PLO Wraps (p. 26)`,
     ];
 
     const tocEntries = [
