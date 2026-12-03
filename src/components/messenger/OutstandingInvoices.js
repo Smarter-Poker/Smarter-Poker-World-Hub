@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InvoiceStatusPill, MarkPaidControl } from './AccountingInvoiceCard';
 import { INVOICE_TONES, canMarkInvoicePaid, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceHeadline, invoiceReceiptLine, invoiceSubline, isAwaitingConfirmation, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
+    invoiceHeadline, invoiceReceiptLine, invoiceSubline, isAwaitingConfirmation, rowsForClub, submitMarkPaid, sumRemaining } from '../../lib/invoiceDisplay.mjs';
 import { receivablesRequest } from './invoiceReceivablesClient';
 
 const finite = value => value !== null && value !== undefined && Number.isFinite(Number(value));
@@ -46,7 +46,11 @@ function Section({ title, total, rows, theme: C, busy, onMarkPaid, bulk = false 
 // The Invoices folder's always-visible list of every open invoice for this
 // club (or union), all weeks, oldest due first, with one-tap Mark As Paid.
 // Marking paid records a payment received outside the app; no chips move.
-export default function OutstandingInvoices({ clubId, clubName = '', userId = null, theme: C }) {
+// From the union Balance Board a club can be picked (clubFilter) so only that
+// club's invoices show; onLoaded and onChanged let the folder keep the board
+// and Paid History in step with every load and every Mark As Paid.
+export default function OutstandingInvoices({ clubId, clubName = '', userId = null, theme: C, clubFilter = null, onClearFilter = null,
+    onLoaded = null, onChanged = null, refreshSignal = 0 }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -61,7 +65,7 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
         try {
             const { ok, data: result } = await receivablesRequest({ action: 'outstanding', clubId });
             if (!ok || !result?.success) throw new Error('Unavailable');
-            if (ticket === generation.current) setData(result);
+            if (ticket === generation.current) { setData(result); if (onLoaded) onLoaded(result); }
         } catch {
             if (ticket === generation.current) setError('Invoices Could Not Be Loaded.');
         } finally {
@@ -73,21 +77,24 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
         void load();
         return () => { generation.current++; };
     }, [clubId, userId]);
+    useEffect(() => { if (refreshSignal) void load({ quiet: true }); }, [refreshSignal]);
     const markPaid = async rows => {
         setBusy(true); setNotice('');
         try {
             await submitMarkPaid(rows, { send: receivablesRequest, pending: pending.current });
             setNotice(rows.length > 1 ? `${rows.length} Invoices Marked Paid.` : rows[0].number ? `Invoice ${rows[0].number} Marked Paid.` : 'Invoice Marked Paid.');
             await load({ quiet: true });
+            if (onChanged) onChanged();
         } catch (failure) {
-            if (failure?.kind === 'conflict') { setNotice(failure.message); await load({ quiet: true }); }
+            if (failure?.kind === 'conflict') { setNotice(failure.message); await load({ quiet: true }); if (onChanged) onChanged(); }
             throw failure;
         } finally { setBusy(false); }
     };
     const name = data?.club?.name || clubName || 'This Club';
-    const owed = Array.isArray(data?.owed_to_club) ? data.owed_to_club : [];
-    const owes = Array.isArray(data?.club_owes) ? data.club_owes : [];
-    const paid = Array.isArray(data?.recently_paid) ? data.recently_paid : [];
+    const filterId = clubFilter?.id || null;
+    const owed = rowsForClub(Array.isArray(data?.owed_to_club) ? data.owed_to_club : [], filterId);
+    const owes = rowsForClub(Array.isArray(data?.club_owes) ? data.club_owes : [], filterId);
+    const paid = rowsForClub(Array.isArray(data?.recently_paid) ? data.recently_paid : [], filterId);
     const payees = [...new Set(owed.map(row => row.payee_name).filter(Boolean))];
     const owedName = data?.club?.is_union && payees.length === 1 ? payees[0] : name;
     const link = { background: 'transparent', border: 'none', color: C.blue, cursor: 'pointer', fontSize: 13, padding: 4 };
@@ -97,15 +104,19 @@ export default function OutstandingInvoices({ clubId, clubName = '', userId = nu
             <button type="button" style={link} disabled={loading || busy} onClick={() => { setNotice(''); void load(); }}>Refresh</button>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: C.textSec }}>Mark An Invoice Paid When The Payment Arrives Outside The App. This Records The Payment Only; No Chips Move.</p>
+        {filterId && <div data-outstanding-filter={filterId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10, padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: 16, background: C.card, fontSize: 13 }}>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Showing {clubFilter?.name || 'One Club'} Only</span>
+            {onClearFilter && <button type="button" style={{ ...link, marginLeft: 'auto' }} onClick={onClearFilter}>Show All Clubs</button>}
+        </div>}
         {notice && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, fontWeight: 600 }}>{notice}</p>}
         {error && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13 }}>{error} <button type="button" style={link} onClick={() => void load()}>Retry</button></p>}
         {loading && !data && <p role="status" style={{ margin: '10px 0 0', fontSize: 13, color: C.textSec }}>Loading Invoices...</p>}
         {data && owed.length === 0 && owes.length === 0 && <div style={{ marginTop: 14, padding: '14px 12px', border: `1px solid ${C.border}`, borderRadius: 10, background: C.card, textAlign: 'center' }}>
             <div style={{ fontSize: 15, fontWeight: 700 }}>No Outstanding Invoices</div>
-            <div style={{ fontSize: 12, color: C.textSec, marginTop: 4 }}>Every Invoice For {name} Is Settled.</div>
+            <div style={{ fontSize: 12, color: C.textSec, marginTop: 4 }}>Every Invoice For {filterId ? clubFilter?.name || name : name} Is Settled.</div>
         </div>}
-        {owed.length > 0 && <Section title={`Owed To ${owedName}`} total={data?.totals?.owed_to_club ?? sumRemaining(owed)} rows={owed} theme={C} busy={busy} onMarkPaid={markPaid} bulk />}
-        {owes.length > 0 && <Section title={`${name} Owes`} total={data?.totals?.club_owes ?? sumRemaining(owes)} rows={owes} theme={C} busy={busy} onMarkPaid={markPaid} />}
+        {owed.length > 0 && <Section title={`Owed To ${owedName}`} total={filterId ? sumRemaining(owed) : data?.totals?.owed_to_club ?? sumRemaining(owed)} rows={owed} theme={C} busy={busy} onMarkPaid={markPaid} bulk />}
+        {owes.length > 0 && <Section title={`${name} Owes`} total={filterId ? sumRemaining(owes) : data?.totals?.club_owes ?? sumRemaining(owes)} rows={owes} theme={C} busy={busy} onMarkPaid={markPaid} />}
         {paid.length > 0 && <details style={{ marginTop: 14 }}>
             <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>Recently Paid ({paid.length})</summary>
             <ul style={{ padding: 0, margin: '6px 0 0' }}>{paid.map(row => <InvoiceRow key={row.id} row={row} theme={C} busy={busy} onMarkPaid={markPaid} settled />)}</ul>

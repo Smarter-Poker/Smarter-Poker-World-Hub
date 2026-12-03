@@ -242,3 +242,14 @@ test('Python collector daemon and live canary retain ZoneInfo import, HTML bound
   assert.match(canary, /scraper_health_public/);
   assert.ok(canary.includes('fam not in ("PLO", "PLO8", "BIG_O", "LIMIT_OMAHA")'));
 });
+
+test('venue detail slug routes resolve canonical numeric venue.id before sub-APIs and reviews API fails closed with 400 on non-numeric venue_id', () => {
+  const venuePage = read('pages/hub/venues/[id].js');
+  assert.match(venuePage, /venueId:\s*venue\?\.id != null \? String\(venue\.id\) : id/);
+  assert.match(venuePage, /const routeId = queryId \|\| venueId;/);
+  assert.match(venuePage, /const id = venue\?\.id != null\s*\n\s*\? String\(venue\.id\)/);
+
+  const reviewsApi = read('pages/api/poker/reviews.js');
+  const numericGuards = reviewsApi.match(/venue_id must be a numeric venue ID/g) || [];
+  assert.ok(numericGuards.length >= 2, `Expected >=2 numeric venue_id 400 guards in reviews.js (POST & GET), found ${numericGuards.length}`);
+});
