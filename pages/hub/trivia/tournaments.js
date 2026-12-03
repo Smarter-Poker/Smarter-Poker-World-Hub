@@ -292,6 +292,34 @@ function TournamentPageExperience({ user, authLoading }) {
 
     useEffect(() => () => requestAuthorityRef.current.invalidateAll(), []);
 
+    // Show-up tracking: allow-listed engagement events only (no ids, no answers).
+    const trackEngagement = useCallback((action, extra = {}) => {
+        journeyTrackerRef.current?.track('nightly_tournament', 'engagement', {
+            source: 'nightly_tournament',
+            action,
+            ...extra,
+        });
+    }, []);
+    const engagementTabSeenRef = useRef(false);
+    useEffect(() => {
+        // The first value is the default tab, not a choice the player made.
+        if (!engagementTabSeenRef.current) { engagementTabSeenRef.current = true; return; }
+        trackEngagement('view_tab', { tab: activeTab });
+    }, [activeTab, trackEngagement]);
+    useEffect(() => {
+        if (detailsOpen) trackEngagement('open_event_details');
+    }, [detailsOpen, trackEngagement]);
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        const actions = { enter: 'deck_enter', play: 'deck_play', 'sign-in': 'deck_sign_in' };
+        const onDeckTap = (event) => {
+            const kind = event.target?.closest?.('[data-deck-cta]')?.getAttribute('data-deck-cta');
+            if (kind && actions[kind]) trackEngagement(actions[kind]);
+        };
+        document.addEventListener('click', onDeckTap, true);
+        return () => document.removeEventListener('click', onDeckTap, true);
+    }, [trackEngagement]);
+
     // Single authoritative URL-tab resolver: explicit deep-link query params
     // (?tab=club-nights, ?clubCode=..., ?challenge=...) ALWAYS take precedence
     // over the desktop min-width: 900px 'bracket' default.
@@ -1408,6 +1436,9 @@ function TournamentPageExperience({ user, authLoading }) {
         setRecapDialogKey(recapKey);
     }, [recapKey, signedIn]);
     const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion);
+    useEffect(() => {
+        if (recapDialogOpen) trackEngagement('open_recap');
+    }, [recapDialogOpen, trackEngagement]);
 
     const jumpToMyMatch = useCallback(() => {
         if (!myBracketFocus) return;
