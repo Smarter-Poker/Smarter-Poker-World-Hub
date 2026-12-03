@@ -32,13 +32,19 @@ inventory and canonical forward list remain immutable. Unit tests and matching
 hashes alone cannot admit any transition. This check supplies no production
 database access, solver execution, M2 release authority or full-restore claim.
 
-The pinned canonical source is
-`672c582d3e9cdac3e19f8bd3ae522863cc56df71`. Its
-[full shared schema rebuild](https://github.com/Smarter-Poker/Smarter-Poker-Club-Arena/actions/runs/39863332181)
-passed using the pinned official PostgreSQL 17 platform runtime, with no
-external network or production credentials during reconstruction. That result
-qualifies the canonical source; each Hub candidate still requires its own
-lineage and exact-DML checks before protected merge.
+The current canonical source is
+`05a856ef1d6b62200719ef21b53335ea2c7eaa0a`.
+The December 3 native dump and independent catalog share one read-only
+snapshot. It captures the immutable World Hub migration source through
+`f9a8fd5f75694a28ed85bbe704a12abfdec27669` and includes extended statistics and captured index readiness.
+The logical restore is isolated from production and benefits from an empty
+forward manifest. The full provider-image comparison qualifies the capture;
+the separate Hub lineage run qualifies the guarded Training Diamond cap
+transition and verifies the exact historical migration bytes.
+
+The [October full shared schema rebuild](https://github.com/Smarter-Software-PIQ/Smarter-Poker-Club-Arena/actions/runs/39863332181)
+qualifies the prior snapshot. Its historical migrations and evidence remain
+available at the original immutable source revision.
 
 The schema-only snapshot records historical source/ledger differences without
 replaying financial history. Its exact forward migration is applied only in
@@ -72,24 +78,16 @@ are unchanged by this admission repair.
 
 ## Migrations installed after the baseline (2026-11-28)
 
-The pinned baseline has no refresh route. Its source is Club Arena commit
-`672c582d`, which never reached that repository's main, and Club Arena main has
-no `supabase/bootstrap` or `scripts/schema-rebuild` to refresh from. From
-2026-11-12 every ordinary Hub migration failed this check as an unqualified
-transition. Main stayed red for sixteen days, and a check that is always red
-protects nothing.
+The October pin predates the November 28 installed-history ledger. The
+December 3 capture includes the migration source up to the cutoffs above.
+`supabase/history/installed-after-baseline.json` still records intentional
+version/name aliases and allows post-capture migrations already installed in
+production. Each entry retains the exact path and SHA-256. Entries also
+captured in the snapshot must match its SHA-256 and are included in the
+validation inventory exactly once. The verifier checks all remaining native
+transition receipts against the immutable source.
 
-`supabase/history/installed-after-baseline.json` is the refreshed baseline for
-those files. It lists each migration merged after the pin that production's
-`supabase_migrations.schema_migrations` records as installed. Each entry gives
-the path, the exact sha256, the installed version and the installed name. The
-installed version is the one production recorded. It differs from the file
-prefix where the migration went in through a tool that assigns its own version.
-Every entry is then held exactly like the pinned files: a deleted file or
-changed bytes fail, and an entry cannot restate a pinned or qualified file.
-A migration file that is not recorded is still refused, by name.
-
-To admit a new migration, first install it through the migration-safety
+To admit an ordinary installed migration, first use the migration-safety
 workflow, then append its entry with the version production recorded. An entry
 without an installed version is refused, so SQL that has not run is never
 admitted. The qualified M1, digest and marketplace transitions above, and the

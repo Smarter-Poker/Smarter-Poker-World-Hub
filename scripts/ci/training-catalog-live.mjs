@@ -198,6 +198,17 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         const receipt = await response.json();
         assert.equal(receipt.success, true);
         assert.equal(receipt.attemptId, attemptId);
+        if (endpoint === '/api/training/save-progress') {
+          assert.ok(Number.isInteger(receipt.requiredQuestions) && receipt.requiredQuestions > 0);
+          assert.equal(receipt.answered, receipt.requiredQuestions);
+          assert.ok(Number.isInteger(receipt.diamondsEarned) && receipt.diamondsEarned >= 0);
+          entry.diamondsEarned = receipt.diamondsEarned;
+          entry.diamondDailyCapRefused = receipt.rewardVerdict?.reason === 'daily_cap'
+            && receipt.rewardVerdict.success === false
+            && receipt.rewardVerdict.requested > 0
+            && receipt.rewardVerdict.awarded === 0
+            && receipt.diamondsEarned === 0;
+        }
       }
       entry.stage = 'results';
       await results.getByText('Session Results', { exact: true }).waitFor({ timeout: ANSWER_TIMEOUT });
