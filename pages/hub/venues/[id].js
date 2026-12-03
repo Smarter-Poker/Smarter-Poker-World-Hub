@@ -4123,7 +4123,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   }}
                   floorData={commanderFloor}
                   loading={commanderFloorLoading}
-                  user={currentUser || null}
+                  user={authUserForRole || null}
                   onRefresh={fetchCommanderFloor}
                   onOpenWaitlistModal={(game) => {
                     setCommanderWaitlistGame(game || null);

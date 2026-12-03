@@ -755,7 +755,7 @@ export default async function handler(req, res) {
                           });
                       }
 
-                      venues = [shieldPublicHomeGameAddress({
+                      venues = [{
                           id: homeGroup.id,
                           name: homeGroup.name,
                           description: homeGroup.description,
@@ -795,7 +795,7 @@ export default async function handler(req, res) {
                           games_offered: hgGames,
                           daily_tournaments: hgTournaments,
                           has_tournaments: hgTournaments.length > 0,
-                      })];
+                      }];
                   }
               } else if (!isNaN(numericId) && numericId >= 1) {
                   // Numeric ID: standard lookup (include schedule_last_scraped_at internally
