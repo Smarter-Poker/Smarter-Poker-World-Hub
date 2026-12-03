@@ -1435,7 +1435,15 @@ const FIT_STEP = 0.02;
 export const MAGAZINE_MIN_FIGURE_SHARE = 0.11;
 
 function bodyOverflows(body) {
-    return body.scrollHeight > body.clientHeight + 1;
+    if (body.scrollHeight > body.clientHeight + 1) return true;
+    // A text stack that flex shrank below its content spills under the block
+    // after it (a picture) without growing the body: that is overflow too.
+    return Array.from(body.children || []).some(
+        (el) =>
+            el.classList?.contains('spm-stack') &&
+            el.style?.display !== 'none' &&
+            el.scrollHeight > el.clientHeight + 1
+    );
 }
 
 /**

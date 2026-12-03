@@ -206,3 +206,35 @@ test('LAW 6: narrow two-column copy is ragged right and the decorative quote mar
     assert.match(css, /\.spm-copy--cols \{\n    text-align: left;\n\}/);
     assert.match(css, /\.spm-pullquote::before \{\n    content: '\\201C' \/ '';\n\}/);
 });
+
+test('LAW 7: a text stack that spills under the picture counts as overflow, so the picture drops', () => {
+    const { fitMagazineBody } = loadCopyfit5();
+    // The body itself never overflows: the stack shrank and its last entries sit
+    // under the picture. Only the stack's own scroll height shows the spill.
+    const props = {};
+    const fit = () => Number(props['--spm-fit'] || 1);
+    const figure = { dataset: { spmOptional: '20' }, style: { display: '' } };
+    const stack = {
+        classList: { contains: (c) => c === 'spm-stack' },
+        style: { display: '' },
+        get scrollHeight() {
+            return 1000 * fit();
+        },
+        get clientHeight() {
+            return figure.style.display === 'none' ? 800 : 500;
+        },
+    };
+    const body = {
+        dataset: { spmFitMin: '0.72' },
+        style: { setProperty: (k, v) => (props[k] = v) },
+        children: [stack, figure],
+        clientHeight: 800,
+        scrollHeight: 800,
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? [figure] : []),
+    };
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(figure.style.display, 'none', 'the picture gives way to the list it was covering');
+    assert.equal(out.scale, 0.8);
+    assert.match(rendererSrc5, /el\.classList\?\.contains\('spm-stack'\) &&/);
+});
