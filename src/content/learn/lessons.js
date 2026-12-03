@@ -1,7 +1,7 @@
 /**
  * THE /learn STRATEGY CORPUS: ONE SOURCE OF TRUTH (AEO section 3.7, 2026-09-22).
  *
- * Forty lessons, each a real answer to one poker strategy question: the
+ * Forty lessons plus six guides, each a real answer to one poker strategy question: the
  * answer in the first sentence, the chart or table inline, and a training
  * call to action after it. Nothing is gated; the whole answer is in the
  * server HTML of /learn/<slug>.
@@ -52,6 +52,7 @@ import { MATH_LESSONS } from './parts/math.js';
 import { TOURNAMENT_LESSONS, CASH_LESSONS } from './parts/tournaments.js';
 import { BANKROLL_LESSONS, MENTAL_LESSONS } from './parts/bankroll.js';
 import { POSTFLOP_LESSONS, THEORY_LESSONS } from './parts/postflop.js';
+import { GUIDE_LESSONS } from './parts/guides.js';
 
 export { PROVENANCE };
 export {
@@ -124,6 +125,8 @@ const NOT_COPY = new Set(['slug', 'related', 'glossary', 'train', 'source', 'key
 function caseCopy(value, key) {
   if (NOT_COPY.has(key)) return value;
   if (typeof value === 'string') return titleCase(value);
+  // faq stays copy. question and answer are Title Cased. Do not add faq to NOT_COPY.
+  if (key === 'faq' && Array.isArray(value)) return value.map((item) => caseCopy(item));
   if (Array.isArray(value)) return value.map((v) => caseCopy(v));
   if (value && typeof value === 'object') {
     const out = {};
@@ -142,6 +145,7 @@ const RAW_LESSONS = [
   ...BANKROLL_LESSONS,
   ...MENTAL_LESSONS,
   ...THEORY_LESSONS,
+  ...GUIDE_LESSONS,
 ];
 
 /** Every lesson, Title Cased, in category order. */
