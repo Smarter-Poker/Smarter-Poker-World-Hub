@@ -17,7 +17,8 @@ import {
     Share2,
     Check,
 } from 'lucide-react';
-import Card from '../../Card';
+import AcademyHandDiagram from '../AcademyHandDiagram';
+import Card from '../AcademyLessonCard';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
@@ -1655,8 +1656,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 className="sj-felt"
                 style={{
                     background:
-                        arenaTheme?.feltLayers ||
-                        'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+                        '#081829',
                 }}
             >
                 <div className="sj-felt-top">
@@ -1667,6 +1667,12 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     <span className="sj-pot-badge">Pot: ${puzzle.pot}</span>
                 </div>
 
+                <AcademyHandDiagram hero={puzzle.playerA.cards} board={puzzle.board} opponentCards={puzzle.playerB.cards}
+                    heroPosition={puzzle.playerA.seat} opponents={[puzzle.playerB.seat]}
+                    fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
+                <p>{puzzle.playerA.label} Is At The Bottom. {puzzle.playerB.label} Is Opposite.</p>
+                {isRevealed && <details open>
+                    <summary>Compare The Winning Five Cards</summary>
                 <div className="sj-board-section">
                     <div className="sj-section-label">Community Board (5 Cards)</div>
                     <div className="sj-cards-row">
@@ -1747,6 +1753,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                         );
                     })}
                 </div>
+                </details>}
             </div>
 
             <div className="sj-actions" role="group" aria-label="Choose showdown winner">

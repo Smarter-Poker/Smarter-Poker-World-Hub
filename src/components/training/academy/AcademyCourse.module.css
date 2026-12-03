@@ -1,0 +1,88 @@
+.masthead { overflow:hidden; }
+.masthead > img:first-child { object-position:50% 77%; width:60%; right:-1.5%; clip-path:inset(0 2% 0 2%); }
+.home { display:grid; gap:clamp(16px, 3vw, 28px); min-width:0; padding:16px clamp(8px, 2vw, 22px) max(90px, env(safe-area-inset-bottom)); color:var(--sd-text,#f2f7ff); }
+.nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; width:100%; }
+.nav a { min-width:0; min-height:48px; display:flex; align-items:center; justify-content:center; gap:7px; text-align:center; text-decoration:none; }
+.nav svg, .toolRow svg { flex-shrink:0; }
+.intro { display:grid; grid-template-columns:1fr minmax(270px,0.88fr); align-items:center; gap:clamp(16px,4vw,48px); }
+.intro h2 { margin:6px 0 10px; font-size:clamp(1.7rem,4vw,3.2rem); line-height:1.05; text-wrap:balance; }
+.intro p, .plan p, .deal p { margin:0; color:var(--sd-silver,#bdd0e2); line-height:1.55; }
+.introCopy { display:grid; gap:10px; justify-items:start; align-content:start; }
+.introCopy strong, .eyebrow { color:var(--sd-ice,#86daff); font-size:0.85rem; font-weight:750; }
+.introCopy a { display:inline-flex; min-height:52px; align-items:center; justify-content:center; gap:10px; margin:8px 0; }
+.introCopy small { color:var(--sd-silver,#bdd0e2); font-size:0.85rem; }
+.deal { display:grid; gap:11px; min-width:0; background:linear-gradient(120deg,#102a42,#071727); padding:clamp(12px,2vw,22px); border-radius:4px; }
+.dealTitle, .planHead, .phaseHead, .courseRow, .toolRow { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.deal h3, .plan h2, .plan h3 { margin:0; color:var(--sd-text,#f2f7ff); }
+.dealTitle span, .cardsGroup > span, .courseRow small { color:var(--sd-silver,#bdd0e2); font-size:.82rem; }
+.deal button { min-height:46px; justify-self:start; display:inline-flex; align-items:center; gap:8px; }
+.cardsGroup { display:grid; grid-template-columns:4.7rem minmax(0,1fr); align-items:center; gap:8px; }
+.cards { display:flex; gap:4px; align-items:center; min-width:0; }
+.cards :is(img,i) { display:block; flex:0 1 auto; width:min(16.5%,48px); height:auto; aspect-ratio:5 / 7; border-radius:3px; box-sizing:border-box; }
+.cards img { object-fit:contain; image-rendering:auto; background:#fff; }
+.cardSlot { border:1px dashed #7791a8; }
+@media (prefers-reduced-motion:no-preference) {
+  .arrivingCard { animation:deal-card .22s ease-out both; }
+  @keyframes deal-card { from { opacity:0; transform:translateY(-6px) rotate(-3deg); } to {opacity:1;transform:none;} }
+}
+.plan { min-width:0; display:grid; gap:18px; }
+.phaseList { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.phaseList button { display:grid; gap:2px; align-content:center; text-align:left; padding:8px 10px; min-height:53px; }
+.phaseList small { color:#c2dcf3; }
+.phaseBody { display:grid; gap:14px; }
+.courseList { display:grid; list-style:none; margin:0; padding:0; gap:0; }
+.courseList li { border-top:1px solid #385269; }
+.courseRow { display:flex; flex-wrap:nowrap; min-height:62px; color:var(--sd-text,#f2f7ff); text-decoration:none; padding:5px 2px; }
+.courseRow > span { display:grid; gap:3px; flex:1; }
+.courseRow > svg { flex-shrink:0; color:var(--sd-ice,#86daff); }
+.courseRow:hover strong { text-decoration:underline; }
+.toolRow { justify-content:flex-start; gap:8px; }
+.toolRow :is(a,button) { min-height:44px; display:inline-flex; justify-content:center; align-items:center; gap:6px; }
+.disclosure { min-width:0; }
+.disclosure > summary { font-size:clamp(1rem,2vw,1.17rem); font-weight:750; cursor:pointer; padding:10px 4px; min-height:44px; box-sizing:border-box; color:var(--sd-text,#f2f7ff); }
+.disclosure > summary::marker { color:var(--sd-ice,#86daff); }
+.disclosure > div { display:grid; gap:16px; min-width:0; margin-top:8px; }
+.disclosure :is(div,section) { min-width:0; }
+@media (max-width:768px) {
+  .nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .intro { grid-template-columns:minmax(0,1fr); }
+  .phaseList { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .introCopy a { width:100%; }
+  .disclosure [style*="grid-template-columns: repeat(auto-fit"] { grid-template-columns:minmax(0,1fr) !important; }
+}
+.exercise, .example, .feedback { display:grid; gap:12px; min-width:0; }
+.exercise { padding:12px 0; }
+.exercise h3, .exercise p { margin:0; }
+.exercise p { color:var(--sd-silver,#bdd0e2); line-height:1.55; }
+.exercise > a { display:inline-flex; align-items:center; gap:8px; justify-self:start; }
+.example, .feedback { padding:clamp(12px,2vw,20px); background:#102033; border-radius:4px; }
+.wager { display:flex; align-items:center; gap:clamp(12px,4vw,30px); color:var(--sd-ice,#86daff); }
+.wager span { display:grid; gap:2px; }
+.wager strong { font-size:1.25rem; color:var(--sd-text,#f2f7ff); }
+.backdropDismiss { display:none; }
+@media screen {
+  .backdropDismiss { display:block; position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; }
+  .dialog.dialog, .tutor.tutor {
+    box-sizing:border-box; min-width:0; border:5px solid transparent !important;
+    border-image:url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch !important;
+    background:var(--sd-navy,#091828) !important; border-radius:0 !important;
+  }
+  .dialog.dialog { position:relative; max-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) !important; overscroll-behavior:contain; }
+  .dialog :is(button,[role='tab']), .tutor button {
+    min-height:44px !important;
+    border:3px solid transparent !important;
+    border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
+  }
+  .dialog :is(button[aria-pressed='true'],button[aria-selected='true'],button[type='submit']:not(:disabled)),
+  .tutor :is(button[aria-expanded='true'],button[type='submit']:not(:disabled)) {
+    border-image:url('/images/smarterdesign/chrome-active-v2.webp') 11 / 4px stretch !important;
+    color:white !important; background:var(--sd-cobalt,#0c4ea9) !important;
+  }
+  .dialog > div:first-child { padding-inline-end:56px !important; }
+  .dialog .dialogClose { position:absolute; top:6px; right:7px; z-index:1; min-width:44px; }
+  .dialog input, .tutor input { min-width:0; max-width:100%; }
+  .dialog button:focus-visible, .tutor button:focus-visible { outline:2px solid #9ee3ff; outline-offset:2px; }
+  .tutor.tutor { padding:0; }
+  .referencePanel [role='tablist'] { flex-wrap:nowrap !important; overflow-x:auto; flex-shrink:0; }
+  .referencePanel [role='tab'] { flex:0 0 auto; }
+}

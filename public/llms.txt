@@ -29,7 +29,7 @@ https://smarter.poker/about is the page that states it.
 - How To Play Pocket Pairs Preflop: https://smarter.poker/learn/how-to-play-pocket-pairs-preflop
 - Bankroll Discipline For Poker Players: https://smarter.poker/learn/bankroll-discipline-for-poker-players
 - Pot Odds Made Simple: https://smarter.poker/learn/pot-odds-made-simple
-- Zero-to-Hero 30-Day Beginner Poker Academy (5 Phases, 20 Courses, 100 Micro-Lessons, 10 Interactive Labs, Guided Felt Lab Practice Table, 120+ Lingo Terms, Server-Graded Boss Exams & Diploma, Free, Play-Credit Only): https://smarter.poker/hub/training/academy (Felt Lab: https://smarter.poker/hub/training/academy/felt-lab)
+- Poker Academy beginner course (100 lessons, guided table practice, knowledge checks and study roadmaps): https://smarter.poker/hub/poker-academy (Felt Lab: https://smarter.poker/hub/training/academy/felt-lab)
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
 - Calculators & Preflop Odds Sitemap (210 URLs): https://smarter.poker/sitemap-tools.xml

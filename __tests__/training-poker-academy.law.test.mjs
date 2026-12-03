@@ -142,16 +142,27 @@ test('curriculum defines exactly 5 phases, 20 courses, 100 unique lessons, and v
 
 test('all 100 lessons have complete authored content with sections, takeaways, traps, and tips', () => {
   assert.equal(Object.keys(ALL_LESSON_CONTENT).length, 100);
+  const answerSlotsByCourse = new Map();
   for (const meta of ALL_LESSONS) {
     const content = getLessonContent(meta.id);
     assert.ok(content, `missing lesson content for ${meta.id}`);
     assert.ok(content.headline && content.headline.length >= 6, `${meta.id} needs headline`);
+    assert.ok(content.workedExample?.length >= 35, `${meta.id} needs a concrete beginner example`);
+    assert.equal(content.headline, meta.title, `${meta.id} navigation and reader titles must match`);
     assert.ok(content.summary && content.summary.length >= 20, `${meta.id} needs summary`);
     assert.ok(Array.isArray(content.sections) && content.sections.length >= 1, `${meta.id} needs sections`);
     assert.ok(Array.isArray(content.keyTakeaways) && content.keyTakeaways.length >= 2, `${meta.id} needs keyTakeaways`);
     assert.ok(content.beginnerTrap && content.beginnerTrap.length >= 10, `${meta.id} needs beginnerTrap`);
     assert.ok(content.proTip && content.proTip.length >= 10, `${meta.id} needs proTip`);
     assert.ok(content.quickCheck && Array.isArray(content.quickCheck.options) && content.quickCheck.options.length >= 2, `${meta.id} needs quickCheck`);
+    const { answerIndex, options } = content.quickCheck;
+    assert.ok(Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length);
+    const slots = answerSlotsByCourse.get(meta.courseId) || new Set();
+    slots.add(answerIndex);
+    answerSlotsByCourse.set(meta.courseId, slots);
+  }
+  for (const [courseId, slots] of answerSlotsByCourse) {
+    assert.ok(slots.size > 1, `${courseId} should teach the concept without giving away the answer by position`);
   }
 });
 
@@ -440,7 +451,7 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
 
   const placement = read('src/components/training/academy/PlacementQuizModal.jsx');
   assert.match(placement, /needsSignIn/);
-  assert.match(placement, /\/auth\/login\?redirect=\/hub\/training\/academy/);
+  assert.match(placement, /\/auth\/login\?redirect=\/hub\/poker-academy/);
 
   const chipLab = read('src/components/training/academy/labs/ChipStackSpeedLab.jsx');
   assert.match(chipLab, /if \(isRevealed\) return undefined/);
@@ -757,7 +768,7 @@ test('6-Phase Master Elevation: 10 inline sandboxes across Phases 1-5, 10/10 lab
   assert.match(warmupSrc, /dueReviews/);
   assert.match(warmupSrc, /Box 1|leitner_box/);
   const bannerSrc = read('src/components/training/academy/AcademyHubBanner.jsx');
-  assert.match(bannerSrc, /10 Interactive Labs/);
+  assert.match(bannerSrc, /href="\/hub\/poker-academy"/);
   assert.match(bannerSrc, /getAccessToken/);
   assert.match(read('pages/hub/training/academy/index.js'), /next\/dynamic/);
   assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /next\/dynamic/);
@@ -849,12 +860,14 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.equal(ssrHydrate.synced, false);
   assert.equal(await persistAcademyStudyNotes({ bookmarks: [], notes: [] }), false);
 
-  // 3. Course Player mobile sticky bar, completion banner & streak shield celebration
+  // 3. The reader reflows to one column and keeps an in-flow completion action.
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /shieldConsumed/);
   assert.match(coursePlayer, /Streak Shield Activated/);
   assert.match(coursePlayer, /coursePct === 100/);
-  assert.match(coursePlayer, /max-width:\s*768px/);
+  const readerCss = read('src/components/training/academy/AcademyLesson.module.css');
+  assert.match(readerCss, /@media\s*\(max-width:[^)]+\)[^{]*\{\s*\.workspace\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(coursePlayer, /onClick=\{\(\) => markLessonComplete\(false, Boolean\(nextLessonMeta\)\)\}/);
 
   // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
   const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');

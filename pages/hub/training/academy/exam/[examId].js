@@ -36,6 +36,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
+import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
@@ -492,30 +494,19 @@ export default function AcademyExamPage() {
           data-training-authority={ACADEMY_PROVENANCE.authority}
           style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <Link
-              href="/hub/training/academy"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94A3B8', fontWeight: 700, fontSize: 13, textDecoration: 'none', minHeight: 44 }}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>Back To Academy Roadmap</span>
-            </Link>
-            <span style={{ fontSize: 12, color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <ShieldCheck size={14} color="#4ADE80" aria-hidden="true" />
-              Server-Graded Blind Assessment
-            </span>
-          </div>
+          <AcademyCourseNav />
+          <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<p>Choose One Answer Per Question. You Can Revisit A Question Before Submitting Your Answers.</p>} />
 
           {(!authUser?.id || needsSignIn) && !loading && (
-            <div style={{ padding: 24, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
-              <h1 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h1>
+            <div className="sd-panel">
+              <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Sign In Required For Graded Assessments</h2>
               <p style={{ margin: '0 0 14px', fontSize: 14, color: '#CBD5E1' }}>
-                Sign In Free So Your Server-Graded Score, Phase Unlocks, Mistake Vault Cards, And Diamond Milestones Save Permanently.
+                Sign In To Take The Quiz And Save Your Score. You Can Try The Free Preview Lessons First.
               </p>
               <Link
                 href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}
                 style={{
-                  minHeight: 46,
+                  minHeight: 48,
                   padding: '0 20px',
                   borderRadius: 8,
                   background: '#00D4FF',
@@ -554,9 +545,9 @@ export default function AcademyExamPage() {
               <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
               <div>
                 <Link
-                  href="/hub/training/academy"
+                  href="/hub/poker-academy"
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     padding: '0 16px',
                     borderRadius: 8,
                     background: '#00D4FF',
@@ -597,9 +588,9 @@ export default function AcademyExamPage() {
               </p>
               <div>
                 <Link
-                  href="/hub/training/academy"
+                  href="/hub/poker-academy"
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     padding: '0 16px',
                     borderRadius: 8,
                     background: '#00D4FF',
@@ -640,9 +631,9 @@ export default function AcademyExamPage() {
                   ) : (
                     <RotateCcw size={24} color="#60A5FA" aria-hidden="true" />
                   )}
-                  <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
+                  <h2 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
                     {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
-                  </h1>
+                  </h2>
                 </div>
                 <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                   <span>
@@ -709,7 +700,7 @@ export default function AcademyExamPage() {
                     <Link
                       href={nextStepLink.href}
                       style={{
-                        minHeight: 44,
+                        minHeight: 48,
                         padding: '0 18px',
                         borderRadius: 8,
                         background: '#4ADE80',
@@ -728,9 +719,9 @@ export default function AcademyExamPage() {
                   )}
 
                   <Link
-                    href="/hub/training/academy"
+                    href="/hub/poker-academy"
                     style={{
-                      minHeight: 44,
+                      minHeight: 48,
                       padding: '0 18px',
                       borderRadius: 8,
                       background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
@@ -749,7 +740,7 @@ export default function AcademyExamPage() {
                   </Link>
 
                   {!gradedPayload.graded.passed && (
-                    <button
+                    <button className="sd-button"
                       type="button"
                       onClick={() => {
                         setGradedPayload(null);
@@ -761,7 +752,7 @@ export default function AcademyExamPage() {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       style={{
-                        minHeight: 44,
+                        minHeight: 48,
                         padding: '0 16px',
                         borderRadius: 8,
                         border: '1px solid rgba(148,163,184,0.35)',
@@ -869,12 +860,12 @@ export default function AcademyExamPage() {
                   Detailed Answer Review (Missed Items Added To Your Mistake Vault)
                 </h2>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button
+                  <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'all'}
                     onClick={() => setReviewFilter('all')}
                     style={{
-                      minHeight: 38,
+                      minHeight: 48,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: reviewFilter === 'all' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -887,12 +878,12 @@ export default function AcademyExamPage() {
                   >
                     All ({gradedPayload.graded.results.length})
                   </button>
-                  <button
+                  <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'missed'}
                     onClick={() => setReviewFilter('missed')}
                     style={{
-                      minHeight: 38,
+                      minHeight: 48,
                       padding: '0 12px',
                       borderRadius: 6,
                       border: reviewFilter === 'missed' ? '1px solid #F87171' : '1px solid rgba(148,163,184,0.25)',
@@ -938,12 +929,12 @@ export default function AcademyExamPage() {
                         Jarvis Coaching: Question {jarvisCoachState.questionNumber} · {jarvisCoachState.conceptLabel}
                       </strong>
                     </div>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       onClick={() => setJarvisCoachState(null)}
                       aria-label="Close Jarvis coaching panel"
                       style={{
-                        minHeight: 34,
+                        minHeight: 48,
                         padding: '4px 10px',
                         borderRadius: 6,
                         border: '1px solid rgba(148, 163, 184, 0.32)',
@@ -1023,11 +1014,11 @@ export default function AcademyExamPage() {
                         </div>
                         {!r.isCorrect && (
                           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                            <button
+                            <button className="sd-button"
                               type="button"
                               onClick={() => handleAskJarvisMissed(r, idx, chosenOpt, correctOpt, reviewMeta)}
                               style={{
-                                minHeight: 36,
+                                minHeight: 48,
                                 padding: '5px 12px',
                                 borderRadius: 6,
                                 border: isActiveJarvisQuestion
@@ -1070,16 +1061,16 @@ export default function AcademyExamPage() {
           {/* Active Unsubmitted Questions */}
           {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <header style={{ padding: 18, borderRadius: 8, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.28)', display: 'grid', gap: 10 }}>
+              <header className="sd-panel" style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h1>
+                  <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h2>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       aria-pressed={focusMode}
                       onClick={() => setFocusMode(true)}
                       style={{
-                        minHeight: 38,
+                        minHeight: 48,
                         padding: '0 12px',
                         borderRadius: 6,
                         border: focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -1092,12 +1083,12 @@ export default function AcademyExamPage() {
                     >
                       Focus Card Mode
                     </button>
-                    <button
+                    <button className="sd-button"
                       type="button"
                       aria-pressed={!focusMode}
                       onClick={() => setFocusMode(false)}
                       style={{
-                        minHeight: 38,
+                        minHeight: 48,
                         padding: '0 12px',
                         borderRadius: 6,
                         border: !focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
@@ -1165,7 +1156,8 @@ export default function AcademyExamPage() {
                   />
                 </div>
 
-                {/* Interactive Question Navigator Strip (1 .. N) */}
+                <details>
+                  <summary style={{ cursor: 'pointer', minHeight: 48, alignContent: 'center' }}>Jump To A Question</summary>
                 <div
                   role="navigation"
                   aria-label="Question Navigator"
@@ -1195,7 +1187,7 @@ export default function AcademyExamPage() {
                         ? '#BAE6FD'
                         : '#94A3B8';
                     return (
-                      <button
+                      <button className="sd-button"
                         key={q.id}
                         type="button"
                         onClick={() => handleNavigatorJump(idx, q.id)}
@@ -1203,8 +1195,8 @@ export default function AcademyExamPage() {
                         aria-current={isCur ? 'step' : undefined}
                         style={{
                           position: 'relative',
-                          minWidth: 38,
-                          minHeight: 38,
+                          minWidth: 48,
+                          minHeight: 48,
                           borderRadius: 6,
                           border: borderStyle,
                           background: bgStyle,
@@ -1236,6 +1228,7 @@ export default function AcademyExamPage() {
                     );
                   })}
                 </div>
+                </details>
               </header>
 
               {focusMode && activeQuestion ? (
@@ -1256,12 +1249,12 @@ export default function AcademyExamPage() {
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
                         Question {focusIdx + 1} Of {questions.length}
                       </div>
-                      <button
+                      <button className="sd-button"
                         type="button"
                         aria-pressed={flaggedIds.has(activeQuestion.id)}
                         onClick={() => toggleFlag(activeQuestion.id)}
                         style={{
-                          minHeight: 36,
+                          minHeight: 48,
                           padding: '0 10px',
                           borderRadius: 6,
                           border: flaggedIds.has(activeQuestion.id)
@@ -1291,7 +1284,7 @@ export default function AcademyExamPage() {
                       {activeQuestion.options.map((opt, optIdx) => {
                         const selected = answers[activeQuestion.id] === opt.id;
                         return (
-                          <button
+                          <button className="sd-button"
                             key={opt.id}
                             type="button"
                             onClick={() => {
@@ -1318,12 +1311,12 @@ export default function AcademyExamPage() {
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 10 }}>
-                      <button
+                      <button className="sd-button"
                         type="button"
                         disabled={focusIdx === 0}
                         onClick={() => setFocusIdx((i) => Math.max(0, i - 1))}
                         style={{
-                          minHeight: 44,
+                          minHeight: 48,
                           padding: '0 14px',
                           borderRadius: 8,
                           border: '1px solid rgba(148,163,184,0.28)',
@@ -1342,11 +1335,11 @@ export default function AcademyExamPage() {
                       </button>
 
                       {focusIdx < questions.length - 1 && (
-                        <button
+                        <button className="sd-button"
                           type="button"
                           onClick={() => setFocusIdx((i) => Math.min(questions.length - 1, i + 1))}
                           style={{
-                            minHeight: 44,
+                            minHeight: 48,
                             padding: '0 16px',
                             borderRadius: 8,
                             border: 'none',
@@ -1387,12 +1380,12 @@ export default function AcademyExamPage() {
                         <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', flex: '1 1 260px' }}>
                           {idx + 1}. {q.prompt}
                         </div>
-                        <button
+                        <button className="sd-button"
                           type="button"
                           aria-pressed={isFlagged}
                           onClick={() => toggleFlag(q.id)}
                           style={{
-                            minHeight: 36,
+                            minHeight: 48,
                             padding: '0 10px',
                             borderRadius: 6,
                             border: isFlagged
@@ -1420,7 +1413,7 @@ export default function AcademyExamPage() {
                         {q.options.map((opt) => {
                           const selected = answers[q.id] === opt.id;
                           return (
-                            <button
+                            <button className="sd-button"
                               key={opt.id}
                               type="button"
                               onClick={() => {
@@ -1428,7 +1421,7 @@ export default function AcademyExamPage() {
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                               }}
                               style={{
-                                minHeight: 46,
+                                minHeight: 48,
                                 padding: '10px 14px',
                                 borderRadius: 8,
                                 border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
@@ -1449,7 +1442,7 @@ export default function AcademyExamPage() {
                 })
               )}
 
-              <button
+              <button className="sd-button"
                 type="button"
                 disabled={!allAnswered || submitting}
                 onClick={handleSubmit}
@@ -1467,7 +1460,7 @@ export default function AcademyExamPage() {
                 {submitting
                   ? 'Grading Answers On Server...'
                   : allAnswered
-                    ? 'Submit For Server Grading'
+                    ? 'Check My Answers'
                     : `Answer All Questions To Submit (${answeredCount}/${questions.length})`}
               </button>
             </section>

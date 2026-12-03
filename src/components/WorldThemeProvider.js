@@ -10,6 +10,7 @@ const ROUTE_TO_WORLD = {
     '/hub/social-media': 'social-hub',
     '/hub/trivia': 'trivia',
     '/hub/training': 'training',
+    '/hub/poker-academy': 'training',
     '/hub/news': 'news',
     '/hub/personal-assistant': 'personal-assistant',
     '/hub/preflop-charts': 'preflop-charts',

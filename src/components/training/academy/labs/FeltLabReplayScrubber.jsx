@@ -1,59 +1,10 @@
 import React from 'react';
 import { History, ChevronLeft, ChevronRight } from 'lucide-react';
-import Card from '../../Card';
-import { getSuitPalette } from '../../../../lib/academy/academyPrefs';
+import { TableCard } from '../../../sandbox/SandboxPokerTable';
 import InlineLingoHighlighter from '../InlineLingoHighlighter';
 
-function ReplayCard({ rank, suit, cardBackUrl, fourColorDeck = false }) {
-  const palette = getSuitPalette(suit, fourColorDeck, false);
-  const showFourColorAccent = Boolean(fourColorDeck);
-  return (
-    <div
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 3,
-      }}
-    >
-      <div
-        style={{
-          borderRadius: 6,
-          padding: showFourColorAccent ? 2 : 0,
-          border: showFourColorAccent ? `2px solid ${palette.border}` : '2px solid transparent',
-          background: showFourColorAccent ? palette.bg : 'transparent',
-          transition: 'border-color 0.15s ease, background 0.15s ease',
-        }}
-      >
-        <Card
-          rank={rank}
-          suit={suit}
-          size="small"
-          cardBack="blue"
-          cardBackUrl={cardBackUrl}
-          fourColorDeck={fourColorDeck}
-        />
-      </div>
-      <span
-        aria-hidden="true"
-        style={{
-          fontSize: 12,
-          fontWeight: 900,
-          lineHeight: 1,
-          padding: '2px 5px',
-          borderRadius: 4,
-          color: palette.fg,
-          background: showFourColorAccent ? palette.bg : 'rgba(6, 16, 31, 0.88)',
-          border: `1px solid ${showFourColorAccent ? palette.border : 'rgba(148, 163, 184, 0.28)'}`,
-          letterSpacing: '0.02em',
-        }}
-      >
-        {rank}
-        {palette.symbol}
-      </span>
-    </div>
-  );
+function ReplayCard({ rank, suit, fourColorDeck }) {
+  return <TableCard card={rank + suit} deckStyle={fourColorDeck ? '4color' : '2color'} />;
 }
 
 export default function FeltLabReplayScrubber({
@@ -64,8 +15,7 @@ export default function FeltLabReplayScrubber({
   onSelectIdx,
   villainName = 'Opponent',
   formatAmount,
-  cardBackUrl,
-  fourColorDeck = false,
+  fourColorDeck = true,
 }) {
   if (!Array.isArray(streetSnapshots) || streetSnapshots.length === 0) {
     return null;
@@ -144,7 +94,7 @@ export default function FeltLabReplayScrubber({
                     aria-pressed={isCurrent}
                     onClick={() => onSelectIdx?.(idx)}
                     style={{
-                      minHeight: 36,
+                      minHeight: 44,
                       padding: '4px 10px',
                       borderRadius: 6,
                       border: `1px solid ${
@@ -169,7 +119,7 @@ export default function FeltLabReplayScrubber({
                 disabled={clampedIdx <= 0}
                 onClick={() => onSelectIdx?.(Math.max(0, clampedIdx - 1))}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '4px 10px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.35)',
@@ -193,7 +143,7 @@ export default function FeltLabReplayScrubber({
                   onSelectIdx?.(Math.min(streetSnapshots.length - 1, clampedIdx + 1))
                 }
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '4px 10px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.35)',
@@ -277,7 +227,7 @@ export default function FeltLabReplayScrubber({
                     key={`snap-${activeSnapshot.street}-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
-                    cardBackUrl={cardBackUrl}
+
                     fourColorDeck={fourColorDeck}
                   />
                 ))

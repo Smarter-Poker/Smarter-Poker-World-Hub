@@ -35,6 +35,9 @@ await check('GET /api/health', async () => {
 });
 
 for (const route of [
+  '/hub/poker-academy',
+  '/hub/training',
+  '/learn/roadmaps',
   '/hub/training/academy',
   '/hub/training/academy/felt-lab',
   '/hub/training/academy/phase-1/course-1-1',

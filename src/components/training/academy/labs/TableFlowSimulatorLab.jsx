@@ -18,7 +18,6 @@ import {
     Flame,
     Zap,
 } from 'lucide-react';
-import Card from '../../Card';
 import Chip from '../../Chip';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
@@ -26,11 +25,7 @@ import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
-import {
-    ARENA_BACKGROUND_REPEAT,
-    ARENA_BACKGROUND_SIZE,
-    ARENA_BACKDROP_COLOR,
-} from '../../../../lib/clubArenaTheme';
+import SandboxPokerTable, { TableCard } from '../../../sandbox/SandboxPokerTable';
 
 /**
  * TableFlowSimulatorLab - Lab 2: Animated 6-Max Hand Walkthrough & Side-Pot / Chip-Stack Lab
@@ -586,20 +581,10 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
-    const [stackUnit, setStackUnit] = useState('usd'); // 'usd' | 'bb'
-    const formatStackAmount = useCallback(
-        (amountUsd) => {
-            if (stackUnit === 'bb') {
-                const bbVal = amountUsd / 2;
-                return `${Number.isInteger(bbVal) ? bbVal : bbVal.toFixed(1)} BB`;
-            }
-            return `$${amountUsd}`;
-        },
-        [stackUnit]
-    );
+    const [stackUnit, setStackUnit] = useState('chips');
     const toggleStackUnit = useCallback(() => {
         haptic('light');
-        setStackUnit((u) => (u === 'usd' ? 'bb' : 'usd'));
+        setStackUnit((u) => (u === 'chips' ? 'bb' : 'chips'));
     }, [haptic]);
     const [activeTab, setActiveTab] = useState('walkthrough'); // 'walkthrough' | 'chips' | 'blitz'
     const [subMode, setSubMode] = useState('hand'); // 'hand' | 'sidepot'
@@ -613,14 +598,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
     // --- Tab A1: 6-Max Hand Walkthrough state ---
     // Steps: 0=Blinds, 1=Preflop, 2=Flop, 3=Turn, 4=River, 5=Showdown
     const [streetStep, setStreetStep] = useState(0);
-    const [pot, setPot] = useState(3); // $1 SB + $2 BB
+    const [pot, setPot] = useState(3); // 1 chip SB + 2 chips BB
     const [heroStack, setHeroStack] = useState(200);
     const [villainStack, setVillainStack] = useState(200);
     const [walkthroughNote, setWalkthroughNote] = useState(
-        'SB posts $1 and BB posts $2 automatically before cards are dealt. These forced blinds create an initial $3 pot to fight over.'
+        'Before the deal, the small blind puts in 1 chip and the big blind puts in 2. Those 3 chips form the pot.'
     );
     const [disabledTip, setDisabledTip] = useState('');
-    const [actionLog, setActionLog] = useState(['Blinds posted: SB $1, BB $2 ($3 pot)']);
+    const [actionLog, setActionLog] = useState(['Blinds posted: SB 1 chip, BB 2 chips (3 chips pot)']);
 
     // --- Tab A2: Side-Pot Visualizer state ---
     const [sidePotIdx, setSidePotIdx] = useState(0);
@@ -695,7 +680,6 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             if (!localSound) return;
             try {
                 trainingSounds.init();
-                trainingSounds.setEnabled(true);
                 trainingSounds.play(name);
             } catch (_) {
                 // ignore
@@ -734,9 +718,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
         setVillainStack(200);
         setDisabledTip('');
         setWalkthroughNote(
-            'SB posts $1 and BB posts $2 automatically before cards are dealt. These forced blinds create an initial $3 pot to fight over.'
+            'Before the deal, the small blind puts in 1 chip and the big blind puts in 2. Those 3 chips form the pot.'
         );
-        setActionLog(['Blinds posted: SB $1, BB $2 ($3 pot)']);
+        setActionLog(['Blinds posted: SB 1 chip, BB 2 chips (3 chips pot)']);
     };
 
     const handleWalkthroughAction = (action) => {
@@ -746,12 +730,12 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             haptic('light');
             playSfx('deal');
             setStreetStep(1);
-            setPot(9); // $3 blinds + $6 HJ open
+            setPot(9); // 3 chips blinds + 6 chips HJ open
             setVillainStack(194);
             setWalkthroughNote(
-                'Preflop action starts clockwise to the left of BB (UTG). UTG folds, Hijack raises to $6, Cutoff folds. Action is on YOU (Button) facing a $6 bet!'
+                'The player in the hijack seat raised to 6 chips. You have an ace and a king on the button. It costs 6 to call.'
             );
-            setActionLog((log) => [...log, 'Preflop: UTG folds · HJ raises to $6 · CO folds']);
+            setActionLog((log) => [...log, 'Preflop: UTG folds · HJ raises to 6 chips · CO folds']);
             return;
         }
 
@@ -760,14 +744,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 haptic('medium');
                 playSfx('incorrect');
                 setDisabledTip(
-                    'Why is CHECK disabled? You can ONLY check when the bet to you is $0. Because HJ bet $6, your only legal options are Fold, Call $6, or Raise.'
+                    'You can check only when there is no bet to match. Here you can fold, call 6 chips, or raise.'
                 );
                 return;
             }
             if (action === 'fold') {
                 haptic('medium');
                 setDisabledTip(
-                    'Folding Ace-King on the Button gives up a premium hand! Try Call $6 or Raise to $18 to experience the Flop.'
+                    'Folding would end your hand. To see the flop in this walkthrough, call 6 chips or raise to 18.'
                 );
                 return;
             }
@@ -778,21 +762,21 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 setPot((p) => p + 6);
                 setActionLog((log) => [
                     ...log,
-                    'Hero (BTN) calls $6 · SB & BB fold -> Flop ($15 pot)',
+                    'Hero (BTN) calls 6 chips · SB & BB fold -> Flop (pot of 15 chips)',
                 ]);
             } else {
-                // Raise to $18, HJ calls $12 more
+                // Raise to 18 chips, HJ calls 12 chips more
                 setHeroStack((s) => s - 18);
                 setVillainStack((s) => s - 12);
                 setPot((p) => p + 30);
                 setActionLog((log) => [
                     ...log,
-                    'Hero (BTN) 3-bets to $18 · SB & BB fold · HJ calls -> Flop ($39 pot)',
+                    'Hero (BTN) 3-bets to 18 chips · SB & BB fold · HJ calls -> Flop (pot of 39 chips)',
                 ]);
             }
             setStreetStep(2);
             setWalkthroughNote(
-                'Flop dealt: K♠ 8♥ 3♦ - you hit Top Pair, Top Kicker! Postflop, the earliest remaining seat clockwise from the Button acts first: HJ checks to you. Notice CHECK is now unlocked!'
+                'Three shared cards make up the flop. Your king matches the king on the board. Your opponent checks, so checking or betting is your choice.'
             );
             return;
         }
@@ -801,7 +785,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             if (action === 'fold_tip') {
                 haptic('medium');
                 setDisabledTip(
-                    'Never fold when you can Check for free! Checking costs $0 and guarantees you see the next card.'
+                    'Checking costs nothing. Both players will have checked, so the next card will be dealt.'
                 );
                 return;
             }
@@ -811,18 +795,18 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 setHeroStack((s) => s - 12);
                 setVillainStack((s) => s - 12);
                 setPot((p) => p + 24);
-                setActionLog((log) => [...log, 'Flop: HJ checks · Hero bets $12 · HJ calls']);
+                setActionLog((log) => [...log, 'Flop: HJ checks · Hero bets 12 chips · HJ calls']);
             } else {
                 setActionLog((log) => [...log, 'Flop: HJ checks · Hero checks back']);
             }
             setStreetStep(3);
-            // Turn: HJ leads $20!
+            // Turn: HJ leads 20 chips!
             setVillainStack((s) => s - 20);
             setPot((p) => p + 20);
             setWalkthroughNote(
-                'Turn dealt: 4♣. Surprise - HJ leads out and bets $20! Because there is an active bet in front of you again, CHECK disappears immediately.'
+                'The fourth shared card is the turn. Your opponent bets 20 chips. You now face a bet again.'
             );
-            setActionLog((log) => [...log, 'Turn (4♣): HJ bets $20']);
+            setActionLog((log) => [...log, 'Turn (4♣): HJ bets 20 chips']);
             return;
         }
 
@@ -831,14 +815,14 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 haptic('medium');
                 playSfx('incorrect');
                 setDisabledTip(
-                    'CHECK disappeared again because HJ bet $20 on the Turn! Facing any bet, you must Fold, Call, or Raise.'
+                    'With 20 chips to match, you can fold, call, or raise. Checking is available only when there is no bet.'
                 );
                 return;
             }
             if (action === 'fold') {
                 haptic('medium');
                 setDisabledTip(
-                    'You hold Top Pair Top Kicker (A♠ K♦) on a dry board - don\'t fold now! Call $20 or Raise to $45 to reach the River.'
+                    'You hold Top Pair Top Kicker (A♠ K♦) on a dry board - don\'t fold now! Call 20 chips or Raise to 45 chips to reach the River.'
                 );
                 return;
             }
@@ -847,12 +831,12 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             if (action === 'call') {
                 setHeroStack((s) => s - 20);
                 setPot((p) => p + 20);
-                setActionLog((log) => [...log, 'Hero calls $20 -> River']);
+                setActionLog((log) => [...log, 'Hero calls 20 chips -> River']);
             } else {
                 setHeroStack((s) => s - 45);
                 setVillainStack((s) => s - 25);
                 setPot((p) => p + 70);
-                setActionLog((log) => [...log, 'Hero raises to $45 · HJ calls -> River']);
+                setActionLog((log) => [...log, 'Hero raises to 45 chips · HJ calls -> River']);
             }
             setStreetStep(4);
             setWalkthroughNote(
@@ -873,7 +857,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                 setPot(finalPot);
                 setActionLog((log) => [
                     ...log,
-                    'Hero value-bets $30 · HJ calls with K♣ Q♣ -> Showdown!',
+                    'Hero value-bets 30 chips · HJ calls with K♣ Q♣ -> Showdown!',
                 ]);
             } else {
                 setActionLog((log) => [...log, 'Hero checks back -> Showdown!']);
@@ -881,7 +865,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             setHeroStack((s) => s + finalPot);
             setStreetStep(5);
             setWalkthroughNote(
-                'Showdown! Both players paired the King, but your Ace kicker (A♠ K♦) dominates HJ\'s Queen kicker (K♣ Q♣). You win the entire pot!'
+                'Both players have a pair of kings. Your next highest card is an ace. Your opponent has a queen. The ace breaks the tie, so you win the pot.'
             );
             markComplete({ mode: 'walkthrough', finalPot });
             if (!walkthroughPersistedRef.current) {
@@ -1001,7 +985,9 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
 
     const keyHandlerRef = useRef(null);
     keyHandlerRef.current = (e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        if (e.key === 'Enter' && e.target?.closest?.('a, button, summary')) return;
         if (
             e.target &&
             (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
@@ -1072,6 +1058,13 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
             ? ['Ks', '8h', '3d', '4c']
             : ['Ks', '8h', '3d', '4c', '2s'];
 
+    const walkAmount = (chips) => stackUnit === 'bb' ? chips / 2 : chips;
+    const walkSeats = ['SB', 'BB', 'UTG', 'HJ', 'CO'].map((position) => ({
+        position,
+        stack: walkAmount(position === 'HJ' ? villainStack : position === 'SB' ? 199 : position === 'BB' ? 198 : 200),
+        folded: streetStep > 0 && position !== 'HJ' && (streetStep > 1 || ['UTG', 'CO'].includes(position)),
+        archetype: { name: position === 'HJ' ? 'Opponent' : 'Player' },
+    }));
     const streetNames = ['Blinds', 'Preflop', 'Flop', 'Turn', 'River', 'Showdown'];
 
     return (
@@ -1247,18 +1240,6 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     gap: 8px;
                     margin-bottom: 14px;
                 }
-                .tf-pot-pill {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 6px 12px;
-                    border-radius: 6px;
-                    background: rgba(56, 189, 248, 0.15);
-                    border: 1px solid rgba(56, 189, 248, 0.45);
-                    color: #38BDF8;
-                    font-size: 0.85rem;
-                    font-weight: 800;
-                }
                 .tf-seat-strip {
                     display: flex;
                     flex-wrap: wrap;
@@ -1279,41 +1260,6 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                     border-color: #00D4FF;
                     color: #00D4FF;
                     background: rgba(0, 212, 255, 0.12);
-                }
-                .tf-mini-seat.villain {
-                    border-color: #60A5FA;
-                    color: #60A5FA;
-                    background: rgba(59, 130, 246, 0.12);
-                }
-                .tf-board-row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: center;
-                    gap: 6px;
-                    min-height: 76px;
-                    align-items: center;
-                    margin-bottom: 14px;
-                }
-                .tf-card-slot {
-                    width: 48px;
-                    height: 67px;
-                    border-radius: 6px;
-                    border: 1px dashed rgba(148, 163, 184, 0.35);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 0.75rem;
-                    color: #94A3B8;
-                }
-                .tf-hands-split {
-                    display: grid;
-                    grid-template-columns: 1fr 1fr;
-                    gap: 10px;
-                }
-                @media (max-width: 600px) {
-                    .tf-hands-split {
-                        grid-template-columns: 1fr;
-                    }
                 }
                 .tf-hand-panel {
                     background: rgba(17, 26, 46, 0.86);
@@ -1673,261 +1619,26 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                 ))}
                             </div>
 
-                            <div
-                                style={{
-                                    borderRadius: 8,
-                                    padding: 12,
-                                    marginBottom: 14,
-                                    border: '1px solid rgba(56, 189, 248, 0.28)',
-                                    backgroundColor: ARENA_BACKDROP_COLOR,
-                                    backgroundImage:
-                                        arenaTheme?.backgroundLayers ||
-                                        'linear-gradient(180deg, #101828 0%, #0b1424 45%, #060a12 100%)',
-                                    backgroundSize: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_SIZE : 'cover',
-                                    backgroundRepeat: arenaTheme?.backgroundLayers ? ARENA_BACKGROUND_REPEAT : 'no-repeat',
-                                }}
-                            >
-                            <div
-                                className="tf-felt"
-                                style={{
-                                    marginBottom: 0,
-                                    position: 'relative',
-                                    borderRadius: 8,
-                                    border: '3px solid #283654',
-                                    background:
-                                        arenaTheme?.feltLayers ||
-                                        'radial-gradient(ellipse at center, #132C2E 0%, #0D1A29 72%, #06101F 100%)',
-                                }}
-                            >
-                                <div className="tf-table-bar">
-                                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E2E8F0' }}>
-                                        6-Max · $1/$2 NLH
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className="tf-pot-pill"
-                                        onClick={toggleStackUnit}
-                                        aria-label="Toggle pot and stack display between dollars and Big Blinds"
-                                        title="Tap to toggle $ / BB"
-                                        style={{ cursor: 'pointer' }}
-                                    >
-                                        <Coins size={15} />
-                                        Pot: {formatStackAmount(pot)} ({stackUnit === 'bb' ? 'BB' : '$'})
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="tf-icon-btn"
-                                        onClick={resetWalkthrough}
-                                        aria-label="Restart hand walkthrough"
-                                        title="Restart Hand"
-                                    >
-                                        <RotateCcw size={16} />
-                                    </button>
-                                </div>
-
-                                <div className="tf-seat-strip">
-                                    <button
-                                        type="button"
-                                        className="tf-mini-seat"
-                                        onClick={toggleStackUnit}
-                                        aria-label="Toggle stack unit between dollars and Big Blinds"
-                                        style={{ cursor: 'pointer' }}
-                                    >
-                                        SB ({formatStackAmount(1)})
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="tf-mini-seat"
-                                        onClick={toggleStackUnit}
-                                        aria-label="Toggle stack unit between dollars and Big Blinds"
-                                        style={{ cursor: 'pointer' }}
-                                    >
-                                        BB ({formatStackAmount(2)})
-                                    </button>
-                                    <span className="tf-mini-seat">UTG</span>
-                                    <button
-                                        type="button"
-                                        className="tf-mini-seat villain"
-                                        onClick={toggleStackUnit}
-                                        aria-label="Toggle Villain stack between dollars and Big Blinds"
-                                        style={{ cursor: 'pointer' }}
-                                    >
-                                        HJ ({formatStackAmount(villainStack)})
-                                    </button>
-                                    <span className="tf-mini-seat">CO</span>
-                                    <button
-                                        type="button"
-                                        className="tf-mini-seat hero"
-                                        onClick={toggleStackUnit}
-                                        aria-label="Toggle Hero stack between dollars and Big Blinds"
-                                        style={{
-                                            cursor: 'pointer',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: 6,
-                                        }}
-                                    >
-                                        <span>YOU · BTN</span>
-                                        <span
-                                            aria-label="Dealer Button"
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                width: 20,
-                                                height: 20,
-                                                borderRadius: 6,
-                                                fontSize: 12,
-                                                fontWeight: 900,
-                                                background: arenaTheme?.dealerButton?.bg || '#38BDF8',
-                                                color: arenaTheme?.dealerButton?.color || '#0B1220',
-                                            }}
-                                        >
-                                            D
-                                        </span>
-                                        <span>({formatStackAmount(heroStack)})</span>
-                                    </button>
-                                </div>
-
-                                <div className="tf-board-row" aria-label="Community cards">
-                                    {[0, 1, 2, 3, 4].map((slot) => {
-                                        const code = visibleBoard[slot];
-                                        if (!code) {
-                                            return (
-                                                <div key={slot} className="tf-card-slot">
-                                                    {slot < 3 ? 'Flop' : slot === 3 ? 'Turn' : 'River'}
-                                                </div>
-                                            );
-                                        }
-                                        const isWinCard =
-                                            streetStep === 5 && ['Ks', '8h', '4c'].includes(code);
-                                        return (
-                                            <Card
-                                                key={code}
-                                                rank={code[0]}
-                                                suit={code[1]}
-                                                size="small"
-                                                animate="none"
-                                                fourColorDeck={prefs.fourColorDeck}
-                                                cardBackUrl={arenaTheme?.cardBackUrl}
-                                                highlighted={isWinCard}
-                                            />
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="tf-hands-split">
-                                    <div className={`tf-hand-panel ${streetStep === 5 ? 'winner' : ''}`}>
-                                        <div
-                                            style={{
-                                                fontSize: '0.78rem',
-                                                fontWeight: 700,
-                                                color: '#00D4FF',
-                                                marginBottom: 8,
-                                            }}
-                                        >
-                                            YOU (Button · In Position · {formatStackAmount(heroStack)})
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
-                                            {streetStep === 0 ? (
-                                                <>
-                                                    <Card
-                                                        faceDown
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                    />
-                                                    <Card
-                                                        faceDown
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                    />
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Card
-                                                        rank="A"
-                                                        suit="s"
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                        highlighted={streetStep === 5}
-                                                    />
-                                                    <Card
-                                                        rank="K"
-                                                        suit="d"
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                        highlighted={streetStep === 5}
-                                                    />
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="tf-hand-panel">
-                                        <div
-                                            style={{
-                                                fontSize: '0.78rem',
-                                                fontWeight: 700,
-                                                color: '#60A5FA',
-                                                marginBottom: 8,
-                                            }}
-                                        >
-                                            VILLAIN (Hijack · Out Of Position · {formatStackAmount(villainStack)})
-                                        </div>
-                                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
-                                            {streetStep === 5 ? (
-                                                <>
-                                                    <Card
-                                                        rank="K"
-                                                        suit="c"
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                        dimmed
-                                                    />
-                                                    <Card
-                                                        rank="Q"
-                                                        suit="c"
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                        dimmed
-                                                    />
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Card
-                                                        faceDown
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                    />
-                                                    <Card
-                                                        faceDown
-                                                        size="small"
-                                                        animate="none"
-                                                        fourColorDeck={prefs.fourColorDeck}
-                                                        cardBackUrl={arenaTheme?.cardBackUrl}
-                                                    />
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
+                            <SandboxPokerTable
+                                readOnly
+                                simpleMode
+                                heroPosition="BTN"
+                                heroCards={streetStep === 0 ? [] : ['As', 'Kd']}
+                                communityCards={visibleBoard}
+                                deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+                                heroStack={walkAmount(heroStack)}
+                                villains={walkSeats}
+                                street={streetNames[streetStep]}
+                                stakesDisplay={stackUnit}
+                                pot={walkAmount(pot)}
+                                activeActorKey={streetStep > 0 && streetStep < 5 ? 'hero' : null}
+                                villainHoleCards={streetStep === 5 ? { villain_3: ['Kc', 'Qc'] } : null}
+                                streetBets={streetStep === 0 ? { villain_0: walkAmount(1), villain_1: walkAmount(2) } : streetStep === 1 ? { villain_3: walkAmount(6) } : streetStep === 3 ? { villain_3: walkAmount(20) } : null}
+                            />
+                            <div className="tf-table-bar">
+                                <button type="button" className="sd-button" onClick={toggleStackUnit}>Show {stackUnit === 'bb' ? 'Chips' : 'Big Blinds'}</button>
+                                <button type="button" className="sd-button" onClick={resetWalkthrough}><RotateCcw size={16} /> Restart Hand</button>
                             </div>
-                            </div>
-
                             <div className="tf-note-box">
                                 <Info
                                     size={15}
@@ -1971,21 +1682,21 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             onClick={() => handleWalkthroughAction('check_blocked')}
                                         >
                                             <Lock size={14} />
-                                            Check (Facing $6)
+                                            Check (Facing 6 Chips)
                                         </button>
                                         <button
                                             type="button"
                                             className="tf-act-btn green"
                                             onClick={() => handleWalkthroughAction('call')}
                                         >
-                                            Call $6
+                                            Call 6 Chips
                                         </button>
                                         <button
                                             type="button"
                                             className="tf-act-btn cyan"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
-                                            Raise To $18
+                                            Raise To 18 Chips
                                         </button>
                                     </>
                                 )}
@@ -2012,7 +1723,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             className="tf-act-btn primary"
                                             onClick={() => handleWalkthroughAction('bet')}
                                         >
-                                            Bet $12
+                                            Bet 12 Chips
                                         </button>
                                     </>
                                 )}
@@ -2032,21 +1743,21 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             onClick={() => handleWalkthroughAction('check_blocked')}
                                         >
                                             <Lock size={14} />
-                                            Check (Facing $20)
+                                            Check (Facing 20 Chips)
                                         </button>
                                         <button
                                             type="button"
                                             className="tf-act-btn green"
                                             onClick={() => handleWalkthroughAction('call')}
                                         >
-                                            Call $20
+                                            Call 20 Chips
                                         </button>
                                         <button
                                             type="button"
                                             className="tf-act-btn cyan"
                                             onClick={() => handleWalkthroughAction('raise')}
                                         >
-                                            Raise To $45
+                                            Raise To 45 Chips
                                         </button>
                                     </>
                                 )}
@@ -2065,7 +1776,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                             className="tf-act-btn primary"
                                             onClick={() => handleWalkthroughAction('bet')}
                                         >
-                                            Value Bet $30
+                                            Value Bet 30 Chips
                                         </button>
                                     </>
                                 )}
@@ -2135,15 +1846,7 @@ export function TableFlowSimulatorLab({ onComplete, soundEnabled = true }) {
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'center', gap: 5 }}>
                                             {p.hand.map((c) => (
-                                                <Card
-                                                    key={c}
-                                                    rank={c[0]}
-                                                    suit={c[1]}
-                                                    size="small"
-                                                    animate="none"
-                                                    fourColorDeck={prefs.fourColorDeck}
-                                                    cardBackUrl={arenaTheme?.cardBackUrl}
-                                                />
+                                                <TableCard key={c} card={c} deckStyle={prefs.fourColorDeck ? '4color' : '2color'} />
                                             ))}
                                         </div>
                                         <div

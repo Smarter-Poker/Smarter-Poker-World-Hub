@@ -105,7 +105,7 @@ export default function AcademyPublicEntryBanner({
   badgeText = 'Free 30-Day Beginner Course',
   title = 'Never Played Poker Before? Go Zero To Hero In 30 Days.',
   subtitle = 'Follow A Structured 5-Phase Beginner Path With Guided Lessons, Interactive Labs, And A Play-Credit Felt Table.',
-  ctaHref = '/hub/training/academy',
+  ctaHref = '/hub/poker-academy',
   ctaLabel = 'Start Day 1 - Free',
   secondaryHref = '/hub/training/academy/felt-lab',
   secondaryLabel = 'Try Felt Lab',
