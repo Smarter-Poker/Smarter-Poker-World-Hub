@@ -174,7 +174,8 @@ function TriviaModeArt({ mode, priority }) {
             width={mode.imageWidth}
             height={mode.imageHeight}
             loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : undefined}
+            // React 18 drops camelCase fetchPriority (console error, no hint sent).
+            fetchpriority={priority ? 'high' : undefined}
             decoding="async"
             onError={() => {
               if (!fallback && mode.fallbackImage) setFallback(true);
