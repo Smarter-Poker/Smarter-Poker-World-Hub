@@ -134,8 +134,11 @@ const parseAndSortCards = (cardString) => {
   });
 };
 
-const formatMoney = (n) => {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(n);
+// Bad Beat Jackpot amounts are play chips, not dollars (chips have no cash
+// value), so they are shown as "12,345 Chips", never with a $ sign.
+const formatChips = (n) => {
+  const value = Number(n) || 0;
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)} Chips`;
 };
 
 const WinnersTab = ({ winners }) => {
@@ -149,9 +152,9 @@ const WinnersTab = ({ winners }) => {
     <div>
       {winners.map(w => {
         const isExpanded = expandedId === w.id;
-        const loserPayout = formatMoney(w.loserPayout);
-        const winnerPayout = formatMoney(w.winnerPayout);
-        const totalPayout = formatMoney(w.totalPayout);
+        const loserPayout = formatChips(w.loserPayout);
+        const winnerPayout = formatChips(w.winnerPayout);
+        const totalPayout = formatChips(w.totalPayout);
         
         const loserCards = parseAndSortCards(w.loserCards);
         const winnerCards = parseAndSortCards(w.winnerCards);
@@ -394,7 +397,7 @@ export const BBJModal = ({ clubId, onClose }) => {
           <h1 style={{...STYLES.title, fontSize: '48px', color: METAL.gold, textShadow: '0 0 40px #FFD700'}}>
             {(celebration.kind || 'main') === 'mini' ? 'MINI JACKPOT HIT!' : 'JACKPOT HIT!'}
           </h1>
-          <h2 style={{color: '#fff', fontSize: '24px'}}>{formatMoney(celebration.total_payout)}</h2>
+          <h2 style={{color: '#fff', fontSize: '24px'}}>{formatChips(celebration.total_payout)}</h2>
           <button 
             onClick={() => { triggerHaptic('medium'); setCelebration(null); }}
             style={{marginTop: '20px', padding: '12px 24px', background: METAL.cyan, color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer'}}
@@ -407,11 +410,11 @@ export const BBJModal = ({ clubId, onClose }) => {
       <div style={STYLES.header}>
         <div style={STYLES.title}>Bad Beat Jackpot</div>
         <div style={STYLES.jackpotAmount}>
-          {formatMoney(data.pool?.amount || 0)}
+          {formatChips(data.pool?.amount || 0)}
         </div>
         {data.hourlyRate > 0 && (
           <div style={{ color: METAL.success, fontSize: '12px', marginTop: '8px', fontWeight: 700 }}>
-            +{formatMoney(data.hourlyRate)} / Hr
+            +{formatChips(data.hourlyRate)} / Hr
           </div>
         )}
       </div>
