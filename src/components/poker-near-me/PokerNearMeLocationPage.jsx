@@ -247,9 +247,13 @@ export default function PokerNearMeLocationPage({
     : 'Checked during this request';
 
   useEffect(() => {
+    if (!Array.isArray(venues) || venues.length === 0) return undefined;
     let active = true;
     const controller = new AbortController();
-    const load = () => fetch('/api/poker/live-tables', { signal: controller.signal })
+    const ltPath = stateCode
+      ? `/api/poker/live-tables?state=${encodeURIComponent(stateCode)}`
+      : '/api/poker/live-tables';
+    const load = () => fetch(ltPath, { signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`Cash game feed returned ${response.status}`)))
       .then((payload) => { if (active) setLiveCashIndex(buildLiveCashGameIndex(payload)); })
       .catch((error) => {
@@ -262,7 +266,7 @@ export default function PokerNearMeLocationPage({
       controller.abort();
       clearInterval(timer);
     };
-  }, []);
+  }, [venues, stateCode]);
 
   const venuesWithCashGames = useMemo(() => venues.map((venue) => ({
     ...venue,

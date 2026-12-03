@@ -136,7 +136,9 @@ export function startLiveSession({ userId, id, category, detail = '', venue = {}
  * buy-in); any other top-up is the amount the player typed.
  */
 export function topUpCents(session, kind, cents) {
-  if (session.category === 'poker_mtt' && kind === 'rebuy') return session.buyIns[0].cents;
+  if (session.category === 'poker_mtt' && kind === 'rebuy' && session.buyIns[0].cents > 0) {
+    return session.buyIns[0].cents;
+  }
   return cents;
 }
 
@@ -156,7 +158,9 @@ export function investedCents(session) {
 export function sessionCentsToUsdCents(session, cents) {
   const code = normaliseCurrency(session?.currency);
   if (!isForeignCurrency(code)) return cents;
-  return foreignToUsdCents(centsToDollars(cents), session.fxRateToUsd);
+  const rate = parseRate(session?.fxRateToUsd);
+  if (rate === null) return null;
+  return foreignToUsdCents(centsToDollars(cents), rate);
 }
 
 export function investedUsdCents(session) {
@@ -280,11 +284,12 @@ const ms = (t) => new Date(t).toISOString();
  * Rules judge US dollars, so foreign amounts convert once at the session rate.
  */
 export function projectedEntry(session, { now, extraCents = 0 }) {
+  const usdCents = sessionCentsToUsdCents(session, investedCents(session) + extraCents);
   return {
     id: 'live-session-' + session.id,
     category: session.category,
     entry_date: localDay(new Date(session.startedAt)),
-    gross_in: centsToDollars(sessionCentsToUsdCents(session, investedCents(session) + extraCents)),
+    gross_in: usdCents === null ? 0 : centsToDollars(usdCents),
     gross_out: 0,
     start_time: ms(session.startedAt),
     end_time: ms(Math.max(now, session.startedAt + 1)),
@@ -299,6 +304,7 @@ export function projectedEntry(session, { now, extraCents = 0 }) {
  * Buy-In check is skipped rather than judged against zero.
  */
 export function topUpWarnings({ rules, session, addCents, now, todayEntries, balanceCents }) {
+  if (sessionCentsToUsdCents(session, investedCents(session) + addCents) === null) return [];
   const entry = projectedEntry(session, { now, extraCents: addCents });
   const known = Number.isFinite(balanceCents);
   const violations = evaluateRuleViolations({

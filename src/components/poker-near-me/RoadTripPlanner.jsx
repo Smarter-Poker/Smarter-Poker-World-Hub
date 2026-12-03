@@ -19,6 +19,7 @@ import { getAuthUser } from '../../lib/authUtils';
 import { listPlayerPlans } from '../../services/pokerNearMePlayerPlanning';
 import { SavePlayerPlan } from './PlayerPlanningPanel';
 import { buildSafeTripShareUrl } from '../../lib/poker-near-me/playerPlanning';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 import {
     attachPokerPopupViewportGuard,
@@ -856,6 +857,37 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                         >
                             Start Full Route ({routeResult?.stops?.length || 0} Stops)
                         </button>
+                        {(() => {
+                            const pubIds = (routeResult?.venues || [])
+                                .filter((venue) => venue && venue.venue_type !== 'home_game' && /^\d+$/.test(String(venue.id)))
+                                .map((venue) => String(venue.id));
+                            const feedIds = pubIds.slice(0, 12);
+                            const icsPath = feedIds.length > 0
+                                ? `/api/poker/calendar-feed?venue_ids=${encodeURIComponent(feedIds.join(','))}${dateRange?.start ? `&start=${encodeURIComponent(dateRange.start)}` : ''}${dateRange?.end ? `&end=${encodeURIComponent(dateRange.end)}` : ''}`
+                                : null;
+                            return (
+                                <>
+                                    {icsPath && (
+                                        <>
+                                            <a href={buildWebcalFeedUrl(icsPath)} className="rtp-result-action rtp-result-action--save">
+                                                Subscribe Live Feed
+                                            </a>
+                                            <a href={icsPath} className="rtp-result-action rtp-result-action--share">
+                                                Download ICS
+                                            </a>
+                                        </>
+                                    )}
+                                    {pubIds.length >= 2 && (
+                                        <a
+                                            href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(pubIds.slice(0, 4).join(','))}`}
+                                            className="rtp-result-action rtp-result-action--share"
+                                        >
+                                            Compare Route Rooms
+                                        </a>
+                                    )}
+                                </>
+                            );
+                        })()}
                     </div>
 
                     {shareStatus && (

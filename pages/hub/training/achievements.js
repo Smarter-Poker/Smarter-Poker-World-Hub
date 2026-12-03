@@ -24,6 +24,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
 import TrainingPageHead, { TrainingDailyNav } from '../../../src/components/training/TrainingPageHead';
+import AcademyGraduateBadge from '../../../src/components/training/academy/AcademyGraduateBadge';
 // TRAIN-WIRE-EMPTY-2c - adoption: shared empty-state primitive
 
 
@@ -318,6 +319,12 @@ export default function TrainingAchievements() {
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <AcademyGraduateBadge
+                  graduatedAt={academyProgress?.enrollment?.graduatedAt}
+                  capstonePassed={academyProgress?.summary?.capstonePassed}
+                  certificateCode={academyProgress?.enrollment?.certificateCode}
+                />
+
                 <span
                   style={{
                     padding: '5px 10px',

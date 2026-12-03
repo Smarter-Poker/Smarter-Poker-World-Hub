@@ -1417,6 +1417,21 @@ export const HUB_PAGE_SUMMARIES = {
       { name: 'Club Commander Software', href: '/features/club-commander', text: 'Venue Waitlists, Tournament Clocks And Player Tools For Card Rooms.' },
     ],
   },
+  'poker-rooms': {
+    heading: 'About The Smarter.Poker Live Poker Rooms Directory & Travel Hub',
+    lead:
+      'The Smarter.Poker Live Poker Rooms Hub Brings Together Verified US State Legality & Tax Guides, 12 Major Regional Market Guides, 10 North American Airport And Border Travel Corridors, 6 Game-Format Directories, 10 International Poker Destinations, And Direct Links Into Live Cash Game And Daily Tournament Schedules.',
+    metrics: [
+      { label: 'Listed US Cardrooms', get value() { return `${currentRoomLabel()} Listed Rooms`; } },
+      { label: 'Regulatory Coverage', value: '51 US Jurisdictions & 10 Global Hubs' },
+      { label: 'Live Schedule Feeds', value: `${WEEKLY_TOURNAMENT_LABEL} Weekly Tournaments` },
+    ],
+    links: [
+      { name: 'Poker Near Me Live Lobby', href: '/hub/poker-near-me/lobby', text: 'Search Listed Rooms, Live Cash Games And Daily Tournaments Near You.' },
+      { name: 'Major Poker Series Calendar', href: '/hub/poker-series', text: 'Browse Upcoming Live Tournament Festivals, Main Events And Schedules.' },
+      { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Filter Tonight And Weekend Schedules By Buy-In, Game And Guarantee.' },
+    ],
+  },
   'poker-rooms-corridors': {
     heading: 'About The 10 Major Airport, Interstate And Cross-Border Live Poker Travel Corridors',
     lead:
@@ -1558,6 +1573,7 @@ const PATH_ALIAS_ENTRIES = [
   ['/authors', 'authors-index'],
   ['authors', 'authors-index'],
   ['/compare/decision-matrix', 'compare-decision-matrix'],
+  ['/poker-rooms', 'poker-rooms'],
   ['/poker-rooms/corridors', 'poker-rooms-corridors'],
   ['/poker-rooms/by-game', 'poker-rooms-by-game'],
   ['/poker-rooms/security-and-disputes-guide', 'poker-rooms-security-and-disputes-guide'],

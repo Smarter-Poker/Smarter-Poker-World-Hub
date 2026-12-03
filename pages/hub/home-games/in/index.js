@@ -23,22 +23,14 @@ import {
   homeGameDirectoryUnavailable,
 } from '../../../../src/lib/home-games/geoDirectoryServer.mjs';
 
-// Phase 18 auto-hide window, mirrored from /api/public/home-games/discover
-// and from in/[state]/index.js.
-const HOME_GROUP_INACTIVITY_DAYS = 45;
-
-// A home group is publicly listable only while it is active, not private, and
-// showing signs of life. Kept byte-identical to the copy in
-// in/[state]/index.js and in/[state]/[city].js — the state and city pages
-// already filter on this, so counting raw social_pages rows here advertised
-// totals that no drill-down page could ever show.
 // isGroupPubliclyVisible now lives in locationUtils (audit M-4) — it was
 // copy-pasted byte-identically into three geo pages and MISSING from the
 // sitemap, which is how the sitemap ended up advertising 404s.
 
-export async function getServerSideProps({ res }) {
+export async function getServerSideProps({ req, res, query }) {
   // 30s fresh, 5min SWR — this page changes only when a new state gets its
   // first home game or an existing one becomes inactive, so cache aggressively.
+  res.setHeader('Vary', 'Accept');
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -113,6 +105,28 @@ export async function getServerSideProps({ res }) {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested =
+    acceptHeader.includes('text/markdown') ||
+    query?.format === 'md' ||
+    req?.url?.includes('format=md');
+  if (isMarkdownRequested) {
+    const { renderHomeGamesDirectoryMarkdown } = await import('../../../../src/lib/seo/markdownIngestion.mjs');
+    const md = renderHomeGamesDirectoryMarkdown({
+      title: 'Poker Home Games By State And City',
+      description: visibleTotal > 0
+        ? `Browse ${visibleTotal} active poker home games across ${states.length} US ${states.length === 1 ? 'state' : 'states'}.`
+        : 'Find poker home games across the United States.',
+      canonicalUrl: 'https://smarter.poker/hub/home-games/in',
+      states,
+    });
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.write(md);
+    res.end();
+    return { props: {} };
+  }
+
   return {
     props: {
       states,
@@ -140,6 +154,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
         title={pageTitle}
         description={pageDescription}
         canonical="https://smarter.poker/hub/home-games/in"
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(pageTitle)}&statLabel=STATES&statValue=${encodeURIComponent(`${states.length || 50} ACTIVE`)}`}
       />
       <Head>
         <script
@@ -199,7 +214,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
           <nav aria-label="Breadcrumb" className="text-xs text-[#64748B] mb-6 flex items-center gap-2 flex-wrap">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
-            <Link href="/hub/home-games/near-me" className="hover:text-white transition-colors">Home Games</Link>
+            <Link href="/hub/home-games" className="hover:text-white transition-colors">Home Games</Link>
             <span>/</span>
             <span className="text-white">By State</span>
           </nav>
@@ -223,10 +238,16 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                href="/hub/home-games/near-me"
+                href="/hub/home-games"
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
               >
                 Browse All Home Games
+              </Link>
+              <Link
+                href="/hub/poker-near-me/in"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+              >
+                Casino Poker Rooms By State →
               </Link>
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
@@ -300,8 +321,8 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               In Your Area.
             </p>
             <p className="text-[#94A3B8]">
-              If You Run A Home Game And Want To Attract New Players, Listing is{' '}
-              <Link href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate" className="text-[#C4B5FD] underline hover:text-white">Free While In Beta</Link>.
+              If You Run A Home Game And Want To Attract New Players, Listing Is{' '}
+              <Link href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate" className="text-[#C4B5FD] underline hover:text-white">100% Free</Link>.
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
             </p>
           </section>

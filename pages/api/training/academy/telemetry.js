@@ -7,13 +7,29 @@
  * - Allowlist-validated eventType only
  * - Enforces <= 2KB payload size cap
  * - Strips and forbids PII fields; logs structured zero-PII metric line
- * - Never fails if optional database tables are absent
+ * - Persists validated zero-PII rows to public.academy_funnel_events via
+ *   service_role with graceful fallback if table is not yet migrated
  * ===========================================================================
  */
 
+import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return null;
+    }
+    _supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+  }
+  return _supabase;
+}
 
 const MAX_PAYLOAD_BYTES = 2048;
 
@@ -123,9 +139,34 @@ export default async function handler(req, res) {
 
     console.info('[AcademyTelemetry]', JSON.stringify(compactMetric));
 
+    let persisted = false;
+    try {
+      const supabase = getSupabase();
+      if (supabase) {
+        const { error: insertErr } = await supabase.from('academy_funnel_events').insert({
+          event_type: metric.eventType,
+          phase_id: metric.phaseId ?? null,
+          course_id: metric.courseId ?? null,
+          lesson_id: metric.lessonId ?? null,
+          lab_id: metric.labId ?? null,
+          result: metric.result ?? null,
+          duration_sec:
+            metric.durationSec !== undefined ? Math.max(0, Math.round(metric.durationSec)) : 0,
+        });
+        if (!insertErr) {
+          persisted = true;
+        } else {
+          console.warn('[AcademyTelemetry] DB insert skipped:', insertErr.message || insertErr.code);
+        }
+      }
+    } catch (dbErr) {
+      console.warn('[AcademyTelemetry] DB insert fallback:', dbErr?.message || dbErr);
+    }
+
     return res.status(200).json({
       success: true,
       recorded: true,
+      persisted,
     });
   } catch (error) {
     try {

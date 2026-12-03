@@ -17,8 +17,8 @@ export default function LiveNow({ channelId }) {
         const query = channelId ? `?channelId=${encodeURIComponent(channelId)}` : '';
         fetch(`/api/video-library/live${query}`, { signal: controller.signal, cache: 'no-store' })
             .then(async response => {
-                const result = await response.json();
-                if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error('Live status unavailable');
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result || !result.success || !Array.isArray(result.data)) throw new Error('Live status unavailable');
                 if (generation.current === current) setState({ ...result, key, loading: false });
             }).catch(error => {
                 if ((timedOut || error.name !== 'AbortError') && generation.current === current) setState({ key, loading: false, data: [], error: true });
@@ -35,7 +35,7 @@ export default function LiveNow({ channelId }) {
                 </a><Link className="vl-channel-link" href={channelPath(item.channelId)}>{item.channelName}</Link>
             </article>)}</div> : <p>No Verified Live Streams Right Now.</p>}
             {visible.unavailableChannels > 0 && <p className="vl-live-note">Live Status Could Not Be Confirmed For Some Channels.</p>}
-            <p className="vl-live-note">Checked {new Date(visible.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
+            {Number.isFinite(Date.parse(visible.checkedAt)) && <p className="vl-live-note">Checked {new Date(visible.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>}
         </>}
     </section>;
 }

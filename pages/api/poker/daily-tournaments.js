@@ -976,6 +976,14 @@ async function handler(req, res) {
                   fee_pct: t.fee_pct ?? null,
                   venueType: t.venueType,
                   timezone: t.timezone ?? null,
+                  latitude: t.latitude ?? null,
+                  longitude: t.longitude ?? null,
+                  logo_url: t.logo_url ?? null,
+                  is_home_game: Boolean(t.is_home_game),
+                  club_code: t.club_code ?? null,
+                  slug: t.slug ?? null,
+                  venue_slug: t.venue_slug ?? null,
+                  pokerAtlasUrl: t.pokerAtlasUrl ?? null,
               }))
               : sanitizedTournaments;
           const stateCounts = countByField(publicTournaments, 'state');

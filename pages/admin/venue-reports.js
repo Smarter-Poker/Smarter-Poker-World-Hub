@@ -7,6 +7,8 @@
  *  3. Search Coverage Gaps (GET /api/admin/pnm-search-gaps: top zero-result demand)
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
+import Link from 'next/link';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 
 function readLocalAccessToken() {
@@ -206,8 +208,18 @@ export default function AdminVenueReportsPage() {
   const counts = hygiene?.counts || {};
 
   return (
-    <main className={consoleStyles.surface} style={S.page}>
-      <header style={S.header}>
+    <>
+      <Head>
+        <title>Venue Reports &amp; Directory Hygiene | Smarter.Poker</title>
+      </Head>
+      <main className={consoleStyles.surface} style={S.page}>
+        <nav aria-label="Venue Operations Navigation" style={S.opsNav}>
+          <Link href="/admin/venue-integrity" style={S.opsNavLink}>Venue Integrity</Link>
+          <Link href="/admin/venue-reports" aria-current="page" style={{ ...S.opsNavLink, ...S.opsNavActive }}>Venue Reports &amp; Hygiene</Link>
+          <Link href="/admin/venue-contributions" style={S.opsNavLink}>Venue Contributions</Link>
+          <Link href="/hub/poker-near-me/map" style={S.opsNavLink}>Live Map</Link>
+        </nav>
+        <header style={S.header}>
         <div>
           <h1 style={S.h1}>Poker Near Me Operations Console</h1>
           <p style={S.sub}>
@@ -499,6 +511,7 @@ export default function AdminVenueReportsPage() {
         </section>
       )}
     </main>
+    </>
   );
 }
 
@@ -509,6 +522,30 @@ const S = {
     padding: '24px 16px 48px',
     color: '#e2e8f0',
     fontSize: 14,
+  },
+  opsNav: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  opsNavLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: 40,
+    padding: '0 14px',
+    borderRadius: 6,
+    border: '1px solid rgba(148, 163, 184, 0.28)',
+    background: '#0f172a',
+    color: '#cbd5e1',
+    fontSize: 12,
+    fontWeight: 700,
+    textDecoration: 'none',
+  },
+  opsNavActive: {
+    borderColor: '#38bdf8',
+    background: '#0c4a6e',
+    color: '#f8fafc',
   },
   header: {
     display: 'flex',

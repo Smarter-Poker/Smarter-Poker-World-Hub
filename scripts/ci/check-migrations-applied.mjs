@@ -313,21 +313,35 @@ export function declaredObjects(sql) {
 // recreated after) does not fail CHECK 17 as "unapplied", while a table that
 // is dropped then recreated (or never dropped) stays required.
 export function filterCrossFileDroppedRelations(declarations) {
+  const parsePublicRel = (raw) => {
+    const cleaned = String(raw || '').replace(/\b(?:CASCADE|RESTRICT)\b/gi, '').trim();
+    const parts = cleaned.match(/"(?:[^"]|"")+"|[a-z_][\w$]*/gi);
+    if (!parts || parts.length === 0 || parts.length > 2) return null;
+    const norm = parts.map((p) => (p.startsWith('"') ? p.slice(1, -1).replaceAll('""', '"') : p.toLowerCase()));
+    if (norm.length === 2 && norm[0] !== 'public') return null;
+    const rel = norm.length === 2 ? norm[1] : norm[0];
+    return rel && rel !== 'identifier' ? rel : null;
+  };
   const eventsByFile = declarations.map(({ sql }) => {
     const events = [];
     for (const statement of topLevelSqlStatements(sql)) {
       const create = statement.match(
-        /^create\s+(?:table\s+|(?:or\s+replace\s+)?(?:materialized\s+)?view\s+)(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+        /^create\s+(?:(temp(?:orary)?|unlogged)\s+)?(?:table\s+|(?:or\s+replace\s+)?(?:materialized\s+)?view\s+)(?:if\s+not\s+exists\s+)?((?:"(?:[^"]|"")+"|[a-z_][\w$]*)(?:\s*\.\s*(?:"(?:[^"]|"")+"|[a-z_][\w$]*))?)/i
       );
-      if (create && create[1].toLowerCase() !== 'identifier') {
-        events.push({ name: create[1].toLowerCase(), operation: 'create' });
+      if (create) {
+        if (/^temp/i.test(create[1] || '')) continue;
+        const rel = parsePublicRel(create[2]);
+        if (rel) events.push({ name: rel, operation: 'create' });
         continue;
       }
       const drop = statement.match(
-        /^drop\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)\b/i
+        /^drop\s+(?:table|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?([\s\S]+)$/i
       );
-      if (drop && drop[1].toLowerCase() !== 'identifier') {
-        events.push({ name: drop[1].toLowerCase(), operation: 'drop' });
+      if (drop) {
+        for (const item of drop[1].split(',')) {
+          const rel = parsePublicRel(item);
+          if (rel) events.push({ name: rel, operation: 'drop' });
+        }
       }
     }
     return events;

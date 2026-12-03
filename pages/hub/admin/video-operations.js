@@ -1,10 +1,9 @@
 import Head from 'next/head';
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { supabase } from '../../../src/lib/supabase';
 const { formatVideoOperationsMetric } = require('../../../lib/videoOperationsContract');
 
-const UniversalHeader = dynamic(() => import('../../../src/components/ui/UniversalHeader'), { ssr: false });
 const windows = [24, 72, 168];
 const adjustableControls = new Set(['video_library_discovery', 'video_library_enrichment', 'video_library_reel_creation', 'video_library_reel_publication', 'video_library_editorial_gate']);
 const windowLabel = (hours) => hours === 168 ? '7 days' : `${hours} hours`;

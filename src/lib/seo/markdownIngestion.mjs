@@ -1795,7 +1795,8 @@ export function renderLocationDirectoryMarkdown({
     lines.push('## Browse Poker Rooms By State', '');
     for (const st of states) {
       const stUrl = `https://smarter.poker${st.href}`;
-      lines.push(`- **[${clean(st.name)}](${stUrl})** ([Markdown](${stUrl}.md)): ${st.count || 0} Verified Poker ${st.count === 1 ? 'Venue' : 'Venues'}`);
+      const stCount = Number(st.venueCount ?? st.count ?? 0);
+      lines.push(`- **[${clean(st.name)}](${stUrl})** ([Markdown](${stUrl}.md)): ${stCount} Verified Poker ${stCount === 1 ? 'Venue' : 'Venues'}`);
     }
     lines.push('');
   }
@@ -1804,7 +1805,8 @@ export function renderLocationDirectoryMarkdown({
     lines.push(`## Browse Poker Cities In ${clean(stateName || stateCode || '')}`, '');
     for (const c of cities) {
       const cUrl = `https://smarter.poker${c.href}`;
-      lines.push(`- **[${clean(c.name)}](${cUrl})** ([Markdown](${cUrl}.md)): ${c.count || 0} Verified Poker ${c.count === 1 ? 'Venue' : 'Venues'}`);
+      const cCount = Number(c.venueCount ?? c.count ?? 0);
+      lines.push(`- **[${clean(c.name)}](${cUrl})** ([Markdown](${cUrl}.md)): ${cCount} Verified Poker ${cCount === 1 ? 'Venue' : 'Venues'}`);
     }
     lines.push('');
   }
@@ -1812,11 +1814,13 @@ export function renderLocationDirectoryMarkdown({
   if (Array.isArray(venues) && venues.length > 0) {
     lines.push(`## Listed Poker Rooms In ${locationLabel}`, '');
     for (const v of venues.slice(0, 60)) {
-      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(v.id))}`;
+      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(v.slug || v.id))}`;
       const vMd = `${vUrl}.md`;
       const vLoc = [clean(v.city), clean(v.state)].filter(Boolean).join(', ');
       const vTables = Number(v.poker_tables) > 0 ? `${v.poker_tables} Tables` : 'Listed Room';
-      const vGames = clean(v.games_offered || 'NLH, PLO');
+      const vGames = Array.isArray(v.games_offered)
+        ? (v.games_offered.map((g) => clean(g)).filter(Boolean).join(', ') || 'Listed Games')
+        : (clean(v.games_offered) || 'Listed Games');
       lines.push(`- **[${clean(v.name)}](${vUrl})** ([Markdown](${vMd})) - ${vLoc} | ${vTables} | Games: ${vGames}`);
     }
     lines.push('');
@@ -1832,6 +1836,128 @@ export function renderLocationDirectoryMarkdown({
     `Browse Live Venue Profiles At ${canonicalUrl} Or Check Daily Tournament Schedules At https://smarter.poker/hub/daily-tournaments.`,
     ''
   );
+
+  return lines.join('\n');
+}
+
+/**
+ * Format Poker Near Me Intent & Weekend Landing Pages as structured Markdown
+ */
+export function renderIntentPageMarkdown({
+  title = 'Live Poker Near Me',
+  description = '',
+  canonicalUrl = 'https://smarter.poker/hub/poker-near-me/lobby',
+  kind = 'tournaments',
+  rooms = [],
+  tournaments = [],
+  related = [],
+} = {}) {
+  const lines = [
+    `# ${clean(title)}`,
+    '',
+    `> Source: [${clean(title)} on Smarter.Poker](${canonicalUrl})`,
+    '',
+    '## Summary',
+    clean(description),
+    '',
+  ];
+
+  if (kind === 'rooms' && Array.isArray(rooms) && rooms.length > 0) {
+    lines.push(`## Listed Poker Rooms (${rooms.length})`, '');
+    for (const r of rooms.slice(0, 80)) {
+      const rUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(r.slug || r.id))}`;
+      const loc = [clean(r.city), clean(r.state)].filter(Boolean).join(', ');
+      const tables = Number(r.poker_tables) > 0 ? ` | ${r.poker_tables} Tables` : '';
+      const games = Array.isArray(r.games_offered) && r.games_offered.length
+        ? ` | Games: ${r.games_offered.map((g) => clean(g)).filter(Boolean).join(', ')}`
+        : '';
+      lines.push(`- **[${clean(r.name)}](${rUrl})** - ${loc}${tables}${games}`);
+    }
+    lines.push('');
+  }
+
+  if (kind !== 'rooms' && Array.isArray(tournaments) && tournaments.length > 0) {
+    lines.push(`## Scheduled Tournaments (${tournaments.length})`, '');
+    for (const t of tournaments.slice(0, 100)) {
+      const vUrl = `https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`;
+      const buyin = Number(t.buy_in) > 0 ? `$${Number(t.buy_in).toLocaleString('en-US')}` : 'TBD';
+      const gtd = Number(t.guaranteed) > 0 ? ` | $${Number(t.guaranteed).toLocaleString('en-US')} GTD` : '';
+      const speed = t.structure_speed ? ` | ${clean(t.structure_speed)}` : '';
+      const stack = Number(t.starting_stack) > 0 ? ` | ${Number(t.starting_stack).toLocaleString('en-US')} Chips` : '';
+      lines.push(`- **${clean(t.event_date)} ${clean(t.start_time || '')}** - [${clean(t.venue_name)}](${vUrl}): ${clean(t.tournament_name || 'Tournament')} (${buyin}${gtd}${speed}${stack})`);
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(related) && related.length > 0) {
+    lines.push('## Related Directories', '');
+    for (const rel of related.slice(0, 15)) {
+      if (rel?.href && rel?.name) {
+        lines.push(`- [${clean(rel.name)}](https://smarter.poker${rel.href})`);
+      }
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Format Home Games Directory (/hub/home-games/in, /[state], /[state]/[city]) as structured Markdown
+ */
+export function renderHomeGamesDirectoryMarkdown({
+  title = 'Local Poker Home Games Directory',
+  description = 'Find verified private and public poker home games across the United States.',
+  canonicalUrl = 'https://smarter.poker/hub/home-games/in',
+  states = [],
+  cities = [],
+  games = [],
+} = {}) {
+  const lines = [
+    `# ${clean(title)}`,
+    '',
+    `> Source: [${clean(title)} on Smarter.Poker](${canonicalUrl})`,
+    '',
+    '## Summary',
+    clean(description),
+    '',
+  ];
+
+  if (Array.isArray(states) && states.length > 0) {
+    lines.push('## Home Games By State', '');
+    for (const st of states) {
+      const href = st.href || `/hub/home-games/in/${String(st.slug || st.code || '').toLowerCase()}`;
+      const cnt = Number(st.count ?? st.gameCount ?? 0);
+      lines.push(`- **[${clean(st.name)}](https://smarter.poker${href})**: ${cnt} Public Home ${cnt === 1 ? 'Game' : 'Games'}`);
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(cities) && cities.length > 0) {
+    lines.push('## Home Games By City', '');
+    for (const c of cities) {
+      const href = c.href || '';
+      const cnt = Number(c.count ?? c.gameCount ?? 0);
+      if (href) {
+        lines.push(`- **[${clean(c.name || c.city)}](https://smarter.poker${href})**: ${cnt} Public Home ${cnt === 1 ? 'Game' : 'Games'}`);
+      }
+    }
+    lines.push('');
+  }
+
+  if (Array.isArray(games) && games.length > 0) {
+    lines.push(`## Public Home Games (${games.length})`, '');
+    for (const g of games.slice(0, 60)) {
+      const gSlug = g.slug || g.club_code || g.id;
+      const gUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(String(gSlug))}`;
+      const loc = [clean(g.city), clean(g.state)].filter(Boolean).join(', ');
+      const stakes = clean(g.default_stakes || g.stakes || '');
+      const gameType = clean(g.default_game_type || g.game_type || '');
+      const meta = [loc, gameType, stakes].filter(Boolean).join(' | ');
+      lines.push(`- **[${clean(g.name)}](${gUrl})**${meta ? ` - ${meta}` : ''}`);
+    }
+    lines.push('');
+  }
 
   return lines.join('\n');
 }

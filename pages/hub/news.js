@@ -85,7 +85,7 @@ import {
 // access during render, so it server-renders correctly.
 import PageTransition from '../../src/components/transitions/PageTransition';
 import { newsImageUrl } from '../../src/lib/security/imageHosts.js';
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
 // MOBILE LCP (2026-10-16). The lead story's photo is the largest thing on this

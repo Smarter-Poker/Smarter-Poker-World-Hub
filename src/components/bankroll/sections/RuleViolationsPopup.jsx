@@ -73,7 +73,7 @@ export default function RuleViolationsPopup({
               {ruleViolations.some(v => v.severity === 'info') ? 'Goal Reached!' : 'Rule Violation Alert'}
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>
-              {ruleViolations.length} rule{ruleViolations.length > 1 ? 's' : ''} Triggered
+              {ruleViolations.length} Rule{ruleViolations.length > 1 ? 's' : ''} Triggered
             </p>
           </div>
         </div>

@@ -20,7 +20,7 @@ import {
   weekendWindowDates,
 } from '../../../../../../src/lib/poker-near-me/intentPagesServer.mjs';
 
-export async function getServerSideProps({ params, req, res }) {
+export async function getServerSideProps({ params, req, res, query }) {
   const state = resolveStateSlug(params?.state);
   const citySlug = String(params?.city || '');
   if (!state || !citySlug) return { notFound: true };
@@ -42,6 +42,10 @@ export async function getServerSideProps({ params, req, res }) {
   }
   const tournaments = tournamentsForIntent(rows, { state: state.code, city: cityName, intent: 'this-weekend', dates });
   if (!tournamentPageQualifies(tournaments, { city: cityName }) && complete) return { notFound: true };
+  const publicRows = complete ? tournaments.map(publicTournamentRow) : [];
+  const related = await intentRelatedLinks({ origin, state, city: cityName, excludePath: canonicalPath });
+
+  res.setHeader('Vary', 'Accept');
   if (!complete) {
     res.statusCode = 503;
     res.setHeader('Retry-After', '120');
@@ -49,12 +53,32 @@ export async function getServerSideProps({ params, req, res }) {
   } else {
     res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
   }
-  const related = await intentRelatedLinks({ origin, state, city: cityName, excludePath: canonicalPath });
+
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested = acceptHeader.includes('text/markdown') || query?.format === 'md' || String(req?.url || '').includes('format=md');
+  if (isMarkdownRequested && complete) {
+    const { renderIntentPageMarkdown } = await import('../../../../../../src/lib/seo/markdownIngestion.mjs');
+    const title = tournamentPageTitle('this-weekend', cityName);
+    const rooms = roomCount(publicRows);
+    const md = renderIntentPageMarkdown({
+      title,
+      description: `${publicRows.length} Live Poker Tournaments At ${rooms} ${cityName}, ${state.code} Poker ${rooms === 1 ? 'Room' : 'Rooms'} This Friday To Sunday.`,
+      canonicalUrl: `https://smarter.poker${canonicalPath}`,
+      kind: 'tournaments',
+      tournaments: publicRows,
+      related,
+    });
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.write(md);
+    res.end();
+    return { props: {} };
+  }
+
   return {
     props: {
       state,
       city: cityName,
-      tournaments: complete ? tournaments.map(publicTournamentRow) : [],
+      tournaments: publicRows,
       related,
       unavailable: !complete,
     },
@@ -71,17 +95,27 @@ export default function CityWeekendTournamentsPage({ state, city, tournaments, r
       title={title}
       description={`${tournaments.length} Live Poker Tournaments At ${rooms} ${place}, ${state.code} Poker ${rooms === 1 ? 'Room' : 'Rooms'} This Friday To Sunday, With Start Times, Buy-Ins, And Room Details.`}
       canonical={`https://smarter.poker${path}`}
+      geoRegion={`US-${String(state.code).toUpperCase()}`}
+      geoPlacename={`${place}, ${state.code}`}
       summary={unavailable
         ? 'The Tournament Schedule Is Temporarily Unavailable. Please Check Back Shortly.'
         : `${tournaments.length} Tournaments At ${rooms} ${rooms === 1 ? 'Room' : 'Rooms'} In ${place} This Friday To Sunday, From The Schedules Each Room Publishes.`}
       breadcrumbs={[
         { name: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
+        { name: 'United States', href: '/hub/poker-near-me/in' },
         { name: state.name, href: `/hub/poker-near-me/in/${state.slug}` },
         ...(city ? [{ name: city, href: `/hub/poker-near-me/in/${state.slug}/${cityTitleToSlug(city)}` }] : []),
         { name: title, href: path },
       ]}
       tournaments={tournaments}
-      related={related}
+      related={[
+        ...related,
+        ...(city ? [{
+          name: `Commander Home Games In ${city}, ${state.code}`,
+          href: `/hub/home-games/in/${state.code.toLowerCase()}/${cityTitleToSlug(city)}`,
+          meta: 'Address Revealed After Host Approval',
+        }] : []),
+      ]}
     />
   );
 }

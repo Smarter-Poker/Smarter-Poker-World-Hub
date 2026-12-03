@@ -5,6 +5,7 @@
    passes in exactly the ones this view reads, so its behaviour, text,
    accessible names and test ids are unchanged. */
 
+import { useEffect } from 'react';
 import { FunnelEvents, capture } from '../../../lib/analytics';
 import { formatCurrencyWithSign } from '../../../lib/bankroll/currencyUtils';
 import { parseLedgerDay } from '../../../lib/bankroll/localDates.mjs';
@@ -37,12 +38,20 @@ export default function ReceiptScannerSheet({
   setScannerHasUnsaved, setScannerImageUrl, setScannerReceiptId,
   setScannerRoute, setScannerStep, trips, userId
 }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeScanner();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeScanner]);
+
   return (
     <div className="bankroll-modal-overlay" style={styles.scannerModal} {...scannerScrim}>
-      <div className="bankroll-modal" role="dialog" aria-modal="true" style={styles.scannerModalContent} onClick={(e) => e.stopPropagation()}>
+      <div className="bankroll-modal" role="dialog" aria-modal="true" aria-labelledby="bankroll-scanner-sheet-title" style={styles.scannerModalContent} onClick={(e) => e.stopPropagation()}>
         <div className="bankroll-sheet-handle" aria-hidden="true" />
         <div className="bankroll-modal-header" style={styles.scannerModalHeader}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#fff' }}>
+          <h2 id="bankroll-scanner-sheet-title" style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#fff' }}>
             {scannerStep === 'scan' && 'Scan Receipt'}
             {scannerStep === 'post-capture' && 'Receipt Saved'}
             {scannerStep === 'pick-entry' && 'Select Entry'}
@@ -208,9 +217,19 @@ export default function ReceiptScannerSheet({
                   const dateStr = entry.entry_date
                     ? parseLedgerDay(entry.entry_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                     : '';
-                  const LABELS = { cash: 'Cash Game', tournament: 'Tournament', expense: 'Expense', deposit: 'Deposit', withdrawal: 'Withdrawal', sports_bet: 'Sports Bet' };
+                  const LABELS = {
+                    poker_cash: 'Cash Game',
+                    poker_mtt: 'Tournament',
+                    casino_table: 'Table Games',
+                    slots: 'Slots',
+                    sports: 'Sports Betting',
+                    expense: 'Expense',
+                    deposit: 'Deposit',
+                    withdrawal: 'Withdrawal',
+                  };
                   return (
                     <button
+                      type="button"
                       key={entry.id}
                       onClick={() => attachScannerReceiptToEntry(entry)}
                       style={styles.scannerEntryBtn}

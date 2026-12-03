@@ -1,5 +1,6 @@
 import { sessionHours } from './ledgerMath.mjs';
 import { convertCurrency, getFxRates } from './currencyUtils.js';
+import { localDay } from './localDates.mjs';
 
 export const GAME_LABELS = {
   poker_cash: 'Cash Games',
@@ -213,7 +214,7 @@ export function sessionSummary(entries) {
   };
 }
 
-export function comparePeriods(entries, grouping, today = new Date().toISOString().slice(0, 10)) {
+export function comparePeriods(entries, grouping, today = localDay()) {
   const start = grouping === 'month' ? today.slice(0, 7) + '-01' : today.slice(0, 4) + '-01-01';
   const previous = new Date(start + 'T00:00:00Z');
   if (grouping === 'month') previous.setUTCMonth(previous.getUTCMonth() - 1);

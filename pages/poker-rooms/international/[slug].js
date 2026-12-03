@@ -127,6 +127,7 @@ export default function InternationalPokerGuideDetailPage({ guide, allGuides = [
         title={guide.title}
         description={guide.summary}
         canonical={canonicalPath}
+        ogImage={`/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${guide.city}, ${guide.country} Poker Guide`)}&statLabel=${encodeURIComponent(guide.currency || 'Global Hub')}&statValue=${encodeURIComponent(guide.region || 'International')}`}
         jsonLd={jsonLd}
       />
 
@@ -190,6 +191,12 @@ export default function InternationalPokerGuideDetailPage({ guide, allGuides = [
             </Link>
             <Link href={INTERNATIONAL_BASE_PATH} style={styles.crossBtnOutline}>
               All 10 Global Destinations
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Browse Live Poker Near Me
+            </Link>
+            <Link href="/hub/poker-series" style={styles.crossBtnOutline}>
+              Major Poker Series
             </Link>
             <button
               type="button"
@@ -321,6 +328,7 @@ export default function InternationalPokerGuideDetailPage({ guide, allGuides = [
           title={guide.h1}
           canonicalUrl={canonicalUrl}
           canonicalPath={canonicalPath}
+          markdownUrl={`/poker-rooms/international/${guide.slug}.md`}
         />
       </main>
     </div>
@@ -462,7 +470,7 @@ const styles = {
   },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
     gap: 18,
   },
   colBox: {

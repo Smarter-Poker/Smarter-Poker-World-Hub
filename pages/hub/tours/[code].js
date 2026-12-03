@@ -379,6 +379,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const [activeTab, setActiveTab] = useState('schedule');
   const [eventFilter, setEventFilter] = useState('');
   const [gameFilter, setGameFilter] = useState('all');
+  const [buyinFilter, setBuyinFilter] = useState('all');
+  const [gtdOnly, setGtdOnly] = useState(false);
+  const [eventSort, setEventSort] = useState('default');
   const [selectedStop, setSelectedStop] = useState(null);
 
 
@@ -470,8 +473,10 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const [localFollowerCount, setFollowerCount] = useState(null);
   const followerCount = localFollowerCount !== null ? localFollowerCount : (swrData?.followerCount || 0);
 
-  // Smarter.Poker Standard: fetch full event schedule
-  const scheduleKey = code ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true` : null;
+  // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
+  const scheduleKey = code && identity === 'known'
+    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true`
+    : null;
   const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
   const allStops = scheduleData?.stops || [];
   const currentStop = allStops.find(s => s.stop_type === 'current') || allStops.find(s => s.stop_type === 'next') || null;
@@ -649,7 +654,8 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }
 
-  const tourColor = TOUR_COLORS[code] || TOUR_COLORS['default'];
+  const upperCode = String(code || seo?.code || '').trim().toUpperCase();
+  const tourColor = TOUR_COLORS[upperCode] || TOUR_COLORS['default'];
   const tourTypeLabel = tour ? (TOUR_TYPE_LABELS[tour.tour_type] || tour.tour_type) : '';
 
   // NOTHING TRUE TO SHOW (2026-09-29). A code with no tour behind it, or a
@@ -710,6 +716,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
       title={seo.title}
       description={seo.description}
       canonical={seo.canonical}
+      ogImage={`https://smarter.poker/api/og/tool-card?tool=tours&title=${encodeURIComponent(seo.name || seo.code || 'Poker Tour')}&statLabel=POKER%20TOUR&statValue=${encodeURIComponent(stops.length > 0 ? `${stops.length} STOPS` : 'SCHEDULE')}`}
       jsonLd={tourSchema({ ...seo, stops: Array.isArray(schemaStops) ? schemaStops : stops })}
       markdownUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.md` : undefined}
       calendarUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.ics` : undefined}
@@ -800,6 +807,10 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       <Link href="/hub/poker-near-me/lobby" legacyBehavior><a className="breadcrumb-link">Poker Near Me</a></Link>
                       <span className="breadcrumb-sep">/</span>
                     </li>
+                    <li className="breadcrumb-item">
+                      <Link href="/hub/poker-tours" legacyBehavior><a className="breadcrumb-link">Poker Tours</a></Link>
+                      <span className="breadcrumb-sep">/</span>
+                    </li>
                     <li className="breadcrumb-item breadcrumb-current">
                       {tour.tour_name}
                     </li>
@@ -822,6 +833,16 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       <PokerNearMeConsoleIcon name="share" className="tour-action__icon" />
                       Share
                     </button>
+                    {seo?.canonical && (
+                      <a
+                        href={`webcal://smarter.poker${seo.canonical}.ics`}
+                        className="tour-action share-btn"
+                        title="Subscribe To Tour Schedule Calendar Feed"
+                      >
+                        <PokerNearMeConsoleIcon name="calendar" className="tour-action__icon" />
+                        Subscribe ICS
+                      </a>
+                    )}
                     {shareMessage && <span className="share-message">{shareMessage}</span>}
                   </div>
                 </div>
@@ -924,14 +945,27 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       buy_in: s.buyin, start_display: s.dates || 'TBD', data_quality: 'pending'
                     }));
                 const gameTypes = [...new Set(srcEvents.map(e => e.game_type).filter(Boolean))];
-                const filtered = srcEvents.filter(e => {
-                  const nameMatch = !eventFilter || (e.event_name||'').toLowerCase().includes(eventFilter.toLowerCase());
-                  const gameMatch = gameFilter === 'all' || e.game_type === gameFilter;
-                  return nameMatch && gameMatch;
-                });
+                const filtered = srcEvents
+                  .filter(e => {
+                    const nameMatch = !eventFilter || (e.event_name || '').toLowerCase().includes(eventFilter.toLowerCase());
+                    const gameMatch = gameFilter === 'all' || e.game_type === gameFilter;
+                    const b = Number(e.buy_in || 0);
+                    const buyinMatch = buyinFilter === 'all'
+                      || (buyinFilter === 'under500' && b > 0 && b < 500)
+                      || (buyinFilter === '500-2000' && b >= 500 && b <= 2000)
+                      || (buyinFilter === '2000+' && b > 2000);
+                    const gtdMatch = !gtdOnly || Number(e.guarantee || e.guaranteed || 0) > 0;
+                    return nameMatch && gameMatch && buyinMatch && gtdMatch;
+                  })
+                  .sort((a, b) => {
+                    if (eventSort === 'buyin_asc') return (Number(a.buy_in || 9999999) - Number(b.buy_in || 9999999));
+                    if (eventSort === 'buyin_desc') return (Number(b.buy_in || 0) - Number(a.buy_in || 0));
+                    if (eventSort === 'gtd_desc') return (Number(b.guarantee || b.guaranteed || 0) - Number(a.guarantee || a.guaranteed || 0));
+                    return 0;
+                  });
                 return (
                   <>
-                    {srcEvents.length > 5 && (
+                    {srcEvents.length > 3 && (
                       <div className="sp-filter-bar">
                         <input
                           className="sp-filter-input"
@@ -949,6 +983,32 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           <option value="all">All Games</option>
                           {gameTypes.map(g => <option key={g} value={g}>{g}</option>)}
                         </select>
+                        <select
+                          className="sp-filter-select"
+                          value={buyinFilter}
+                          onChange={e => setBuyinFilter(e.target.value)}
+                          aria-label="Filter By Buy-In"
+                        >
+                          <option value="all">All Buy-Ins</option>
+                          <option value="under500">Under $500</option>
+                          <option value="500-2000">$500 - $2,000</option>
+                          <option value="2000+">$2,000+</option>
+                        </select>
+                        <select
+                          className="sp-filter-select"
+                          value={eventSort}
+                          onChange={e => setEventSort(e.target.value)}
+                          aria-label="Sort Tour Events"
+                        >
+                          <option value="default">Sort: Schedule</option>
+                          <option value="gtd_desc">Sort: Highest GTD</option>
+                          <option value="buyin_asc">Sort: Lowest Buy-In</option>
+                          <option value="buyin_desc">Sort: Highest Buy-In</option>
+                        </select>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#cbd5e1', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={gtdOnly} onChange={e => setGtdOnly(e.target.checked)} />
+                          <span>GTD Only</span>
+                        </label>
                         <span className="sp-filter-count">{filtered.length} Events</span>
                       </div>
                     )}
@@ -1023,7 +1083,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                                 <span className="sp-time-val">{evt.start_time || 'TBD'}</span>
                               </div>
                               <div className="sp-col-latereg">
-                                <span className="sp-latereg-val">{evt.late_registration || '-'}</span>
+                                <span className="sp-latereg-val">{evt.late_registration || (evt.late_reg_levels ? `Level ${evt.late_reg_levels}` : '-')}</span>
                               </div>
                               <div className="sp-col-chips">
                                 <span className="sp-chips-val">{evt.starting_chips_display || (evt.starting_chips ? evt.starting_chips.toLocaleString() : 'TBD')}</span>
@@ -1177,7 +1237,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                 })}
               </div>
               {(() => {
-                const pastStops = (allStops || []).filter((st) => st.timing === 'past');
+                const pastStops = (allStops || []).filter((st) => st.stop_type === 'past' || st.timing === 'past');
                 if (pastStops.length === 0) return null;
                 return (
                   <div className="tour-past-editions" style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(148,163,184,0.2)' }}>

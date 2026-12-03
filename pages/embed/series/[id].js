@@ -3,8 +3,9 @@
  * and upcoming event schedule for any Smarter.Poker Tournament Series.
  * Cross-origin iframe framing is configured via /embed/:path* in next.config.js.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import Head from 'next/head';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import {
   fetchSeries,
   formatRange,
@@ -18,9 +19,12 @@ import {
   isSyntheticTestSeries,
 } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 
-function formatUsd(val) {
+function formatMoneyWithCurrency(val, currency = 'USD') {
   const n = Number(val);
   if (!Number.isFinite(n) || n <= 0) return null;
+  if (typeof formatPokerMoney === 'function') {
+    return formatPokerMoney(n, { currency, freeLabel: 'Free', emptyLabel: null });
+  }
   return `$${n.toLocaleString('en-US')}`;
 }
 
@@ -31,13 +35,33 @@ function formatEventShortDate(iso) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function SeriesEmbedPage({ series, seriesId, initialTheme = 'dark' }) {
+export default function SeriesEmbedPage({ series, seriesId, initialTheme = 'dark', initialLimit = 10, gtdOnly = false }) {
   const isLight = initialTheme === 'light';
   const publicSeries = isPublicSeries(series) ? series : null;
+  const seriesCurrency = publicSeries ? inferCurrencyForEvent(publicSeries) : 'USD';
   const canonicalUrl = `https://smarter.poker/hub/series/${encodeURIComponent(String(publicSeries?.id || seriesId || ''))}`;
   const place = publicSeries ? seriesPlace(publicSeries) : '';
   const dateRange = publicSeries ? formatRange(publicSeries.startDate, publicSeries.endDate) : '';
-  const events = Array.isArray(publicSeries?.events) ? publicSeries.events.slice(0, 10) : [];
+  const maxRows = Math.max(1, Math.min(25, Number(initialLimit) || 10));
+  const rawEvents = Array.isArray(publicSeries?.events) ? publicSeries.events : [];
+  const filteredEvents = gtdOnly
+    ? rawEvents.filter((ev) => Number(ev?.guarantee || ev?.guaranteed || 0) > 0)
+    : rawEvents;
+  const events = filteredEvents.slice(0, maxRows);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const postHeight = () => {
+      try {
+        const h = document.documentElement?.scrollHeight || document.body?.scrollHeight || 0;
+        if (h > 0) window.parent.postMessage({ type: 'pnm-embed-height', surface: 'series', seriesId: String(publicSeries?.id || seriesId || ''), height: h }, '*');
+      } catch { /* cross-origin safe */ }
+    };
+    postHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(postHeight) : null;
+    if (ro && document.body) ro.observe(document.body);
+    return () => { if (ro) ro.disconnect(); };
+  }, [publicSeries?.id, seriesId, events.length]);
 
   return (
     <>
@@ -72,12 +96,12 @@ export default function SeriesEmbedPage({ series, seriesId, initialTheme = 'dark
             <div className="pnm-se-stats">
               {publicSeries.mainEventBuyin > 0 && (
                 <span className="pnm-se-pill">
-                  Main Event: {formatUsd(publicSeries.mainEventBuyin)}
+                  Main Event: {formatMoneyWithCurrency(publicSeries.mainEventBuyin, seriesCurrency)}
                 </span>
               )}
               {publicSeries.mainEventGuaranteed > 0 && (
                 <span className="pnm-se-pill">
-                  Guarantee: {formatUsd(publicSeries.mainEventGuaranteed)}
+                  Guarantee: {formatMoneyWithCurrency(publicSeries.mainEventGuaranteed, seriesCurrency)}
                 </span>
               )}
               {publicSeries.totalEvents > 0 && (
@@ -93,28 +117,38 @@ export default function SeriesEmbedPage({ series, seriesId, initialTheme = 'dark
                 <p className="pnm-se-empty">Full Event Schedule Coming Soon On Smarter.Poker.</p>
               ) : (
                 <ul className="pnm-se-list">
-                  {events.map((ev, idx) => (
-                    <li key={`${ev.number || idx}-${ev.name}`} className="pnm-se-row">
-                      <span className="pnm-se-main">
-                        {ev.startDate ? `${formatEventShortDate(ev.startDate)} • ` : ''}
-                        {ev.number ? `#${ev.number} ` : ''}
-                        {ev.name}
-                      </span>
-                      <span className="pnm-se-meta">
-                        {[
-                          ev.buyin ? formatUsd(ev.buyin) : null,
-                          ev.guarantee ? `${formatUsd(ev.guarantee)} Gtd` : null,
-                        ].filter(Boolean).join(' • ') || 'Details'}
-                      </span>
-                    </li>
-                  ))}
+                  {events.map((ev, idx) => {
+                    const evCurrency = inferCurrencyForEvent(ev) !== 'USD' ? inferCurrencyForEvent(ev) : seriesCurrency;
+                    const gtdVal = ev.guarantee || ev.guaranteed;
+                    return (
+                      <li key={`${ev.number || idx}-${ev.name}`} className="pnm-se-row">
+                        <span className="pnm-se-main">
+                          {ev.startDate ? `${formatEventShortDate(ev.startDate)}${ev.startTime ? ` ${ev.startTime}` : ''} • ` : ''}
+                          {ev.number ? `#${ev.number} ` : ''}
+                          {ev.name}
+                          {ev.game ? ` (${ev.game})` : ''}
+                        </span>
+                        <span className="pnm-se-meta">
+                          {[
+                            ev.buyin ? formatMoneyWithCurrency(ev.buyin, evCurrency) : null,
+                            gtdVal ? `${formatMoneyWithCurrency(gtdVal, evCurrency)} Gtd` : null,
+                          ].filter(Boolean).join(' • ') || 'Details'}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
           </>
         )}
 
-        <footer className="pnm-se-footer">
+        <footer className="pnm-se-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {publicSeries?.id ? (
+            <a href={`webcal://smarter.poker/api/poker/series-calendar?id=${encodeURIComponent(String(publicSeries.id))}&inline=1`}>
+              Subscribe Calendar Feed
+            </a>
+          ) : <span />}
           <a href={canonicalUrl} target="_blank" rel="noopener noreferrer">
             Powered By Smarter.Poker - Tournament Series Schedules
           </a>
@@ -277,13 +311,19 @@ export async function getServerSideProps({ params, query, req, res }) {
   const requestedId = String(params?.id ?? '').trim();
   const canonicalId = canonicalSeriesRouteId(requestedId) || requestedId;
   const rawTheme = String(Array.isArray(query?.theme) ? query.theme[0] : (query?.theme || '')).toLowerCase();
+  const rawLimit = Number(Array.isArray(query?.limit) ? query.limit[0] : query?.limit);
+  const rawGtdOnly = String(Array.isArray(query?.gtdOnly) ? query.gtdOnly[0] : (query?.gtdOnly || '')).toLowerCase();
   const initialTheme = rawTheme === 'light' ? 'light' : 'dark';
+  const initialLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.max(1, Math.min(25, Math.trunc(rawLimit))) : 10;
+  const gtdOnly = rawGtdOnly === '1' || rawGtdOnly === 'true';
+
+  res.setHeader('Vary', 'Accept-Encoding');
 
   const { series, status } = await fetchSeries(canonicalId, originFrom(req));
   if (series && isSyntheticTestSeries(series)) {
     res.statusCode = 410;
     res.setHeader('Cache-Control', 'public, s-maxage=3600');
-    return { props: { series: null, seriesId: canonicalId, initialTheme } };
+    return { props: { series: null, seriesId: canonicalId, initialTheme, initialLimit, gtdOnly } };
   }
 
   if (status === 'unavailable') {
@@ -304,6 +344,8 @@ export async function getServerSideProps({ params, query, req, res }) {
       series: series || null,
       seriesId: canonicalId,
       initialTheme,
+      initialLimit,
+      gtdOnly,
     },
   };
 }

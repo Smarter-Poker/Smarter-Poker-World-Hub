@@ -23,6 +23,7 @@ import useSWR from 'swr';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
+import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -249,36 +250,23 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
   const dateIsToday = event.event_date === todayKey;
 
   const href = useMemo(() => {
-    if (event.venue_id && event.source === 'daily') return `/hub/venues/${event.venue_id}`;
+    if (event.venue_id && event.source === 'daily') return `/hub/venues/${event.venue_slug || event.venue_id}`;
     if (event.series_id) return `/hub/series/${event.series_id}`;
-    if (event.tour_code && event.source === 'tour') return `/hub/poker-series?tour=${encodeURIComponent(event.tour_code)}`;
+    if (event.tour_code && event.source === 'tour') return `/hub/tours/${encodeURIComponent(event.tour_code)}`;
     if (event.source === 'home_game' && event.club_code) return `/home-game/${encodeURIComponent(event.club_code)}`;
     if (event.source === 'home_game' && event.home_game_id) return '/hub/home-games';
     return null;
-  }, [event.venue_id, event.series_id, event.tour_code, event.source, event.club_code, event.home_game_id]);
-
-  // Memoize favicon fallback URL — was rebuilt on every render of every card
-  const officialLogoFallback = useMemo(() => {
-    const guessedDomain = (event.venue_name || event.event_name || '').toLowerCase().replace(/[^a-z0-9]/g, '') + '.com';
-    return `https://www.google.com/s2/favicons?domain=${guessedDomain}&sz=128`;
-  }, [event.venue_name, event.event_name]);
-  const [imgSrc, setImgSrc] = useState(event.logo_url || officialLogoFallback);
+  }, [event.venue_id, event.venue_slug, event.series_id, event.tour_code, event.source, event.club_code, event.home_game_id]);
 
   return (
     <PokerNearMePanelShell as="article" className="ev-card" bodyClassName="ev-card__body" data-today={dateIsToday ? '1' : ''}>
-      {/* ── LEFT: Full-height logo (appears ONCE) ── */}
+      {/* ── LEFT: Identity mark (zero third-party favicon probes) ── */}
       <div className="ev-card-logo">
-          <img
-            src={imgSrc}
-            alt={event.venue_name || ''}
+          <PokerIdentityMark
+            src={event.logo_url}
+            name={event.venue_name || event.event_name || 'Poker Event'}
+            size={52}
             className="ev-logo-img"
-            loading="lazy"
-            onError={() => {
-              // If the favicon fails (rare), fall back to Smarter.Poker chips
-              if (imgSrc !== '/images/marketing/poker-chips.png') {
-                 setImgSrc('/images/marketing/poker-chips.png');
-              }
-            }}
           />
       </div>
 
@@ -546,8 +534,8 @@ export async function getServerSideProps(context) {
   try {
     const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
     const host = context.req.headers.host || 'localhost:3000';
-    // [B3 FIX] Match server-side default (week) to client useState default ('week') to prevent layout shift
-    const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=200&sort=date`;
+    // [B3 FIX] Match server-side default (week, limit=500, sort=date) to client apiUrl so swrFallback hits immediately
+    const url = `${protocol}://${host}/api/poker/events-calendar?dateRange=week&limit=500&sort=date`;
     const data = await fetchJsonWithDeadline(url, { timeoutMs: 5_000 });
     if (data?.success) {
       context.res?.setHeader?.(
@@ -603,6 +591,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   // Filters — always visible horizontally
   const [dateRange, setDateRange] = useState('week');
   const [buyInTier, setBuyInTier] = useState('all');
+  const [minGuaranteed, setMinGuaranteed] = useState('');
   const [gameType, setGameType] = useState('all');
   const [eventType, setEventType] = useState('all');
   const [sortBy, setSortBy] = useState('date');
@@ -689,9 +678,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       params.set('dateRange', dateRange);
     }
 
-    params.set('limit', '1000');
+    params.set('limit', '500');
     if (eventType !== 'all') params.set('eventType', eventType);
     if (gameType !== 'all') params.set('gameType', gameType);
+    if (minGuaranteed) params.set('minGuaranteed', minGuaranteed);
     if (sortBy) params.set('sort', sortBy);
     if (deferredSearchQuery) params.set('search', deferredSearchQuery);
 
@@ -709,10 +699,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     }
 
     return `/api/poker/events-calendar?${params.toString()}`;
-  }, [dateRange, buyInTier, gameType, eventType, sortBy, deferredSearchQuery, userLocation, distance, viewMode, calYear, calMonth]);
+  }, [dateRange, buyInTier, minGuaranteed, gameType, eventType, sortBy, deferredSearchQuery, userLocation, distance, viewMode, calYear, calMonth]);
 
   const initSsrUrl = useMemo(
-    () => `/api/poker/events-calendar?dateRange=week&limit=200&sort=date`,
+    () => `/api/poker/events-calendar?dateRange=week&limit=500&sort=date`,
     []
   );
   const swrFallback = useMemo(
@@ -744,13 +734,13 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     dedupingInterval: 30000,
   });
 
+  const rtMutateTimerRef = useRef(null);
+  useEffect(() => () => { if (rtMutateTimerRef.current) clearTimeout(rtMutateTimerRef.current); }, []);
   useVenueRealtime((payload) => {
     // Drop irrelevant payloads from other tables the master hook listens to
     if (payload && payload.table === 'poker_venues') return;
-    
-    // Instead of doing a custom fetch that destroys caching via timestamp busting,
-    // we lean natively on SWR to dedup and jitter the reconnect requests. Using a minor variance stops herd stampedes.
-    setTimeout(() => {
+    if (rtMutateTimerRef.current) clearTimeout(rtMutateTimerRef.current);
+    rtMutateTimerRef.current = setTimeout(() => {
       mutate();
     }, 500 + Math.random() * 2000); 
   });
@@ -768,6 +758,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const activeFilterCount = [
     dateRange !== 'week',
     buyInTier !== 'all',
+    !!minGuaranteed,
     gameType !== 'all',
     eventType !== 'all',
     distance !== '50',
@@ -853,6 +844,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     locationRequestRef.current += 1;
     setDateRange('week');
     setBuyInTier('all');
+    setMinGuaranteed('');
     setGameType('all');
     setEventType('all');
     setSortBy('date');
@@ -901,6 +893,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         title="Poker Events Calendar - Find Any Tournament"
         description="Search Live Poker Tournaments By Date, Location, Buy-In, And Game Type On Smarter.Poker. Daily Events, Series, Tour Stops, And Home Games In One Calendar."
         canonical="/hub/events-calendar"
+        markdownUrl="https://smarter.poker/hub/events-calendar.md"
+        ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Live%20Poker%20Events%20Calendar&statLabel=EVENTS&statValue=DAILY%20%2B%20SERIES"
         jsonLd={EVENTS_SCHEMA}
       />
       <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
@@ -1076,6 +1070,24 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             </select>
           </div>
 
+          {/* Guaranteed Prize Pool */}
+          <div className="ec-filter-group">
+            <label className="ec-filter-label" htmlFor="ec-min-gtd">Guarantee</label>
+            <select
+              className="ec-filter-select"
+              value={minGuaranteed}
+              onChange={e => setMinGuaranteed(e.target.value)}
+              id="ec-min-gtd"
+            >
+              <option value="">Any Guarantee</option>
+              <option value="1">Guaranteed Only</option>
+              <option value="5000">$5K+ GTD</option>
+              <option value="25000">$25K+ GTD</option>
+              <option value="100000">$100K+ GTD</option>
+              <option value="500000">$500K+ GTD</option>
+            </select>
+          </div>
+
           {/* Game Type */}
           <div className="ec-filter-group">
             <label className="ec-filter-label" htmlFor="ec-game-type">Game</label>
@@ -1159,6 +1171,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
               <PokerNearMeConsoleIcon name="alert" className="ec-state-icon" />
               <p>Failed To Load Events</p>
               <p className="ec-error-detail">{error?.message || 'Unknown Error'}</p>
+              <button type="button" className="ec-empty-btn" onClick={() => mutate()}>Retry</button>
             </PokerNearMePanelShell>
           )}
 
@@ -1181,7 +1194,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           {/* ── LIST VIEW ── */}
           {!loading && !error && viewMode === 'list' && (
             <div className="ec-list">
-              {events.length === 0 ? (
+              {dateGroups.order.length === 0 ? (
                 <PokerNearMePanelShell as="section" className="ec-empty" bodyClassName="ec-state__body">
                   <PokerNearMeConsoleIcon name="calendar" className="ec-state-icon" />
                   <p className="ec-empty-title">No Tournaments Found</p>
@@ -1274,7 +1287,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                     <p className="ec-cal-no-events">No Events Scheduled For This Date.</p>
                   ) : (
                     selectedCalEvents.map((evt, idx) => (
-                      <LazyRender key={idx}>
+                      <LazyRender key={`${selectedCalDate}-${evt.source || 'ev'}-${evt.venue_id || evt.series_id || evt.tour_event_id || idx}-${idx}`}>
                         <EventCard event={evt} todayKey={todayKey} />
                       </LazyRender>
                     ))
