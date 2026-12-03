@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Unpaid invoice reminders (migration 20261203010000): 48 hour nudge, 5 day
+-- Unpaid invoice reminders (migrations 20261203010000 and 20261203010100): 48 hour nudge, 5 day
 -- flag, consolidation, backlog seeding, maintenance window, idempotent runs.
 DO $$ BEGIN
  IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
@@ -25,7 +25,8 @@ CREATE FUNCTION fn_caller_is_engine() RETURNS boolean LANGUAGE sql STABLE AS $$ 
 CREATE FUNCTION fn_is_union_overseer(u uuid,p uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT u='00000000-0000-4000-8000-000000000099'::uuid AND p='00000000-0000-4000-8000-000000000001'::uuid $$;
 \ir ../../supabase/migrations/20261117190700_accounting_received_payments.sql
 \ir ../../supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql
-\ir ../../supabase/migrations/20261203010000_unpaid_invoice_reminders.sql
+\ir ../../supabase/migrations/20261203010000_unpaid_invoice_reminders_tables.sql
+\ir ../../supabase/migrations/20261203010100_unpaid_invoice_reminders.sql
 
 -- 01 kingfish (union owner, owns Kings Club), 02 agent Twin (Kings Club),
 -- 05 savage (owns Club Savage), 06 co-owner of Club Savage, 07 owner of the

@@ -87,7 +87,14 @@ test('reminder notifications honour the financial push toggle and open Messenger
 });
 
 test('the migration reuses the invoice reader, schedules 10 AM Chicago outside maintenance and grants service role only', () => {
-    const sql = read('../supabase/migrations/20261203010000_unpaid_invoice_reminders.sql');
+    const tables = read('../supabase/migrations/20261203010000_unpaid_invoice_reminders_tables.sql');
+    const functions = read('../supabase/migrations/20261203010100_unpaid_invoice_reminders.sql');
+    const sql = tables + functions;
+    // The live-table DDL guard scans the whole message on table DDL, so the
+    // table file must name no live table and the function file must hold no table DDL.
+    const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+    assert.doesNotMatch(code(tables), /(^|[^a-z0-9_$."])(public\.)?(clubs|club_members|profiles|unions|wallets|tables)([^a-z0-9_$]|$)/i);
+    assert.doesNotMatch(code(functions), /^\s*(CREATE|ALTER|DROP)\s+(TABLE|INDEX|TRIGGER|POLICY)\b/im);
     assert.match(sql, /public\.fn_messenger_invoice_row\(v_sender,c\.id\)/);
     assert.match(sql, /NOT IN\('unpaid','partial','overdue'\)/);
     assert.match(sql, /cron\.schedule\('invoice-unpaid-reminders-daily','0 15,16 \* \* \*'/);
@@ -106,7 +113,8 @@ test('the PostgreSQL fixture runs in CI with the other Messenger accounting fixt
     const runner = read('../scripts/ci/test-messenger-accounting-postgres.mjs');
     assert.match(runner, /__tests__\/sql\/invoice-reminders\.sql/);
     const fixture = read('./sql/invoice-reminders.sql');
-    assert.match(fixture, /\\ir \.\.\/\.\.\/supabase\/migrations\/20261203010000_unpaid_invoice_reminders\.sql/);
+    assert.match(fixture, /\\ir \.\.\/\.\.\/supabase\/migrations\/20261203010000_unpaid_invoice_reminders_tables\.sql/);
+    assert.match(fixture, /\\ir \.\.\/\.\.\/supabase\/migrations\/20261203010100_unpaid_invoice_reminders\.sql/);
     for (const proof of ['Maintenance window not respected', 'Not consolidated', 'Backlog not seeded', 'Closed invoice reminded', 'Re-run sent again', 'Reminders moved money or wrote receipts'])
         assert.ok(fixture.includes(proof), proof);
 });

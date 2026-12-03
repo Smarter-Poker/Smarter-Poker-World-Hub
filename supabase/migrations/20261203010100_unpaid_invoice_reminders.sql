@@ -1,4 +1,4 @@
--- 20261203010000_unpaid_invoice_reminders.sql
+-- 20261203010100_unpaid_invoice_reminders.sql
 -- TIER 3: owner request (2026-12-02): "an automatic nudge to the owner and the
 -- agent after 48 hours, and a flag to you after 5 days."
 --
@@ -18,7 +18,12 @@
 -- Reminders are Messenger messages from the Smarter.Poker Official account in
 -- a private "Invoice Reminders" thread plus a notification row (which the
 -- standard mirror pushes). Nothing is paid, received or transferred here.
+--
+-- Storage (tables, RLS, grants) installed by 20261203010000_unpaid_invoice_reminders_tables.sql;
+-- this file holds no table DDL, only functions, grants and the schedule.
 BEGIN;
+SET LOCAL statement_timeout = '60s';
+SET LOCAL lock_timeout = '5s';
 
 DO $$ BEGIN
  IF to_regprocedure('public.fn_messenger_invoice_row(uuid,uuid)') IS NULL THEN RAISE EXCEPTION 'Invoice row reader missing'; END IF;
@@ -27,64 +32,10 @@ DO $$ BEGIN
  OR to_regclass('public.social_conversation_participants') IS NULL OR to_regclass('public.notifications') IS NULL
  OR to_regclass('public.accounting_invoice_deliveries') IS NULL
  THEN RAISE EXCEPTION 'Invoice or Messenger storage missing'; END IF;
- IF to_regclass('public.invoice_reminder_ledger') IS NOT NULL THEN RAISE EXCEPTION 'Invoice reminders already installed'; END IF;
+ IF to_regclass('public.invoice_reminder_ledger') IS NULL OR to_regclass('public.invoice_reminder_messages') IS NULL
+ THEN RAISE EXCEPTION 'Invoice reminder storage missing: install 20261203010000_unpaid_invoice_reminders_tables first'; END IF;
+ IF to_regprocedure('public.fn_send_invoice_reminders(timestamptz)') IS NOT NULL THEN RAISE EXCEPTION 'Invoice reminders already installed'; END IF;
 END $$;
-
--- 1. Storage. No foreign keys onto hot tables (clubs, profiles, invoices).
-CREATE TABLE public.invoice_reminder_settings(
- id boolean PRIMARY KEY DEFAULT true CHECK(id),
- enabled boolean NOT NULL DEFAULT true,
- system_sender_id uuid NOT NULL,
- updated_at timestamptz NOT NULL DEFAULT now());
--- Smarter.Poker Official, the platform's system sender.
-INSERT INTO public.invoice_reminder_settings(system_sender_id) VALUES('2d1cd6c3-5700-4af9-a271-d4863fdab20d');
-
-CREATE TABLE public.invoice_reminder_runs(
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
- ran_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- as_of timestamptz NOT NULL,
- outcome text NOT NULL CHECK(outcome IN('sent','nothing_due','disabled','maintenance_window')),
- nudged_invoices integer NOT NULL DEFAULT 0,
- flagged_invoices integer NOT NULL DEFAULT 0,
- seeded_invoices integer NOT NULL DEFAULT 0,
- messages integer NOT NULL DEFAULT 0);
-
-CREATE TABLE public.invoice_reminder_ledger(
- invoice_id uuid NOT NULL,
- stage text NOT NULL CHECK(stage IN('nudge','flag')),
- delivery text NOT NULL CHECK(delivery IN('sent','seeded_backlog','no_recipient')),
- recipient_ids uuid[] NOT NULL DEFAULT '{}',
- remaining numeric NOT NULL,
- run_id uuid NOT NULL REFERENCES public.invoice_reminder_runs(id),
- created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- PRIMARY KEY(invoice_id,stage));
-
-CREATE TABLE public.invoice_reminder_conversations(
- user_id uuid PRIMARY KEY,
- conversation_id uuid NOT NULL UNIQUE,
- created_at timestamptz NOT NULL DEFAULT now());
-
-CREATE TABLE public.invoice_reminder_messages(
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
- run_id uuid NOT NULL REFERENCES public.invoice_reminder_runs(id),
- stage text NOT NULL CHECK(stage IN('nudge','flag')),
- recipient_id uuid NOT NULL,
- conversation_id uuid NOT NULL,
- message_id uuid NOT NULL,
- notification_id uuid,
- invoice_ids uuid[] NOT NULL,
- created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- UNIQUE(run_id,stage,recipient_id));
-
-ALTER TABLE public.invoice_reminder_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.invoice_reminder_runs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.invoice_reminder_ledger ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.invoice_reminder_conversations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.invoice_reminder_messages ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.invoice_reminder_settings,public.invoice_reminder_runs,public.invoice_reminder_ledger,
- public.invoice_reminder_conversations,public.invoice_reminder_messages FROM PUBLIC,anon,authenticated,service_role;
-GRANT SELECT ON public.invoice_reminder_settings,public.invoice_reminder_runs,public.invoice_reminder_ledger,
- public.invoice_reminder_conversations,public.invoice_reminder_messages TO service_role;
 
 -- 2. Display helpers, matching src/lib/invoiceDisplay.mjs.
 -- "2,200.60 Chips"
@@ -403,10 +354,10 @@ DO $$ BEGIN
   THEN RAISE EXCEPTION 'Invoice reminder schedule missing'; END IF;
  END IF;
 END $$;
-
 COMMIT;
 -- ROLLBACK: the ledger, run log and message log are delivery evidence. To stop
--- reminders without losing them, disable or unschedule; to remove entirely:
+-- reminders without losing them, disable or unschedule; to remove the functions
+-- (then roll back 20261203010000_unpaid_invoice_reminders_tables.sql):
 -- BEGIN;
 -- SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname='invoice-unpaid-reminders-daily';
 -- DROP FUNCTION public.fn_invoice_reminders_tick(timestamptz);
@@ -419,6 +370,4 @@ COMMIT;
 -- DROP FUNCTION public.fn_invoice_reminder_week(timestamptz,timestamptz);
 -- DROP FUNCTION public.fn_invoice_reminder_time(timestamptz);
 -- DROP FUNCTION public.fn_invoice_reminder_chips(numeric);
--- DROP TABLE public.invoice_reminder_messages,public.invoice_reminder_ledger,public.invoice_reminder_conversations,
---  public.invoice_reminder_runs,public.invoice_reminder_settings;
 -- COMMIT;
