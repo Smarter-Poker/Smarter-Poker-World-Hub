@@ -1,3 +1,5 @@
+// Page-scoped world CSS (site-wide payload budget): only this page renders tournament markup.
+import '../../../src/styles/worlds/trivia-console-tournaments.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -20,6 +22,7 @@ import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNigh
 import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
 import TournamentEventSwitcher from '../../../src/components/trivia/tournaments/TournamentEventSwitcher';
 import { eventEyebrow } from '../../../src/components/trivia/tournaments/eventSlots.mjs';
+import { RoundStartSplash, TournamentCelebration, TournamentDeskSkeleton } from '../../../src/components/trivia/tournaments/TournamentLiveMoments';
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -247,6 +250,7 @@ function TournamentPageExperience({ user, authLoading }) {
     useTournamentFrameInsets(pageRootRef);
     const [answerFeedback, setAnswerFeedback] = useState(null);
     const [recapDialogKey, setRecapDialogKey] = useState('');
+    const [celebrationKey, setCelebrationKey] = useState('');
     const [bracketRound, setBracketRound] = useState(1);
     const [bracketQuery, setBracketQuery] = useState('');
     const [fieldQuery, setFieldQuery] = useState('');
@@ -1438,7 +1442,25 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         setRecapDialogKey(recapKey);
     }, [recapKey, signedIn]);
-    const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion);
+    // Champion or paid finish: one full-screen celebration per event, from the
+    // settlement receipt only. It waits for the round recap to be dismissed.
+    const celebrateKind = tournamentId && myRun?.entered
+        && (myRun?.entrant?.status === 'champion' || Number(receipt?.payout?.amount) > 0)
+        ? `${tournamentId}:${myRun?.entrant?.status === 'champion' ? 'champion' : 'paid'}:${Number(receipt?.payout?.amount) > 0 ? 'receipt' : 'pending'}`
+        : '';
+    useEffect(() => {
+        if (!celebrateKind || !signedIn || typeof window === 'undefined') return;
+        const storageKey = `sp.trivia.nightly-celebrated:${celebrateKind}`;
+        try {
+            if (window.sessionStorage?.getItem(storageKey) === '1') return;
+            window.sessionStorage?.setItem(storageKey, '1');
+        } catch {
+            // Storage unavailable: the celebration still shows once for this page view.
+        }
+        setCelebrationKey(celebrateKind);
+    }, [celebrateKind, signedIn]);
+    const recapDialogOpen = Boolean(recapDialogKey && recapDialogKey === recapKey && postRoundRecap && !activeQuestion && !(celebrationKey && celebrationKey === celebrateKind));
+    const celebrationOpen = Boolean(celebrationKey && celebrationKey === celebrateKind && !activeQuestion);
     useEffect(() => {
         if (recapDialogOpen) trackEngagement('open_recap');
     }, [recapDialogOpen, trackEngagement]);
@@ -1642,7 +1664,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
                             <TriviaConsole eyebrow="Nightly Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="8 PM Central Every Night" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
-                                <TournamentStateBanner title="Opening Tournament Desk" message="Reading The Official Schedule And Your Active Run." tone="muted" />
+                                <TournamentDeskSkeleton />
                             </TriviaConsole>
                         ) : null}
 
@@ -1914,6 +1936,19 @@ function TournamentPageExperience({ user, authLoading }) {
                     sessionId={reviewSessionId}
                     title="Tournament Round Review"
                 />
+                {pageState === 'ready' && tournament ? (
+                    <RoundStartSplash current={myRun?.current || null} nowMs={nowMs} hasQuestion={Boolean(activeQuestion)} />
+                ) : null}
+                {celebrationOpen ? (
+                    <TournamentCelebration
+                        tournament={tournament}
+                        myRun={myRun}
+                        receipt={receipt}
+                        viewState={viewState}
+                        onClose={() => setCelebrationKey('')}
+                        onShare={canShareResult ? () => { setCelebrationKey(''); setShareCardOpen(true); } : null}
+                    />
+                ) : null}
                 <TriviaConsoleDialog
                     open={recapDialogOpen}
                     onClose={() => setRecapDialogKey('')}
