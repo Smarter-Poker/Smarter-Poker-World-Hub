@@ -1248,6 +1248,9 @@ import './pnm-round4-hardening.law.test.mjs';
 // PII redaction, and anti-regression wiring guards.
 import './social-club-live-cards.law.test.mjs';
 import './email-verification-unlocks-the-kingfish-signup-bonus.test.mjs';
+// 2026-12-03: Meta pixel script bytes are outside every first-party mobile JS
+// ceiling and have their own documented allowance.
+import './meta-pixel-is-outside-the-first-party-js-budget.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
