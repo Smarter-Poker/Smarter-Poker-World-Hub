@@ -4,6 +4,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
 import {
     TOURNAMENT_TABS,
@@ -1043,7 +1044,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
             {signedIn && !loading && !error && (history?.items || []).length > 0 ? (
                 <ol className="tt-history-list" start={offset + 1}>{history.items.map(item => (
                     <li key={item.tournamentId}>
-                        <strong>{item.name || 'Nightly Trivia Tournament'}</strong>
+                        <strong>{nightlyDisplayName(item.name)}</strong>
                         <span>{item.localDate}</span>
                         <span>{item.rank ? `Rank ${exactDiamonds(item.rank)}` : toTitleCase(item.state)}</span>
                         <span className="tt-actions">
