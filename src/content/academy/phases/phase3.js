@@ -342,7 +342,7 @@ export const PHASE_3_LESSONS = Object.freeze({
         bullets: [
           'Ask before calling a raise: "If I hit top pair, will I be happy playing a big pot?" If the answer is no, fold preflop.',
           'Against an Under the Gun raise, hands like A9o, KJo, and QJo are classic domination traps.',
-          'Notice how A5s differs from A5o: suited A5s can make the nut flush and wheel straight, giving it real ways to beat AK and AQ.',
+          'Both suited and offsuit A-5 make a wheel on a 2-3-4 flop. With A♠ 5♠, three shared spades can also give you an ace-high flush. With A♠ 5♦, you need four shared spades for that flush.',
         ],
       },
     ],
