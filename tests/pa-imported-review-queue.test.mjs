@@ -184,6 +184,7 @@ function compileAuditRoute(db, { authenticated = true, allowed = true, auditPers
     'clubArenaTableParity.js': { parseStakesToBlinds: () => ({ smallBlind: 50, bigBlind: 100, stakesLabel: '50/100' }) },
     'horseBrainTrainingAdapter.js': { evaluateTrainingSpotWithHorseBrain: () => null },
     'importedSavedHands.mjs': { persistImportedSavedHands },
+    'wave9Logic.mjs': { matchClubHandToSolverNode: () => null },
   };
   const code = ts.transpileModule(read('pages/api/training/audit-hand-history.js'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };

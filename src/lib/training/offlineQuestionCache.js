@@ -221,3 +221,25 @@ export function estimateQuestionBytes(questions) {
     return JSON.stringify(questions || []).length;
   }
 }
+
+/**
+ * Lightweight 20-hand study review pack pre-cache (separate namespace from
+ * signed campaign packs so campaign custody invariants stay 100% untouched).
+ */
+export async function cacheQuestionsOffline(gameId, questions) {
+  if (!gameId || !Array.isArray(questions) || questions.length === 0) return false;
+  try {
+    const key = `training_study_pack:v${OFFLINE_QUESTION_CACHE_VERSION}:${String(gameId).slice(0, 80)}`;
+    const existing = await idbGet(key);
+    const prev = Array.isArray(existing?.questions) ? existing.questions : [];
+    const byId = new Map();
+    for (const q of [...prev, ...questions]) {
+      if (q && q.id) byId.set(String(q.id), q);
+    }
+    const merged = [...byId.values()].slice(-20);
+    await idbSet(key, { version: OFFLINE_QUESTION_CACHE_VERSION, gameId, updatedAt: Date.now(), questions: merged }, CACHE_TTL_MS);
+    return true;
+  } catch {
+    return false;
+  }
+}

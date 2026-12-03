@@ -957,6 +957,12 @@
       "installedName": "training_wave7_explicit_table_grants"
     },
     {
+      "path": "supabase/migrations/20261202221500_training_wave9_pvp_and_queue_indexes.sql",
+      "sha256": "2d1065ef16d00424bb121944d29c7df32b3b993565caf7acc53aefa017465956",
+      "installedVersion": "20261202221500",
+      "installedName": "training_wave9_pvp_and_queue_indexes"
+    },
+    {
       "path": "supabase/migrations/20261202232200_invoice_outstanding_reader_and_one_tap_mark_paid.sql",
       "sha256": "5555f068230aae692b79e94a6aab291e28ce5a6823a6f6dd5ad2c366d3de3d3c",
       "installedVersion": "20261202232929",

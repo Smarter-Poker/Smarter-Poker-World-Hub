@@ -63,6 +63,9 @@ import {
   cacheRowIsServingEligible,
   withPersistedCacheReceipt,
 } from '../../../src/lib/training/cacheTruthPersistence.mjs';
+import { verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
+import { fetchValidatedPioV31SpotById } from '../../../src/lib/training/pioV31Spot.mjs';
+import { buildPioV31Question, pioV31ReachedHoldings } from '../../../src/lib/training/pioV31Question.mjs';
 
 const PLO8_CURATED_HANDS = [
   ['As', '2s', 'Kd', '3d'],
@@ -369,8 +372,17 @@ export default async function handler(req, res) {
       variant: rawVariant,
       bettingStructure: rawBettingStructure,
       format: rawFormat,
+      mode: rawStudyMode,
+      pack: rawDrillPack,
+      artifactId: rawArtifactId,
+      holding: rawRequestedHolding,
     } = req.query;
-    const gameId = sanitizeParam(rawGameId, 100);
+    const studyMode = sanitizeParam(rawStudyMode, 24)?.toLowerCase() || '';
+    const drillPackVerified = rawDrillPack ? verifyDrillPackToken(String(rawDrillPack)) : null;
+    const activeDrillPack = drillPackVerified?.ok ? drillPackVerified.pack : null;
+    const requestedArtifactId = sanitizeParam(rawArtifactId, 64);
+    const requestedHoldingRaw = sanitizeParam(rawRequestedHolding, 16);
+    const gameId = sanitizeParam(rawGameId, 100) || (activeDrillPack ? activeDrillPack.gameId : '');
     const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
     const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)
       ? 'plo8'
@@ -572,8 +584,50 @@ export default async function handler(req, res) {
       let seenQuestionIds = [];
       let question = null;
       let canonicalPayload = null;
+      let adaptiveReason = null;
 
-      {
+      // Direct validated solver node serving (Play Full Hand multi-street & Flip Seat)
+      // Delegates to pioV31Spot.fetchValidatedPioV31SpotById so get-question.js never
+      // performs an unguarded direct table read.
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (requestedArtifactId && UUID_RE.test(requestedArtifactId)) {
+        try {
+          const resolved = await fetchValidatedPioV31SpotById(getSupabase(), requestedArtifactId);
+          if (resolved?.row && resolved?.read?.ok) {
+            const { row: directRow, read } = resolved;
+            const reached = pioV31ReachedHoldings(read);
+            let chosenHolding = null;
+            if (requestedHoldingRaw) {
+              const toks = requestedHoldingRaw.replace(/\s+/g, '');
+              if (toks.length === 4) {
+                const candidate = [toks.slice(0, 2), toks.slice(2, 4)];
+                const found = reached.find((r) => (
+                  (r.holding[0] === candidate[0] && r.holding[1] === candidate[1])
+                  || (r.holding[0] === candidate[1] && r.holding[1] === candidate[0])
+                ));
+                if (found) chosenHolding = found.holding;
+              }
+            }
+            if (!chosenHolding && reached.length > 0) {
+              chosenHolding = reached[Math.floor(Math.random() * reached.length)].holding;
+            }
+            if (chosenHolding) {
+              const built = buildPioV31Question(directRow, chosenHolding, { gameId });
+              if (built.ok) {
+                const enforced = enforceTrainingQuestionContract(built.question);
+                if (enforced.questionContract?.valid) {
+                  question = enforced;
+                  canonicalPayload = buildCanonicalCandidate(enforced, null);
+                }
+              }
+            }
+          }
+        } catch (directErr) {
+          console.warn('[Training] Direct artifactId node serving skipped:', directErr?.message || directErr);
+        }
+      }
+
+      if (!question) {
         const seenPromise = userId
           ? runTrainingPersistenceQuery(
               () => getSupabase()
@@ -682,10 +736,57 @@ export default async function handler(req, res) {
         });
 
         if (eligibleCached && eligibleCached.length > 0) {
-          const randomIndex = Math.floor(Math.random() * eligibleCached.length);
+          let pool = eligibleCached;
+          // Auto-Adaptive Leak-Weighted Arena Mode (40% top bb/100 leaks, 30% due SM-2 reviews, 30% fresh solver spots)
+          if (studyMode === 'adaptive' && userId) {
+            try {
+              const roll = Math.random();
+              const [leakAnsRes, sm2Res] = await Promise.all([
+                getSupabase()
+                  .from('training_answers')
+                  .select('street, hero_position, ev_loss')
+                  .eq('user_id', userId)
+                  .eq('is_correct', false)
+                  .order('answered_at', { ascending: false })
+                  .limit(60),
+                getSupabase()
+                  .from('training_tool_records')
+                  .select('data')
+                  .eq('user_id', userId)
+                  .eq('tool_id', 'sm2-leak-queue-bridge')
+                  .limit(20),
+              ]);
+              const leakRows = Array.isArray(leakAnsRes?.data) ? leakAnsRes.data : [];
+              const sm2Rows = Array.isArray(sm2Res?.data) ? sm2Res.data : [];
+              if (roll < 0.40 && leakRows.length > 0) {
+                const topLeakStreet = leakRows.find((r) => r.street)?.street?.toLowerCase();
+                const topLeakPos = leakRows.find((r) => r.hero_position)?.hero_position?.toUpperCase();
+                const leakMatched = eligibleCached.filter((row) => {
+                  const sc = row.question_data?.scenario || {};
+                  return (topLeakStreet && String(sc.street || '').toLowerCase() === topLeakStreet)
+                    || (topLeakPos && String(sc.heroPosition || sc.position || '').toUpperCase() === topLeakPos);
+                });
+                if (leakMatched.length > 0) {
+                  pool = leakMatched;
+                  adaptiveReason = `Leak-Targeted (${topLeakPos || topLeakStreet || 'Top Leak'})`;
+                }
+              } else if (roll < 0.70 && sm2Rows.length > 0) {
+                const sm2Streets = new Set(sm2Rows.map((r) => String(r?.data?.street || '').toLowerCase()).filter(Boolean));
+                const sm2Matched = eligibleCached.filter((row) => sm2Streets.has(String(row.question_data?.scenario?.street || '').toLowerCase()));
+                if (sm2Matched.length > 0) {
+                  pool = sm2Matched;
+                  adaptiveReason = 'Spaced-Repetition Review';
+                }
+              }
+              if (!adaptiveReason) adaptiveReason = 'Fresh Solver Rotation';
+            } catch (_) {
+              adaptiveReason = 'Fresh Solver Rotation';
+            }
+          }
+          const randomIndex = Math.floor(Math.random() * pool.length);
           const randomizedCandidates = [
-            ...eligibleCached.slice(randomIndex),
-            ...eligibleCached.slice(0, randomIndex),
+            ...pool.slice(randomIndex),
+            ...pool.slice(0, randomIndex),
           ];
           for (const candidateRow of randomizedCandidates) {
             const candidateQuestion = candidateRow.question_data;
@@ -909,6 +1010,8 @@ export default async function handler(req, res) {
         ...(requestedVariant ? { variant: requestedVariant } : {}),
         ...(requestedBettingStructure ? { bettingStructure: requestedBettingStructure } : {}),
         ...(requestedFormat ? { format: requestedFormat } : {}),
+        ...(adaptiveReason ? { adaptiveReason, studyMode } : {}),
+        ...(activeDrillPack ? { drillPack: activeDrillPack } : {}),
       });
     } catch (error) {
       console.warn('[Training] ✕ Get question error:', error);

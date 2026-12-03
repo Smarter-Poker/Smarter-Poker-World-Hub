@@ -92,6 +92,20 @@ const RAW_ICM_MODELS = Object.freeze({
     sourceSnapshotChecksum: 'cb856ddaeb91025d6e1e803e49fbac494cdbc806f25cc0bfac92beb20f3e8679',
     rawSnapshotBase64: 'eyJjb250cmFjdCI6InNtYXJ0ZXItcG9rZXIuaG9yc2Utc29sdmVyLXYzMS1pY20tc25hcHNob3QudjEiLCJmaWVsZF9zdGFja3NfY2hpcHMiOls0MDAwLDQwMDAsNDUwMF0sImlwX2luZGV4IjoxLCJvb3BfaW5kZXgiOjAsInBheW91dHMiOls4MCwxMiw4XSwicm9vdF9wb3RfY2hpcHMiOjUwMCwidXRpbGl0eV91bml0IjoicGF5b3V0In0K',
   }),
+  'authored.wave9.mtt.bubble.30bb': Object.freeze({
+    stage: 'bubble',
+    label: 'Wave 9 Bubble ICM (30 BB)',
+    format: 'mtt',
+    sourceSnapshotChecksum: '021522c4c1ec9305b425c3b6e7c137ce5af5d7937edcdd004389b7634454d8d9',
+    rawSnapshotBase64: 'eyJjb250cmFjdCI6InNtYXJ0ZXItcG9rZXIuaG9yc2Utc29sdmVyLXYzMS1pY20tc25hcHNob3QudjEiLCJmaWVsZF9zdGFja3NfY2hpcHMiOlszMDAwLDMwMDAsNDIwMCwxNDAwXSwiaXBfaW5kZXgiOjEsIm9vcF9pbmRleCI6MCwicGF5b3V0cyI6WzUwLDMwLDIwXSwicm9vdF9wb3RfY2hpcHMiOjU1MCwidXRpbGl0eV91bml0IjoicGF5b3V0In0K',
+  }),
+  'authored.wave9.mtt.finaltable.40bb': Object.freeze({
+    stage: 'final_table',
+    label: 'Wave 9 Final Table ICM (40 BB)',
+    format: 'mtt',
+    sourceSnapshotChecksum: 'ea3cfebb26adf66255daaa6c766689b8784f993869cd6370ee2f9e78a937c8a2',
+    rawSnapshotBase64: 'eyJjb250cmFjdCI6InNtYXJ0ZXItcG9rZXIuaG9yc2Utc29sdmVyLXYzMS1pY20tc25hcHNob3QudjEiLCJmaWVsZF9zdGFja3NfY2hpcHMiOls0MDAwLDQwMDAsNjIwMCwyODAwLDE5MDAsMTEwMF0sImlwX2luZGV4IjoxLCJvb3BfaW5kZXgiOjAsInBheW91dHMiOlszNSwyMywxNiwxMSw4LjUsNi41XSwicm9vdF9wb3RfY2hpcHMiOjU1MCwidXRpbGl0eV91bml0IjoicGF5b3V0In0K',
+  }),
 });
 
 function parseVerifiedModel(modelId, entry) {

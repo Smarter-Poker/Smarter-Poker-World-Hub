@@ -186,6 +186,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-hardening-invariants.law',
     'training-mega-upgrade',
     'training-wave7-wave8',
+    'training-wave9-wave10',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(

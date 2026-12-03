@@ -193,6 +193,28 @@ export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
       }),
     }),
   }),
+  // Training Wave 9 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // Native PioSOLVER 3.8.0 ICM Postflop Trees (Bubble 30 BB & Final Table 40 BB)
+  // and Extended 5-Runout-Class Multi-Street Chains.
+  'training-wave9-pio380-20261202': Object.freeze({
+    label: 'Wave 9',
+    families: Object.freeze({
+      gto_v31_training_mtt_icm: Object.freeze({
+        tableSizes: Object.freeze([4, 6]),
+        format: 'mtt',
+        catalogFormat: 'mtt',
+        objective: 'icm',
+        objectives: Object.freeze(['icm']),
+      }),
+      gto_v31_training_multistreet: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'multistreet_wave8',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
+    }),
+  }),
 });
 
 /** The serving rule for one row's dataset and family, or null. */

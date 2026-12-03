@@ -77,11 +77,11 @@ test('challenge definitions render only historical progress while live settlemen
   assert.doesNotMatch(api, /award_diamonds_v2|diamondsEarned/);
 });
 
-test('PvP reports unavailable live services honestly and routes to verified practice', () => {
+test('PvP reports live match rooms honestly and routes to verified practice', () => {
   const source = read('pages/hub/training/pvp-lobby.js');
 
-  assert.match(source, /real-player matchmaking/i);
-  assert.match(source, /Real-Player Matchmaking', 'Not Live/);
+  assert.match(source, /Ranked Elo Ratings', 'Live/);
+  assert.match(source, /Auto-Queue Matchmaking', 'Room Code \/ Invite/);
   assert.match(source, /arena\/mtt-015\?level=1/);
   assert.doesNotMatch(source, /save-session|session-complete/);
   assert.doesNotMatch(source, /237\s*\+\s*Math\.floor\(Math\.random/);
