@@ -268,7 +268,7 @@ test('6. HARDENING LAW: Zero select(*) and zero .single() across all 77 pages/ap
   assert.match(readText('pages/api/training/next-street.js'), /resolveV31NextStreetContinuation/);
 });
 
-test('7. HARDENING LAW: Arena performance (React.memo restored, lazy PostSessionReviewScreen & toolbox), inline linked nodes, a11y & Multi-Table fix', () => {
+test('7. HARDENING LAW: Arena performance (React.memo restored, lazy PostSessionReviewScreen & toolbox), inline linked nodes, a11y & Multi-Table fix', async () => {
   const hookSrc = readText('src/hooks/useGTOTrainer.js');
   assert.match(hookSrc, /loadLinkedNodeInline/);
   assert.match(hookSrc, /pvpMatchCode/);
@@ -284,6 +284,21 @@ test('7. HARDENING LAW: Arena performance (React.memo restored, lazy PostSession
   assert.match(tableSrc, /aria-live="polite"/);
   assert.match(tableSrc, /ResizeObserver/);
   assert.match(tableSrc, /onHighlightHandClass/);
+  // Fold Protection must ONLY intercept when an actual free Check option is on the action bar
+  assert.match(tableSrc, /hasFreeCheckOption\s*&&\s*Boolean\(foldProtectionCheck\?\.shouldIntercept\)/);
+  assert.doesNotMatch(tableSrc, /heroStrength\s*>=\s*0\.7/);
+
+  const parityMod = await import('../src/lib/training/clubArenaTableParity.js');
+  assert.equal(
+    parityMod.shouldInterceptFreeCheckFold({ actionType: 'fold', toCallBb: 0, foldProtectionEnabled: true, hasFreeCheckOption: false }).shouldIntercept,
+    false,
+    'Push/Fold or unopened preflop without a Check option must never intercept a legitimate Fold click',
+  );
+  assert.equal(
+    parityMod.shouldInterceptFreeCheckFold({ actionType: 'fold', toCallBb: 0, foldProtectionEnabled: true, hasFreeCheckOption: true }).shouldIntercept,
+    true,
+    'Free check spots with an explicit Check option must still protect against accidental Fold',
+  );
 
   assert.match(readText('src/components/training/games/ArenaRangeMatrixOverlay.jsx'), /data-oop-ip-compare-tab="true"/);
   assert.match(readText('src/components/training/games/ArenaTrustAndJarvisDrawer.jsx'), /role="region"/);

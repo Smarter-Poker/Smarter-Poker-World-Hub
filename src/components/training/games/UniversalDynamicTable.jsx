@@ -6197,13 +6197,18 @@ function UniversalDynamicTable({
             : (preMatchedOpt?.text || preMatchedOpt?.label || String(answerId || ''));
         const preActKind = detectActionType(preOptLabel);
 
-        // Fold Protection: require second confirmation click when folding a strong hand (>= 0.7) or free check
+        // Fold Protection: strictly require an actual free Check option on the active action bar
+        // so legitimate Fold clicks in Push/Fold ([All-In, Fold]), unopened preflop ([Raise, Fold]),
+        // and facing-bet spots always submit on the first click.
         if (!extraMeta?.timedOut && foldProtectionEnabled && preActKind === 'fold') {
-            const rawEq = Number(brainSpotEvaluation?.equityPct);
-            const heroStrength = Number.isFinite(rawEq)
-                ? rawEq / 100
-                : (Array.isArray(heroCards) && heroCards.length >= 2 && heroCards[0]?.[0] === heroCards[1]?.[0] ? 0.75 : 0.5);
-            const shouldProtectFold = Boolean(foldProtectionCheck?.shouldIntercept) || heroStrength >= 0.7;
+            const activeActionList = (displayOptions && displayOptions.length > 0 ? displayOptions : options) || [];
+            const hasFreeCheckOption = activeActionList.some((opt) => {
+                const optLabel = typeof opt === 'string'
+                    ? opt
+                    : (opt?.text || opt?.label || String(opt?.id || ''));
+                return detectActionType(optLabel) === 'check';
+            });
+            const shouldProtectFold = hasFreeCheckOption && Boolean(foldProtectionCheck?.shouldIntercept);
             if (shouldProtectFold && foldProtectionPendingOptionId !== answerId) {
                 setFoldProtectionPendingOptionId(answerId);
                 if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -6275,7 +6280,7 @@ function UniversalDynamicTable({
             : null;
         if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs: Math.round(elapsed * 1000), ...(rngMeta || {}), ...(extraMeta || {}) });
         try { busEmit('ARENA_HAND_ANSWERED', { answerId: resolvedId, timeSeconds: elapsed, questionNumber, gradingPending: true }); } catch (e) { console.warn('[App] Handled exception:', e); }
-    }, [showFeedback, selectedAnswer, groupingMode, difficultyActionMapping, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options, foldProtectionEnabled, foldProtectionCheck?.shouldIntercept, foldProtectionPendingOptionId, brainSpotEvaluation?.equityPct, heroCards, currentStreet, heroStack, pot]);
+    }, [showFeedback, selectedAnswer, groupingMode, difficultyActionMapping, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options, foldProtectionEnabled, foldProtectionCheck?.shouldIntercept, foldProtectionPendingOptionId, currentStreet, heroStack, pot]);
 
     // Phase 25: Keyboard Shortcuts — UNIFIED answer handler (1-9, F/C/R).
     // Advancing is deliberately button-only so feedback can never disappear
