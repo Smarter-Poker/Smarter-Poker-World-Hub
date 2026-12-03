@@ -808,8 +808,21 @@ function record(row, failures, code, pass, detail = null) {
     if (!assertion.pass) failures.push({ scenario: row.scenario, viewport: row.viewport, code, detail });
 }
 
+async function openEventDetails(page) {
+    // Phones keep the Event Ledger behind the deck's Event Details control
+    // (2026-12-02 one-screen layout); desktop shows it beside the views.
+    const toggle = page.getByRole('button', { name: 'Event Details', exact: true });
+    if (await toggle.count() > 0 && await toggle.first().isVisible()) {
+        await toggle.first().click();
+        await page.locator('.tt-ledger').first().waitFor({ state: 'visible', timeout: 10_000 });
+    }
+}
+
 async function tournamentDesk(page, row, failures) {
-    record(row, failures, 'tournament-horse-total', (await page.locator('body').innerText()).includes('140 / 140'));
+    await openEventDetails(page);
+    // A live event shows the house players that entered (the fixture seats 140).
+    const ledgerText = await page.locator('.tt-ledger').first().innerText().catch(() => '');
+    record(row, failures, 'tournament-horse-total', /House Players\s*140\b/.test(ledgerText), ledgerText.slice(0, 200));
     record(row, failures, 'tournament-my-run', await page.getByText('My Run', { exact: true }).count() > 0);
     await screenshot(page, `${row.scenario}-${row.viewport}-my-run`);
 
@@ -822,11 +835,18 @@ async function tournamentDesk(page, row, failures) {
     ];
     for (const [name, selector, text] of views) {
         const viewButton = page.getByRole('button', { name, exact: true });
-        // Phones keep Receipt, History and the other secondary views under More.
-        if (!(await viewButton.isVisible())) await page.locator('[data-tabs-more-toggle="true"]').click();
+        // Phones keep Receipt, History and the other secondary views under More,
+        // and the menu closes (hiding those buttons) once a view is chosen.
+        const underMore = !(await viewButton.isVisible());
+        if (underMore) await page.locator('[data-tabs-more-toggle="true"]').click();
         await viewButton.click();
+        const chosen = page.getByRole('button', { name, exact: true, includeHidden: true });
         record(row, failures, `tournament-${name.toLowerCase()}-selected`,
-            await viewButton.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');
+            await chosen.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');
+        if (underMore) {
+            record(row, failures, `tournament-${name.toLowerCase()}-more-label`,
+                (await page.locator('[data-tabs-more-toggle="true"]').innerText()).includes(`More: ${name}`), `More: ${name}`);
+        }
         const view = page.locator(selector);
         await view.waitFor({ state: 'visible', timeout: 10_000 });
         const expected = view.getByText(text, { exact: false }).first();
@@ -912,6 +932,7 @@ async function runScenario(browser, spec, failures) {
         }
         await decodeArt(page);
 
+        if (spec.exercise === 'event-details') await openEventDetails(page);
         if (spec.exercise === 'tournament-desk') await tournamentDesk(page, row, failures);
         if (spec.exercise === 'pvp-history') await pvpHistoryDesk(page, fixtures, log, row, failures);
         if (spec.exercise === 'offline-lobby') await offlineLobby(context, page, row, failures);
@@ -977,7 +998,7 @@ function scenarios() {
         list.push({
             name: 'enabled-tournament-browse', base: ON, route: '/hub/trivia/tournaments', expectedPath: '/hub/trivia/tournaments',
             viewport, signedIn: false, pvpMode: 'human-result', tournamentMode: 'browse',
-            readyText: 'Event Ledger', requireArt: 1, composition: 'tournament',
+            readyText: 'Sign In To Enter', requireArt: 1, composition: 'tournament', exercise: 'event-details',
             contains: ['House Players', '140 / 140', 'Sign In To Enter'],
         });
     }
