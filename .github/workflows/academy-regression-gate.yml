@@ -127,7 +127,7 @@ jobs:
 
       - name: Build production application
         id: production_build
-        run: npm run build
+        run: npm run build:vercel
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
