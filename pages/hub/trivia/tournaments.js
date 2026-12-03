@@ -1715,6 +1715,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     summary={summary}
                                     myRun={myRun}
                                     featuredMatchups={spectatorMatchups.length > 0 ? spectatorMatchups : (bracket?.items || []).slice(0, 4)}
+                                    followCandidates={bracket?.items || []}
                                     champion={summary?.result?.champion || null}
                                     nowMs={nowMs}
                                     realtimeConnected={realtimeSync.connected}
