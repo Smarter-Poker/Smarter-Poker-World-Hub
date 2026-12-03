@@ -386,6 +386,74 @@ export async function runPhase3ForensicSeoCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 4 GSC Sitemap-Indexing Hygiene Live Canary (checks 21-22)
+ * Pins the 2026-12-03 Google Search Console sitemap-indexing fixes:
+ *  21. /hub/training/final-table-sim (sitemap-listed) emits 200, indexable (never noindex), self-canonical, and JSON-LD
+ *  22. Live news article from /sitemap-news.xml emits 200, indexable, self-canonical, NewsArticle JSON-LD, and max-age=60
+ */
+export async function runPhase4GscSitemapCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 21. /hub/training/final-table-sim (sitemap-listed) is indexable with self-canonical and JSON-LD
+  {
+    const r = await fetchImpl(`${base}/hub/training/final-table-sim`);
+    const html = await r.text();
+    const robots = (html.match(/<meta[^>]+name=["']robots["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '';
+    const canon =
+      (html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+        html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i) ||
+        [])[1] || '';
+    const hasLd = html.includes('application/ld+json');
+    const ok =
+      r.status === 200 &&
+      !/noindex/i.test(robots) &&
+      canon === `${base}/hub/training/final-table-sim` &&
+      hasLd;
+    record(
+      'gsc-final-table-sim-indexable',
+      ok,
+      `status=${r.status} robots=${robots} canon=${canon} jsonLd=${hasLd}`,
+    );
+  }
+
+  // 22. Live news article from /sitemap-news.xml emits 200, indexable, self-canonical, NewsArticle JSON-LD, and max-age=60
+  {
+    const smRes = await fetchImpl(`${base}/sitemap-news.xml`);
+    const smXml = await smRes.text();
+    const firstLoc = (smXml.match(/<loc>([^<]+)<\/loc>/) || [])[1]?.replace(/&amp;/g, '&') || '';
+    let ok = false;
+    let detail = `sitemapStatus=${smRes.status} firstLoc=${firstLoc || 'NONE'}`;
+    if (smRes.status === 200 && firstLoc.startsWith(base)) {
+      const r = await fetchImpl(firstLoc);
+      const html = await r.text();
+      const robots = (html.match(/<meta[^>]+name=["']robots["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '';
+      const canon =
+        (html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+          html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i) ||
+          [])[1] || '';
+      const cc = r.headers.get('cache-control') || '';
+      const hasNewsLd = html.includes('"NewsArticle"');
+      ok =
+        r.status === 200 &&
+        !/noindex/i.test(robots) &&
+        canon === firstLoc &&
+        hasNewsLd &&
+        cc.includes('max-age=60');
+      detail = `status=${r.status} robots=${robots.slice(0, 20)} canonMatch=${canon === firstLoc} newsLd=${hasNewsLd} cc=${cc}`;
+    }
+    record('gsc-news-article-ssr-health', ok, detail);
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -401,16 +469,17 @@ if (isCli) {
     runLiveSeoCanary({ origin, expectedSha }),
     runPhase2LiveSeoCanary({ origin }),
     runPhase3ForensicSeoCanary({ origin }),
+    runPhase4GscSitemapCanary({ origin }),
   ])
-    .then(([p1, p2, p3]) => {
-      const all = [...p1.results, ...p2.results, ...p3.results];
+    .then(([p1, p2, p3, p4]) => {
+      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed;
-      const total = p1.total + p2.total + p3.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed;
+      const total = p1.total + p2.total + p3.total + p4.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);
