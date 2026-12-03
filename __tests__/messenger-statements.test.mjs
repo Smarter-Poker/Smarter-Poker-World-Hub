@@ -66,8 +66,13 @@ test('payment API uses verified receiving actor, keeps operation identity and re
     await handler({method:'POST',body:{action:'record',userId:'forged',payments:[payment]}},res);
     assert.equal(status,200);assert.equal(calls[0].args.p_user,'verified');assert.deepEqual(calls[0].args.p_items,[payment]);
     for(const amount of [0,-1,0.001,NaN,Infinity]) { await handler({method:'POST',body:{action:'record',payments:[{...payment,amount}]}},res);assert.equal(status,400); }
-    failure={code:'40001',message:'Invoice changed'};
-    await handler({method:'POST',body:{action:'record',payments:[payment]}},res);assert.equal(status,409);
+    for (const code of ['PT409', '40001', '23505']) {
+        failure = { code, message: 'Invoice changed' };
+        const before = calls.length;
+        await handler({ method:'POST', body:{ action:'record', payments:[payment] } }, res);
+        assert.equal(status, 409);
+        assert.equal(calls.length, before + 1);
+    }
     failure={code:'42501',message:'Not authorized'};
     await handler({method:'POST',body:{action:'status',invoiceId:payment.invoice_id}},res);assert.equal(status,403);
 });
