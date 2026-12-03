@@ -1540,3 +1540,25 @@
 .spm-ad__body {
     flex: 0 0 auto;
 }
+
+/* Contents pages: every part of an entry shrinks with the copyfit, so a long
+   contents list fits its page instead of running off the foot. */
+.spm-toc-group + .spm-toc-group {
+    margin-top: calc(2.2cqw * var(--spm-fit, 1));
+}
+.spm-toc-group__title {
+    font-size: calc(1.85cqw * var(--spm-fit, 1));
+    padding-bottom: calc(0.8cqw * var(--spm-fit, 1));
+}
+.spm-toc-entry {
+    gap: calc(1.6cqw * var(--spm-fit, 1));
+    padding: calc(1.1cqw * var(--spm-fit, 1) * var(--spm-fit, 1)) 0;
+}
+.spm-toc-entry__num {
+    font-size: calc(4cqw * var(--spm-fit, 1));
+}
+.spm-toc-entry__sub {
+    font-size: calc(1.6cqw * var(--spm-fit, 1));
+    line-height: 1.3;
+    margin-top: calc(0.4cqw * var(--spm-fit, 1));
+}

@@ -132,3 +132,71 @@ test('LAW 4: every hand-built /_next/image URL uses a quality next.config allows
     walk(path.join(REPO, 'src'));
     assert.deepEqual(bad, [], `qualities allowed: ${allowed.join(', ')}`);
 });
+
+// LAW 5: a long contents list fits its page. Live Dec 3, 2026: contents page 4
+// lost Inside Smarter.Poker (p18) off the foot and page 5 cut the Weekly Wire
+// entry, because the page numbers, decks and section labels did not shrink
+// with the copyfit and the floor stopped at 0.86.
+const rendererSrc5 = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+function loadCopyfit5() {
+    const a = rendererSrc5.indexOf('// COPYFIT_START');
+    const b = rendererSrc5.indexOf('// COPYFIT_END');
+    assert.ok(a >= 0 && b > a);
+    const code = rendererSrc5.slice(rendererSrc5.indexOf('\n', a) + 1, b).replace(/^export /gm, '');
+    return new Function(`${code}\nreturn { fitMagazineBody, MAGAZINE_FIT_MIN, MAGAZINE_FIT_FLOOR_LIMIT };`)();
+}
+function fakePage({ textHeight, clientHeight, fitMin, optional = [] }) {
+    const props = {};
+    const opt = optional.map((o) => ({ dataset: { spmOptional: String(o.rank) }, style: { display: '' }, height: o.height }));
+    const fit = () => Number(props['--spm-fit'] || 1);
+    const body = {
+        dataset: fitMin ? { spmFitMin: String(fitMin) } : {},
+        style: { setProperty: (k, v) => (props[k] = v) },
+        get clientHeight() {
+            return clientHeight;
+        },
+        get scrollHeight() {
+            return textHeight * fit() + opt.filter((o) => o.style.display !== 'none').reduce((t, o) => t + o.height, 0);
+        },
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? opt : []),
+    };
+    return { body, opt };
+}
+
+test('LAW 5: a page with its own floor shrinks below 0.86 only after its optional blocks drop', () => {
+    const { fitMagazineBody } = loadCopyfit5();
+    // 1000 x 0.86 = 860 > 800 even with the picture gone, so the floor applies: 1000 x 0.8 = 800.
+    const { body, opt } = fakePage({ textHeight: 1000, clientHeight: 800, fitMin: 0.72, optional: [{ rank: 20, height: 150 }] });
+    const out = fitMagazineBody(body, 1000);
+    assert.equal(out.scale, 0.8);
+    assert.equal(opt[0].style.display, 'none', 'the contents picture goes before the text drops below 0.86');
+});
+
+test('LAW 5: a page that fits at 0.86 without its picture never uses the lower floor', () => {
+    const { fitMagazineBody, MAGAZINE_FIT_MIN } = loadCopyfit5();
+    const { body, opt } = fakePage({ textHeight: 900, clientHeight: 800, fitMin: 0.72, optional: [{ rank: 20, height: 150 }] });
+    const out = fitMagazineBody(body, 1000);
+    assert.ok(out.scale >= MAGAZINE_FIT_MIN, `scale ${out.scale}`);
+    assert.equal(opt[0].style.display, 'none');
+});
+
+test('LAW 5: a page without its own floor keeps the standard minimum, and no floor goes below 0.7', () => {
+    const { fitMagazineBody, MAGAZINE_FIT_MIN, MAGAZINE_FIT_FLOOR_LIMIT } = loadCopyfit5();
+    assert.equal(fitMagazineBody(fakePage({ textHeight: 1000, clientHeight: 800 }).body, 1000).scale, MAGAZINE_FIT_MIN);
+    assert.equal(MAGAZINE_FIT_FLOOR_LIMIT, 0.7);
+    assert.equal(fitMagazineBody(fakePage({ textHeight: 2000, clientHeight: 800, fitMin: 0.3 }).body, 1000).scale, 0.7);
+});
+
+test('LAW 5: the contents pages set a 0.72 floor and every part of an entry scales with the fit', () => {
+    assert.match(rendererSrc5, /<Frame page=\{page\} issueMeta=\{issueMeta\} mode=\{mode\} section="Contents" fitMin=\{0\.72\}>/);
+    assert.match(rendererSrc5, /<div className="spm-body" data-spm-fit-min=\{fitMin \? String\(fitMin\) : undefined\}>/);
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    for (const rule of [
+        /\.spm-toc-entry__num \{\n    font-size: calc\(4cqw \* var\(--spm-fit, 1\)\);/,
+        /\.spm-toc-entry__sub \{\n    font-size: calc\(1\.6cqw \* var\(--spm-fit, 1\)\);/,
+        /\.spm-toc-group__title \{\n    font-size: calc\(1\.85cqw \* var\(--spm-fit, 1\)\);/,
+    ]) {
+        assert.match(css, rule);
+    }
+});
