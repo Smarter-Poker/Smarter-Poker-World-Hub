@@ -161,6 +161,16 @@ export function resolveNotificationRoute(n) {
         return '/hub/messenger';
     }
 
+    // Unpaid invoice reminders (fn_send_invoice_reminders) always store an
+    // action_url; this is only the fallback for a row that lost it.
+    if (t === 'invoice_reminder') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
+        const conversationId = pick(d, 'conversation_id', 'conversationId');
+        if (conversationId) return `/hub/messenger?conversation=${seg(conversationId)}`;
+        return '/hub/messenger';
+    }
+
     if (t === 'cashout_prebreach_warning') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;

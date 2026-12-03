@@ -8,6 +8,8 @@ import InvoicePaymentStatus from './InvoicePaymentStatus';
 import CashoutRequestActions, { formatChips } from './CashoutRequestActions';
 import ReliabilityIncidentControls, { ReliabilityMessageHeader, ReliabilityMessageDelete } from './ReliabilityIncidentControls';
 import { isUnverifiedCorrectionPlaceholder } from '../../lib/accountingMessage.mjs';
+import { invoiceReminderMessageMeta } from '../../lib/invoiceDisplay.mjs';
+import InvoiceReminderCard from './InvoiceReminderCard';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
@@ -1181,6 +1183,9 @@ export function MessageBubble({
                             return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
                         }
+                        // 48 hour nudge and 5 day flag for unpaid invoices.
+                        const reminderMeta = invoiceReminderMessageMeta(message);
+                        if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} />;
                         // Auto-sent cashout request from the player to their agent.
                         // The card reads the live request; Accept / Cancel are
                         // authorized server-side by the cashier transitions.

@@ -6,6 +6,8 @@
 // Week boundaries are Pacific midnight and period_end is exclusive. Due dates
 // and receipt times are shown in Chicago time with the zone abbreviation.
 
+import { RELIABILITY_PLATFORM_SENDER_ID } from './messenger/reliabilityIncident.mjs';
+
 const PACIFIC = 'America/Los_Angeles';
 const CHICAGO = 'America/Chicago';
 
@@ -208,4 +210,43 @@ export async function submitMarkPaid(rows, { send, pending, newId } = {}) {
 
 export function sumRemaining(rows) {
     return Math.round(rows.reduce((total, row) => total + (remainingAmount(row) || 0), 0) * 100) / 100;
+}
+
+// Unpaid invoice reminders (fn_send_invoice_reminders) are Messenger messages
+// from the system sender whose metadata lists the invoices. Each listed
+// invoice opens its delivered invoice thread when the recipient has one,
+// otherwise that workspace's Outstanding Invoices, where Mark as Paid lives.
+// Links are built here from ids only, never taken from the message.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isInvoiceReminderMeta(meta) {
+    return meta?.kind === 'invoice_reminder' && ['nudge', 'flag'].includes(meta?.stage)
+        && Array.isArray(meta?.items) && meta.items.length > 0;
+}
+
+// Any account can put metadata on its own message, so the card is drawn only
+// for the platform sender, whose id a client cannot choose (same rule as the
+// Reliability Controller messages).
+export function invoiceReminderMessageMeta(message) {
+    if (!message || message.is_deleted) return null;
+    const meta = message.media_metadata || message.metadata;
+    if (!isInvoiceReminderMeta(meta)) return null;
+    if (String(message.sender_id || '').toLowerCase() !== RELIABILITY_PLATFORM_SENDER_ID) return null;
+    return meta;
+}
+
+export function invoiceReminderHref(item) {
+    if (UUID_RE.test(String(item?.link_conversation_id || ''))) return `/hub/messenger?conversation=${item.link_conversation_id}`;
+    if (UUID_RE.test(String(item?.link_club_id || ''))) return `/hub/messenger?clubId=${item.link_club_id}&folder=invoices`;
+    return '/hub/messenger';
+}
+
+export function invoiceReminderHeading(meta) {
+    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : 'Invoice Payment Reminder';
+}
+
+export function invoiceReminderSubheading(meta) {
+    const count = Array.isArray(meta?.items) ? meta.items.length : 0;
+    if (meta?.stage === 'flag') return count === 1 ? 'Still Unpaid 5 Days After It Was Issued' : `${count} Invoices Still Unpaid 5 Days After They Were Issued`;
+    return count === 1 ? 'Open For More Than 48 Hours' : `${count} Invoices Open For More Than 48 Hours`;
 }
