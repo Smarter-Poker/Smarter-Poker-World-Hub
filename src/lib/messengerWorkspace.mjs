@@ -155,7 +155,9 @@ export function selectWorkspaceConversations(conversations, accounting, userId, 
         return !invoice;
     }).map(c => {
         const invoice = accounting.get(c.id);
-        return { ...c, isAccounting: !!invoice, requiresAction: invoice?.requiresAction === true, clubId: club?.id || null,
+        const issuerIsThisClub = invoice?.issuer_type === 'club' && invoice.issuer_id === club?.id;
+        return { ...c, ...(issuerIsThisClub && club.name ? { title: club.name + ' Accounting' } : {}),
+            isAccounting: !!invoice, requiresAction: invoice?.requiresAction === true, clubId: club?.id || null,
             // Who sent the documents in a thread this reader RECEIVED. Used only
             // to merge the same issuer's per-club threads in the combined inbox.
             ...(invoice && invoice.recipient_id === userId && invoice.issuer_id ? { accountingIssuerId: invoice.issuer_id } : {}) };
