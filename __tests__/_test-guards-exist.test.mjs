@@ -889,6 +889,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
+    '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -1284,6 +1285,10 @@ import './learn-guides-in-sitemap-20261203.test.mjs';
 // High Hand / tournament overlay tickers, Wall-TV board, incremental Realtime
 // delta patching, player rewards/self-exclusion, and live triangle canary.
 import './wave3-tv-delta-compliance-cleanups.law.test.mjs';
+// 2026-12-03: GSC sitemap-indexing hygiene (zero-noindex sitemap contract,
+// /hub/training/final-table-sim indexability + summary schema, article SSR 503 resilience,
+// and dynamic sitemap empty-on-failure 503 guard).
+import './sitemap-indexing-hygiene-20261203.law.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
 
