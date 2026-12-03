@@ -1,21 +1,65 @@
-import React from 'react';
-import { Palette, X, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Palette, X, Check, Eye } from 'lucide-react';
 import {
   ARENA_SKIN_CATALOG,
   ARENA_CONTROL_CATALOG,
   saveClubArenaThemeOverride,
 } from '../../../../lib/clubArenaTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { useHaptics } from '../../../../hooks/useHaptics';
+import {
+  FELT_LAB_A11Y_EVENT,
+  loadFeltLabA11yPrefs,
+  saveFeltLabA11yPrefs,
+} from './feltLabVariantsData';
 
-export default function FeltLabThemePicker({ arenaTheme, onClose }) {
+export default function FeltLabThemePicker({
+  arenaTheme,
+  onClose,
+  colorBlindHighContrast: colorBlindProp,
+  onToggleColorBlind,
+}) {
+  const haptic = useHaptics();
+  const [prefs, updatePrefs] = useAcademyPrefs();
+  const [a11yPrefs, setA11yPrefs] = useState({ colorBlindHighContrast: false });
   const activeTableId = arenaTheme?.tableId || 'classic_green';
   const activeButtonId =
     arenaTheme?.buttonId || arenaTheme?.actionControls?.themeKey || 'classic-white';
 
+  useEffect(() => {
+    setA11yPrefs(loadFeltLabA11yPrefs());
+    if (typeof window === 'undefined') return undefined;
+    const handleSync = (e) => {
+      if (e?.detail) setA11yPrefs(e.detail);
+      else setA11yPrefs(loadFeltLabA11yPrefs());
+    };
+    window.addEventListener(FELT_LAB_A11Y_EVENT, handleSync);
+    return () => window.removeEventListener(FELT_LAB_A11Y_EVENT, handleSync);
+  }, []);
+
+  const isColorBlindOn =
+    colorBlindProp !== undefined
+      ? Boolean(colorBlindProp)
+      : typeof prefs?.colorBlindHighContrast === 'boolean'
+      ? prefs.colorBlindHighContrast
+      : Boolean(a11yPrefs.colorBlindHighContrast);
+
+  const handleToggleColorBlind = () => {
+    haptic('light');
+    const nextVal = !isColorBlindOn;
+    const nextA11y = saveFeltLabA11yPrefs({ colorBlindHighContrast: nextVal });
+    setA11yPrefs(nextA11y);
+    updatePrefs({ colorBlindHighContrast: nextVal });
+    onToggleColorBlind?.(nextVal);
+  };
+
   const handleSelectSkin = (tableId) => {
+    haptic('light');
     saveClubArenaThemeOverride({ tableId });
   };
 
   const handleSelectControls = (buttonId) => {
+    haptic('light');
     saveClubArenaThemeOverride({ buttonId });
   };
 
@@ -270,6 +314,69 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
             );
           })}
         </div>
+      </div>
+
+      {/* Color-Blind High-Contrast Accessibility Toggle */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '10px 12px',
+          borderRadius: 8,
+          background: isColorBlindOn ? 'rgba(56, 189, 248, 0.14)' : '#0B1220',
+          border: `1px solid ${
+            isColorBlindOn ? '#38BDF8' : 'rgba(148, 163, 184, 0.28)'
+          }`,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 260px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Eye size={15} color={isColorBlindOn ? '#38BDF8' : '#94A3B8'} aria-hidden="true" />
+            <strong style={{ fontSize: 13, color: '#F8FAFC' }}>
+              Color-Blind High-Contrast Mode
+            </strong>
+          </div>
+          <span style={{ fontSize: 12, color: '#CBD5E1' }}>
+            High-Contrast Deuteranopia/Protanopia Safe Suits &amp; Felt
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }} aria-hidden="true">
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#F8FAFC' }}>♠ White</span>
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#FB923C' }}>♥ Orange</span>
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#38BDF8' }}>♦ Sky Blue</span>
+            <span style={{ fontSize: 12, fontWeight: 900, color: '#FACC15' }}>♣ Amber</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={isColorBlindOn}
+          aria-label="Toggle Color-Blind High-Contrast Mode"
+          onClick={handleToggleColorBlind}
+          style={{
+            minHeight: 40,
+            padding: '6px 14px',
+            borderRadius: 6,
+            border: isColorBlindOn
+              ? '1px solid #38BDF8'
+              : '1px solid rgba(148, 163, 184, 0.38)',
+            background: isColorBlindOn
+              ? 'rgba(56, 189, 248, 0.24)'
+              : 'rgba(15, 23, 42, 0.85)',
+            color: isColorBlindOn ? '#F8FAFC' : '#CBD5E1',
+            fontSize: 12,
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          {isColorBlindOn && <Check size={14} color="#38BDF8" aria-hidden="true" />}
+          <span>{isColorBlindOn ? 'High-Contrast: ON' : 'High-Contrast: OFF'}</span>
+        </button>
       </div>
 
       <div style={{ fontSize: 12, color: '#94A3B8' }}>

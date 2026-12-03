@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   BOARD_TEXTURES,
   BOARD_TEXTURE_CATEGORIES,
@@ -283,6 +284,7 @@ export default function BoardTexturesIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="board-textures" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context="learn-board-textures-index"

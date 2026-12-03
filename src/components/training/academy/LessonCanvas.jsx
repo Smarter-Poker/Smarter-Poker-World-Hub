@@ -51,6 +51,7 @@ import {
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
 import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import { resolveLessonAudioUrl } from '../../../lib/academy/masteryIntelligence';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
@@ -161,11 +162,18 @@ let lingoLoadPromise = null;
 function loadAcademyLingoLazy() {
   if (cachedLingoModule) return Promise.resolve(cachedLingoModule);
   if (!lingoLoadPromise) {
-    lingoLoadPromise = import('../../../content/academy/lingo')
-      .then((mod) => {
-        cachedLingoModule = mod;
+    lingoLoadPromise = Promise.all([
+      import('../../../content/academy/lingo'),
+      import('../../../content/academy/lingoBilingual').catch(() => null),
+    ])
+      .then(([mod, bilingualMod]) => {
+        cachedLingoModule = {
+          ...(mod || {}),
+          getBilingualLingo: bilingualMod?.getBilingualLingo || null,
+          langMeta: bilingualMod?.ACADEMY_LANG_META || null,
+        };
         cachedLingoMatcher = buildInlineLingoMatcher(mod?.ACADEMY_LINGO || []);
-        return mod;
+        return cachedLingoModule;
       })
       .catch(() => null);
   }
@@ -414,6 +422,7 @@ function buildTableHighlightProps(tableHighlight) {
 
 export default function LessonCanvas({
   lesson,
+  lessonMeta = null,
   course = null,
   playlistMode = false,
   onTogglePlaylistMode,
@@ -429,8 +438,15 @@ export default function LessonCanvas({
       ? {
           matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
           getLingoBySlug: cachedLingoModule.getLingoBySlug || null,
+          getBilingualLingo: cachedLingoModule.getBilingualLingo || null,
+          langMeta: cachedLingoModule.langMeta || null,
         }
-      : { matcher: { phraseMap: new Map(), regex: null }, getLingoBySlug: null }
+      : {
+          matcher: { phraseMap: new Map(), regex: null },
+          getLingoBySlug: null,
+          getBilingualLingo: null,
+          langMeta: null,
+        }
   );
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
   const [activeLingo, setActiveLingo] = useState(null);
@@ -438,14 +454,18 @@ export default function LessonCanvas({
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [htmlAudioSupported, setHtmlAudioSupported] = useState(false);
   const [localPlaylistMode, setLocalPlaylistMode] = useState(Boolean(playlistMode));
   const [bookmarks, setBookmarks] = useState([]);
   const [lessonNotes, setLessonNotes] = useState([]);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedNotice, setNoteSavedNotice] = useState(false);
   const [readingComfort, setReadingComfort] = useState(false);
+  const resolvedLessonId = String(lessonMeta?.id || lesson?.id || '');
   const speechSeqRef = useRef(0);
-  const activeLessonIdRef = useRef(String(lesson?.id || ''));
+  const audioElRef = useRef(null);
+  const audioLessonIdRef = useRef('');
+  const activeLessonIdRef = useRef(resolvedLessonId);
   const hadSavedNoteRef = useRef(false);
   const prevSavedNoteTextRef = useRef('');
 
@@ -459,6 +479,7 @@ export default function LessonCanvas({
   const speechRateRef = useRef(speechRate);
   const startSpeechRef = useRef(null);
   const stopSpeechRef = useRef(null);
+  const pauseAudioRef = useRef(null);
   const lastAutoPlayedLessonRef = useRef('');
 
   playlistModeRef.current = activePlaylistMode;
@@ -468,6 +489,25 @@ export default function LessonCanvas({
   onRequestPrevLessonRef.current = onRequestPrevLesson;
   speechRateRef.current = speechRate;
 
+  const studioAudioUrl = resolveLessonAudioUrl(resolvedLessonId);
+  const canPlayAudio = speechSupported || (Boolean(studioAudioUrl) && htmlAudioSupported);
+
+  function cleanupHtmlAudio() {
+    const el = audioElRef.current;
+    if (!el) return;
+    try {
+      el.onended = null;
+      el.onerror = null;
+      el.pause();
+      if (typeof el.removeAttribute === 'function') {
+        el.removeAttribute('src');
+      }
+      el.src = '';
+    } catch {}
+    audioElRef.current = null;
+    audioLessonIdRef.current = '';
+  }
+
   useEffect(() => {
     let active = true;
     if (cachedLingoModule) return undefined;
@@ -476,6 +516,8 @@ export default function LessonCanvas({
       setLingoState({
         matcher: cachedLingoMatcher || { phraseMap: new Map(), regex: null },
         getLingoBySlug: mod.getLingoBySlug || null,
+        getBilingualLingo: mod.getBilingualLingo || null,
+        langMeta: mod.langMeta || null,
       });
     });
     return () => {
@@ -492,8 +534,10 @@ export default function LessonCanvas({
           Boolean(window.speechSynthesis) &&
           typeof window.SpeechSynthesisUtterance !== 'undefined'
       );
+      setHtmlAudioSupported(typeof window !== 'undefined' && typeof window.Audio === 'function');
     } catch {
       setSpeechSupported(false);
+      setHtmlAudioSupported(false);
     }
     const initialNotes = readLessonNotesSafe();
     setBookmarks(readBookmarksSafe());
@@ -568,12 +612,13 @@ export default function LessonCanvas({
     speechSeqRef.current += 1;
     setSpeaking(false);
     setNoteSavedNotice(false);
-    const currentLid = String(lesson?.id || '');
+    const currentLid = resolvedLessonId;
     activeLessonIdRef.current = currentLid;
     const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
     hadSavedNoteRef.current = Boolean(existing);
     prevSavedNoteTextRef.current = existing?.text || '';
     setNoteDraft(existing?.text || '');
+    cleanupHtmlAudio();
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
         window.speechSynthesis.cancel();
@@ -581,16 +626,17 @@ export default function LessonCanvas({
     } catch {}
     return () => {
       speechSeqRef.current += 1;
+      cleanupHtmlAudio();
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
           window.speechSynthesis.cancel();
         }
       } catch {}
     };
-  }, [lesson?.id, lesson?.headline]);
+  }, [resolvedLessonId, lesson?.headline]);
 
   useEffect(() => {
-    const lid = String(lesson?.id || '');
+    const lid = resolvedLessonId;
     if (!lid) return;
     const phaseId = course?.phaseId || derivePhaseIdFromLessonId(lid);
     const courseId = course?.id || deriveCourseIdFromLessonId(lid);
@@ -600,16 +646,16 @@ export default function LessonCanvas({
       courseId,
       lessonId: lid,
     });
-  }, [lesson?.id, course?.id, course?.phaseId]);
+  }, [resolvedLessonId, course?.id, course?.phaseId]);
 
   // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
   useEffect(() => {
-    const currentLid = String(lesson?.id || '');
+    const currentLid = resolvedLessonId;
     if (!activePlaylistMode) {
       lastAutoPlayedLessonRef.current = '';
       return undefined;
     }
-    if (!speechSupported || !currentLid || lastAutoPlayedLessonRef.current === currentLid) {
+    if (!canPlayAudio || !currentLid || lastAutoPlayedLessonRef.current === currentLid) {
       return undefined;
     }
     lastAutoPlayedLessonRef.current = currentLid;
@@ -626,7 +672,7 @@ export default function LessonCanvas({
         window.clearTimeout(timerId);
       }
     };
-  }, [lesson?.id, activePlaylistMode, speechSupported]);
+  }, [resolvedLessonId, activePlaylistMode, canPlayAudio]);
 
   // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
   useEffect(() => {
@@ -637,7 +683,7 @@ export default function LessonCanvas({
     try {
       if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
         ms.metadata = new window.MediaMetadata({
-          title: lesson?.headline || 'Poker Academy Lesson',
+          title: lesson?.headline || lessonMeta?.title || 'Poker Academy Lesson',
           artist: 'Smarter.Poker Zero-To-Hero Academy',
           album: course?.title || 'Zero-To-Hero Poker Academy',
         });
@@ -647,7 +693,7 @@ export default function LessonCanvas({
         startSpeechRef.current?.(speechRateRef.current);
       });
       ms.setActionHandler('pause', () => {
-        stopSpeechRef.current?.();
+        pauseAudioRef.current?.();
       });
       ms.setActionHandler(
         'previoustrack',
@@ -670,13 +716,14 @@ export default function LessonCanvas({
         // Ignore cleanup errors
       }
     };
-  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson]);
+  }, [resolvedLessonId, lesson?.headline, lessonMeta?.title, course?.title, speaking, hasNextLesson, hasPrevLesson]);
 
   if (!lesson) return null;
 
-  const lessonId = String(lesson.id || '');
+  const lessonId = resolvedLessonId;
   const effectiveCourseId = course?.id || deriveCourseIdFromLessonId(lessonId);
   const fourColorDeck = Boolean(prefs.fourColorDeck);
+  const lingoLang = prefs?.lingoLang === 'es' || prefs?.lingoLang === 'pt' ? prefs.lingoLang : 'en';
   const fontScale = getLessonFontScale(prefs.fontSize);
   const fontBump = readingComfort ? 2.5 : 0;
   const fontOffset = (fontScale.body - 15) + fontBump;
@@ -769,6 +816,7 @@ export default function LessonCanvas({
 
   function stopSpeech() {
     speechSeqRef.current += 1;
+    cleanupHtmlAudio();
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis?.cancel();
@@ -777,21 +825,37 @@ export default function LessonCanvas({
     setSpeaking(false);
   }
 
-  function startSpeechWithRate(rateValue) {
-    if (!speechSupported || typeof window === 'undefined') return;
+  function pauseAudio() {
+    const activeAudio = audioElRef.current;
+    if (activeAudio && !activeAudio.paused && !activeAudio.ended) {
+      try {
+        activeAudio.pause();
+        setSpeaking(false);
+        return;
+      } catch {
+        // Fall through to full stop
+      }
+    }
+    stopSpeech();
+  }
+
+  function startWebSpeechPlayback(expectedSeq, rateValue) {
+    if (expectedSeq !== speechSeqRef.current) return;
+    if (!speechSupported || typeof window === 'undefined') {
+      setSpeaking(false);
+      return;
+    }
     try {
       const synth = window.speechSynthesis;
       if (!synth) {
         setSpeaking(false);
         return;
       }
-      speechSeqRef.current += 1;
-      const seq = speechSeqRef.current;
       synth.cancel();
       const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
       utterance.rate = rateValue;
       utterance.onend = () => {
-        if (seq === speechSeqRef.current) {
+        if (expectedSeq === speechSeqRef.current) {
           setSpeaking(false);
           if (playlistModeRef.current && hasNextLessonRef.current) {
             onRequestNextLessonRef.current?.();
@@ -799,20 +863,105 @@ export default function LessonCanvas({
         }
       };
       utterance.onerror = () => {
-        if (seq === speechSeqRef.current) setSpeaking(false);
+        if (expectedSeq === speechSeqRef.current) setSpeaking(false);
       };
       setSpeaking(true);
       synth.speak(utterance);
     } catch {
-      setSpeaking(false);
+      if (expectedSeq === speechSeqRef.current) setSpeaking(false);
     }
+  }
+
+  function startSpeechWithRate(rateValue) {
+    if (!canPlayAudio || typeof window === 'undefined') return;
+
+    // Resume an already-loaded paused studio/neural audio track for this exact lesson
+    const existingAudio = audioElRef.current;
+    if (
+      existingAudio &&
+      audioLessonIdRef.current === lessonId &&
+      existingAudio.paused &&
+      !existingAudio.ended
+    ) {
+      const seq = speechSeqRef.current;
+      try {
+        existingAudio.playbackRate = rateValue;
+        setSpeaking(true);
+        const resumePromise = existingAudio.play();
+        if (resumePromise && typeof resumePromise.catch === 'function') {
+          resumePromise.catch(() => {
+            if (seq !== speechSeqRef.current) return;
+            cleanupHtmlAudio();
+            startWebSpeechPlayback(seq, speechRateRef.current);
+          });
+        }
+        return;
+      } catch {
+        cleanupHtmlAudio();
+      }
+    }
+
+    speechSeqRef.current += 1;
+    const seq = speechSeqRef.current;
+    cleanupHtmlAudio();
+    try {
+      if ('speechSynthesis' in window && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {}
+
+    const resolvedTrackUrl = resolveLessonAudioUrl(lessonId);
+    if (resolvedTrackUrl && typeof window.Audio === 'function') {
+      let fellBack = false;
+      const fallbackToWebSpeech = () => {
+        if (fellBack || seq !== speechSeqRef.current) return;
+        fellBack = true;
+        cleanupHtmlAudio();
+        startWebSpeechPlayback(seq, speechRateRef.current);
+      };
+
+      try {
+        const audio = new window.Audio(resolvedTrackUrl);
+        audio.preload = 'auto';
+        audio.playbackRate = rateValue;
+        audioElRef.current = audio;
+        audioLessonIdRef.current = lessonId;
+
+        audio.onended = () => {
+          if (seq !== speechSeqRef.current) return;
+          cleanupHtmlAudio();
+          setSpeaking(false);
+          if (playlistModeRef.current && hasNextLessonRef.current) {
+            onRequestNextLessonRef.current?.();
+          }
+        };
+        audio.onerror = () => {
+          fallbackToWebSpeech();
+        };
+
+        setSpeaking(true);
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            fallbackToWebSpeech();
+          });
+        }
+        return;
+      } catch {
+        fallbackToWebSpeech();
+        return;
+      }
+    }
+
+    startWebSpeechPlayback(seq, rateValue);
   }
 
   startSpeechRef.current = startSpeechWithRate;
   stopSpeechRef.current = stopSpeech;
+  pauseAudioRef.current = pauseAudio;
 
   function handleToggleSpeech() {
-    if (!speechSupported || typeof window === 'undefined') return;
+    if (!canPlayAudio || typeof window === 'undefined') return;
     if (speaking) {
       stopSpeech();
       return;
@@ -839,7 +988,14 @@ export default function LessonCanvas({
 
   function handleSelectSpeechRate(nextRate) {
     setSpeechRate(nextRate);
+    speechRateRef.current = nextRate;
     if (speaking) {
+      if (audioElRef.current && !audioElRef.current.paused) {
+        try {
+          audioElRef.current.playbackRate = nextRate;
+          return;
+        } catch {}
+      }
       startSpeechWithRate(nextRate);
     }
   }
@@ -1030,7 +1186,7 @@ export default function LessonCanvas({
               <span>{readingComfort ? 'High-Contrast On' : 'High-Contrast'}</span>
             </button>
 
-            {speechSupported && (
+            {canPlayAudio && (
               <>
                 <button
                   type="button"
@@ -1122,6 +1278,47 @@ export default function LessonCanvas({
         <p style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
           {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary')}
         </p>
+        {lessonId && (
+          <div
+            style={{
+              marginTop: 12,
+              paddingTop: 12,
+              borderTop: '1px solid rgba(0, 212, 255, 0.22)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ fontSize: 12.5 + fontOffset, color: secondaryTextColor, lineHeight: 1.45 }}>
+              Test This Concept Right Away On The 1:1 Club Arena Practice Table.
+            </div>
+            <Link
+              href={`/hub/training/academy/felt-lab?spot=${encodeURIComponent(lessonId)}`}
+              data-academy-felt-spot-bridge="true"
+              onClick={() => haptic('light')}
+              style={{
+                minHeight: 42,
+                padding: '6px 14px',
+                borderRadius: 6,
+                background: '#00D4FF',
+                color: '#06101F',
+                fontSize: 13,
+                fontWeight: 900,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                maxWidth: '100%',
+              }}
+            >
+              <Gamepad2 size={15} style={{ flexShrink: 0 }} aria-hidden="true" />
+              <span>Practice This Exact Spot On The Felt</span>
+              <ArrowRight size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Rich Lesson Sections */}
@@ -1189,61 +1386,98 @@ export default function LessonCanvas({
                     );
                   })}
                 </p>
-                {activePop && (
-                  <div
-                    role="region"
-                    aria-label={`${activePop.term} Definition`}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: 6,
-                      background: '#040D18',
-                      border: '1px solid rgba(0, 212, 255, 0.35)',
-                      fontSize: 13 + fontOffset,
-                      lineHeight: bodyLineHeight,
-                      display: 'grid',
-                      gap: 5,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <strong style={{ color: '#00D4FF' }}>
-                        {activePop.term} ({activePop.category})
-                      </strong>
-                      <button
-                        type="button"
-                        onClick={() => setInlineLingoPopover(null)}
-                        style={{
-                          minHeight: 30,
-                          padding: '0 8px',
-                          borderRadius: 4,
-                          border: '1px solid rgba(148, 163, 184, 0.28)',
-                          background: '#0B1220',
-                          color: '#CBD5E1',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <div style={{ color: primaryTextColor }}>{activePop.shortDef}</div>
-                    {activePop.example && (
-                      <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontOffset }}>
-                        <em>Example:</em> {renderTextWithCardPills(activePop.example, fourColorDeck, `pop-${activePop.slug}`)}
-                      </div>
-                    )}
-                    {activePop.glossarySlug && (
-                      <div>
-                        <Link
-                          href={`/glossary/${activePop.glossarySlug}`}
-                          style={{ color: '#38BDF8', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                {activePop && (() => {
+                  const bilingualPop =
+                    lingoLang !== 'en' && typeof lingoState.getBilingualLingo === 'function'
+                      ? lingoState.getBilingualLingo(activePop.slug, lingoLang)
+                      : null;
+                  const showBilingualPop = Boolean(bilingualPop && bilingualPop.isTranslated);
+                  return (
+                    <div
+                      role="region"
+                      aria-label={`Poker Lingo Definition: ${activePop.term}`}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 6,
+                        background: '#040D18',
+                        border: '1px solid rgba(0, 212, 255, 0.35)',
+                        fontSize: 13 + fontOffset,
+                        lineHeight: bodyLineHeight,
+                        display: 'grid',
+                        gap: 5,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ color: '#00D4FF' }}>
+                          {activePop.term} ({activePop.category})
+                        </strong>
+                        <button
+                          type="button"
+                          onClick={() => setInlineLingoPopover(null)}
+                          style={{
+                            minHeight: 30,
+                            padding: '0 8px',
+                            borderRadius: 4,
+                            border: '1px solid rgba(148, 163, 184, 0.28)',
+                            background: '#0B1220',
+                            color: '#CBD5E1',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
                         >
-                          Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
-                        </Link>
+                          Close
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+                      <div style={{ color: primaryTextColor }}>{activePop.shortDef}</div>
+                      {showBilingualPop && (
+                        <div
+                          data-lingo-lang={bilingualPop.lang}
+                          style={{
+                            padding: '7px 10px',
+                            borderRadius: 5,
+                            background: 'rgba(56, 189, 248, 0.08)',
+                            border: '1px solid rgba(56, 189, 248, 0.28)',
+                            display: 'grid',
+                            gap: 3,
+                          }}
+                        >
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 800,
+                                color: '#06101F',
+                                background: '#38BDF8',
+                                borderRadius: 3,
+                                padding: '1px 5px',
+                              }}
+                            >
+                              {lingoState.langMeta?.[bilingualPop.lang]?.shortLabel || bilingualPop.lang.toUpperCase()}
+                            </span>
+                            <strong style={{ color: '#E0F2FE' }}>{bilingualPop.label}</strong>
+                          </div>
+                          <div style={{ color: secondaryTextColor }}>{bilingualPop.shortDef}</div>
+                        </div>
+                      )}
+                      {activePop.example && (
+                        <div style={{ color: readingComfort ? '#E2E8F0' : '#94A3B8', fontSize: 12.5 + fontOffset }}>
+                          <em>Example:</em> {renderTextWithCardPills(activePop.example, fourColorDeck, `pop-${activePop.slug}`)}
+                        </div>
+                      )}
+                      {activePop.glossarySlug && (
+                        <div>
+                          <Link
+                            href={`/glossary/${activePop.glossarySlug}`}
+                            style={{ color: '#38BDF8', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          >
+                            Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
@@ -1783,27 +2017,69 @@ export default function LessonCanvas({
               );
             })}
           </div>
-          {activeLingo && (
-            <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}>
-              <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
-              <span style={{ color: primaryTextColor }}>{activeLingo.shortDef}</span>
-              {activeLingo.example && (
-                <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
-                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`)}
-                </div>
-              )}
-              {activeLingo.glossarySlug && (
-                <div style={{ marginTop: 6 }}>
-                  <Link
-                    href={`/glossary/${activeLingo.glossarySlug}`}
-                    style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          {activeLingo && (() => {
+            const bilingualChip =
+              lingoLang !== 'en' && typeof lingoState.getBilingualLingo === 'function'
+                ? lingoState.getBilingualLingo(activeLingo.slug, lingoLang)
+                : null;
+            const showBilingualChip = Boolean(bilingualChip && bilingualChip.isTranslated);
+            return (
+              <div
+                role="region"
+                aria-label={`Poker Lingo Definition: ${activeLingo.term}`}
+                style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}
+              >
+                <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
+                <span style={{ color: primaryTextColor }}>{activeLingo.shortDef}</span>
+                {showBilingualChip && (
+                  <div
+                    data-lingo-lang={bilingualChip.lang}
+                    style={{
+                      marginTop: 8,
+                      padding: '7px 10px',
+                      borderRadius: 5,
+                      background: 'rgba(56, 189, 248, 0.08)',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      display: 'grid',
+                      gap: 3,
+                    }}
                   >
-                    Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
-                  </Link>
-                </div>
-              )}
-            </div>
-          )}
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: '#06101F',
+                          background: '#38BDF8',
+                          borderRadius: 3,
+                          padding: '1px 5px',
+                        }}
+                      >
+                        {lingoState.langMeta?.[bilingualChip.lang]?.shortLabel || bilingualChip.lang.toUpperCase()}
+                      </span>
+                      <strong style={{ color: '#E0F2FE' }}>{bilingualChip.label}</strong>
+                    </div>
+                    <div style={{ color: secondaryTextColor }}>{bilingualChip.shortDef}</div>
+                  </div>
+                )}
+                {activeLingo.example && (
+                  <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
+                    <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`)}
+                  </div>
+                )}
+                {activeLingo.glossarySlug && (
+                  <div style={{ marginTop: 6 }}>
+                    <Link
+                      href={`/glossary/${activeLingo.glossarySlug}`}
+                      style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    >
+                      Read Full Glossary Page <ExternalLink size={12} aria-hidden="true" />
+                    </Link>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 

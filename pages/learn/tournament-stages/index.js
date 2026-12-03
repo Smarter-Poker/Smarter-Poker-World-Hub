@@ -18,6 +18,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   TOURNAMENT_STAGES,
   TOURNAMENT_STAGES_AS_OF,
@@ -241,6 +242,7 @@ export default function TournamentStagesIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="tournament-stages" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context="learn-tournament-stages-index"

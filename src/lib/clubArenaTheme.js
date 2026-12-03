@@ -819,6 +819,56 @@ export async function fetchClubArenaAvatarFromSupabase() {
 }
 
 /**
+ * Color-blind high-contrast (deuteranopia / protanopia safe, Okabe-Ito grounded)
+ * visual override tokens for Academy tables, felt surfaces, suit accents, and actions.
+ */
+export const COLOR_BLIND_HIGH_CONTRAST_TOKENS = Object.freeze({
+  feltGradient: 'linear-gradient(135deg, #0b1e38 0%, #102a4c 52%, #071324 100%)',
+  feltBorder: '2px solid #FDE047',
+  accentPrimary: '#38BDF8',
+  accentWarning: '#F97316',
+  accentPositive: '#FDE047',
+  suits: Object.freeze({
+    spades: '#F8FAFC',
+    hearts: '#FB923C', // High-contrast vermilion orange (distinct from blue/teal)
+    diamonds: '#38BDF8', // High-contrast sky cobalt blue
+    clubs: '#FDE047', // High-contrast gold-yellow (never confused with red/green)
+  }),
+  actionPaints: Object.freeze({
+    fold: 'linear-gradient(180deg, #ea580c 0%, #c2410c 45%, #7c2d12 100%)',
+    call: 'linear-gradient(180deg, #0284c7 0%, #0369a1 45%, #0c4a6e 100%)',
+    raise: 'linear-gradient(180deg, #eab308 0%, #ca8a04 45%, #854d0e 100%)',
+  }),
+});
+
+/**
+ * Apply deuteranopia/protanopia-safe high-contrast overrides on top of a resolved
+ * Club Arena theme object. When disabled, returns the exact original theme untouched.
+ */
+export function applyColorBlindOverride(theme, enabled = false) {
+  if (!enabled || !theme || typeof theme !== 'object') {
+    return theme;
+  }
+  const baseActionControls =
+    theme.actionControls && typeof theme.actionControls === 'object'
+      ? theme.actionControls
+      : resolveArenaActionControls(theme.buttonId, theme.themeId);
+
+  return {
+    ...theme,
+    colorBlindHighContrast: true,
+    colorBlindTokens: COLOR_BLIND_HIGH_CONTRAST_TOKENS,
+    feltGradient: COLOR_BLIND_HIGH_CONTRAST_TOKENS.feltGradient,
+    feltLayers: COLOR_BLIND_HIGH_CONTRAST_TOKENS.feltGradient,
+    actionControls: {
+      ...baseActionControls,
+      border: COLOR_BLIND_HIGH_CONTRAST_TOKENS.feltBorder,
+      paints: COLOR_BLIND_HIGH_CONTRAST_TOKENS.actionPaints,
+    },
+  };
+}
+
+/**
  * Subscribe to theme changes made in another tab (Arena's Table Studio writes
  * the cache key on every save). Returns an unsubscribe function.
  */

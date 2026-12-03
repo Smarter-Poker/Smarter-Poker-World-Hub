@@ -50,6 +50,8 @@ export default function FeltLabPage() {
   const router = useRouter();
   const arenaTheme = useClubArenaTableTheme('NLH');
   const initialTier = Math.min(6, Math.max(1, Number(router.query.tier) || 1));
+  const rawSpot = Array.isArray(router.query.spot) ? router.query.spot[0] : router.query.spot;
+  const initialSpotLessonId = rawSpot ? String(rawSpot).trim() : null;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [lingoOpen, setLingoOpen] = useState(false);
   const [clearedTiers, setClearedTiers] = useState([]);
@@ -294,7 +296,12 @@ export default function FeltLabPage() {
               </div>
             </header>
 
-            <LabDispatcher labId="felt-lab" phaseNumber={initialTier} onComplete={loadMastery} />
+            <LabDispatcher
+              labId="felt-lab"
+              phaseNumber={initialTier}
+              initialSpotLessonId={initialSpotLessonId}
+              onComplete={loadMastery}
+            />
           </main>
         </HubPageShell>
       </div>

@@ -16,6 +16,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   POKER_ROADMAPS,
   ROADMAPS_AS_OF,
@@ -248,6 +249,7 @@ export default function PokerRoadmapsIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="roadmaps" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-roadmaps-index"

@@ -42,6 +42,11 @@ const VALID_LAB_IDS = new Set([
   'plo-variant-trap',
   'villain-story',
   'felt-lab-orbit',
+  'felt-lab-9max',
+  'felt-lab-multiway',
+  'felt-lab-plo',
+  'felt-lab-bubble',
+  'felt-lab-rules',
 ]);
 
 const MAX_METADATA_BYTES = 16 * 1024;

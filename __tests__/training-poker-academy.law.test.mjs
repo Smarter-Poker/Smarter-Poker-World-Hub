@@ -1656,3 +1656,168 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
     );
   }
 });
+
+test('Ultimate Ecosystem Law: Phase-Split Widgets, Felt Lab 5 New 1:1 Club Arena Modes, Admin Analytics, SSR Duel, Retention, 37/37 /learn/* Funnels, Bilingual/A11y, Static Hook Contracts & WebKit/Bundle Gates', () => {
+  // 1. Performance Phase-Split of AcademyInlineWidgets.jsx (must stay slim router shell < 15 KB!)
+  const inlineRouterPath = path.join(ROOT, 'src/components/training/academy/AcademyInlineWidgets.jsx');
+  const inlineRouterBytes = fs.statSync(inlineRouterPath).size;
+  assert.ok(
+    inlineRouterBytes < 15_000,
+    `AcademyInlineWidgets.jsx bloated back to ${inlineRouterBytes} bytes; keep widgets split across widgets/Phase1-5Widgets.jsx`
+  );
+  for (const phaseNum of [1, 2, 3, 4, 5]) {
+    assert.ok(
+      fs.existsSync(path.join(ROOT, `src/components/training/academy/widgets/Phase${phaseNum}Widgets.jsx`)),
+      `Phase${phaseNum}Widgets.jsx must exist`
+    );
+  }
+
+  // 2. Pure Felt Lab Engine, Mastery Intelligence, Cache API Offline Manager & Bilingual Lingo
+  const engineSrc = read('src/lib/academy/feltLabEngine.js');
+  for (const fn of [
+    'computeLiveMathHud',
+    'computeMinLegalRaise',
+    'computePloPotLimitMax',
+    'evaluatePloExactlyTwoRule',
+    'formatDealerSpokenCall',
+  ]) {
+    assert.match(engineSrc, new RegExp(`export\\s+function\\s+${fn}\\b`), `feltLabEngine must export ${fn}`);
+  }
+  const offlineSrc = read('src/lib/academy/offlineCache.js');
+  assert.match(offlineSrc, /sp-academy-offline-v1/);
+  assert.match(offlineSrc, /getOfflineStorageStats/);
+  assert.match(offlineSrc, /clearOfflinePhasePacks/);
+
+  const masterySrc = read('src/lib/academy/masteryIntelligence.js');
+  for (const fn of [
+    'computePillarFreshness',
+    'diagnoseBehavioralLeaks',
+    'resolveLessonAudioUrl',
+    'buildAcademyStudyDataExport',
+  ]) {
+    assert.match(masterySrc, new RegExp(`export\\s+function\\s+${fn}\\b`), `masteryIntelligence must export ${fn}`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/content/academy/lingoBilingual.js')));
+  assert.match(read('src/lib/clubArenaTheme.js'), /COLOR_BLIND_HIGH_CONTRAST_TOKENS/);
+
+  // 3. Felt Lab 5 New 1:1 Club Arena Modes + Hand Import Modal + ?spot= Bridge + lab-run allowlist
+  const variantsSrc = read('src/components/training/academy/labs/feltLabVariantsData.js');
+  for (const fn of [
+    'buildNineMaxLiveHands',
+    'buildMultiwayStraddleHands',
+    'buildPloLiveTableHands',
+    'buildMttBubbleHands',
+    'buildLiveRulesFeltHands',
+    'resolveLessonFeltSpot',
+    'parsePastedHandForFeltLab',
+  ]) {
+    assert.match(variantsSrc, new RegExp(`export\\s+function\\s+${fn}\\b`), `feltLabVariantsData must export ${fn}`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/labs/FeltLabHandImportModal.jsx')));
+  const feltSrc = read('src/components/training/academy/labs/FeltLabPracticeTable.jsx');
+  assert.match(feltSrc, /useClubArenaTableTheme/);
+  assert.match(feltSrc, /FELT_LAB_VARIANTS/);
+  assert.match(feltSrc, /buildHandsForVariantMode/);
+  assert.match(feltSrc, /FeltLabHandImportModal/);
+  assert.match(read('src/lib/academy/useClubArenaTableTheme.js'), /applyColorBlindOverride/);
+  assert.match(read('pages/hub/training/academy/felt-lab.js'), /initialSpotLessonId/);
+
+  const labRunApi = read('pages/api/training/academy/lab-run.js');
+  for (const labId of ['felt-lab-9max', 'felt-lab-multiway', 'felt-lab-plo', 'felt-lab-bubble', 'felt-lab-rules']) {
+    assert.match(labRunApi, new RegExp(labId), `lab-run.js must allowlist ${labId}`);
+  }
+
+  // 4. Admin Funnel & Duel Analytics + SSR Duel Page + Duel OG + Retention Cron
+  const adminApi = read('pages/api/admin/academy-analytics.js');
+  assert.doesNotMatch(adminApi, /\.single\(\)/, 'academy-analytics API must never call .single()');
+  assert.match(adminApi, /academy_funnel_events/);
+  assert.match(adminApi, /academy_duel_challenges/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'pages/admin/academy-analytics.js')));
+
+  const duelPage = read('pages/hub/training/academy/duel/[code].js');
+  assert.match(duelPage, /getServerSideProps/);
+  assert.doesNotMatch(duelPage, /\.single\(\)/, 'duel/[code].js must never call .single()');
+  assert.match(read('pages/api/og/academy-certificate.js'), /duel/);
+
+  const cronApi = read('pages/api/cron/academy-retention-nudges.js');
+  assert.doesNotMatch(cronApi, /\.single\(\)/, 'academy-retention-nudges must never call .single()');
+  assert.match(cronApi, /academy_review_queue/);
+
+  // 5. Command Center Mastery Radar, Study Data Drawer, LessonCanvas ?spot= & Neural Audio, Ecosystem Bridges
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyMasteryRadarCard.jsx')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyStudyDataDrawer.jsx')));
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyMasteryRadarCard/);
+  assert.match(read('pages/hub/training/academy/index.js'), /AcademyStudyDataDrawer/);
+  assert.match(read('src/components/training/academy/LessonCanvas.jsx'), /Practice This Exact Spot On The Felt/);
+  assert.match(read('src/components/training/academy/LessonCanvas.jsx'), /resolveLessonAudioUrl/);
+  assert.match(read('src/components/training/academy/InlineLingoHighlighter.jsx'), /getBilingualLingo/);
+  assert.match(read('pages/hub/training.js'), /AcademyTrainingResumeBanner/);
+  assert.match(read('pages/hub/venues/[id].js'), /walkthrough=1/);
+  assert.match(read('pages/hub/bankroll-manager.js'), /course-5-4/);
+
+  // 6. All 37/37 /learn/* SEO pages wired with Academy micro-tryout / entry bridge
+  const learnFiles = [];
+  const walkLearn = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkLearn(full);
+      else if (ent.name.endsWith('.js')) learnFiles.push(full);
+    }
+  };
+  walkLearn(path.join(ROOT, 'pages/learn'));
+  assert.ok(learnFiles.length >= 37, `Expected >= 37 /learn pages, found ${learnFiles.length}`);
+  const missingBridge = learnFiles
+    .filter((f) => {
+      const s = fs.readFileSync(f, 'utf8');
+      return !s.includes('AcademyContextualBridge') && !s.includes('AcademyPublicEntryBanner');
+    })
+    .map((f) => path.relative(ROOT, f));
+  assert.deepEqual(missingBridge, [], `Unwired /learn pages: ${missingBridge.join(', ')}`);
+
+  // 7. Static Runtime Hook-Contract Scanner Across EVERY Academy File
+  const academyDirs = [
+    path.join(ROOT, 'pages/hub/training/academy'),
+    path.join(ROOT, 'src/components/training/academy'),
+  ];
+  const allAcademyFiles = [];
+  const walkCode = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkCode(full);
+      else if (/\.(js|jsx|ts|tsx)$/.test(ent.name)) allAcademyFiles.push(full);
+    }
+  };
+  academyDirs.forEach(walkCode);
+  for (const abs of allAcademyFiles) {
+    const rel = path.relative(ROOT, abs);
+    const src = fs.readFileSync(abs, 'utf8');
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useHaptics\s*\(/,
+      `${rel} must never destructure useHaptics() — it returns a callable function`
+    );
+    assert.doesNotMatch(
+      src,
+      /const\s*\[[^\]]*\]\s*=\s*useClubArenaTableTheme\s*\(/,
+      `${rel} must never array-destructure useClubArenaTableTheme() — it returns an object`
+    );
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useAcademyPrefs\s*\(/,
+      `${rel} must never object-destructure useAcademyPrefs() — it returns [prefs, updatePrefs]`
+    );
+  }
+
+  // 8. Cross-Browser Mobile WebKit E2E + First-Load JS Bundle Budget CI Gates
+  const wfPath = path.join(ROOT, '.github/workflows/academy-regression-gate.yml');
+  if (fs.existsSync(wfPath)) {
+    const wf = fs.readFileSync(wfPath, 'utf8');
+    assert.match(wf, /check-academy-bundle-budget\.mjs/);
+    assert.match(wf, /academy-mobile-webkit/);
+  }
+  const budgetScriptPath = path.join(ROOT, 'scripts/ci/check-academy-bundle-budget.mjs');
+  if (fs.existsSync(budgetScriptPath)) {
+    assert.match(fs.readFileSync(budgetScriptPath, 'utf8'), /build-manifest\.json/);
+  }
+});

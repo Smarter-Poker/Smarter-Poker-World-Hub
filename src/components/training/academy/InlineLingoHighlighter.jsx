@@ -5,6 +5,8 @@
  * inside instructional paragraphs as accessible inline definition popovers.
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { ACADEMY_LANG_META, getBilingualLingo } from '../../../content/academy/lingoBilingual';
 
 function escapeRegexChars(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -80,9 +82,17 @@ function tokenizeText(text, matcher, maxHighlights) {
 }
 
 export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 }) {
+  const [prefs] = useAcademyPrefs();
   const [matcher, setMatcher] = useState(() => cachedMatcher);
   const [activeItem, setActiveItem] = useState(null);
   const popoverId = useId();
+  const lingoLang = prefs?.lingoLang === 'es' || prefs?.lingoLang === 'pt' ? prefs.lingoLang : 'en';
+
+  const bilingualEntry = useMemo(() => {
+    if (!activeItem?.slug || lingoLang === 'en') return null;
+    const entry = getBilingualLingo(activeItem.slug, lingoLang);
+    return entry && entry.isTranslated ? entry : null;
+  }, [activeItem?.slug, lingoLang]);
 
   useEffect(() => {
     let active = true;
@@ -156,7 +166,7 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
         <span
           id={popoverId}
           role="region"
-          aria-label={`Poker lingo definition for ${activeItem.term}`}
+          aria-label={`Poker Lingo Definition: ${activeItem.term}`}
           style={{
             display: 'block',
             marginTop: 10,
@@ -230,6 +240,56 @@ export default function InlineLingoHighlighter({ text = '', maxHighlights = 4 })
           >
             {activeItem.shortDef}
           </span>
+
+          {bilingualEntry && (
+            <span
+              data-lingo-lang={bilingualEntry.lang}
+              style={{
+                display: 'block',
+                marginTop: 8,
+                padding: '8px 10px',
+                backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: 4,
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  marginBottom: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: '#06101F',
+                    backgroundColor: '#38BDF8',
+                    borderRadius: 3,
+                    padding: '1px 5px',
+                  }}
+                >
+                  {ACADEMY_LANG_META[bilingualEntry.lang]?.shortLabel || bilingualEntry.lang.toUpperCase()}
+                </span>
+                <strong style={{ fontSize: 13, fontWeight: 800, color: '#E0F2FE' }}>
+                  {bilingualEntry.label}
+                </strong>
+              </span>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: 12.5,
+                  lineHeight: 1.48,
+                  color: '#CBD5E1',
+                }}
+              >
+                {bilingualEntry.shortDef}
+              </span>
+            </span>
+          )}
 
           {activeItem.example && (
             <span

@@ -67,6 +67,7 @@ import JarvisBeginnerTutor from '../../../../../src/components/training/academy/
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 
 const CheatSheetDrawer = dynamic(
   () => import('../../../../../src/components/training/academy/CheatSheetDrawer'),
@@ -507,6 +508,9 @@ export default function AcademyCoursePlayerPage({
   const prevLessonMeta = lessonIdx > 0 ? course.lessons[lessonIdx - 1] : null;
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
   const doneInCourse = course.lessons.filter((l) => completedSet.has(l.id)).length;
+  const remainingLessonsCount = Math.max(0, course.lessons.length - doneInCourse);
+  const estLessonMin = Math.max(1, Math.round((course.estMinutes || 20) / Math.max(1, course.lessons.length)));
+  const estRemainingMin = remainingLessonsCount * estLessonMin;
   const coursePct = Math.round((doneInCourse / Math.max(1, course.lessons.length)) * 100);
   const totalTrackUnits = Math.max(1, course.lessons.length + 1); // 5 lessons + interactive lab
   const activeStepUnits =
@@ -894,26 +898,50 @@ export default function AcademyCoursePlayerPage({
                 <div style={{ fontSize: 12, fontWeight: 800, color: phase.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
                   {phase.title} · Course {course.number} · Day {course.days.join('-')}
                 </div>
-                {offlinePack && (
+                <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                   <span
-                    data-offline-ready="true"
+                    data-study-pace="true"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 5,
                       padding: '3px 9px',
                       borderRadius: 6,
-                      background: 'rgba(74, 222, 128, 0.14)',
-                      border: '1px solid rgba(74, 222, 128, 0.42)',
-                      color: '#86EFAC',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      border: '1px solid rgba(56, 189, 248, 0.32)',
+                      color: '#BAE6FD',
                       fontSize: 12,
-                      fontWeight: 800,
+                      fontWeight: 700,
                     }}
                   >
-                    <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
-                    <span>Offline Ready</span>
+                    <span>
+                      Study Pace:{' '}
+                      {remainingLessonsCount === 0
+                        ? 'Course Mastered'
+                        : `${countLabel(remainingLessonsCount, 'Lesson')} Left · ${countLabel(estRemainingMin, 'Min')}`}
+                    </span>
                   </span>
-                )}
+                  {offlinePack && (
+                    <span
+                      data-offline-ready="true"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '3px 9px',
+                        borderRadius: 6,
+                        background: 'rgba(74, 222, 128, 0.14)',
+                        border: '1px solid rgba(74, 222, 128, 0.42)',
+                        color: '#86EFAC',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <ShieldCheck size={13} color="#4ADE80" aria-hidden="true" />
+                      <span>Offline Ready</span>
+                    </span>
+                  )}
+                </div>
               </div>
               <h1 style={{ margin: '6px 0 10px', fontSize: 'clamp(21px, 3vw, 28px)', fontWeight: 900 }}>
                 {course.title}
@@ -1288,7 +1316,7 @@ export default function AcademyCoursePlayerPage({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 18, alignItems: 'start' }}>
               {/* Syllabus Selector */}
               <aside
-                aria-label="Course lessons"
+                aria-label="Course Lessons"
                 style={{
                   padding: 14,
                   borderRadius: 8,
@@ -1493,6 +1521,7 @@ export default function AcademyCoursePlayerPage({
                     <LessonCanvas
                       key={activeLessonMeta.id}
                       lesson={lessonContent}
+                      lessonMeta={activeLessonMeta}
                       course={course}
                       playlistMode={playlistMode}
                       onTogglePlaylistMode={() => setPlaylistMode((p) => !p)}
