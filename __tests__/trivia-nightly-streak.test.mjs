@@ -35,5 +35,6 @@ test('the streak line is wired, reads only the history route, and promises no re
     assert.match(page, /<NightlyAttendanceStreak\s+signedIn=\{signedIn\}/);
     const component = read('src/components/trivia/tournaments/NightlyAttendanceStreak.jsx');
     assert.match(component, /\/api\/trivia\/nightly\/history\?limit=30/);
+    assert.match(component, /entered && eventLocalDate\s*\? \[\.\.\.items, \{ localDate: eventLocalDate/, 'a held entry for tonight counts at once');
     assert.doesNotMatch(component, /method: 'POST'|Free Entry|Of 7/i, 'no grant is implied before the ledger change exists');
 });

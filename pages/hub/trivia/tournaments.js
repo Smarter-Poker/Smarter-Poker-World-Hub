@@ -1706,6 +1706,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                     tournamentId={tournamentId}
                                     nowMs={nowMs}
                                     entered={Boolean(myRun?.entered || tournament.viewer?.entered)}
+                                    eventLocalDate={['cancelled'].includes(tournament.state) ? null : tournament.localDate}
                                 />
                                 {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
                                     <NightlyLateArrivalCard

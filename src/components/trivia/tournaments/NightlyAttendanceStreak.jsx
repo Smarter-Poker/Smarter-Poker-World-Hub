@@ -6,7 +6,7 @@ import { chicagoLocalDate, computeNightlyStreak } from '../../../lib/trivia/nigh
  * One quiet line under the live deck: how many nights in a row this player has
  * entered the Nightly. Read from their own history; it promises no reward.
  */
-export default function NightlyAttendanceStreak({ signedIn, tournamentId, nowMs, entered = false }) {
+export default function NightlyAttendanceStreak({ signedIn, tournamentId, nowMs, entered = false, eventLocalDate = null }) {
     const [items, setItems] = useState(null);
 
     useEffect(() => {
@@ -32,7 +32,12 @@ export default function NightlyAttendanceStreak({ signedIn, tournamentId, nowMs,
     }, [entered, signedIn, tournamentId]);
 
     if (!signedIn || !items) return null;
-    const streak = computeNightlyStreak(items, chicagoLocalDate(nowMs));
+    // History lists finished events. An entry already held for this event counts
+    // from the moment it is made, on the night the event belongs to.
+    const rows = entered && eventLocalDate
+        ? [...items, { localDate: eventLocalDate, state: 'registration', entryState: 'entered' }]
+        : items;
+    const streak = computeNightlyStreak(rows, chicagoLocalDate(nowMs));
     if (!streak.alive) return null;
     const nights = `${streak.nights} Night${streak.nights === 1 ? '' : 's'} In A Row`;
     return (
