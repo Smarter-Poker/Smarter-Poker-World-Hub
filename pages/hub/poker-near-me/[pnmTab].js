@@ -3563,7 +3563,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 {firstPaintSkeleton ? (
                   renderSkeletons(DAILY_SKELETON_CARDS)
                 ) : (
-                  <LazyPanel eager={leadingEvent === 'daily'} placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
+                  <LazyPanel placeholder={<CardSkeletons count={DAILY_SKELETON_CARDS} />}>
                     <DailyTournamentsTabPanel
                       dailyTournaments={dailyTournaments}
                       filters={filters}

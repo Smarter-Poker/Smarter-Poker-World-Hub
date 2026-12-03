@@ -903,7 +903,7 @@ async function handler(req, res) {
           : [];
       }
       const total = decodedSeriesData.length;
-      const limited = decodedSeriesData.slice(0, parsedLimit);
+      let limited = decodedSeriesData.slice(0, parsedLimit);
       if (seriesSource === 'database') {
         // Parent-maintained totals are not proof of currently servable child
         // rows. Keep them unknown until the complete bounded child scan below
@@ -988,47 +988,46 @@ async function handler(req, res) {
       const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
       const stateFilter = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
       const minGtdRaw = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
-      let filteredSeries = limited;
       if (stateFilter && /^[A-Z]{2}$/.test(stateFilter)) {
-        filteredSeries = filteredSeries.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
+        limited = limited.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
       }
       if (Number.isFinite(minGtdRaw) && minGtdRaw > 0) {
-        filteredSeries = filteredSeries.filter((s) => {
+        limited = limited.filter((s) => {
           const g = Number(s.main_event_guaranteed || s.total_guaranteed || 0);
           return Number.isFinite(g) && g >= minGtdRaw;
         });
       }
-      const outputData = compactMode
-        ? filteredSeries.map((s) => ({
-            id: s.id,
-            series_uid: s.series_uid ?? null,
-            name: s.name,
-            series_name: s.series_name ?? s.name,
-            tour: s.tour ?? null,
-            tour_code: s.tour_code ?? s.short_name ?? null,
-            venue: s.venue ?? s.venue_name ?? null,
-            venue_name: s.venue_name ?? s.venue ?? null,
-            venue_id: s.venue_id ?? null,
-            venue_slug: s.venue_slug ?? null,
-            city: s.city ?? null,
-            state: s.state ?? null,
-            start_date: s.start_date ?? null,
-            end_date: s.end_date ?? null,
-            events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
-            main_event_buyin: s.main_event_buyin ?? null,
-            main_event_guaranteed: s.main_event_guaranteed ?? null,
-            total_guaranteed: s.total_guaranteed ?? null,
-            series_type: s.series_type ?? null,
-            logo_url: s.logo_url ?? null,
-            source_url: s.source_url ?? null,
-            is_featured: Boolean(s.is_featured),
-            last_scraped: s.last_scraped ?? null,
-          }))
-        : filteredSeries;
+      if (compactMode) {
+        limited = limited.map((s) => ({
+          id: s.id,
+          series_uid: s.series_uid ?? null,
+          name: s.name,
+          series_name: s.series_name ?? s.name,
+          tour: s.tour ?? null,
+          tour_code: s.tour_code ?? s.short_name ?? null,
+          venue: s.venue ?? s.venue_name ?? null,
+          venue_name: s.venue_name ?? s.venue ?? null,
+          venue_id: s.venue_id ?? null,
+          venue_slug: s.venue_slug ?? null,
+          city: s.city ?? null,
+          state: s.state ?? null,
+          start_date: s.start_date ?? null,
+          end_date: s.end_date ?? null,
+          events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
+          main_event_buyin: s.main_event_buyin ?? null,
+          main_event_guaranteed: s.main_event_guaranteed ?? null,
+          total_guaranteed: s.total_guaranteed ?? null,
+          series_type: s.series_type ?? null,
+          logo_url: s.logo_url ?? null,
+          source_url: s.source_url ?? null,
+          is_featured: Boolean(s.is_featured),
+          last_scraped: s.last_scraped ?? null,
+        }));
+      }
       const listPayload = {
         success: true,
-        data: outputData,
-        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? outputData.length : total,
+        data: limited,
+        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? limited.length : total,
         meta: {
           generatedAt: new Date().toISOString(),
           lastUpdated: sourceLastUpdated,
@@ -1038,7 +1037,7 @@ async function handler(req, res) {
         },
       };
       if (!degraded) {
-        const rawStr = JSON.stringify({ data: outputData, total: listPayload.total });
+        const rawStr = JSON.stringify({ data: limited, total: listPayload.total });
         let h1 = 0x811c9dc5;
         let h2 = 5381;
         for (let i = 0; i < rawStr.length; i += 1) {
