@@ -67,7 +67,8 @@ test('LAW 3: a story photo carries its credit from the vault byline', () => {
 test('LAW 3: the flipbook has a spread thumbnail strip with small optimized pictures', () => {
     assert.match(readerSrc, /className="sp-mag-thumbs" aria-label="Magazine Spread Thumbnails"/);
     assert.match(readerSrc, /aria-current=\{sIdx === boundedSpreadIndex \? 'true' : undefined\}/);
-    assert.match(readerSrc, /\/_next\/image\?url=\$\{encodeURIComponent\(url\)\}&w=256&q=60/);
+    assert.match(readerSrc, /return optimizedImageUrl\(url, 256\);/);
+    assert.match(readerSrc, /if \(el && el\.complete && !el\.naturalWidth\) el\.style\.visibility = 'hidden';/);
     assert.match(readerSrc, /loading="lazy"/);
 });
 
@@ -103,4 +104,31 @@ test('LAW 3: a house ad never pushes its QR off the page; the art gives up heigh
     const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
     assert.match(css, /\.spm-ad__art \{\n    flex: 1 1 38%;\n    height: auto;\n    min-height: 14%;/);
     assert.match(css, /\.spm-ad__body \{\n    flex: 0 0 auto;\n\}/);
+});
+
+// Root cause of the blank thumbnails (Dec 3, 2026): Next 16 answers 400 for any
+// /_next/image quality not listed in images.qualities (default [75]). Every
+// optimizer URL written in source must use an allowed quality.
+test('LAW 4: every hand-built /_next/image URL uses a quality next.config allows', () => {
+    const cfg = fs.readFileSync(path.join(REPO, 'next.config.js'), 'utf8');
+    const listed = cfg.match(/qualities:\s*\[([^\]]*)\]/);
+    const allowed = listed ? listed[1].split(',').map((n) => Number(n.trim())).filter(Boolean) : [75];
+    const bad = [];
+    const walk = (dir) => {
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, ent.name);
+            if (ent.isDirectory()) { if (ent.name !== 'node_modules' && !ent.name.startsWith('.')) walk(full); continue; }
+            if (!/\.(m?js|jsx|tsx?)$/.test(ent.name)) continue;
+            const src = fs.readFileSync(full, 'utf8');
+            for (const m of src.matchAll(/_next\/image\?url=[^`'"\n]*?&q=(\d+)/g)) {
+                if (!allowed.includes(Number(m[1]))) bad.push(`${path.relative(REPO, full)}: q=${m[1]}`);
+            }
+            for (const m of src.matchAll(/function optimizedImageUrl\([^)]*quality = (\d+)/g)) {
+                if (!allowed.includes(Number(m[1]))) bad.push(`${path.relative(REPO, full)}: default quality ${m[1]}`);
+            }
+        }
+    };
+    walk(path.join(REPO, 'pages'));
+    walk(path.join(REPO, 'src'));
+    assert.deepEqual(bad, [], `qualities allowed: ${allowed.join(', ')}`);
 });

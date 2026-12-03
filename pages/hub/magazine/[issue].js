@@ -20,6 +20,7 @@ import {
     stripMagazineDashes,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
 import { firstThatFits } from '../../../src/lib/seo/titleFit.js';
+import { optimizedImageUrl } from '../../../src/lib/images/optimizedSrcSet.mjs';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 
 const SLUG_SHAPE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
@@ -338,7 +339,7 @@ function magazineThumbUrl(raw) {
     const url = usableImageUrl(raw);
     if (!url) return '';
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\//i.test(url) && !url.startsWith('/')) return '';
-    return `/_next/image?url=${encodeURIComponent(url)}&w=256&q=60`;
+    return optimizedImageUrl(url, 256);
 }
 
 /** The page pictures a spread shows on screen (art direction 'none' shows no page picture). */
@@ -2750,6 +2751,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                                             decoding="async"
                                                             width={92}
                                                             height={61}
+                                                            ref={(el) => {
+                                                                if (el && el.complete && !el.naturalWidth) el.style.visibility = 'hidden';
+                                                            }}
                                                             onError={(e) => {
                                                                 e.currentTarget.style.visibility = 'hidden';
                                                             }}
