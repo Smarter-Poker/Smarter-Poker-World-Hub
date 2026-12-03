@@ -728,50 +728,24 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                 if (!isCommanderLiveCard && !socialPageHref && venue.venue_type !== 'home_game') return null;
 
                 return (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: 6,
-                            marginTop: 6,
-                            marginBottom: 4,
-                        }}
-                    >
+                    <div className="pnm-commander-strip">
                         {isCommanderLiveCard && (liveTables > 0 || liveWaiting > 0 || ls?.room_open) && (
                             <span
                                 data-testid="venue-commander-live-badge"
-                                style={{
-                                    padding: '3px 8px',
-                                    borderRadius: 999,
-                                    fontSize: 12,
-                                    fontWeight: 800,
-                                    background: 'rgba(34, 197, 94, 0.18)',
-                                    border: '1px solid rgba(34, 197, 94, 0.45)',
-                                    color: '#34D399',
-                                }}
+                                className="pnm-commander-badge pnm-commander-badge--live"
                             >
                                 Live · {liveTables} {liveTables === 1 ? 'Table' : 'Tables'} · {liveWaiting} Waiting
                             </span>
                         )}
                         {venue.venue_type === 'home_game' && (
-                            <span
-                                style={{
-                                    padding: '3px 8px',
-                                    borderRadius: 999,
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    background: 'rgba(56, 189, 248, 0.14)',
-                                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                                    color: '#38BDF8',
-                                }}
-                            >
+                            <span className="pnm-commander-badge pnm-commander-badge--privacy">
                                 Address Revealed After Host Approval
                             </span>
                         )}
                         {isCommanderLiveCard && venue.venue_type !== 'home_game' && (
                             <button
                                 type="button"
+                                className="pnm-commander-action pnm-commander-action--waitlist"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     if (typeof onOpenWaitlistModal === 'function') {
@@ -792,16 +766,6 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                                         onNavigate(detailUrl);
                                     }
                                 }}
-                                style={{
-                                    padding: '4px 10px',
-                                    borderRadius: 8,
-                                    border: 'none',
-                                    background: '#1877F2',
-                                    color: '#FFFFFF',
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                }}
                             >
                                 Join Waitlist
                             </button>
@@ -809,22 +773,13 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                         {socialPageHref && (
                             <a
                                 href={socialPageHref}
+                                className="pnm-commander-action pnm-commander-action--social"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     if (onNavigate) {
                                         e.preventDefault();
                                         onNavigate(socialPageHref);
                                     }
-                                }}
-                                style={{
-                                    padding: '4px 9px',
-                                    borderRadius: 8,
-                                    border: '1px solid #334155',
-                                    background: '#0F172A',
-                                    color: '#38BDF8',
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    textDecoration: 'none',
                                 }}
                             >
                                 Club Social Page

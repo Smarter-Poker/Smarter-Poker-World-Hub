@@ -1302,6 +1302,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     venue_type: json.venue_type || 'texas',
                     checkins_24h: json.checkins_24h || 0,
                 });
+                if (json.summary) {
+                    setPage((prev) => (prev ? { ...prev, live_summary: json.summary } : prev));
+                }
             }
         } catch (e) { console.warn('Games fetch error:', e); }
         if (!silent) setGamesLoading(false);
@@ -1979,7 +1982,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
     return (
         <>
-            <SocialPageHead page={page} floorData={floorData} />
+            <SocialPageHead page={page} />
             <UniversalHeader pageDepth={2} />
 
             <div style={{
