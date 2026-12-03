@@ -144,7 +144,7 @@ const styles = {
   clubSuccessStatus: {
     ...ANGULAR_METAL_PLATE,
     position: 'fixed',
-    top: 'calc(env(safe-area-inset-top, 0px) + 80px)',
+    top: 'calc(var(--sp-header-height, 58px) + 12px)',
     left: '50%',
     zIndex: 10120,
     maxWidth: 'min(680px, calc(100vw - 32px))',

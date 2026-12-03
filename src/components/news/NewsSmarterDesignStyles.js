@@ -79,7 +79,10 @@ export default function NewsSmarterDesignStyles() {
                "room for the fixed header" padding and the layout's top padding
                stacked a second gap on top of it. */
             .news-hub.live-wire.smarterdesign {
-                padding-top: env(safe-area-inset-top, 0px) !important;
+                /* 0, not env(safe-area-inset-top): the header's clearance
+                   already includes the status-bar inset, so the env() pad
+                   opened a second, inset-sized gap on iPhone installs. */
+                padding-top: 0 !important;
             }
             .news-hub.live-wire.smarterdesign .layout {
                 padding-top: 8px !important;
@@ -943,7 +946,7 @@ export default function NewsSmarterDesignStyles() {
             /* ---------- "N New Stories" key: fixed under the global header ---------- */
             .news-hub.smarterdesign .news-new-stories {
                 position: fixed;
-                top: calc(46px + env(safe-area-inset-top, 0px));
+                top: calc(var(--sp-header-height, 58px) + 8px);
                 left: 50%;
                 z-index: 60;
                 transform: translateX(-50%);
