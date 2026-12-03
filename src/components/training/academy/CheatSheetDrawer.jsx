@@ -704,7 +704,7 @@ export default function CheatSheetDrawer({ isOpen, onClose }) {
               Smarter.Poker Home-Game Table Card
             </div>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
-              {homeGamePrintConfig.stackLabel} · {homeGamePrintConfig.players} Players
+              {homeGamePrintConfig.stackLabel} · {countLabel(homeGamePrintConfig.players, 'Player')}
             </div>
           </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>

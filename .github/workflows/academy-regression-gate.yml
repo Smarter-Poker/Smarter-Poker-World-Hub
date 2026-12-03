@@ -127,9 +127,7 @@ jobs:
 
       - name: Build production application
         id: production_build
-        run: |
-          node scripts/patch-next.js
-          NODE_OPTIONS='--max-old-space-size=7168' node node_modules/next/dist/bin/next build --webpack
+        run: npm run build
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
