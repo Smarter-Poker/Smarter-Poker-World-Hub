@@ -51,6 +51,7 @@
 
 import crypto from 'crypto';
 import twilio from 'twilio';
+import { smsNumberSuppressed, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
@@ -110,6 +111,16 @@ export async function sendMfaCode(supabase, phone) {
             ok: false,
             status: 503,
             error: 'Text messaging is temporarily unavailable. Use a backup code to continue.',
+            useBackupCode: true,
+        };
+    }
+
+    if (await smsNumberSuppressed(phone, { sb: supabase })) {
+        return {
+            ok: false,
+            status: 400,
+            error: 'That mobile number was refused by the carrier. Use a backup code or update your phone number.',
+            code: 'PHONE_SUPPRESSED',
             useBackupCode: true,
         };
     }
@@ -178,6 +189,7 @@ export async function sendMfaCode(supabase, phone) {
             body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
             from: twilioPhone,
             to: phone,                      // always the REAL number
+            statusCallback: smsStatusCallbackUrl(),
         });
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
