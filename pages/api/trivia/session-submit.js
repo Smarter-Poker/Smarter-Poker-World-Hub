@@ -413,7 +413,7 @@ async function reloadStoredLegacySession(sb, userId, sessionId) {
 async function v3RewardDiamonds(sb, userId, mode, grade, ageMs, cashedOut, playDate) {
     const cfg = getModeConfig(mode);
     const limit = Number(cfg?.timeLimit);
-    const elapsedSec = Number.isFinite(ageMs) ? Math.floor(ageMs / 1000) : 0;
+    const elapsedSec = Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 1000)) : 0;
     const timeRemaining = Number.isFinite(limit) && limit > 0 ? Math.max(0, limit - elapsedSec) : 0;
     const seq = Array.isArray(grade.sequence) ? grade.sequence : [];
     let raw;
@@ -460,9 +460,6 @@ async function submitV3(req, res, sb, userId, session) {
             success: true, sessionId: session.id, mode: session.mode, engine: 'trivia-engine/3',
             correct: data.correct, total: data.graded_total, score: data.score, voided: data.voided,
             replayed: data.replayed === true, diamondsAwarded: 0, resultHash: data.result_hash,
-            ...(session.mode === 'survival'
-                ? { survivalLevel: survivalAuthority.survivalLevel }
-                : {}),
         });
     }
     const createdMs = session.created_at ? new Date(session.created_at).getTime() : NaN;
@@ -627,6 +624,7 @@ async function sessionDiamondsForDay(sb, userId, mode, chicagoDate) {
 
 export default async function handler(req, res) {
     const startedAt = Date.now();
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     if (typeof res.json === 'function') {
         const origJson = res.json.bind(res);
         res.json = (payload) => {
@@ -861,7 +859,7 @@ export default async function handler(req, res) {
         // never from a client-reported clock.
         const cfg = getModeConfig(mode);
         const limit = Number(cfg?.timeLimit);
-        const elapsedSec = Number.isFinite(ageMs) ? Math.floor(ageMs / 1000) : 0;
+        const elapsedSec = Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 1000)) : 0;
         const timeRemaining = Number.isFinite(limit) && limit > 0
             ? Math.max(0, limit - elapsedSec)
             : 0;

@@ -29,6 +29,7 @@ function errorStatus(code) {
 }
 
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     try {
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');

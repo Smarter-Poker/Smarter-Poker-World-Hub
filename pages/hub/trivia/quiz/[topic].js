@@ -6,7 +6,7 @@
  * funnel links into Daily Trivia and the Nightly Trivia Tournament.
  * Zero DB writes, zero Diamond mutations.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -71,6 +71,11 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
     const [answers, setAnswers] = useState({});
     const [shareMessage, setShareMessage] = useState('');
 
+    useEffect(() => {
+        setAnswers({});
+        setShareMessage('');
+    }, [topic?.slug]);
+
     if (!topic) return null;
 
     const schemaQuestions = topic.questions.map((q) => ({
@@ -95,7 +100,7 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
         ],
     });
 
-    const answeredCount = Object.keys(answers).length;
+    const answeredCount = topic.questions.filter((q) => answers[q.id] !== undefined).length;
     const correctCount = topic.questions.reduce(
         (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
         0,

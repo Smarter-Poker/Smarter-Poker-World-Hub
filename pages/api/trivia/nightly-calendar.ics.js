@@ -9,6 +9,25 @@
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
+export function foldIcsLine(line) {
+    const str = String(line ?? '');
+    if (Buffer.byteLength(str, 'utf8') <= 75) return str;
+    const chunks = [];
+    let current = '';
+    const maxBytes = 75;
+    for (const ch of str) {
+        const next = current + ch;
+        if (Buffer.byteLength(next, 'utf8') > maxBytes && current.length > 0) {
+            chunks.push(current);
+            current = ` ${ch}`;
+        } else {
+            current = next;
+        }
+    }
+    if (current) chunks.push(current);
+    return chunks.join('\r\n');
+}
+
 // The 8 PM CT Nightly is the default feed. `?slot=matinee` is the feed for the
 // 1 PM CT second daily start, which exists only while the owner has it enabled.
 const FEED_SLOTS = Object.freeze({
@@ -61,12 +80,13 @@ export function buildNightlyTriviaRecurringIcs({ slot = 'nightly' } = {}) {
         'END:VEVENT',
         'END:VCALENDAR',
     ];
-    return `${lines.join('\r\n')}\r\n`;
+    return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
 }
 
 export default function handler(req, res) {
+    res.setHeader('Allow', 'GET, HEAD');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.setHeader('Allow', 'GET, HEAD');
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
     if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-nightly-calendar-ics' })) {

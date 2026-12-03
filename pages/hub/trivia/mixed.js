@@ -40,6 +40,7 @@ import { calculateDiamonds, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/t
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
@@ -172,9 +173,18 @@ export default function MixedModePage() {
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const answerOperationRef = useRef(null);
+    const pendingAnswerRef = useRef(null);
+    const advanceTimeoutRef = useRef(null);
     const streakRef = useRef(0);
     const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
+
+    useEffect(() => () => {
+        if (advanceTimeoutRef.current) {
+            clearTimeout(advanceTimeoutRef.current);
+            advanceTimeoutRef.current = null;
+        }
+    }, []);
 
     useEffect(() => triviaAudio.onMuteChange(setMuted), []);
 
@@ -336,34 +346,45 @@ export default function MixedModePage() {
         if (answerLockRef.current || trivia.showResult) return;
         const q = questions[currentQuestionIndex];
         if (!q || typeof q.id !== 'string') return;
+        const pending = pendingAnswerRef.current;
+        const lockedDisplayIndex = (pending && pending.questionId === q.id && Number.isInteger(pending.displayIndex))
+            ? pending.displayIndex
+            : displayIndex;
         const answerOperation = { operationScope, questionId: q.id };
         answerLockRef.current = true;
         answerOperationRef.current = answerOperation;
+        timer.setIsTimerRunning(false);
         setAnswerError(null);
-        trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
-        if (displayIndex >= 0) {
+        trivia.setSelectedAnswer(lockedDisplayIndex); // instant visual lock on the tap
+        if (lockedDisplayIndex >= 0) {
+            pendingAnswerRef.current = { questionId: q.id, displayIndex: lockedDisplayIndex };
             triviaAudio.finalAnswerLock();
             triggerTriviaHaptic('lock');
         }
         try {
-            const v = await serverRun.answer({ questionId: q.id, displayIndex });
+            const v = await serverRun.answer({ questionId: q.id, displayIndex: lockedDisplayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
-            applyVerdict(q, displayIndex, v, operationScope);
+            pendingAnswerRef.current = null;
+            const authoritativeIndex = Number.isInteger(v?.storedDisplayIndex) ? v.storedDisplayIndex : lockedDisplayIndex;
+            trivia.setSelectedAnswer(authoritativeIndex);
+            applyVerdict(q, authoritativeIndex, v, operationScope);
         } catch (e) {
             console.warn('[Mixed] Answer grading failed:', e?.message || e);
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(e)) return;
-            if (displayIndex < 0) {
+            if (lockedDisplayIndex < 0) {
+                pendingAnswerRef.current = null;
                 // Timeout skip that could not reach the server: no re-tap is
                 // possible, so record it locally (session-submit still grades
                 // it server-side) and advance without a reveal.
                 recordAnswer(q, -1, false);
                 advanceOrFinish(operationScope);
             } else {
-                // Unlock and let the player re-tap.
+                // Keep pendingAnswerRef locked to the originally tapped option so retries stay binding.
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
-                setAnswerError('Could Not Submit That Answer. Tap The Same Answer Again.');
+                if (timer.timeLeft > 0) timer.setIsTimerRunning(true);
+                setAnswerError('Could Not Submit That Answer. Tap Again To Retry Your Locked Choice.');
             }
         } finally {
             if (answerOperationRef.current === answerOperation) answerOperationRef.current = null;
@@ -414,13 +435,16 @@ export default function MixedModePage() {
     }
 
     function advanceOrFinish(operationScope) {
-        setTimeout(() => {
+        if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
+        advanceTimeoutRef.current = setTimeout(() => {
+            advanceTimeoutRef.current = null;
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
             if (currentQuestionIndex + 1 >= questions.length) {
                 finishGame();
             } else {
                 triviaAudio.questionSpotlightDeal();
                 triggerTriviaHaptic('deal');
+                pendingAnswerRef.current = null;
                 setCurrentQuestionIndex(prev => prev + 1);
                 setVerdict(null);
                 trivia.reset();
@@ -921,6 +945,7 @@ export default function MixedModePage() {
 
                             {gameState === 'playing' && currentQuestion && (
                                 <section className="trivia-challenge-stage" aria-labelledby="mixed-question-title">
+                                    <TriviaNetworkBanner />
                                     {answerError && <p className="trivia-challenge-alert" role="alert">{answerError}</p>}
                                     <dl className="trivia-challenge-stats trivia-challenge-stats--compact">
                                         <div className="trivia-challenge-stat">

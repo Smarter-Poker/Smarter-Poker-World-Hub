@@ -257,9 +257,7 @@ export default async function handler(req, res) {
         if (result.error) {
             return res.status(503).json({ success: false, error: result.pendingReason || 'settlement_unavailable' });
         }
-        if (result.settled === true) {
-            await updatePvpEloRating(sb, matchId, 'handler_v1');
-        }
+        // settlePvpMatch already invoked updatePvpEloRating before returning settled:true.
 
         // Shape for the caller's perspective. Correct counts are only exposed
         // once settled - a pending response must not leak the opponent's

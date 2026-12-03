@@ -17,19 +17,23 @@ export default function TriviaNetworkBanner({
     onRetryNow = null,
     onReconnect = null,
 }) {
-    const [isOffline, setIsOffline] = useState(() => (
-        typeof navigator !== 'undefined' && navigator.onLine === false
-    ));
+    // Hydrate deterministically as online on first pass, then sync navigator.onLine in useEffect.
+    const [isOffline, setIsOffline] = useState(false);
     const [showRestored, setShowRestored] = useState(false);
 
     const onReconnectRef = useRef(onReconnect);
     onReconnectRef.current = onReconnect;
 
     const restoredTimerRef = useRef(null);
-    const wasOfflineRef = useRef(isOffline);
+    const wasOfflineRef = useRef(false);
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            wasOfflineRef.current = true;
+            setIsOffline(true);
+        }
 
         const clearRestoredTimer = () => {
             if (restoredTimerRef.current) {

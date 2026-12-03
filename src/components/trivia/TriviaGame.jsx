@@ -788,7 +788,7 @@ export default function TriviaGame({
     useEffect(() => {
         if (!isCorrectReveal || !isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
-            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]:not([data-reveal-dialog="true"])')) {
                 return;
             }
             advanceQuestion();
@@ -1109,6 +1109,7 @@ export default function TriviaGame({
                             open={true}
                             onClose={() => advanceQuestion()}
                             closeOnBackdrop={false}
+                            isRevealDialog={true}
                             eyebrow={getCategoryName(currentQuestion?.category)}
                             title={wasCorrect ? 'Correct!' : 'Incorrect'}
                             subtitle={`Question ${currentIndex + 1} Of ${questions.length}`}
