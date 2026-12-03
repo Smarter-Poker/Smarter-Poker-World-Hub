@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   CLUB_ARENA_GEOMETRY_SOURCE,
   CLUB_ARENA_SEAT_LAYOUTS,
+  TRAINING_SEAT_CONFIGS,
   clubArenaHeroClearPx,
   clubArenaChipPosition,
   clubArenaDealerPosition,
@@ -151,4 +152,17 @@ test('Club Arena marker math remains exact at desktop and phone geometry', () =>
   closeTo(mobileChip.y, 32.60310596733186, 'mobile chip y');
   closeTo(mobileDealer.x, 20.028727774556078, 'mobile dealer x');
   closeTo(mobileDealer.y, 28.053546872701624, 'mobile dealer y');
+});
+
+test('every Club Arena ring initializes with a distinct named Training seat at each coordinate', () => {
+  assert.deepEqual(Object.keys(TRAINING_SEAT_CONFIGS), Object.keys(CLUB_ARENA_SEAT_LAYOUTS));
+  for (const [size, ring] of Object.entries(CLUB_ARENA_SEAT_LAYOUTS)) {
+    const seats = TRAINING_SEAT_CONFIGS[size];
+    assert.deepEqual(seats.map(({ x, y }) => ({ x, y })), ring);
+    assert.equal(new Set(seats.map(seat => seat.name)).size, ring.length);
+    for (const [index, seat] of seats.entries()) {
+      assert.equal(seat.id, index);
+      assert.match(seat.name, /^(BTN(?:\/SB)?|SB|BB|UTG(?:\+1)?|MP(?:\+1)?|HJ|CO)$/);
+    }
+  }
 });

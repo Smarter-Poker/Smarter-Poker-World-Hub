@@ -33,9 +33,8 @@
  *     because the real ones were not installed yet.
  *   - Route infrastructure replaced by the harness: Supabase client (in
  *     memory), request auth, rate limiter, error reporter.
- *   - The table component is JSX and cannot be imported here. Its SEAT_NAMES
- *     table and getHeroSeatIndex function are EXTRACTED from the source text
- *     and evaluated; nothing is rendered.
+ *   - The seat configuration and position resolver are the same ones imported
+ *     by the table component. Nothing is rendered.
  *
  * Run: node --test __tests__/training-chart-games-end-to-end.test.mjs
  */
@@ -44,6 +43,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { TRAINING_SEAT_CONFIGS, getHeroSeatIndex } from '../src/lib/training/clubArenaTableGeometry.mjs';
 import {
   ROOT,
   createInMemorySupabase,
@@ -82,20 +82,12 @@ const routeModule = await loadRealBatchPreloadModule(createInMemorySupabase(), {
 });
 const normalizeCampaignQuestion = routeModule.__private_normalizeCampaignQuestionWithoutFabrication;
 
-// ── The table's seat vocabulary, extracted from the component source ────────
+// The table component source remains available for presentation assertions.
 const TABLE_SOURCE = fs.readFileSync(
   path.join(ROOT, 'src/components/training/games/UniversalDynamicTable.jsx'), 'utf8',
 );
-function extractFromTable(startPattern, endPattern) {
-  const start = TABLE_SOURCE.indexOf(startPattern);
-  assert.ok(start >= 0, `table source anchor missing: ${startPattern}`);
-  const end = TABLE_SOURCE.indexOf(endPattern, start);
-  assert.ok(end >= 0, `table source end anchor missing after: ${startPattern}`);
-  return TABLE_SOURCE.slice(start, end + endPattern.length);
-}
-const { SEAT_NAMES, getHeroSeatIndex } = new Function(`${
-  extractFromTable('const SEAT_NAMES = {', '\n};')}\n${
-  extractFromTable('function getHeroSeatIndex(heroPosition, playerCount) {', '\n}')}\nreturn { SEAT_NAMES, getHeroSeatIndex };`)();
+const SEAT_NAMES = Object.fromEntries(Object.entries(TRAINING_SEAT_CONFIGS)
+  .map(([size, seats]) => [size, seats.map(seat => seat.name)]));
 
 /** A reader with the filters of SolverPolicyService.readChartRows, counting calls. */
 function fixtureChartReader(rows = CHART_ROWS) {

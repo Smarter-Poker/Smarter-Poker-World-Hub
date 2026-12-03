@@ -76,6 +76,55 @@ export const CLUB_ARENA_SEAT_LAYOUTS = Object.freeze({
   ]),
 });
 
+// Entry 0 is ALWAYS hero and the rest run clockwise from him. Coordinates are
+// the current Club Arena rings, while names remain Training's position labels.
+const SEAT_NAMES = {
+  9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'],
+  8: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO'],
+  7: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'HJ', 'CO'],
+  6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
+  5: ['BTN', 'SB', 'BB', 'UTG', 'CO'],
+  4: ['BTN', 'SB', 'BB', 'CO'],
+  3: ['BTN', 'SB', 'BB'],
+  2: ['BTN/SB', 'BB'],
+};
+export const TRAINING_SEAT_CONFIGS = Object.fromEntries(
+  Object.entries(CLUB_ARENA_SEAT_LAYOUTS).map(([count, ring]) => [
+    count,
+    ring.map((position, index) => ({
+      id: index,
+      name: SEAT_NAMES[count][index],
+      ...position,
+    })),
+  ]),
+);
+
+const POSITION_ALIASES = {
+  BUTTON: 'BTN', 'SMALL BLIND': 'SB', 'BIG BLIND': 'BB',
+  MIDDLE: 'MP', HIJACK: 'HJ', CUTOFF: 'CO', LOJACK: 'LJ',
+};
+
+const RING_ALIASES = {
+  2: { BTN: 'BTN/SB', SB: 'BTN/SB' },
+  3: { 'BTN/SB': 'BTN' },
+  6: { LJ: 'UTG', MP: 'HJ' },
+  9: { 'UTG+2': 'MP', LJ: 'MP+1' },
+};
+
+// An unknown villain or action position must never resolve to the button.
+export function positionSeatIndex(position, playerCount) {
+  if (!position) return null;
+  const normalized = String(position).toUpperCase().trim();
+  const canonical = POSITION_ALIASES[normalized] ?? normalized;
+  const size = TRAINING_SEAT_CONFIGS[playerCount] ? playerCount : 6;
+  const name = RING_ALIASES[size]?.[canonical] ?? canonical;
+  return TRAINING_SEAT_CONFIGS[size].find(seat => seat.name === name)?.id ?? null;
+}
+
+export function getHeroSeatIndex(heroPosition, playerCount) {
+  return positionSeatIndex(heroPosition, playerCount) ?? 0;
+}
+
 export const CLUB_ARENA_FELT_WINDOW = Object.freeze({
   left: 13.3,
   top: 8.9,

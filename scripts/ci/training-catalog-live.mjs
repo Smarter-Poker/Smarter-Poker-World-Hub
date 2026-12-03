@@ -143,6 +143,11 @@ export async function findCatalogPlayButton(page, game) {
         ? entry
         : entry.getByRole('button', { name: `Play ${game.name},`, exact: false });
     }
+    if (index === 0 && await page.locator('[data-lobby-layout="shelves"]').count()) {
+      await page.getByRole('button', { name: 'List View', exact: true }).click();
+      await page.locator('[data-lobby-layout="list"]').waitFor({ timeout: ANSWER_TIMEOUT });
+      continue;
+    }
     assert.ok(await next.count() && await next.isEnabled(), 'catalog Play control missing');
     const current = await pagination.locator('span').textContent();
     await next.click();
