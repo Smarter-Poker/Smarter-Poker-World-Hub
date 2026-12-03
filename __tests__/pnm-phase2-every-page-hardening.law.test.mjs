@@ -150,7 +150,7 @@ test('Phase 2 Wave 3B: daily-tournaments, events-calendar, series, tours, and em
   assert.match(ps, /minGuaranteed/, 'poker-series supports minGuaranteed filter');
 
   const sd = read('pages/hub/series/[id].js');
-  assert.match(sd, /liveEvents=/, 'series detail passes liveEvents to SeriesHead');
+  assert.match(sd, /buildSeriesMetaDescription/, 'series detail enriches SeriesHead meta description from events');
   assert.match(sd, /webcal:\/\//, 'series detail offers live webcal subscription');
 
   const pt = read('pages/hub/poker-tours.js');

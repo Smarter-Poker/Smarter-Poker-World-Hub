@@ -45,26 +45,25 @@ const DIRECTORY_FAQS = [
   },
 ];
 
+function filterInternationalGuides(selectedRegion, searchQuery) {
+  const q = searchQuery.trim().toLowerCase();
+  return INTERNATIONAL_POKER_GUIDES.filter((g) => {
+    const matchesReg = selectedRegion === 'All' || g.region === selectedRegion;
+    if (!matchesReg) return false;
+    if (!q) return true;
+    const searchable = `${g.slug} ${g.city} ${g.country} ${g.currency} ${g.flagshipSeries} ${g.summary}`.toLowerCase();
+    return searchable.includes(q);
+  });
+}
+
 export default function InternationalPokerGuidesIndexPage() {
   const [selectedRegion, setSelectedRegion] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredGuides = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return INTERNATIONAL_POKER_GUIDES.filter((g) => {
-      const matchesReg = selectedRegion === 'All' || g.region === selectedRegion;
-      if (!matchesReg) return false;
-      if (!q) return true;
-      return (
-        g.slug.toLowerCase().includes(q) ||
-        g.city.toLowerCase().includes(q) ||
-        g.country.toLowerCase().includes(q) ||
-        g.currency.toLowerCase().includes(q) ||
-        g.flagshipSeries.toLowerCase().includes(q) ||
-        g.summary.toLowerCase().includes(q)
-      );
-    });
-  }, [selectedRegion, searchQuery]);
+  const filteredGuides = useMemo(
+    () => filterInternationalGuides(selectedRegion, searchQuery),
+    [selectedRegion, searchQuery],
+  );
 
   const jsonLd = [
     {

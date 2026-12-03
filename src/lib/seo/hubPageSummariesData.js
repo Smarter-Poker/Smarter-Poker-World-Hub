@@ -1391,7 +1391,7 @@ export const HUB_PAGE_SUMMARIES = {
     ],
     links: [
       { name: 'Poker Near Me Live Lobby', href: '/hub/poker-near-me/lobby', text: 'Search Listed Rooms, Live Cash Games And Daily Tournaments Near You.' },
-      { name: 'Compare Poker Rooms Side By Side', href: '/hub/poker-near-me/compare', text: 'Compare Running Tables, Daily Guarantees, Amenities And Drive Times.' },
+      { name: 'Major Poker Series Calendar', href: '/hub/poker-series', text: 'Browse Upcoming Live Tournament Festivals, Main Events And Schedules.' },
       { name: 'Daily Poker Tournaments', href: '/hub/daily-tournaments', text: 'Filter Tonight And Weekend Schedules By Buy-In, Game And Guarantee.' },
     ],
   },

@@ -1290,7 +1290,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
   return (
     <>
-      <SeriesHead series={seoSeries || toSeoSeries(series)} liveEvents={rawEvents} />
+      <SeriesHead series={seoSeries || toSeoSeries(series)} />
       <UniversalHeader 
         pageDepth={2} 
         onMenuClick={() => setMenuOpen(true)}
