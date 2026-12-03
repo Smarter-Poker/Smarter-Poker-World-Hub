@@ -40,6 +40,7 @@ function getSupabase() {
   return _supabase;
 }
 
+const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
 const VALID_TRACKS = new Set(GOAL_TRACKS.map((t) => t.id));
 
 function isTableMissing(err) {
@@ -50,7 +51,7 @@ function isTableMissing(err) {
 export async function loadAcademyProgressSnapshot(supabase, userId) {
   let { data: enrollment, error: enrollErr } = await supabase
     .from('academy_enrollments')
-    .select('*')
+    .select(ACADEMY_ENROLLMENT_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -70,7 +71,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
         },
         { onConflict: 'user_id' }
       )
-      .select('*')
+      .select(ACADEMY_ENROLLMENT_COLUMNS)
       .maybeSingle();
     if (insertErr) throw insertErr;
     enrollment = inserted;

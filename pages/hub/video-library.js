@@ -3107,7 +3107,7 @@ export default function VideoLibraryPage() {
                             <button onClick={() => { setTtsOverlay(null); router.push('/hub/training?source=video-library'); }}>
                                 Open Verified Training
                             </button>
-                            <button onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 100 Training Games</button>
+                            <button onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</button>
                         </div>
                     </div>
                 </div>

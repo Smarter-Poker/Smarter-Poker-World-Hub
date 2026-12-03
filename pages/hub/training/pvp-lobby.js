@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -65,8 +65,25 @@ export default function PvPLobbyPage() {
   const [loadingScoreboard, setLoadingScoreboard] = useState(false);
   const [duelError, setDuelError] = useState('');
   const [blitzState, setBlitzState] = useState({ openRooms: [], leaderboard: [], viewerRating: null, myMatches: [] });
+  const [blitzLoading, setBlitzLoading] = useState(true);
   const [blitzBusy, setBlitzBusy] = useState(false);
   const [blitzMsg, setBlitzMsg] = useState('');
+  const hostedRoomCodeRef = useRef('');
+  const viewerUserIdRef = useRef('');
+  const launchedRoomsRef = useRef(new Set());
+  const scoreboardAbortRef = useRef(null);
+
+  const launchActiveBlitzRoom = (room) => {
+    if (!room?.match_code || !room?.game_id) return;
+    if (launchedRoomsRef.current.has(room.match_code)) return;
+    launchedRoomsRef.current.add(room.match_code);
+    if (hostedRoomCodeRef.current === room.match_code) {
+      hostedRoomCodeRef.current = '';
+    }
+    setBlitzMsg(`Opponent Joined ${room.match_code}. Launching Arena...`);
+    const href = `/hub/training/arena/${encodeURIComponent(room.game_id)}?level=1&source=pvp-blitz&matchCode=${encodeURIComponent(room.match_code)}${room.duel_token ? `&duelToken=${encodeURIComponent(room.duel_token)}` : ''}`;
+    router.push(href);
+  };
 
   const refreshBlitzLobby = async (signal) => {
     try {
@@ -74,14 +91,27 @@ export default function PvPLobbyPage() {
       if (signal?.aborted) return;
       const json = await res.json().catch(() => null);
       if (!signal?.aborted && res.ok && json?.success) {
+        const nextViewerId = json.viewerRating?.user_id || '';
+        if (nextViewerId) viewerUserIdRef.current = nextViewerId;
+        const myMatches = json.myMatches || [];
         setBlitzState({
           openRooms: json.openRooms || [],
           leaderboard: json.leaderboard || [],
           viewerRating: json.viewerRating || null,
-          myMatches: json.myMatches || [],
+          myMatches,
         });
+        if (hostedRoomCodeRef.current) {
+          const matchedActive = myMatches.find(
+            (m) => m.match_code === hostedRoomCodeRef.current && m.status === 'active',
+          );
+          if (matchedActive) {
+            launchActiveBlitzRoom(matchedActive);
+          }
+        }
       }
-    } catch { /* non-blocking refresh */ }
+    } catch { /* non-blocking refresh */ } finally {
+      if (!signal?.aborted) setBlitzLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -95,14 +125,28 @@ export default function PvPLobbyPage() {
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'training_pvp_matches' },
-          () => {
-            if (!controller.signal.aborted) refreshBlitzLobby(controller.signal);
+          (payload) => {
+            if (controller.signal.aborted) return;
+            const room = payload?.new;
+            const isHostedByViewer = Boolean(
+              room?.status === 'active'
+              && (
+                (hostedRoomCodeRef.current && room.match_code === hostedRoomCodeRef.current)
+                || (viewerUserIdRef.current && room.challenger_id === viewerUserIdRef.current)
+              ),
+            );
+            if (isHostedByViewer) {
+              launchActiveBlitzRoom(room);
+              return;
+            }
+            refreshBlitzLobby(controller.signal);
           },
         )
         .subscribe();
     } catch { /* non-blocking realtime fallback */ }
     return () => {
       controller.abort();
+      if (scoreboardAbortRef.current) scoreboardAbortRef.current.abort();
       if (channel && supabase) {
         try { supabase.removeChannel(channel); } catch { /* ignore */ }
       }
@@ -122,6 +166,7 @@ export default function PvPLobbyPage() {
       if (!res.ok || !json?.success) {
         setBlitzMsg(json?.error || 'Could Not Cancel Waiting Room.');
       } else {
+        if (hostedRoomCodeRef.current === matchCode) hostedRoomCodeRef.current = '';
         setBlitzMsg(`Cancelled Waiting Room ${matchCode}.`);
         await refreshBlitzLobby();
       }
@@ -131,20 +176,24 @@ export default function PvPLobbyPage() {
     setBlitzBusy(false);
   };
 
-  const handleCreateBlitzRoom = async () => {
+  const handleCreateBlitzRoom = async (gameIdOverride, handCountOverride, shotClockOverride) => {
     setBlitzBusy(true);
     setBlitzMsg('');
+    const targetGameId = typeof gameIdOverride === 'string' && gameIdOverride ? gameIdOverride : (selectedGameId || 'mtt-015');
+    const targetHands = Number.isFinite(Number(handCountOverride)) ? Number(handCountOverride) : 10;
+    const targetClock = Number.isFinite(Number(shotClockOverride)) ? Number(shotClockOverride) : 15;
     try {
       const res = await authedFetch('/api/training/pvp-match', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create', gameId: selectedGameId || 'mtt-015', handCount: 10, shotClockSec: 15 }),
+        body: JSON.stringify({ action: 'create', gameId: targetGameId, handCount: targetHands, shotClockSec: targetClock }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         setBlitzMsg(json?.error || 'Sign In Required To Host A Ranked Blitz Room.');
       } else {
-        setBlitzMsg(`Blitz Room ${json.match.match_code} Opened For ${json.match.game_id}.`);
+        hostedRoomCodeRef.current = json.match?.match_code || '';
+        setBlitzMsg(`Blitz Room ${json.match.match_code} Opened For ${json.match.game_id}. Waiting For Opponent (Auto-Launch Armed)...`);
         await refreshBlitzLobby();
       }
     } catch {
@@ -166,8 +215,9 @@ export default function PvPLobbyPage() {
       if (!res.ok || !json?.success) {
         setBlitzMsg(json?.error || 'Could Not Join Blitz Room.');
       } else {
+        const duelSuffix = json.match?.duel_token ? `&duelToken=${encodeURIComponent(json.match.duel_token)}` : '';
         setBlitzMsg(`Joined Blitz Room ${matchCode}. Launching Arena...`);
-        router.push(`/hub/training/arena/${encodeURIComponent(json.match.game_id)}?level=1&source=pvp-blitz&matchCode=${encodeURIComponent(matchCode)}`);
+        router.push(`/hub/training/arena/${encodeURIComponent(json.match.game_id)}?level=1&source=pvp-blitz&matchCode=${encodeURIComponent(matchCode)}${duelSuffix}`);
       }
     } catch {
       setBlitzMsg('Unable To Join Blitz Room Right Now.');
@@ -183,6 +233,9 @@ export default function PvPLobbyPage() {
       setDuelError('Paste A Signed Duel Challenge Token First.');
       return;
     }
+    if (scoreboardAbortRef.current) scoreboardAbortRef.current.abort();
+    const controller = new AbortController();
+    scoreboardAbortRef.current = controller;
     setLoadingScoreboard(true);
     setDuelError('');
     try {
@@ -193,9 +246,12 @@ export default function PvPLobbyPage() {
         return;
       }
       const res = await authedFetch(
-        `/api/training/tool-records?toolId=async-duel&duelToken=${encodeURIComponent(cleanToken)}`
+        `/api/training/tool-records?toolId=async-duel&duelToken=${encodeURIComponent(cleanToken)}`,
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
       const json = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
       if (!res.ok || !json?.success) {
         setDuelError(json?.error || 'Could Not Verify Duel Challenge Token.');
         setScoreboard(null);
@@ -203,9 +259,10 @@ export default function PvPLobbyPage() {
         setScoreboard(json.duelScoreboard || null);
       }
     } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       setDuelError(err?.message || 'Scoreboard Request Failed.');
     } finally {
-      setLoadingScoreboard(false);
+      if (!controller.signal.aborted) setLoadingScoreboard(false);
     }
   };
 
@@ -580,7 +637,21 @@ export default function PvPLobbyPage() {
               </button>
             </div>
             {blitzMsg && <p className={s.copy}>{blitzMsg}</p>}
-            {blitzState.openRooms.length > 0 ? (
+            {blitzLoading ? (
+              <div data-blitz-loading-skeleton="true" aria-busy="true" style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                {[1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      height: 40,
+                      borderRadius: 8,
+                      background: 'rgba(30, 41, 59, 0.72)',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                    }}
+                  />
+                ))}
+              </div>
+            ) : blitzState.openRooms.length > 0 ? (
               <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
                 {blitzState.openRooms.map((rm) => {
                   const isOwnRoom = Boolean(blitzState.viewerRating?.user_id && rm.challenger_id === blitzState.viewerRating.user_id);
@@ -605,13 +676,63 @@ export default function PvPLobbyPage() {
             ) : (
               <p className={s.copy} style={{ marginTop: 8 }}>No Open Blitz Rooms Right Now. Host A Ranked Blitz Room Above To Invite An Opponent.</p>
             )}
+
+            {blitzState.myMatches?.some((m) => m.status === 'completed') && (
+              <div data-pvp-completed-matches="true" style={{ marginTop: 14 }}>
+                <strong style={{ fontSize: 13, color: '#e2e8f0' }}>Recent Completed Blitz Matches</strong>
+                <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+                  {blitzState.myMatches
+                    .filter((m) => m.status === 'completed')
+                    .slice(0, 5)
+                    .map((match) => {
+                      const viewerId = blitzState.viewerRating?.user_id;
+                      const won = Boolean(viewerId && match.winner_id === viewerId);
+                      const drew = !match.winner_id;
+                      return (
+                        <div
+                          key={match.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            background: 'rgba(15, 23, 42, 0.72)',
+                            border: '1px solid rgba(56, 189, 248, 0.22)',
+                            fontSize: 12,
+                          }}
+                        >
+                          <span>
+                            <strong>{match.match_code}</strong> · {match.game_id} ·{' '}
+                            <span style={{ color: won ? '#6ee7b7' : drew ? '#94a3b8' : '#f87171', fontWeight: 700 }}>
+                              {won ? 'Victory' : drew ? 'Draw' : 'Defeat'}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            className="sd-button sd-primary"
+                            data-blitz-instant-rematch="true"
+                            disabled={blitzBusy}
+                            onClick={() => handleCreateBlitzRoom(match.game_id, match.hand_count, match.shot_clock_sec)}
+                          >
+                            Instant Rematch
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
             {blitzState.leaderboard.length > 0 && (
               <div style={{ marginTop: 12 }}>
                 <strong style={{ fontSize: 13 }}>Top Ranked GTO Blitz Players</strong>
                 <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
                   {blitzState.leaderboard.slice(0, 5).map((row, idx) => (
                     <div key={row.user_id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.5)' }}>
-                      <span>#{idx + 1} · Player {String(row.user_id).slice(0, 8)}</span>
+                      <span>#{idx + 1} · {row.username || `Player ${String(row.user_id).slice(0, 8)}`}</span>
                       <strong>{row.elo_rating} Elo ({row.wins}W-{row.losses}L)</strong>
                     </div>
                   ))}

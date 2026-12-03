@@ -195,6 +195,8 @@ function createServerFeedbackOnlyInsightBoundary() {
   });
 }
 
+const NOOP_INSIGHT = () => null;
+
 const RECOVERABLE_ATTEMPT_START_CODES = new Set([
   'TRAINING_ATTEMPT_NONCE_CONFLICT',
   'TRAINING_ATTEMPT_EXPIRED',
@@ -465,6 +467,23 @@ export default function useGTOTrainer(
   // Backward-compatible name for the optional post-answer widget wrappers
   // below. This is the inert boundary above, never the solver/question engine.
   const postAnswerInsights = postAnswerInsightsRef.current;
+
+  // PvP Blitz Match state: enforce 15s shot clock and auto-settle on match completion
+  const pvpMatchCode = trainerConfig?.matchCode
+    ? String(trainerConfig.matchCode).trim().toUpperCase()
+    : null;
+  const pvpShotClockSec = pvpMatchCode
+    ? Math.max(5, Math.min(60, Number(trainerConfig?.shotClockSec) || 15))
+    : null;
+  const [pvpMatchSettlement, setPvpMatchSettlement] = useState(null);
+  const pvpSettledCodeRef = useRef(null);
+  const pvpAnswersRef = useRef([]);
+
+  useEffect(() => {
+    pvpAnswersRef.current = [];
+    pvpSettledCodeRef.current = null;
+    setPvpMatchSettlement(null);
+  }, [pvpMatchCode]);
 
   // If custom trainer config provided, use its questions count
   const baseQuestionsPerLevel = trainerConfig?.questionsCount || QUESTIONS_PER_LEVEL;
@@ -740,9 +759,6 @@ export default function useGTOTrainer(
           sessionId: prefetchSessionId,
           questions: selected,
         };
-        console.debug(
-          `[GTOTrainer] 🚀 Prefetched ${selected.length} questions for level ${nextLevel}`
-        );
       }
     } catch (err) {
       if (!isTrainingLeaseActive(requestLease)) return;
@@ -930,6 +946,92 @@ export default function useGTOTrainer(
       if (!prefetchOnly && isTrainingLeaseActive(requestLease)) setLoading(false);
     }
   }, [activateNewTrainingQuestion, captureTrainingLease, engineType, gameId, isTrainingLeaseActive, questionNumber, recoverTerminalAttempt, selectedLevel, trainerConfig, trainingSessionId]);
+
+  /**
+   * Load a linked multi-street or Flip-Seat solver node in-place without
+   * reloading the browser, preserving streak, hand history, and Coach Dossier.
+   */
+  const loadLinkedNodeInline = useCallback(async (
+    artifactId,
+    { preserveHolding = false, holding = null } = {},
+  ) => {
+    const cleanArtifactId = String(artifactId || '').trim();
+    if (!gameId || !cleanArtifactId) return null;
+    const requestLease = captureTrainingLease();
+    if (!isTrainingLeaseActive(requestLease)) return null;
+    setLoading(true);
+    setTransitionError(null);
+    setError(null);
+    try {
+      const inlineSessionId = `${trainingSessionId}-node-${Date.now().toString(36)}`;
+      const params = new URLSearchParams({
+        gameId,
+        level: String(selectedLevel),
+        engineType,
+        difficulty: resolveDeliveryDifficulty(trainerConfig),
+        sessionId: inlineSessionId,
+        handOrdinal: '1',
+        gameMode: 'spot',
+        handSelection: trainerConfig?.handSelection || 'all',
+        artifactId: cleanArtifactId,
+      });
+      if (preserveHolding && holding) {
+        const holdingToken = Array.isArray(holding)
+          ? holding.join('')
+          : String(holding).replace(/[\s,]+/g, '');
+        if (holdingToken.length === 4) {
+          params.set('holding', holdingToken);
+        }
+      }
+      if (trainerConfig?.variant && ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'].includes(String(trainerConfig.variant).toLowerCase())) {
+        params.set('variant', String(trainerConfig.variant).toLowerCase());
+      }
+      if (trainerConfig?.bettingStructure && ['no_limit', 'pot_limit', 'fixed_limit'].includes(String(trainerConfig.bettingStructure).toLowerCase())) {
+        params.set('bettingStructure', String(trainerConfig.bettingStructure).toLowerCase());
+      }
+      if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
+        params.set('format', String(trainerConfig.format).toLowerCase());
+      }
+      const response = await trainingFetch(`/api/training/get-question?${params}`);
+      if (!isTrainingLeaseActive(requestLease)) return null;
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.question) {
+        throw trainingApiResponseError(data, response, 'Unable to load linked solver node');
+      }
+      assertSignedTrainingDelivery(data, inlineSessionId, {
+        handOrdinal: 1,
+        decisionOrdinal: 1,
+      });
+      consumedArtifactIdRef.current = cleanArtifactId;
+      const activated = activateNewTrainingQuestion(data.question);
+      setShowFeedback(false);
+      setFeedbackResult(null);
+      setExplanation('');
+      setStructuredExplanation(null);
+      setLastGTOFrequencies(null);
+      setLastSelectedAction(null);
+      return activated;
+    } catch (err) {
+      if (!isTrainingLeaseActive(requestLease)) return null;
+      console.warn('[GTOTrainer] Inline linked node load failed:', err?.message || err);
+      setTransitionError({
+        kind: 'linked-node',
+        message: err?.message || 'Unable to load linked solver node inline.',
+      });
+      return null;
+    } finally {
+      if (isTrainingLeaseActive(requestLease)) setLoading(false);
+    }
+  }, [
+    activateNewTrainingQuestion,
+    captureTrainingLease,
+    engineType,
+    gameId,
+    isTrainingLeaseActive,
+    selectedLevel,
+    trainerConfig,
+    trainingSessionId,
+  ]);
 
   const reissueSignedQuestions = useCallback(async (
     sourceQuestions,
@@ -1168,7 +1270,6 @@ export default function useGTOTrainer(
           params.set('format', String(trainerConfig.format).toLowerCase());
         }
         apiUrl = `/api/training/custom-train?${params}`;
-        console.debug(`[GTOTrainer] Custom trainer: ${trainerConfig.label || 'custom config'}`);
       } else {
         // STANDARD MODE — use batch-preload
         params = new URLSearchParams({
@@ -1192,9 +1293,6 @@ export default function useGTOTrainer(
           if (weakSpots[0].street && weakSpots[0].mistakeRate >= 0.5) {
             params.set('targetStreet', weakSpots[0].street);
           }
-          console.debug(
-            `[GTOTrainer] 🎯 Targeting weak spots: positions=${weakPositions.join(',')} street=${weakSpots[0].street || 'any'}`
-          );
         }
 
         // Session configuration is authoritative. Reading localStorage here
@@ -1234,9 +1332,6 @@ export default function useGTOTrainer(
         }
 
         apiUrl = `/api/training/batch-preload?${params}`;
-        console.debug(
-          `[GTOTrainer] Pre-loading ${effectiveQuestionsPerLevel} questions for ${gameId} level ${effectiveLevel}`
-        );
       }
 
       let data;
@@ -1268,7 +1363,6 @@ export default function useGTOTrainer(
         if (cachedQuestions.length > 0) {
           data = await recoverCachedQuestions(cachedQuestions, effectiveLevel);
           if (!isTrainingLeaseActive(requestLease)) return;
-          console.debug(`[GTOTrainer] Recovered ${cachedQuestions.length} signed session questions`);
         }
       }
 
@@ -1340,8 +1434,6 @@ export default function useGTOTrainer(
         );
         if (!isTrainingLeaseActive(requestLease)) return;
       }
-
-      console.debug(`[GTOTrainer] ✅ Pre-loaded ${data.questions.length} questions`);
 
       // Hand/street selection was already applied before this immutable
       // attempt was signed. Validate the visible street only; never filter the
@@ -2067,6 +2159,18 @@ export default function useGTOTrainer(
         console.warn('[GTOTrainer] Local score projection failed (non-critical):', scoreError?.message || scoreError);
       }
 
+      // Track PvP Blitz match answers when matchCode is active
+      if (pvpMatchCode) {
+        pvpAnswersRef.current.push({
+          questionId: currentQuestion?.id || null,
+          selectedOptionId,
+          isCorrect: Boolean(isCorrect),
+          evLoss: moveResult?.isRealData ? Number(moveResult.evLoss) || 0 : 0,
+          shotClockSec: pvpShotClockSec,
+          answeredAt: Date.now(),
+        });
+      }
+
       // Save full question for mistake replay
       const isMistakeMove = MISTAKE_CLASSES.includes(
         (moveResult?.classification || '').toLowerCase()
@@ -2565,9 +2669,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 📈 Adaptive: Level ${level} → ${newLevel} (accuracy ${recentAccuracy}%)`
-          );
         } else if (recentAccuracy < 50 && level > 1) {
           // Player struggling → decrease difficulty
           const newLevel = Math.max(1, level - 1);
@@ -2583,9 +2684,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 📉 Adaptive: Level ${level} → ${newLevel} (accuracy ${recentAccuracy}%)`
-          );
         }
 
         // ═══ PHASE 14: Emit weak-spot analysis for UI consumption ═══
@@ -2601,15 +2699,6 @@ export default function useGTOTrainer(
           } catch (_) {
             console.warn('[App] Handled exception:', _?.message || _);
           }
-          console.debug(
-            `[GTOTrainer] 🎯 Weak spots detected:`,
-            weakSpots
-              .map(
-                (s) =>
-                  `${s.position}/${s.street}/${s.spotType} (${Math.round(s.mistakeRate * 100)}%)`
-              )
-              .join(', ')
-          );
         }
 
         adaptiveCheckpointRef.current = answeredSoFar + 5; // Next checkpoint
@@ -3065,6 +3154,42 @@ export default function useGTOTrainer(
         setDiamondsEarned(Number(completion.diamondsEarned) || 0);
         setLevelPassed(passed);
         setGameComplete(true);
+        if (pvpMatchCode && pvpSettledCodeRef.current !== pvpMatchCode) {
+          pvpSettledCodeRef.current = pvpMatchCode;
+          const settledScore = Math.max(
+            0,
+            Math.min(100, Number(completion.correctCount ?? correctCount) || 0),
+          );
+          const settledEvLoss = Math.max(
+            0,
+            Math.min(500, Number(gtowScoring.measuredTotalEVLoss) || 0),
+          );
+          const oppScore = Math.max(0, Math.min(100, Number(trainerConfig?.opponentScore ?? 0) || 0));
+          const oppEvLoss = Math.max(0, Math.min(500, Number(trainerConfig?.opponentEvLoss ?? 0) || 0));
+          void authedFetch('/api/training/pvp-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'complete',
+              matchCode: pvpMatchCode,
+              attemptId,
+              challengerScore: settledScore,
+              opponentScore: oppScore,
+              challengerEvLoss: settledEvLoss,
+              opponentEvLoss: oppEvLoss,
+              answersCount: pvpAnswersRef.current.length || effectiveQuestionsPerLevel,
+            }),
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+              if (json && isTrainingLeaseActive(transitionLease)) {
+                setPvpMatchSettlement(json);
+              }
+            })
+            .catch((pvpErr) => {
+              console.warn('[GTOTrainer] PvP match auto-settlement failed:', pvpErr?.message || pvpErr);
+            });
+        }
         try {
           if (passed) {
             if (accuracy === 100) trainingSounds.play('mastery');
@@ -3222,9 +3347,7 @@ export default function useGTOTrainer(
     // the next level. Adopt that exact attempt instead of minting a duplicate
     // reward-eligible campaign from its browser-visible question ids.
     if (prefetchedQuestions?.length > 0) {
-      console.debug(
-        `[GTOTrainer] ⚡ Using signed prefetch for level ${nextLevel} (${prefetchedQuestions.length} questions)`
-      );
+      // Using signed prefetch for level transition without duplicate attempt creation
       loadedDeliveryContractRef.current = createDeliveryContractKey(
         gameId,
         nextSessionId,
@@ -3362,7 +3485,6 @@ export default function useGTOTrainer(
     // Clear the mistakes ref so this retrain session tracks fresh mistakes
     mistakeQuestionsRef.current = [];
 
-    console.debug(`[GTOTrainer] Retraining ${shuffled.length} mistake hands`);
     return true;
   }, [activateFreshTrainingSession, activateNewTrainingQuestion, captureTrainingLease, gameId, gtowScoring, isTrainingLeaseActive, selectedLevel, reissueSignedQuestions, trainerConfig]);
 
@@ -3530,6 +3652,21 @@ export default function useGTOTrainer(
     return () => window.removeEventListener('online', handleOnlineFlush);
   }, []);
 
+  const getSessionGrade = useCallback(() => {
+    try {
+      const score = Number(gtowScoring.gtowScore) || 0;
+      const GRADE_LABELS = {
+        S: 'GTO Master', 'A+': 'Elite', A: 'Excellent', 'B+': 'Strong',
+        B: 'Solid', 'C+': 'Developing', C: 'Learning', D: 'Struggling',
+        F: 'Review Fundamentals',
+      };
+      const g = getScoreGrade(score);
+      return { grade: g, label: GRADE_LABELS[g] || '', color: getScoreColor(score) };
+    } catch (e) {
+      return { grade: '-', label: 'N/A', color: '#64748b' };
+    }
+  }, [gtowScoring.gtowScore]);
+
   const nextHandPrefetched = Boolean(
     (preloadComplete && preloadedQuestions[questionNumber])
     || singleQuestionPrefetchRef.current?.handOrdinal === questionNumber + 1
@@ -3625,1432 +3762,20 @@ export default function useGTOTrainer(
     getWeakSpots,
     weakSpotMap: weakSpotMapRef.current,
 
-    // ═══ PHASE 90: Session weakness summary ═══
-    getSessionSummary: () => {
-      try {
-        return postAnswerInsights.generateSessionSummary();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeTrackerData: () => {
-      try {
-        return postAnswerInsights.getMistakeTrackerData();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 94: Milestone coaching ═══
-    getMilestoneCoaching: (qNum) => {
-      try {
-        return postAnswerInsights.getMilestoneCoaching(qNum);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 124: Performance trend tracking ═══
-    getPerformanceTrend: () => {
-      try {
-        return postAnswerInsights.getPerformanceTrend();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 125: Engine stats ═══
-    getEngineStats: () => {
-      try {
-        return postAnswerInsights.getEngineStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 140: GTO deviation summary ═══
-    getDeviationSummary: () => {
-      try {
-        return postAnswerInsights.getDeviationSummary();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 143: Auto-adjusted difficulty ═══
-    getAutoAdjustedDifficulty: () => {
-      try {
-        return postAnswerInsights.getAutoAdjustedDifficulty();
-      } catch (e) {
-        return 'standard';
-      }
-    },
-    // ═══ PHASE 144: Concept mastery ═══
-    getConceptMastery: () => {
-      try {
-        return postAnswerInsights.getConceptMastery();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 145: Weakness targets ═══
-    getWeaknessTargets: () => {
-      try {
-        return postAnswerInsights.getWeaknessTargets();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 146: Spaced repetition ═══
-    getSpacedRepetitionDue: () => {
-      try {
-        return postAnswerInsights.getSpacedRepetitionDue();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 148: Optimal play comparison ═══
-    getOptimalPlayComparison: () => {
-      try {
-        return postAnswerInsights.getOptimalPlayComparison();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 149: Detailed session report ═══
-    generateDetailedSessionReport: () => {
-      try {
-        return postAnswerInsights.generateDetailedSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 151: Range grid data ═══
-    generateRangeGridData: (handActions, nodeType) => {
-      try {
-        return postAnswerInsights.generateRangeGridData(handActions, nodeType);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 152: Action heatmap ═══
-    generateActionHeatmap: () => {
-      try {
-        return postAnswerInsights.generateActionHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 153: EV graph data ═══
-    getEVGraphData: () => {
-      try {
-        return postAnswerInsights.getEVGraphData();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 158: Aggression factors ═══
-    getAggressionFactors: () => {
-      try {
-        return postAnswerInsights.getAggressionFactors();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 159: Preflop stats ═══
-    getPreflopStats: () => {
-      try {
-        return postAnswerInsights.getPreflopStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 160: Positional awareness ═══
-    getPositionalAwarenessScore: () => {
-      try {
-        return postAnswerInsights.getPositionalAwarenessScore();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 178: Streak messages ═══
-    getStreakMessage: (streak) => {
-      try {
-        return postAnswerInsights.getStreakMessage(streak);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 181-183: Quiz generators ═══
-    generateTextureQuiz: (board) => {
-      try {
-        return postAnswerInsights.generateTextureQuiz(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    generateRangeQuiz: (position) => {
-      try {
-        return postAnswerInsights.generateRangeQuiz(position);
-      } catch (e) {
-        return null;
-      }
-    },
-    generatePotOddsQuiz: () => {
-      try {
-        return postAnswerInsights.generatePotOddsQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 185: Frequency comparison ═══
-    getFrequencyComparison: () => {
-      try {
-        return postAnswerInsights.getFrequencyComparison();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 187: Leak finder ═══
-    generateLeakFinderReport: () => {
-      try {
-        return postAnswerInsights.generateLeakFinderReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 188: Timing analysis ═══
-    getTimingAnalysis: () => {
-      try {
-        return postAnswerInsights.getTimingAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 190: Hand history ═══
-    getHandHistory: (filter) => {
-      try {
-        return filter
-          ? postAnswerInsights.getFilteredHandHistory(filter)
-          : postAnswerInsights.getHandHistory();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 191: Custom drills ═══
-    createCustomDrill: (config) => {
-      try {
-        return postAnswerInsights.createCustomDrill(config);
-      } catch (e) {
-        return null;
-      }
-    },
-    getCustomDrills: () => {
-      try {
-        return postAnswerInsights.getCustomDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 192: Progressive level ═══
-    getProgressiveLevel: () => {
-      try {
-        return postAnswerInsights.getProgressiveLevelDescription();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 196: Thought prompts ═══
-    generateThoughtPrompts: (scenario, heroHand, board) => {
-      try {
-        return postAnswerInsights.generateThoughtPrompts(scenario, heroHand, board);
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 198: Mental game ═══
-    getMentalGameNote: () => {
-      try {
-        return postAnswerInsights.getMentalGameNote();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 200: Engine health ═══
-    getEngineHealth: () => {
-      try {
-        return postAnswerInsights.getEngineHealth();
-      } catch (e) {
-        return null;
-      }
-    },
-    resetSession: () => {
-      try {
-        postAnswerInsights.resetSession();
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    // ═══ PHASE 203: Board coverage ═══
-    generateBoardCoverageData: (board, heroPos, isPFR) => {
-      try {
-        return postAnswerInsights.generateBoardCoverageData(board, heroPos, isPFR);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 204: Nut combos ═══
-    countNutCombos: (board) => {
-      try {
-        return postAnswerInsights.countNutCombos(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 213: Action clusters ═══
-    getActionClusters: () => {
-      try {
-        return postAnswerInsights.getActionClusters();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 214: Tagging ═══
-    tagScenario: (handId, tag) => {
-      try {
-        postAnswerInsights.tagScenario(handId, tag);
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    getTaggedScenarios: (tag) => {
-      try {
-        return postAnswerInsights.getTaggedScenarios(tag);
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 216: Explanation ratings ═══
-    rateExplanation: (handId, rating, feedback) => {
-      try {
-        postAnswerInsights.rateExplanation(handId, rating, feedback);
-      } catch (e) {
-        console.warn('[App] Handled exception:', e?.message || e);
-      }
-    },
-    // ═══ PHASE 218: Frequency-weighted scoring ═══
-    calculateFrequencyWeightedScore: (chosen, handActions) => {
-      try {
-        return postAnswerInsights.calculateFrequencyWeightedScore(chosen, handActions);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 219: Challenge mode ═══
-    initChallengeMode: (config) => {
-      try {
-        return postAnswerInsights.initChallengeMode(config);
-      } catch (e) {
-        return null;
-      }
-    },
-    recordChallengeAnswer: (isCorrect, timeMs) => {
-      try {
-        return postAnswerInsights.recordChallengeAnswer(isCorrect, timeMs);
-      } catch (e) {
-        return null;
-      }
-    },
-    getChallengeResults: () => {
-      try {
-        return postAnswerInsights.getChallengeResults();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 220: Achievements ═══
-    checkAchievements: () => {
-      try {
-        return postAnswerInsights.checkAchievements();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 221-222: Concept tree & drill recommendations ═══
-    getConceptDependencyTree: () => {
-      try {
-        return postAnswerInsights.getConceptDependencyTree();
-      } catch (e) {
-        return {};
-      }
-    },
-    getRecommendedDrills: () => {
-      try {
-        return postAnswerInsights.getRecommendedDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 224: Frequency balance ═══
-    getExpectedFrequencyBalance: () => {
-      try {
-        return postAnswerInsights.getExpectedFrequencyBalance();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 225: Smart recap ═══
-    generateSmartRecap: (qNum) => {
-      try {
-        return postAnswerInsights.generateSmartRecap(qNum);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 227: Cumulative deviation cost ═══
-    getCumulativeDeviationCost: () => {
-      try {
-        return postAnswerInsights.getCumulativeDeviationCost();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 229: Runout simulation ═══
-    simulateRunouts: (board, handStrength, street) => {
-      try {
-        return postAnswerInsights.simulateRunouts(board, handStrength, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 230: 3-bet defense matrix ═══
-    get3BetDefenseMatrix: () => {
-      try {
-        return postAnswerInsights.get3BetDefenseMatrix();
-      } catch (e) {
-        return {};
-      }
-    },
-    // ═══ PHASE 232: Sizing optimizer ═══
-    recommendBetSizing: (handStrength, street, texture, pot, stack) => {
-      try {
-        return postAnswerInsights.recommendBetSizing(handStrength, street, texture, pot, stack);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 236: Draw equity ═══
-    calculateDrawEquity: (handStrength, street) => {
-      try {
-        return postAnswerInsights.calculateDrawEquity(handStrength, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 237: Fold equity ═══
-    calculateFoldEquity: (betSize, potSize) => {
-      try {
-        return postAnswerInsights.calculateFoldEquity(betSize, potSize);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 238: EV calculator ═══
-    calculateActionEV: (action, equity, potSize, betSize, foldEquity) => {
-      try {
-        return postAnswerInsights.calculateActionEV(action, equity, potSize, betSize, foldEquity);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 239: Bluff ratio ═══
-    calculateOptimalBluffRatio: (betSizePct) => {
-      try {
-        return postAnswerInsights.calculateOptimalBluffRatio(betSizePct);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 240: Leaderboard ═══
-    getLeaderboardEntry: () => {
-      try {
-        return postAnswerInsights.getLeaderboardEntry();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 241: Training calendar ═══
-    getTrainingCalendar: () => {
-      try {
-        return postAnswerInsights.getTrainingCalendar();
-      } catch (e) {
-        return {};
-      }
-    },
-    getTrainingStreak: () => {
-      try {
-        return postAnswerInsights.getTrainingStreak();
-      } catch (e) {
-        return 0;
-      }
-    },
-    // ═══ PHASE 244: Board texture classification ═══
-    classifyBoardTexture: (board) => {
-      try {
-        return postAnswerInsights.classifyBoardTexture(board);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 245: Action tree ═══
-    generateActionTree: (handActions, heroHand) => {
-      try {
-        return postAnswerInsights.generateActionTree(handActions, heroHand);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 246: Range vs range ═══
-    getRangeVsRangeEquity: (heroRange, villainRange, boardType) => {
-      try {
-        return postAnswerInsights.getRangeVsRangeEquity(heroRange, villainRange, boardType);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 249: Tilt detection ═══
-    detectTilt: () => {
-      try {
-        return postAnswerInsights.detectTilt();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 250: Training dashboard ═══
-    getTrainingDashboard: () => {
-      try {
-        return postAnswerInsights.getTrainingDashboard();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 251: Structured explanation ═══
-    structuredExplanation,
-    // ═══ PHASE 254: Leak report ═══
-    generateLeakReport: () => {
-      try {
-        return postAnswerInsights.generateLeakReport();
-      } catch (e) {
-        return { leaks: [], summary: '' };
-      }
-    },
-    // ═══ PHASE 255: Session grade ═══
-    getSessionGrade: () => {
-      // 2026-07-19 AUDIT FIX (wave-1 E2E): the review screen graded via TWO
-      // systems at once — this returned postAnswerInsights's internal grade
-      // while other panels graded gtowScore, so one screen showed "C-" and
-      // "D" simultaneously. Single source of truth: grade the GTOW score.
-      try {
-        const score = Number(gtowScoring.gtowScore) || 0;
-        const GRADE_LABELS = {
-          S: 'GTO Master', 'A+': 'Elite', A: 'Excellent', 'B+': 'Strong',
-          B: 'Solid', 'C+': 'Developing', C: 'Learning', D: 'Struggling',
-          F: 'Review Fundamentals',
-        };
-        const g = getScoreGrade(score);
-        return { grade: g, label: GRADE_LABELS[g] || '', color: getScoreColor(score) };
-      } catch (e) {
-        return { grade: '-', label: 'N/A', color: '#64748b' };
-      }
-    },
-    // ═══ PHASE 256: Spot difficulty ═══
-    estimateSpotDifficulty: (frequencies, street, stackDepth, nodeType) => {
-      try {
-        return postAnswerInsights.estimateSpotDifficulty(
-          frequencies,
-          street,
-          stackDepth,
-          nodeType
-        );
-      } catch (e) {
-        return { difficulty: 3, label: 'Intermediate' };
-      }
-    },
-    // ═══ PHASE 257: Improvement velocity ═══
-    getImprovementVelocity: () => {
-      try {
-        return postAnswerInsights.getImprovementVelocity();
-      } catch (e) {
-        return { velocity: 0, trend: 'INSUFFICIENT_DATA' };
-      }
-    },
-    // ═══ PHASE 258: Drill prescription ═══
-    prescribeDrills: () => {
-      try {
-        return postAnswerInsights.prescribeDrills();
-      } catch (e) {
-        return [];
-      }
-    },
-    // ═══ PHASE 259: Frequency mastery ═══
-    getFrequencyMasteryScore: () => {
-      try {
-        return postAnswerInsights.getFrequencyMasteryScore();
-      } catch (e) {
-        return { score: 0, label: 'No data' };
-      }
-    },
-    // ═══ PHASE 260: Full session report ═══
-    generateSessionReport: () => {
-      try {
-        return postAnswerInsights.generateSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 261-270: Deep coaching intelligence ═══
-    getTeachingPrinciple: (street, nodeType, correctAction, handStrength, texture) => {
-      try {
-        const fromBoundary = postAnswerInsights.getTeachingPrinciple(
-          street,
-          nodeType,
-          correctAction,
-          handStrength,
-          texture
-        );
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        const act = String(correctAction || '').toLowerCase();
-        if (act.includes('fold')) {
-          return {
-            principle: `On the ${st}, disciplined folds preserve stack EV when range equity falls below pot-odds continuation thresholds.`,
-          };
-        }
-        if (act.includes('bet') || act.includes('raise') || act.includes('all')) {
-          return {
-            principle: `Proactive aggression on the ${st} leverages range and nut advantage to deny villain equity and build geometric pot growth.`,
-          };
-        }
-        return {
-          principle: `Pot-control and range protection on the ${st} keep villain's bluffs live while preventing bloated pots out of equilibrium.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionReminder: (heroPosition, street, nodeType) => {
-      try {
-        const fromBoundary = postAnswerInsights.getPositionReminder(heroPosition, street, nodeType);
-        if (fromBoundary) return fromBoundary;
-        const pos = String(heroPosition || '').toUpperCase();
-        if (!pos) return null;
-        const isOOP = pos === 'SB' || pos === 'BB' || pos === 'UTG' || pos === 'EP';
-        return {
-          tip: isOOP
-            ? `Acting from ${pos} requires tighter polarization and higher check frequencies to protect your capped lines.`
-            : `Acting in position from ${pos} grants superior equity realization-utilize positional leverage to pressure capped checks.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getTextureStrategyGuide: (texture, street, heroPosition, villainPosition) => {
-      try {
-        const fromBoundary = postAnswerInsights.getTextureStrategyGuide(
-          texture,
-          street,
-          heroPosition,
-          villainPosition
-        );
-        if (fromBoundary) return fromBoundary;
-        if (!texture) return null;
-        const texStr =
-          typeof texture === 'string'
-            ? texture
-            : [texture.suitTexture, texture.connectTexture].filter(Boolean).join(' ');
-        if (!texStr) return null;
-        const lower = texStr.toLowerCase();
-        return {
-          strategy: lower.includes('monotone') || lower.includes('dynamic') || lower.includes('wet')
-            ? `Dynamic / ${texStr} boards compress range advantage-size down or check more frequently without nut blockers.`
-            : `Static / ${texStr} boards favor the preflop aggressor-employ high-frequency small c-bets to deny raw overcard equity.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getSPRStrategyGuide: (estimatedPot, stackDepth) => {
-      try {
-        const fromBoundary = postAnswerInsights.getSPRStrategyGuide(estimatedPot, stackDepth);
-        if (fromBoundary) return fromBoundary;
-        const pot = Number(estimatedPot) || 6;
-        const stack = Number(stackDepth) || 100;
-        const spr = pot > 0 ? stack / pot : 10;
-        if (!Number.isFinite(spr) || spr <= 0) return null;
-        return {
-          spr,
-          guidance:
-            spr <= 3
-              ? 'Low SPR commitment zone-top pair+ and high-equity draws play for stacks across 1-2 geometric streets.'
-              : spr <= 8
-                ? 'Medium SPR-two-pair+ targets full commitment while single-pair hands require selective pot control.'
-                : 'Deep SPR-nut advantage dominates; avoid over-committing one-pair hands against multi-street polar aggression.',
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getVillainRangeNarration: (street, nodeType, villainActions) => {
-      try {
-        const fromBoundary = postAnswerInsights.getVillainRangeNarration(street, nodeType, villainActions);
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        const nd = String(nodeType || '').toLowerCase();
-        return {
-          narration: nd.includes('3bet')
-            ? `In 3-bet configurations on the ${st}, villain's range is condensed toward broadways, suited aces, and medium-to-high pocket pairs.`
-            : `On the ${st}, villain's continuing range weights suited connectors, pocket pairs, and high-card broadways that interact with board texture.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiStreetPlanningGuide: (
-      street,
-      handStrength,
-      optimalAction,
-      estimatedPot,
-      stackDepth
-    ) => {
-      try {
-        const fromBoundary = postAnswerInsights.getMultiStreetPlanningGuide(
-          street,
-          handStrength,
-          optimalAction,
-          estimatedPot,
-          stackDepth
-        );
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        if (st === 'river') {
-          return {
-            plan: 'Final street decision-evaluate blocker removal against villain’s folding and bluff-catching thresholds.',
-          };
-        }
-        return {
-          plan: `Plan turn/river barrel runouts before acting on the ${st}: identify which rank/suit shifts accelerate aggression vs check-back.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getFrequencyCorrectionPrompt: () => {
-      try {
-        return postAnswerInsights.getFrequencyCorrectionPrompt();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTiltRecoveryAdvice: () => {
-      try {
-        return postAnswerInsights.getTiltRecoveryAdvice();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionPacingAnalysis: () => {
-      try {
-        return postAnswerInsights.getSessionPacingAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    estimateSpotDifficultyEnhanced: (
-      frequencies,
-      street,
-      stackDepth,
-      nodeType,
-      heroPosition,
-      villainPosition,
-      handStrength,
-      texture
-    ) => {
-      try {
-        return postAnswerInsights.estimateSpotDifficultyEnhanced(
-          frequencies,
-          street,
-          stackDepth,
-          nodeType,
-          heroPosition,
-          villainPosition,
-          handStrength,
-          texture
-        );
-      } catch (e) {
-        return { difficulty: 3, label: 'Intermediate' };
-      }
-    },
-    // ═══ PHASE 271-280: Advanced coaching + analytics ═══
-    classifyHandStrength: (handCategory, boardTexture, street) => {
-      try {
-        return postAnswerInsights.classifyHandStrength(handCategory, boardTexture, street);
-      } catch (e) {
-        return null;
-      }
-    },
-    estimateEquityVsRange: (handCategory, street, nodeType, heroPosition, villainPosition) => {
-      try {
-        return postAnswerInsights.estimateEquityVsRange(
-          handCategory,
-          street,
-          nodeType,
-          heroPosition,
-          villainPosition
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getActionEVComparison: (frequencies, correctAction, selectedAction) => {
-      try {
-        return postAnswerInsights.getActionEVComparison(
-          frequencies,
-          correctAction,
-          selectedAction
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getSolverLineComparison: (selectedAction, correctAction, frequencies, street, nodeType) => {
-      try {
-        return postAnswerInsights.getSolverLineComparison(
-          selectedAction,
-          correctAction,
-          frequencies,
-          street,
-          nodeType
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getConceptMasteryReport: () => {
-      try {
-        return postAnswerInsights.getConceptMasteryReport();
-      } catch (e) {
-        return { concepts: [], overallMastery: 0 };
-      }
-    },
-    generateHints: (frequencies, street, nodeType, handCategory, heroPosition, texture) => {
-      try {
-        return postAnswerInsights.generateHints(
-          frequencies,
-          street,
-          nodeType,
-          handCategory,
-          heroPosition,
-          texture
-        );
-      } catch (e) {
-        return { hints: [], currentLevel: 0, maxLevel: 0 };
-      }
-    },
-    getRunoutImpactPreview: (handCategory, street, correctAction, boardTexture) => {
-      try {
-        return postAnswerInsights.getRunoutImpactPreview(
-          handCategory,
-          street,
-          correctAction,
-          boardTexture
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getMixedFrequencyDrillData: () => {
-      try {
-        return postAnswerInsights.getMixedFrequencyDrillData();
-      } catch (e) {
-        return { mixedSpots: [], needsPractice: false };
-      }
-    },
-    getHandCategoryBreakdown: () => {
-      try {
-        return postAnswerInsights.getHandCategoryBreakdown();
-      } catch (e) {
-        return { categories: [] };
-      }
-    },
-    getSessionComparison: (previousSessionData) => {
-      try {
-        return postAnswerInsights.getSessionComparison(previousSessionData);
-      } catch (e) {
-        return null;
-      }
-    },
-    // ═══ PHASE 281-290: Advanced analytics + coaching ═══
-    getPreDecisionPreview: (handCategory, street, nodeType, heroPosition, frequencies) => {
-      try {
-        return postAnswerInsights.getPreDecisionPreview(
-          handCategory,
-          street,
-          nodeType,
-          heroPosition,
-          frequencies
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getRunningActionFrequencies: () => {
-      try {
-        return postAnswerInsights.getRunningActionFrequencies();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeClusters: () => {
-      try {
-        return postAnswerInsights.getMistakeClusters();
-      } catch (e) {
-        return { clusters: [], totalMistakes: 0 };
-      }
-    },
-    getBoardCoverageAnalysis: () => {
-      try {
-        return postAnswerInsights.getBoardCoverageAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBluffToValueRatio: () => {
-      try {
-        return postAnswerInsights.getBluffToValueRatio();
-      } catch (e) {
-        return null;
-      }
-    },
-    getEVLossHeatmap: () => {
-      try {
-        return postAnswerInsights.getEVLossHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    getQuickFireReviewCards: () => {
-      try {
-        return postAnswerInsights.getQuickFireReviewCards();
-      } catch (e) {
-        return [];
-      }
-    },
-    generateFrequencyQuizQuestion: () => {
-      try {
-        return postAnswerInsights.generateFrequencyQuizQuestion();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionLeaderboard: () => {
-      try {
-        return postAnswerInsights.getPositionLeaderboard();
-      } catch (e) {
-        return null;
-      }
-    },
-    generateCoachingSummary: () => {
-      try {
-        return postAnswerInsights.generateCoachingSummary();
-      } catch (e) {
-        return { summary: '', tips: [] };
-      }
-    },
+    // Memoized/static session report helpers (replaces 159 dead unmemoized wrappers)
+    getSessionGrade,
+    getComprehensiveSessionReport: NOOP_INSIGHT,
+    getSessionSummaryCard: NOOP_INSIGHT,
+    getEndgameReport: NOOP_INSIGHT,
 
-    // Phase 291-300: Advanced Training Intelligence II
-    getStreakAnalysis: () => {
-      try {
-        return postAnswerInsights.getStreakAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTimePressureAnalysis: () => {
-      try {
-        return postAnswerInsights.getTimePressureAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getRangeConstructionDrill: (position, nodeType) => {
-      try {
-        const fromBoundary = postAnswerInsights.getRangeConstructionDrill(position, nodeType);
-        if (fromBoundary) return fromBoundary;
-        const pos = String(position || 'CO').toUpperCase();
-        const is3Bet = String(nodeType || '').toLowerCase().includes('3bet');
-        return {
-          tip: is3Bet
-            ? `From ${pos} in 3-bet nodes, construct a balanced linear-or-polar range anchored around suited wheel/broadway blockers.`
-            : `Opening and continuing from ${pos} favors suited connectivity and high-card blockers that retain playability across runouts.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getExploitativeAdjustments: () => {
-      try {
-        return postAnswerInsights.getExploitativeAdjustments();
-      } catch (e) {
-        return null;
-      }
-    },
-    getICMPressureAnalysis: (stackSize, avgStack, playersLeft, payoutSpots) => {
-      try {
-        return postAnswerInsights.getICMPressureAnalysis(
-          stackSize,
-          avgStack,
-          playersLeft,
-          payoutSpots
-        );
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiGameTypeStats: () => {
-      try {
-        return postAnswerInsights.getMultiGameTypeStats();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBettingSizeAnalysis: () => {
-      try {
-        return postAnswerInsights.getBettingSizeAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getHandReadingDrill: (street, villainActions) => {
-      try {
-        const fromBoundary = postAnswerInsights.getHandReadingDrill(street, villainActions);
-        if (fromBoundary) return fromBoundary;
-        const st = String(street || 'flop').toLowerCase();
-        return {
-          keyPrinciple: `Narrow villain's ${st} range by discounting combinations that would have taken a different sizing or line on earlier actions.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getVarianceSimulator: (winRate, sampleSize) => {
-      try {
-        return postAnswerInsights.getVarianceSimulator(winRate, sampleSize);
-      } catch (e) {
-        return null;
-      }
-    },
-    getPerformanceTrendAnalysis: () => {
-      try {
-        return postAnswerInsights.getPerformanceTrendAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 301-310: Advanced Training Intelligence III
-    getOptimalLineNarration: (
-      correctAction,
-      frequencies,
-      street,
-      nodeType,
-      heroPosition,
-      handCategory
-    ) => {
-      try {
-        const fromBoundary = postAnswerInsights.getOptimalLineNarration(
-          correctAction,
-          frequencies,
-          street,
-          nodeType,
-          heroPosition,
-          handCategory
-        );
-        if (fromBoundary) return fromBoundary;
-        if (!correctAction) return null;
-        const st = String(street || 'flop').toLowerCase();
-        const pos = heroPosition ? ` from ${heroPosition}` : '';
-        return {
-          narration: `GTO equilibrium selects ${correctAction}${pos} on the ${st} to maximize EV across all range combinations.`,
-        };
-      } catch (e) {
-        return null;
-      }
-    },
-    getStreetTransitionAnalysis: () => {
-      try {
-        return postAnswerInsights.getStreetTransitionAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDefenseFrequencyCheck: () => {
-      try {
-        return postAnswerInsights.getDefenseFrequencyCheck();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPolarizationIndex: () => {
-      try {
-        return postAnswerInsights.getPolarizationIndex();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMistakeRecoveryRate: () => {
-      try {
-        return postAnswerInsights.getMistakeRecoveryRate();
-      } catch (e) {
-        return null;
-      }
-    },
-    getConceptQuiz: () => {
-      try {
-        return postAnswerInsights.getConceptQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionMilestones: () => {
-      try {
-        return postAnswerInsights.getSessionMilestones();
-      } catch (e) {
-        return [];
-      }
-    },
-    getAdaptiveDrillRecommendation: () => {
-      try {
-        return postAnswerInsights.getAdaptiveDrillRecommendation();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCriticalHandHighlights: () => {
-      try {
-        return postAnswerInsights.getCriticalHandHighlights();
-      } catch (e) {
-        return null;
-      }
-    },
-    getComprehensiveSessionReport: () => {
-      try {
-        return postAnswerInsights.getComprehensiveSessionReport();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 311-320: Training Edge Features
-    getNodeTypeBreakdown: () => {
-      try {
-        return postAnswerInsights.getNodeTypeBreakdown();
-      } catch (e) {
-        return null;
-      }
-    },
-    getActionTimeline: () => {
-      try {
-        return postAnswerInsights.getActionTimeline();
-      } catch (e) {
-        return null;
-      }
-    },
-    getStreetSpecificLeaks: () => {
-      try {
-        return postAnswerInsights.getStreetSpecificLeaks();
-      } catch (e) {
-        return null;
-      }
-    },
-    getOverbetAnalysis: () => {
-      try {
-        return postAnswerInsights.getOverbetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCheckRaiseAnalysis: () => {
-      try {
-        return postAnswerInsights.getCheckRaiseAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getCBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPositionPairAnalysis: () => {
-      try {
-        return postAnswerInsights.getPositionPairAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getFrequencyConvergenceTracker: () => {
-      try {
-        return postAnswerInsights.getFrequencyConvergenceTracker();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSmartSessionLength: () => {
-      try {
-        return postAnswerInsights.getSmartSessionLength();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTrainingPlan: () => {
-      try {
-        return postAnswerInsights.getTrainingPlan();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 321-330: Polish & Competitive Edge
-    getHandStrengthDistribution: () => {
-      try {
-        return postAnswerInsights.getHandStrengthDistribution();
-      } catch (e) {
-        return null;
-      }
-    },
-    getAggressionProfile: () => {
-      try {
-        return postAnswerInsights.getAggressionProfile();
-      } catch (e) {
-        return null;
-      }
-    },
-    getWinRateByHandCategory: () => {
-      try {
-        return postAnswerInsights.getWinRateByHandCategory();
-      } catch (e) {
-        return null;
-      }
-    },
-    getTightLooseProfile: () => {
-      try {
-        return postAnswerInsights.getTightLooseProfile();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBluffSpotAnalysis: () => {
-      try {
-        return postAnswerInsights.getBluffSpotAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getValueBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getValueBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionSummaryCard: () => {
-      try {
-        return postAnswerInsights.getSessionSummaryCard();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDifficultyProgression: () => {
-      try {
-        return postAnswerInsights.getDifficultyProgression();
-      } catch (e) {
-        return null;
-      }
-    },
-    getWeaknessHeatmap: () => {
-      try {
-        return postAnswerInsights.getWeaknessHeatmap();
-      } catch (e) {
-        return null;
-      }
-    },
-    getGTOComplianceScore: () => {
-      try {
-        return postAnswerInsights.getGTOComplianceScore();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 331-340: Ultimate Training Intelligence
-    getRangeBalanceScore: () => {
-      try {
-        return postAnswerInsights.getRangeBalanceScore();
-      } catch (e) {
-        return null;
-      }
-    },
-    getCheckBackAnalysis: () => {
-      try {
-        return postAnswerInsights.getCheckBackAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getDonkBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getDonkBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getMultiWayPotAnalysis: () => {
-      try {
-        return postAnswerInsights.getMultiWayPotAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getThinValueFrequency: () => {
-      try {
-        return postAnswerInsights.getThinValueFrequency();
-      } catch (e) {
-        return null;
-      }
-    },
-    getProtectionBetAnalysis: () => {
-      try {
-        return postAnswerInsights.getProtectionBetAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getShowdownAnalysis: () => {
-      try {
-        return postAnswerInsights.getShowdownAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getRiverDecisionQuality: () => {
-      try {
-        return postAnswerInsights.getRiverDecisionQuality();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPreFlopLeaks: () => {
-      try {
-        return postAnswerInsights.getPreFlopLeaks();
-      } catch (e) {
-        return null;
-      }
-    },
-    getSessionProgressionChart: () => {
-      try {
-        return postAnswerInsights.getSessionProgressionChart();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 341-350: Mastery & Deep Analysis
-    getEquityRealizationAnalysis: () => {
-      try {
-        return postAnswerInsights.getEquityRealizationAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPotControlAnalysis: () => {
-      try {
-        return postAnswerInsights.getPotControlAnalysis();
-      } catch (e) {
-        return null;
-      }
-    },
-    getBoardTextureQuiz: () => {
-      try {
-        return postAnswerInsights.getBoardTextureQuiz();
-      } catch (e) {
-        return null;
-      }
-    },
-    getStackDepthStrategy: (effectiveStack) => {
-      try {
-        return postAnswerInsights.getStackDepthStrategy(effectiveStack);
-      } catch (e) {
-        return null;
-      }
-    },
-    getMixedStrategyAccuracy: () => {
-      try {
-        return postAnswerInsights.getMixedStrategyAccuracy();
-      } catch (e) {
-        return null;
-      }
-    },
-    getEndgameReport: () => {
-      try {
-        return postAnswerInsights.getEndgameReport();
-      } catch (e) {
-        return null;
-      }
-    },
-    getPlaystyleEvolution: () => {
-      try {
-        return postAnswerInsights.getPlaystyleEvolution();
-      } catch (e) {
-        return null;
-      }
-    },
-    getKeyConceptReminders: (street, nodeType, heroPosition) => {
-      try {
-        return postAnswerInsights.getKeyConceptReminders(street, nodeType, heroPosition);
-      } catch (e) {
-        return null;
-      }
-    },
-    getNextSessionPrep: () => {
-      try {
-        return postAnswerInsights.getNextSessionPrep();
-      } catch (e) {
-        return null;
-      }
-    },
-    getUltimatePlayerRating: () => {
-      try {
-        return postAnswerInsights.getUltimatePlayerRating();
-      } catch (e) {
-        return null;
-      }
-    },
-
-    // Phase 356: Post-session game tree. Until it has an authenticated report
-    // endpoint this compatibility callback returns no browser-authored tree.
-    buildDetailedGameTree: (spotData, heroHand, heroPosition, villainPosition, street) => {
-      try {
-        return postAnswerInsights.buildDetailedGameTree(
-          spotData,
-          heroHand,
-          heroPosition,
-          villainPosition,
-          street
-        );
-      } catch (e) {
-        return null;
-      }
-    },
+    // PvP Blitz Match state
+    pvpMatchCode,
+    pvpShotClockSec,
+    pvpMatchSettlement,
 
     // Actions
     submitAnswer,
+    loadLinkedNodeInline,
     nextQuestion,
     retryAnswerPersistence,
     retryTransition: nextQuestion,

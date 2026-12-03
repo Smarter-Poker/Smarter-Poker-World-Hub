@@ -52,6 +52,216 @@ export {
   validatePersistedContinuationDecisionForDifficulty,
 };
 
+const V31_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const V31_CARD_RE = /^[2-9TJQKA][cdhs]$/;
+
+function v31TreePrefixOf(scenarioHash) {
+  const parts = String(scenarioHash || '').split(':');
+  if (parts.length < 3 || parts[0] !== 'v31') return null;
+  return `${parts[0]}:${parts[1]}:${parts[2]}:`;
+}
+
+function escapeV31LikePrefix(prefix) {
+  return String(prefix || '').replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+function isV31ContinuationRequest(parentQuestion, body = {}) {
+  const parentHash = String(
+    parentQuestion?.scenario?.scenarioHash
+    || parentQuestion?.solverProvenance?.scenarioHash
+    || '',
+  ).trim();
+  const bodyHash = typeof body?.scenarioHash === 'string' ? body.scenarioHash.trim() : '';
+  const bodyArtifactId = typeof body?.artifactId === 'string' ? body.artifactId.trim() : '';
+  return parentHash.startsWith('v31:')
+    || bodyHash.startsWith('v31:')
+    || (Boolean(bodyArtifactId) && V31_UUID_RE.test(bodyArtifactId));
+}
+
+function isV31RecoveredSnapshotValid(parentQuestion, childQuestion) {
+  const parentHash = String(parentQuestion?.scenario?.scenarioHash || parentQuestion?.solverProvenance?.scenarioHash || '');
+  const childHash = String(childQuestion?.scenario?.scenarioHash || childQuestion?.solverProvenance?.scenarioHash || '');
+  const parentPrefix = v31TreePrefixOf(parentHash);
+  const childPrefix = v31TreePrefixOf(childHash);
+  if (!parentPrefix || parentPrefix !== childPrefix) return false;
+  const parentBoard = firstCardSet(parentQuestion?.scenario?.boardCards, parentQuestion?.boardCards);
+  const childBoard = firstCardSet(childQuestion?.scenario?.boardCards, childQuestion?.boardCards);
+  if (childBoard.length !== parentBoard.length + 1) return false;
+  return parentBoard.every((card, idx) => childBoard[idx] === card);
+}
+
+async function resolveV31NextStreetContinuation({
+  supabase,
+  parentQuestion,
+  persistedAnswerId,
+  gameId,
+  body = {},
+}) {
+  const [spotMod, questionMod, contractMod] = await Promise.all([
+    import('../../../src/lib/training/pioV31Spot.mjs'),
+    import('../../../src/lib/training/pioV31Question.mjs'),
+    import('../../../src/lib/training/questionContract.mjs'),
+  ]);
+  const { readPioV31Spot } = spotMod;
+  const { buildPioV31Question } = questionMod;
+  const { enforceTrainingQuestionContract, isTrainingQuestionValid } = contractMod;
+
+  let parentScenarioHash = String(
+    parentQuestion?.scenario?.scenarioHash
+    || parentQuestion?.solverProvenance?.scenarioHash
+    || (typeof body?.scenarioHash === 'string' ? body.scenarioHash.trim() : ''),
+  ).trim();
+  const requestedArtifactId = typeof body?.artifactId === 'string' && V31_UUID_RE.test(body.artifactId.trim())
+    ? body.artifactId.trim()
+    : (typeof parentQuestion?.solverProvenance?.artifactId === 'string' && V31_UUID_RE.test(parentQuestion.solverProvenance.artifactId)
+      ? parentQuestion.solverProvenance.artifactId
+      : '');
+  let parentGameType = null;
+  let parentNodePath = String(parentQuestion?.scenario?.solverNode || '').trim();
+  let parentStreet = String(parentQuestion?.scenario?.street || parentQuestion?.street || '').toLowerCase();
+
+  if ((!parentScenarioHash.startsWith('v31:') || !parentNodePath || !parentGameType) && requestedArtifactId) {
+    const { data: parentRow } = await runTrainingPersistenceQuery(
+      () => supabase
+        .from('solved_spots_gold')
+        .select('id, scenario_hash, game_type, street, strategy_matrix_v2, quality_status')
+        .eq('id', requestedArtifactId)
+        .eq('quality_status', 'validated')
+        .maybeSingle(),
+      { label: 'NextStreet:v31-parent-read' },
+    );
+    if (parentRow) {
+      if (!parentScenarioHash.startsWith('v31:') && typeof parentRow.scenario_hash === 'string') {
+        parentScenarioHash = parentRow.scenario_hash;
+      }
+      parentGameType = parentRow.game_type || null;
+      const pNode = parentRow.strategy_matrix_v2?.nodes?.[0];
+      if (!parentNodePath && typeof pNode?.complete_public_state?.node === 'string') {
+        parentNodePath = pNode.complete_public_state.node;
+      }
+      if (!parentStreet && parentRow.street) {
+        parentStreet = String(parentRow.street).toLowerCase();
+      }
+    }
+  }
+
+  const treePrefix = v31TreePrefixOf(parentScenarioHash);
+  if (!treePrefix) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'TRAINING_CONTINUATION_V31_PREFIX_INVALID',
+      error: 'Unable to resolve V31 multi-street tree prefix for this spot.',
+    };
+  }
+
+  const parentBoard = firstCardSet(parentQuestion?.scenario?.boardCards, parentQuestion?.boardCards);
+  const resolvedStreet = parentStreet || (parentBoard.length === 3 ? 'flop' : parentBoard.length === 4 ? 'turn' : 'river');
+  const targetNextStreet = resolvedStreet === 'flop' ? 'turn' : resolvedStreet === 'turn' ? 'river' : null;
+  if (!targetNextStreet) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'TRAINING_CONTINUATION_TERMINAL_STREET',
+      error: 'This hand is already on the river.',
+    };
+  }
+
+  const holding = Array.isArray(parentQuestion?.heroCards) && parentQuestion.heroCards.length === 2
+    ? parentQuestion.heroCards.map((c) => String(c || '').trim())
+    : null;
+  if (!holding || holding.some((c) => !V31_CARD_RE.test(c))) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'TRAINING_CONTINUATION_HOLDING_INVALID',
+      error: 'Parent V31 holding is missing or invalid.',
+    };
+  }
+
+  const policyActions = Array.isArray(parentQuestion?.solverPolicy?.actions)
+    ? parentQuestion.solverPolicy.actions
+    : [];
+  const matchedPolicyAction = policyActions.find(
+    (a) => String(a?.id || '').toLowerCase() === String(persistedAnswerId || '').toLowerCase(),
+  );
+  const bodyActionCode = typeof body?.action === 'string' && /^[a-z0-9_:-]{1,24}$/i.test(body.action.trim())
+    ? body.action.trim()
+    : '';
+  const actionToken = String(matchedPolicyAction?.sourceCode || bodyActionCode || '').trim();
+  const requestedCard = typeof body?.card === 'string' && V31_CARD_RE.test(body.card.trim())
+    ? body.card.trim()
+    : '';
+  const parentHeroPosition = String(parentQuestion?.scenario?.heroPosition || '').toUpperCase();
+
+  const escapedPrefix = escapeV31LikePrefix(treePrefix);
+  const childResult = await runTrainingPersistenceQuery(
+    () => {
+      let q = supabase
+        .from('solved_spots_gold')
+        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+        .eq('quality_status', 'validated')
+        .eq('street', targetNextStreet)
+        .like('scenario_hash', `${escapedPrefix}%`)
+        .order('scenario_hash', { ascending: true })
+        .limit(80);
+      if (parentGameType) q = q.eq('game_type', parentGameType);
+      return q;
+    },
+    { label: 'NextStreet:v31-children-read' },
+  );
+
+  const rawRows = Array.isArray(childResult?.data) ? childResult.data : [];
+  const holdingSet = new Set(holding);
+  const scoredCandidates = [];
+
+  for (const row of rawRows) {
+    const read = readPioV31Spot(row);
+    if (!read.ok || !Array.isArray(read.spot?.servingBlockers) || read.spot.servingBlockers.length > 0) continue;
+    const childBoard = Array.isArray(read.spot.board) ? read.spot.board : [];
+    if (childBoard.length !== parentBoard.length + 1) continue;
+    if (!parentBoard.every((card, idx) => childBoard[idx] === card)) continue;
+    const newCard = childBoard[childBoard.length - 1];
+    if (holdingSet.has(newCard)) continue;
+    if (requestedCard && newCard !== requestedCard) continue;
+
+    const childNodePath = String(read.node?.complete_public_state?.node || '');
+    const exactActionMatch = Boolean(
+      parentNodePath && actionToken && (
+        childNodePath === `${parentNodePath}:${actionToken}`
+        || childNodePath.startsWith(`${parentNodePath}:${actionToken}:`)
+      ),
+    );
+    const descendantMatch = Boolean(parentNodePath && childNodePath.startsWith(`${parentNodePath}:`));
+    if (parentNodePath && !descendantMatch) continue;
+    const sameHero = Boolean(parentHeroPosition && String(read.spot.heroPosition || '').toUpperCase() === parentHeroPosition);
+
+    const priority = (exactActionMatch ? 100 : 0) + (sameHero ? 20 : 0) - childNodePath.length * 0.01;
+    scoredCandidates.push({ row, childBoard, priority });
+  }
+
+  scoredCandidates.sort((a, b) => b.priority - a.priority);
+
+  for (const candidate of scoredCandidates) {
+    const built = buildPioV31Question(candidate.row, holding, { gameId });
+    if (!built.ok || !built.question) continue;
+    const enforced = enforceTrainingQuestionContract(built.question);
+    if (!isTrainingQuestionValid(enforced)) continue;
+    return {
+      ok: true,
+      canonicalQuestion: enforced,
+      nextBoard: candidate.childBoard,
+    };
+  }
+
+  return {
+    ok: false,
+    status: 422,
+    code: 'TRAINING_CONTINUATION_SOLVER_MISS',
+    error: 'No validated V31 next-street node matches this board, action, and holding.',
+  };
+}
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -201,23 +411,27 @@ export default async function handler(req, res) {
           code: 'TRAINING_CONTINUATION_ALREADY_ANSWERED',
         });
       }
-      const existingGameConfig = pioQueryService.getGameConfig(receiptPayload.gameId);
-      if (!existingGameConfig) {
-        return res.status(404).json({ success: false, error: 'Game config not found' });
-      }
-      const existingLineage = validateStrictTrainingContinuationSnapshotPair({
-        parentQuestion: parentSnapshot.question_data,
-        childQuestion: snapshot.question_data,
-        persistedAnswerId: precedingResult.data.answer_id,
-        difficultyMode: receiptPayload.difficultyMode,
-        gameConfig: existingGameConfig,
-      });
-      if (!existingLineage.ok) {
-        return res.status(existingLineage.status).json({
-          success: false,
-          error: existingLineage.error,
-          code: existingLineage.code,
+      const isV31Recovered = isV31ContinuationRequest(parentSnapshot.question_data, req.body)
+        && isV31RecoveredSnapshotValid(parentSnapshot.question_data, snapshot.question_data);
+      if (!isV31Recovered) {
+        const existingGameConfig = pioQueryService.getGameConfig(receiptPayload.gameId);
+        if (!existingGameConfig) {
+          return res.status(404).json({ success: false, error: 'Game config not found' });
+        }
+        const existingLineage = validateStrictTrainingContinuationSnapshotPair({
+          parentQuestion: parentSnapshot.question_data,
+          childQuestion: snapshot.question_data,
+          persistedAnswerId: precedingResult.data.answer_id,
+          difficultyMode: receiptPayload.difficultyMode,
+          gameConfig: existingGameConfig,
         });
+        if (!existingLineage.ok) {
+          return res.status(existingLineage.status).json({
+            success: false,
+            error: existingLineage.error,
+            code: existingLineage.code,
+          });
+        }
       }
       const servedQuestion = prepareTrainingQuestionForDelivery({
         canonicalQuestion: snapshot.question_data,
@@ -262,23 +476,35 @@ export default async function handler(req, res) {
       });
     }
 
-    const gameConfig = pioQueryService.getGameConfig(receiptPayload.gameId);
-    if (!gameConfig) {
-      return res.status(404).json({ success: false, error: 'Game config not found' });
+    let resolvedContinuation = null;
+    if (isV31ContinuationRequest(parentSnapshot.question_data, req.body)) {
+      resolvedContinuation = await resolveV31NextStreetContinuation({
+        supabase: getSupabase(),
+        parentQuestion: parentSnapshot.question_data,
+        persistedAnswerId: precedingResult.data.answer_id,
+        gameId: receiptPayload.gameId,
+        body: req.body,
+      });
+    } else {
+      const gameConfig = pioQueryService.getGameConfig(receiptPayload.gameId);
+      if (!gameConfig) {
+        return res.status(404).json({ success: false, error: 'Game config not found' });
+      }
+      deterministicEngine.setSupabaseClient(getSupabase());
+      const continuationResolution = await resolveStrictTrainingContinuation({
+        parentQuestion: parentSnapshot.question_data,
+        persistedAnswerId: precedingResult.data.answer_id,
+        gameConfig,
+        difficultyMode: receiptPayload.difficultyMode,
+        queryNextStreet: (request) => deterministicEngine.queryNextStreet(request),
+      });
+      resolvedContinuation = continuationResolution;
     }
-    deterministicEngine.setSupabaseClient(getSupabase());
-    const continuationResolution = await resolveStrictTrainingContinuation({
-      parentQuestion: parentSnapshot.question_data,
-      persistedAnswerId: precedingResult.data.answer_id,
-      gameConfig,
-      difficultyMode: receiptPayload.difficultyMode,
-      queryNextStreet: (request) => deterministicEngine.queryNextStreet(request),
-    });
-    if (!continuationResolution.ok) {
-      return res.status(continuationResolution.status).json({
+    if (!resolvedContinuation.ok) {
+      return res.status(resolvedContinuation.status).json({
         success: false,
-        error: continuationResolution.error,
-        code: continuationResolution.code,
+        error: resolvedContinuation.error,
+        code: resolvedContinuation.code,
       });
     }
     const {
@@ -286,7 +512,7 @@ export default async function handler(req, res) {
       lineage: continuationLineage,
       nextBoard,
       state,
-    } = continuationResolution;
+    } = resolvedContinuation;
 
     let persistedCanonicalQuestion;
     try {

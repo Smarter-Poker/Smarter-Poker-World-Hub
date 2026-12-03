@@ -52,6 +52,8 @@ function getSupabase() {
   return _supabase;
 }
 
+const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
+
 const ALLOWED_TYPES = new Set([
   'placement',
   'course_quiz',
@@ -109,7 +111,7 @@ export default async function handler(req, res) {
     // Ensure enrollment exists
     let { data: enrollment, error: enrollErr } = await supabase
       .from('academy_enrollments')
-      .select('*')
+      .select(ACADEMY_ENROLLMENT_COLUMNS)
       .eq('user_id', user.id)
       .maybeSingle();
     if (enrollErr) throw enrollErr;
@@ -127,7 +129,7 @@ export default async function handler(req, res) {
           },
           { onConflict: 'user_id' }
         )
-        .select('*')
+        .select(ACADEMY_ENROLLMENT_COLUMNS)
         .maybeSingle();
       if (createErr) throw createErr;
       enrollment = created;

@@ -10,10 +10,6 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming, reconcileAnswerKey, resolveSyncedHandForTrainingDrill, evaluateTrainingSpotWithHorseBrain } from '../../../src/utils/trainingApiUtils';
-import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
-import { applyDeterministicEnginePatches } from '../../../src/engines/deterministicEnginePatches';
-// 2026-07-19 engine-audit runtime patches (see that module's header)
-applyDeterministicEnginePatches(deterministicEngine);
 import { pioQueryService } from '../../../src/services/PIOQueryService';
 import { getGameConfig as getGameCfg } from '../../../src/config/gameConfigs';
 import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
@@ -70,6 +66,84 @@ import {
     cacheRowIsServingEligible,
     withPersistedCacheReceipt,
 } from '../../../src/lib/training/cacheTruthPersistence.mjs';
+
+// ●● Lazy DeterministicGTOEngine loader (off V31 hot path) ●●●●●●●●
+let _deterministicEnginePromise = null;
+async function loadDeterministicGTOEngine() {
+    if (!_deterministicEnginePromise) {
+        _deterministicEnginePromise = (async () => {
+            let engineMod;
+            let patchesMod;
+            if (
+                typeof __webpack_require__ === 'undefined'
+                && typeof require === 'function'
+                && typeof require.resolve !== 'function'
+            ) {
+                const engineSpec = ['..', '..', '..', 'src', 'engines', 'DeterministicGTOEngine'].join('/');
+                const patchesSpec = ['..', '..', '..', 'src', 'engines', 'deterministicEnginePatches'].join('/');
+                const reqFn = require;
+                engineMod = reqFn(engineSpec);
+                patchesMod = reqFn(patchesSpec);
+            } else {
+                [engineMod, patchesMod] = await Promise.all([
+                    import('../../../src/engines/DeterministicGTOEngine'),
+                    import('../../../src/engines/deterministicEnginePatches'),
+                ]);
+            }
+            const deterministicEngine = engineMod?.deterministicEngine || engineMod?.default?.deterministicEngine || engineMod?.default;
+            const applyDeterministicEnginePatches = patchesMod?.applyDeterministicEnginePatches || patchesMod?.default?.applyDeterministicEnginePatches;
+            if (deterministicEngine && typeof applyDeterministicEnginePatches === 'function') {
+                applyDeterministicEnginePatches(deterministicEngine);
+            }
+            return deterministicEngine;
+        })().catch((err) => {
+            _deterministicEnginePromise = null;
+            throw err;
+        });
+    }
+    return _deterministicEnginePromise;
+}
+
+const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
+    'artifactId',
+    'solverArtifactId',
+    'scenarioHash',
+    'solverScenarioHash',
+]);
+
+function stripPreAnswerSolverIdentifiers(value) {
+    if (Array.isArray(value)) return value.map(stripPreAnswerSolverIdentifiers);
+    if (!value || typeof value !== 'object') return value;
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+        if (ANTI_CHEAT_SOLVER_ID_KEYS.has(k)) continue;
+        out[k] = k === '_gradingContext' ? v : stripPreAnswerSolverIdentifiers(v);
+    }
+    return out;
+}
+
+function attachServerTiming(res) {
+    const start = Date.now();
+    const apply = () => {
+        if (!res.headersSent && typeof res.setHeader === 'function') {
+            res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+        }
+    };
+    if (typeof res.json === 'function') {
+        const origJson = res.json.bind(res);
+        res.json = (...args) => {
+            apply();
+            return origJson(...args);
+        };
+    }
+    if (typeof res.end === 'function') {
+        const origEnd = res.end.bind(res);
+        res.end = (...args) => {
+            apply();
+            return origEnd(...args);
+        };
+    }
+}
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -422,6 +496,7 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Vary', 'Authorization');
       withTiming(res);
+      attachServerTiming(res);
       if (!applyRateLimit(req, res, LIMITS.read)) return;
 
       // BUG-05 FIX: Include success:false for consistent client error parsing
@@ -453,10 +528,23 @@ export default async function handler(req, res) {
           duelToken: rawDuelToken,
           duelRole: rawDuelRole,
           createDuel: rawCreateDuel,
+          matchCode: rawMatchCode,
+          source: rawSource,
+          rated: rawRated,
           syncedHandId: rawSyncedHandId,
           attestationContinuationRule: rawAttestationContinuationRule,
           attestationContinuationPrecommit: rawAttestationContinuationPrecommit,
       } = req.query;
+      const competitiveAntiCheat = Boolean(
+          (typeof rawDuelToken === 'string' && rawDuelToken.trim().length > 0)
+          || String(rawCreateDuel || '') === '1'
+          || (typeof rawMatchCode === 'string' && rawMatchCode.trim().length > 0)
+          || String(rawSource || '').trim().toLowerCase() === 'pvp-blitz'
+          || String(rawSource || '').trim().toLowerCase() === 'daily-challenge'
+          || rawRated === true
+          || String(rawRated || '').trim().toLowerCase() === 'true'
+          || String(rawRated || '').trim() === '1',
+      );
       const gameId = sanitizeParam(rawGameId, 100);
       const syncedHandId = sanitizeParam(rawSyncedHandId, 120);
       const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
@@ -668,6 +756,9 @@ export default async function handler(req, res) {
                               format: effectiveFormat,
                           }))
                           : recovered.questions;
+                      const clientRecoveredQuestions = competitiveAntiCheat
+                          ? adaptedRecoveredQuestions.map((q) => stripPreAnswerSolverIdentifiers(q))
+                          : adaptedRecoveredQuestions;
                       return res.status(200).json({
                           success: true,
                           gameId,
@@ -676,8 +767,8 @@ export default async function handler(req, res) {
                           attemptId: recovered.attemptId,
                           sessionKind: recovered.sessionKind,
                           targetHands: recovered.targetHands,
-                          count: adaptedRecoveredQuestions.length,
-                          questions: adaptedRecoveredQuestions,
+                          count: clientRecoveredQuestions.length,
+                          questions: clientRecoveredQuestions,
                       });
                   }
               } catch (recoveryError) {
@@ -1018,9 +1109,10 @@ export default async function handler(req, res) {
 
               if (pioConfig && pioConfig.sourceOfTruth !== 'SCENARIO') {
                   // PIO/CHART ENGINE: Generate from real solver data
-                  // Inject service-role client so engine bypasses RLS
-                  deterministicEngine.setSupabaseClient(getSupabase());
                   try {
+                      const deterministicEngine = await loadDeterministicGTOEngine();
+                      // Inject service-role client so engine bypasses RLS
+                      deterministicEngine.setSupabaseClient(getSupabase());
                       // A warm mutable cache can hold a full browsing pool
                       // while containing zero exact continuation parents or
                       // zero fold hands from legacy sparse-chart caching.
@@ -1100,6 +1192,7 @@ export default async function handler(req, res) {
                   // SCENARIO/PSYCHOLOGY: Use DeterministicEngine for scenario questions too
                   // No AI fallback — engines handle all question generation
                   try {
+                      const deterministicEngine = await loadDeterministicGTOEngine();
                       // 2026-07-19 ENGINE AUDIT FIX: generateBatch destructures a
                       // single options object — the old positional call passed the
                       // level as the object, so gameConfig was undefined and ALL 20
@@ -1364,6 +1457,7 @@ export default async function handler(req, res) {
           let selectedCanonicalPairs = canonicalPairs.slice(0, questionCount);
           let attestationContinuationCohort = null;
           if (attestationContinuationPrecommit) {
+              const deterministicEngine = await loadDeterministicGTOEngine();
               deterministicEngine.setSupabaseClient(getSupabase());
               const cohortCollector = createTrainingAttestationCohortCollector();
               const cohort = await selectTrainingAttestationContinuationCohort({
@@ -1594,6 +1688,10 @@ export default async function handler(req, res) {
               }
           }
 
+          const clientDeliveredQuestions = competitiveAntiCheat
+              ? (finalDeliveredQuestions || []).map((q) => stripPreAnswerSolverIdentifiers(q))
+              : finalDeliveredQuestions;
+
           return res.status(200).json({
               success: true,
               gameId,
@@ -1602,8 +1700,8 @@ export default async function handler(req, res) {
               attemptId: delivery.attemptId,
               sessionKind: delivery.sessionKind,
               targetHands: delivery.targetHands,
-              count: finalDeliveredQuestions.length,
-              questions: finalDeliveredQuestions,
+              count: clientDeliveredQuestions.length,
+              questions: clientDeliveredQuestions,
               ...(effectiveVariant ? { variant: effectiveVariant } : {}),
               ...(effectiveBettingStructure ? { bettingStructure: effectiveBettingStructure } : {}),
               ...(effectiveFormat ? { format: effectiveFormat } : {}),

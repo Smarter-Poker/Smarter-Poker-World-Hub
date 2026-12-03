@@ -53,6 +53,9 @@ export default async function handler(req, res) {
       counts[member.group_id] = (counts[member.group_id] || 0) + 1;
       if (user && member.user_id === user.id) joined.add(member.group_id);
     });
+    if (!user) {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+    }
     return res.status(200).json({
       success: true,
       groups: (groups || []).map((group) => {
