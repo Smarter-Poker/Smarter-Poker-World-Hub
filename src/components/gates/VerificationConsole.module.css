@@ -24,6 +24,9 @@
 .help { left: 51%; top: 86%; width: 7%; height: 3%; }
 .liveLabel { position: absolute; left: 17.5%; top: 54.8%; width: 65%; height: 2.5%; background: #020b12; font-size: 2.9cqw; }
 .codePrefix { position: absolute; left: 18%; top: 58.4%; width: 8%; height: 3.5%; display: grid; place-items: center; background: #131b25; font-size: 2.7cqw; }
+.countrySelect { box-sizing: border-box; position: absolute; left: 17.4%; top: 57.9%; width: 9.8%; height: 4.7%; min-height: 0 !important; padding: 0 0.6cqw; border: 1px solid rgba(94, 146, 198, 0.45); border-radius: 3px; background: #0e1925; color: #eef5ff; font-family: inherit; font-size: clamp(11px, 2.5cqw, 15px); font-weight: 700; text-align: center; cursor: pointer; }
+.countrySelect:focus-visible { outline: 2px solid #45adff; outline-offset: -2px; }
+.countrySelect option { background: #0b1420; color: #eef5ff; }
 .rewardStatus { position: absolute; left: 20%; top: 46.8%; width: 60%; height: 5.5%; display: flex; align-items: center; justify-content: space-around; gap: 3%; font-size: 2.7cqw; text-align: center; }
 .rewardStatus span { width: 46%; background: #020b12; padding: 1cqw 0; }
 .completion { position: absolute; left: 17.5%; top: 57.3%; width: 65%; height: 5.7%; box-sizing: border-box; margin: 0; padding: 0.5cqw; background: #020b12; font-size: 2.6cqw; text-align: center; overflow-y: auto; }
@@ -55,3 +58,14 @@
 .confirmationMark { display: inline-block; width: 28px; height: 14px; border-left: 3px solid #49bcff; border-bottom: 3px solid #49bcff; transform: rotate(-45deg); }
 .confirmationRewards { display: grid; gap: 4px; padding: 12px 0; color: #e3d1a0; }
 .confirmationDestination { color: #8ea5bd; font-size: 12px; }
+
+.channelPanel { box-sizing: border-box; width: min(520px, 94%); margin: 10px 0 6px; padding: 12px 14px; border: 1px solid rgba(86, 112, 135, 0.65); border-top: 2px solid #2e9bff; border-radius: 6px; background: linear-gradient(160deg, #101b27, #050a11 72%); color: #e4edf7; font-family: 'Inter', sans-serif; }
+.channelTitle { margin: 0 0 10px; color: #9eb4ca; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.35; }
+.channelGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.channelBtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 8px 6px; border: 1px solid rgba(132, 157, 181, 0.35); border-radius: 4px; background: linear-gradient(180deg, #13202e, #08101a); color: #dce7f3; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+.channelBtn small { font-size: 10px; font-weight: 500; color: #879eb5; }
+.channelBtn:hover:not(:disabled) { border-color: rgba(73, 188, 255, 0.72); }
+.channelBtn:focus-visible { outline: 2px solid #45adff; outline-offset: 1px; }
+.channelBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+.channelBtnActive { border-color: #49bcff; background: linear-gradient(180deg, #133b63, #07192d); color: #ffffff; box-shadow: inset 0 1px rgba(154, 214, 255, 0.32); }
+.channelBtnActive small { color: #8bd2ff; }
