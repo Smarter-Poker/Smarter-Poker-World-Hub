@@ -42,6 +42,7 @@ import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs'
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
+import { defaultSignupNext } from '../../src/lib/signupExperience.mjs';
 import {
     cleanPromoTokenShape,
     readPendingPromoSignupToken,
@@ -542,11 +543,19 @@ export default function AuthCallback() {
 
 
                 // A Club Commander sign-in returns to Commander even when the
-                // account also carries a club invite.
+                // account also carries a club invite. Paid first touch, with no
+                // invite and no explicit next, continues to training. The typeof
+                // checks keep an isolated snippet on /hub when the helpers are
+                // not in scope.
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
-                    || '/hub';
+                    || ((typeof defaultSignupNext === 'function'
+                        && defaultSignupNext({
+                            firstTouch: typeof firstTouchMetadata === 'function' ? firstTouchMetadata() : null,
+                        }) === '/hub/training')
+                        ? '/hub/training'
+                        : '/hub');
                 const canForwardNext = destination !== '/hub' && (
                     typeof isSafeRelativePath === 'function'
                         ? isSafeRelativePath(destination)

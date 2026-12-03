@@ -393,10 +393,10 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_misconfigured' });
     }
 
-    const operator = await requireTriviaOperator(req, res, client);
-    if (!operator) return;
-
     try {
+        const operator = await requireTriviaOperator(req, res, client);
+        if (!operator) return;
+
         if (req.method === 'GET') {
             const queueMode = req.query?.queue === 'unaudited' ? 'unaudited' : 'review_queue';
             const rawPriority = typeof req.query?.priority === 'string' ? req.query.priority.trim() : '';
@@ -515,6 +515,9 @@ export default async function handler(req, res) {
         });
     } catch (err) {
         try { reportApiError(err, { route: '/api/admin/trivia-pool-curate' }); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'pool_curate_request_failed' });
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'pool_curate_request_failed' });
+        }
+        return undefined;
     }
 }

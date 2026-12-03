@@ -398,9 +398,11 @@ export default function Wishlist() {
                         </h2>
                         <div style={styles.priceRow}>
                           <span style={styles.price}>{formatUsd(priceUsd)}</span>
-                          <span style={styles.diamondPrice}>
-                            {priceDiamonds.toLocaleString()} Diamonds
-                          </span>
+                          {item.product_type === 'vip' && (
+                            <span style={styles.diamondPrice}>
+                              {priceDiamonds.toLocaleString()} Diamonds
+                            </span>
+                          )}
                         </div>
                         <div style={styles.actions}>
                           <Link

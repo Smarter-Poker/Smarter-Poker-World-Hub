@@ -52,7 +52,7 @@ body.world-poker-near-me .hgd-layout {
 
 body.world-poker-near-me .hgd-filter-console {
   position: sticky;
-  top: calc(88px + env(safe-area-inset-top, 0px));
+  top: calc(var(--sp-header-height, 56px) + 32px);
   min-width: 0;
 }
 

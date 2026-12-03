@@ -6,6 +6,8 @@ import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
+import { eventClockLabel, eventReminderClockLabel } from './eventSlots.mjs';
+import { TournamentRaceBar } from './TournamentLiveMoments';
 import {
     TOURNAMENT_TABS,
     buildBracketPathSummary,
@@ -667,7 +669,7 @@ export function TournamentMyRun({
                     ) : null}
                     {viewState === 'entered' ? (
                         <>
-                            <p className="tt-run__notice tc-ink--green">You Are In. We Send You A Push At 7:57 PM CT, And Round 1 Starts Automatically On This Page At 8:00 PM CT.</p>
+                            <p className="tt-run__notice tc-ink--green">{`You Are In. We Send You A Push At ${eventReminderClockLabel(tournament)}, And Round 1 Starts Automatically On This Page At ${eventClockLabel(tournament)}.`}</p>
                             <div className="tt-actions" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }} data-nightly-invite-friend="true">
                                 <TriviaGlassAction
                                     label={inviteStatus || 'Invite A Friend'}
@@ -1063,7 +1065,11 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
     return (
-        <section className="tt-play" aria-labelledby="tt-question-title">
+        <section
+            className="tt-play"
+            aria-labelledby="tt-question-title"
+            data-final-seconds={Number.isFinite(secondsLeft) && secondsLeft <= 5 && selected === null ? 'true' : undefined}
+        >
             <div className="trivia-play-topbar">
                 <div className="trivia-play-topbar__row">
                     <span className="trivia-play-topbar__count">
@@ -1080,7 +1086,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         label={`Question ${exactDiamonds(question?.position)} Of ${exactDiamonds(progress.total)}`}
                     />
                 ) : null}
-                {opponentPulse ? <OpponentProgressPulse pulse={opponentPulse} compact /> : null}
+                {opponentPulse ? <TournamentRaceBar session={session} pulse={opponentPulse} /> : null}
             </div>
             {syncing ? (
                 <div data-answer-syncing="true" role="status" aria-live="polite">

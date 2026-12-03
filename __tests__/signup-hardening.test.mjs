@@ -116,7 +116,8 @@ test('signup.js handleOAuthSignIn handles www → apex pre-flight', () => {
 });
 
 // Production provider and UI agree on exactly six digits.
-const { isEmailVerificationCode, installPromptDelay } = await import('../src/lib/signupExperience.mjs');
+const { isEmailVerificationCode, installPromptDelay, defaultSignupNext } = await import('../src/lib/signupExperience.mjs');
+const passwordStrength = await import('../src/lib/passwordStrength.js');
 test('email verification allows exactly six digits and refuses eight', () => {
     for (const code of ['123456', '000000']) assert.equal(isEmailVerificationCode(code), true);
     for (const code of ['', '1234', '12345', '1234567', '12623502', '00000000', '123456789', '1234ab56']) assert.equal(isEmailVerificationCode(code), false);
@@ -266,7 +267,8 @@ test('the verification screen passes the fresh six digits to Auth and renders re
             if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
             if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
             if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
-            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode };
+            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias: () => '' };
+            if (name.endsWith('/passwordStrength')) return passwordStrength;
             if (name.endsWith('/clubInvite')) return { resolveSignupClubPath: async () => invitedClub };
             if (name.endsWith('/SignupWelcome')) return { default: () => React.createElement('h2', null, 'Welcome To Smarter.Poker!') };
             if (name.endsWith('/supabase')) return { supabase: { auth: { verifyOtp: async payload => {
@@ -315,7 +317,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
     const { default: vm } = await import('node:vm');
     const signupOutcome = await import('../src/lib/signupOutcome.mjs');
     const { isExistingSignup } = signupOutcome;
-    const { isEmailVerificationCode } = await import('../src/lib/signupExperience.mjs');
+    const { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias } = await import('../src/lib/signupExperience.mjs');
     const { authSwitchHref } = await import('../src/lib/clubInvite.js');
     const pendingSignupCodes = await import('../src/lib/pendingSignupCodes.mjs');
     const authErrors = await import('../src/lib/authErrors.js');
@@ -356,9 +358,9 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
                 if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
                 if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
                 if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
-                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode };
+                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias };
                 if (name.endsWith('/clubInvite')) return { authSwitchHref, readPendingInvite: () => null, safeClubArenaPath: () => null };
-                if (name.endsWith('/passwordStrength')) return { validatePassword: async () => ({ ok: true }) };
+                if (name.endsWith('/passwordStrength')) return { ...passwordStrength, validatePassword: async () => ({ ok: true }) };
                 if (name.endsWith('/pendingSignupCodes.mjs')) return pendingSignupCodes;
                 if (name.endsWith('/authErrors')) return { ...authErrors, reportAuthError: (...args) => reported.push(args) };
                 if (name.endsWith('/supabase')) return { supabase: { auth: { signUp: async args => { signUpCalls.push(args); return result; } } } };

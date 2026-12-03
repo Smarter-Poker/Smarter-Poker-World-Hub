@@ -8,6 +8,10 @@ import styles from './RoundQuestionRecap.module.css';
 // One successful read per session per page view: the recap dialog and the My
 // Run card can both be mounted for the same round.
 const reviewCache = new Map();
+const LOCKED = Symbol('review_locked');
+// A round window is five minutes; retry a locked review on this cadence.
+export const RECAP_LOCKED_RETRY_MS = 15_000;
+const RECAP_LOCKED_MAX_TRIES = 40;
 
 async function loadReview(sessionId, signal) {
     if (reviewCache.has(sessionId)) return reviewCache.get(sessionId);
@@ -16,8 +20,9 @@ async function loadReview(sessionId, signal) {
         { method: 'GET', cache: 'no-store', signal },
     );
     const payload = await response.json().catch(() => null);
-    // 409 means the server has not released this round's review yet. That is
-    // the server's decision; the recap simply shows no question list.
+    // 409 means the server has not released this round's review yet (the
+    // round is still open for other matchups). The caller retries until it is.
+    if (response.status === 409) return LOCKED;
     if (!response.ok || payload?.success !== true || !Array.isArray(payload.items)) return null;
     reviewCache.set(sessionId, payload.items);
     return payload.items;
@@ -26,8 +31,9 @@ async function loadReview(sessionId, signal) {
 /**
  * Question-by-question round recap: each question with the player's answer
  * and the correct answer, inline. It shows only what /api/trivia/session-review
- * returns, and that route answers only once the server has resolved the
- * round, so nothing is revealed here that the server has not released.
+ * returns. For a Nightly round that route answers only after the round has
+ * closed for every matchup, so nothing is revealed here that another player
+ * could still use.
  */
 export default function RoundQuestionRecap({ sessionId }) {
     const [rows, setRows] = useState(null);
@@ -39,11 +45,26 @@ export default function RoundQuestionRecap({ sessionId }) {
         }
         const controller = new AbortController();
         let active = true;
-        loadReview(sessionId, controller.signal)
-            .then((items) => { if (active) setRows(items ? buildRoundQuestionRows(items) : null); })
-            .catch(() => { if (active) setRows(null); });
+        let timer = null;
+        let tries = 0;
+        const attempt = () => {
+            tries += 1;
+            loadReview(sessionId, controller.signal)
+                .then((items) => {
+                    if (!active) return;
+                    if (items === LOCKED) {
+                        setRows(null);
+                        if (tries < RECAP_LOCKED_MAX_TRIES) timer = window.setTimeout(attempt, RECAP_LOCKED_RETRY_MS);
+                        return;
+                    }
+                    setRows(items ? buildRoundQuestionRows(items) : null);
+                })
+                .catch(() => { if (active) setRows(null); });
+        };
+        attempt();
         return () => {
             active = false;
+            if (timer) window.clearTimeout(timer);
             controller.abort();
         };
     }, [sessionId]);

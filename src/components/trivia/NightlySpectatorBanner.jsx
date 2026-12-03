@@ -8,6 +8,8 @@ import {
     secondsUntil,
 } from './tournaments/tournamentModel.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import FollowPlayerPicker from './tournaments/FollowPlayerPicker';
+import { buildFollowCandidates, mergeSpectatorMatchups, shouldPromptWatchFinal } from './tournaments/followPlayerModel.mjs';
 
 const FOLLOW_STORAGE_PREFIX = 'sp:trivia:spectator:follow:';
 
@@ -152,6 +154,7 @@ export default function NightlySpectatorBanner({
     summary,
     myRun,
     featuredMatchups = [],
+    followCandidates = [],
     champion = null,
     nowMs = null,
     realtimeConnected = false,
@@ -160,6 +163,7 @@ export default function NightlySpectatorBanner({
     const tournamentKey = String(tournament?.tournamentId || tournament?.id || '').trim();
     const storageKey = tournamentKey ? `${FOLLOW_STORAGE_PREFIX}${tournamentKey}` : '';
     const [followedKey, setFollowedKey] = useState('');
+    const [finalPromptDismissed, setFinalPromptDismissed] = useState(false);
 
     useEffect(() => {
         if (!storageKey || typeof window === 'undefined') {
@@ -169,6 +173,7 @@ export default function NightlySpectatorBanner({
         try {
             const saved = window.sessionStorage.getItem(storageKey);
             setFollowedKey(saved ? String(saved).trim() : '');
+            setFinalPromptDismissed(window.sessionStorage.getItem(`${storageKey}:final-prompt`) === '1');
         } catch {
             setFollowedKey('');
         }
@@ -190,10 +195,24 @@ export default function NightlySpectatorBanner({
         }
     };
 
+    // The picker sets an exact choice (it never toggles the current one off).
+    const handleToggleFollowExact = (key) => {
+        const clean = String(key || '').trim();
+        if (clean === followedKey) return;
+        handleToggleFollow(clean || followedKey);
+    };
+
     const resolvedChampion = champion || summary?.result?.champion || null;
     const safeMatchups = useMemo(
         () => (Array.isArray(featuredMatchups) ? featuredMatchups.filter(Boolean) : []),
         [featuredMatchups],
+    );
+
+    // Everything public the page holds: the featured matchups plus the loaded
+    // bracket page, so a spectator can follow anyone still in the bracket.
+    const knownMatchups = useMemo(
+        () => mergeSpectatorMatchups(followCandidates, safeMatchups),
+        [followCandidates, safeMatchups],
     );
 
     const totalRounds = Number(summary?.field?.rounds || tournament?.format?.rounds || 0);
@@ -207,7 +226,7 @@ export default function NightlySpectatorBanner({
             {
                 tournament,
                 summary,
-                featuredMatchups: safeMatchups,
+                featuredMatchups: knownMatchups,
                 champion: resolvedChampion,
                 totalRounds,
                 currentRound,
@@ -216,12 +235,12 @@ export default function NightlySpectatorBanner({
             },
             followedKey,
         );
-    }, [followedKey, tournament, summary, safeMatchups, resolvedChampion, totalRounds, currentRound, semiRound, finalRound]);
+    }, [followedKey, tournament, summary, knownMatchups, resolvedChampion, totalRounds, currentRound, semiRound, finalRound]);
 
     const followedRoundNumber = useMemo(() => {
         if (!followedKey) return currentRound;
         let matchedRound = null;
-        for (const matchup of safeMatchups) {
+        for (const matchup of knownMatchups) {
             const seats = Array.isArray(matchup.seats) ? matchup.seats : [];
             if (seats.some((seat) => seat && followKeyForEntity(seat) === followedKey)) {
                 const r = Number(matchup.roundNumber || currentRound);
@@ -233,7 +252,7 @@ export default function NightlySpectatorBanner({
             return finalRound;
         }
         return currentRound;
-    }, [followedKey, safeMatchups, resolvedChampion, finalRound, currentRound]);
+    }, [followedKey, knownMatchups, resolvedChampion, finalRound, currentRound]);
 
     if (!tournament) return null;
 
@@ -282,6 +301,29 @@ export default function NightlySpectatorBanner({
     const championKey = followKeyForEntity(resolvedChampion);
     const championName = resolvedChampion ? participantLabel(resolvedChampion) : '';
 
+    const pickCandidates = isLiveWindow
+        ? buildFollowCandidates(
+            { tournament, summary, featuredMatchups: knownMatchups, champion: resolvedChampion, totalRounds, currentRound, semiRound, finalRound },
+            { excludeKey: followKeyForEntity(myRun?.entrant) },
+        )
+        : [];
+    const showWatchFinal = shouldPromptWatchFinal({
+        tournamentState: tournament.state,
+        currentRound,
+        finalRound,
+        totalRounds,
+        viewerActive: isEnteredActive,
+        dismissed: finalPromptDismissed,
+    });
+    const dismissFinalPrompt = () => {
+        setFinalPromptDismissed(true);
+        try {
+            if (storageKey) window.sessionStorage.setItem(`${storageKey}:final-prompt`, '1');
+        } catch {
+            // sessionStorage unavailable; the prompt stays dismissed for this view.
+        }
+    };
+
     return (
         <section
             aria-label="Live Nightly Spectator Desk"
@@ -310,6 +352,15 @@ export default function NightlySpectatorBanner({
                     </span>
                 ) : null}
             </div>
+
+            <FollowPlayerPicker
+                candidates={pickCandidates}
+                followedKey={followedKey}
+                onFollow={handleToggleFollowExact}
+                showWatchFinal={showWatchFinal}
+                onWatchFinal={onWatchRound ? () => { dismissFinalPrompt(); onWatchRound(finalRound); } : null}
+                onDismissWatchFinal={dismissFinalPrompt}
+            />
 
             {followedStatus ? (
                 <div

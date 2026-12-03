@@ -1726,7 +1726,7 @@ export default function MerchStore({
 
         {!detailMode && products.length > 0 && (
           <p className={merchStyles.legalCopy}>
-            Card And Diamond Orders Ship To The United States And Canada. A Shipping Address Is
+            Merchandise Orders Ship To The United States And Canada. A Shipping Address Is
             Collected Securely Before A Physical Order Is Placed.
           </p>
         )}

@@ -28,7 +28,7 @@ function stripUnsafeText(raw) {
   return String(raw ?? '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/[\u0000-\u001F\u007F\u2013\u2014]/g, ' ')
-    .replace(/[^\w\s.%:+\-\/()'&]/g, '')
+    .replace(/[^\w\s.%:+\-\/()'&|]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -310,56 +310,65 @@ export function buildToolCardModel(searchParams) {
       : (searchParams && typeof searchParams === 'object' ? searchParams : {});
   const validatedSpot = computeValidatedSolvedSpot(tool, queryObj);
 
+  const isTrivia = tool === 'trivia';
   const isPnm = tool === 'pnm' || tool === 'poker-rooms' || tool === 'venues';
   const isSeries = tool === 'series' || tool === 'tours';
 
   const defaultTitle = preset
     ? preset.title
-    : isFreerolls
-      ? 'Five Free Poker Tournaments Every Day'
-      : isCompare
-        ? 'Free Poker Software & Platform Alternatives'
-        : isPnm
-          ? 'Live Poker Rooms & Schedules Directory'
-          : isSeries
-            ? 'Live Poker Tournament Series & Tours'
-            : 'Smarter.Poker Strategy Tool';
+    : isTrivia
+      ? 'Smarter.Poker Trivia Arena'
+      : isFreerolls
+        ? 'Five Free Poker Tournaments Every Day'
+        : isCompare
+          ? 'Free Poker Software & Platform Alternatives'
+          : isPnm
+            ? 'Live Poker Rooms & Schedules Directory'
+            : isSeries
+              ? 'Live Poker Tournament Series & Tours'
+              : 'Smarter.Poker Strategy Tool';
 
   const defaultSubtitle = preset
     ? preset.subtitle
-    : isFreerolls
-      ? 'Daily Free Entry Tournaments - Chip Prizes - Zero Deposit Required'
-      : isCompare
-        ? 'Compare Free GTO Solvers, Odds Calculators & Freerolls vs. Paid Tools'
-        : isPnm
-          ? 'Verified Cash Games, Daily Tournaments, Rake Models & Travel Guides'
-          : isSeries
-            ? 'Verified North American & International Poker Series Schedules'
-            : 'Free Interactive GTO Preflop Charts, Multiway Equity & ICM Calculators';
+    : isTrivia
+      ? 'Server-Verified Daily Trivia | 1v1 PvP Battles | 8 PM CT Nightly Bracket'
+      : isFreerolls
+        ? 'Daily Free Entry Tournaments - Chip Prizes - Zero Deposit Required'
+        : isCompare
+          ? 'Compare Free GTO Solvers, Odds Calculators & Freerolls vs. Paid Tools'
+          : isPnm
+            ? 'Verified Cash Games, Daily Tournaments, Rake Models & Travel Guides'
+            : isSeries
+              ? 'Verified North American & International Poker Series Schedules'
+              : 'Free Interactive GTO Preflop Charts, Multiway Equity & ICM Calculators';
 
   const defaultStatLabel = preset
     ? preset.statLabel
-    : isFreerolls
-      ? 'DAILY PRIZE GUARANTEE'
-      : isCompare
-        ? 'ANNUAL SUBSCRIPTION COST'
-        : isPnm
-          ? 'LIVE POKER DIRECTORY'
-          : isSeries
-            ? 'TOURNAMENT SCHEDULES'
-            : 'SIMULATION ENGINE';
+    : isTrivia
+      ? 'POKER TRIVIA ARENA'
+      : isFreerolls
+        ? 'DAILY PRIZE GUARANTEE'
+        : isCompare
+          ? 'ANNUAL SUBSCRIPTION COST'
+          : isPnm
+            ? 'LIVE POKER DIRECTORY'
+            : isSeries
+              ? 'TOURNAMENT SCHEDULES'
+              : 'SIMULATION ENGINE';
 
   const defaultStatValue = preset
     ? preset.statValue
-    : isFreerolls
-      ? '5 FREE EVENTS DAILY'
-      : isCompare
-        ? '$0 (100% FREE)'
-        : isPnm
-          ? 'LISTED POKER ROOMS'
-          : isSeries
-            ? 'LIVE & UPCOMING'
-            : '100% FREE';
+    : isTrivia
+      ? 'DAILY & 8 PM CT NIGHTLY'
+      : isFreerolls
+        ? '5 FREE EVENTS DAILY'
+        : isCompare
+          ? '$0 (100% FREE)'
+          : isPnm
+            ? 'LISTED POKER ROOMS'
+            : isSeries
+              ? 'LIVE & UPCOMING'
+              : '100% FREE';
 
   const rawTitle = preset ? preset.title : (stripUnsafeText(getParam('title')) || defaultTitle);
   const title = rawTitle.slice(0, 96);
@@ -379,44 +388,48 @@ export function buildToolCardModel(searchParams) {
 
   const defaultBadge = preset
     ? preset.badge
-    : isFreerolls
-      ? 'FIVE FREE DAILY FREEROLLS'
-      : isCompare
-        ? 'SOFTWARE COMPARISON'
-        : isPnm
-          ? 'LIVE POKER NEAR ME'
-          : isSeries
-            ? 'TOURNAMENT SERIES'
-            : tool === 'odds'
-              ? 'EQUITY CALCULATOR'
-              : tool === 'ranges'
-                ? 'GTO PREFLOP MATRIX'
-                : tool === 'icm'
-                  ? 'ICM PAYOUT SOLVER'
-                  : tool === 'glossary'
-                    ? 'POKER GLOSSARY'
-                    : tool === 'about'
-                      ? 'ABOUT SMARTER.POKER'
-                      : tool === 'embeds'
-                        ? 'WEBMASTER EMBEDS'
-                        : 'POKER STRATEGY TOOL';
+    : isTrivia
+      ? 'POKER TRIVIA ARENA'
+      : isFreerolls
+        ? 'FIVE FREE DAILY FREEROLLS'
+        : isCompare
+          ? 'SOFTWARE COMPARISON'
+          : isPnm
+            ? 'LIVE POKER NEAR ME'
+            : isSeries
+              ? 'TOURNAMENT SERIES'
+              : tool === 'odds'
+                ? 'EQUITY CALCULATOR'
+                : tool === 'ranges'
+                  ? 'GTO PREFLOP MATRIX'
+                  : tool === 'icm'
+                    ? 'ICM PAYOUT SOLVER'
+                    : tool === 'glossary'
+                      ? 'POKER GLOSSARY'
+                      : tool === 'about'
+                        ? 'ABOUT SMARTER.POKER'
+                        : tool === 'embeds'
+                          ? 'WEBMASTER EMBEDS'
+                          : 'POKER STRATEGY TOOL';
 
   const badge = (preset ? preset.badge : (stripUnsafeText(getParam('badge')) || defaultBadge))
     .slice(0, 40)
     .toUpperCase();
 
   return {
-    mode: isFreerolls ? 'freerolls' : isCompare ? 'compare' : 'standard',
+    mode: isTrivia ? 'trivia' : isFreerolls ? 'freerolls' : isCompare ? 'compare' : 'standard',
     badge,
-    pill: isFreerolls
-      ? 'ZERO DEPOSIT REQUIRED'
-      : isCompare
-        ? '100% FREE ALTERNATIVES'
-        : isPnm
-          ? 'VERIFIED LIVE POKER DATA'
-          : isSeries
-            ? 'OFFICIAL SCHEDULES'
-            : 'ZERO ACCOUNT SETUP',
+    pill: isTrivia
+      ? 'SERVER-VERIFIED ARENA'
+      : isFreerolls
+        ? 'ZERO DEPOSIT REQUIRED'
+        : isCompare
+          ? '100% FREE ALTERNATIVES'
+          : isPnm
+            ? 'VERIFIED LIVE POKER DATA'
+            : isSeries
+              ? 'OFFICIAL SCHEDULES'
+              : 'ZERO ACCOUNT SETUP',
     title,
     subtitle,
     metrics: [
@@ -426,15 +439,17 @@ export function buildToolCardModel(searchParams) {
         accent: isFreerolls ? '#34D399' : '#38BDF8',
       },
     ],
-    domain: isFreerolls
-      ? 'Smarter.Poker/Freerolls'
-      : isCompare
-        ? 'Smarter.Poker/Compare'
-        : isPnm
-          ? 'Smarter.Poker/Poker-Rooms'
-          : isSeries
-            ? 'Smarter.Poker/Hub/Poker-Series'
-            : 'Smarter.Poker/Tools',
+    domain: isTrivia
+      ? 'Smarter.Poker/Hub/Trivia'
+      : isFreerolls
+        ? 'Smarter.Poker/Freerolls'
+        : isCompare
+          ? 'Smarter.Poker/Compare'
+          : isPnm
+            ? 'Smarter.Poker/Poker-Rooms'
+            : isSeries
+              ? 'Smarter.Poker/Hub/Poker-Series'
+              : 'Smarter.Poker/Tools',
     accentColor: '#38BDF8',
     pillColor: '#34D399',
   };

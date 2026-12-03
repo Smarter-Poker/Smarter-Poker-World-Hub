@@ -287,10 +287,10 @@ export default async function handler(req, res) {
 
     const client = serviceClient();
     if (!client) return res.status(503).json({ success: false, error: 'server_misconfigured' });
-    const operator = await requireTriviaOperator(req, res, client);
-    if (!operator) return;
-
     try {
+        const operator = await requireTriviaOperator(req, res, client);
+        if (!operator) return;
+
         if (req.method === 'POST') {
             // Full HMAC verification: middleware only checks cookie shape/expiry.
             const mfaGate = await requireMfaEnrolled(req, client, operator.user);
@@ -349,6 +349,9 @@ export default async function handler(req, res) {
     } catch (error) {
         console.warn('[trivia-operations] request failed:', error?.message || error);
         try { reportApiError(error, { route: '/api/admin/trivia-operations' }); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'operations_request_failed' });
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'operations_request_failed' });
+        }
+        return undefined;
     }
 }

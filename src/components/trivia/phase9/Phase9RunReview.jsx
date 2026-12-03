@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getAuthUser } from '../../../lib/authUtils';
+import { useAvatar } from '../../../contexts/AvatarContext';
 import { formatTriviaDisplayNumber } from '../../../lib/trivia/formatTriviaDisplayNumber';
 import {
     loadStudyBookmarks,
@@ -9,16 +10,20 @@ import {
 import { buildSpoilerFreeSpotShareText } from '../../../lib/trivia/referralAttribution.mjs';
 
 export default function Phase9RunReview({ questions = [], settlement, title = 'Missed Questions' }) {
+    const { user: avatarUser } = useAvatar();
+    const activeUserId = avatarUser?.id || getAuthUser()?.id || null;
     const [open, setOpen] = useState(false);
     const [bookmarkedIds, setBookmarkedIds] = useState(() => new Set());
     const [copiedSpotId, setCopiedSpotId] = useState('');
 
     useEffect(() => {
-        const uid = getAuthUser()?.id;
-        if (!uid) return;
-        const saved = loadStudyBookmarks(uid);
+        if (!activeUserId) {
+            setBookmarkedIds(new Set());
+            return;
+        }
+        const saved = loadStudyBookmarks(activeUserId);
         setBookmarkedIds(new Set(saved.map((entry) => entry.questionId)));
-    }, []);
+    }, [activeUserId]);
 
     const missed = useMemo(() => {
         const roster = new Map((Array.isArray(questions) ? questions : []).map(question => [question?.id, question]));
@@ -44,7 +49,7 @@ export default function Phase9RunReview({ questions = [], settlement, title = 'M
     }, [questions, settlement]);
 
     const handleToggleBookmark = (item) => {
-        const uid = getAuthUser()?.id;
+        const uid = activeUserId || getAuthUser()?.id;
         if (!uid || !item?.id || !Array.isArray(item.options) || item.options.length < 2 || item.correctIndex < 0) return;
         const existing = loadStudyBookmarks(uid);
         const { items: next } = toggleStudyBookmark(existing, {

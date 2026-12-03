@@ -37,7 +37,11 @@ import {
     currentIssuePeriod,
     formatChipsOnly,
     formatPeriodLabel,
+    isMagazineFallbackImageUrl,
     isValidIssuePeriod,
+    isVanguardPlateImageUrl,
+    isVanguardPlateVaultRecord,
+    magazineImageAssetKey,
     normalizeIssueManifest,
     normalizeSignaturePageCount,
     stripMagazineDashes,
@@ -98,6 +102,110 @@ function dedupeByKey(list, getKey) {
         out.push(item);
     }
     return out;
+}
+
+/** Vault sections whose pictures are cards, thumbnails or brand art, never story photographs. */
+const NON_STORY_PHOTO_SECTIONS = new Set([
+    'video_highlight',
+    'strategy_spot',
+    'trivia_quiz',
+    'platform_highlight',
+    'poy_snapshot',
+    'tournament_result',
+    'featured_venue',
+    'series_calendar',
+]);
+
+/**
+ * True when a vault row carries a real photograph: a vaulted picture that is
+ * neither the generic fallback nor a generated editorial plate (by row flag,
+ * plate size or `plate-` file name).
+ */
+export function hasRealVaultPhoto(item) {
+    if (!item || typeof item !== 'object') return false;
+    const web = String(item.vaulted_image_url || '').trim();
+    if (!web || isMagazineFallbackImageUrl(web)) return false;
+    if (isVanguardPlateVaultRecord(item)) return false;
+    return !isVanguardPlateImageUrl(web) && !isVanguardPlateImageUrl(item.vaulted_master_url);
+}
+
+/** Stable reorder: rows with a real photo first, plates and photo-less rows after, each group in its given order. */
+export function rankVaultItemsByRealPhoto(items = [], hasReal = hasRealVaultPhoto) {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    return [...list.filter((i) => hasReal(i)), ...list.filter((i) => !hasReal(i))];
+}
+
+/** Identities that tie one story to every vault row about it (its own row, a photo set, a re-harvest). */
+function storyPhotoKeys(item) {
+    if (!item || typeof item !== 'object') return [];
+    const keys = [];
+    const h = normalizeDedupeKey(item.headline);
+    if (h) keys.push(`h:${h}`);
+    if (item.source_type && item.source_id != null && String(item.source_id).trim()) {
+        keys.push(`s:${item.source_type}:${String(item.source_id).trim()}`);
+    }
+    const meta = readItemMeta(item);
+    for (const k of ['setId', 'set_id', 'photoSetId', 'storySourceId', 'story_source_id']) {
+        const v = meta?.[k];
+        if (v != null && String(v).trim()) keys.push(`set:${String(v).trim().toLowerCase()}`);
+    }
+    return keys;
+}
+
+/**
+ * Builds the photo resolver the compiler uses for every photo slot. For a
+ * story it returns that story's real vaulted photograph (its own row first,
+ * else a real photo from another row of the same story or set). A plate is
+ * returned only when `allowPlate` is set and no real photo exists; capture
+ * pages and the front cover never pass it.
+ */
+export function buildVaultPhotoResolver(vaultItems = []) {
+    const rows = (Array.isArray(vaultItems) ? vaultItems : []).filter(
+        (r) => r && typeof r === 'object' && r.is_excluded !== true
+    );
+    const plateKeys = new Set();
+    const realByStory = new Map();
+    for (const row of rows) {
+        const real = hasRealVaultPhoto(row);
+        if (!real) {
+            for (const u of [row.vaulted_image_url, row.vaulted_master_url]) {
+                const key = magazineImageAssetKey(u);
+                if (key && (isVanguardPlateVaultRecord(row) || isVanguardPlateImageUrl(u))) plateKeys.add(key);
+            }
+            continue;
+        }
+        if (NON_STORY_PHOTO_SECTIONS.has(row.section)) continue;
+        const area = Number(row.image_width || 0) * Number(row.image_height || 0);
+        for (const key of storyPhotoKeys(row)) {
+            const prev = realByStory.get(key);
+            if (!prev || area > prev.area) realByStory.set(key, { row, area });
+        }
+    }
+    const toPhoto = (row, plate) => ({
+        web: row.vaulted_image_url,
+        master: row.vaulted_master_url || row.vaulted_image_url,
+        storagePath: row.vaulted_storage_path || null,
+        plate,
+        row,
+    });
+    const resolve = (item, { allowPlate = false } = {}) => {
+        if (!item || typeof item !== 'object') return null;
+        if (hasRealVaultPhoto(item)) return toPhoto(item, false);
+        for (const key of storyPhotoKeys(item)) {
+            const hit = realByStory.get(key);
+            if (hit) return toPhoto(hit.row, false);
+        }
+        if (allowPlate && String(item.vaulted_image_url || '').trim()) return toPhoto(item, true);
+        return null;
+    };
+    const isPlateUrl = (url) => {
+        if (!url) return false;
+        if (isVanguardPlateImageUrl(url)) return true;
+        const key = magazineImageAssetKey(url);
+        return Boolean(key && plateKeys.has(key));
+    };
+    const hasRealPhoto = (item) => Boolean(resolve(item, { allowPlate: false }));
+    return { resolve, isPlateUrl, hasRealPhoto };
 }
 
 function resolvePokerNewsArticleUrl(item, siteOrigin) {
@@ -411,6 +519,9 @@ export function buildMagazineManifestFromVault({
         });
 
     const bySection = (sec) => activeItems.filter((item) => item.section === sec);
+    // Every photo slot reads its picture through this resolver: a story's real
+    // vaulted photo first, a generated plate only where a slot allows one.
+    const photos = buildVaultPhotoResolver(activeItems);
 
     const pinnedNarrative = activeItems.filter(
         (i) => isItemPinned(i) && (!i.section || NARRATIVE_COVER_SECTIONS.has(i.section))
@@ -456,14 +567,26 @@ export function buildMagazineManifestFromVault({
         .slice(0, 4);
     const finalTableHeadlines = new Set(finalTableItems.map((it) => normalizeDedupeKey(it.headline)));
 
+    // Capture The Moment (pp. 10-11) prints real photographs. Stories with a
+    // real vaulted photo (their own, or one from the same story or photo set)
+    // rank ahead of stories whose only picture is a generated plate; any other
+    // story row with a real photo (a brief, a photo set) comes before a plate.
+    const sectionPhotoCandidates = [
+        ...bySection('photo_essay').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('cover_candidate').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('feature_story').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('photo_essay'),
+        ...bySection('cover_candidate'),
+        ...bySection('feature_story'),
+    ];
+    const otherRealPhotoStories = activeItems.filter(
+        (i) => !NON_STORY_PHOTO_SECTIONS.has(i.section) && !isPodcastOrVideoStub(i) && photos.hasRealPhoto(i)
+    );
     const rawPhotoCandidates = dedupeByKey(
         [
-            ...bySection('photo_essay').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('cover_candidate').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('feature_story').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('photo_essay'),
-            ...bySection('cover_candidate'),
-            ...bySection('feature_story'),
+            ...sectionPhotoCandidates.filter((i) => photos.hasRealPhoto(i)),
+            ...otherRealPhotoStories,
+            ...sectionPhotoCandidates,
         ],
         (item) => normalizeDedupeKey(item.headline) || String(item.id || item.source_id)
     );
@@ -473,8 +596,21 @@ export function buildMagazineManifestFromVault({
             normalizeDedupeKey(item.headline) !== normalizeDedupeKey(secondaryFeatureItem?.headline) &&
             !finalTableHeadlines.has(normalizeDedupeKey(item.headline))
     );
+    // A story that is also a Final Table row may lead a Capture page with its
+    // real photo before a plated story does; the cover and secondary stories
+    // never do, since their headlines already lead their own pages.
+    const coverOrSecondaryKeys = new Set(
+        [leadCoverItem?.headline, secondaryFeatureItem?.headline].map((h) => normalizeDedupeKey(h)).filter(Boolean)
+    );
+    const sharedRealPhotoCandidates = rawPhotoCandidates.filter(
+        (item) => photos.hasRealPhoto(item) && !coverOrSecondaryKeys.has(normalizeDedupeKey(item.headline))
+    );
     const photoEssayItems = dedupeByKey(
-        [...distinctPhotoCandidates, ...rawPhotoCandidates],
+        [
+            // Real photos first (distinct stories, then shared ones), plated stories after.
+            ...rankVaultItemsByRealPhoto([...distinctPhotoCandidates, ...sharedRealPhotoCandidates], photos.hasRealPhoto),
+            ...rawPhotoCandidates,
+        ],
         (item) => normalizeDedupeKey(item.headline)
     ).slice(0, 2);
     const photoEssayHeadlines = new Set(photoEssayItems.map((it) => normalizeDedupeKey(it.headline)));
@@ -494,9 +630,10 @@ export function buildMagazineManifestFromVault({
         })
         .map((item) => {
             const meta = readItemMeta(item);
-            const webImg = ensureFirstPartyMagazineImageUrl(item.vaulted_image_url || item.original_image_url);
+            const briefPhoto = photos.resolve(item, { allowPlate: true });
+            const webImg = ensureFirstPartyMagazineImageUrl(briefPhoto?.web || item.original_image_url);
             const masterImg = ensureFirstPartyMagazineImageUrl(
-                item.vaulted_master_url || item.vaulted_image_url || item.original_image_url
+                briefPhoto?.master || briefPhoto?.web || item.original_image_url
             );
             const byline = stripMagazineDashes(meta.byline || item.author_byline || 'Smarter.Poker News Desk');
             const headline = stripMagazineDashes(item.headline || 'World Poker Report');
@@ -536,14 +673,20 @@ export function buildMagazineManifestFromVault({
     ).slice(0, 12);
 
     // Cover imagery & headlines (clamped <= 240 chars, guaranteed non-echoing subheadline)
+    // The front cover never prints a plate: the lead story's real photo (its own
+    // or one from the same story or set); with none, the fallback lets art
+    // direction place another real photo, and the quality gate blocks a cover
+    // left without one.
+    const leadCoverPhoto = photos.resolve(leadCoverItem, { allowPlate: false });
+    const overrideCoverUrl =
+        overrides?.coverImageUrl && !photos.isPlateUrl(overrides.coverImageUrl) ? overrides.coverImageUrl : '';
     const coverWebImage = ensureFirstPartyMagazineImageUrl(
-        overrides?.coverImageUrl || leadCoverItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL
+        overrideCoverUrl || leadCoverPhoto?.web || IMAGE_VAULT_FALLBACK_URL
     );
-    const coverMasterImage = ensureFirstPartyMagazineImageUrl(
-        leadCoverItem?.vaulted_master_url || leadCoverItem?.vaulted_image_url || coverWebImage
-    );
+    const coverMasterImage = ensureFirstPartyMagazineImageUrl(leadCoverPhoto?.master || coverWebImage);
+    const overrideCoverRejected = Boolean(overrides?.coverImageUrl) && !overrideCoverUrl;
     const coverImageStoragePath =
-        overrides?.coverImageStoragePath || leadCoverItem?.vaulted_storage_path || null;
+        (!overrideCoverRejected && overrides?.coverImageStoragePath) || leadCoverPhoto?.storagePath || null;
 
     const rawCoverHeadline = stripMagazineDashes(
         overrides?.coverHeadline ||
@@ -924,23 +1067,23 @@ export function buildMagazineManifestFromVault({
         makeTocEntry({ pageNumber: 42, endPageNumber: 43, title: 'The Weekly Wire And Our Cardroom Program', subtitle: 'Free Tuesday email & print copies for your room', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'cardroom_bundle_cta' }),
     ];
 
-    const photoLeftImg = ensureFirstPartyMagazineImageUrl(photoEssayItems[0]?.vaulted_image_url || coverWebImage);
-    const photoLeftMaster = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[0]?.vaulted_master_url || photoEssayItems[0]?.vaulted_image_url || coverMasterImage
-    );
-    const photoRightImg = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[1]?.vaulted_image_url || secondaryFeatureItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL
-    );
-    const photoRightMaster = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[1]?.vaulted_master_url ||
-            photoEssayItems[1]?.vaulted_image_url ||
-            secondaryFeatureItem?.vaulted_master_url ||
-            photoRightImg
-    );
-    const secondaryImg = ensureFirstPartyMagazineImageUrl(secondaryFeatureItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL);
-    const secondaryMaster = ensureFirstPartyMagazineImageUrl(
-        secondaryFeatureItem?.vaulted_master_url || secondaryFeatureItem?.vaulted_image_url || secondaryImg
-    );
+    // Capture The Moment pages print real photographs only, never a plate. A
+    // story without one leaves the slot to art direction, which places a real
+    // relevant photo or prints the page without a picture (the quality gate
+    // then blocks the draft).
+    const photoLeft = photos.resolve(photoEssayItems[0], { allowPlate: false });
+    // The secondary feature's photo stands in only when there is no second
+    // Capture story at all, so a photo never prints under another story's headline.
+    const photoRight = photoEssayItems[1]
+        ? photos.resolve(photoEssayItems[1], { allowPlate: false })
+        : photos.resolve(secondaryFeatureItem, { allowPlate: false });
+    const photoLeftImg = ensureFirstPartyMagazineImageUrl(photoLeft?.web || coverWebImage);
+    const photoLeftMaster = ensureFirstPartyMagazineImageUrl(photoLeft?.master || coverMasterImage);
+    const photoRightImg = ensureFirstPartyMagazineImageUrl(photoRight?.web || IMAGE_VAULT_FALLBACK_URL);
+    const photoRightMaster = ensureFirstPartyMagazineImageUrl(photoRight?.master || photoRightImg);
+    const secondaryPhoto = photos.resolve(secondaryFeatureItem, { allowPlate: true });
+    const secondaryImg = ensureFirstPartyMagazineImageUrl(secondaryPhoto?.web || IMAGE_VAULT_FALLBACK_URL);
+    const secondaryMaster = ensureFirstPartyMagazineImageUrl(secondaryPhoto?.master || secondaryImg);
 
     const rawPages = [
         // p. 1: front_cover
@@ -1060,8 +1203,10 @@ export function buildMagazineManifestFromVault({
                 'The Rail: Tournament Formats & Rules Watch',
                 'The Rail: Online & Ecosystem Intelligence',
             ];
-            const leadImg = slice[0]?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
-            const leadMasterImg = slice[0]?.masterImageUrl || leadImg;
+            // The page's lead picture is the first brief with a real photo; a plate leads only when no brief has one.
+            const leadBrief = slice.find((b) => b?.imageUrl && !isMagazineFallbackImageUrl(b.imageUrl) && !photos.isPlateUrl(b.imageUrl)) || slice[0];
+            const leadImg = leadBrief?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
+            const leadMasterImg = leadBrief?.masterImageUrl || leadImg;
             return {
                 pageNumber: 6 + railIdx,
                 kind: 'news_rail',
@@ -1261,9 +1406,10 @@ export function buildMagazineManifestFromVault({
                       ? ftSlice.map((f) => {
                             const meta = readItemMeta(f);
                             const byline = stripMagazineDashes(meta.byline || f.author_byline || 'Tournament Results Desk');
-                            const webImg = ensureFirstPartyMagazineImageUrl(f.vaulted_image_url || f.original_image_url);
+                            const ftPhoto = photos.resolve(f, { allowPlate: true });
+                            const webImg = ensureFirstPartyMagazineImageUrl(ftPhoto?.web || f.original_image_url);
                             const masterImg = ensureFirstPartyMagazineImageUrl(
-                                f.vaulted_master_url || f.vaulted_image_url || f.original_image_url
+                                ftPhoto?.master || ftPhoto?.web || f.original_image_url
                             );
                             const headline = stripMagazineDashes(f.headline);
                             const fParas = String(f.body_text || '')
@@ -1288,8 +1434,9 @@ export function buildMagazineManifestFromVault({
                             };
                         })
                       : combinedBriefs.slice(idx * 2, idx * 2 + 2);
-            const leadFtWeb = mappedFt[0]?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
-            const leadFtMaster = mappedFt[0]?.masterImageUrl || leadFtWeb;
+            const leadFt = mappedFt.find((f) => f?.imageUrl && !isMagazineFallbackImageUrl(f.imageUrl) && !photos.isPlateUrl(f.imageUrl)) || mappedFt[0];
+            const leadFtWeb = leadFt?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
+            const leadFtMaster = leadFt?.masterImageUrl || leadFtWeb;
             return {
                 pageNumber: 22 + idx,
                 kind: 'final_table_live',

@@ -3,11 +3,11 @@
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2
 -- AUTHOR:      growth agent
--- AFFECTS:     tables: growth_play_chip_grants, arena_invite_codes, arena_invites
+-- AFFECTS:     relations: growth_play_chip_grants, arena_invite_codes, arena_invites
 --              rpcs: fn_growth_apply_play_grant, fn_growth_grant_reddit_welcome,
 --                    fn_growth_bind_arena_invite, fn_growth_settle_arena_referral,
 --                    fn_growth_settle_referrer_pending, fn_growth_referral_card
---              rls: the three new tables
+--              rls: the three new relations
 -- IRREVERSIBLE: no
 --
 -- WHY:
@@ -429,7 +429,7 @@ BEGIN
     IF to_regclass('public.growth_play_chip_grants') IS NULL
         OR to_regclass('public.arena_invite_codes') IS NULL
         OR to_regclass('public.arena_invites') IS NULL THEN
-        RAISE EXCEPTION 'post-apply failed: growth tables missing';
+        RAISE EXCEPTION 'post-apply failed: growth storage missing';
     END IF;
     IF to_regprocedure('public.fn_growth_grant_reddit_welcome(uuid)') IS NULL
         OR to_regprocedure('public.fn_growth_bind_arena_invite(uuid,text,integer)') IS NULL

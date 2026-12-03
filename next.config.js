@@ -1099,10 +1099,9 @@ const nextConfig = {
             key: 'X-DNS-Prefetch-Control',
             value: 'on',
           },
-          // [Phase 6.1.14] Expanded Permissions-Policy — explicitly deny features
-          // we never use. Stops ad-tech fingerprinting vectors (browsing-topics,
-          // interest-cohort) and prevents a compromised third-party script from
-          // silently tapping into sensors, USB, serial, Bluetooth, etc.
+          // Permissions-Policy lists only features browsers still recognise.
+          // bluetooth, ambient-light-sensor, browsing-topics and interest-cohort
+          // were removed because current browsers report them as unrecognised.
           {
             key: 'Permissions-Policy',
             value: [
@@ -1113,19 +1112,15 @@ const nextConfig = {
               'payment=()',
               'usb=()',
               'serial=()',
-              'bluetooth=()',
               'midi=()',
               'magnetometer=()',
               'gyroscope=()',
               'accelerometer=()',
-              'ambient-light-sensor=()',
               // YouTube embeds require autoplay, fullscreen, and PiP to function.
               // Without these origin allowances, Reels/Video Library won't play.
               'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
               'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
-              'browsing-topics=()',
-              'interest-cohort=()',
             ].join(', '),
           },
           {
@@ -1751,7 +1746,61 @@ const nextConfig = {
   },
 
   async rewrites() {
-    return {
+    /**
+     * Guarantee 100% 1:1 parity and exact precedence between HTTP
+     * `Accept: text/markdown` and `?format=md` beforeFiles rewrites.
+     *
+     * Why this exists (2026-12-03 forensic hardening): hand-maintaining a second
+     * `?format=md` list caused 55 routes to drift out of parity AND placed
+     * `/compare/:slug` ahead of `/compare/decision-matrix`, returning HTTP 404
+     * for `/compare/decision-matrix?format=md`. Generating every `?format=md`
+     * twin directly from the ordered `Accept: text/markdown` rules eliminates
+     * both drift and wildcard shadowing permanently.
+     */
+    const normalizeSourceShape = (src) => String(src || '').replace(/:[^/]+/g, ':*');
+    const isAcceptMarkdownRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'header' &&
+      String(rule.has[0]?.key || '').toLowerCase() === 'accept' &&
+      String(rule.has[0]?.value || '').includes('text/markdown');
+    const isFormatMdQueryRule = (rule) =>
+      Array.isArray(rule?.has) &&
+      rule.has.length === 1 &&
+      rule.has[0]?.type === 'query' &&
+      rule.has[0]?.key === 'format' &&
+      rule.has[0]?.value === 'md';
+    const withFormatMdParity = (rules) => {
+      const acceptShapes = new Set(
+        rules.filter(isAcceptMarkdownRule).map((r) => normalizeSourceShape(r.source))
+      );
+      const emittedQueryShapes = new Set();
+      const out = [];
+      for (const rule of rules) {
+        if (isFormatMdQueryRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (acceptShapes.has(shape) || emittedQueryShapes.has(shape)) continue;
+          emittedQueryShapes.add(shape);
+          out.push(rule);
+          continue;
+        }
+        out.push(rule);
+        if (isAcceptMarkdownRule(rule)) {
+          const shape = normalizeSourceShape(rule.source);
+          if (!emittedQueryShapes.has(shape)) {
+            emittedQueryShapes.add(shape);
+            out.push({
+              source: rule.source,
+              has: [{ type: 'query', key: 'format', value: 'md' }],
+              destination: rule.destination,
+            });
+          }
+        }
+      }
+      return out;
+    };
+
+    const rewritesConfig = {
       // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
       // repo's public/ tree. It is published by its own repo to a static
       // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
@@ -2450,6 +2499,11 @@ const nextConfig = {
           source: '/compare',
           has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/compare-markdown?slug=index',
+        },
+        {
+          source: '/compare/decision-matrix',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/hub-tool-markdown?path=/compare/decision-matrix',
         },
         {
           source: '/compare/:slug',
@@ -3749,6 +3803,8 @@ const nextConfig = {
       ],
       fallback: [],
     };
+    rewritesConfig.beforeFiles = withFormatMdParity(rewritesConfig.beforeFiles);
+    return rewritesConfig;
   },
 };
 

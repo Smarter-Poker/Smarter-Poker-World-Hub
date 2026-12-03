@@ -18,7 +18,7 @@
     "dialogs": 38,
     "persistenceFiles": 135,
     "realtimeFiles": 8,
-    "tests": 254,
+    "tests": 255,
     "markerCandidates": 473,
     "possibleUnwiredFunctions": 714,
     "routeStateCells": 808,
@@ -56047,7 +56047,7 @@
         {
           "element": "button",
           "name": "Got It",
-          "line": 66,
+          "line": 77,
           "handler": "onClose",
           "destination": null,
           "type": "button",
@@ -56103,7 +56103,7 @@
         },
         {
           "name": "handleKeyDown",
-          "line": 18,
+          "line": 19,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -57582,7 +57582,7 @@
         },
         {
           "name": "resolvePublicSeoOgImage",
-          "line": 264,
+          "line": 267,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -57590,7 +57590,7 @@
         },
         {
           "name": "resolveEditorialDeskEntity",
-          "line": 325,
+          "line": 328,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -57598,7 +57598,7 @@
         },
         {
           "name": "enrichEditorialNode",
-          "line": 400,
+          "line": 403,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -57606,7 +57606,7 @@
         },
         {
           "name": "enrichEditorialAuthorityJsonLd",
-          "line": 438,
+          "line": 441,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -57614,7 +57614,7 @@
         },
         {
           "name": "SEOHead",
-          "line": 454,
+          "line": 457,
           "references": 5,
           "exported": true,
           "defaultExport": true,
@@ -57622,7 +57622,7 @@
         },
         {
           "name": "safeMarkdownFallback",
-          "line": 503,
+          "line": 506,
           "references": 13,
           "exported": false,
           "defaultExport": false,
@@ -57633,7 +57633,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 261,
+          "line": 264,
           "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -117630,6 +117630,7 @@
     "__tests__/robots-crawler-policy.law.test.mjs",
     "__tests__/scroll-lock.test.mjs",
     "__tests__/seo-backlink-programme-invariants.law.test.mjs",
+    "__tests__/signup-mobile-friction-20261203.test.mjs",
     "__tests__/smarter-poker-magazine.law.test.mjs",
     "__tests__/smarterdesign-organic-cro-20261127.law.test.mjs",
     "__tests__/the-app-reopens-where-you-left-it.test.mjs",
@@ -124001,11 +124002,11 @@
       "effectRef": "src/components/bankroll/BankrollImageHeader.jsx"
     },
     {
-      "id": "src/components/diamonds/CapHitPopup.jsx:66:1",
+      "id": "src/components/diamonds/CapHitPopup.jsx:77:1",
       "file": "src/components/diamonds/CapHitPopup.jsx",
       "element": "button",
       "name": "Got It",
-      "line": 66,
+      "line": 77,
       "handler": "onClose",
       "destination": null,
       "type": "button",
@@ -171765,7 +171766,7 @@
       {
         "file": "src/components/seo/SEOHead.js",
         "kind": "FALLBACK",
-        "line": 261,
+        "line": 264,
         "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -188214,7 +188215,7 @@
       {
         "file": "src/components/seo/SEOHead.js",
         "kind": "FALLBACK",
-        "line": 261,
+        "line": 264,
         "excerpt": "* generic static fallback while leaving homepage, hub, auth, and noindex routes",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",

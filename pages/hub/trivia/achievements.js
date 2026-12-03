@@ -440,7 +440,7 @@ export default function TriviaAchievements() {
                                                     <span className="tc-label tc-ink--blue">Next Closest Unlock ({nextClosestUnlock.pct}%)</span>
                                                     <p style={{ margin: '4px 0 0', color: '#f2f7ff', fontWeight: 700 }}>{printTitle(nextClosestUnlock.title)}</p>
                                                     <p style={{ margin: '2px 0 0', color: '#bdd0e2', fontSize: '0.84rem' }}>
-                                                        {formatTriviaDisplayNumber(nextClosestUnlock.progressCurrent)} Of {formatTriviaDisplayNumber(nextClosestUnlock.progressTarget)} Toward {formatTriviaDisplayNumber(nextClosestUnlock.diamondReward)} Diamonds
+                                                        {formatTriviaDisplayNumber(nextClosestUnlock.progressCurrent)} Of {formatTriviaDisplayNumber(nextClosestUnlock.progressTarget)} ({nextClosestUnlock.pct}% Complete)
                                                     </p>
                                                 </div>
                                                 <button

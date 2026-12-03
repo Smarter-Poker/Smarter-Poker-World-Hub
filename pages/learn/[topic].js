@@ -121,6 +121,17 @@ export function lessonSchema(lesson) {
         url: LEARN_URL,
       },
     },
+    ...(lesson.faq?.length
+      ? [{
+          '@type': 'FAQPage',
+          '@id': `${url}#faq`,
+          mainEntity: lesson.faq.map((item) => ({
+            '@type': 'Question',
+            name: item.question,
+            acceptedAnswer: { '@type': 'Answer', text: item.answer },
+          })),
+        }]
+      : []),
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
@@ -224,8 +235,8 @@ function DataTable({ table }) {
 
 export default function LessonPage({ lesson, related, glossary, cta }) {
   const path = lessonPath(lesson.slug);
-  const title = firstThatFits([lesson.title]);
-  const metaDescription = fitMetaDescription(lesson.summary, 158);
+  const title = firstThatFits([lesson.metaTitle, lesson.title].filter(Boolean));
+  const metaDescription = fitMetaDescription(lesson.metaDescription || lesson.summary, 158);
 
   return (
     <>
@@ -303,6 +314,18 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
             </>
           )}
 
+          {lesson.faq?.length > 0 && (
+            <section aria-labelledby="faq-heading">
+              <h2 id="faq-heading" style={styles.h2}>Frequently Asked Questions</h2>
+              {lesson.faq.map((item) => (
+                <div key={item.question}>
+                  <h3 style={styles.h3}>{item.question}</h3>
+                  <p style={styles.p}>{item.answer}</p>
+                </div>
+              ))}
+            </section>
+          )}
+
           <section style={styles.cta} aria-labelledby="practise-heading">
             <h2 id="practise-heading" style={styles.ctaHeading}>
               Practise It On Smarter.Poker
@@ -340,6 +363,11 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
                 <span style={styles.ctaNote}> Jarvis Explains Your Training Decisions In Words.</span>
               </li>
             </ul>
+            <p style={styles.ctaText}>
+              <Link href="/hub/training" style={styles.ctaLink}>
+                Explore All Free Training
+              </Link>
+            </p>
           </section>
 
           <SmarterAccountUnlockGate
@@ -416,6 +444,14 @@ const styles = {
     color: '#f2f7ff',
     margin: '32px 0 12px',
     letterSpacing: '0.5px',
+  },
+  h3: {
+    fontFamily: 'var(--font-orbitron), sans-serif',
+    fontSize: 'clamp(15px, 2vw, 18px)',
+    fontWeight: 600,
+    color: '#f2f7ff',
+    margin: '18px 0 8px',
+    letterSpacing: '0.4px',
   },
   lead: { fontSize: 18, lineHeight: 1.7, color: '#f2f7ff', margin: '0 0 12px' },
   meta: { fontSize: 13, color: '#bdd0e2', margin: '0 0 8px' },

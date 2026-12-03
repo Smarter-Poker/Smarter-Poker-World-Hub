@@ -1027,6 +1027,18 @@
       "sha256": "3b9236ff675015bb29c7c84796217eb5917ab67e270118f9338f87824a9cbba8",
       "installedVersion": "20261203024716",
       "installedName": "digest_rakeback_invoices_split_by_side"
+    },
+    {
+      "path": "supabase/migrations/20261203041039_trivia_second_daily_start_flagged.sql",
+      "sha256": "9947d5dc37025e8edf773485fdefd97fbfc322c7ea7ed2e21accd411d9f6658d",
+      "installedVersion": "20261203041039",
+      "installedName": "trivia_second_daily_start_flagged"
+    },
+    {
+      "path": "supabase/migrations/20261203070000_growth_reddit_welcome_and_arena_referral.sql",
+      "sha256": "b377a029f8763135acdfce1738d7c3bf2f548e8bf9291113a209b3ecd689fd2d",
+      "installedVersion": "20261203103412",
+      "installedName": "growth_reddit_welcome_and_arena_referral"
     }
   ]
 }

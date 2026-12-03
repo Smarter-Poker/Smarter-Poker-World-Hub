@@ -390,6 +390,31 @@ User logs into smarter.poker, all sub-apps share the session.
 
 ---
 
+## 10.45 NO WORLD HUB CARD IS HIDDEN (Dan, 2026-12-02, BINDING)
+
+Dan, verbatim: "UNHIDE TRIVIA GAMES, AND MAKE IT PUBLICALLY AVAILABLE TO EVERY
+ONE, UNHIDE ANY AND ALL WORLD HUB CARDS NOW PLEASE... NOTHING SHOULD BE HIDDEN
+ANYMORE" and "UNHIDE THE PERSONAL ASSISTANT AND ANYTHING ELSE THATS HIDDEN FROM
+THE WORLD HUB PAGES".
+
+Every World Hub card (carousel, recent row, Customize My Hub, search) is shown
+to every account, signed in or not. `OWNER_ONLY_HUB_CARD_IDS` in
+`src/config/ownerOnlyHubCards.js` stays empty, and Club Commander is injected
+for everyone (an account without a Commander login lands on its sign-in page).
+The only thing that may remove a card is the player's own Customize My Hub
+choice. Do not add owner, admin, account, VIP or rollout gates to hub card
+visibility, and do not read older audits or plans that say a card "stays
+owner-only" as current instructions: the October 11 owner-only list and the
+November 24 Trivia rollout note were both superseded by this rule. A feature
+that is not ready belongs behind its own in-page release control (as Trivia PvP
+and Tournaments are), never behind a hidden hub card.
+
+Why it broke: cards were hidden on 2026-10-11 and stayed hidden through later
+audits that repeated "stays owner-only", and Commander was injected only for
+accounts with a Commander login. Pinned by
+`__tests__/owner-only-hub-cards.test.mjs` and
+`__tests__/world-hub-cards-are-never-hidden.law.test.mjs`.
+
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
 Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:
