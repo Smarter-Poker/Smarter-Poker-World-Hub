@@ -37,6 +37,12 @@ import {
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
 import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
+import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
+import {
+    clearOfflineStudyCache,
+    loadOfflineStudyDeck,
+    saveOfflineStudyDeck,
+} from '../../../src/lib/trivia/offlineStudyCache.mjs';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
@@ -215,19 +221,32 @@ export default function TriviaStudyDeck() {
                 return;
             }
             loadedCategoryRef.current = category || 'all';
-            setItems(Array.isArray(payload.items) ? payload.items : []);
+            const nextItems = Array.isArray(payload.items) ? payload.items : [];
+            setItems(nextItems);
+            const activeUid = avatarUser?.id || getAuthUser()?.id || null;
+            if (activeUid && (!category || category === 'all') && nextItems.length > 0) {
+                saveOfflineStudyDeck(activeUid, nextItems);
+            }
             setCategoryCounts(payload.categories && typeof payload.categories === 'object' ? payload.categories : {});
             setTotalMissed(Number(payload.totalMissed) || 0);
             setCurrentIndex(0);
             setIsFlipped(false);
         } catch (_err) {
             if (!cancelled()) {
-                setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
+                const activeUid = avatarUser?.id || getAuthUser()?.id || null;
+                const cached = activeUid ? loadOfflineStudyDeck(activeUid) : { items: [] };
+                if (cached.items.length > 0) {
+                    setItems(cached.items);
+                    setTotalMissed(cached.items.length);
+                    setLoadError('');
+                } else {
+                    setLoadError('We Could Not Load Your Missed Questions Deck Right Now. Please Try Again.');
+                }
             }
         } finally {
             if (!cancelled()) setIsLoading(false);
         }
-    }, []);
+    }, [avatarUser?.id]);
 
     const studyQuery = useMemo(
         () => resolveStudyQueryParams(router.isReady ? {
@@ -261,6 +280,7 @@ export default function TriviaStudyDeck() {
         const cancelled = () => stopped;
         const resolved = avatarUser || getAuthUser();
         if (!resolved?.id) {
+            if (userId) clearOfflineStudyCache(userId);
             setUserId(null);
             setItems([]);
             setMasteredIds([]);
@@ -899,6 +919,11 @@ export default function TriviaStudyDeck() {
                                                         <p className="study-explanation__body">
                                                             <TriviaCardText text={currentDrillCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
+                                                        <TriviaFormulaPill
+                                                            question={currentDrillCard.question || ''}
+                                                            explanation={currentDrillCard.explanation || ''}
+                                                            category={currentDrillCard.category || ''}
+                                                        />
                                                     </section>
                                                 ) : null}
 
@@ -1157,6 +1182,11 @@ export default function TriviaStudyDeck() {
                                                         <p className="study-explanation__body">
                                                             <TriviaCardText text={activeCard.explanation || 'Review The Correct Option Above And Drill Similar Spots In Training.'} cardStyle="mini" />
                                                         </p>
+                                                        <TriviaFormulaPill
+                                                            question={activeCard.question || ''}
+                                                            explanation={activeCard.explanation || ''}
+                                                            category={activeCard.category || ''}
+                                                        />
                                                     </section>
                                                 ) : null}
 

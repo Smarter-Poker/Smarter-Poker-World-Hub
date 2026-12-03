@@ -75,19 +75,21 @@ for (const viewport of VIEWPORTS) {
       await expect(seasonTab).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('settings renders Shot-Clock Ticks toggle and tournaments accepts round deep-link cleanly', async ({ page }) => {
+    test('settings renders Shot-Clock Ticks and 4-Color Poker Deck toggles and tournaments accepts round deep-link cleanly', async ({ page }) => {
       const settingsResp = await page.goto('/hub/trivia/settings', { waitUntil: 'domcontentloaded' });
       expect(settingsResp?.status()).toBe(200);
       await expect(page.locator('#trivia-setting-shot-clock-ticks')).toBeVisible();
+      await expect(page.locator('#trivia-setting-four-color-deck')).toBeVisible();
 
       const tournResp = await page.goto('/hub/trivia/tournaments?round=2&tab=bracket', { waitUntil: 'domcontentloaded' });
       expect(tournResp?.status()).toBe(200);
     });
 
-    test('public quiz score challenge banner, next-quiz cards, and ?format=md mirror work cleanly', async ({ page, request }) => {
+    test('public quiz score challenge banner, embed panel, next-quiz cards, and ?format=md mirror work cleanly', async ({ page, request }) => {
       const challengeResp = await page.goto('/hub/trivia/quiz/river-bluff-catching?targetScore=4', { waitUntil: 'domcontentloaded' });
       expect(challengeResp?.status()).toBe(200);
       await expect(page.locator('[data-quiz-target-challenge="true"]')).toContainText('4 / 5');
+      await expect(page.locator('[data-embed-quiz-panel="true"]')).toBeVisible();
       await expect(page.locator('[data-quiz-next-recommended="true"]')).toBeVisible();
 
       const mdResp = await request.get('/hub/trivia/quiz/river-bluff-catching?format=md');
@@ -95,6 +97,26 @@ for (const viewport of VIEWPORTS) {
       expect(mdResp.headers()['content-type'] || '').toContain('text/markdown');
       const mdBody = await mdResp.text();
       expect(mdBody).toContain('# River Bluff Catching Quiz');
+    });
+
+    test('embeddable mini-quiz widget, formula breakdown pill, and RSS/JSON quiz feeds work cleanly', async ({ page, request }) => {
+      const embedResp = await page.goto('/embed/trivia-quiz/pot-odds-and-equity', { waitUntil: 'domcontentloaded' });
+      expect(embedResp?.status()).toBe(200);
+      await expect(page.locator('[data-trivia-embed-widget="true"]')).toBeVisible();
+      await page.locator('[data-trivia-embed-widget="true"] button').first().click();
+      await expect(page.locator('[data-embed-score-pill="true"]')).toContainText('1/3 Answered');
+
+      const jsonFeed = await request.get('/api/trivia/quiz-feed.json');
+      expect(jsonFeed.status()).toBe(200);
+      const feedData = await jsonFeed.json();
+      expect(feedData.totalTopics).toBeGreaterThanOrEqual(30);
+      expect(feedData.featuredToday?.slug).toBeTruthy();
+
+      const rssFeed = await request.get('/api/trivia/quiz-feed.xml');
+      expect(rssFeed.status()).toBe(200);
+      expect(rssFeed.headers()['content-type'] || '').toContain('application/rss+xml');
+      const xmlText = await rssFeed.text();
+      expect(xmlText).toContain('<rss version="2.0"');
     });
   });
 }
