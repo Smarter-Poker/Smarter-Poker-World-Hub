@@ -63,6 +63,7 @@ async function latestTripNet(userId: string): Promise<number> {
     .from('bankroll_trips')
     .select('id')
     .eq('user_id', userId)
+    .neq('status', 'deleted')
     .order('start_date', { ascending: false })
     .limit(1)
     .maybeSingle();

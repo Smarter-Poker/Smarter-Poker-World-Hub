@@ -32,7 +32,7 @@ function getPostgrestConfig() {
         const authRaw = typeof window !== 'undefined' ? localStorage.getItem('smarter-poker-auth') : null;
         if (authRaw) {
             const parsed = JSON.parse(authRaw);
-            const token = parsed?.access_token || parsed?.session?.access_token;
+            const token = parsed?.access_token || parsed?.session?.access_token || parsed?.currentSession?.access_token;
             if (token) accessToken = token;
         }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
@@ -79,7 +79,7 @@ async function postgrestGetAll<T>(path: string): Promise<T[]> {
 async function postgrestRowsForGigs<T>(table: string, gigIds: string[]): Promise<T[]> {
     const rows: T[] = [];
     for (const batch of idBatches(gigIds)) {
-        const idList = batch.map(id => `"${id}"`).join(',');
+        const idList = batch.map(id => `"${encodeURIComponent(String(id))}"`).join(',');
         rows.push(...await postgrestGetAll<T>(`/rest/v1/${table}?gig_id=in.(${idList})&select=*&order=id.asc`));
     }
     return rows;
@@ -429,32 +429,44 @@ export async function updateGig(userId: string, gigId: string, updates: Partial<
  */
 export async function completeGig(userId: string, gigId: string, mileage = 0): Promise<TokeGig> {
     // Auto-close any open downs
-    const { data: openDowns } = await supabase
+    const { data: openDowns, error: openDownsError } = await supabase
         .from('toke_downs')
         .select('id')
+        .eq('user_id', userId)
         .eq('gig_id', gigId)
         .is('ended_at', null);
+    if (openDownsError) throw openDownsError;
 
     if (openDowns?.length) {
         const now = new Date().toISOString();
         for (const d of openDowns) {
-            const { error: err_toke_downs_bu0xv } = await supabase.from('toke_downs').update({ ended_at: now }).eq('id', d.id);
-            if (err_toke_downs_bu0xv) console.warn('[Supabase] Silent mutation failed in toke_downs:', err_toke_downs_bu0xv.message);
+            const { error: downCloseErr } = await supabase
+                .from('toke_downs')
+                .update({ ended_at: now })
+                .eq('user_id', userId)
+                .eq('id', d.id);
+            if (downCloseErr) throw downCloseErr;
         }
     }
 
     // Auto-close any open days
-    const { data: openDays } = await supabase
+    const { data: openDays, error: openDaysError } = await supabase
         .from('toke_gig_days')
         .select('id')
+        .eq('user_id', userId)
         .eq('gig_id', gigId)
         .is('ended_at', null);
+    if (openDaysError) throw openDaysError;
 
     if (openDays?.length) {
         const now = new Date().toISOString();
         for (const d of openDays) {
-            const { error: err_toke_gig_days_xn250 } = await supabase.from('toke_gig_days').update({ ended_at: now }).eq('id', d.id);
-            if (err_toke_gig_days_xn250) console.warn('[Supabase] Silent mutation failed in toke_gig_days:', err_toke_gig_days_xn250.message);
+            const { error: dayCloseErr } = await supabase
+                .from('toke_gig_days')
+                .update({ ended_at: now })
+                .eq('user_id', userId)
+                .eq('id', d.id);
+            if (dayCloseErr) throw dayCloseErr;
         }
     }
 
@@ -494,19 +506,7 @@ export async function deleteGig(userId: string, gigId: string): Promise<void> {
  * Create a new day for a gig (uses direct fetch to avoid AbortError)
  */
 export async function createDay(userId: string, gigId: string, dayNumber: number): Promise<TokeGigDay> {
-    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-
-    // Get JWT from localStorage
-    let accessToken = supabaseAnonKey;
-    try {
-        const authRaw = localStorage.getItem('smarter-poker-auth');
-        if (authRaw) {
-            const parsed = JSON.parse(authRaw);
-            const token = parsed?.access_token || parsed?.session?.access_token;
-            if (token) accessToken = token;
-        }
-    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    const { url: supabaseUrl, anonKey: supabaseAnonKey, accessToken } = getPostgrestConfig();
 
     const body = {
         gig_id: gigId,
@@ -519,18 +519,22 @@ export async function createDay(userId: string, gigId: string, dayNumber: number
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 6000);
 
-    const res = await fetch(`${supabaseUrl}/rest/v1/toke_gig_days`, {
-        method: 'POST',
-        headers: {
-            'apikey': supabaseAnonKey,
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=representation',
-        },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-    });
-    clearTimeout(timeout);
+    let res: Response;
+    try {
+        res = await fetch(`${supabaseUrl}/rest/v1/toke_gig_days`, {
+            method: 'POST',
+            headers: {
+                'apikey': supabaseAnonKey,
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation',
+            },
+            body: JSON.stringify(body),
+            signal: ctrl.signal,
+        });
+    } finally {
+        clearTimeout(timeout);
+    }
 
     if (!res.ok) {
         const errText = await res.text().catch(() => 'Unknown error');
@@ -544,28 +548,31 @@ export async function createDay(userId: string, gigId: string, dayNumber: number
 /**
  * Close out the current day (set ended_at)
  */
-export async function closeDay(dayId: string): Promise<TokeGigDay> {
+export async function closeDay(dayId: string, userId?: string): Promise<TokeGigDay> {
     // Auto-close any open downs belonging to this day
-    const { data: openDowns } = await supabase
+    let openQuery = supabase
         .from('toke_downs')
         .select('id')
         .eq('day_id', dayId)
         .is('ended_at', null);
+    if (userId) openQuery = openQuery.eq('user_id', userId);
+    const { data: openDowns, error: openDownsError } = await openQuery;
+    if (openDownsError) throw openDownsError;
 
     if (openDowns?.length) {
         const now = new Date().toISOString();
         for (const d of openDowns) {
-            const { error: err_toke_downs_z2jpc } = await supabase.from('toke_downs').update({ ended_at: now }).eq('id', d.id);
-            if (err_toke_downs_z2jpc) console.warn('[Supabase] Silent mutation failed in toke_downs:', err_toke_downs_z2jpc.message);
+            const { data: closedDown, error: downCloseErr } = await (userId
+                ? supabase.from('toke_downs').update({ ended_at: now }).eq('id', d.id).eq('user_id', userId).select('id')
+                : supabase.from('toke_downs').update({ ended_at: now }).eq('id', d.id).select('id'));
+            if (downCloseErr) throw downCloseErr;
+            if (!closedDown || closedDown.length === 0) console.warn('[Toke] Open down already closed:', d.id);
         }
     }
 
-    const { data, error } = await supabase
-        .from('toke_gig_days')
-        .update({ ended_at: new Date().toISOString() })
-        .eq('id', dayId)
-        .select()
-        .maybeSingle();
+    const { data, error } = await (userId
+        ? supabase.from('toke_gig_days').update({ ended_at: new Date().toISOString() }).eq('id', dayId).eq('user_id', userId).select().maybeSingle()
+        : supabase.from('toke_gig_days').update({ ended_at: new Date().toISOString() }).eq('id', dayId).select().maybeSingle());
 
     if (error || !data) throw error || new Error('Failed to end day');
     return data;
@@ -583,17 +590,23 @@ export async function createDown(
     down: Partial<TokeDown>
 ): Promise<TokeDown> {
     // End any open down for this day
-    const { data: openDowns } = await supabase
+    const { data: openDowns, error: openDownsError } = await supabase
         .from('toke_downs')
         .select('id')
+        .eq('user_id', userId)
         .eq('day_id', dayId)
         .is('ended_at', null);
+    if (openDownsError) throw openDownsError;
 
     if (openDowns?.length) {
         const now = new Date().toISOString();
         for (const d of openDowns) {
-            const { error: err_toke_downs_8nd0k } = await supabase.from('toke_downs').update({ ended_at: now }).eq('id', d.id);
-            if (err_toke_downs_8nd0k) console.warn('[Supabase] Silent mutation failed in toke_downs:', err_toke_downs_8nd0k.message);
+            const { error: downCloseErr } = await supabase
+                .from('toke_downs')
+                .update({ ended_at: now })
+                .eq('user_id', userId)
+                .eq('id', d.id);
+            if (downCloseErr) throw downCloseErr;
         }
     }
 
@@ -619,23 +632,20 @@ export async function createDown(
         .select()
         .maybeSingle();
 
-    if (error) throw error;
+    if (error || !data) throw error || new Error('Failed to create down');
     return data;
 }
 
 /**
  * End a currently-open down
  */
-export async function endDown(downId: string, tokeAmount?: number): Promise<TokeDown> {
+export async function endDown(downId: string, tokeAmount?: number, userId?: string): Promise<TokeDown> {
     const updates: Record<string, unknown> = { ended_at: new Date().toISOString() };
     if (tokeAmount !== undefined) updates.toke_amount = tokeAmount;
 
-    const { data, error } = await supabase
-        .from('toke_downs')
-        .update(updates)
-        .eq('id', downId)
-        .select()
-        .maybeSingle();
+    const { data, error } = await (userId
+        ? supabase.from('toke_downs').update(updates).eq('id', downId).eq('user_id', userId).select().maybeSingle()
+        : supabase.from('toke_downs').update(updates).eq('id', downId).select().maybeSingle());
 
     if (error || !data) throw error || new Error('Failed to end down');
     return data;
@@ -656,33 +666,32 @@ export async function createDoubleDown(
         tournament_name: lastDown.tournament_name,
         table_number: lastDown.table_number,
         tournament_buyin: lastDown.tournament_buyin || null, // preserve buy-in for analysis continuity
+        cash_stakes: lastDown.cash_stakes || null,
+        cash_variant: lastDown.cash_variant || null,
         is_double_down: true,
     });
 }
 
-export async function deleteDown(downId: string): Promise<void> {
-    const { error } = await supabase.from('toke_downs').delete().eq('id', downId);
+export async function deleteDown(downId: string, userId?: string): Promise<void> {
+    const { data, error } = await (userId
+        ? supabase.from('toke_downs').delete().eq('id', downId).eq('user_id', userId).select('id')
+        : supabase.from('toke_downs').delete().eq('id', downId).select('id'));
     if (error) throw error;
+    if (!data || data.length === 0) throw new Error('Down Not Found');
 }
 
-export async function updateDownToke(downId: string, tokeAmount: number): Promise<TokeDown> {
-    const { data, error } = await supabase
-        .from('toke_downs')
-        .update({ toke_amount: tokeAmount })
-        .eq('id', downId)
-        .select()
-        .maybeSingle();
+export async function updateDownToke(downId: string, tokeAmount: number, userId?: string): Promise<TokeDown> {
+    const { data, error } = await (userId
+        ? supabase.from('toke_downs').update({ toke_amount: tokeAmount }).eq('id', downId).eq('user_id', userId).select().maybeSingle()
+        : supabase.from('toke_downs').update({ toke_amount: tokeAmount }).eq('id', downId).select().maybeSingle());
     if (error || !data) throw error || new Error('Failed to update down toke');
     return data;
 }
 
-export async function updateDownMultiplier(downId: string, multiplier: number): Promise<TokeDown> {
-    const { data, error } = await supabase
-        .from('toke_downs')
-        .update({ down_multiplier: multiplier })
-        .eq('id', downId)
-        .select()
-        .maybeSingle();
+export async function updateDownMultiplier(downId: string, multiplier: number, userId?: string): Promise<TokeDown> {
+    const { data, error } = await (userId
+        ? supabase.from('toke_downs').update({ down_multiplier: multiplier }).eq('id', downId).eq('user_id', userId).select().maybeSingle()
+        : supabase.from('toke_downs').update({ down_multiplier: multiplier }).eq('id', downId).select().maybeSingle());
     if (error || !data) throw error || new Error('Failed to update down multiplier');
     return data;
 }
@@ -712,9 +721,12 @@ export async function createExpense(
     return data;
 }
 
-export async function deleteExpense(expenseId: string): Promise<void> {
-    const { error } = await supabase.from('toke_expenses').delete().eq('id', expenseId);
+export async function deleteExpense(expenseId: string, userId?: string): Promise<void> {
+    const { data, error } = await (userId
+        ? supabase.from('toke_expenses').delete().eq('id', expenseId).eq('user_id', userId).select('id')
+        : supabase.from('toke_expenses').delete().eq('id', expenseId).select('id'));
     if (error) throw error;
+    if (!data || data.length === 0) throw new Error('Expense Not Found');
 }
 
 // ─── GIG REPORT ──────────────────────────────────────────────────────
@@ -832,16 +844,16 @@ export async function getTokeAnalytics(userId: string, startDate?: string, endDa
             expsByGig.set(e.gig_id, (expsByGig.get(e.gig_id) || 0) + Math.round((Number(e.amount) || 0) * 100));
         }
 
-        // Career-level tallies
-        let careerTokes = 0;
+        // Career-level tallies (accumulated in integer cents to prevent float drift)
+        let careerTokesCents = 0;
         let totalHours = 0;
-        let totalExpenses = 0;
+        let totalExpensesCents = 0;
         let totalDealingDowns = 0;
         const downTypes = { cash: 0, tournament: 0, brush: 0, break: 0 };
         let bestEvent: TokeAnalytics['bestEvent'] = null;
-        let cumulative = 0;
+        let cumulativeCents = 0;
         const eventTrend: TokeAnalytics['eventTrend'] = [];
-        const monthlyMap = new Map<string, { tokes: number; events: number }>();
+        const monthlyMap = new Map<string, { tokesCents: number; events: number }>();
 
         const completedGigs = gigs.filter(g => g.status === 'completed');
 
@@ -849,12 +861,13 @@ export async function getTokeAnalytics(userId: string, startDate?: string, endDa
             const gigDowns = downsByGig.get(gig.id) || [];
             const gigDealing = gigDowns.filter(isDealingDown);
             const gigTokes = sumTokes(gigDowns);
+            const gigTokesCents = Math.round(gigTokes * 100);
             const gigHours = computeTotalHours(gigDowns);
-            const gigExpenses = (expsByGig.get(gig.id) || 0) / 100;
+            const gigExpensesCents = expsByGig.get(gig.id) || 0;
 
-            careerTokes += gigTokes;
+            careerTokesCents += gigTokesCents;
             totalHours += gigHours;
-            totalExpenses += gigExpenses;
+            totalExpensesCents += gigExpensesCents;
             totalDealingDowns += gigDealing.length;
 
             for (const d of gigDowns) {
@@ -865,43 +878,60 @@ export async function getTokeAnalytics(userId: string, startDate?: string, endDa
             }
 
             if (!bestEvent || gigTokes > bestEvent.tokes) {
-                bestEvent = { venueName: gig.venue_name, tokes: gigTokes, date: gig.start_date };
+                bestEvent = { venueName: gig.venue_name, tokes: gigTokes, date: gig.start_date || '' };
             }
 
-            cumulative = Math.round((cumulative + gigTokes) * 100) / 100;
+            cumulativeCents += gigTokesCents;
             eventTrend.push({
-                date: gig.start_date,
+                date: gig.start_date || '',
                 tokes: gigTokes,
                 hours: Math.round(gigHours * 10) / 10,
                 venue: gig.venue_name,
-                cumulative,
+                cumulative: cumulativeCents / 100,
             });
 
             // Monthly bucket (YYYY-MM)
-            const monthKey = gig.start_date.slice(0, 7);
-            const existing = monthlyMap.get(monthKey) || { tokes: 0, events: 0 };
-            monthlyMap.set(monthKey, { tokes: Math.round((existing.tokes + gigTokes) * 100) / 100, events: existing.events + 1 });
+            const monthKey = typeof gig.start_date === 'string' && gig.start_date.length >= 7
+                ? gig.start_date.slice(0, 7)
+                : '';
+            if (monthKey) {
+                const existing = monthlyMap.get(monthKey) || { tokesCents: 0, events: 0 };
+                monthlyMap.set(monthKey, {
+                    tokesCents: existing.tokesCents + gigTokesCents,
+                    events: existing.events + 1,
+                });
+            }
         }
 
-        // Build last 12 calendar months array (even if no data)
+        // Build calendar months covering the requested window (or last 12 months when unbounded)
         const monthlyTrend: TokeAnalytics['monthlyTrend'] = [];
         const now = new Date();
-        for (let i = 11; i >= 0; i--) {
-            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-            if (startDate && key < startDate.slice(0, 7)) continue;
-            if (endDate && key > endDate.slice(0, 7)) continue;
-            const label = d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-            const val = monthlyMap.get(key) || { tokes: 0, events: 0 };
-            monthlyTrend.push({ month: label, ...val });
+        const parseYm = (s?: string) => {
+            if (!s || !/^\d{4}-\d{2}/.test(s)) return null;
+            return { y: Number(s.slice(0, 4)), m: Number(s.slice(5, 7)) - 1 };
+        };
+        const endYm = parseYm(endDate) || { y: now.getFullYear(), m: now.getMonth() };
+        const startYm = parseYm(startDate) || { y: endYm.y, m: endYm.m - 11 };
+        const firstMonth = new Date(startYm.y, startYm.m, 1);
+        const lastMonth = new Date(endYm.y, endYm.m, 1);
+        for (
+            let cursor = new Date(firstMonth.getFullYear(), firstMonth.getMonth(), 1), safety = 0;
+            cursor <= lastMonth && safety < 120;
+            cursor.setMonth(cursor.getMonth() + 1), safety++
+        ) {
+            const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+            const label = cursor.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            const val = monthlyMap.get(key) || { tokesCents: 0, events: 0 };
+            monthlyTrend.push({ month: label, tokes: val.tokesCents / 100, events: val.events });
         }
 
+        const careerTokes = careerTokesCents / 100;
         return {
-            careerTokes: Math.round(careerTokes * 100) / 100,
+            careerTokes,
             totalEvents: completedGigs.length,
             tokesPerHour: totalHours > 0 ? Math.round((careerTokes / totalHours) * 100) / 100 : 0,
             totalHours: Math.round(totalHours * 10) / 10,
-            totalExpenses: Math.round(totalExpenses * 100) / 100,
+            totalExpenses: totalExpensesCents / 100,
             avgTokePerDown: totalDealingDowns > 0 ? Math.round((careerTokes / totalDealingDowns) * 100) / 100 : 0,
             avgHoursPerEvent: completedGigs.length > 0 ? Math.round((totalHours / completedGigs.length) * 10) / 10 : 0,
             bestEvent,
