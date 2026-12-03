@@ -1179,6 +1179,7 @@ import './odds-calculator-sorting-and-spade.test.mjs';
 import './equity-calculator-header-fixes.test.mjs';
 
 import './mobile-header-never-faded.law.test.mjs';
+import './below-header-offsets-use-the-measured-header.law.test.mjs';
 import './usePersistedState.hydration.test.mjs';
 import './training-game-answer-source.test.mjs';
 // 2026-11-29: a solved row's spot type is read from its recorded solver node,
@@ -1204,10 +1205,12 @@ import './trivia-nightly-hardening-20261201.test.mjs';
 // 2026-12-01: Wave 1 forensic sweep - Nightly broadcast/results/timeout/slot/ITM/reminder/spectator,
 // 1v1 PvP decision/rematch/challenge/release-gate/rank/timestamps, serverless seen-history, cron health.
 import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
+import './trivia-follow-player.test.mjs';
 // 2026-12-01: Wave 2 forensic sweep - Arcade cash-out/stakePot recovery, Endless/Time-Attack/Mixed
 // restart & auth-refresh safety, TriviaResult review/voided/authoritative payout, Lobby cache/routing,
 // Achievements/Study/Stats/Leaderboard/Club-Nights/StreakFreeze/Admin-Pool hardening.
 import './trivia-wave2-solo-lobby-hardening-20261201.test.mjs';
+import './trivia-nightly-showup-report.test.mjs';
 import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
@@ -1217,6 +1220,7 @@ import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
 import './trivia-nightly-hub-countdown.law.test.mjs';
 import './trivia-wave-c-seo-ops-ux-resilience-20261202.test.mjs';
 import './trivia-round-question-recap.test.mjs';
+import './trivia-review-round-gate.law.test.mjs';
 import './trivia-wave-d-scale-ux-coaching-ops-20261202.test.mjs';
 import './trivia-wave-e-growth-speed-ux-ops-20261202.test.mjs';
 import './trivia-wave-f-perf-seo-ux-ops-20261202.test.mjs';

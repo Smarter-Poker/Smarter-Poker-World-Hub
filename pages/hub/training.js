@@ -2228,7 +2228,7 @@ function GlobalStyle() {
            drill controls and the bottom navigation. It docks beneath the
            unchanged global header, over the non-interactive hero artwork. */
         body:has(.sp-main) .sp-pwa-install-bar {
-          top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+          top: var(--sp-header-height, 58px) !important;
           bottom: auto !important;
         }
       }
