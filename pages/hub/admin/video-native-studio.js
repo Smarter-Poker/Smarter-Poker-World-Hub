@@ -1,9 +1,6 @@
 import Head from 'next/head';
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-const UniversalHeader = dynamic(() => import('../../../src/components/ui/UniversalHeader'), {
-  ssr: false,
-});
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 function token() {
   try {
     return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;

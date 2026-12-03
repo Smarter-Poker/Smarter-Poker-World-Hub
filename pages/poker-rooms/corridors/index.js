@@ -40,6 +40,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderCorridorsIndexMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -146,6 +147,7 @@ export default function PokerTravelCorridorsIndexPage() {
         title="Live Poker Travel And Airport Corridors"
         description="Compare 10 High-Intent North American Live Poker Travel Corridors: Cross-Border Drive Times, Airport-To-Cardroom Distances, Rake Models, And State Tax Rules."
         canonical={CORRIDORS_BASE_PATH}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Live%20Poker%20Travel%20Corridors&statLabel=ROUTES&statValue=10%20CORRIDORS"
         jsonLd={jsonLd}
       />
 
@@ -193,6 +195,12 @@ export default function PokerTravelCorridorsIndexPage() {
             </Link>
             <Link href="/api/ai/geo-directory.geojson" style={styles.crossBtnOutline}>
               Download GeoJSON Spatial Feed
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Interactive Live Venue Map
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms Side-By-Side
             </Link>
           </div>
         </header>
@@ -360,7 +368,7 @@ export default function PokerTravelCorridorsIndexPage() {
           ]}
         />
 
-        <HubPageSummary page="poker-rooms-international" path={CORRIDORS_BASE_PATH} />
+        <HubPageSummary page="poker-rooms-corridors" path={CORRIDORS_BASE_PATH} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate

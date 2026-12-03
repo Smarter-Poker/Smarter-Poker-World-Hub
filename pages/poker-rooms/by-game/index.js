@@ -40,6 +40,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderByGameIndexMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -126,6 +127,7 @@ export default function PokerRoomsByGameIndexPage() {
         title="Live Poker Rooms By Game Format"
         description="Explore 6 Curated National Live Poker Venue Directories Ranked By Game Format: Pot-Limit Omaha, Double-Board Bomb Pots, Daily Tournaments, Bad Beat Jackpots, Time-Rake Clubs, And High-Stakes Cash."
         canonical={BY_GAME_BASE_PATH}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Live%20Poker%20Rooms%20By%20Game%20Format&statLabel=FORMATS&statValue=6%20DIRECTORIES"
         jsonLd={jsonLd}
       />
 
@@ -170,6 +172,12 @@ export default function PokerRoomsByGameIndexPage() {
             </Link>
             <Link href="/poker-rooms/guides" style={styles.crossBtnOutline}>
               12 US Regional City Guides
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Interactive Live Venue Map
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms Side-By-Side
             </Link>
           </div>
         </header>
@@ -314,7 +322,7 @@ export default function PokerRoomsByGameIndexPage() {
           ]}
         />
 
-        <HubPageSummary page="poker-rooms-international" path={BY_GAME_BASE_PATH} />
+        <HubPageSummary page="poker-rooms-by-game" path={BY_GAME_BASE_PATH} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate

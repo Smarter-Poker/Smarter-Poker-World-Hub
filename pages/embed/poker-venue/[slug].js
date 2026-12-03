@@ -10,7 +10,7 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
  * Embed snippet:
  *   <iframe src="https://smarter.poker/embed/poker-venue/bellagio-poker-room" width="100%" height="460" style="border:0;border-radius:12px;" loading="lazy"></iframe>
  */
-export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark', initialView = 'both' }) {
+export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark', initialView = 'both', initialLimit = 6 }) {
   const [venue, setVenue] = useState(null);
   const [liveGames, setLiveGames] = useState([]);
   const [tournaments, setTournaments] = useState([]);
@@ -19,6 +19,21 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
   const showCash = initialView !== 'tournaments';
   const showTournaments = initialView !== 'cash';
   const isLight = initialTheme === 'light';
+  const rowLimit = Math.max(1, Math.min(25, Number(initialLimit) || 6));
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const postHeight = () => {
+      try {
+        const h = document.documentElement?.scrollHeight || document.body?.scrollHeight || 0;
+        if (h > 0) window.parent.postMessage({ type: 'pnm-embed-height', surface: 'poker-venue', slug: initialSlug, height: h }, '*');
+      } catch { /* cross-origin safe */ }
+    };
+    postHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(postHeight) : null;
+    if (ro && document.body) ro.observe(document.body);
+    return () => { if (ro) ro.disconnect(); };
+  }, [initialSlug, loading, liveGames.length, tournaments.length]);
 
   useEffect(() => {
     if (!initialSlug) return;
@@ -50,15 +65,15 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
             ? fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
           showTournaments && dtVenueParam
-            ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&compact=1&limit=8`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&compact=1&limit=${rowLimit}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
         ]);
         if (cancelled) return;
         const matchedLive = Array.isArray(ltRes?.venues)
           ? ltRes.venues.find((lv) => String(lv.venue_id) === String(v.id)) || null
           : null;
-        setLiveGames(Array.isArray(matchedLive?.games) ? matchedLive.games.slice(0, 6) : []);
-        setTournaments(Array.isArray(dtRes?.tournaments) ? dtRes.tournaments.slice(0, 5) : []);
+        setLiveGames(Array.isArray(matchedLive?.games) ? matchedLive.games.slice(0, rowLimit) : []);
+        setTournaments(Array.isArray(dtRes?.tournaments) ? dtRes.tournaments.slice(0, rowLimit) : []);
         setLoading(false);
       })
       .catch(() => {
@@ -69,7 +84,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
       });
 
     return () => { cancelled = true; };
-  }, [initialSlug, showCash, showTournaments]);
+  }, [initialSlug, showCash, showTournaments, rowLimit]);
 
   const openStatus = venue ? getVenueOpenStatus(venue) : null;
   const venueUrl = venue?.slug
@@ -137,18 +152,36 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                 <p className="pnm-embed-muted">No Scheduled Daily Tournaments Listed Today.</p>
               ) : (
                 <ul className="pnm-embed-list">
-                  {tournaments.map((t, idx) => (
-                    <li key={`${t.id || idx}`} className="pnm-embed-row">
-                      <span className="pnm-embed-row-main">
-                        {t.start_time ? `${t.start_time} - ` : ''}
-                        {t.tournament_name || t.game_type || 'Daily Tournament'}
-                      </span>
-                      <span className="pnm-embed-row-meta">
-                        {t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
-                        {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
-                      </span>
-                    </li>
-                  ))}
+                  {tournaments.map((t, idx) => {
+                    const pdfUrl = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
+                      ? String(t.structure_sheet_url).trim()
+                      : null;
+                    const extras = [
+                      t.structure_speed || null,
+                      Number(t.starting_stack) > 0 ? `${Number(t.starting_stack).toLocaleString()} Chips` : null,
+                    ].filter(Boolean).join(' • ');
+                    return (
+                      <li key={`${t.id || idx}`} className="pnm-embed-row">
+                        <span className="pnm-embed-row-main">
+                          {t.start_time ? `${t.start_time} - ` : ''}
+                          {t.tournament_name || t.game_type || 'Daily Tournament'}
+                          {extras ? <span style={{ display: 'block', fontSize: 12, opacity: 0.78 }}>{extras}</span> : null}
+                        </span>
+                        <span className="pnm-embed-row-meta">
+                          {t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
+                          {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
+                          {pdfUrl ? (
+                            <>
+                              {' • '}
+                              <a href={pdfUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
+                                PDF
+                              </a>
+                            </>
+                          ) : null}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -156,7 +189,12 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
           </div>
         )}
 
-        <footer className="pnm-embed-footer">
+        <footer className="pnm-embed-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {venue?.id && /^\d+$/.test(String(venue.id)) ? (
+            <a href={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}>
+              Subscribe Calendar Feed
+            </a>
+          ) : <span />}
           <a href={venueUrl} target="_blank" rel="noopener noreferrer">
             Powered By Smarter.Poker - Live Poker Near Me
           </a>
@@ -306,10 +344,13 @@ export async function getServerSideProps(context) {
   const slug = String(context.params?.slug || '').trim();
   const rawTheme = String(Array.isArray(context.query?.theme) ? context.query.theme[0] : (context.query?.theme || '')).toLowerCase();
   const rawView = String(Array.isArray(context.query?.view) ? context.query.view[0] : (context.query?.view || '')).toLowerCase();
+  const rawLimit = Number(Array.isArray(context.query?.limit) ? context.query.limit[0] : context.query?.limit);
   const initialTheme = rawTheme === 'light' ? 'light' : 'dark';
   const initialView = ['cash', 'tournaments', 'both'].includes(rawView) ? rawView : 'both';
+  const initialLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.max(1, Math.min(25, Math.trunc(rawLimit))) : 6;
+  context.res.setHeader('Vary', 'Accept-Encoding');
   context.res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
   return {
-    props: { initialSlug: slug, initialTheme, initialView },
+    props: { initialSlug: slug, initialTheme, initialView, initialLimit },
   };
 }

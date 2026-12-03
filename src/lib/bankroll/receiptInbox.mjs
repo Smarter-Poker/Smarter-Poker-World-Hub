@@ -285,6 +285,7 @@ export function rankEntriesForReceipt(entries, route) {
         return s;
     };
     return (Array.isArray(entries) ? entries : [])
+        .filter((e) => e && !e._isTripSummary && e.category !== 'trip_summary')
         .map((e, i) => ({ e, i, s: score(e) }))
         .sort((a, b) => b.s - a.s || a.i - b.i)
         .map((x) => x.e);

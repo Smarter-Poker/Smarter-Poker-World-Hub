@@ -100,10 +100,14 @@ export default function CompsAndTippingGuidePage() {
   const [avgTipPerPot, setAvgTipPerPot] = useState(1.25);
 
   const metrics = useMemo(() => {
-    const hrs = Math.max(1, Number(hoursPerMonth) || 80);
-    const comp = Math.max(0, Number(compRatePerHr) || 2.0);
-    const pwh = Math.max(0.5, Number(potsWonPerHr) || 3.0);
-    const tip = Math.max(0, Number(avgTipPerPot) || 1.25);
+    const rawHrs = Number(hoursPerMonth);
+    const rawComp = Number(compRatePerHr);
+    const rawPwh = Number(potsWonPerHr);
+    const rawTip = Number(avgTipPerPot);
+    const hrs = Number.isFinite(rawHrs) && rawHrs > 0 ? rawHrs : 80;
+    const comp = Number.isFinite(rawComp) ? Math.max(0, rawComp) : 2.0;
+    const pwh = Number.isFinite(rawPwh) && rawPwh > 0 ? Math.max(0.5, rawPwh) : 3.0;
+    const tip = Number.isFinite(rawTip) ? Math.max(0, rawTip) : 1.25;
 
     const monthlyComps = hrs * comp;
     const annualComps = monthlyComps * 12;
@@ -172,6 +176,7 @@ export default function CompsAndTippingGuidePage() {
         title="Live Casino Poker Comps And Tipping Guide"
         description="Complete Guide To Live Casino Poker Room Comps ($1-$3/Hr Across MGM, Caesars, Wynn & Regional Rooms), Poker Room Hotel Rates, And Dealer Tipping Etiquette."
         canonical={canonicalPath}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Poker%20Room%20Comps%20%26%20Tipping%20Guide&statLabel=REWARDS&statValue=%241-%243%2FHR%20COMPS"
         jsonLd={jsonLd}
       />
 
@@ -222,6 +227,12 @@ export default function CompsAndTippingGuidePage() {
             </Link>
             <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
               Find Live Rooms Near Me
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms Side-By-Side
+            </Link>
+            <Link href="/hub/bankroll-manager" style={styles.crossBtnOutline}>
+              Track Comps &amp; Sessions Free
             </Link>
           </div>
         </header>

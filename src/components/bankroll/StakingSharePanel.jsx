@@ -9,7 +9,7 @@
  * which shows dates, game, result, the two shares and makeup only.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 import {
@@ -75,14 +75,23 @@ export default function StakingSharePanel({ userId, arrangement, sessionCount = 
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState(null);
   const [fresh, setFresh] = useState(null);
+  const requestId = useRef(0);
+
+  useEffect(() => { setFresh(null); }, [arrangementId]);
 
   const load = useCallback(async () => {
-    if (!userId || !arrangementId) return;
+    const mine = ++requestId.current;
+    if (!userId || !arrangementId) {
+      setState({ loading: false, error: null, links: [] });
+      return;
+    }
     setState((prev) => ({ ...prev, loading: true, error: null }));
     try {
       const links = await fetchShareLinks(client, userId, arrangementId);
+      if (mine !== requestId.current) return;
       setState({ loading: false, error: null, links });
     } catch (error) {
+      if (mine !== requestId.current) return;
       setState((prev) => ({ ...prev, loading: false, error: error?.message || String(error) }));
     }
   }, [client, userId, arrangementId]);

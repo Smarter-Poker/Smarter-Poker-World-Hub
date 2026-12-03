@@ -56,6 +56,7 @@ export function useClubArenaSessions(userId, initialSinceDay) {
   const [sinceDay, setSinceDay] = useState(initialSinceDay || localDayOffset(DEFAULT_DAYS));
   const [state, setState] = useState({ loading: true, error: null, sessions: [], notes: null });
   const [logging, setLogging] = useState(null);
+  const loggingRef = useRef(false);
   const generation = useRef(0);
   const instance = useRef(`club-arena-${Math.random().toString(36).slice(2)}`);
 
@@ -83,11 +84,12 @@ export function useClubArenaSessions(userId, initialSinceDay) {
   }, [load]);
 
   const log = useCallback(async (targets) => {
-    if (!userId || logging) return;
+    if (!userId || loggingRef.current) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       toast.error('You Are Offline. Connect To Log Club Arena Sessions.');
       return;
     }
+    loggingRef.current = true;
     setLogging(targets.length === 1 ? targets[0].marker : 'all');
     let outcome = null;
     try {
@@ -119,12 +121,13 @@ export function useClubArenaSessions(userId, initialSinceDay) {
       console.warn('[ClubArenaSessions] Log failed:', error);
       toast.error('Could Not Log That Session. Try Again.');
     } finally {
+      loggingRef.current = false;
       setLogging(null);
       if (outcome && outcome.done > 0 && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('bankroll-updated', { detail: { source: instance.current } }));
       }
     }
-  }, [userId, logging]);
+  }, [userId]);
 
   return { ...state, sinceDay, setSinceDay, reload: load, log, logging };
 }

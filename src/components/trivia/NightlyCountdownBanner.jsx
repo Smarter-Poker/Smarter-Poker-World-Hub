@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authedFetch } from '../../lib/authUtils';
+import { loadNightlySchedule, pickNextNightly } from '../../lib/trivia/nightlyScheduleClient.mjs';
 import {
     exactDiamonds,
     formatCountdown,
@@ -24,39 +25,23 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
     useEffect(() => {
         if (!enabled) return undefined;
         let active = true;
-        const controller = new AbortController();
-        const requestImpl = signedIn ? authedFetch : fetch;
-        (async () => {
+        // One shared schedule read per page (nightlyScheduleClient): the World
+        // Hub plate and this banner never cost two requests between them.
+        loadNightlySchedule({ fetchImpl: signedIn ? authedFetch : undefined, scope: signedIn ? 'viewer' : 'anon' }).then((result) => {
+            if (!active || !result) return;
+            const next = pickNextNightly(result.payload);
+            if (!next) return;
             try {
-                const response = await requestImpl('/api/trivia/nightly/schedule?days=2', {
-                    method: 'GET',
-                    signal: controller.signal,
-                    cache: 'no-store',
-                });
-                const payload = await response.json().catch(() => null);
-                if (!active || !response.ok || payload?.success !== true) return;
-                const instances = Array.isArray(payload.instances) ? payload.instances : [];
-                const next = instances.find((item) => (
-                    item
-                    && item.scheduleKind === 'public_nightly'
-                    && ['registration', 'scheduled', 'held', 'live'].includes(item.state)
-                ));
-                if (!next) return;
-                try {
-                    const stored = window.sessionStorage?.getItem(`${DISMISS_KEY_PREFIX}${next.tournamentId}`);
-                    if (stored === '1') setDismissedId(next.tournamentId);
-                } catch {
-                    // Storage unavailable; banner remains dismissible in state.
-                }
-                setEvent(next);
-                setNowMs(Date.now());
+                const stored = window.sessionStorage?.getItem(`${DISMISS_KEY_PREFIX}${next.tournamentId}`);
+                if (stored === '1') setDismissedId(next.tournamentId);
             } catch {
-                // Non-blocking promotional banner.
+                // Storage unavailable; banner remains dismissible in state.
             }
-        })();
+            setEvent(next);
+            setNowMs(Date.now());
+        });
         return () => {
             active = false;
-            controller.abort();
         };
     }, [enabled, signedIn]);
 

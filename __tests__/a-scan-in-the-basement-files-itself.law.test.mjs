@@ -28,9 +28,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    MAX_HELD, MAX_HELD_BYTES, applyCaps, heldRecord, isOfflineFailure,
+    MAX_HELD, MAX_HELD_BYTES, CLOCK_SKEW_TOLERANCE_MS, alreadySavedRow, applyCaps, heldRecord, isOfflineFailure,
     shouldHold, withoutAlreadyFiled,
 } from '../src/lib/bankroll/receiptHold.mjs';
+import { hammingDistance } from '../src/lib/bankroll/receiptHash.mjs';
 import { BANKROLL_MANAGER_PAGE, bankrollManagerSource } from './helpers/bankroll-manager-source.mjs';
 /**
  * The comment explaining why the gate is gone naturally writes the word
@@ -317,6 +318,15 @@ test('a held scan sends itself when the signal returns', () => {
     const page = withoutLineComments(read('pages/hub/bankroll-manager.js'));
     assert.match(page, /if \(!online \|\| !userId\) return;/, 'it waits for a signal and a user');
     assert.match(page, /setAutoFlushing\(next\)/, 'and then starts on its own');
+});
+
+test('alreadySavedRow tolerates up to 5 minutes of client/server clock skew and hammingDistance rejects invalid hex', () => {
+    const capturedAt = Date.parse('2026-12-02T12:00:00Z');
+    const rec = { imageHash: '0123456789abcdef', capturedAt };
+    assert.equal(CLOCK_SKEW_TOLERANCE_MS, 5 * 60 * 1000);
+    assert.ok(alreadySavedRow(rec, [{ id: 'r1', image_hash: '0123456789abcdef', created_at: '2026-12-02T11:57:00Z' }]), '3m clock skew matches');
+    assert.equal(alreadySavedRow(rec, [{ id: 'r2', image_hash: '0123456789abcdef', created_at: '2026-12-02T11:50:00Z' }]), null, '10m older row does not match');
+    assert.equal(hammingDistance('zzzzzzzzzzzzzzzz', '0123456789abcdef'), Infinity, 'non-hex characters return Infinity instead of 0');
 });
 
 test('it never files underneath somebody who is scanning', () => {

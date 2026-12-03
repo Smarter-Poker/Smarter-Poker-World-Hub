@@ -32,21 +32,34 @@ async function embeddableLogo(url) {
   }
 }
 
+function cardText(value, fallback = '') {
+  const cleaned = String(value || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[^\u0020-\u007E\u00A0-\u017F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || fallback;
+}
+
 export default async function handler(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id') || '';
-    const name = searchParams.get('name') || 'Poker Tournament Series';
-    const venue = searchParams.get('venue') || '';
-    const city = searchParams.get('city') || '';
-    const state = searchParams.get('state') || '';
-    const events = searchParams.get('events') || '';
-    const buyin = searchParams.get('buyin') || '';
-    const guarantee = searchParams.get('guarantee') || '';
-    const dates = searchParams.get('dates') || '';
+    const id = cardText(searchParams.get('id'));
+    const name = cardText(searchParams.get('name'), 'Poker Tournament Series');
+    const venue = cardText(searchParams.get('venue'));
+    const city = cardText(searchParams.get('city'));
+    const state = cardText(searchParams.get('state'));
+    const events = cardText(searchParams.get('events'));
+    const buyinRaw = Number(searchParams.get('buyin'));
+    const buyinNum = Number.isFinite(buyinRaw) && buyinRaw > 0 ? buyinRaw : null;
+    const guaranteeRaw = Number(searchParams.get('guarantee'));
+    const guaranteeNum = Number.isFinite(guaranteeRaw) && guaranteeRaw > 0 ? guaranteeRaw : null;
+    const dates = cardText(searchParams.get('dates'));
     const logoParam = searchParams.get('logo') || '';
 
-    const location = [venue, city, state].filter(Boolean).join(' • ');
+    const location = [venue, city, state].filter(Boolean).join(' - ');
     const logo = await embeddableLogo(logoParam);
 
     return new ImageResponse(
@@ -122,6 +135,7 @@ export default async function handler(req) {
               <div
                 style={{
                   display: 'flex',
+                  alignItems: 'center',
                   fontSize: 16,
                   fontWeight: 700,
                   color: '#FFFFFF',
@@ -132,7 +146,7 @@ export default async function handler(req) {
                   letterSpacing: 0.5,
                 }}
               >
-                📅 {dates}
+                {dates}
               </div>
             )}
           </div>
@@ -173,12 +187,12 @@ export default async function handler(req) {
                 <div
                   style={{
                     display: 'flex',
-                    fontSize: 64,
+                    fontSize: 56,
                     fontWeight: 900,
                     color: '#FFD700',
                   }}
                 >
-                  🏆
+                  {name.charAt(0).toUpperCase()}
                 </div>
               )}
             </div>
@@ -215,7 +229,17 @@ export default async function handler(req) {
                     marginTop: 10,
                   }}
                 >
-                  📍 {location}
+                  <div
+                    style={{
+                      display: 'flex',
+                      width: 12,
+                      height: 12,
+                      borderRadius: 6,
+                      background: '#38BDF8',
+                      marginRight: 10,
+                    }}
+                  />
+                  {location}
                 </div>
               )}
             </div>
@@ -258,7 +282,7 @@ export default async function handler(req) {
                 </div>
               )}
 
-              {buyin && (
+              {buyinNum && (
                 <div
                   style={{
                     display: 'flex',
@@ -277,12 +301,12 @@ export default async function handler(req) {
                       color: '#FFFFFF',
                     }}
                   >
-                    ${Number(buyin).toLocaleString('en-US')}
+                    ${buyinNum.toLocaleString('en-US')}
                   </div>
                 </div>
               )}
 
-              {guarantee && (
+              {guaranteeNum && (
                 <div
                   style={{
                     display: 'flex',
@@ -301,7 +325,7 @@ export default async function handler(req) {
                       color: '#4ADE80',
                     }}
                   >
-                    ${Number(guarantee).toLocaleString('en-US')}
+                    ${guaranteeNum.toLocaleString('en-US')}
                   </div>
                 </div>
               )}

@@ -336,6 +336,98 @@ export const CLUB_ARENA_DEALER_BUTTONS = [
   { id: 'ocean-pearl', label: 'Ocean Pearl', ...DEALER_BUTTON_STYLES['ocean-pearl'] },
 ];
 
+/** Curated 8-skin catalog for Felt Lab's 1-tap Theme Picker. */
+export const ARENA_SKIN_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'classic_green',
+    label: 'Classic Green',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.classic_green}`,
+    gradient: FELT_GRADIENTS.classic_green,
+  }),
+  Object.freeze({
+    id: 'ocean_blue',
+    label: 'Ocean Blue',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.ocean_blue}`,
+    gradient: FELT_GRADIENTS.ocean_blue,
+  }),
+  Object.freeze({
+    id: 'carbon_ion',
+    label: 'Carbon Ion',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.carbon_ion}`,
+    gradient: FELT_GRADIENTS.carbon_ion,
+  }),
+  Object.freeze({
+    id: 'jade_city',
+    label: 'Jade City',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.jade_city}`,
+    gradient: FELT_GRADIENTS.jade_city,
+  }),
+  Object.freeze({
+    id: 'crimson',
+    label: 'Crimson',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.crimson}`,
+    gradient: FELT_GRADIENTS.crimson,
+  }),
+  Object.freeze({
+    id: 'amethyst_cavern',
+    label: 'Amethyst Cavern',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.amethyst_cavern}`,
+    gradient: FELT_GRADIENTS.amethyst_cavern,
+  }),
+  Object.freeze({
+    id: 'ice_cavern',
+    label: 'Ice Cavern',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.ice_cavern}`,
+    gradient: FELT_GRADIENTS.ice_cavern,
+  }),
+  Object.freeze({
+    id: 'golden_sand',
+    label: 'Golden Sand',
+    feltUrl: `${SKIN_BASE}/${SKIN_FILES.golden_sand}`,
+    gradient: FELT_GRADIENTS.golden_sand,
+  }),
+]);
+
+/** Curated 6-theme action control catalog for Felt Lab's 1-tap Theme Picker. */
+export const ARENA_CONTROL_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'classic-white',
+    label: 'Classic White',
+    dealerBg: DEALER_BUTTON_STYLES['classic-white'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['classic-white'].color,
+  }),
+  Object.freeze({
+    id: 'blue-crystal',
+    label: 'Blue Crystal',
+    dealerBg: DEALER_BUTTON_STYLES['blue-crystal'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['blue-crystal'].color,
+  }),
+  Object.freeze({
+    id: 'carbon-ion',
+    label: 'Carbon Ion',
+    dealerBg: DEALER_BUTTON_STYLES['carbon-ion'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['carbon-ion'].color,
+  }),
+  Object.freeze({
+    id: 'jade-seal',
+    label: 'Jade Seal',
+    dealerBg: DEALER_BUTTON_STYLES['jade-seal'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['jade-seal'].color,
+  }),
+  Object.freeze({
+    id: 'red-d-gear',
+    label: 'Red Gear',
+    dealerBg: DEALER_BUTTON_STYLES['red-d-gear'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['red-d-gear'].color,
+  }),
+  Object.freeze({
+    id: 'gold-star',
+    label: 'Gold Star',
+    dealerBg: DEALER_BUTTON_STYLES['gold-star'].bg,
+    dealerColor: DEALER_BUTTON_STYLES['gold-star'].color,
+  }),
+]);
+
 /* Arena's ambience/backdrop, verbatim, so the page composition matches. */
 const AMBIENCE = [
   'radial-gradient(ellipse 120% 100% at 50% 55%, transparent 30%, rgba(0,0,0,0.5) 100%)',
@@ -439,10 +531,28 @@ export function resolveArenaCardUrl(suitName, rankName, deckStyle = '4color') {
   return `/hub/club-arena/cards/4color/${suitName}_${rankName}.webp`;
 }
 
+const GUEST_THEME_ROWS_KEY = 'ca_user_theme_rows:guest';
+
+function getSafeStorage() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      return localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /** The signed-in user's id, from the shared same-origin Supabase session. */
 function readAuthUserId() {
   try {
-    const raw = localStorage.getItem('smarter-poker-auth');
+    const storage = getSafeStorage();
+    if (!storage) return null;
+    const raw = storage.getItem('smarter-poker-auth');
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed?.user?.id || parsed?.currentSession?.user?.id || null;
@@ -491,18 +601,97 @@ function pickArenaThemeRowFromList(rows, gameType = 'ALL') {
 /**
  * The player's saved Arena theme row. Bucket precedence mirrors Arena's
  * pickThemeRow: exact bucket > alias bucket > ALL (with strictly newer ALL winning).
+ * Signed-in users strictly read ONLY `ca_user_theme_rows:${userId}`; signed-out
+ * guests fall back to `ca_user_theme_rows:guest` for live theme previewing.
  */
 export function readArenaThemeRow(gameType = 'ALL') {
   try {
+    const storage = getSafeStorage();
+    if (!storage) return null;
     const userId = readAuthUserId();
-    if (!userId) return null;
-    const raw = localStorage.getItem(`ca_user_theme_rows:${userId}`);
+    const storageKey = userId ? `ca_user_theme_rows:${userId}` : GUEST_THEME_ROWS_KEY;
+    const raw = storage.getItem(storageKey);
     if (!raw) return null;
     const rows = JSON.parse(raw);
     return pickArenaThemeRowFromList(rows, gameType);
   } catch {
     return null;
   }
+}
+
+/**
+ * Save a live Club Arena table/control/background/card-back override to
+ * localStorage (`ca_user_theme_rows:<userId>` when signed in, or
+ * `ca_user_theme_rows:guest` for signed-out preview), emit `ca-theme-updated`
+ * so every mounted `useClubArenaTableTheme()` repaints instantaneously, and
+ * return the freshly resolved `getClubArenaTheme()`.
+ */
+export function saveClubArenaThemeOverride({
+  tableId,
+  buttonId,
+  backgroundId,
+  cardsId,
+} = {}) {
+  const storage = getSafeStorage();
+  if (typeof window === 'undefined' || !storage) {
+    return getClubArenaTheme();
+  }
+
+  try {
+    const userId = readAuthUserId();
+    const storageKey = userId ? `ca_user_theme_rows:${userId}` : GUEST_THEME_ROWS_KEY;
+    let existingRows = [];
+    try {
+      const raw = storage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        existingRows = parsed.filter((r) => r && typeof r === 'object');
+      }
+    } catch {
+      existingRows = [];
+    }
+
+    const existingAllIdx = existingRows.findIndex(
+      (r) => String(r.game_type || '').toUpperCase() === 'ALL'
+    );
+    const baseRow =
+      (existingAllIdx >= 0 ? existingRows[existingAllIdx] : pickArenaThemeRowFromList(existingRows, 'ALL')) ||
+      {};
+
+    const nextAllRow = {
+      ...baseRow,
+      game_type: 'ALL',
+      ...(tableId !== undefined ? { table_id: tableId || null } : {}),
+      ...(buttonId !== undefined ? { button_id: buttonId || null } : {}),
+      ...(backgroundId !== undefined ? { background_id: backgroundId || null } : {}),
+      ...(cardsId !== undefined ? { cards_id: cardsId || null } : {}),
+      updated_at: new Date().toISOString(),
+    };
+
+    const nextRows =
+      existingAllIdx >= 0
+        ? existingRows.map((row, idx) => (idx === existingAllIdx ? nextAllRow : row))
+        : [...existingRows, nextAllRow];
+
+    storage.setItem(storageKey, JSON.stringify(nextRows));
+  } catch {
+    /* ignore storage quota or private browsing errors */
+  }
+
+  const nextTheme = getClubArenaTheme();
+  try {
+    if (typeof window.dispatchEvent === 'function') {
+      const evt =
+        typeof CustomEvent === 'function'
+          ? new CustomEvent('ca-theme-updated', { detail: nextTheme })
+          : { type: 'ca-theme-updated', detail: nextTheme };
+      window.dispatchEvent(evt);
+    }
+  } catch {
+    /* ignore synthetic event errors in restricted webviews */
+  }
+
+  return nextTheme;
 }
 
 /**

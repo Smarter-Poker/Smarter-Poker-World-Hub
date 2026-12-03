@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Scale,
   Share2,
+  ShieldCheck,
   Swords,
   Trophy,
   X,
@@ -34,6 +35,10 @@ import Card from '../Card';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { getSuitPalette, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import { shareOrCopy } from '../../../lib/academy/shareUtils';
+import { authedFetch } from '../../../lib/authUtils';
+
+const SERVER_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
 
 function makeSeededPrng(seedStr) {
   let h = 2166136261 >>> 0;
@@ -470,25 +475,100 @@ export default function ChallengeFriendDuelCard({
   const [showSummary, setShowSummary] = useState(false);
   const [showOgPreview, setShowOgPreview] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareMethod, setShareMethod] = useState('clipboard');
   const [shareNotice, setShareNotice] = useState('');
+  const [sharingDuel, setSharingDuel] = useState(false);
+  const [mintedReceipt, setMintedReceipt] = useState(null);
+  const [activeShareUrl, setActiveShareUrl] = useState('');
+  const [loadingInboundDuel, setLoadingInboundDuel] = useState(false);
+  const [inboundNotice, setInboundNotice] = useState('');
 
   const inboundChallengeRef = useRef(inboundChallenge);
   inboundChallengeRef.current = inboundChallenge;
+  const rematchPostedRef = useRef('');
   const prevInitialModeRef = useRef(initialMode);
   const prevInitialSeedRef = useRef(initialSeed);
 
   useEffect(() => {
-    let rawCode = inboundDuelCode;
+    let active = true;
+    let rawCode = String(inboundDuelCode || '').trim();
     if (!rawCode && typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
-        rawCode = params.get('duel') || '';
+        rawCode = String(params.get('duel') || '').trim();
       } catch {
         rawCode = '';
       }
     }
+    if (!rawCode) {
+      return undefined;
+    }
+
+    if (SERVER_DUEL_CODE_RE.test(rawCode)) {
+      const normalizedCode = rawCode.toUpperCase();
+      setLoadingInboundDuel(true);
+      setInboundNotice('');
+      (async () => {
+        try {
+          const res = await authedFetch(
+            `/api/training/academy/duel?code=${encodeURIComponent(normalizedCode)}`
+          );
+          const data = await res.json().catch(() => null);
+          if (!active) return;
+          if (res.ok && data?.success && data.duel) {
+            const d = data.duel;
+            const safeTotal = Math.min(10, Math.max(1, Math.round(Number(d.total) || 5)));
+            const safeScore = Math.min(safeTotal, Math.max(0, Math.round(Number(d.score) || 0)));
+            const safeMode = d.mode === 'floor' ? 'floor' : 'showdown';
+            const safeSeed = sanitizeDuelSeed(d.seed);
+            const serverChallenge = {
+              v: 1,
+              name: sanitizeChallengerName(d.creatorName),
+              score: safeScore,
+              total: safeTotal,
+              seed: safeSeed,
+              mode: safeMode,
+              duelCode: d.duelCode || normalizedCode,
+              verified: Boolean(d.verified),
+              rematchCount: Math.max(0, Number(d.rematchCount || 0)),
+              bestChallengerScore:
+                d.bestChallengerScore !== null && d.bestChallengerScore !== undefined
+                  ? Number(d.bestChallengerScore)
+                  : null,
+              bestChallengerName: d.bestChallengerName || null,
+              isServerReceipt: true,
+            };
+            rematchPostedRef.current = '';
+            setInboundChallenge(serverChallenge);
+            setMode(safeMode);
+            setSeed(safeSeed);
+            setRoundIdx(0);
+            setSelectedChoice(null);
+            setResults([]);
+            setShowSummary(false);
+            setMintedReceipt(null);
+            setActiveShareUrl('');
+            setCopied(false);
+            setShareNotice('');
+          } else {
+            setInboundNotice('Verified duel receipt was not found - playing a fresh 5-hand seed.');
+          }
+        } catch {
+          if (active) {
+            setInboundNotice('Unable to load server duel receipt right now - playing locally.');
+          }
+        } finally {
+          if (active) setLoadingInboundDuel(false);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }
+
     const decoded = decodeDuelPayload(rawCode);
     if (decoded) {
+      rematchPostedRef.current = '';
       setInboundChallenge(decoded);
       setMode(decoded.mode || 'showdown');
       setSeed(decoded.seed);
@@ -496,9 +576,13 @@ export default function ChallengeFriendDuelCard({
       setSelectedChoice(null);
       setResults([]);
       setShowSummary(false);
+      setMintedReceipt(null);
+      setActiveShareUrl('');
       setCopied(false);
       setShareNotice('');
+      setInboundNotice('');
     }
+    return undefined;
   }, [inboundDuelCode]);
 
   useEffect(() => {
@@ -549,7 +633,9 @@ export default function ChallengeFriendDuelCard({
     if (clearChallenge) {
       setInboundChallenge(null);
       inboundChallengeRef.current = null;
+      setInboundNotice('');
     }
+    rematchPostedRef.current = '';
     setMode(nextMode);
     setSeed(nextSeed);
     setRoundIdx(0);
@@ -557,6 +643,8 @@ export default function ChallengeFriendDuelCard({
     setResults([]);
     setShowSummary(false);
     setShowOgPreview(false);
+    setMintedReceipt(null);
+    setActiveShareUrl('');
     setCopied(false);
     setShareNotice('');
   }
@@ -602,32 +690,137 @@ export default function ChallengeFriendDuelCard({
     return trimmedName ? `${base}&name=${encodeURIComponent(trimmedName)}` : base;
   }, [mode, score, total, seed, challengerName]);
 
-  async function handleCopyChallengeLink() {
-    let didCopy = false;
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+  // Record rematch result on the server when completing an inbound SP-D-... duel
+  useEffect(() => {
+    const duelCode = inboundChallenge?.duelCode;
+    if (!isFinished || !duelCode) return undefined;
+    const postKey = `${duelCode}:${score}:${total}`;
+    if (rematchPostedRef.current === postKey) return undefined;
+    rematchPostedRef.current = postKey;
+
+    let active = true;
+    (async () => {
       try {
-        await navigator.clipboard.writeText(encodedDuelLink);
-        didCopy = true;
+        const res = await authedFetch('/api/training/academy/duel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'rematch',
+            duelCode,
+            challengerScore: score,
+            challengerName: challengerName.trim() || 'Academy Challenger',
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (active && res.ok && data?.success && data.duel) {
+          setInboundChallenge((prev) =>
+            prev && prev.duelCode === duelCode
+              ? {
+                  ...prev,
+                  verified: Boolean(data.duel.verified),
+                  rematchCount: Math.max(0, Number(data.duel.rematchCount || 0)),
+                  bestChallengerScore:
+                    data.duel.bestChallengerScore !== null &&
+                    data.duel.bestChallengerScore !== undefined
+                      ? Number(data.duel.bestChallengerScore)
+                      : prev.bestChallengerScore,
+                  bestChallengerName: data.duel.bestChallengerName || prev.bestChallengerName,
+                }
+              : prev
+          );
+        }
       } catch {
-        didCopy = false;
+        // Non-blocking rematch telemetry; local head-to-head verdict still renders
       }
-    }
-    if (!didCopy && typeof document !== 'undefined') {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = encodedDuelLink;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        didCopy = document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {
-        didCopy = false;
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isFinished, inboundChallenge?.duelCode, score, total, challengerName]);
+
+  async function handleShareChallengeLink() {
+    if (sharingDuel) return;
+    setSharingDuel(true);
+    setShareNotice('');
+
+    const cleanCreator = sanitizeChallengerName(challengerName || 'Academy Player');
+    let shareUrl = encodedDuelLink;
+
+    try {
+      const canReuseMinted =
+        mintedReceipt &&
+        mintedReceipt.persisted !== false &&
+        mintedReceipt.duelCode &&
+        mintedReceipt.mode === mode &&
+        mintedReceipt.seed === seed &&
+        mintedReceipt.score === score &&
+        mintedReceipt.total === total &&
+        mintedReceipt.creatorName === cleanCreator;
+
+      if (canReuseMinted) {
+        shareUrl = `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(
+          mintedReceipt.duelCode
+        )}`;
+      } else {
+        const res = await authedFetch('/api/training/academy/duel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            mode,
+            seed,
+            score,
+            total,
+            creatorName: cleanCreator,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && data.duel?.duelCode) {
+          const persisted = data.persisted !== false;
+          setMintedReceipt({
+            duelCode: data.duel.duelCode,
+            mode,
+            seed,
+            score,
+            total,
+            creatorName: cleanCreator,
+            verified: Boolean(data.duel.verified),
+            persisted,
+          });
+          if (persisted) {
+            shareUrl = `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(
+              data.duel.duelCode
+            )}`;
+          }
+        }
       }
+    } catch {
+      // Offline or transient server failure: gracefully fall back to client base64url ?duel= link
+      shareUrl = encodedDuelLink;
     }
-    if (didCopy) {
+
+    setActiveShareUrl(shareUrl);
+
+    const shareTitle = 'Smarter.Poker 5-Hand Friend Duel';
+    const shareText = `I scored ${score}/${total} on the Smarter.Poker Zero-To-Hero ${
+      mode === 'showdown' ? 'Showdown Judge' : 'TDA Floor Ruling'
+    } Duel (Seed ${seed}). Beat my score on the exact same ${total} hands:`;
+
+    const result = await shareOrCopy({
+      title: shareTitle,
+      text: shareText,
+      url: shareUrl,
+    });
+
+    setSharingDuel(false);
+
+    if (result?.cancelled) {
+      return;
+    }
+
+    if (result?.ok) {
+      setShareMethod(result.method || 'clipboard');
       setCopied(true);
       setShareNotice('');
       setTimeout(() => setCopied(false), 2600);
@@ -836,6 +1029,41 @@ export default function ChallengeFriendDuelCard({
         </div>
       </div>
 
+      {/* Inbound ?duel= Loading / Notice */}
+      {loadingInboundDuel && (
+        <div
+          role="status"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 6,
+            background: '#06101F',
+            border: '1px solid rgba(0, 212, 255, 0.35)',
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: '#BAE6FD',
+          }}
+        >
+          Verifying Server-Signed Duel Receipt...
+        </div>
+      )}
+
+      {!loadingInboundDuel && inboundNotice && !inboundChallenge && (
+        <div
+          role="status"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 6,
+            background: '#06101F',
+            border: '1px solid rgba(148, 163, 184, 0.32)',
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: '#CBD5E1',
+          }}
+        >
+          {inboundNotice}
+        </div>
+      )}
+
       {/* Inbound ?duel= Challenger Banner */}
       {inboundChallenge && (
         <div
@@ -853,12 +1081,45 @@ export default function ChallengeFriendDuelCard({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Swords size={18} color="#00D4FF" aria-hidden="true" />
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 900, color: '#F8FAFC' }}>
-                You Were Challenged By {inboundChallenge.name}! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
+            <div style={{ display: 'grid', gap: 4 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 900, color: '#F8FAFC' }}>
+                  You Were Challenged By {inboundChallenge.name}! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
+                </span>
+                {inboundChallenge.isServerReceipt && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '2px 8px',
+                      borderRadius: 5,
+                      background: 'rgba(74, 222, 128, 0.16)',
+                      border: '1px solid rgba(74, 222, 128, 0.45)',
+                      color: '#86EFAC',
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    <ShieldCheck size={12} aria-hidden="true" />
+                    <span>
+                      Verified Receipt · {countLabel(inboundChallenge.rematchCount, 'Rematch', 'Rematches')}
+                    </span>
+                  </span>
+                )}
               </div>
-              <div style={{ fontSize: 12, color: '#BAE6FD', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: '#BAE6FD' }}>
                 Locked To Exact Seed {inboundChallenge.seed} ({mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'}) - Same 5 Questions In The Same Order.
+                {inboundChallenge.bestChallengerScore !== null &&
+                  inboundChallenge.bestChallengerScore !== undefined && (
+                    <span>
+                      {' '}
+                      Best Challenger: {inboundChallenge.bestChallengerScore}/{inboundChallenge.total}
+                      {inboundChallenge.bestChallengerName
+                        ? ` (${inboundChallenge.bestChallengerName})`
+                        : ''}
+                    </span>
+                  )}
               </div>
             </div>
           </div>
@@ -993,7 +1254,10 @@ export default function ChallengeFriendDuelCard({
               value={challengerName}
               maxLength={24}
               placeholder="Academy Player"
-              onChange={(e) => setChallengerName(e.target.value)}
+              onChange={(e) => {
+                setChallengerName(e.target.value);
+                setMintedReceipt(null);
+              }}
               style={{
                 minHeight: 38,
                 padding: '0 12px',
@@ -1006,12 +1270,32 @@ export default function ChallengeFriendDuelCard({
                 minWidth: 190,
               }}
             />
+            {mintedReceipt?.duelCode && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  background: 'rgba(74, 222, 128, 0.14)',
+                  border: '1px solid rgba(74, 222, 128, 0.42)',
+                  color: '#86EFAC',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                <ShieldCheck size={13} aria-hidden="true" />
+                <span>Verified Receipt · {mintedReceipt.duelCode}</span>
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
               type="button"
-              onClick={handleCopyChallengeLink}
+              disabled={sharingDuel}
+              onClick={handleShareChallengeLink}
               style={{
                 minHeight: 44,
                 padding: '0 16px',
@@ -1021,14 +1305,23 @@ export default function ChallengeFriendDuelCard({
                 color: '#06101F',
                 fontWeight: 800,
                 fontSize: 13.5,
-                cursor: 'pointer',
+                cursor: sharingDuel ? 'wait' : 'pointer',
+                opacity: sharingDuel ? 0.8 : 1,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
               }}
             >
               {copied ? <Copy size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
-              <span>{copied ? 'Duel Challenge Link Copied!' : 'Copy Duel Challenge Link'}</span>
+              <span>
+                {sharingDuel
+                  ? 'Signing Duel Receipt...'
+                  : copied
+                    ? shareMethod === 'native'
+                      ? 'Challenge Link Shared!'
+                      : 'Challenge Link Copied!'
+                    : 'Share Challenge Link'}
+              </span>
             </button>
 
             <button
@@ -1170,7 +1463,7 @@ export default function ChallengeFriendDuelCard({
                 type="text"
                 readOnly
                 aria-label="Duel Challenge Link"
-                value={encodedDuelLink}
+                value={activeShareUrl || encodedDuelLink}
                 onFocus={(e) => e.target.select()}
                 style={{
                   minHeight: 38,

@@ -5,6 +5,8 @@
  * service-role RPC per request. The database owns every decision.
  */
 
+import { nightlyDisplayName } from './nightlyDisplayName.mjs';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const NIGHTLY_ACTIONS = Object.freeze({
@@ -230,6 +232,8 @@ function projectTournament(value) {
         'state', 'rulesVersionId', 'rulesProvisional', 'currency', 'entryFee', 'rakePerEntry',
         'bracketCapacity', 'horseTarget', 'horsesEntered', 'humansEntered', 'humanSeatsRemaining',
         'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool', 'prizePoolBasis', 'terminalReason']);
+    // Stored names created before 2026-12-03 carry no zone; every client sees CT.
+    if (own(out, 'name')) out.name = nightlyDisplayName(out.name);
     if (own(value, 'format')) out.format = projectFormat(value.format);
     if (own(value, 'viewer')) out.viewer = projectViewer(value.viewer);
     return out;
@@ -383,8 +387,12 @@ export function projectNightlyDto(action, value) {
         }
         case 'history': {
             const out = pick(d, ['success', 'total']);
-            out.items = list(d.items, (item) => pick(item, ['tournamentId', 'name', 'localDate', 'state',
-                'rank', 'placementTier', 'payout', 'entryState', 'eliminatedRound', 'entrants']));
+            out.items = list(d.items, (item) => {
+                const row = pick(item, ['tournamentId', 'name', 'localDate', 'state',
+                    'rank', 'placementTier', 'payout', 'entryState', 'eliminatedRound', 'entrants']);
+                if (own(row, 'name')) row.name = nightlyDisplayName(row.name);
+                return row;
+            });
             return out;
         }
         default:

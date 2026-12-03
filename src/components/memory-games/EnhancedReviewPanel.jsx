@@ -11,6 +11,7 @@
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { PreflopStaticGrid } from './PreflopRangeMatrix';
+import { normalizeRangeAction } from '../../lib/preflopRangeLab';
 
 const ACTION_COLORS_REF = {
     raise: { bg: 'rgba(239, 68, 68, 0.3)', border: '#EF4444', label: 'Raise', textColor: '#FCA5A5' },
@@ -37,14 +38,7 @@ function getReviewHandName(row, col) {
 }
 
 function normalizeReviewAction(action) {
-    const normalized = String(action || '').toLowerCase().replace(/[-\s]/g, '_');
-    if (normalized.startsWith('raise_small')) return 'raise_small';
-    if (normalized.startsWith('raise_big')) return 'raise_big';
-    if (normalized.startsWith('all_in') || normalized.startsWith('allin') || normalized.startsWith('jam')) return 'all_in';
-    if (normalized.startsWith('raise') || normalized.startsWith('3bet') || normalized.startsWith('4bet')) return 'raise';
-    if (normalized.startsWith('call') || normalized.startsWith('complete')) return 'call';
-    if (normalized.startsWith('fold') || normalized.startsWith('check')) return 'fold';
-    return normalized.replace(/\d+$/, '');
+    return action ? normalizeRangeAction(action) : null;
 }
 
 // #SMARTERDESIGN (Dan, 2026-11-27): condensed white headings, chrome
@@ -76,7 +70,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
     for (let r = 0; r < 13; r++) {
         for (let c = 0; c < 13; c++) {
             const hand = getReviewHandName(r, c);
-            const userAction = userGrid[hand] || null;
+            const userAction = userGrid[hand] ? normalizeReviewAction(userGrid[hand]) : null;
             const correctAction = solution[hand] ? normalizeReviewAction(solution[hand]) : null;
             const isCorrect = correctAction ? (userAction === correctAction) : (!userAction || userAction === 'fold');
             const isMissed = correctAction && (!userAction || userAction === 'fold');
@@ -108,7 +102,7 @@ function EnhancedReviewPanel({ gradeResult, scenario, userGrid, sessionHistory, 
         const source = showSolution ? solution : userGrid;
         const action = source[hand] ? normalizeReviewAction(source[hand]) : null;
         const ref = action ? ACTION_COLORS_REF[action] : null;
-        const userAct = userGrid[hand];
+        const userAct = userGrid[hand] ? normalizeReviewAction(userGrid[hand]) : null;
         const solAct = solution[hand] ? normalizeReviewAction(solution[hand]) : null;
         const isDifferent = showSolution && (
             (solAct && (!userAct || userAct === 'fold')) ||

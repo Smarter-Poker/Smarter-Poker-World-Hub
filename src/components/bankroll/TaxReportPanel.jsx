@@ -123,38 +123,55 @@ export default function TaxReportPanel({ userId }) {
         }
     }, []);
 
+    const [deletingId, setDeletingId] = useState(null);
+
     // Handle cropped image from DocumentCropper
     const handleCropConfirm = useCallback(async (croppedBase64) => {
         setShowCropper(false);
         setRawImage(null);
         setImagePreview(croppedBase64);
-        const res = await fetch(croppedBase64);
-        const blob = await res.blob();
-        const file = new File([blob], 'w2g-cropped.jpg', { type: 'image/jpeg' });
-        setUploadFile(file);
+        try {
+            const res = await fetch(croppedBase64);
+            const blob = await res.blob();
+            const file = new File([blob], 'w2g-cropped.jpg', { type: 'image/jpeg' });
+            setUploadFile(file);
+        } catch (err) {
+            console.warn('Crop image conversion failed:', err);
+            setError('Could Not Process Cropped Image. Please Try Again.');
+        }
     }, []);
 
-    // Skip cropper — use original image
+    // Skip cropper - use original image
     const handleCropSkip = useCallback(async () => {
         setShowCropper(false);
         if (rawImage) {
             setImagePreview(rawImage);
-            const res = await fetch(rawImage);
-            const blob = await res.blob();
-            const file = new File([blob], 'w2g-original.jpg', { type: 'image/jpeg' });
-            setUploadFile(file);
+            try {
+                const res = await fetch(rawImage);
+                const blob = await res.blob();
+                const file = new File([blob], 'w2g-original.jpg', { type: 'image/jpeg' });
+                setUploadFile(file);
+            } catch (err) {
+                console.warn('Original image conversion failed:', err);
+                setError('Could Not Process Image. Please Try Again.');
+            }
         }
         setRawImage(null);
     }, [rawImage]);
 
-    // Handle live camera capture — already cropped by OpenCV scanner
+    // Handle live camera capture - already cropped by OpenCV scanner
     const handleLiveCapture = useCallback(async (capturedBase64) => {
         setShowLiveCamera(false);
         setImagePreview(capturedBase64);
-        const res = await fetch(capturedBase64);
-        const blob = await res.blob();
-        const file = new File([blob], 'w2g-scanned.jpg', { type: 'image/jpeg' });
-        setUploadFile(file);
+        try {
+            const res = await fetch(capturedBase64);
+            const blob = await res.blob();
+            const file = new File([blob], 'w2g-scanned.jpg', { type: 'image/jpeg' });
+            setUploadFile(file);
+        } catch (err) {
+            console.warn('Live capture image conversion failed:', err);
+            setError('Could Not Process Scanned Image. Please Try Again.');
+        }
     }, []);
 
     const handleDrop = (e) => {
@@ -165,16 +182,17 @@ export default function TaxReportPanel({ userId }) {
     };
 
     const handleUpload = async () => {
-        if (!uploadFile || !userId) return;
+        if (!uploadFile || !userId || uploading) return;
         setUploading(true);
         setError(null);
+        let publicUrl = null;
 
         try {
             // The upload goes through the one module that knows the bucket.
             // `images` has no INSERT policy, so writing there was refused 403
             // for every W-2G. Existing objects stay where they are; the
             // delete path below still points at them.
-            const publicUrl = await uploadBankrollFile(supabase, userId, uploadFile);
+            publicUrl = await uploadBankrollFile(supabase, userId, uploadFile);
 
             const { error: insertError } = await supabase
                 .from('w2g_forms')
@@ -201,6 +219,8 @@ export default function TaxReportPanel({ userId }) {
             setShowUploadForm(false);
             fetchW2gForms();
         } catch (err) {
+            // Never leave an orphaned storage file if the DB insert failed.
+            if (publicUrl) await removeBankrollObject(supabase, publicUrl);
             console.warn('W-2G upload error:', err);
             setError('UPLOAD FAILED: ' + (err.message || 'Unknown error'));
         } finally {
@@ -209,22 +229,30 @@ export default function TaxReportPanel({ userId }) {
     };
 
     const handleDeleteW2g = async (formId, fileUrl) => {
+        if (!userId || deletingId) return;
         if (!confirm('Delete this W-2G form?')) return;
+        setDeletingId(formId);
         try {
-            // Old objects live in `images`, new ones in the bankroll bucket;
-            // the remover reads the bucket from the URL.
-            if (fileUrl) await removeBankrollObject(supabase, fileUrl);
-
-            const { error: delError } = await supabase
+            // Delete the authoritative DB row FIRST (scoped to userId and verified non-empty),
+            // then remove the storage object so a failed DB delete never destroys the file.
+            const { data: deleted, error: delError } = await supabase
                 .from('w2g_forms')
                 .delete()
-                .eq('id', formId);
+                .eq('id', formId)
+                .eq('user_id', userId)
+                .select('id')
+                .maybeSingle();
 
             if (delError) throw delError;
+            if (!deleted) throw new Error('W-2G Form Not Found');
+
+            if (fileUrl) await removeBankrollObject(supabase, fileUrl);
             setW2gForms(prev => prev.filter(f => f.id !== formId));
         } catch (err) {
             console.warn('Delete error:', err);
             setError('DELETE FAILED');
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -372,34 +400,36 @@ export default function TaxReportPanel({ userId }) {
                                 </div>
 
                                 {/* File Upload Drop Zone */}
-                                <div
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => handleFileSelect(e.target.files[0])}
+                                />
+                                <button
+                                    type="button"
                                     style={{
                                         ...styles.dropZone,
                                         ...(dragOver ? styles.dropZoneActive : {}),
                                         padding: '20px',
+                                        width: '100%',
                                     }}
                                     onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                                     onDragLeave={() => setDragOver(false)}
                                     onDrop={handleDrop}
                                     onClick={() => fileInputRef.current?.click()}
                                 >
-                                    <input
-                                        ref={fileInputRef}
-                                        type="file"
-                                        accept="image/*,.pdf"
-                                        style={{ display: 'none' }}
-                                        onChange={(e) => handleFileSelect(e.target.files[0])}
-                                    />
                                     <div style={{ textAlign: 'center' }}>
                                         <Upload size={22} style={{ color: METAL.textSecondary, marginBottom: 4 }} />
                                         <div style={{ color: METAL.textSecondary, fontSize: 15, fontFamily: "'Rajdhani', sans-serif", fontWeight: 600 }}>
                                             Upload From Gallery Or Drop File
                                         </div>
                                         <div style={{ color: METAL.textMuted, fontSize: 13, fontFamily: "'Rajdhani', sans-serif" }}>
-                                            JPG, PNG, WEBP, PDF — Max 10MB
+                                            JPG, PNG, WEBP, PDF - Max 10MB
                                         </div>
                                     </div>
-                                </div>
+                                </button>
                             </div>
                         )}
 
@@ -542,18 +572,23 @@ export default function TaxReportPanel({ userId }) {
                                         ) : null}
                                     <div style={{ display: 'flex', gap: 6 }}>
                                         <button
-                                            onClick={() => window.open(form.file_url, '_blank')}
+                                            type="button"
+                                            onClick={() => window.open(form.file_url, '_blank', 'noopener,noreferrer')}
                                             className="sd-button"
-                                            title="View"
+                                            title="View W-2G Form"
+                                            aria-label="View W-2G Form"
                                         >
-                                            <Eye size={16} />
+                                            <Eye size={16} aria-hidden="true" />
                                         </button>
                                         <button
+                                            type="button"
+                                            disabled={deletingId === form.id}
                                             onClick={() => handleDeleteW2g(form.id, form.file_url)}
-                                            style={{ ...styles.formActionBtn, ...styles.formDeleteBtn }}
-                                            title="Delete"
+                                            style={{ ...styles.formActionBtn, ...styles.formDeleteBtn, opacity: deletingId === form.id ? 0.5 : 1 }}
+                                            title="Delete W-2G Form"
+                                            aria-label="Delete W-2G Form"
                                         >
-                                            <Trash2 size={16} />
+                                            <Trash2 size={16} aria-hidden="true" />
                                         </button>
                                     </div>
                                 </div>

@@ -49,8 +49,10 @@ export function hammingDistance(a, b) {
     if (a.length !== b.length || a.length === 0) return Infinity;
     let d = 0;
     for (let i = 0; i < a.length; i++) {
-        const x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
-        if (!Number.isFinite(x)) return Infinity;
+        const ai = parseInt(a[i], 16);
+        const bi = parseInt(b[i], 16);
+        if (Number.isNaN(ai) || Number.isNaN(bi)) return Infinity;
+        const x = ai ^ bi;
         d += (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1) + ((x >> 3) & 1);
     }
     return d;

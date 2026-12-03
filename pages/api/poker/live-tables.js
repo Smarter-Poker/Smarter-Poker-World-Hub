@@ -43,6 +43,7 @@ import {
   isCurrentActivityRow,
   latestActivityRowsByVenueAndBasis,
 } from '../../../src/lib/poker-near-me/dataTruth';
+import { fetchCommanderLiveBridge } from '../../../src/lib/poker-near-me/commanderBridge.mjs';
 
 // Decode HTML entities and fix pipe separators in venue names
 function cleanVenueName(str) {
@@ -293,7 +294,23 @@ export default async function handler(req, res) {
       });
 
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      return res.status(200).json({ venues, truncated, rows_scanned: rows.length });
+      res.setHeader('Vary', 'Accept-Encoding');
+      const listBody = { venues, truncated, rows_scanned: rows.length };
+      const rawList = JSON.stringify(listBody);
+      let lh1 = 0x811c9dc5;
+      let lh2 = 5381;
+      for (let i = 0; i < rawList.length; i += 1) {
+        const c = rawList.charCodeAt(i);
+        lh1 = Math.imul(lh1 ^ c, 0x01000193);
+        lh2 = ((lh2 << 5) + lh2) ^ c;
+      }
+      const listEtag = `W/"ltl-${(lh1 >>> 0).toString(36)}${(lh2 >>> 0).toString(36)}-${rawList.length}"`;
+      res.setHeader('ETag', listEtag);
+      const listInm = String(req.headers?.['if-none-match'] || '').trim();
+      if (listInm && listInm === listEtag && typeof res.end === 'function') {
+        return res.status(304).end();
+      }
+      return res.status(200).json(listBody);
     }
 
     // Mode 2: Get live games for specific venue(s)
@@ -637,6 +654,54 @@ export default async function handler(req, res) {
       ...v
     }) => v);
 
+    // Bridge live Club Commander cash floors AND public upcoming/live Commander home games
+    let commanderBridge = { commanderVenues: [], homeGameVenues: [] };
+    try {
+      commanderBridge = await fetchCommanderLiveBridge(supabase, {
+        nowMs: responseNow,
+        venueId: venueIdParam && /^\d+$/.test(String(venueIdParam).trim()) ? String(venueIdParam).trim() : null,
+      });
+    } catch (cmdErr) {
+      console.warn('[live-tables] Commander live bridge skipped (non-fatal):', cmdErr?.message || cmdErr);
+    }
+
+    // Merge Commander venues into output list (deduped by venue_id; Commander real-time wins over scraped rows)
+    const commanderByVenueId = new Map();
+    for (const cv of commanderBridge.commanderVenues || []) {
+      if (cv.venue_id != null) commanderByVenueId.set(String(cv.venue_id), cv);
+    }
+    const mergedBaseVenues = [];
+    const seenVenueIds = new Set();
+    for (const v of venues) {
+      const meta = resolveSnapshotMetaForLiveVenue(v);
+      const vid = v.venue_id ?? meta?.id ?? null;
+      if (vid != null && commanderByVenueId.has(String(vid))) {
+        const cmdVenue = commanderByVenueId.get(String(vid));
+        seenVenueIds.add(String(vid));
+        mergedBaseVenues.push({
+          ...cmdVenue,
+          bravo_slug: v.bravo_slug || cmdVenue.bravo_slug,
+          venue_slug: cmdVenue.venue_slug || v.venue_slug || meta?.slug || null,
+          source: 'commander',
+          is_commander_live: true,
+        });
+      } else {
+        if (vid != null) seenVenueIds.add(String(vid));
+        mergedBaseVenues.push(v);
+      }
+    }
+    for (const cv of commanderBridge.commanderVenues || []) {
+      if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
+        seenVenueIds.add(String(cv.venue_id));
+        mergedBaseVenues.push(cv);
+      }
+    }
+    for (const hgv of commanderBridge.homeGameVenues || []) {
+      if (!venue && !venueIdParam) {
+        mergedBaseVenues.push(hgv);
+      }
+    }
+
     // Count observed and modeled activity independently. Catalog rows are
     // counted only as listed venues/games because their live table count is
     // unknown by definition.
@@ -745,7 +810,7 @@ export default async function handler(req, res) {
     // Apply optional server-side filters (?venue_id=, ?state=, ?game=, ?bbox=, ?compact=1, ?limit=)
     // after provenance deduplication so truth-contract counts remain intact and
     // mobile clients can request bounded, pre-filtered slices.
-    let outputVenues = venues.map((v) => {
+    let outputVenues = mergedBaseVenues.map((v) => {
       const meta = resolveSnapshotMetaForLiveVenue(v);
       return meta
         ? {
@@ -759,6 +824,14 @@ export default async function handler(req, res) {
           }
         : v;
     });
+    if (search && String(search).trim()) {
+      const qLower = String(search).trim().toLowerCase();
+      outputVenues = outputVenues.filter((v) =>
+        String(v.venue_name || '').toLowerCase().includes(qLower)
+        || String(v.city || '').toLowerCase().includes(qLower)
+        || String(v.state || '').toLowerCase().includes(qLower)
+      );
+    }
     if (venueIdParam && /^\d+$/.test(String(venueIdParam).trim())) {
       const wantId = String(venueIdParam).trim();
       const targetNorm = targetVenueMeta?.name ? normalizeForMatch(targetVenueMeta.name) : null;
@@ -839,11 +912,13 @@ export default async function handler(req, res) {
       });
     }
 
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    // Live Commander floor data updates in real time — never serve stale cached floor counts.
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
-    return res.status(200).json({
-      metadata: {
+    const payloadMetadata = {
         contract_version: PNM_TRUTH_CONTRACT_VERSION,
+        commander_live_venues: (commanderBridge.commanderVenues || []).length,
+        commander_home_games: (commanderBridge.homeGameVenues || []).length,
         total_venues_matching: totalVenuesMatching,
         limit_applied: parsedLimit || null,
         filters_applied: {
@@ -915,9 +990,40 @@ export default async function handler(req, res) {
           truncated,
           stale_threshold_hours: STALE_THRESHOLD_MS / 3600000,
         },
-      },
-      venues: outputVenues,
-    });
+      };
+      const livePayload = {
+        metadata: payloadMetadata,
+        venues: outputVenues,
+      };
+      res.setHeader('Vary', 'Accept-Encoding');
+      // Deterministic weak ETag excluding volatile age_minutes / data_age_minutes
+      const stableSig = JSON.stringify({
+        last_scrape: payloadMetadata.last_scrape,
+        last_catalog_scrape: payloadMetadata.last_catalog_scrape,
+        data_mode: payloadMetadata.data_mode,
+        filters_applied: payloadMetadata.filters_applied,
+        venues: outputVenues.map((v) => ({
+          id: v.venue_id ?? v.venue_name,
+          m: v.data_mode,
+          t: v.tables_running_total ?? v.total_tables ?? null,
+          w: v.players_waiting_total ?? v.total_waiting ?? null,
+          gc: v.games_count ?? (Array.isArray(v.games) ? v.games.length : 0),
+        })),
+      });
+      let mh1 = 0x811c9dc5;
+      let mh2 = 5381;
+      for (let i = 0; i < stableSig.length; i += 1) {
+        const c = stableSig.charCodeAt(i);
+        mh1 = Math.imul(mh1 ^ c, 0x01000193);
+        mh2 = ((mh2 << 5) + mh2) ^ c;
+      }
+      const liveEtag = `W/"lt-${(mh1 >>> 0).toString(36)}${(mh2 >>> 0).toString(36)}-${stableSig.length}"`;
+      res.setHeader('ETag', liveEtag);
+      const liveInm = String(req.headers?.['if-none-match'] || '').trim();
+      if (liveInm && liveInm === liveEtag && typeof res.end === 'function') {
+        return res.status(304).end();
+      }
+      return res.status(200).json(livePayload);
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Live tables API error:', err);

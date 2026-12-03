@@ -348,7 +348,11 @@ const world = {
   tournaments: [{ id: 'mt', name: 'Nightly 20', status: 'COMPLETED', game_type: 'NLH', variant: 'freezeout' }],
   tournament_players: [{ tournament_id: 'mt', user_id: ME, position: 1, eliminated_at: null }, { tournament_id: 'mt', user_id: OTHER, position: 2 }],
   clubs: [{ id: 'club-1', name: 'Kings Club', asset: 'chips' }],
-  bankroll_ledger: [{ id: 'b1', user_id: ME, notes: 'x\n[club-arena:mtt:mt]' }, { id: 'b2', user_id: OTHER, notes: '[club-arena:cash:c1]' }],
+  bankroll_ledger: [
+    { id: 'b1', user_id: ME, is_revision: false, notes: 'x\n[club-arena:mtt:mt]' },
+    { id: 'b2', user_id: OTHER, is_revision: false, notes: '[club-arena:cash:c1]' },
+    { id: 'b3', user_id: ME, is_revision: true, external_ref: 'club-arena:cash:c1', notes: '[club-arena:cash:c1]' },
+  ],
 };
 
 test('the full read uses only the player\'s own legs, joins a cluster move, and marks what is logged', async () => {
@@ -530,20 +534,59 @@ test('dedupe reads external_ref first and old notes markers for rows imported be
   assert.equal(refOfMarker('[club-arena:other:m1]'), null);
   const world2 = {
     bankroll_ledger: [
-      { id: 'n1', user_id: ME, external_ref: 'club-arena:cash:c9', notes: 'edited, marker removed' },
-      { id: 'n2', user_id: ME, external_ref: null, notes: 'old import\n[club-arena:mtt:m7]' },
-      { id: 'n3', user_id: ME, external_ref: 'csv:imp:1', notes: null },
-      { id: 'n4', user_id: OTHER, external_ref: 'club-arena:cash:c1', notes: '[club-arena:mtt:mt]' },
+      { id: 'n1', user_id: ME, is_revision: false, external_ref: 'club-arena:cash:c9', notes: 'edited, marker removed' },
+      { id: 'n2', user_id: ME, is_revision: false, external_ref: null, notes: 'old import\n[club-arena:mtt:m7]' },
+      { id: 'n3', user_id: ME, is_revision: false, external_ref: 'csv:imp:1', notes: null },
+      { id: 'n4', user_id: OTHER, is_revision: false, external_ref: 'club-arena:cash:c1', notes: '[club-arena:mtt:mt]' },
+      { id: 'n5', user_id: ME, is_revision: true, external_ref: 'club-arena:cash:superseded', notes: '[club-arena:cash:superseded]' },
     ],
   };
   const { client, seen } = fakeSupabase(world2);
   const logged = await fetchLoggedMarkers(client, ME);
   assert.deepEqual([...logged].sort(), ['club-arena:cash:c9', 'club-arena:mtt:m7']);
   assert.ok(seen.filter((q) => q.table === 'bankroll_ledger').every((q) => q.filters.some(([op, c, v]) => op === 'eq' && c === 'user_id' && v === ME)));
+  assert.ok(seen.filter((q) => q.table === 'bankroll_ledger').every((q) => q.filters.some(([op, c, v]) => op === 'eq' && c === 'is_revision' && v === false)), 'dedupe excludes superseded revision rows');
   assert.equal(isLogged(logged, { kind: 'cash', key: 'c9' }), true, 'a row whose notes were edited is still logged');
   assert.equal(isLogged(logged, { kind: 'mtt', key: 'm7' }), true, 'a row imported before external_ref is still logged');
+  assert.equal(isLogged(logged, { kind: 'cash', key: 'superseded' }), false, 'superseded revision rows do not block re-import');
   assert.equal(isLogged(logged, { kind: 'cash', key: 'c1' }), false, "another player's import does not count");
   assert.equal(isLogged(new Set(['[club-arena:cash:x]']), { kind: 'cash', key: 'x' }), true, 'a set of markers still works');
+});
+
+test('spin_entry, tournament_refund, pre-registered MTTs, and fully refunded unregistrations', () => {
+  const legs = [
+    // Spin & Go entry + prize
+    { id: 's1', created_at: '2026-11-22T10:00:00Z', category: 'spin_entry', from_type: 'player_wallet', to_type: 'prize_liability', amount: 10, club_id: 'c1', tournament_id: 'spin-1' },
+    { id: 's2', created_at: '2026-11-22T10:15:00Z', category: 'tournament_prize', from_type: 'prize_liability', to_type: 'player_wallet', amount: 30, club_id: 'c1', tournament_id: 'spin-1' },
+    // Pre-registered before sinceIso, tournament started after sinceIso
+    { id: 'p1', created_at: '2026-11-18T12:00:00Z', category: 'tournament_buyin', from_type: 'player_wallet', to_type: 'prize_liability', amount: 100, club_id: 'c1', tournament_id: 'prereg-1' },
+    { id: 'p2', created_at: '2026-11-22T19:00:00Z', category: 'tournament_prize', from_type: 'prize_liability', to_type: 'player_wallet', amount: 250, club_id: 'c1', tournament_id: 'prereg-1' },
+    // Registered and unregistered with full tournament_refund (never played)
+    { id: 'u1', created_at: '2026-11-22T14:00:00Z', category: 'tournament_buyin', from_type: 'player_wallet', to_type: 'prize_liability', amount: 50, club_id: 'c1', tournament_id: 'unreg-1' },
+    { id: 'u2', created_at: '2026-11-22T14:05:00Z', category: 'tournament_refund', from_type: 'prize_liability', to_type: 'player_wallet', amount: 50, club_id: 'c1', tournament_id: 'unreg-1' },
+  ];
+  const grouped = groupTournamentEntries(legs);
+  const spin = grouped.find((t) => t.key === 'spin-1');
+  assert.equal(spin.entries, 1);
+  assert.equal(spin.rebuys, 0);
+  assert.equal(spin.firstEntryCents, 1000);
+  const unreg = grouped.find((t) => t.key === 'unreg-1');
+  assert.equal(unreg.refundCents, 5000);
+  assert.equal(unreg.prizeCents, 0);
+
+  const { sessions } = buildClubArenaSessions({
+    tournaments: grouped,
+    clubs: new Map([['c1', { id: 'c1', name: 'Club', asset: 'chips' }]]),
+    tournamentRows: new Map([
+      ['spin-1', { id: 'spin-1', name: 'Spin 10', status: 'COMPLETED', started_at: '2026-11-22T10:00:00Z', ended_at: '2026-11-22T10:15:00Z', game_type: 'NLH', variant: 'spin' }],
+      ['prereg-1', { id: 'prereg-1', name: 'Sunday Major', status: 'COMPLETED', started_at: '2026-11-22T16:00:00Z', ended_at: '2026-11-22T19:00:00Z', game_type: 'NLH', variant: 'freezeout' }],
+      ['unreg-1', { id: 'unreg-1', name: 'Daily 50', status: 'COMPLETED', started_at: '2026-11-22T15:00:00Z', ended_at: '2026-11-22T18:00:00Z', game_type: 'NLH', variant: 'freezeout' }],
+    ]),
+    sinceIso: '2026-11-20T00:00:00Z',
+  });
+  const keys = sessions.map((s) => s.key).sort();
+  assert.deepEqual(keys, ['prereg-1', 'spin-1'], 'pre-registered MTT included, spin counted as entry, full-refund unreg excluded');
+  assert.equal(sessions.find((s) => s.key === 'spin-1').rebuys, 0);
 });
 
 test('an insert refused by the unique external_ref index is "already logged", nothing else is', async () => {

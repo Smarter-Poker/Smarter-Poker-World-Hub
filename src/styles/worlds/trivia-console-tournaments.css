@@ -1476,6 +1476,20 @@
     }
 }
 
+/* Late arrival (registration closed, not entered): watch live, remind me. */
+.trivia-tournaments-page .tt-late {
+    margin: 0 0 12px;
+    text-align: center;
+}
+
+@media (max-width: 899px) and (min-height: 560px) {
+    .trivia-tournaments-page .tt-late {
+        flex: 0 0 auto;
+        margin-bottom: 0;
+        padding: 10px 12px;
+    }
+}
+
 /* Event switcher: shown only when the schedule carries two public events a day. */
 .trivia-tournaments-page .tt-event-switch {
     display: flex;

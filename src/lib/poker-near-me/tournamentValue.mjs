@@ -145,11 +145,27 @@ export function describeLateRegWindow(tournament, timeZone, now = new Date()) {
   if (Number.isFinite(Number(tournament.late_reg_minutes)) && Number(tournament.late_reg_minutes) > 0) {
     lateRegMinutes = Number(tournament.late_reg_minutes);
   } else {
-    const levels = Number(tournament.late_reg_levels);
+    const levelDurationFromCol = Number(tournament.level_duration_minutes);
     const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
-    const levelMins = blindMatch ? Number.parseInt(blindMatch[1], 10) : null;
+    const levelMins = (Number.isFinite(levelDurationFromCol) && levelDurationFromCol > 0)
+      ? levelDurationFromCol
+      : (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
+
+    let levels = Number(tournament.late_reg_levels);
+    if (!(Number.isFinite(levels) && levels > 0) && typeof tournament.late_registration === 'string') {
+      const lvlMatch = tournament.late_registration.match(/(?:level|lvl)\s*(\d+)/i);
+      if (lvlMatch) levels = Number.parseInt(lvlMatch[1], 10);
+    }
     if (Number.isFinite(levels) && levels > 0 && levelMins && levelMins > 0) {
       lateRegMinutes = levels * levelMins;
+    } else if (typeof tournament.late_registration === 'string') {
+      const hrMatch = tournament.late_registration.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)/i);
+      const minMatch = tournament.late_registration.match(/(\d+)\s*(?:minutes?|mins?|m\b)/i);
+      if (hrMatch) {
+        lateRegMinutes = Math.round(Number(hrMatch[1]) * 60);
+      } else if (minMatch) {
+        lateRegMinutes = Number.parseInt(minMatch[1], 10);
+      }
     }
   }
 

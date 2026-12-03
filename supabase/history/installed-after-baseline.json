@@ -957,6 +957,12 @@
       "installedName": "training_wave7_explicit_table_grants"
     },
     {
+      "path": "supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql",
+      "sha256": "470767642fea7d4519fb34486efecb647d2aa31643f4029172505eb0ea0611f7",
+      "installedVersion": "20261202200000",
+      "installedName": "training_poker_academy_analytics_duels"
+    },
+    {
       "path": "supabase/migrations/20261202221500_training_wave9_pvp_and_queue_indexes.sql",
       "sha256": "2d1065ef16d00424bb121944d29c7df32b3b993565caf7acc53aefa017465956",
       "installedVersion": "20261202221500",

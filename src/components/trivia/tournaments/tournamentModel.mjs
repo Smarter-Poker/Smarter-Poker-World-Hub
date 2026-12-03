@@ -1390,3 +1390,24 @@ export function buildRoundRecapModel({ recap, myRun = null } = {}) {
         sessionId: recap.sessionId || null,
     };
 }
+
+/**
+ * The next public nightly a late arrival can still enter: the earliest instance
+ * that starts after the given one and is still scheduled or in registration.
+ */
+export function nextNightlyAfter(instances, { tournamentId = null, startsAt = null } = {}) {
+    const after = asTime(startsAt);
+    const next = (Array.isArray(instances) ? instances : [])
+        .filter(item => item
+            && item.scheduleKind === 'public_nightly'
+            && item.tournamentId !== tournamentId
+            && ['scheduled', 'registration'].includes(item.state)
+            && asTime(item.startsAt) !== null
+            && (after === null || asTime(item.startsAt) > after))
+        .sort((a, b) => asTime(a.startsAt) - asTime(b.startsAt))[0];
+    if (!next) return null;
+    const date = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago', weekday: 'long', month: 'short', day: 'numeric',
+    }).format(new Date(next.startsAt));
+    return { tournamentId: next.tournamentId, startsAt: next.startsAt, label: `${date} At 8:00 PM CT` };
+}

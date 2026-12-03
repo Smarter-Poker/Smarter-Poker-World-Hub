@@ -33,6 +33,7 @@ import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { authedFetch } from '../../../../../src/lib/authUtils';
+import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
@@ -153,6 +154,8 @@ export default function VerifyAcademyCertificatePage({
   const [certificate, setCertificate] = useState(initialCertificate);
   const [error, setError] = useState(initialError);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [sharedDiploma, setSharedDiploma] = useState(false);
+  const [shareMethod, setShareMethod] = useState('clipboard');
 
   // Sync SSR props cleanly on client-side navigation between /verify/CODE1 and /verify/CODE2
   useEffect(() => {
@@ -160,6 +163,7 @@ export default function VerifyAcademyCertificatePage({
     setError(initialError);
     setLoading(!ssrChecked);
     setCopiedLink(false);
+    setSharedDiploma(false);
   }, [initialCode, router.query.code, initialCertificate, initialError, ssrChecked]);
 
   useEffect(() => {
@@ -223,24 +227,30 @@ export default function VerifyAcademyCertificatePage({
   const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=Smarter.Poker+Zero-to-Hero+Poker+Academy+Graduate&organizationName=Smarter.Poker&certUrl=${encodeURIComponent(canonicalVerifyUrl)}&certId=${encodeURIComponent(code)}${linkedInDateSuffix}`;
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(canonicalVerifyUrl)}`;
 
+  async function handleShareVerifiedDiploma() {
+    if (typeof window === 'undefined') return;
+    const result = await shareOrCopy({
+      title: `Verified Zero-To-Hero Poker Academy Diploma (${code})`,
+      text: shareText,
+      url: canonicalVerifyUrl,
+    });
+    if (result?.cancelled) {
+      return;
+    }
+    if (result?.ok) {
+      setShareMethod(result.method || 'clipboard');
+      setSharedDiploma(true);
+      window.setTimeout(() => setSharedDiploma(false), 2400);
+    }
+  }
+
   async function handleCopyVerificationLink() {
     if (typeof window === 'undefined') return;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(canonicalVerifyUrl);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = canonicalVerifyUrl;
-        ta.setAttribute('readonly', '');
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
+    const result = await shareOrCopy({ url: canonicalVerifyUrl });
+    if (result?.ok) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2400);
-    } catch {
+    } else {
       setCopiedLink(false);
     }
   }
@@ -330,6 +340,38 @@ export default function VerifyAcademyCertificatePage({
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={handleShareVerifiedDiploma}
+                    style={{
+                      minHeight: 44,
+                      padding: '0 16px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: sharedDiploma ? '#4ADE80' : '#00D4FF',
+                      color: '#06101F',
+                      fontWeight: 800,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    {sharedDiploma ? (
+                      <Check size={15} aria-hidden="true" />
+                    ) : (
+                      <Share2 size={15} aria-hidden="true" />
+                    )}
+                    <span>
+                      {sharedDiploma
+                        ? shareMethod === 'native'
+                          ? 'Diploma Shared!'
+                          : 'Diploma Link Copied!'
+                        : 'Share Verified Diploma'}
+                    </span>
+                  </button>
+
                   <a
                     href={downloadDiplomaUrl}
                     download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
@@ -337,8 +379,9 @@ export default function VerifyAcademyCertificatePage({
                       minHeight: 44,
                       padding: '0 14px',
                       borderRadius: 6,
-                      background: '#00D4FF',
-                      color: '#06101F',
+                      border: '1px solid rgba(0, 212, 255, 0.45)',
+                      background: 'rgba(0, 212, 255, 0.14)',
+                      color: '#E0F2FE',
                       fontWeight: 800,
                       fontSize: 13,
                       textDecoration: 'none',

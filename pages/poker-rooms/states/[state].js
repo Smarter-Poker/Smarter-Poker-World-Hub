@@ -203,6 +203,7 @@ export default function USStatePokerDetailPage({
         title={stateGuide.title}
         description={stateGuide.summary}
         canonical={canonicalPath}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${stateGuide.name} Poker Laws & Rooms`)}&statLabel=${encodeURIComponent(`${stateGuide.code} TAX`)}&statValue=${encodeURIComponent(stateGuide.stateIncomeTaxRate || 'STATE GUIDE')}`}
         jsonLd={jsonLd}
       />
 
@@ -270,6 +271,12 @@ export default function USStatePokerDetailPage({
             </Link>
             <Link href="/poker-rooms/guides" style={styles.crossBtnOutline}>
               12 Regional City Market Guides
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms
+            </Link>
+            <Link href="/hub/daily-tournaments" style={styles.crossBtnOutline}>
+              Daily Tournaments
             </Link>
             <button
               type="button"
@@ -802,7 +809,7 @@ const styles = {
   },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
     gap: '16px',
   },
   colBox: {

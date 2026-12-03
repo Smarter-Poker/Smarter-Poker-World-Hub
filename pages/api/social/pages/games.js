@@ -16,7 +16,12 @@ import { requireAuth } from '../../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { fetchLiveClubFloorDetail, redactName } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
+import {
+    fetchLiveClubFloorDetail,
+    isExpiredWebWaitlistEntry,
+    MAX_ACTIVE_WEB_WAITLISTS,
+    redactName,
+} from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -193,6 +198,28 @@ export default async function handler(req, res) {
               return res.status(201).json({ success: true, data, seat_number: targetSeatNumber });
           }
 
+          // Helper: enforce anti-ghosting cap (max 3 active web waitlist entries per player across venues)
+          const countActiveWaitlistsForPlayer = async (playerId) => {
+              const nowMs = Date.now();
+              const [socialWlRes, cmdWlRes] = await Promise.all([
+                  getSupabase()
+                      .from('club_game_seats')
+                      .select('id, game_id, reserved_at')
+                      .eq('player_id', playerId)
+                      .eq('status', 'waitlist')
+                      .limit(20),
+                  getSupabase()
+                      .from('commander_waitlist')
+                      .select('id, venue_id, signup_method, status, created_at, checked_in_at')
+                      .eq('player_id', playerId)
+                      .in('status', ['waiting', 'called'])
+                      .limit(20),
+              ]);
+              const socialActive = (socialWlRes?.data || []).length;
+              const cmdActive = (cmdWlRes?.data || []).filter((w) => !isExpiredWebWaitlistEntry(w, nowMs)).length;
+              return socialActive + cmdActive;
+          };
+
           if (action === 'join_waitlist') {
               const { game_id, player_name } = req.body;
               const player_id = verified_user_id;
@@ -204,6 +231,34 @@ export default async function handler(req, res) {
               const followCheck = await checkFollowStatus(game_id, player_id);
               if (!followCheck.allowed) {
                   return res.status(403).json({ success: false, error: followCheck.reason, code: followCheck.code });
+              }
+
+              // Anti-ghosting cap: max 3 active waitlist entries across all venues/games
+              const activeCount = await countActiveWaitlistsForPlayer(player_id);
+              if (activeCount >= MAX_ACTIVE_WEB_WAITLISTS) {
+                  return res.status(409).json({
+                      success: false,
+                      code: 'WAITLIST_CAP_REACHED',
+                      max_active: MAX_ACTIVE_WEB_WAITLISTS,
+                      active_count: activeCount,
+                      error: `Anti-ghosting limit reached: maximum ${MAX_ACTIVE_WEB_WAITLISTS} active waitlist entries allowed across venues.`,
+                  });
+              }
+
+              // Prevent duplicate entry for same game
+              const { data: dupRow } = await getSupabase()
+                  .from('club_game_seats')
+                  .select('id, waitlist_position')
+                  .eq('game_id', game_id)
+                  .eq('player_id', player_id)
+                  .eq('status', 'waitlist')
+                  .maybeSingle();
+              if (dupRow) {
+                  return res.status(409).json({
+                      success: false,
+                      code: 'ALREADY_ON_WAITLIST',
+                      error: 'You are already on this waitlist',
+                  });
               }
 
               // Get current max waitlist position
@@ -221,7 +276,236 @@ export default async function handler(req, res) {
                   }).select().maybeSingle();
 
               if (error) return res.status(500).json({ success: false, error: 'Internal server error' });
-              return res.status(201).json({ success: true, data, position: nextPos });
+              return res.status(201).json({ success: true, data, position: nextPos, active_count: activeCount + 1 });
+          }
+
+          if (action === 'join_waitlist_multi') {
+              const { games: requestedGames, player_name } = req.body || {};
+              const player_id = verified_user_id;
+              if (!Array.isArray(requestedGames) || requestedGames.length === 0) {
+                  return res.status(400).json({ success: false, error: 'At least one game is required' });
+              }
+              if (requestedGames.length > MAX_ACTIVE_WEB_WAITLISTS) {
+                  return res.status(400).json({
+                      success: false,
+                      code: 'WAITLIST_CAP_REACHED',
+                      max_active: MAX_ACTIVE_WEB_WAITLISTS,
+                      error: `You can join at most ${MAX_ACTIVE_WEB_WAITLISTS} games at once.`,
+                  });
+              }
+              const activeCount = await countActiveWaitlistsForPlayer(player_id);
+              const remainingSlots = Math.max(0, MAX_ACTIVE_WEB_WAITLISTS - activeCount);
+              if (remainingSlots === 0 || requestedGames.length > remainingSlots) {
+                  return res.status(409).json({
+                      success: false,
+                      code: 'WAITLIST_CAP_REACHED',
+                      max_active: MAX_ACTIVE_WEB_WAITLISTS,
+                      active_count: activeCount,
+                      remaining_slots: remainingSlots,
+                      error: `Anti-ghosting limit: you currently have ${activeCount} active waitlist entries (max ${MAX_ACTIVE_WEB_WAITLISTS} across venues).`,
+                  });
+              }
+
+              const safeName = String(player_name || authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player').slice(0, 80);
+              const joined = [];
+              const failed = [];
+              for (const item of requestedGames.slice(0, MAX_ACTIVE_WEB_WAITLISTS)) {
+                  if (item?.game_id) {
+                      const followCheck = await checkFollowStatus(item.game_id, player_id);
+                      if (!followCheck.allowed) {
+                          failed.push({ game_id: item.game_id, code: followCheck.code || 'FORBIDDEN', error: followCheck.reason });
+                          continue;
+                      }
+                      const { data: maxPos } = await getSupabase()
+                          .from('club_game_seats').select('waitlist_position')
+                          .eq('game_id', item.game_id).eq('status', 'waitlist')
+                          .order('waitlist_position', { ascending: false }).limit(1).maybeSingle();
+                      const nextPos = (maxPos?.waitlist_position || 0) + 1;
+                      const { data, error } = await getSupabase()
+                          .from('club_game_seats')
+                          .insert({
+                              game_id: item.game_id,
+                              seat_number: null,
+                              player_id,
+                              player_name: safeName,
+                              status: 'waitlist',
+                              waitlist_position: nextPos,
+                          })
+                          .select()
+                          .maybeSingle();
+                      if (error) {
+                          failed.push({ game_id: item.game_id, error: 'Could not join waitlist' });
+                      } else {
+                          joined.push({ source: 'social', game_id: item.game_id, id: data?.id || null, position: nextPos });
+                      }
+                  } else if (item?.venue_id && item?.game_type) {
+                      const venueIdNum = parseInt(String(item.venue_id), 10);
+                      if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
+                          failed.push({ venue_id: item.venue_id, error: 'Invalid venue_id' });
+                          continue;
+                      }
+                      const gameTypeStr = String(item.game_type).trim().toUpperCase().slice(0, 32);
+                      const stakesStr = String(item.stakes || '').trim().slice(0, 32);
+                      const { data: existingCmd } = await getSupabase()
+                          .from('commander_waitlist')
+                          .select('id')
+                          .eq('venue_id', venueIdNum)
+                          .eq('player_id', player_id)
+                          .eq('game_type', gameTypeStr)
+                          .eq('stakes', stakesStr)
+                          .in('status', ['waiting', 'called'])
+                          .maybeSingle();
+                      if (existingCmd) {
+                          failed.push({ venue_id: venueIdNum, game_type: gameTypeStr, stakes: stakesStr, code: 'ALREADY_ON_WAITLIST', error: 'Already on this waitlist' });
+                          continue;
+                      }
+                      const { data: maxCmd } = await getSupabase()
+                          .from('commander_waitlist')
+                          .select('position')
+                          .eq('venue_id', venueIdNum)
+                          .eq('game_type', gameTypeStr)
+                          .eq('stakes', stakesStr)
+                          .in('status', ['waiting', 'called'])
+                          .order('position', { ascending: false })
+                          .limit(1)
+                          .maybeSingle();
+                      const nextPos = (maxCmd?.position || 0) + 1;
+                      const { data, error } = await getSupabase()
+                          .from('commander_waitlist')
+                          .insert({
+                              venue_id: venueIdNum,
+                              game_type: gameTypeStr,
+                              stakes: stakesStr,
+                              player_id,
+                              player_name: safeName,
+                              position: nextPos,
+                              signup_method: 'web',
+                              status: 'waiting',
+                          })
+                          .select()
+                          .maybeSingle();
+                      if (error) {
+                          failed.push({ venue_id: venueIdNum, game_type: gameTypeStr, stakes: stakesStr, error: 'Could not join Commander waitlist' });
+                      } else {
+                          joined.push({ source: 'commander', venue_id: venueIdNum, game_type: gameTypeStr, stakes: stakesStr, id: data?.id || null, position: nextPos });
+                      }
+                  }
+              }
+              return res.status(joined.length > 0 ? 201 : 409).json({
+                  success: joined.length > 0,
+                  joined,
+                  failed,
+                  active_count: activeCount + joined.length,
+                  max_active: MAX_ACTIVE_WEB_WAITLISTS,
+              });
+          }
+
+          if (action === 'checkin') {
+              const { entry_id, source = 'commander', venue_id, lat, lng, qr_code } = req.body || {};
+              const nowIso = new Date().toISOString();
+              const methodTag = qr_code ? `qr:${String(qr_code).slice(0, 40)}` : (lat != null && lng != null ? 'gps' : 'self');
+              const checkinNote = `Checked in (${methodTag}) at ${nowIso}`;
+
+              if (source === 'social' && entry_id) {
+                  const { data, error } = await getSupabase()
+                      .from('club_game_seats')
+                      .update({ notes: checkinNote })
+                      .eq('id', entry_id)
+                      .eq('player_id', verified_user_id)
+                      .select()
+                      .maybeSingle();
+                  if (error || !data) {
+                      return res.status(404).json({ success: false, error: 'Waitlist entry not found' });
+                  }
+                  return res.status(200).json({ success: true, checked_in_at: nowIso, data });
+              }
+
+              let q = getSupabase()
+                  .from('commander_waitlist')
+                  .update({ checked_in_at: nowIso, notes: checkinNote })
+                  .eq('player_id', verified_user_id)
+                  .in('status', ['waiting', 'called']);
+              if (entry_id) q = q.eq('id', entry_id);
+              else if (venue_id) q = q.eq('venue_id', parseInt(String(venue_id), 10));
+              else return res.status(400).json({ success: false, error: 'entry_id or venue_id required' });
+
+              const { data, error } = await q.select();
+              if (error) return res.status(500).json({ success: false, error: 'Could not check in' });
+              if (!data || data.length === 0) {
+                  return res.status(404).json({ success: false, error: 'Active waitlist entry not found' });
+              }
+              return res.status(200).json({ success: true, checked_in_at: nowIso, entries_updated: data.length, data });
+          }
+
+          if (action === 'extend_waitlist') {
+              const { entry_id, source = 'commander' } = req.body || {};
+              if (!entry_id) return res.status(400).json({ success: false, error: 'entry_id required' });
+              const extendedUntilIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+              const extendNote = `On my way (+15m hold until ${extendedUntilIso})`;
+
+              if (source === 'social') {
+                  const { data, error } = await getSupabase()
+                      .from('club_game_seats')
+                      .update({ notes: extendNote })
+                      .eq('id', entry_id)
+                      .eq('player_id', verified_user_id)
+                      .select()
+                      .maybeSingle();
+                  if (error || !data) {
+                      return res.status(404).json({ success: false, error: 'Waitlist entry not found' });
+                  }
+                  return res.status(200).json({ success: true, extended_until: extendedUntilIso, data });
+              }
+
+              const { data, error } = await getSupabase()
+                  .from('commander_waitlist')
+                  .update({ checked_in_at: new Date().toISOString(), notes: extendNote })
+                  .eq('id', entry_id)
+                  .eq('player_id', verified_user_id)
+                  .in('status', ['waiting', 'called'])
+                  .select()
+                  .maybeSingle();
+              if (error || !data) {
+                  return res.status(404).json({ success: false, error: 'Active waitlist entry not found' });
+              }
+              return res.status(200).json({ success: true, extended_until: extendedUntilIso, data });
+          }
+
+          if (action === 'request_seat_change') {
+              const { venue_id, current_table, preferred_seat, game_type = 'NLH', stakes = '' } = req.body || {};
+              const venueIdNum = parseInt(String(venue_id), 10);
+              if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
+                  return res.status(400).json({ success: false, error: 'Valid venue_id required' });
+              }
+              const seatPref = preferred_seat ? `Seat ${parseInt(String(preferred_seat), 10) || ''}`.trim() : 'Any Better Seat';
+              const safeName = String(authUser?.user_metadata?.display_name || authUser?.user_metadata?.username || 'Player').slice(0, 80);
+              const noteText = `SEAT_CHANGE_REQUEST | Table: ${String(current_table || 'Current').slice(0, 24)} | Pref: ${seatPref}`;
+              const { data: maxPos } = await getSupabase()
+                  .from('commander_waitlist')
+                  .select('position')
+                  .eq('venue_id', venueIdNum)
+                  .in('status', ['waiting', 'called'])
+                  .order('position', { ascending: false })
+                  .limit(1)
+                  .maybeSingle();
+              const nextPos = (maxPos?.position || 0) + 1;
+              const { data, error } = await getSupabase()
+                  .from('commander_waitlist')
+                  .insert({
+                      venue_id: venueIdNum,
+                      game_type: String(game_type || 'NLH').toUpperCase().slice(0, 32),
+                      stakes: String(stakes || '').slice(0, 32),
+                      player_id: verified_user_id,
+                      player_name: safeName,
+                      position: nextPos,
+                      signup_method: 'app',
+                      status: 'waiting',
+                      notes: noteText,
+                  })
+                  .select()
+                  .maybeSingle();
+              if (error) return res.status(500).json({ success: false, error: 'Could not submit seat change request' });
+              return res.status(201).json({ success: true, data, message: 'Seat change request sent to the brush stand.' });
           }
 
           if (action === 'leave') {

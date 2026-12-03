@@ -43,6 +43,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 // the kit does not paint is printed as a text label instead.
 import { hubCollectionSchema } from '../../../src/lib/seo/hubPageSchema';
 import { createClient } from '@supabase/supabase-js';
+import { getAccessToken } from '../../../src/lib/authUtils';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
   US_STATES_BY_CODE,
@@ -134,9 +135,13 @@ function groupHref(g) {
 export async function getServerSideProps({ res }) {
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   const empty = { props: { publicCities: [] } };
+  const failEmpty = () => {
+    res.setHeader('Cache-Control', 'no-store');
+    return empty;
+  };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return empty;
+  if (!url || !key) return failEmpty();
   try {
     const supabase = createClient(url, key);
     const pageResult = await fetchAllHomeGameDirectoryRows((from, to) => supabase
@@ -148,13 +153,13 @@ export async function getServerSideProps({ res }) {
       .not('location_city', 'is', null)
       .order('id', { ascending: true })
       .range(from, to));
-    if (pageResult.error || !pageResult.complete) return empty;
+    if (pageResult.error || !pageResult.complete) return failEmpty();
     const groupIds = pageResult.rows.map((p) => p.linked_entity_id).filter(Boolean);
     const groupResult = await fetchHomeGameGroupsInChunks(groupIds, (ids) => supabase
       .from('commander_home_groups')
       .select('id, is_active, is_private, last_activity_at, created_at, visibility_override_until')
       .in('id', ids));
-    if (groupResult.error || !groupResult.complete) return empty;
+    if (groupResult.error || !groupResult.complete) return failEmpty();
     const groupMap = Object.fromEntries(groupResult.rows.map((g) => [String(g.id), g]));
 
     const byCity = new Map();
@@ -174,7 +179,7 @@ export async function getServerSideProps({ res }) {
     return { props: { publicCities } };
   } catch (e) {
     console.warn('[home-games/near-me] city directory unavailable:', e?.message || e);
-    return empty;
+    return failEmpty();
   }
 }
 
@@ -202,15 +207,20 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   // Last search that was actually issued — lets the error card retry the
   // user's own query instead of re-prompting for geolocation.
   const lastSearchRef = useRef(null);
-  // Monotonic request id. Only the newest in-flight search is allowed to
-  // commit state, so a slow earlier response (retry + radius change
-  // interleaving) can't overwrite newer results.
+  // Monotonic request id + abort handle so stale requests never overwrite newer
+  // results or leak after unmount.
   const searchSeqRef = useRef(0);
+  const searchAbortRef = useRef(null);
 
   const search = useCallback(async (args) => {
     const { lat, lng, state, city, radiusMiles } = args || {};
     lastSearchRef.current = args || {};
     const seq = ++searchSeqRef.current;
+    if (searchAbortRef.current) {
+      try { searchAbortRef.current.abort(); } catch { /* ignore */ }
+    }
+    const ac = new AbortController();
+    searchAbortRef.current = ac;
     setStatus('searching');
     setError(null);
     try {
@@ -224,7 +234,13 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       if (city)  params.set('city', city);
       params.set('limit', '50');
 
-      const res = await fetch(`/api/public/home-games/discover?${params.toString()}`);
+      const token = await Promise.resolve(getAccessToken()).catch(() => null);
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+      const res = await fetch(`/api/public/home-games/discover?${params.toString()}`, {
+        signal: ac.signal,
+        headers,
+      });
       // A 5xx answers with an HTML error page, and parsing that as JSON threw a
       // SyntaxError whose raw text ("Unexpected token '<'") was rendered to the
       // person as the failure message.
@@ -241,7 +257,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       setGroups(json.groups || []);
       setStatus('ready');
     } catch (e) {
-      if (seq !== searchSeqRef.current) return; // superseded by a newer search
+      if (e?.name === 'AbortError' || seq !== searchSeqRef.current) return;
       setError(e.message || String(e));
       setStatus('error');
     }
@@ -260,6 +276,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         const lng = pos.coords.longitude;
         setCoords({ lat, lng });
         setMode('nearby');
+        try {
+          localStorage.setItem('sp-user-gps', JSON.stringify({ lat, lng, time: Date.now() }));
+        } catch { /* ignore storage errors */ }
         search({ lat, lng, radiusMiles: radius });
       },
       (err) => {
@@ -285,8 +304,35 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
     requestGeolocation();
   }, [search, requestGeolocation]);
 
-  // Auto-prompt on mount (respects the browser's permission dialog)
-  useEffect(() => { requestGeolocation(); }, []);
+  // Restore a recently saved location silently without popping an unsolicited
+  // browser geolocation prompt on page load. Visitors without a cached fix can
+  // tap "Use My Location" or search directly by state and city.
+  useEffect(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sp-user-gps') : null;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Number.isFinite(parsed?.lat)
+          && Number.isFinite(parsed?.lng)
+          && Math.abs(parsed.lat) <= 90
+          && Math.abs(parsed.lng) <= 180
+          && parsed.time
+          && (Date.now() - parsed.time) >= 0
+          && (Date.now() - parsed.time) < 86400000
+        ) {
+          setCoords({ lat: parsed.lat, lng: parsed.lng });
+          setMode('nearby');
+          search({ lat: parsed.lat, lng: parsed.lng, radiusMiles: radius });
+        }
+      }
+    } catch { /* ignore */ }
+    return () => {
+      if (searchAbortRef.current) {
+        try { searchAbortRef.current.abort(); } catch { /* ignore */ }
+      }
+    };
+  }, []);
 
   // When the user changes radius, re-search. Also fires after a failed
   // search ('error') — otherwise the pill highlight moves but nothing
@@ -336,6 +382,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         title="Home Games Near Me"
         description="Find Local Poker Home Games Near You On Smarter.Poker: Public Cash Games And Tournaments By State And City With Host Schedules. Free To Browse And Host."
         canonical="/hub/home-games/near-me"
+        ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20Me&statLabel=NEAR%20ME&statValue=HOME%20GAMES"
         jsonLd={NEAR_ME_SCHEMA}
       />
 
@@ -418,7 +465,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             city (for a trip, say) short of a full page reload. */}
         {showManualForm && (
           <PokerNearMePanelShell bodyClassName={homeGameStyles.panelBody}>
-            {coords && (
+            {coords ? (
               <div className={homeGameStyles.manualHeader}>
                 <p className="pnc-label">Search Another City</p>
                 <button
@@ -429,6 +476,19 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                 >
                   <PokerNearMeConsoleIcon name="location" />
                   Back To Near Me
+                </button>
+              </div>
+            ) : (
+              <div className={homeGameStyles.manualHeader}>
+                <p className="pnc-label">Find By Location Or City</p>
+                <button
+                  type="button"
+                  onClick={requestGeolocation}
+                  disabled={isLoading}
+                  className={`${homeGameStyles.paintedAction} ${homeGameStyles.locationAction}`}
+                >
+                  <PokerNearMeConsoleIcon name="location" />
+                  Use My Location
                 </button>
               </div>
             )}
@@ -541,73 +601,134 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
             </p>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              {groups.map((g) => (
-                <PokerNearMePanelShell key={g.id} as={Link} href={groupHref(g)} className="block">
-                  <div style={{ paddingBottom: '3cqw' }}>
-                    <div className="flex items-start gap-3">
-                      {/* The host's own photo is real data, so it prints; the
-                          fallback is the kit's painted home holder, never a
-                          drawn glyph. */}
-                      {safeImageUrl(g.avatar_url) ? (
-                        <img
-                          src={safeImageUrl(g.avatar_url)}
-                          alt=""
-                          width={44}
-                          height={44}
-                          loading="lazy"
-                          decoding="async"
-                          style={{ width: 44, height: 44, flex: '0 0 44px', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <PokerNearMeConsoleIcon name="home" />
-                      )}
+              {groups.map((g) => {
+                const maxSeats = Number(g.next_game_max_players || g.max_players || 9);
+                const seatsLeft = g.next_game_seats_left != null ? Number(g.next_game_seats_left) : null;
+                const rsvpTaken = g.next_game_rsvp_yes != null
+                  ? Number(g.next_game_rsvp_yes)
+                  : (seatsLeft != null ? Math.max(0, maxSeats - seatsLeft) : null);
+                const icsParams = new URLSearchParams({
+                  type: 'home_game',
+                  id: String(g.next_game_id || g.id || ''),
+                  title: g.next_game_title || g.name || 'Home Game',
+                  city: g.city || '',
+                  state: g.state || '',
+                });
+                if (g.next_game_date) icsParams.set('date', String(g.next_game_date).slice(0, 10));
+                if (g.next_game_time || g.typical_time) icsParams.set('time', String(g.next_game_time || g.typical_time));
 
-                      <div className="flex-1 min-w-0">
-                        <h3 className="pnc-data-row__value" style={{ textAlign: 'left' }}>{g.name}</h3>
-                        <p className="pnc-copy">
-                          {g.city}{g.state ? `, ${g.state}` : ''}
-                          {g.distance_miles != null ? ` · ${g.distance_miles} Mi` : ''}
-                        </p>
+                return (
+                  <PokerNearMePanelShell key={g.id} className="block">
+                    <div style={{ paddingBottom: '3cqw' }}>
+                      <Link href={groupHref(g)} className="block" style={{ textDecoration: 'none', color: 'inherit' }}>
+                        <div className="flex items-start gap-3">
+                          {safeImageUrl(g.avatar_url) ? (
+                            <img
+                              src={safeImageUrl(g.avatar_url)}
+                              alt=""
+                              width={44}
+                              height={44}
+                              loading="lazy"
+                              decoding="async"
+                              style={{ width: 44, height: 44, flex: '0 0 44px', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <PokerNearMeConsoleIcon name="home" />
+                          )}
+
+                          <div className="flex-1 min-w-0">
+                            <h3 className="pnc-data-row__value" style={{ textAlign: 'left' }}>{g.name}</h3>
+                            <p className="pnc-copy">
+                              {g.city}{g.state ? `, ${g.state}` : ''}
+                              {g.distance_miles != null ? ` · ${g.distance_miles} Mi` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        {g.description && (
+                          <p className="pnc-copy line-clamp-2" style={{ marginTop: '2cqw' }}>{g.description}</p>
+                        )}
+
+                        {(g.default_game_type || g.default_stakes) && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Stakes</span>
+                            <span className="pnc-data-row__value">
+                              {g.default_game_type ? g.default_game_type.toUpperCase() : ''}
+                              {g.default_game_type && g.default_stakes ? ' · ' : ''}
+                              {formatStakes(g.typical_buyin_min, g.typical_buyin_max, g.default_stakes)}
+                            </span>
+                          </div>
+                        )}
+                        {g.typical_day && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Schedule</span>
+                            <span className="pnc-data-row__value">{g.typical_day}{g.typical_time ? ` · ${formatTime(g.typical_time)}` : ''}</span>
+                          </div>
+                        )}
+                        <div className="pnc-data-row">
+                          <span className="pnc-data-row__label">Members</span>
+                          <span className="pnc-data-row__value">{g.member_count} {g.member_count === 1 ? 'Member' : 'Members'}</span>
+                        </div>
+
+                        {g.next_game_date && (
+                          <div className="pnc-data-row">
+                            <span className="pnc-data-row__label">Next Game</span>
+                            <span className="pnc-data-row__value">
+                              {formatDate(g.next_game_date)}{g.next_game_time ? ` · ${formatTime(g.next_game_time)}` : ''}
+                              {rsvpTaken != null ? ` · ${rsvpTaken}/${maxSeats} Seats` : ''}
+                            </span>
+                          </div>
+                        )}
+                      </Link>
+
+                      <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                        <span
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#38BDF8',
+                          }}
+                        >
+                          Address Revealed After Host Approval
+                        </span>
+                        <Link
+                          href={`/hub/commander/home-games/${encodeURIComponent(String(g.id))}`}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 8,
+                            background: '#1877F2',
+                            color: '#FFFFFF',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          RSVP In Commander
+                        </Link>
+                        <a
+                          href={`/api/social/calendar-ics?${icsParams.toString()}`}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 8,
+                            border: '1px solid #334155',
+                            background: '#0F172A',
+                            color: '#E2E8F0',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Add To Calendar (.ICS)
+                        </a>
                       </div>
                     </div>
-
-                    {g.description && (
-                      <p className="pnc-copy line-clamp-2" style={{ marginTop: '2cqw' }}>{g.description}</p>
-                    )}
-
-                    {(g.default_game_type || g.default_stakes) && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Stakes</span>
-                        <span className="pnc-data-row__value">
-                          {g.default_game_type ? g.default_game_type.toUpperCase() : ''}
-                          {g.default_game_type && g.default_stakes ? ' · ' : ''}
-                          {formatStakes(g.typical_buyin_min, g.typical_buyin_max, g.default_stakes)}
-                        </span>
-                      </div>
-                    )}
-                    {g.typical_day && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Schedule</span>
-                        <span className="pnc-data-row__value">{g.typical_day}{g.typical_time ? ` · ${formatTime(g.typical_time)}` : ''}</span>
-                      </div>
-                    )}
-                    <div className="pnc-data-row">
-                      <span className="pnc-data-row__label">Members</span>
-                      <span className="pnc-data-row__value">{g.member_count} {g.member_count === 1 ? 'Member' : 'Members'}</span>
-                    </div>
-
-                    {g.next_game_date && (
-                      <div className="pnc-data-row">
-                        <span className="pnc-data-row__label">Next Game</span>
-                        <span className="pnc-data-row__value">
-                          {formatDate(g.next_game_date)}{g.next_game_time ? ` · ${formatTime(g.next_game_time)}` : ''}
-                          {g.next_game_seats_left != null ? ` · ${g.next_game_seats_left} Seats Left` : ''}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </PokerNearMePanelShell>
-              ))}
+                  </PokerNearMePanelShell>
+                );
+              })}
             </div>
           </div>
         )}

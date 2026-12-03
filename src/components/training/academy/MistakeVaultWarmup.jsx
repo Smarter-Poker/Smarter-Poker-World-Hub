@@ -58,7 +58,7 @@ function WarmupVisual({ visual }) {
 }
 
 export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCompleted }) {
-  const { tap, success, error: hapticError } = useHaptics();
+  const haptic = useHaptics();
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [questions, setQuestions] = useState([]);
@@ -125,10 +125,10 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
         setGraded(data.graded);
         if (data.graded?.correctCount === data.graded?.totalCount) {
           trainingSounds.play('correct');
-          success();
+          haptic('success');
         } else {
           trainingSounds.play('incorrect');
-          hapticError();
+          haptic('medium');
         }
         onCompleted?.(data.progress);
       } else {
@@ -229,7 +229,7 @@ export default function MistakeVaultWarmup({ dueCount = 0, dueReviews = [], onCo
                         key={opt.id}
                         type="button"
                         onClick={() => {
-                          tap();
+                          haptic('light');
                           setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
                         }}
                         style={{
