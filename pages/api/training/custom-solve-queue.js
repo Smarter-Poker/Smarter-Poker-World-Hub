@@ -14,7 +14,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-const VALID_POSITIONS = new Set(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const VALID_POSITIONS = new Set(['UTG', 'LJ', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
 const VALID_POT_TYPES = new Set(['srp', '3bet', '4bet', 'straddle']);
 const CARD_RE = /^[2-9TJQKA][cdhs]$/;
 const MAX_PENDING_PER_USER = 5;
@@ -42,9 +42,12 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const user = await getServerUserWithFallback(req, supabase);
+    const { user, status: authStatus } = await getServerUserWithFallback(req, supabase);
     if (!user?.id) {
-      return res.status(401).json({ success: false, error: 'Authentication required' });
+      return res.status(authStatus === 503 ? 503 : 401).json({
+        success: false,
+        error: authStatus === 503 ? 'Authentication service temporarily unavailable' : 'Authentication required',
+      });
     }
 
     if (req.method === 'GET') {
@@ -59,9 +62,11 @@ export default async function handler(req, res) {
         reportApiError(error, req);
         return res.status(503).json({ success: false, error: 'Solve queue temporarily unavailable' });
       }
+      const rows = data || [];
       return res.status(200).json({
         success: true,
-        requests: data || [],
+        requests: rows,
+        jobs: rows,
       });
     }
 

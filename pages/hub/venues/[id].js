@@ -47,7 +47,7 @@ import { addVenueFavorite, removeVenueFavorite } from '../../../src/services/pok
 import { formatGameType } from '../../../src/utils/pokerFormatters';
 import { openNativeMaps as openNativeMapsUtil, buildVenueAddress, getMapProviderName } from '../../../src/utils/openNativeMaps';
 import dynamic from 'next/dynamic';
-const PreSessionWarmupCard = dynamic(() => import('../../../src/components/training/PreSessionWarmupCard'), { ssr: false });
+import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
 import { createClient } from '@supabase/supabase-js';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../../src/lib/poker-near-me/activity';

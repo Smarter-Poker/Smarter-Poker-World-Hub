@@ -10,15 +10,17 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
+import { PIO_V31_CATALOG_GAME_IDS } from '../../../src/lib/training/pioV31GameIds.mjs';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        _supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY
-        );
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) throw new Error('Supabase server credentials are not configured');
+        _supabase = createClient(url, key);
     }
     return _supabase;
 }
@@ -31,13 +33,16 @@ export default async function handler(req, res) {
         if (!applyRateLimit(req, res, LIMITS.read)) return;
 
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ status: 'error', error: 'Method not allowed' });
         }
 
         const start = Date.now();
         const checks = {};
+        const solverCatalogIds = [...PIO_V31_CATALOG_GAME_IDS];
         const slo = {
-            catalogGames: 107,
+            catalogGames: Array.isArray(TRAINING_LIBRARY) ? TRAINING_LIBRARY.length : 107,
+            solverCatalogGames: solverCatalogIds.length,
             solvedSpotsValidated: null,
             activeSolverExactQuestions: null,
             chartFamiliesAvailable: null,
@@ -49,17 +54,17 @@ export default async function handler(req, res) {
             maxExploitabilityPct: 0.5,
         };
 
-        // 1. Supabase connectivity & lightweight Training SLO telemetry
+        // 1. Supabase connectivity & exact Training SLO telemetry
         try {
             const supabase = getSupabase();
             const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes] = await Promise.all([
                 supabase.from('training_progress').select('id').limit(1),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
-                supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO'),
+                supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO').eq('source_classification', 'SOLVER_EXACT'),
                 supabase.from('memory_charts_gold').select('chart_id', { count: 'exact', head: true }),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').in('game_type', ['gto_v31_tourney_icm', 'gto_v31_training_mtt_icm']),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').eq('game_type', 'gto_v31_training_multistreet'),
-                supabase.from('training_question_cache').select('game_id').eq('quality_status', 'active').eq('engine_type', 'PIO').limit(4000),
+                supabase.rpc('training_solver_cache_game_counts_v1'),
             ]);
 
             checks.supabase = probeRes.error ? 'degraded' : 'ok';
@@ -68,16 +73,17 @@ export default async function handler(req, res) {
             if (!chartsRes.error && Number.isFinite(chartsRes.count)) slo.chartFamiliesAvailable = chartsRes.count;
             if (!icmRes.error && Number.isFinite(icmRes.count)) slo.icmPostflopSpots = icmRes.count;
             if (!chainRes.error && Number.isFinite(chainRes.count)) slo.multistreetChainSpots = chainRes.count;
-            if (!perGameRes.error && Array.isArray(perGameRes.data) && perGameRes.data.length > 0) {
+            if (!perGameRes.error && Array.isArray(perGameRes.data)) {
                 const counts = new Map();
                 for (const row of perGameRes.data) {
                     if (!row?.game_id) continue;
-                    counts.set(row.game_id, (counts.get(row.game_id) || 0) + 1);
+                    counts.set(row.game_id, Number(row.active_count) || 0);
                 }
-                if (counts.size > 0) {
-                    const vals = [...counts.values()];
-                    slo.minQuestionsPerSolverGame = Math.min(...vals);
-                    slo.gamesBelowFloor = [...counts.entries()]
+                const targetIds = solverCatalogIds.length > 0 ? solverCatalogIds : [...counts.keys()];
+                if (targetIds.length > 0) {
+                    const pairs = targetIds.map((gid) => [gid, counts.get(gid) || 0]);
+                    slo.minQuestionsPerSolverGame = Math.min(...pairs.map(([, cnt]) => cnt));
+                    slo.gamesBelowFloor = pairs
                         .filter(([, cnt]) => cnt < slo.cacheFloorTargetPerGame)
                         .map(([gid, cnt]) => ({ gameId: gid, count: cnt }));
                 }
@@ -95,7 +101,7 @@ export default async function handler(req, res) {
         }
 
         const latencyMs = Date.now() - start;
-        const overallStatus = checks.supabase === 'ok' ? 'ok' : 'degraded';
+        const overallStatus = checks.supabase === 'ok' && checks.solverStore === 'ok' ? 'ok' : 'degraded';
 
         return res.status(overallStatus === 'ok' ? 200 : 503).json({
             status: overallStatus,

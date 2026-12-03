@@ -29,13 +29,11 @@ const EXTRA_TOOL_ROUTES = [
     path: '/hub/training/spot-lab',
     priority: '0.9',
     changefreq: 'weekly',
-    lastmod: TOOL_MATCHUPS_AS_OF,
   },
   {
     path: '/hub/training/diagnostic',
     priority: '0.9',
     changefreq: 'weekly',
-    lastmod: TOOL_MATCHUPS_AS_OF,
   },
 ].filter((entry) => !TOOLS_PAGES.some((existing) => existing.path === entry.path));
 
@@ -53,9 +51,10 @@ export const TOOLS_SITEMAP_URLS = [
 export async function getServerSideProps({ req, res }) {
   const sitemap = generateSitemapXml(TOOLS_SITEMAP_URLS);
 
-  res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
-  sendSitemapXmlResponse(req, res, sitemap);
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  sendSitemapXmlResponse(req, res, sitemap, {
+    cacheControl: 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
+  });
 
   return { props: {} };
 }
