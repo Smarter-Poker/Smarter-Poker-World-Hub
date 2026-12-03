@@ -93,7 +93,7 @@ function shuffleArray(items) {
 }
 
 export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
-  const { tap, success } = useHaptics();
+  const haptic = useHaptics();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
@@ -134,19 +134,19 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
 
   const safeTap = useCallback(() => {
     try {
-      tap?.();
+      haptic('light');
     } catch {
       // Ignore haptics errors in unsupported environments
     }
-  }, [tap]);
+  }, [haptic]);
 
   const safeSuccess = useCallback(() => {
     try {
-      success?.();
+      haptic('success');
     } catch {
       // Ignore haptics errors in unsupported environments
     }
-  }, [success]);
+  }, [haptic]);
 
   const stopSpeech = useCallback(() => {
     try {

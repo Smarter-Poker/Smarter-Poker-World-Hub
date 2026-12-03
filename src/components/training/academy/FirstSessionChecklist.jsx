@@ -50,7 +50,7 @@ const CHECKLIST_ITEMS = [
 ];
 
 export default function FirstSessionChecklist() {
-  const { tap, success } = useHaptics();
+  const haptic = useHaptics();
   const [checked, setChecked] = useState({});
 
   useEffect(() => {
@@ -65,10 +65,10 @@ export default function FirstSessionChecklist() {
     const next = { ...checked, [id]: willCheck };
     setChecked(next);
     if (willCheck) {
-      success();
+      haptic('success');
       trainingSounds.play('correct');
     } else {
-      tap();
+      haptic('light');
     }
     try {
       if (typeof window !== 'undefined') {
@@ -78,7 +78,7 @@ export default function FirstSessionChecklist() {
   }
 
   function resetAll() {
-    tap();
+    haptic('light');
     setChecked({});
     try {
       if (typeof window !== 'undefined') window.localStorage.removeItem(STORAGE_KEY);

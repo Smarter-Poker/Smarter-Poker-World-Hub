@@ -1637,4 +1637,22 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   if (fs.existsSync(wfPath)) {
     assert.match(fs.readFileSync(wfPath, 'utf8'), /academy-browser-e2e/);
   }
+
+  // 9. Hardening Law: useHaptics() returns a function (kind) => void — NEVER destructure it as an object
+  for (const rel of [
+    'pages/hub/training/academy/[phaseId]/[courseId].js',
+    'pages/hub/training/academy/exam/[examId].js',
+    'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
+    'src/components/training/academy/FirstSessionChecklist.jsx',
+    'src/components/training/academy/MistakeVaultWarmup.jsx',
+    'src/components/training/academy/LessonCanvas.jsx',
+    'src/components/training/academy/LingoEncyclopediaModal.jsx',
+  ]) {
+    const src = read(rel);
+    assert.doesNotMatch(
+      src,
+      /const\s*\{[^}]*\}\s*=\s*useHaptics\s*\(/,
+      `${rel} must never destructure useHaptics() — it returns a callable function haptic(kind)`
+    );
+  }
 });

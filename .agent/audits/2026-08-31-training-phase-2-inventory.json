@@ -5908,8 +5908,6 @@
             "src/components/store/StoreToast.jsx",
             "src/components/training/academy/CheatSheetEquityTab.jsx",
             "src/components/training/academy/JarvisBeginnerTutor.jsx",
-            "src/components/training/academy/LessonCanvas.jsx",
-            "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/UniversalHeader.js",
             "src/components/ui/WorldCommandMenuBoundary.jsx",
@@ -6532,7 +6530,6 @@
             "src/components/store/DiamondWalletModal.jsx",
             "src/components/store/StoreToast.jsx",
             "src/components/training/academy/CheatSheetEquityTab.jsx",
-            "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
             "src/components/ui/HamburgerMenu.jsx",
             "src/components/ui/UniversalHeader.js",
             "src/components/ui/WorldCommandMenuBoundary.jsx",
@@ -41638,7 +41635,7 @@
           "element": "button",
           "name": ".",
           "line": 1294,
-          "handler": "() => {\n                              tap();\n                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));\n                            }",
+          "handler": "() => {\n                              haptic('light');\n                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));\n                            }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -41678,7 +41675,7 @@
           "element": "button",
           "name": "<dynamic>",
           "line": 1423,
-          "handler": "() => {\n                                tap();\n                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                              }",
+          "handler": "() => {\n                                haptic('light');\n                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                              }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -66471,7 +66468,7 @@
       "states": {
         "loading": false,
         "empty": true,
-        "error": true,
+        "error": false,
         "retry": false,
         "offline": false,
         "stale": true,
@@ -67079,7 +67076,7 @@
           "element": "button",
           "name": "<dynamic>",
           "line": 228,
-          "handler": "() => {\n                          tap();\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
+          "handler": "() => {\n                          haptic('light');\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -67849,7 +67846,7 @@
         {
           "element": "button",
           "name": "muted ? 'Unmute lab audio' : 'Mute lab audio'",
-          "line": 822,
+          "line": 821,
           "handler": "() => setMuted((m) => !m)",
           "destination": null,
           "type": "button",
@@ -67859,7 +67856,7 @@
         {
           "element": "button",
           "name": "Reset drill",
-          "line": 841,
+          "line": 840,
           "handler": "handleReset",
           "destination": null,
           "type": "button",
@@ -67869,8 +67866,8 @@
         {
           "element": "button",
           "name": "Curated Rounds",
-          "line": 877,
-          "handler": "() => {\n            tap();\n            setLabMode('curated');\n          }",
+          "line": 876,
+          "handler": "() => {\n            haptic('light');\n            setLabMode('curated');\n          }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -67879,8 +67876,8 @@
         {
           "element": "button",
           "name": "Endless Casino Chip Rush",
-          "line": 903,
-          "handler": "() => {\n            tap();\n            setLabMode('endless');\n          }",
+          "line": 902,
+          "handler": "() => {\n            haptic('light');\n            setLabMode('endless');\n          }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -67889,8 +67886,8 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 937,
-          "handler": "() => {\n                  tap();\n                  setMode(m.id);\n                  setIndex(0);\n                  setSelectedId(null);\n                }",
+          "line": 936,
+          "handler": "() => {\n                  haptic('light');\n                  setMode(m.id);\n                  setIndex(0);\n                  setSelectedId(null);\n                }",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -67899,7 +67896,7 @@
         {
           "element": "button",
           "name": ".",
-          "line": 1102,
+          "line": 1101,
           "handler": "() => handleSelect(opt.id)",
           "destination": null,
           "type": "button",
@@ -67909,7 +67906,7 @@
         {
           "element": "button",
           "name": "Next Drill",
-          "line": 1156,
+          "line": 1155,
           "handler": "handleNext",
           "destination": null,
           "type": "button",
@@ -67925,7 +67922,7 @@
       "states": {
         "loading": false,
         "empty": false,
-        "error": true,
+        "error": false,
         "retry": false,
         "offline": false,
         "stale": true,
@@ -67965,7 +67962,7 @@
         },
         {
           "name": "onKey",
-          "line": 762,
+          "line": 761,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -119953,7 +119950,7 @@
       "element": "button",
       "name": ".",
       "line": 1294,
-      "handler": "() => {\n                              tap();\n                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));\n                            }",
+      "handler": "() => {\n                              haptic('light');\n                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));\n                            }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -120005,7 +120002,7 @@
       "element": "button",
       "name": "<dynamic>",
       "line": 1423,
-      "handler": "() => {\n                                tap();\n                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                              }",
+      "handler": "() => {\n                                haptic('light');\n                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                              }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -128273,7 +128270,7 @@
       "element": "button",
       "name": "<dynamic>",
       "line": 228,
-      "handler": "() => {\n                          tap();\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
+      "handler": "() => {\n                          haptic('light');\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -128658,11 +128655,11 @@
       "effectRef": "src/components/training/academy/labs/BoardTextureActionLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:822:1",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:821:1",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "muted ? 'Unmute lab audio' : 'Mute lab audio'",
-      "line": 822,
+      "line": 821,
       "handler": "() => setMuted((m) => !m)",
       "destination": null,
       "type": "button",
@@ -128671,11 +128668,11 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:841:2",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:840:2",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "Reset drill",
-      "line": 841,
+      "line": 840,
       "handler": "handleReset",
       "destination": null,
       "type": "button",
@@ -128684,12 +128681,12 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:877:3",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:876:3",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "Curated Rounds",
-      "line": 877,
-      "handler": "() => {\n            tap();\n            setLabMode('curated');\n          }",
+      "line": 876,
+      "handler": "() => {\n            haptic('light');\n            setLabMode('curated');\n          }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -128697,12 +128694,12 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:903:4",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:902:4",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "Endless Casino Chip Rush",
-      "line": 903,
-      "handler": "() => {\n            tap();\n            setLabMode('endless');\n          }",
+      "line": 902,
+      "handler": "() => {\n            haptic('light');\n            setLabMode('endless');\n          }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -128710,12 +128707,12 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:937:5",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:936:5",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 937,
-      "handler": "() => {\n                  tap();\n                  setMode(m.id);\n                  setIndex(0);\n                  setSelectedId(null);\n                }",
+      "line": 936,
+      "handler": "() => {\n                  haptic('light');\n                  setMode(m.id);\n                  setIndex(0);\n                  setSelectedId(null);\n                }",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -128723,11 +128720,11 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:1102:6",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:1101:6",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": ".",
-      "line": 1102,
+      "line": 1101,
       "handler": "() => handleSelect(opt.id)",
       "destination": null,
       "type": "button",
@@ -128736,11 +128733,11 @@
       "effectRef": "src/components/training/academy/labs/ChipStackSpeedLab.jsx"
     },
     {
-      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:1156:7",
+      "id": "src/components/training/academy/labs/ChipStackSpeedLab.jsx:1155:7",
       "file": "src/components/training/academy/labs/ChipStackSpeedLab.jsx",
       "element": "button",
       "name": "Next Drill",
-      "line": 1156,
+      "line": 1155,
       "handler": "handleNext",
       "destination": null,
       "type": "button",
@@ -160364,7 +160361,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-poker-academy.law.test.mjs"
+      ]
     },
     {
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",

@@ -422,7 +422,7 @@ export default function LessonCanvas({
   hasNextLesson = false,
   hasPrevLesson = false,
 }) {
-  const { success, error: hapticError } = useHaptics();
+  const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoState, setLingoState] = useState(() =>
     cachedLingoModule
@@ -897,10 +897,10 @@ export default function LessonCanvas({
     const isRight = idx === lesson.quickCheck?.answerIndex;
     if (isRight) {
       trainingSounds.play('correct');
-      success();
+      haptic('success');
     } else {
       trainingSounds.play('incorrect');
-      hapticError();
+      haptic('medium');
     }
   }
 

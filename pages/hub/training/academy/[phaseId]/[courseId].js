@@ -139,7 +139,7 @@ export default function AcademyCoursePlayerPage({
   const phase = getPhaseById(phaseId);
   const course = getCourseById(courseId);
 
-  const { success } = useHaptics();
+  const haptic = useHaptics();
   const [authUser, setAuthUser] = useState(null);
   const [progress, setProgress] = useState(null);
   const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'lab'
@@ -592,7 +592,7 @@ export default function AcademyCoursePlayerPage({
 
   async function handleLabComplete(labResult = null) {
     trainingSounds.play('correct');
-    success();
+    haptic('success');
     setLabCompletedLocal(true);
 
     const totalCount = Math.max(
@@ -697,7 +697,7 @@ export default function AcademyCoursePlayerPage({
         return nextSnapshot;
       });
       trainingSounds.play('correct');
-      success();
+      haptic('success');
       recordAcademyFunnelEvent({
         eventType: 'lesson_complete',
         phaseId: phase.id,
@@ -729,7 +729,7 @@ export default function AcademyCoursePlayerPage({
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
         trainingSounds.play('correct');
-        success();
+        haptic('success');
         recordAcademyFunnelEvent({
           eventType: 'lesson_complete',
           phaseId: phase.id,
