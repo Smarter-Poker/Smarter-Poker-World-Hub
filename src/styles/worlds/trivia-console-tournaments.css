@@ -1191,6 +1191,220 @@
     }
 }
 
+/* The stage wraps the deck and the views. Below desktop it dissolves. */
+.trivia-tournaments-page .tt-stage {
+    display: contents;
+}
+
+.trivia-tournaments-page .tt-stage > .tt-deck {
+    order: -1;
+}
+
+/*
+ * Desktop as one screen: the page is one viewport tall. The deck and the
+ * Event Ledger hold the left column, the tab strip and the open view the
+ * right, and each column scrolls inside itself.
+ */
+@media (min-width: 900px) and (min-height: 620px) {
+    div:has(> .trivia-tournaments-page.trivia-console-standalone) {
+        min-height: 0 !important;
+    }
+
+    .trivia-tournaments-page.trivia-console-standalone {
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - var(--active-world-footer-height, 61px) - var(--tt-frame-top, 0px));
+        min-height: 0;
+        padding-top: 8px;
+        padding-bottom: calc(8px + var(--tt-dock-clearance, 0px));
+        overflow: hidden;
+    }
+
+    .trivia-tournaments-page .tt-shell {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header {
+        flex: 0 0 auto;
+        padding-bottom: 8px;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] {
+        --tc-max: min(1320px, 96vw);
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header h1 {
+        font-size: clamp(20px, 1.8vw, 26px) !important;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header p {
+        display: none;
+    }
+
+    /* The deck carries the steps and the next action; the long walkthrough is for scrolling layouts. */
+    .trivia-tournaments-page .tt-shell [data-nightly-walkthrough='true'] {
+        display: none !important;
+    }
+
+    .trivia-tournaments-page .tt-stage > .tt-deck {
+        gap: 8px;
+        padding: 10px 14px 12px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-clock__digits {
+        font-size: 44px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-clock__colon {
+        font-size: 38px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-clock__tile {
+        min-width: 76px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-deck__headline {
+        font-size: 30px;
+    }
+
+    .trivia-tournaments-page .tt-stage :is(.tt-deck__stat, .tt-recap__stat) dd {
+        font-size: 18px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-tabs {
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 6px;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-tabs .tc-word.tc-word {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 6px 8px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .trivia-tournaments-page .tt-shell > [data-surface='smarterdesign'] > header + div {
+        flex: 1 1 auto;
+        min-height: 0;
+        gap: 12px;
+        padding-top: 12px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .trivia-tournaments-page .tt-stage {
+        display: grid;
+        flex: 1 1 auto;
+        grid-template-columns: minmax(340px, 0.82fr) minmax(0, 1.18fr);
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+        gap: 0 14px;
+        min-height: 340px;
+    }
+
+    .trivia-tournaments-page .tt-stage > .tt-console-grid {
+        display: contents;
+    }
+
+    .trivia-tournaments-page .tt-stage > .tt-deck {
+        grid-area: 1 / 1 / 3 / 2;
+        margin: 0 0 14px;
+    }
+
+    /* The intro art shows only to a visitor who has not entered, and only on a tall screen. */
+    .trivia-tournaments-page .tt-stage > [data-art] {
+        display: none;
+    }
+
+    /* Left column: the deck, then My Run, always in view. */
+    .trivia-tournaments-page .tt-stage .tt-run,
+    .trivia-tournaments-page .tt-stage .tt-console-grid:not([data-active-tab='run']) .tt-run {
+        display: grid;
+        grid-area: 4 / 1 / 5 / 2;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-tabs {
+        grid-area: 1 / 2 / 2 / 3;
+        align-self: start;
+        margin-bottom: 14px;
+    }
+
+    /* Right column: the open view. My Run or Event Details opens the Event Ledger there. */
+    .trivia-tournaments-page .tt-stage :is(.tt-center, .tt-ledger) {
+        grid-area: 2 / 2 / 5 / 3;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-ledger,
+    .trivia-tournaments-page .tt-stage .tt-console-grid[data-active-tab='run'] .tt-center,
+    .trivia-tournaments-page .tt-stage .tt-console-grid[data-details-open='true'] .tt-center {
+        display: none;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-console-grid:is([data-active-tab='run'], [data-details-open='true']) .tt-ledger {
+        display: grid;
+    }
+
+    .trivia-tournaments-page .tt-stage .tt-deck__details-toggle {
+        display: inline-flex;
+    }
+
+    /* Question screen: the clock, the question and four answers in one view. */
+    .trivia-tournaments-page[data-game-state='playing'] .tt-play {
+        gap: 14px;
+        width: min(100%, 980px);
+        margin-inline: auto;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-question {
+        font-size: clamp(20px, 1.9vw, 28px) !important;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-options {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-options .trivia-answer-option {
+        --trivia-answer-font: 18px;
+        min-height: 64px;
+        padding-block: 10px;
+        font-size: 18px;
+    }
+
+    .trivia-tournaments-page[data-game-state='playing'] .tt-options .trivia-answer-option * {
+        font-size: inherit;
+    }
+
+    .trivia-tournaments-page .tt-stage :is(.tt-bracket-scroll, .tt-field-scroll) {
+        max-height: none;
+    }
+}
+
+@media (min-width: 900px) and (min-height: 1000px) {
+    .trivia-tournaments-page .tt-stage > [data-art] {
+        display: block;
+        grid-area: 3 / 1 / 4 / 2;
+        max-height: 200px;
+        margin-bottom: 14px;
+        overflow: hidden;
+    }
+}
+
 /* Tab strip: desktop shows every view; phones show four and a More menu. */
 .trivia-tournaments-page .tt-tabs__more {
     display: contents;

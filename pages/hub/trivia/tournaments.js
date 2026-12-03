@@ -1754,31 +1754,6 @@ function TournamentPageExperience({ user, authLoading }) {
                                         void router.replace({ pathname: router.pathname, query: { ...router.query, tournamentId: eventId } }, undefined, { shallow: true });
                                     }}
                                 />
-                                <TournamentCommandDeck
-                                    tournament={tournament}
-                                    summary={summary}
-                                    myRun={myRun}
-                                    receipt={receipt}
-                                    viewState={viewState}
-                                    nowMs={nowMs}
-                                    signedIn={signedIn}
-                                    pending={pending}
-                                    onEnter={enterTournament}
-                                    onSignIn={signIn}
-                                    onPlay={() => { void openOrResume('open'); }}
-                                    detailsOpen={detailsOpen}
-                                    onToggleDetails={() => setDetailsOpen(open => !open)}
-                                />
-                                {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
-                                    <NightlyLateArrivalCard
-                                        tournament={tournament}
-                                        signedIn={signedIn}
-                                        onSignIn={signIn}
-                                        onWatchLive={() => { setDetailsOpen(false); setActiveTab('bracket'); }}
-                                        onOpenEvent={(id) => { void router.push(`${PAGE_PATH}?tournamentId=${encodeURIComponent(id)}`); }}
-                                    />
-                                ) : null}
-                                {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <NightlySpectatorBanner
                                     tournament={tournament}
                                     summary={summary}
@@ -1848,6 +1823,34 @@ function TournamentPageExperience({ user, authLoading }) {
                                         </ol>
                                     </section>
                                 ) : null}
+                                {/* Stage: on desktop the deck and Event Ledger hold one column and the
+                                    open view the other; on phones it dissolves and the deck leads. */}
+                                <div className="tt-stage" data-tournament-stage="true">
+                                <TournamentCommandDeck
+                                    tournament={tournament}
+                                    summary={summary}
+                                    myRun={myRun}
+                                    receipt={receipt}
+                                    viewState={viewState}
+                                    nowMs={nowMs}
+                                    signedIn={signedIn}
+                                    pending={pending}
+                                    onEnter={enterTournament}
+                                    onSignIn={signIn}
+                                    onPlay={() => { void openOrResume('open'); }}
+                                    detailsOpen={detailsOpen}
+                                    onToggleDetails={() => setDetailsOpen(open => !open)}
+                                />
+                                {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
+                                    <NightlyLateArrivalCard
+                                        tournament={tournament}
+                                        signedIn={signedIn}
+                                        onSignIn={signIn}
+                                        onWatchLive={() => { setDetailsOpen(false); setActiveTab('bracket'); }}
+                                        onOpenEvent={(id) => { void router.push(`${PAGE_PATH}?tournamentId=${encodeURIComponent(id)}`); }}
+                                    />
+                                ) : null}
+                                {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab} data-details-open={detailsOpen ? 'true' : 'false'}>
                                     <TournamentEventLedger
                                         tournament={tournament}
@@ -1893,6 +1896,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                             setActiveTab('bracket');
                                         }}
                                     />
+                                </div>
                                 </div>
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (
                                     <div className="tt-actions" style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
