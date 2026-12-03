@@ -82,7 +82,7 @@ ALTER TABLE public.invoice_reminder_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_reminder_conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_reminder_messages ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.invoice_reminder_settings,public.invoice_reminder_runs,public.invoice_reminder_ledger,
- public.invoice_reminder_conversations,public.invoice_reminder_messages FROM PUBLIC,anon,authenticated;
+ public.invoice_reminder_conversations,public.invoice_reminder_messages FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.invoice_reminder_settings,public.invoice_reminder_runs,public.invoice_reminder_ledger,
  public.invoice_reminder_conversations,public.invoice_reminder_messages TO service_role;
 
