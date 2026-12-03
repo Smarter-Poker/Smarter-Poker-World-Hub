@@ -133,6 +133,7 @@ JOB_TIMEOUTS = {
     '/api/news/digest':                300,
     '/api/news/digest?days=7':         300,
     '/api/news/magazine-vault':        300,
+    '/api/cron/image-health-sweep':    300,   # 240s internal budget over news and magazine pictures and links
     '/api/news/magazine':              300,
     '/api/news/magazine?action=monthly_draft':   300,   # drafts only; an issue goes public only after the quality gate and an admin
     # SCRIPT_JOBS (2026-09-04). These are subprocesses, and for a subprocess
@@ -787,6 +788,11 @@ ALL_CRONS = [
     # ('/api/cron/venue-tournaments',               dict(hour=4, minute=0)),
     ('/api/cron/refresh-venue-json',              dict(hour=5, minute=0)),   # cache refresh
     ('/api/cron/news-scraper',                    dict(hour='*/2', minute=0)),
+    # Nightly 2:20 AM Chicago: copies news pictures to our storage, swaps any
+    # definitely broken picture (news or magazine) for a placeholder or the
+    # magazine plate, and hides stories whose page is gone. Workers-only
+    # (smarter-poker-workers src/routes/image-health-sweep.ts).
+    ('/api/cron/image-health-sweep',              dict(hour=8, minute=20)),
     ('/api/cron/cardplayer-scraper',              dict(hour='*/2', minute=5)),
     # RETIRED 2026-10-15: /api/cron/pokernews-videos (workers /cron/pokernews-videos).
     # It answered HTTP 500 every 3 hours from 2026-09-30: no PokerNews
@@ -1839,6 +1845,7 @@ WORKERS_PREFERRED = {
     '/api/cron/ledger-reconcile':              '/cron/ledger-reconcile',
     '/api/cron/memory-matrix-daily-challenge': '/cron/memory-matrix-daily-challenge',
     '/api/cron/news-scraper':                  '/cron/news-scraper',
+    '/api/cron/image-health-sweep':            '/cron/image-health-sweep',
     '/api/cron/poker-news':                    '/cron/poker-news',
     '/api/cron/scrape-charity-schedules':      '/cron/scrape-charity-schedules',
     '/api/cron/training-daily-challenge':      '/cron/training-daily-challenge',

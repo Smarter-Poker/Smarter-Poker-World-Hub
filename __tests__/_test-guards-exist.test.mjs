@@ -497,6 +497,8 @@ import './openclaw-workers-secret.test.mjs';
 import './phase7-content-dispatch.test.mjs';
 // Phase 10 dispatcher entry for the Monday fleet digest (2026-10-07).
 import './fleet-weekly-digest-dispatch.test.mjs';
+// Nightly news and magazine image and link sweep dispatcher entry (2026-12-03).
+import './image-health-sweep-dispatch.test.mjs';
 // Required CHECK 8 also enforces the recovered Video worker publication boundary.
 import './openclaw-video-library-routing.test.mjs';
 // 2026-12-01 (incident 997045a4): pnm-directory-health pages only when the same
