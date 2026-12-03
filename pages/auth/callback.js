@@ -38,6 +38,7 @@ import {
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
@@ -442,6 +443,9 @@ export default function AuthCallback() {
                         userId: user.id,
                     }).catch(() => null)
                     : Promise.resolve(null);
+                const growthDone = session?.access_token
+                    ? redeemGrowthOffers({ accessToken: session.access_token }).catch(() => null)
+                    : Promise.resolve(null);
 
                 // ── 6.6 Claim the club invite this account came from ──
                 // Share & Invite (Dan 2026-10-15): the code rides in the
@@ -508,7 +512,7 @@ export default function AuthCallback() {
                     inviteJoinPath = safeClubArenaPath(user.user_metadata?.club_join_path) || null;
                 }
 
-                await redeemDone;
+                await Promise.all([redeemDone, growthDone]);
 
                 // ── 7. Decide where to send the user ──
                 let isCommanderOrigin = false;
