@@ -21,24 +21,53 @@ import {
   POKER_MARKET_GUIDES,
   marketGuidePath,
 } from '../../../src/content/guides/markets.js';
-import { VENUE_COUNT_LABEL, listedVenueLabel } from '../../../src/lib/venueCount.mjs';
+import { useRoomLabel, withPageVenueStats } from '../../../src/lib/venueStatsContext.mjs';
+import { getVenueStats, venueStatsProps, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
+import { withVenueStats, currentStateRoomLabel } from '../../../src/lib/venueClaims.mjs';
 
-const DIRECTORY_FAQS = [
-  {
-    q: 'Which US Cities Have The Largest Live Poker Markets?',
-    a: `Los Angeles And Las Vegas Have The Largest Card Room Markets, Followed By South Florida And The Texas Membership Card Club Hubs Of Houston, Dallas-Fort Worth, And Austin. The Smarter.Poker Directory Lists ${listedVenueLabel('CA')} In California, ${listedVenueLabel('NV')} In Nevada, ${listedVenueLabel('FL')} In Florida And ${listedVenueLabel('TX')} In Texas.`,
-  },
-  {
-    q: 'How Do Live Poker Rake Models Differ Across US Regions?',
-    a: 'Las Vegas Strip Rooms Charge 10% Up To $5 - $6 With Zero Promo Drop; California Card Rooms Charge A Flat $6 - $7 Flop Drop; Texas Membership Clubs Charge $0 Pot Rake And $10 - $14/Hr Seat Time; And Florida/East Coast Casinos Typically Charge 10% Up To $5 - $7 Plus A $2 High-Hand Or Bad Beat Jackpot Drop.',
-  },
-  {
-    q: 'Where Can I Check Live Poker Room Waitlists And Tournament Clocks Near Me?',
-    a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me To Browse ${VENUE_COUNT_LABEL} US Poker Venues, Cash Game Listings, And 800+ Weekly Tournament Schedules.`,
-  },
-];
+export async function getStaticProps() {
+  const stats = await getVenueStats();
+  const guides = withVenueStats(stats, () => JSON.parse(JSON.stringify(POKER_MARKET_GUIDES)));
+  const stateLabels = withVenueStats(stats, () => ({
+    CA: currentStateRoomLabel('CA'),
+    NV: currentStateRoomLabel('NV'),
+    FL: currentStateRoomLabel('FL'),
+    TX: currentStateRoomLabel('TX'),
+  }));
+  return {
+    props: {
+      guides,
+      stateLabels,
+      venueStats: venueStatsProps(stats),
+    },
+    revalidate: VENUE_STATS_REVALIDATE_S,
+  };
+}
 
-export default function PokerMarketGuidesIndexPage() {
+function buildDirectoryFaqs(roomLabel, stateLabels) {
+  const ca = stateLabels?.CA || currentStateRoomLabel('CA');
+  const nv = stateLabels?.NV || currentStateRoomLabel('NV');
+  const fl = stateLabels?.FL || currentStateRoomLabel('FL');
+  const tx = stateLabels?.TX || currentStateRoomLabel('TX');
+  return [
+    {
+      q: 'Which US Cities Have The Largest Live Poker Markets?',
+      a: `Los Angeles And Las Vegas Have The Largest Card Room Markets, Followed By South Florida And The Texas Membership Card Club Hubs Of Houston, Dallas-Fort Worth, And Austin. The Smarter.Poker Directory Lists ${ca} In California, ${nv} In Nevada, ${fl} In Florida And ${tx} In Texas.`,
+    },
+    {
+      q: 'How Do Live Poker Rake Models Differ Across US Regions?',
+      a: 'Las Vegas Strip Rooms Charge 10% Up To $5 - $6 With Zero Promo Drop; California Card Rooms Charge A Flat $6 - $7 Flop Drop; Texas Membership Clubs Charge $0 Pot Rake And $10 - $14/Hr Seat Time; And Florida/East Coast Casinos Typically Charge 10% Up To $5 - $7 Plus A $2 High-Hand Or Bad Beat Jackpot Drop.',
+    },
+    {
+      q: 'Where Can I Check Live Poker Room Waitlists And Tournament Clocks Near Me?',
+      a: `Use The Smarter.Poker Live Directory At /hub/poker-near-me/lobby To Browse ${roomLabel} US Poker Venues, Cash Game Listings, And 800+ Weekly Tournament Schedules.`,
+    },
+  ];
+}
+
+function PokerMarketGuidesIndexPage({ guides = POKER_MARKET_GUIDES, stateLabels = null }) {
+  const roomLabel = useRoomLabel();
+  const DIRECTORY_FAQS = buildDirectoryFaqs(roomLabel, stateLabels);
   const canonicalPath = '/poker-rooms/guides';
   const canonicalUrl = `${SITE_URL}${canonicalPath}`;
   const pageTitle = 'US Live Poker Market Guides: Rake & Rooms';
@@ -92,6 +121,7 @@ export default function PokerMarketGuidesIndexPage() {
         title={pageTitle}
         description={pageDesc}
         canonical={canonicalPath}
+        ogImage="/api/og/tool-card?tool=poker-rooms&title=Top%2012%20US%20Live%20Poker%20Markets&statLabel=Regional%20Guides&statValue=12%20US%20Markets"
         jsonLd={jsonLd}
       />
 
@@ -137,7 +167,7 @@ export default function PokerMarketGuidesIndexPage() {
               </tr>
             </thead>
             <tbody>
-              {POKER_MARKET_GUIDES.map((market) => (
+              {guides.map((market) => (
                 <tr key={market.slug} style={{ borderBottom: '1px solid rgba(148,184,224,0.18)' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 700 }}>
                     <Link href={marketGuidePath(market.slug)} style={{ color: '#38bdf8', textDecoration: 'none' }}>
@@ -160,7 +190,7 @@ export default function PokerMarketGuidesIndexPage() {
             Browse Individual Regional Market Strategy Guides
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 18 }}>
-            {POKER_MARKET_GUIDES.map((market) => (
+            {guides.map((market) => (
               <div
                 key={market.slug}
                 style={{
@@ -225,7 +255,16 @@ export default function PokerMarketGuidesIndexPage() {
           </h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/hub/poker-near-me/lobby" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#1d4ed8', color: '#ffffff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
-              Poker Near Me ({VENUE_COUNT_LABEL} Poker Venues)
+              Poker Near Me ({roomLabel} Poker Venues)
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Compare Live Poker Rooms
+            </Link>
+            <Link href="/hub/daily-tournaments" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Daily Poker Tournaments
+            </Link>
+            <Link href="/hub/poker-series" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#060d1a', color: '#38bdf8', border: '1px solid #2b4663', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+              Major Poker Series Calendar
             </Link>
             <Link href="/poker-rooms/international" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', background: '#0284c7', color: '#ffffff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
               10 International Poker Destination Guides
@@ -303,3 +342,5 @@ export default function PokerMarketGuidesIndexPage() {
     </div>
   );
 }
+
+export default withPageVenueStats(PokerMarketGuidesIndexPage);

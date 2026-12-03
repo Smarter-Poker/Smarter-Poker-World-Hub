@@ -253,7 +253,16 @@ export function getTournamentHeadline(tournament, nowValue = Date.now()) {
     const dateKey = (value) => new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(value);
-    return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM CT' : 'Next Nightly At 8 PM CT';
+    // The 8 PM CT Nightly keeps its wording. An earlier public start (the 1 PM CT
+    // second daily event, off unless the owner enables it) names its own time.
+    const [hourText, minuteText] = String(tournament.localStartTime || '20:00').split(':');
+    const hour = Number(hourText);
+    const minute = Number(minuteText) || 0;
+    if (!Number.isInteger(hour) || (hour === 20 && minute === 0)) {
+        return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM CT' : 'Next Nightly At 8 PM CT';
+    }
+    const clock = `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour >= 12 ? 'PM' : 'AM'} CT`;
+    return dateKey(startsAt) === dateKey(now) ? `${hour >= 17 ? 'Tonight' : 'Today'} At ${clock}` : `Next Event At ${clock}`;
 }
 
 export function getRegistrationLabel(tournament, nowValue = Date.now()) {

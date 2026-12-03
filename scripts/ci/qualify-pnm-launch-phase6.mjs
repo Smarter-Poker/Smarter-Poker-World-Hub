@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../../src/lib/poker-near-me/sitemapRoutes.js';
 import { assertPnmMobileBudget } from './lib/pnmMobileBudget.mjs';
+import { assertMetaPixelWithinAllowance, metaPixelHostRules, partitionTransferScripts } from './lib/metaPixelTransfer.mjs';
 import { isVenueMapEligible } from '../../src/lib/poker-near-me/venueIntegrity.js';
 
 export const ORIGIN = 'https://smarter.poker';
@@ -452,7 +453,7 @@ async function qualifyMobileBudget(browser) {
     page.on('pageerror', error => row.pageErrors.push(safeError(error)));
     page.on('response', response => {
       if (response.request().resourceType() !== 'script') return;
-      measurements.push((async () => { try { await response.finished(); const size = (await response.request().sizes()).responseBodySize; if (!(size > 0)) unmeasuredScripts += 1; samples.push(size || 0); } catch { unmeasuredScripts += 1; } })());
+      measurements.push((async () => { try { await response.finished(); const size = (await response.request().sizes()).responseBodySize; if (!(size > 0)) unmeasuredScripts += 1; samples.push({ url: response.url(), bytes: size || 0 }); } catch { unmeasuredScripts += 1; } })());
     });
     const response = await page.goto(`${ORIGIN}/hub/poker-near-me`, { waitUntil: 'load', timeout: 90000 });
     assert.equal(response.status(), 200);
@@ -462,9 +463,14 @@ async function qualifyMobileBudget(browser) {
       return { lcpMs, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     }));
     await Promise.all(measurements);
-    Object.assign(row, { jsBytes: samples.reduce((sum, bytes) => sum + bytes, 0), scriptCount: samples.length, unmeasuredScripts });
-    const budget = JSON.parse(await readFile(new URL('./mobile-budget.json', import.meta.url), 'utf8')).routes['/hub/poker-near-me'];
-    row.budget = budget; assertPnmMobileBudget(row, budget); assert.equal(row.pageErrors.length, 0);
+    const budgetFile = JSON.parse(await readFile(new URL('./mobile-budget.json', import.meta.url), 'utf8'));
+    const metaPixelRules = metaPixelHostRules(budgetFile.thirdParty.metaPixel.hosts);
+    const transfer = partitionTransferScripts(samples, metaPixelRules);
+    Object.assign(row, { jsBytes: transfer.firstPartyBytes, metaPixelBytes: transfer.metaPixelBytes, scriptCount: samples.length, unmeasuredScripts });
+    const budget = budgetFile.routes['/hub/poker-near-me'];
+    row.budget = budget;
+    assertMetaPixelWithinAllowance(transfer.metaPixelBytes, budgetFile.thirdParty.metaPixel.jsKb, '/hub/poker-near-me Meta pixel');
+    assertPnmMobileBudget(row, budget); assert.equal(row.pageErrors.length, 0);
     row.passed = true;
   } catch (error) { row.error = safeError(error); } finally { await closeContext(context, row); }
   return row;

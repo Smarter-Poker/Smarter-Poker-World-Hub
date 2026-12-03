@@ -39,6 +39,15 @@
   .globalHeaderReserve { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
 }
 
+/* Mirrors the global header's legacy Home Screen clearance (2026-12-02) so the
+   reserve and the live header have the same footprint and nothing jumps when
+   the header loads. Guarded by __tests__/mobile-header-never-faded.law.test.mjs. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .globalHeaderReserve { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
+  }
+}
+
 .loadingPanel {
   min-height: 280px;
   display: grid;

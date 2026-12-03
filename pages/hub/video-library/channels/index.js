@@ -14,7 +14,7 @@ import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAcco
 import { getMenuConfig } from '../../../../src/config/hamburgerMenus';
 import { buildVideoLibraryBreadcrumbs } from '../../../../src/lib/videoLibraryBreadcrumbs.mjs';
 
-const UniversalHeader = dynamic(() => import('../../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../../../src/components/ui/HamburgerMenu'), { ssr: false });
 
 export async function getServerSideProps({ res }) {

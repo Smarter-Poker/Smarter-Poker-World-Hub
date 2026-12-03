@@ -288,6 +288,7 @@ test('actual trip restores private account fields and public single-stop links w
     '../../services/pokerNearMePlayerPlanning': { listPlayerPlans: async (_, __, account) => { assert.equal(account, A); return [{ id: ID, document }]; } },
     './PlayerPlanningPanel': { SavePlayerPlan: (props) => { saves.push(props); return null; } },
     '../../lib/poker-near-me/playerPlanning': { buildSafeTripShareUrl: noop },
+    '../../lib/poker-near-me/tournamentValue.mjs': await import('../src/lib/poker-near-me/tournamentValue.mjs'),
     './PokerNearMeConsole': { PokerNearMeConsoleIcon: noop, PokerNearMePanelShell: ({ children }) => React.createElement('section', {}, children) },
     './mapPresentation': {},
     '../../lib/poker-near-me/roadTripRuntime': { filterSeriesForRoute: noop, interpolateRouteLeg: noop, isVenueNearRoute: noop, travelDayNames: noop, validateTravelDateRange: noop },

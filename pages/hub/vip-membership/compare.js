@@ -11,6 +11,7 @@ import {
   VipPricePlate,
 } from '../../../src/components/vip/VipKit';
 import { formatStoreUsd } from '../../../src/lib/store/wholeDollarPrice.mjs';
+import { formatUsd } from '../../../src/lib/store/formatStoreMoney.mjs';
 import { getVipBenefitsForPlan, VIP_MEMBERSHIP } from '../../../src/data/diamondStoreData';
 import { breadcrumbSchema } from '../../../src/lib/seo/hubPageSchema';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
@@ -102,7 +103,7 @@ export default function VipComparePage() {
                 ]
               : []),
             `Includes All ${benefits.length} Included Benefits For This Plan`,
-            ...(plan.savings > 0 ? [`Saves $${Number(plan.savings).toFixed(2)} Against Monthly Billing`] : []),
+            ...(plan.savings > 0 ? [`Saves ${formatUsd(plan.savings)} Against Monthly Billing`] : []),
           ];
           /* The monthly card price is the account-aware readout: a new
              subscriber reads the $1 first month as the headline, a member the

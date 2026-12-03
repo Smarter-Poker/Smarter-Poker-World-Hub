@@ -1319,7 +1319,7 @@ const nextConfig = {
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
       {
-        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
+        source: '/:path(learn|learn/.*|glossary|glossary/.*|compare|compare/.*|features|features/.*|research|research/.*|rules|rules/.*|games|games/.*|poker-rooms|poker-rooms/guides|poker-rooms/guides/.*|poker-rooms/states|poker-rooms/states/.*|poker-rooms/international|poker-rooms/international/.*|poker-rooms/corridors|poker-rooms/corridors/.*|poker-rooms/by-game|poker-rooms/by-game/.*|poker-rooms/security-and-disputes-guide|poker-rooms/seasonal-calendar|poker-rooms/comps-and-tipping-guide|poker-rooms/first-time-guide|poker-series/guides|poker-series/guides/.*|tools|tools/.*|authors|authors/.*|facts|press|search|about|verification-methodology|editorial-standards|freerolls)',
         headers: [
           {
             key: 'X-Robots-Tag',
@@ -2020,8 +2020,18 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=daily-tournaments',
         },
         {
+          source: '/hub/daily-tournaments',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
           source: '/hub/events-calendar',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=events-calendar',
+        },
+        {
+          source: '/hub/events-calendar',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/discovery-markdown?slug=events-calendar',
         },
         {
@@ -2030,13 +2040,28 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=poker-tours',
         },
         {
+          source: '/hub/poker-tours',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=poker-tours',
+        },
+        {
           source: '/hub/poker-series',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/discovery-markdown?slug=poker-series',
         },
         {
+          source: '/hub/poker-series',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
+          destination: '/api/discovery-markdown?slug=poker-series',
+        },
+        {
           source: '/hub/poker-near-me/venues',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=venues',
+        },
+        {
+          source: '/hub/poker-near-me/venues',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/discovery-markdown?slug=venues',
         },
         {
@@ -2711,6 +2736,11 @@ const nextConfig = {
         {
           source: '/poker-rooms/first-time-guide',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
+        },
+        {
+          source: '/poker-rooms/first-time-guide',
+          has: [{ type: 'query', key: 'format', value: 'md' }],
           destination: '/api/hub-tool-markdown?path=/poker-rooms/first-time-guide',
         },
         {

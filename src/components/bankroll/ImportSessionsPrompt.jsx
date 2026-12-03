@@ -20,7 +20,8 @@ export default function ImportSessionsPrompt({ userId }) {
     const { count, error } = await supabase
       .from('bankroll_ledger')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('is_revision', false);
     setEmpty(!error && count === 0);
   }, [userId]);
 

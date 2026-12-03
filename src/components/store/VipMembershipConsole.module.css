@@ -234,11 +234,11 @@
 
 .dialogBackdrop {
   position: fixed;
-  z-index: 10020;
+  z-index: 10120;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 18px;
+  padding: max(18px, env(safe-area-inset-top, 0px)) 18px max(18px, env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, 0.88);
   backdrop-filter: blur(7px);
 }

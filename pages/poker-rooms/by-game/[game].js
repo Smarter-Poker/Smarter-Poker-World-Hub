@@ -56,6 +56,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderByGameDetailMarkdown(gameVertical);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -171,9 +172,10 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
   return (
     <div style={styles.page}>
       <SEOHead
-        title="Live Poker Rooms By Game Format Guide"
+        title={`${gameVertical.shortTitle} Live Poker Rooms`}
         description={gameVertical.summary}
         canonical={canonicalPath}
+        ogImage={`https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(gameVertical.shortTitle)}&statLabel=GAME%20FORMAT&statValue=${encodeURIComponent(gameVertical.gameFormat || 'LIVE POKER')}`}
         jsonLd={jsonLd}
       />
 
@@ -226,6 +228,12 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
             </Link>
             <Link href="/poker-rooms/corridors" style={styles.crossBtnOutline}>
               10 Border &amp; Airport Travel Corridors
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Live Map &amp; Waitlists
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms
             </Link>
           </div>
         </header>
@@ -469,7 +477,7 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
           ]}
         />
 
-        <HubPageSummary page="poker-rooms-international" path={canonicalPath} />
+        <HubPageSummary page="poker-rooms-by-game" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate

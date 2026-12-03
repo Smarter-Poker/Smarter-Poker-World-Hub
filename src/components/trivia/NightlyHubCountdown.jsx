@@ -20,6 +20,7 @@ export default function NightlyHubCountdown({ active = false }) {
     return (
         <Link
             href={href}
+            prefetch={false}
             className={styles.plate}
             data-hub-nightly-countdown={countdown.state}
             aria-label={clock ? `${countdown.label} ${clock}. 8 PM CT. Open The Tournament.` : `${countdown.label}. Open The Tournament.`}

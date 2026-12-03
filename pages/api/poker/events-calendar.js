@@ -188,12 +188,26 @@ async function handler(req, res) {
 
       if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      // Include platform CST business day in the cache key so midnight rollover
-      // never serves yesterday's calendar window from process memory.
+      // Include platform CST business day in the cache key with canonicalized
+      // sorted query keys so query-param ordering never fragments the cache.
       const cacheDayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
-      const routeCacheKey = `${cacheDayKey}:${JSON.stringify(req.query)}`;
+      const sortedQuery = Object.keys(req.query || {}).sort().map((k) => [k, req.query[k]]);
+      const routeCacheKey = `${cacheDayKey}:${JSON.stringify(sortedQuery)}`;
+
+      const computeWeakEtag = (obj) => {
+        const rawStr = JSON.stringify(obj);
+        let h1 = 0x811c9dc5;
+        let h2 = 5381;
+        for (let i = 0; i < rawStr.length; i += 1) {
+          const c = rawStr.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = ((h2 << 5) + h2) ^ c;
+        }
+        return `W/"ec-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+      };
 
       // CDN cache: Dynamic real-time capability override
+      res.setHeader('Vary', 'Accept-Encoding');
       if (req.query._rt) {
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
       } else {
@@ -203,6 +217,13 @@ async function handler(req, res) {
         if (routeCache.has(routeCacheKey)) {
           const cached = routeCache.get(routeCacheKey);
           if (Date.now() - cached.time < CACHE_TTL_MS) {
+            if (cached.etag) {
+              res.setHeader('ETag', cached.etag);
+              const inm = String(req.headers?.['if-none-match'] || '').trim();
+              if (inm && inm === cached.etag && typeof res.end === 'function') {
+                return res.status(304).end();
+              }
+            }
             return res.status(200).json(cached.data);
           }
         }
@@ -216,6 +237,8 @@ async function handler(req, res) {
       city,
       lat, lng, radius = '100',
       minBuyin, maxBuyin,
+      minGuaranteed,
+      compact,
       gameType,
       eventType = 'all',
       search,
@@ -905,6 +928,15 @@ async function handler(req, res) {
 
     let allEvents = [...dailyEvents, ...seriesEvents, ...tourEvents, ...homeEvents];
 
+    // Optional minimum guaranteed prize pool filter (?minGuaranteed=10000)
+    const minGtdNum = Number(safeString(minGuaranteed));
+    if (Number.isFinite(minGtdNum) && minGtdNum > 0) {
+      allEvents = allEvents.filter((e) => {
+        const g = Number(e.guaranteed ?? e.guarantee ?? 0);
+        return Number.isFinite(g) && g >= minGtdNum;
+      });
+    }
+
     // [EC-DAY FIX] The documented ?day= filter was parsed but never applied —
     // callers asking for Monday got every weekday back. Filter the projected
     // dates by weekday (noon-UTC anchor so the date never drifts a day).
@@ -1009,9 +1041,17 @@ async function handler(req, res) {
       }
     }
 
+    const compactMode = safeString(compact) === '1';
+    const outputEvents = compactMode
+      ? paginatedEvents.map((e) => {
+          const { last_verified, source_event_id, ...rest } = e;
+          return rest;
+        })
+      : paginatedEvents;
+
     const responsePayload = {
       success: true,
-      events: paginatedEvents,
+      events: outputEvents,
       total: totalCount,
       offset: parsedOffset,
       limit: parsedLimit,
@@ -1029,7 +1069,7 @@ async function handler(req, res) {
         avgBuyin: buyInCount > 0 ? Math.round(buyInSum / buyInCount) : 0,
         minBuyin: buyInCount > 0 ? buyInMin : 0,
         maxBuyin: buyInCount > 0 ? buyInMax : 0,
-        byGameType: gameTypes,
+        byGameType: compactMode ? undefined : gameTypes,
       },
     };
 
@@ -1040,14 +1080,21 @@ async function handler(req, res) {
       res.setHeader('Cache-Control', 'no-store');
     }
 
-    // Store in node-memory cache if not explicitly avoiding it
+    let etag = null;
     if (!req.query._rt && !isDegraded) {
-      routeCache.set(routeCacheKey, { time: Date.now(), data: responsePayload });
+      etag = computeWeakEtag(responsePayload);
+      res.setHeader('ETag', etag);
+      routeCache.set(routeCacheKey, { time: Date.now(), data: responsePayload, etag });
       
       // Cleanup cache if it grows too large (prevent memory leak)
       if (routeCache.size > 200) {
         const oldestKey = routeCache.keys().next().value;
         routeCache.delete(oldestKey);
+      }
+
+      const inm = String(req.headers?.['if-none-match'] || '').trim();
+      if (inm && inm === etag && typeof res.end === 'function') {
+        return res.status(304).end();
       }
     }
 

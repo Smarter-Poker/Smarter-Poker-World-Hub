@@ -593,6 +593,12 @@ export default function SEOHead(props) {
       pathname.startsWith('/poker-rooms/states/') ||
       pathname === '/poker-rooms/international' ||
       pathname.startsWith('/poker-rooms/international/') ||
+      pathname === '/poker-rooms/corridors' ||
+      pathname.startsWith('/poker-rooms/corridors/') ||
+      pathname === '/poker-rooms/by-game' ||
+      pathname.startsWith('/poker-rooms/by-game/') ||
+      pathname === '/poker-rooms/seasonal-calendar' ||
+      pathname === '/poker-rooms/security-and-disputes-guide' ||
       pathname === '/poker-rooms/comps-and-tipping-guide' ||
       pathname === '/poker-rooms/first-time-guide' ||
       pathname === '/poker-series/guides' ||

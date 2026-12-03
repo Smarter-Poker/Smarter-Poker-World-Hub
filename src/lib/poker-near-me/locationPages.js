@@ -25,6 +25,7 @@ function normalizeVenue(row) {
   if (!row || !row.id || !row.name || ['series', 'tour', 'home_game'].includes(row.venue_type)) return null;
   return {
     id: row.id,
+    slug: row.slug || null,
     name: row.name,
     city: row.city || '',
     state: String(row.state || '').toUpperCase().slice(0, 2),
@@ -39,6 +40,14 @@ function normalizeVenue(row) {
     longitude: finiteOrNull(row.longitude ?? row.lng),
     trust_score: Number(row.trust_score) || 0,
     is_featured: !!row.is_featured,
+    poker_tables: Number(row.poker_tables) > 0 ? Number(row.poker_tables) : null,
+    has_tournaments: Boolean(row.has_tournaments),
+    hours: row.hours || null,
+    hours_weekday: row.hours_weekday || null,
+    hours_weekend: row.hours_weekend || null,
+    timezone: row.timezone || null,
+    commander_venue_id: row.commander_venue_id || null,
+    stakes_cash: Array.isArray(row.stakes_cash) ? row.stakes_cash.filter((s) => typeof s === 'string').slice(0, 8) : [],
     // The game pages (intentPages.mjs) list rooms by the games they spread.
     games_offered: Array.isArray(row.games_offered) ? row.games_offered.filter((g) => typeof g === 'string') : [],
     location_quality: row.location_quality || null,

@@ -52,7 +52,7 @@ test('H1, H2, M9, M10: TriviaGame uses shared CASH_OUT_MIN_ANSWERED, recovers st
     assert.match(game, /answeredCount >= CASH_OUT_MIN_ANSWERED/, 'H1: Cash Out requires >= CASH_OUT_MIN_ANSWERED (6) answered');
     assert.doesNotMatch(game, /currentIndex >= 5 && stakePot > 0/, 'H1: off-by-one currentIndex >= 5 never returns');
     assert.match(game, /if \(!timeLimit \|\| timeRemaining > 0 \|\| isGameActive \|\| isAnswerPending\) return;/, 'M10: timer expiry waits for in-flight answer');
-    assert.match(game, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]'\)/, 'M9: TriviaGame pauses auto-advance when modal is open');
+    assert.match(game, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]:not\(\[data-reveal-dialog="true"\]\)'\)/, 'M9: TriviaGame pauses auto-advance when non-reveal modal is open');
 
     const strategy = read('src/components/trivia/StrategyTrivia.jsx');
     assert.match(strategy, /document\.querySelector\('\[role="dialog"\]\[aria-modal="true"\]'\)/, 'M9: StrategyTrivia pauses auto-advance when modal is open');
@@ -105,7 +105,7 @@ test('M1, M2, M3, M4, M5, M6, M7: Lobby cache/routing, Achievements bus/focus, S
 
     const study = read('pages/hub/trivia/study.js');
     assert.match(study, /setMasteredIds\(\[\]\);/, 'M5: clears masteredIds on sign-out/account switch');
-    assert.match(study, /if \(studyMode === 'mastered'\) \{[\s\S]{0,360}isRevengeGraduated\(revengeState\[item\.questionId\]\)/, 'M5: Mastered tab includes 2/2 Revenge-graduated cards');
+    assert.match(study, /const mergedMasteredItems = useMemo\([\s\S]{0,420}isRevengeGraduated\(revengeState\[item\.questionId\]\)/, 'M5: Mastered tab includes 2/2 Revenge-graduated cards');
 
     const stats = read('pages/hub/trivia/stats.js');
     assert.match(stats, /if \(days === 2 && Number\(streakShields\) >= 1\) return value;/, 'M6: streak calculator honors streak shields on 2-day gap');

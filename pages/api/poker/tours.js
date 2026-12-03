@@ -581,11 +581,18 @@ export default async function handler(req, res) {
           if (scheduleDegraded) {
               res.setHeader('Cache-Control', 'private, no-store');
           }
+          res.setHeader('Vary', 'Accept-Encoding');
           const parsedTourLimit = parseInt(limit, 10);
           const safeTourLimit = Math.min(Math.max(Number.isFinite(parsedTourLimit) && parsedTourLimit > 0 ? parsedTourLimit : 50, 1), 100);
-          return res.status(200).json({
+          const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
+          const slicedTours = tours.slice(0, safeTourLimit).map((t) => {
+              if (!compactMode) return t;
+              const { scrape_method, scrape_selectors, last_error, alternate_urls, notes, ...rest } = t;
+              return rest;
+          });
+          const payload = {
               success: true,
-              data: tours.slice(0, safeTourLimit),
+              data: slicedTours,
               total: tours.length,
               summary: {
                   total_tours: tours.length,
@@ -602,7 +609,24 @@ export default async function handler(req, res) {
                   schedule_last_updated: toursRaw.map(tour => tour.schedule_last_updated).filter(Boolean).sort().at(-1) || null,
                   schedule_degraded: scheduleDegraded,
               },
-          });
+          };
+          if (!scheduleDegraded) {
+              const rawStr = JSON.stringify(payload);
+              let h1 = 0x811c9dc5;
+              let h2 = 5381;
+              for (let i = 0; i < rawStr.length; i += 1) {
+                  const c = rawStr.charCodeAt(i);
+                  h1 = Math.imul(h1 ^ c, 0x01000193);
+                  h2 = ((h2 << 5) + h2) ^ c;
+              }
+              const etag = `W/"tours-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+              res.setHeader('ETag', etag);
+              const inm = String(req.headers?.['if-none-match'] || '').trim();
+              if (inm && inm === etag && typeof res.end === 'function') {
+                  return res.status(304).end();
+              }
+          }
+          return res.status(200).json(payload);
 
       } catch (error) {
           console.warn('Tours API error:', error);

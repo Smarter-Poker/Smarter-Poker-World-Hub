@@ -192,7 +192,7 @@ test('Wave A Wiring & #SMARTERDESIGN Hygiene: all Wave A upgrades are wired clea
     assert.match(files.guestHook, /data-guest-sample-quiz="true"/);
     assert.doesNotMatch(files.guestHook, /supabase|fetch\(|authedFetch/, 'GuestSampleQuizCard must make zero network/DB writes');
     assert.match(files.hubIndex, /<NightlyCountdownBanner/);
-    assert.match(files.hubIndex, /<GuestSampleQuizCard \/>/);
+    assert.match(files.hubIndex, /<GuestSampleQuizCard\b/);
 
     // 1v1 PvP scouting, receipt copy, copy-friction, 5s heartbeat
     assert.match(files.pvpExp, /data-pvp-opponent-scouting="true"/);

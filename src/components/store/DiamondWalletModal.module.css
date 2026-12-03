@@ -1184,20 +1184,22 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 89;
+  /* Above BottomNavBar (900) and sticky subbars (100), below UniversalHeader (10050)
+     so the top header stays reachable above the docked wallet dialog. */
+  z-index: 10010;
   background: rgb(2 7 13 / 70%);
   animation: walletFadeIn 0.2s ease;
 }
 
 .dialog {
   position: fixed;
-  /* 60 is the UniversalHeader height; the header itself grows by the
-     status-bar inset, so the modal must too (mobile phase 0b). */
-  top: calc(env(safe-area-inset-top, 0px) + 60px);
+  /* Dock directly below UniversalHeader's live measured height (--sp-header-height),
+     falling back to safe-area-inset-top + 60px before hydration measures it. */
+  top: var(--sp-header-height, calc(env(safe-area-inset-top, 0px) + 60px));
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 90;
+  z-index: 10020;
   display: flex;
   flex-direction: column;
   overflow: hidden;

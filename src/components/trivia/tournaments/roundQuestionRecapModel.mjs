@@ -23,7 +23,7 @@ export function buildRoundQuestionRows(items) {
             correctAnswer: correct,
             result,
             resultLabel: result === 'correct' ? 'Correct' : result === 'skipped' ? 'No Answer' : 'Missed',
-            mark: result === 'correct' ? '✓' : result === 'skipped' ? '–' : '✕',
+            mark: result === 'correct' ? '✓' : result === 'skipped' ? '-' : '✕',
         };
     });
 }

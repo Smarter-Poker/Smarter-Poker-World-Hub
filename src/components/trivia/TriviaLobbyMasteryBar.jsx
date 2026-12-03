@@ -44,7 +44,7 @@ function readLocalRevengeMap(userId) {
         if (userId && parsed[userId] && typeof parsed[userId] === 'object') {
             return parsed[userId];
         }
-        return parsed;
+        return {};
     } catch (_err) {
         return {};
     }

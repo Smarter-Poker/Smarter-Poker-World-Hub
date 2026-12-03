@@ -8,7 +8,6 @@ const VALID_ACTIONS = new Set(['create', 'join', 'leave', 'cancel', 'start', 'su
 const VALID_GET_VIEWS = new Set(['questions', 'results']);
 const VALID_QUESTION_COUNTS = new Set([10, 20]);
 const VALID_ENTRY_FEES = new Set([0, 10, 25, 50]);
-const MAX_ELAPSED_MS = 86400000;
 
 let cachedServiceClient = null;
 function serviceClient() {
@@ -106,12 +105,14 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
-    }
-
+    let userId = null;
     try {
+        const { user, error: authError } = await getServerUserWithFallback(req, client);
+        if (authError || !user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
+        userId = user.id;
+
         if (req.method === 'GET') {
             const rawTournamentId = typeof req.query?.tournamentId === 'string' ? req.query.tournamentId.trim() : '';
             const rawView = typeof req.query?.view === 'string' ? req.query.view.trim().toLowerCase() : '';
@@ -367,7 +368,10 @@ export default async function handler(req, res) {
         }
         return res.status(200).json(data);
     } catch (error) {
-        try { reportApiError(error, { route: 'trivia/club-nights', userId: user.id }); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'internal_error' });
+        try { reportApiError(error, { route: 'trivia/club-nights', userId }); } catch (_) {}
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'internal_error' });
+        }
+        return undefined;
     }
 }

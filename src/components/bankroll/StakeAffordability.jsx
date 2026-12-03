@@ -37,6 +37,14 @@ function riskLine(level) {
 export default function StakeAffordability({ userId, bankroll, displayEUR = false, refreshKey, variant = 'card', rows: givenRows, rules: givenRules }) {
   const [data, setData] = useState(givenRows ? { rows: givenRows, rules: givenRules || [] } : null);
   const [error, setError] = useState(null);
+  const [eventTick, setEventTick] = useState(0);
+
+  useEffect(() => {
+    if (givenRows || typeof window === 'undefined') return undefined;
+    const onUpdated = () => setEventTick((n) => n + 1);
+    window.addEventListener('bankroll-updated', onUpdated);
+    return () => window.removeEventListener('bankroll-updated', onUpdated);
+  }, [givenRows]);
 
   useEffect(() => {
     if (givenRows) { setData({ rows: givenRows, rules: givenRules || [] }); return undefined; }
@@ -50,7 +58,7 @@ export default function StakeAffordability({ userId, bankroll, displayEUR = fals
         if (!cancelled) setError('Could Not Read Your Sessions. Check Your Connection.');
       });
     return () => { cancelled = true; };
-  }, [userId, refreshKey, givenRows, givenRules]);
+  }, [userId, refreshKey, eventTick, givenRows, givenRules]);
 
   // The sentence carries euro figures, so it is rebuilt when today's rate arrives.
   const fxRates = useFxRates();

@@ -194,7 +194,7 @@ function buildCharityEventBlock(venue) {
 }
 
 
-export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, checkinCount, reviewStats, index = 0 }) {
+export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, onOpenWaitlistModal, checkinCount, reviewStats, index = 0 }) {
     // === ALL HOOKS MUST BE UNCONDITIONAL — before any early return ===
     // Animated trust bar + staggered card entrance
     const [mounted, setMounted] = useState(false);
@@ -716,6 +716,78 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
                     </button>
                 )}
             </div>
+
+            {/* === COMMANDER LIVE FLOOR BADGE & SOCIAL TRIANGLE LINKS === */}
+            {(() => {
+                const ls = venue.live_summary || null;
+                const liveTables = Number(ls?.tables_running || 0);
+                const liveWaiting = Number(ls?.total_waiting || 0);
+                const socialSeg = venue.social_page_slug || venue.social_page_id || (venue.is_social_page ? venue.slug : null);
+                const socialPageHref = socialSeg ? `/hub/social-pages/${encodeURIComponent(String(socialSeg))}` : null;
+                const isCommanderLiveCard = venue.commander_enabled === true || liveTables > 0 || liveWaiting > 0;
+                if (!isCommanderLiveCard && !socialPageHref && venue.venue_type !== 'home_game') return null;
+
+                return (
+                    <div className="pnm-commander-strip">
+                        {isCommanderLiveCard && (liveTables > 0 || liveWaiting > 0 || ls?.room_open) && (
+                            <span
+                                data-testid="venue-commander-live-badge"
+                                className="pnm-commander-badge pnm-commander-badge--live"
+                            >
+                                Live · {liveTables} {liveTables === 1 ? 'Table' : 'Tables'} · {liveWaiting} Waiting
+                            </span>
+                        )}
+                        {venue.venue_type === 'home_game' && (
+                            <span className="pnm-commander-badge pnm-commander-badge--privacy">
+                                Address Revealed After Host Approval
+                            </span>
+                        )}
+                        {isCommanderLiveCard && venue.venue_type !== 'home_game' && (
+                            <button
+                                type="button"
+                                className="pnm-commander-action pnm-commander-action--waitlist"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (typeof onOpenWaitlistModal === 'function') {
+                                        onOpenWaitlistModal({
+                                            id: venue.social_page_id || venue.id,
+                                            name: venue.name,
+                                            slug: venue.social_page_slug || venue.slug || null,
+                                            linked_venue_id: /^\d+$/.test(String(venue.id ?? '')) ? Number(venue.id) : null,
+                                            commander_enabled: true,
+                                            location_city: venue.city,
+                                            location_state: venue.state,
+                                            avatar_url: venue.profile_photo_url || venue.logo_url || null,
+                                            live_summary: ls,
+                                        });
+                                    } else if (socialPageHref && onNavigate) {
+                                        onNavigate(`${socialPageHref}?tab=games`);
+                                    } else if (onNavigate) {
+                                        onNavigate(detailUrl);
+                                    }
+                                }}
+                            >
+                                Join Waitlist
+                            </button>
+                        )}
+                        {socialPageHref && (
+                            <a
+                                href={socialPageHref}
+                                className="pnm-commander-action pnm-commander-action--social"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onNavigate) {
+                                        e.preventDefault();
+                                        onNavigate(socialPageHref);
+                                    }
+                                }}
+                            >
+                                Club Social Page
+                            </a>
+                        )}
+                    </div>
+                );
+            })()}
 
             {/* Published cash-game count with its provenance (Live Now / Approx. /
                 Live + Estimated / Games Listed, Live Count Unknown) as live text. */}

@@ -16,6 +16,7 @@ import {
 } from './leakMath.mjs';
 import { idBatches } from '../inBatches.mjs';
 import { supabase } from '../supabase';
+import { centsToDollars, toCents } from './ledgerMath.mjs';
 
 // Gaming categories. Withdrawals carry a negative net (money out of the
 // roll) and expenses are costs, not losses at play; counting them made
@@ -232,7 +233,8 @@ export async function detectExpenseLeaks(userId: string, locationId?: string): P
     let tripQuery = supabase
       .from('bankroll_trips')
       .select('id, name')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .neq('status', 'deleted');
     if (locationId) tripQuery = tripQuery.eq('location_id', locationId);
     return tripQuery.order('id', { ascending: true });
   }, 'trips');
@@ -295,11 +297,14 @@ export async function runLeakAnalysis(
   const allLeaks = [...stakeLeaks, ...timeLeaks, ...nonPokerLeaks, ...expenseLeaks];
   const topLeaks = allLeaks.sort((a, b) => b.severity - a.severity).slice(0, 5);
 
-  // Calculate total leak amount
-  const totalLeakAmount = allLeaks.reduce((sum, leak) => {
-    const value = leak.data?.totalNet as number;
-    return sum + (value && value < 0 ? Math.abs(value) : 0);
+  // Calculate total leak amount in integer cents across all leak types (stake, time, non-poker, expense)
+  const totalLeakCents = allLeaks.reduce((sum, leak) => {
+    const raw = typeof leak.amount === 'number'
+      ? leak.amount
+      : (typeof leak.data?.totalNet === 'number' ? leak.data.totalNet : 0);
+    return sum + (raw < 0 ? Math.abs(toCents(raw)) : 0);
   }, 0);
+  const totalLeakAmount = centsToDollars(totalLeakCents);
 
   // Determine overall leak risk
   const maxSeverity = Math.max(...allLeaks.map((l) => l.severity), 1);

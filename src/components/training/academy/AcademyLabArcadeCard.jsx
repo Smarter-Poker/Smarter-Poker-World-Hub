@@ -33,6 +33,17 @@ const BONUS_VARIANT_LAB = Object.freeze({
   href: '/hub/training/academy/phase-5/course-5-4?tab=lab&lab=plo-variant-trap',
 });
 
+const BONUS_STORY_LAB = Object.freeze({
+  id: 'villain-story',
+  badge: 'Bonus 3-Street Hand-Reading Lab',
+  phaseNumber: 4,
+  phaseLabel: 'Phase 4 · Course 4.3 Hand-Reading Bonus',
+  title: 'Does Villain Story Make Sense? (3-Street Lab)',
+  description:
+    'Step Through Preflop, Flop, Turn, And River With A Live Range Funnel To Catch Busted Draws, Respect Value Stories, And Punish Capped Ranges.',
+  href: '/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story',
+});
+
 const ARCADE_LABS = Object.freeze([
   {
     id: 'showdown-judge',
@@ -434,106 +445,122 @@ export default function AcademyLabArcadeCard({ labSummary = null, highestUnlocke
           );
         })}
       </div>
-      {/* Featured Bonus Graduate Variant Lab */}
-      {(() => {
-        const bonusRec = bestByLab[BONUS_VARIANT_LAB.id] || null;
-        const bonusRuns = Number(bonusRec?.runsCount || 0);
-        const bonusAcc = Number(bonusRec?.bestAccuracyPct || 0);
-        const bonusStreak = Number(bonusRec?.bestStreak || 0);
-        const bonusPlayed = bonusRuns > 0;
-        const bonusLocked = BONUS_VARIANT_LAB.phaseNumber > safeUnlockedPhase;
-        return (
-          <div
-            style={{
-              padding: 16,
-              borderRadius: 8,
-              background:
-                'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(6, 16, 31, 0.96) 55%, rgba(74, 222, 128, 0.1) 100%)',
-              border: bonusPlayed
-                ? '1px solid rgba(74, 222, 128, 0.45)'
-                : '1px solid rgba(0, 212, 255, 0.42)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 14,
-            }}
-          >
-            <div style={{ flex: '1 1 320px', display: 'grid', gap: 6 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: 4,
-                    background: 'rgba(0, 212, 255, 0.18)',
-                    border: '1px solid rgba(0, 212, 255, 0.45)',
-                    color: '#00D4FF',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span>{BONUS_VARIANT_LAB.badge}</span>
-                </span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD' }}>
-                  {BONUS_VARIANT_LAB.phaseLabel}
-                </span>
-                {bonusPlayed && (
-                  <span
-                    style={{
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: 'rgba(74, 222, 128, 0.16)',
-                      color: '#86EFAC',
-                      fontSize: 12,
-                      fontWeight: 800,
-                    }}
-                  >
-                    {bonusAcc}% Best · Streak {bonusStreak} · {countLabel(bonusRuns, 'Run')}
-                  </span>
-                )}
-              </div>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: '#F8FAFC' }}>
-                {BONUS_VARIANT_LAB.title}
-              </h3>
-              <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                {BONUS_VARIANT_LAB.description}
-              </p>
-            </div>
-
-            <Link
-              href={BONUS_VARIANT_LAB.href}
+      {/* Featured Bonus Labs (3-Street Hand-Reading & Graduate Variant) */}
+      <div style={{ display: 'grid', gap: 12 }}>
+        {[
+          {
+            lab: BONUS_STORY_LAB,
+            replayLabel: 'Replay 3-Street Story Lab',
+            previewLabel: 'Preview 3-Street Story Lab',
+            launchLabel: 'Launch 3-Street Story Lab',
+          },
+          {
+            lab: BONUS_VARIANT_LAB,
+            replayLabel: 'Replay PLO Trap Lab',
+            previewLabel: 'Preview PLO Trap Lab',
+            launchLabel: 'Launch PLO Trap Lab',
+          },
+        ].map(({ lab: bonusLab, replayLabel, previewLabel, launchLabel }) => {
+          const bonusRec = bestByLab[bonusLab.id] || null;
+          const bonusRuns = Number(bonusRec?.runsCount || 0);
+          const bonusAcc = Number(bonusRec?.bestAccuracyPct || 0);
+          const bonusStreak = Number(bonusRec?.bestStreak || 0);
+          const bonusPlayed = bonusRuns > 0;
+          const bonusLocked = bonusLab.phaseNumber > safeUnlockedPhase;
+          return (
+            <div
+              key={bonusLab.id}
               style={{
-                minHeight: 44,
-                padding: '0 16px',
-                borderRadius: 6,
-                background: '#00D4FF',
-                color: '#06101F',
-                fontSize: 13,
-                fontWeight: 900,
-                textDecoration: 'none',
-                display: 'inline-flex',
+                padding: 16,
+                borderRadius: 8,
+                background:
+                  'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, rgba(6, 16, 31, 0.96) 55%, rgba(74, 222, 128, 0.1) 100%)',
+                border: bonusPlayed
+                  ? '1px solid rgba(74, 222, 128, 0.45)'
+                  : '1px solid rgba(0, 212, 255, 0.42)',
+                display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: 6,
-                whiteSpace: 'nowrap',
+                justifyContent: 'space-between',
+                gap: 14,
               }}
             >
-              <Play size={14} aria-hidden="true" />
-              <span>
-                {bonusPlayed
-                  ? 'Replay PLO Trap Lab'
-                  : bonusLocked
-                    ? 'Preview PLO Trap Lab'
-                    : 'Launch PLO Trap Lab'}
-              </span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-        );
-      })()}
+              <div style={{ flex: '1 1 320px', display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 4,
+                      background: 'rgba(0, 212, 255, 0.18)',
+                      border: '1px solid rgba(0, 212, 255, 0.45)',
+                      color: '#00D4FF',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <Sparkles size={12} aria-hidden="true" />
+                    <span>{bonusLab.badge}</span>
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD' }}>
+                    {bonusLab.phaseLabel}
+                  </span>
+                  {bonusPlayed && (
+                    <span
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: 'rgba(74, 222, 128, 0.16)',
+                        color: '#86EFAC',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {bonusAcc}% Best · Streak {bonusStreak} · {countLabel(bonusRuns, 'Run')}
+                    </span>
+                  )}
+                </div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: '#F8FAFC' }}>
+                  {bonusLab.title}
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
+                  {bonusLab.description}
+                </p>
+              </div>
+
+              <Link
+                href={bonusLab.href}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontSize: 13,
+                  fontWeight: 900,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>
+                  {bonusPlayed
+                    ? replayLabel
+                    : bonusLocked
+                      ? previewLabel
+                      : launchLabel}
+                </span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
