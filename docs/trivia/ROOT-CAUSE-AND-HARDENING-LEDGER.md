@@ -1,6 +1,6 @@
 # Trivia: Root Cause and Hardening Ledger
 
-Every Trivia defect fixed from 2026-11-29 to 2026-12-01, why and how it broke, and the
+Every Trivia defect fixed from 2026-11-29 to 2026-12-03, why and how it broke, and the
 gate that now stops it coming back. Read this before changing the Nightly tournament,
 1v1, the question pool, the treasury or the reminders. Details and evidence live in
 `.agent/audits/2026-11-30-trivia-integrity-sweep.md` and `...-part-2.md`.
@@ -80,6 +80,42 @@ Owner standing rule. After finishing a set of fixes:
 | 52 | `study.js` leaked `masteredIds` across account switches and hid 2/2 Revenge-graduated cards from `"Mastered"`; `stats.js` zeroed shield-protected 2-day streaks and silently dropped freeze/shield read errors | `study.js` never cleared `masteredIds` on sign-out/switch and excluded `isRevengeGraduated` from `studyMode === 'mastered'`; `stats.js` checked only `days > 1` without `streakShieldCount` and ignored `freezeError`/`shieldError` | Cleared `masteredIds` on sign-out/account change, merged Revenge-graduated cards into `"Mastered"`, honored `days === 2 && streakShields >= 1` in `currentStreakForToday`, surfaced `freezeError`/`shieldError` in `partialReasons`, and clarified all-time mastery subtitle | `trivia-wave2-solo-lobby-hardening-20261201.test.mjs` |
 | 53 | `leaderboard.js` re-fetched up to 5,000 rows on every global `trivia_scores` insert, showed Nightly 503 copy on PvP board, and retained stale `pvpViewer` | Realtime listener lacked `mode=eq.${validMode}` filter and debounce; 503 copy was hardcoded to Nightly; `pvpViewer` wasn't cleared on board switch or PvP error | Added `filter: mode=eq.${validMode}` + 2500ms `scheduleReload` debounce, tailored 503 copy for PvP Elo, and cleared `pvpViewer` on solo load / PvP error | `trivia-wave2-solo-lobby-hardening-20261201.test.mjs` |
 | 54 | `ClubTriviaNightsPanel` submitted unanswered `-1` slots with no warning; `StreakFreezeWidget` left Buy enabled when vault read failed; `/admin/trivia-pool` SSR rejected `admin`/`superadmin`/`god` role users without `is_admin` | `handleSubmitAnswers` posted immediately with `-1` entries; Buy button didn't check `readError && !inventory`; SSR selected only `is_admin` instead of `is_admin, role` | Added two-step inline `"Confirm Submit Anyway"` guard for unanswered Club Night slots, disabled Buy on `Boolean(readError && !inventory)`, and aligned `/admin/trivia-pool` SSR role check (`admin`/`superadmin`/`god`) with `/api/admin/trivia-pool-status` | `trivia-wave2-solo-lobby-hardening-20261201.test.mjs` |
+
+### Nightly Redesign And Build Swarm (2026-12-02 to 2026-12-03)
+
+Owner direction 2026-12-02: one start for every time zone at 8:00 PM CT, a one-screen
+#SMARTERDESIGN mobile page with countdown clocks, answer animations and end-of-round
+recaps, and no opponent ever named or labelled "Horse". Rows are defects found and fixed;
+features follow the table.
+
+| # | Defect | Why and how it broke | Source fix | Regression gate |
+|---|--------|----------------------|------------|-----------------|
+| S1 | Lobby headline read "Tonight At 8 PM" with no zone (#3578) | The label was written for Chicago players; outside Central it reads as local time although the start is one instant for everyone | `competitiveLobbyModel.mjs` headlines say "8 PM CT" | `__tests__/trivia-competitive-lobby-phase-7.test.mjs` |
+| S2 | Tournament opponents shown as "Name (Smarter Horse)" (#3579) | `participantLabel` appended the disclosure to every house entrant, and ledger, filter and page copy said "Smarter Horses" | `participantLabel` returns the entrant's own name (House Player when the name is missing or contains the word); ledger and filter say House Players | `__tests__/trivia-tournament-live-deck.law.test.mjs` |
+| S3 | Tournament page summary and FAQ structured data still said "Smarter Horses" (#3585) | Search copy lives in `hubPageSummariesData.js`, `HubPageSummary.js` and `summarySchema.js`, outside the page files the first fix covered | Copy and FAQ rewritten (house players fill open seats, counted in the ledger) | live-deck law: summary and schema assertions |
+| S4 | Head-to-head, lobby briefing, leaderboard and receipts still said "Horse" (#3586) | The rule was enforced per page; every other Trivia surface kept the original disclosure wording | Wording changed across Trivia; API projections map the legacy literal | `__tests__/trivia-no-horse-wording-all-surfaces.law.test.mjs` walks every player-facing Trivia source |
+| S5 | A missing display name printed the server label "Smarter Horse" (#3622) | `trivia_pvp__dto` and `trivia_pvp_history_v1` still send `label: 'Smarter Horse'`; three screens printed `displayName \|\| label` | One helper, `src/lib/trivia/opponentLabel.mjs`, names every opponent | no-Horse law: helper cases plus a ban on raw label fallbacks |
+| S6 | Nightly answer key readable while other matchups were still playing the round (#3621) | `trivia_post_settlement_review_v1` releases a tournament session when the player's own matchup resolves; all matchups in a round share one question set. Dec 2: 122 of 128 Round 1 matchups resolved an average of 47 s before the round closed. The in-page question recap (#3593) made the read automatic | `/api/trivia/session-review` (the only path; browser roles cannot execute the function) requires the engine's `trivia_roster_scope_closures` row before releasing; lookups that fail refuse | `__tests__/trivia-review-round-gate.law.test.mjs` |
+| S7 | Phone page ran past one screen; sticky tab bar tripped the safe-area guard (#3579) | The deck, ledger and walkthrough stacked in page flow; a `position: sticky; top: 0` bar is a top bar under the safe-area rule | Fixed-height frame where only the open view scrolls; tab strip held by the frame | live-deck law (frame, no sticky); `node scripts/check-safe-area-top.mjs` |
+| S8 | New law test not reachable by CI (#3579) | A new `__tests__` file was not imported by the guard registry | Registered in `__tests__/_test-guards-exist.test.mjs` | Pre-Deploy reachability check |
+| S9 | Countdown and deadline followed the device clock on slow or skewed phones (#3594) | Elapsed time used the wall clock, so a wrong device clock moved deadlines | Monotonic elapsed time anchored to server time, plus half the measured round trip (capped) | `__tests__/trivia-nightly-clock-name-late-arrival.law.test.mjs` |
+| S10 | Parallel PRs collided in the guard registry | Every lane inserted its import at the same anchor line | Each lane registers at its own anchor | registry reachability check (conflict-free merges) |
+| S11 | Browser certificate stalled on phone views and the hidden ledger | After the More menu closes its buttons leave the accessibility tree; the ledger now opens from Event Details on phones; a live event shows the entered house count, not entered / target | Certificate opens Event Details, checks the chosen view with `includeHidden`, and the More label | `scripts/trivia-ui/phase7-competitive-certificate.mjs` |
+
+Features shipped with laws: live deck, tiled countdowns, shot-clock ring, answer stamp and
+round recap (#3579); phone More menu, stacked bracket cards, round clock pill, frame insets,
+short-screen layout (#3589); World Hub and lobby countdown from one shared schedule read
+(#3591, `__tests__/trivia-nightly-hub-countdown.law.test.mjs`); question-by-question recap
+(#3593, `__tests__/trivia-round-question-recap.test.mjs`); late-arrival state and "8 PM CT"
+event names (#3594); second daily start at 1 PM CT, installed with flag
+`second_daily_start` off (#3590, `__tests__/trivia-second-daily-start.law.test.mjs`); follow
+a player and Watch Final prompt (#3595, `__tests__/trivia-follow-player.test.mjs`); show-up
+report and engagement events (#3598, `__tests__/trivia-nightly-showup-report.test.mjs`).
+
+Known and not fixed here: the engine functions above still emit the "Smarter Horse" literal
+and the review function's own tournament check uses matchup resolution (both are blocked at
+the API layer); the certificate's PvP copy expectations and the lobby briefing wait were
+already out of date before this work (PvP copy changed 2026-11-27).
 
 ## How new sourced questions are added (the repeatable lane)
 

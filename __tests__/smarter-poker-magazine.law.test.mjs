@@ -1980,14 +1980,14 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
         },
     });
 
-    const callPdfApi = async ({ query = {}, issueRow = null }) => {
+    const callPdfApi = async ({ query = {}, issueRow = null, reqHeaders = {} }) => {
         let statusCode = 200;
         let headers = {};
         let bodyOut = null;
         let redirectTarget = null;
         const req = {
             method: 'GET',
-            headers: {},
+            headers: { ...reqHeaders },
             query,
             _rateLimitFn: () => true,
             _fetchImpl: async () => ({ ok: false }),
@@ -2029,10 +2029,14 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     const unauthRefresh = await callPdfApi({ query: { issue: '2026-11', refresh: '1' } });
     assert.equal(unauthRefresh.statusCode, 401);
 
-    // Draft preview generates PDF with private,no-store and NEVER persists pdf_url to DB
+    // Draft preview (an administrator only: drafts stay private until published) generates
+    // PDF with private,no-store and NEVER persists pdf_url to DB
     uploadedBytes = 0;
     dbUpdatedPayload = null;
+    const priorAdminApiKey = process.env.ADMIN_API_KEY;
+    process.env.ADMIN_API_KEY = 'law-test-operator-key';
     const draftRes = await callPdfApi({
+        reqHeaders: { 'x-admin-key': 'law-test-operator-key' },
         query: { issue: '2026-11', preview: '1', download: '1' },
         issueRow: {
             id: 'draft-id-1',
@@ -2050,6 +2054,8 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     assert.equal(draftRes.headers['cache-control'], 'private, no-store');
     assert.equal(uploadedBytes, 0, 'Draft preview must not overwrite published storage PDF');
     assert.equal(dbUpdatedPayload, null, 'Draft preview must not persist pdf_url on review issue');
+    if (priorAdminApiKey === undefined) delete process.env.ADMIN_API_KEY;
+    else process.env.ADMIN_API_KEY = priorAdminApiKey;
 
     // Published issue builds PDF, uploads to magazine-assets, and caches pdf_url
     const pubRes = await callPdfApi({

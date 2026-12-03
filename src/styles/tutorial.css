@@ -34,7 +34,7 @@
 
 .sp-tutorial-scrim.place-top {
     align-items: flex-start;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 84px);
+    padding-top: calc(var(--sp-header-height, 56px) + 28px);
 }
 
 .sp-tutorial-scrim.place-bottom {

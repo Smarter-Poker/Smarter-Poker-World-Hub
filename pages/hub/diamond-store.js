@@ -3909,8 +3909,8 @@ export default function DiamondStorePage({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        padding: 20,
-                        zIndex: 9999,
+                        padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
+                        zIndex: 10120,
                       }}
                     >
                       <div
@@ -4686,7 +4686,8 @@ export default function DiamondStorePage({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        zIndex: 9999,
+                        padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
+                        zIndex: 10120,
                       }}
                     >
                       <div
@@ -6259,11 +6260,11 @@ export default function DiamondStorePage({
                               style={{
                                 position: 'fixed',
                                 inset: 0,
-                                zIndex: 9999,
+                                zIndex: 10120,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                padding: 20,
+                                padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
                                 background: 'rgba(4, 13, 24, 0.82)',
                               }}
                             >

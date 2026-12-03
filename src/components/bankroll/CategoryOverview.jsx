@@ -12,12 +12,13 @@ import BankrollHeaderAdd from './BankrollHeaderAdd';
  */
 
 import { GRADIENTS, METAL } from './metalStyles';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { fetchReportLedger } from '../../lib/bankroll/bankrollSelectors';
 import { withoutHidden } from '../../lib/bankroll/pendingDeletes.mjs';
 import { usePendingDeletes, scheduleLedgerDelete } from './usePendingDeletes';
 import { entryCents } from '../../lib/bankroll/ledgerMath.mjs';
 import { formatCentsCurrency } from '../../lib/bankroll/currencyUtils';
+import { requireOnlineNow } from '../../hooks/useOnlineStatus';
 import LedgerTimeline from './LedgerTimeline';
 import toast from '../../stores/toastStore';
 
@@ -39,10 +40,14 @@ export default function CategoryOverview({ userId, categoryFilter, onAddEntry, o
     // Signed out there is nothing to load; it must not sit on "Loading" forever.
     const [isLoading, setIsLoading] = useState(Boolean(userId));
     const [loadFailed, setLoadFailed] = useState(false);
+    const latestLoad = useRef(0);
+    const mountedRef = useRef(true);
+    useEffect(() => () => { mountedRef.current = false; }, []);
 
     const meta = CATEGORY_META[categoryFilter] || { label: categoryFilter, single: 'Entry', color: '#94a3b8' };
 
     const loadData = useCallback(async () => {
+        const request = ++latestLoad.current;
         if (!userId || !categoryFilter) {
             setEntries([]);
             setIsLoading(false);
@@ -57,14 +62,16 @@ export default function CategoryOverview({ userId, categoryFilter, onAddEntry, o
                 category: categoryFilter,
                 includeExpenses: categoryFilter === 'expense',
             });
+            if (!mountedRef.current || request !== latestLoad.current) return;
             setEntries(data || []);
             setLoadFailed(false);
         } catch (err) {
+            if (!mountedRef.current || request !== latestLoad.current) return;
             // A failed read is not "No Entries Yet".
             console.warn('Error loading category data:', err);
             setLoadFailed(true);
         } finally {
-            setIsLoading(false);
+            if (mountedRef.current && request === latestLoad.current) setIsLoading(false);
         }
     }, [userId, categoryFilter]);
 
@@ -78,6 +85,7 @@ export default function CategoryOverview({ userId, categoryFilter, onAddEntry, o
 
     const handleDeleteEntry = (entryId) => {
         if (!userId) { toast.error('You Must Be Logged In'); return; }
+        if (!requireOnlineNow(toast)) return;
         // Hidden now, with Undo; sent when the window closes. Once sent, the
         // queue fires 'bankroll-updated', which reloads this list and the
         // dashboard. A failure brings the row back with the error.

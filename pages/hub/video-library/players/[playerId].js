@@ -17,7 +17,7 @@ import { watchPath } from '../../../../src/lib/videoLibraryWatch.mjs';
 import VideoThumbnail from '../../../../src/components/video-library/VideoThumbnail';
 import SmarterAccountUnlockGate from '../../../../src/components/seo/SmarterAccountUnlockGate';
 
-const UniversalHeader = dynamic(() => import('../../../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../../../src/components/ui/HamburgerMenu'), { ssr: false });
 
 export async function getServerSideProps({ params, res }) {

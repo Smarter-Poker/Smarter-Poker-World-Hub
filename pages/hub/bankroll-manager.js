@@ -512,12 +512,17 @@ export default function BankrollManagerPage() {
 
   // Initialize bankroll for new users
   useEffect(() => {
-    if (userId) {
-      initializeUserBankroll(userId).catch(console.warn);
-      // Check VIP status
-      supabase.from('profiles').select('is_vip').eq('id', userId).maybeSingle()
-        .then(({ data }) => { if (data) setIsVip(!!data.is_vip); });
+    if (!userId) {
+      setIsVip(false);
+      return undefined;
     }
+    let cancelled = false;
+    initializeUserBankroll(userId).catch(console.warn);
+    // Check VIP status
+    supabase.from('profiles').select('is_vip').eq('id', userId).maybeSingle()
+      .then(({ data }) => { if (!cancelled && data) setIsVip(!!data.is_vip); })
+      .catch((err) => console.warn('[Bankroll] VIP status check failed:', err?.message || err));
+    return () => { cancelled = true; };
   }, [userId]);
 
   // Load all data
@@ -636,8 +641,14 @@ export default function BankrollManagerPage() {
             showVenueAlert(venue, 'checkin');
             // Send server-side OneSignal push (all devices, background-capable)
             sendGeofenceNotification(venue, userId);
-            // Also open log modal pre-filled with this venue
-            toast.show(`You Are Near ${venue.name}. Tap To Log A Session.`);
+            // Offer a one-tap toast action to open the log modal pre-filled with this venue
+            toast.action(`You Are Near ${venue.name}. Tap To Log A Session.`, {
+              label: 'Log',
+              onClick: () => {
+                setDefaultReceiptData({ vendor: venue.name || '' });
+                void handleLogClick();
+              },
+            });
           });
         }
       } catch (err) { console.warn('[App] Handled exception:', err?.message || err); }
@@ -726,7 +737,7 @@ export default function BankrollManagerPage() {
   // A deep link must use the exact same authorization and initialization gates
   // as the visible Log button. Navigating away also closes stale modal state.
   useEffect(() => {
-    if (!router.isReady) return;
+    if (!router.isReady || authInitializing) return;
     const requestedView = Array.isArray(router.query.view) ? router.query.view[0] : router.query.view;
     if (requestedView === 'log-session') {
       void handleLogClick().then((opened) => {
@@ -746,16 +757,16 @@ export default function BankrollManagerPage() {
               amount: parsedBuyin,
               description: qDesc ? String(qDesc).trim().slice(0, 160) : '',
             });
-            if (qCategory === 'tournament') setDefaultReceiptCategory('tournament');
-            else if (qCategory === 'cash') setDefaultReceiptCategory('cash_game');
           }
+          if (qCategory === 'tournament' || qCategory === 'poker_mtt') setDefaultReceiptCategory('poker_mtt');
+          else if (qCategory === 'cash' || qCategory === 'cash_game' || qCategory === 'poker_cash') setDefaultReceiptCategory('poker_cash');
         }
       });
       return;
     }
     setShowLogModal(false);
     setLivePrefill(null);
-  }, [router.asPath, router.isReady]);
+  }, [router.asPath, router.isReady, authInitializing]);
 
   // Check starting bankroll on mount
   useEffect(() => {
@@ -795,6 +806,7 @@ export default function BankrollManagerPage() {
 
   const openAdjustModal = () => {
     haptic('light');
+    if (!userId) { toast.error('Please Sign In To Adjust Your Bankroll'); return; }
     if (!requireOnline()) return;
     setShowAdjustModal(true);
   };
@@ -842,7 +854,7 @@ export default function BankrollManagerPage() {
     if (alreadySavedRow(record, recentHashes)) {
       await releaseHeld(record.id);
       refreshHeldScans();
-      toast.show('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
+      toast.info('That Scan Was Already Saved. It Is Under Receipts Waiting Or Already Filed.');
       return;
     }
     await noteAttempt(record.id);
@@ -1434,9 +1446,12 @@ export default function BankrollManagerPage() {
 
   // Load preferences from Supabase on mount
   useEffect(() => {
-    if (userId) {
-      getBankrollPreferences(userId).then(setPreferences);
-    }
+    if (!userId) return undefined;
+    let cancelled = false;
+    getBankrollPreferences(userId)
+      .then((prefs) => { if (!cancelled && prefs) setPreferences(prefs); })
+      .catch((err) => console.warn('[Bankroll] Failed to load preferences:', err?.message || err));
+    return () => { cancelled = true; };
   }, [userId]);
 
   // Hamburger menu handlers - save to Supabase
@@ -1506,17 +1521,22 @@ export default function BankrollManagerPage() {
   // Kept here, beside the other receipt writes, so the ledger update stays
   // in the file the table-access review lists.
   const attachScannerReceiptToEntry = async (entry) => {
+    if (!userId) { toast.error('You Must Be Logged In'); return; }
     if (!requireOnline()) return;
     try {
       // Append receipt URL to entry's media_urls
       const existing = entry.media_urls || [];
       const updated = [...existing, scannerImageUrl];
-      const { error: err_bankroll_ledger_chehe } = await supabase
+      const { data: updatedRows, error: err_bankroll_ledger_chehe } = await supabase
         .from('bankroll_ledger')
         .update({ media_urls: updated })
-        .eq('id', entry.id);
+        .eq('id', entry.id)
+        .eq('user_id', userId)
+        .select('id');
       if (err_bankroll_ledger_chehe) throw err_bankroll_ledger_chehe;
+      if (!updatedRows || updatedRows.length === 0) throw new Error('Entry Not Found');
       await markReceiptAssigned(scannerReceiptId, RECEIPT_TARGETS.LEDGER_ENTRY, entry.id);
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
       await loadData();
       closeScannerAfterChoice();
       setScannerEntryId(null);
@@ -1910,6 +1930,7 @@ export default function BankrollManagerPage() {
             onComplete={() => {
               setShowStartingBankroll(false);
               setBankrollInitialized(true);
+              if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
               loadData();
               setShowLogModal(true); // Now open log modal
             }}
@@ -1927,6 +1948,7 @@ export default function BankrollManagerPage() {
             onComplete={() => {
               clearActionView('adjust-bankroll');
               setShowAdjustModal(false);
+              if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('bankroll-updated'));
               loadData();
             }}
             onClose={() => { clearActionView('adjust-bankroll'); setShowAdjustModal(false); }}

@@ -18,6 +18,7 @@
 
 import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { MapPin } from 'lucide-react';
 import LocationMapPicker from './LocationMapPicker';
 
 const VENUE_TYPES = [
@@ -36,9 +37,25 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
     const [showMapPicker, setShowMapPicker] = useState(false);
     const [homeCoords, setHomeCoords] = useState(null);
     const [homeAddress, setHomeAddress] = useState('');
+    const [skippedMap, setSkippedMap] = useState(false);
     const [savedLocations, setSavedLocations] = useState([]); // user's saved bankroll_locations
     const debounceRef = useRef(null);
+    const searchAbortRef = useRef(null);
     const containerRef = useRef(null);
+
+    // Keep controlled props in sync when parent resets or prefills
+    useEffect(() => {
+        if (venueType && venueType !== selectedType) setSelectedType(venueType);
+    }, [venueType]);
+    useEffect(() => {
+        if (typeof value === 'string' && value !== searchQuery) setSearchQuery(value);
+    }, [value]);
+
+    // Cleanup pending debounce timer and in-flight venue search on unmount
+    useEffect(() => () => {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        if (searchAbortRef.current) searchAbortRef.current.abort();
+    }, []);
 
     // Load user's saved locations from bankroll_locations on mount
     useEffect(() => {
@@ -86,19 +103,25 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
             setSuggestions([]);
             return;
         }
+        if (searchAbortRef.current) searchAbortRef.current.abort();
+        const controller = new AbortController();
+        searchAbortRef.current = controller;
         setIsSearching(true);
         try {
             const typeParam = selectedType === 'poker_club' ? '&type=poker_club' : '';
-            const res = await fetch(`/api/poker/venues?search=${encodeURIComponent(query)}${typeParam}&limit=8`);
-            const data = await res.json();
-            if (data.success && data.data) {
+            const res = await fetch(`/api/poker/venues?search=${encodeURIComponent(query)}${typeParam}&limit=8`, {
+                signal: controller.signal,
+            });
+            if (!res.ok) return;
+            const data = await res.json().catch(() => ({}));
+            if (!controller.signal.aborted && data.success && data.data) {
                 setSuggestions(data.data);
                 setShowSuggestions(true);
             }
         } catch (err) {
-            console.warn('[VenueSelector] Search failed:', err);
+            if (!controller.signal.aborted) console.warn('[VenueSelector] Search failed:', err);
         } finally {
-            setIsSearching(false);
+            if (!controller.signal.aborted) setIsSearching(false);
         }
     }, [selectedType]);
 
@@ -106,6 +129,7 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
         const val = e.target.value;
         setSearchQuery(val);
         setSelectedVenue(null);
+        setSkippedMap(false);
 
         // Debounce search for casino/club
         if (selectedType !== 'home_game') {
@@ -222,8 +246,8 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
                 {selectedVenue && <span style={styles.linked}>✓ Linked</span>}
             </div>
 
-            {/* Home Game — Map Pin Section */}
-            {selectedType === 'home_game' && searchQuery.trim().length > 0 && (
+            {/* Home Game - Map Pin Section */}
+            {selectedType === 'home_game' && searchQuery.trim().length > 0 && !skippedMap && (
                 <div style={styles.homeRow}>
                     {!homeCoords ? (
                         <>
@@ -232,11 +256,13 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
                                 onClick={() => setShowMapPicker(true)}
                                 style={styles.locationBtn}
                             >
-                                📍 Add To Map
+                                <MapPin size={15} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
+                                Add To Map
                             </button>
                             <button
                                 type="button"
                                 onClick={() => {
+                                    setSkippedMap(true);
                                     onChange(searchQuery, 'home_game', null, null, null);
                                 }}
                                 style={{ ...styles.locationBtn, color: '#b6c9dd' }}
@@ -246,7 +272,7 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
                         </>
                     ) : (
                         <div style={styles.confirmedLocation}>
-                            <span style={styles.pinIcon}>📍</span>
+                            <span style={styles.pinIcon}><MapPin size={15} aria-hidden="true" /></span>
                             <div style={styles.confirmedInfo}>
                                 <span style={styles.confirmedLabel}>Location Pinned</span>
                                 <span style={styles.confirmedAddress}>
@@ -279,7 +305,7 @@ export default function VenueSelector({ inputId, value, venueType, onChange, use
                                     onClick={() => handleSelectSavedLocation(loc)}
                                     style={styles.suggestion}
                                 >
-                                    <div style={styles.suggestionName}>📍 {loc.name}</div>
+                                    <div style={styles.suggestionName}><MapPin size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />{loc.name}</div>
                                     <div style={styles.suggestionMeta}>
                                         {(loc.venue_type || 'home_game').replace('_', ' ')}
                                     </div>

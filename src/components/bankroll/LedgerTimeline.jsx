@@ -146,8 +146,9 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
   const cents = rowCents(entry);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const menuBtnRef = useRef(null);
 
-  // Close menu when clicking anywhere outside
+  // Close menu when clicking anywhere outside or pressing Escape
   useEffect(() => {
     if (!menuOpen) return;
     const handleClickOutside = (e) => {
@@ -156,8 +157,19 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
         setConfirmDelete(false);
       }
     };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setConfirmDelete(false);
+        menuBtnRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const duration = formatDuration(entry.start_time, entry.end_time);
@@ -240,6 +252,7 @@ function EntryRow({ entry, index, onEdit: editHandler, onDelete: deleteHandler, 
       {(onEdit || onDelete) && (
         <div ref={menuRef} style={styles.actionContainer}>
           <button
+            ref={menuBtnRef}
             type="button"
             aria-label="Entry Actions"
             aria-expanded={menuOpen ? 'true' : 'false'}

@@ -6,6 +6,7 @@
  * (/api/trivia/nightly/history and /api/trivia/pvp/history). Zero client-side
  * balance math or unverified projections.
  */
+import { opponentDisplayName } from './opponentLabel.mjs';
 
 function toInt(value, fallback = 0) {
     const n = Number(value);
@@ -99,9 +100,7 @@ export function buildUnifiedTriviaLedger(nightlyItems, pvpItems, { limit = 25 } 
 
     for (const item of Array.isArray(pvpItems) ? pvpItems : []) {
         if (!item || typeof item !== 'object') continue;
-        const opponentName = item.opponent?.isHorse
-            ? 'House Player'
-            : (item.opponent?.displayName || item.opponent?.label || 'Opponent');
+        const opponentName = opponentDisplayName(item.opponent, 'Opponent');
         const outcome = String(item.outcome || '').toLowerCase();
         const outcomeLabel = outcome === 'win'
             ? `Won Vs ${opponentName}`
