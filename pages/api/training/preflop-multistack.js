@@ -35,9 +35,22 @@ export default async function handler(req, res) {
     }
 
     const gameType = singleQueryValue(req.query.gameType, 'cash_6max');
-    const stackDepth = Number(singleQueryValue(req.query.stackDepth, '100'));
-    const scenario = singleQueryValue(req.query.scenario, 'rfi')?.toLowerCase();
-    const position = singleQueryValue(req.query.position, 'BTN')?.toUpperCase();
+    const rawStack = singleQueryValue(req.query.stackDepth, '100');
+    const stackDepth = rawStack !== null && /^\d+$/.test(rawStack.trim()) ? Number.parseInt(rawStack.trim(), 10) : NaN;
+    const scenario = singleQueryValue(req.query.scenario, 'rfi')?.toLowerCase() ?? null;
+    const position = singleQueryValue(req.query.position, 'BTN')?.toUpperCase() ?? null;
+
+    if (!gameType || !Number.isInteger(stackDepth) || stackDepth <= 0 || !scenario || !position) {
+      return res.status(422).json({
+        success: false,
+        error: 'Invalid multi-stack query parameters.',
+        supportedProfiles: Object.values(MULTI_STACK_PROFILES).map((p) => ({
+          gameType: p.gameType,
+          stackDepth: p.stackDepth,
+          label: p.label,
+        })),
+      });
+    }
 
     const profile = resolveMultiStackProfile(gameType, stackDepth);
     if (!profile) {
@@ -52,7 +65,9 @@ export default async function handler(req, res) {
       });
     }
 
-    const validPositions = profile.positionsByScenario[scenario];
+    const validPositions = Object.hasOwn(profile.positionsByScenario, scenario)
+      ? profile.positionsByScenario[scenario]
+      : null;
     if (!validPositions) {
       return res.status(422).json({ success: false, error: 'Unsupported scenario.' });
     }
@@ -72,6 +87,9 @@ export default async function handler(req, res) {
 
     const gridData = {};
     let totalCombos = 0;
+    let pairCombos = 0;
+    let suitedCombos = 0;
+    let offsuitCombos = 0;
     let pureHands = 0;
     let mixedHands = 0;
     for (const hand of getAllHands()) {
@@ -81,7 +99,11 @@ export default async function handler(req, res) {
         gridData[hand] = null;
         continue;
       }
-      totalCombos += getCombos(hand) * active;
+      const combos = getCombos(hand) * active;
+      totalCombos += combos;
+      if (hand.length === 2) pairCombos += combos;
+      else if (hand.endsWith('s')) suitedCombos += combos;
+      else offsuitCombos += combos;
       if (active >= 0.95) pureHands += 1;
       else if (active > 0.05) mixedHands += 1;
       gridData[hand] = Object.fromEntries(
@@ -89,6 +111,7 @@ export default async function handler(req, res) {
       );
     }
 
+    const activePct = +((totalCombos / 1326) * 100).toFixed(1);
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json({
       success: true,
@@ -105,7 +128,11 @@ export default async function handler(req, res) {
       stats: {
         totalCombos: Math.round(totalCombos),
         maxCombos: 1326,
-        activePct: +((totalCombos / 1326) * 100).toFixed(1),
+        rfiPct: activePct,
+        activePct,
+        pairCombos: Math.round(pairCombos),
+        suitedCombos: Math.round(suitedCombos),
+        offsuitCombos: Math.round(offsuitCombos),
         pureHands,
         mixedHands,
       },

@@ -658,6 +658,10 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     amountBb: entry.target_chips > 0 ? entry.target_chips / cpb : null,
     allIn: entry.all_in === true,
   }));
+  const straddlerSeatIdx = preflop.straddlerSeat ? order.indexOf(preflop.straddlerSeat) : -1;
+  const straddles = preflop.straddleBb > 0 && straddlerSeatIdx >= 0
+    ? [{ seat: straddlerSeatIdx, amount: preflop.straddleBb * cpb }]
+    : [];
   const key = createSolverPolicyKey({
     variant: 'nlh',
     bettingStructure: 'no_limit',
@@ -670,7 +674,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       bigBlind: 'BB',
     },
     stackVector,
-    blinds: { smallBlind: preflop.smallBlindChips, bigBlind: cpb, ante: 0, bigBlindAnte: preflop.anteChips || 0, complete: true },
+    blinds: { smallBlind: preflop.smallBlindChips, bigBlind: cpb, ante: 0, bigBlindAnte: preflop.anteChips || 0, straddles, complete: true },
     rake: rakeTuple[0] > 0
       ? { percent: +(rakeTuple[0] * 100).toFixed(4), capChips: rakeTuple[1], capBb: rakeTuple[1] / cpb, noFlopNoDrop: true, complete: true }
       : { percent: 0, capChips: 0, capBb: 0, noFlopNoDrop: false, complete: true },
@@ -966,8 +970,8 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       street: spot.street,
       format: family.format,
       gameType: family.format === 'cash' ? 'cash' : family.format === 'spins' ? 'sng' : 'tournament',
-      // The solve has no ante; the felt must not add one.
-      ante: 0,
+      // Reflect actual preflop ante when present (e.g. BBA MTT / squeeze); 0 otherwise.
+      ante: preflop.anteBb || 0,
       tableSize,
       solverTableExplicit: true,
       stackDepth: startBb,
@@ -998,10 +1002,16 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
           fourBettor: preflop.fourBettorSeat,
           fourBetBb: preflop.fourBetBb,
         } : {}),
+        ...(preflop.potType === 'squeeze' ? {
+          flatCaller: preflop.flatCallerSeat,
+          threeBettor: preflop.threeBettorSeat,
+          openBb: preflop.openBb,
+          threeBetBb: preflop.threeBetBb,
+        } : {}),
         ...(preflop.potType === '3bet' ? { threeBettor: preflop.threeBettorSeat, openBb: preflop.openBb, threeBetBb: preflop.threeBetBb } : {}),
         ...(preflop.straddleBb > 0 ? { straddleBb: preflop.straddleBb, straddler: preflop.straddlerSeat } : {}),
         ...(preflop.anteBb > 0 ? { anteBb: preflop.anteBb } : {}),
-        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
+        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === 'squeeze' ? 'SQUEEZE' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
       },
       action: actionLine,
       ...(spot.nodelockProfile ? {
@@ -1012,17 +1022,19 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
         rake: { percent: +(rakeTuple[0] * 100).toFixed(4), capBb: rakeTuple[1] / cpb },
       } : {}),
       context: {
-        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
+        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === 'squeeze' ? 'SQUEEZE' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
         // Labels only: verbs here would read as the current street's action.
         line: preflop.potType === '4bet'
           ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.threeBettorSeat)} 3-Bet, ${seatWords(preflop.fourBettorSeat)} 4-Bet, ${seatWords(preflop.callerSeat)} Call`
-          : preflop.potType === '3bet'
-            ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.threeBettorSeat)} 3-Bet, ${seatWords(preflop.callerSeat)} Call`
-            : preflop.potType === 'limped'
-              ? `${seatWords(preflop.openerSeat)} Limp, ${seatWords(preflop.callerSeat)} Check`
-              : preflop.straddleBb > 0
-                ? `${formatBb(preflop.straddleBb)} BB ${preflop.straddlerSeat} Straddle, ${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`
-                : `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`,
+          : preflop.potType === 'squeeze'
+            ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.flatCallerSeat)} Call, ${seatWords(preflop.threeBettorSeat)} Squeeze, ${seatWords(preflop.callerSeat)} Call`
+            : preflop.potType === '3bet'
+              ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.threeBettorSeat)} 3-Bet, ${seatWords(preflop.callerSeat)} Call`
+              : preflop.potType === 'limped'
+                ? `${seatWords(preflop.openerSeat)} Limp, ${seatWords(preflop.callerSeat)} Check`
+                : preflop.straddleBb > 0
+                  ? `${formatBb(preflop.straddleBb)} BB ${preflop.straddlerSeat} Straddle, ${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`
+                  : `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`,
         nodeRole: node.node_context?.node_role || null,
         texture: node.node_context?.texture_class || null,
         ...(spot.nodelockProfile ? {

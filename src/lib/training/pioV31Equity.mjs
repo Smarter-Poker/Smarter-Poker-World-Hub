@@ -124,6 +124,7 @@ function showdownShare(heroValue, villainValue) {
  */
 export function pioV31HoldingEquity(read, holding) {
   if (!read?.ok || pioV31ComboIndex(holding) === null) return null;
+  if (holding.some((c) => read.spot.board.includes(c))) return null;
   const board = read.spot.board.map(cardCode);
   if (board.length < 4) return null;
   const hero = holding.map(cardCode);
@@ -181,6 +182,7 @@ export function pioV31BlockerSensitivity(read, holding, { minReach = 0.01 } = {}
   const idx = pioV31ComboIndex(holding);
   if (idx === null) return null;
   const board = new Set(read.spot.board);
+  if (board.has(holding[0]) || board.has(holding[1])) return null;
   const targetClass = handClassKey(holding);
   const bestAction = read.spot.actions.reduce((best, action) => {
     const f = read.node.frequencies[action.code][idx];
@@ -266,6 +268,7 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
   let heroEqWeighted = 0;
   let heroWeightSum = 0;
   let heroNutWeight = 0;
+  const hBuckets = [0, 0, 0, 0, 0];
   let highBetW = 0;
   let highW = 0;
   let medBetW = 0;
@@ -285,7 +288,11 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
     const eq = won / total;
     heroEqWeighted += h.weight * eq;
     heroWeightSum += h.weight;
-    if (eq >= 0.8) heroNutWeight += h.weight;
+    if (eq >= 0.8) { heroNutWeight += h.weight; hBuckets[0] += h.weight; }
+    else if (eq >= 0.6) hBuckets[1] += h.weight;
+    else if (eq >= 0.4) hBuckets[2] += h.weight;
+    else if (eq >= 0.2) hBuckets[3] += h.weight;
+    else hBuckets[4] += h.weight;
     if (aggBetCodes.length > 0) {
       let betFreq = 0;
       for (const code of aggBetCodes) betFreq += read.node.frequencies[code][h.idx] || 0;
@@ -297,6 +304,7 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
 
   let villainNutWeight = 0;
   let villainWeightSum = 0;
+  const vBuckets = [0, 0, 0, 0, 0];
   for (const v of villainCombos) {
     let won = 0;
     let total = 0;
@@ -308,7 +316,11 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
     if (total <= 0) continue;
     const eq = won / total;
     villainWeightSum += v.weight;
-    if (eq >= 0.8) villainNutWeight += v.weight;
+    if (eq >= 0.8) { villainNutWeight += v.weight; vBuckets[0] += v.weight; }
+    else if (eq >= 0.6) vBuckets[1] += v.weight;
+    else if (eq >= 0.4) vBuckets[2] += v.weight;
+    else if (eq >= 0.2) vBuckets[3] += v.weight;
+    else vBuckets[4] += v.weight;
   }
   if (heroWeightSum <= 0 || villainWeightSum <= 0) return null;
 
@@ -321,6 +333,12 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
   const polaritySpread = (valueBetFreq !== null && medBetFreq !== null && bluffBetFreq !== null)
     ? Math.min(valueBetFreq, bluffBetFreq) - medBetFreq
     : null;
+  const bucketLabels = ['80-100% (Nuts)', '60-80% (Strong)', '40-60% (Medium)', '20-40% (Weak)', '0-20% (Air)'];
+  const equityBuckets = bucketLabels.map((label, idx) => ({
+    label,
+    heroPct: +((hBuckets[idx] / heroWeightSum) * 100).toFixed(1),
+    villainPct: +((vBuckets[idx] / villainWeightSum) * 100).toFixed(1),
+  }));
 
   return {
     heroRangeEquity,
@@ -332,5 +350,6 @@ export function pioV31RangeMetrics(read, { minReach = 0.005 } = {}) {
     medBetFreq,
     bluffBetFreq,
     polaritySpread,
+    equityBuckets,
   };
 }

@@ -26,6 +26,7 @@ export default function ArenaTrustAndJarvisDrawer({
     <div style={{ display: 'grid', gap: 10, marginTop: 10 }} data-arena-trust-jarvis="true">
       {showTrust && (
         <section
+          data-training-trust-drawer="true"
           data-trust-provenance-drawer="true"
           style={{
             background: 'rgba(15, 23, 42, 0.94)',
@@ -74,7 +75,7 @@ export default function ArenaTrustAndJarvisDrawer({
                 </div>
               )}
               <div style={{ fontSize: 12, color: '#94a3b8', wordBreak: 'break-all' }}>
-                <strong>Artifact SHA-256:</strong> {String(prov.sourceArtifactChecksum || '').slice(0, 32)}...
+                <strong>Artifact SHA-256:</strong> {prov.sourceArtifactChecksum ? `${String(prov.sourceArtifactChecksum).slice(0, 32)}...` : 'Sealed'}
               </div>
               {onOpenSpotLab && prov.artifactId && (
                 <div style={{ marginTop: 4 }}>

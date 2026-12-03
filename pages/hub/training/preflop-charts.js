@@ -264,7 +264,7 @@ export default function PreflopCharts() {
       <div className={at.shell}>
         <TrainingPageHead
           slug="training-range-browser"
-          note="Cash 6-Max · 100BB Only"
+          note={activeStackOption?.label || 'Multi-Stack Preflop Ranges'}
           helpContent={(
             <>
               <p>

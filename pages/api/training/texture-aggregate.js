@@ -20,6 +20,7 @@ const ALLOWED_GAME_TYPES = new Set([
   'gto_v31_training_cash_raked',
   'gto_v31_training_cash_live',
   'gto_v31_training_mtt',
+  'gto_v31_training_mtt_icm',
   'gto_v31_training_spin',
   'gto_v31_training_multistreet',
 ]);

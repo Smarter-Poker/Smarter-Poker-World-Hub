@@ -30,17 +30,26 @@ function getSupabase() {
   return _supabase;
 }
 
+function normalizeCard(token) {
+  const s = String(token || '').trim();
+  if (s.length !== 2) return null;
+  const c = `${s[0].toUpperCase()}${s[1].toLowerCase()}`;
+  return CARD_RE.test(c) ? c : null;
+}
+
 function parseHolding(raw) {
   if (!raw) return null;
   const arr = Array.isArray(raw) ? raw : String(raw).split(/[,\s]+/);
   const clean = arr.map((t) => String(t || '').trim()).filter(Boolean);
   if (clean.length === 1 && clean[0].length === 4) {
-    const a = clean[0].slice(0, 2);
-    const b = clean[0].slice(2, 4);
-    return CARD_RE.test(a) && CARD_RE.test(b) && a !== b ? [a, b] : null;
+    const a = normalizeCard(clean[0].slice(0, 2));
+    const b = normalizeCard(clean[0].slice(2, 4));
+    return a && b && a !== b ? [a, b] : null;
   }
-  if (clean.length === 2 && CARD_RE.test(clean[0]) && CARD_RE.test(clean[1]) && clean[0] !== clean[1]) {
-    return [clean[0], clean[1]];
+  if (clean.length === 2) {
+    const a = normalizeCard(clean[0]);
+    const b = normalizeCard(clean[1]);
+    return a && b && a !== b ? [a, b] : null;
   }
   return null;
 }

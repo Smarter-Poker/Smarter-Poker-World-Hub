@@ -116,7 +116,8 @@ export function computeLeakIndexFromAnswers(rows) {
     totalHands += 1;
     if (r.is_correct) totalCorrect += 1;
     const ev = Number(r.ev_loss);
-    const hasEv = Number.isFinite(ev) && ev >= 0 && r.ev_loss !== null && r.ev_loss !== undefined;
+    const measuredAllowed = r.ev_loss_measured !== false && r.solver_verified !== false;
+    const hasEv = measuredAllowed && Number.isFinite(ev) && ev >= 0 && r.ev_loss !== null && r.ev_loss !== undefined;
     if (hasEv) {
       measuredEvHands += 1;
       totalEvLossBb += ev;
@@ -154,7 +155,7 @@ export function computeLeakIndexFromAnswers(rows) {
   const accuracyPct = totalHands > 0 ? +((totalCorrect / totalHands) * 100).toFixed(1) : null;
 
   const weakGames = finalizeMap(byGame)
-    .filter((g) => g.hands >= 2)
+    .filter((g) => g.hands >= 2 && g.key && g.key !== 'unknown')
     .sort((a, b) => (a.accuracyPct ?? 100) - (b.accuracyPct ?? 100))
     .slice(0, 5);
 

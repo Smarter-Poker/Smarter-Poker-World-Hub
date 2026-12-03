@@ -159,8 +159,10 @@ test('4. Diagnostic bb/100 leak index and PvP Elo K=32 math are exact', () => {
 
 test('5. Wave 7+8 Arena UX, Trust Drawer, Live Stakes, Colorblind, Pillar Nav, and Warmup wiring remain intact', () => {
   const tableSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  const trustDrawerSrc = readText('src/components/training/games/ArenaTrustAndJarvisDrawer.jsx');
   assert.match(tableSrc, /data-training-verify-solve-btn="true"/);
-  assert.match(tableSrc, /data-training-trust-drawer="true"/);
+  assert.match(tableSrc, /ArenaTrustAndJarvisDrawer/);
+  assert.match(trustDrawerSrc, /data-training-trust-drawer="true"/);
   assert.match(tableSrc, /data-training-ask-jarvis-btn="true"/);
   assert.match(tableSrc, /data-training-colorblind-toggle="true"/);
   assert.match(tableSrc, /data-training-suit-combos="true"/);
