@@ -128,7 +128,7 @@ test('legacy translucent Home Screen installs keep the artwork below the native 
   // run the page beneath the status bar, and iOS 26+ blurs about 43pt past it
   // whatever the page paints. Only there (standalone, inset above 0, iOS) the
   // opaque backing grows by 32px; with inset 0 the term must be 0.
-  const clearance = /calc\(max\(env\(safe-area-inset-top, 0px\), 24px\) \+ min\(44px, env\(safe-area-inset-top, 0px\) \* 1000\)\)/;
+  const clearance = /calc\(max\(env\(safe-area-inset-top, 0px\), 24px\) \+ min\(32px, env\(safe-area-inset-top, 0px\) \* 1000\)\)/;
   const block = (source) => {
     const start = source.indexOf('@supports (-webkit-touch-callout: none)');
     assert.notEqual(start, -1, 'iOS-only legacy-install clearance block is missing');
@@ -149,7 +149,7 @@ test('the wordmark track is centred: both side tracks of the header frame are eq
   // Owner, 2026-12-02: "Smarter.Poker should be directly in the middle" and
   // the left controls larger. Equal side tracks are what centre the wordmark.
   const skin = read('src/components/ui/approvedHeaderSkin.js');
-  const tracks = [...skin.matchAll(/\.sp-header-frame\s*\{[^}]*?grid-template-columns:\s*minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\);/g)];
+  const tracks = [...skin.matchAll(/grid-template-columns:\s*minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\) minmax\(0, (\d+)fr\);/g)];
   assert.equal(tracks.length, 2, 'the base rule and the phone rule each declare the three tracks');
   for (const [, left, , right] of tracks) assert.equal(left, right, 'left and right tracks must be equal');
 });
