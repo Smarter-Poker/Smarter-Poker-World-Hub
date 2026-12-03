@@ -814,7 +814,7 @@ export default function CommanderLayout({ children, title }) {
            Same clearance as UniversalHeader: zero when the inset is 0. */
         @supports (-webkit-touch-callout: none) {
           @media (display-mode: standalone) {
-            .cmd-approved-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(44px, env(safe-area-inset-top, 0px) * 1000)); }
+            .cmd-approved-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
           }
         }
       `}</style>
