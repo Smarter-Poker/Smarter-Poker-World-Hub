@@ -6,7 +6,7 @@ import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { checkStrategyReveal, orderCatalogGames, selectCatalogGames } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
-import { verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
+import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { readDeploymentIdentity } from '../scripts/training-phase6-production-delivery-attestation.mjs';
 const base = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'a'.repeat(40), EXPECTED_SHA: 'a'.repeat(40), TEST_USER_EMAIL: 'configured', TEST_USER_PASSWORD: 'fixture', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', NEXT_PUBLIC_SUPABASE_URL: 'https://kuklfnapbkmacvwxktbh.supabase.co', RUNNER_TEMP: '/fixture', PUBLIC_EVIDENCE: '/fixture/public.json', DEPLOYMENT_URL: 'https://hub-vanguard-abc-smarter-poker.vercel.app' };
 test('fixed designated audit identity and refusal boundaries', () => {
@@ -165,4 +165,15 @@ test('full Academy certificate requires distinct mobile interactions on all cano
   ]) {
     assert.throws(() => verifyLessonCoverage([{ ...rows[0], ...broken }, ...rows.slice(1)]), /Incomplete touch evidence/);
   }
+});
+
+test('course navigation waits for late HTTP acknowledgments and identifies missing views', async () => {
+  const lessons = [{ id: 'lesson-1-1-1', stage: 'passed' }, { id: 'lesson-1-1-2', stage: 'passed' }];
+  const received = new Set([lessons[0].id]);
+  assert.deepEqual(await collectCourseViewReceipts(lessons, received, 0), {
+    expected: 2, missing: ['lesson-1-1-2'],
+  });
+  const result = collectCourseViewReceipts(lessons, received);
+  setTimeout(() => received.add(lessons[1].id), 10);
+  assert.deepEqual(await result, { expected: 2, missing: [] });
 });

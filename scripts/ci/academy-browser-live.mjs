@@ -55,7 +55,7 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');
         const { auditAcademyLessons } = await import('./academy-mobile-lessons.mjs');
-        const options = { page, baseURL: base, report, auditUserId, saveEvidence };
+        const options = { page, baseURL: base, report, auditUserId, saveEvidence, receivedLessonViews };
         // Completing phase exams through the learner UI unlocks the gated lesson readers.
         report.tasks = {};
         for (const [name, run] of Object.entries({
@@ -72,14 +72,9 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
           }
           await saveEvidence();
         }
-        // A rapid reader can finish before the rate-limited telemetry queue drains.
-        // Verify actual server responses for every lesson, even across full navigations.
-        const expectedViews = report.lessons?.filter(lesson => lesson.stage === 'passed') ?? [];
-        const deadline = Date.now() + 6 * 60_000;
-        while (expectedViews.some(lesson => !receivedLessonViews.has(lesson.id)) && Date.now() < deadline) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
-        report.telemetry = { acceptedLessonViews: expectedViews.filter(lesson => receivedLessonViews.has(lesson.id)).length };
+        const lessons = report.lessons ?? [];
+        const missing = lessons.filter(lesson => !receivedLessonViews.has(lesson.id)).map(lesson => lesson.id);
+        report.telemetry = { acceptedLessonViews: lessons.length - missing.length, missing };
         assert.equal(report.telemetry.acceptedLessonViews, 100, 'Server must accept a view for each lesson');
       }
       await context.close();

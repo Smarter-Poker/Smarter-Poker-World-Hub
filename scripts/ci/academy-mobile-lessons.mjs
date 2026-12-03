@@ -141,7 +141,19 @@ export async function exerciseLesson(page, meta, record, verifiedWidgets = new S
   record.stage = 'passed';
 }
 
-export async function auditAcademyLessons({ page, baseURL, report, auditUserId, saveEvidence }) {
+// Chromium can deliver keepalive POSTs after a hard navigation without reporting
+// their responses to Playwright. Keep the course document alive for its own receipts.
+export async function collectCourseViewReceipts(lessons, receivedViews, timeoutMs = 120000) {
+  const expected = lessons.filter(lesson => lesson.stage === 'passed').map(lesson => lesson.id);
+  const missing = () => expected.filter(id => !receivedViews.has(id));
+  const deadline = Date.now() + timeoutMs;
+  while (missing().length && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
+  }
+  return { expected: expected.length, missing: missing() };
+}
+
+export async function auditAcademyLessons({ page, baseURL, report, auditUserId, saveEvidence, receivedLessonViews }) {
   assert.ok(await page.evaluate(() => navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches));
   report.lessons = [];
   const verifiedWidgets = new Set();
@@ -179,6 +191,11 @@ export async function auditAcademyLessons({ page, baseURL, report, auditUserId, 
         record.failure = error.name;
         console.error('Mobile Academy lesson failed', meta.id, record.stage, record.failure);
       }
+    }
+    if (receivedLessonViews) {
+      const lessons = report.lessons.filter(lesson => lesson.course === course.id);
+      report.courseViewReceipts ??= {};
+      report.courseViewReceipts[course.id] = await collectCourseViewReceipts(lessons, receivedLessonViews);
     }
     await saveEvidence();
   }
