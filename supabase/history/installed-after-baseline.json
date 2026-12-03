@@ -1053,6 +1053,24 @@
       "installedName": "messenger_payment_requires_receiving_side"
     },
     {
+      "path": "supabase/migrations/20261203204411_messenger_weekly_invoice_arithmetic.sql",
+      "sha256": "be0e7b536de9007c4f05e2593a8e7bc0ab9f81adc24ace3a010c692d530a8fde",
+      "installedVersion": "20261203204411",
+      "installedName": "messenger_weekly_invoice_arithmetic"
+    },
+    {
+      "path": "supabase/migrations/20261203204856_messenger_collectible_invoice_inputs.sql",
+      "sha256": "861509511534d95e958eb9518a5064719e3616e7168c67716afdd245b0f2fab3",
+      "installedVersion": "20261203204856",
+      "installedName": "messenger_collectible_invoice_inputs"
+    },
+    {
+      "path": "supabase/migrations/20261203204858_messenger_collectible_statement_basis.sql",
+      "sha256": "025826eb812f532c94399543187c8f48e7b077cc52d7a3555b8e87a943678195",
+      "installedVersion": "20261203204858",
+      "installedName": "messenger_collectible_statement_basis"
+    },
+    {
       "path": "supabase/migrations/20261203210509_union_statements_share_messenger_receipts.sql",
       "sha256": "bfd7484f41b8d1c981dd05219606747cb36f8c00a6b342b55b582beabf6552da",
       "installedVersion": "20261203210509",

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows,
+import { cashierInvoiceDisplay, correctionInvoiceDisplay, creditChangeInvoiceDisplay, weeklyClubStatementRows, weeklyInvoiceCalculation,
     INVOICE_TONES, canMarkInvoicePaid, formatInvoiceAmount, formatInvoiceChips, invoiceAwaitingLabel, invoiceConfirmLabel,
-    invoiceDueLabel, invoiceHeadline, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
+    invoiceDueLabel, invoiceHeadline, invoiceHeadlineAmount, invoiceReceiptLine, invoiceRowFromMeta, invoiceStatusDisplay, invoiceWeekLabel,
     isAwaitingConfirmation, isPayableInvoiceMeta } from '../../lib/accountingMessage.mjs';
 
 const periodDay = value => { const time = Date.parse(value); return Number.isFinite(time) ? new Date(time).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' }) : 'Unavailable'; };
@@ -48,6 +48,15 @@ export function MarkPaidControl({ theme: C, label = 'Mark As Paid', confirmLabel
     </div>;
 }
 
+export function InvoiceCalculation({ lines, theme: C, open = false }) {
+    return <details open={open} style={{ marginTop: 12 }}>
+        <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
+        <dl style={{ margin: '6px 0 0' }}>{lines.map(line => <div key={line.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 }}>
+            <dt style={{ color: C.textSec }}>{line.label}</dt><dd style={{ margin: 0, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{formatInvoiceAmount(line.amount)}</dd>
+        </div>)}</dl>
+    </details>;
+}
+
 // The payable invoice (weekly union settlement or agent wallet top-up),
 // written so the reader sees who owes whom, how much, for which week and by
 // when before anything else. `row` is the live receivables row, or the
@@ -60,6 +69,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
     const loading = live?.state === 'loading';
     const unavailable = live?.state === 'error';
     const known = row.paid !== null && row.paid !== undefined && row.remaining !== null && row.remaining !== undefined;
+    const calculation = weeklyInvoiceCalculation(row);
     const details = Array.isArray(row.details) ? row.details : [];
     const receipts = Array.isArray(row.receipts) ? row.receipts : [];
     const fact = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 12, alignItems: 'center', padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 };
@@ -72,7 +82,7 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
         <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{row.title}</div>
         {headline && <div style={{ fontSize: 14, marginTop: 12, fontWeight: 600 }}>{headline}</div>}
         <div style={{ fontSize: variant === 'compact' ? 24 : 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums', marginTop: headline ? 2 : 12, lineHeight: 1.2 }}>
-            {formatInvoiceAmount(row.owed)} <span style={{ fontSize: 13, fontWeight: 600, ...quiet }}>Chips</span>
+            {formatInvoiceAmount(invoiceHeadlineAmount(row))} <span style={{ fontSize: 13, fontWeight: 600, ...quiet }}>Chips</span>
         </div>
         <dl style={{ margin: '12px 0 0' }}>
             <div style={fact}><dt style={quiet}>Week</dt><dd style={{ margin: 0, textAlign: 'right' }}>{week || 'Not Available'}</dd></div>
@@ -81,13 +91,12 @@ export function PayableInvoiceView({ row, theme: C, variant = 'overview', fullWi
                 <InvoiceStatusPill row={row} label={loading && !row.status ? 'Checking Status' : null} /></dd></div>
         </dl>
         {notice && <p role="status" style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0 0' }}>Needs Reconciliation · These Posted Amounts Are Not A Certified Settlement.</p>}
-        {row.purpose && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0', ...quiet }}>{row.purpose}</p>}
-        {(details.length > 0 || content) && <details open={variant === 'ledger'} style={{ marginTop: 12 }}>
-            <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
-            {details.length > 0 ? <dl style={{ margin: '6px 0 0' }}>{details.map((line, index) => <div key={`${line.label}-${index}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: 13 }}>
-                <dt style={quiet}>{line.label}</dt><dd style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}>{formatInvoiceAmount(line.amount)}</dd></div>)}</dl>
-                : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{content}</div>}
-        </details>}
+        {!calculation && row.purpose && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '10px 0 0', ...quiet }}>{row.purpose}</p>}
+        {calculation || details.length > 0 ? <InvoiceCalculation lines={calculation || details} theme={C} open={variant === 'ledger'} />
+            : content ? <details open={variant === 'ledger'} style={{ marginTop: 12 }}>
+                <summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>How This Was Calculated</summary>
+                <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 8 }}>{content}</div>
+            </details> : null}
         {known && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             {[['Paid', row.paid], ['Remaining', row.remaining]].map(([label, value]) => <div key={label} style={{ flex: 1, minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 10px' }}>
                 <div style={{ fontSize: 11, ...quiet }}>{label}</div>
@@ -167,7 +176,7 @@ export default function AccountingInvoiceCard({ meta, content, theme: C, current
         {correction && <p role={correction.verified ? undefined : 'status'} style={{ fontSize: 12, lineHeight: 1.5 }}>{correction.detail}</p>}
         {cashier && !requestedPayout && <p role={cashier.verified ? undefined : 'status'} style={{ fontSize: 12, lineHeight: 1.5 }}>{cashier.detail}</p>}
         {requestedPayout && renderRequestedPayout(requestedPayout.cashoutId)}
-        {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>Full Weekly Net Summarizes The Week; It Is Not An Additional Payment Request. Invoice Unpaid Is The Separate Invoice Balance After Recorded Payments. Unavailable Figures Are Not Zero.</p>}
+        {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>{meta.weekly_club_details?.settlement?.weekly_collection ? 'The weekly amount includes club rakeback. Invoice Unpaid shows the balance after advances and recorded payments.' : 'Full Weekly Net Summarizes The Week; It Is Not An Additional Payment Request. Invoice Unpaid Is The Separate Invoice Balance After Recorded Payments. Unavailable Figures Are Not Zero.'}</p>}
         {weekly && <p style={{ fontSize: 12, lineHeight: 1.5 }}>{lines.note || 'Club Payments Are Counted Once. Further Payments By Agents Are Shown Separately.'}</p>}
         {!credit && !cashier && !correction && <details open={variant === 'ledger'} style={{ marginTop: 20 }}><summary style={{ cursor: 'pointer', color: C.blue, fontSize: 13 }}>{meta.preview ? 'View Statement Details' : 'View Invoice Details'}</summary>
             <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, marginTop: 10 }}>{content}</div>

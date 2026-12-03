@@ -184,7 +184,8 @@ const cardModule = mock => compile('../src/components/messenger/AccountingInvoic
 function folderModule(mock, receivablesRequest) {
     const resolveCommon = name => name === 'react' ? mock : name === '../../lib/invoiceDisplay.mjs' ? display : name === './invoiceReceivablesClient' ? { receivablesRequest } : null;
     const cards = cardModule(mock);
-    const outstanding = compile('../src/components/messenger/OutstandingInvoices.js', name => resolveCommon(name) || (name === './AccountingInvoiceCard' ? cards : require(name)));
+    const partial = compile('../src/components/messenger/PartialInvoicePayment.js', name => resolveCommon(name) || require(name));
+    const outstanding = compile('../src/components/messenger/OutstandingInvoices.js', name => resolveCommon(name) || (name === './AccountingInvoiceCard' ? cards : name === './PartialInvoicePayment' ? partial : require(name)));
     const board = compile('../src/components/messenger/BalanceBoard.js', name => resolveCommon(name) || require(name));
     const history = compile('../src/components/messenger/PaidHistory.js', name => resolveCommon(name) || require(name));
     return compile('../src/components/messenger/InvoicesFolder.js', name => name === 'react' ? mock : name === './OutstandingInvoices' ? outstanding
