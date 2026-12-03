@@ -199,7 +199,8 @@ function verifyExplicitPreflopLine(node, state) {
     if (typeof opener !== 'string' || typeof threeBettor !== 'string'
       || typeof fourBettor !== 'string' || typeof caller !== 'string'
       || opener !== fourBettor || threeBettor !== caller || opener === threeBettor
-      || !inHand.has(fourBettor) || !inHand.has(caller)) return null;
+      || !inHand.has(fourBettor) || !inHand.has(caller)
+      || positions[aggressor] !== fourBettor) return null;
     if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
       || !Number.isSafeInteger(fourBetChips)
       || openChips <= cpb || threeBetChips <= openChips || fourBetChips <= threeBetChips) return null;
@@ -235,7 +236,8 @@ function verifyExplicitPreflopLine(node, state) {
     if (typeof opener !== 'string' || typeof flatCaller !== 'string'
       || typeof threeBettor !== 'string' || typeof caller !== 'string'
       || opener !== caller || opener === flatCaller || opener === threeBettor || flatCaller === threeBettor
-      || !inHand.has(threeBettor) || !inHand.has(caller) || inHand.has(flatCaller)) return null;
+      || !inHand.has(threeBettor) || !inHand.has(caller) || inHand.has(flatCaller)
+      || positions[aggressor] !== threeBettor) return null;
     if (!Number.isSafeInteger(openChips) || !Number.isSafeInteger(threeBetChips)
       || !Number.isSafeInteger(anteChips) || anteChips < 0
       || openChips <= cpb || threeBetChips <= openChips) return null;
@@ -264,7 +266,8 @@ function verifyExplicitPreflopLine(node, state) {
   if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips) && pl.ante_chips > 0) {
     const { opener, open_chips: openChips, caller, ante_chips: anteChips } = pl;
     if (typeof opener !== 'string' || typeof caller !== 'string' || opener === caller
-      || !inHand.has(opener) || !inHand.has(caller)) return null;
+      || !inHand.has(opener) || !inHand.has(caller)
+      || positions[aggressor] !== opener) return null;
     if (!Number.isSafeInteger(openChips) || openChips <= cpb) return null;
     const deadChips = (!inHand.has('SB') ? sb : 0) + (!inHand.has('BB') ? cpb : 0) + anteChips;
     if (state.root_pot_chips !== 2 * openChips + deadChips) return null;
@@ -537,7 +540,7 @@ export async function fetchValidatedPioV31SpotById(supabase, artifactId) {
   if (error || !Array.isArray(rows) || !rows[0]) return null;
   const row = rows[0];
   const read = readPioV31Spot(row);
-  if (!read.ok || (Array.isArray(read.servingBlockers) && read.servingBlockers.length > 0)) {
+  if (!read.ok || !Array.isArray(read.spot?.servingBlockers) || read.spot.servingBlockers.length > 0) {
     return null;
   }
   return { row, read };

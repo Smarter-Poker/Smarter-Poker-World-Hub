@@ -14,6 +14,7 @@ import { formatSlug, validateSlug } from './check-slug';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { fetchLiveSnapshotsForPages } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -71,6 +72,10 @@ export default async function handler(req, res) {
           const user_id = safeP(req.query.user_id);
           const followed_only = safeP(req.query.followed_only);
           const linked_venue_id = safeP(req.query.linked_venue_id);
+          const includeLive = safeP(req.query.include_live) !== 'false';
+          if (includeLive) {
+              res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+          }
           const limit = Math.min(parseInt(safeP(req.query.limit)) || 20, 100);
           const offset = Math.min(Math.max(parseInt(safeP(req.query.offset)) || 0, 0), 10000);
 
@@ -134,9 +139,15 @@ export default async function handler(req, res) {
                   is_following = !!follow;
               }
 
+              let live_summary = null;
+              if (includeLive) {
+                  const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), [data]);
+                  live_summary = snapMap.get(String(data.id)) || null;
+              }
+
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following }
+                  data: { ...data, owner, is_following, live_summary }
               });
           }
 
@@ -198,9 +209,15 @@ export default async function handler(req, res) {
                   is_following = !!follow;
               }
 
+              let live_summary = null;
+              if (includeLive) {
+                  const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), [data]);
+                  live_summary = snapMap.get(String(data.id)) || null;
+              }
+
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following }
+                  data: { ...data, owner, is_following, live_summary }
               });
           }
 
@@ -216,7 +233,12 @@ export default async function handler(req, res) {
                   console.warn('[SocialPages] linked_venue_id query error:', error);
                   return res.status(500).json({ success: false, error: 'Database query failed' });
               }
-              return res.status(200).json({ success: true, data: data || [] });
+              let rows = data || [];
+              if (includeLive && rows.length > 0) {
+                  const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), rows);
+                  rows = rows.map(p => ({ ...p, live_summary: snapMap.get(String(p.id)) || null }));
+              }
+              return res.status(200).json({ success: true, data: rows });
           }
 
           // List pages with filters (count:exact so `total` paginates —
@@ -348,6 +370,14 @@ export default async function handler(req, res) {
               enriched = enriched.map(p => ({
                   ...p,
                   is_following: followSet.has(p.id)
+              }));
+          }
+
+          if (includeLive && enriched.length > 0) {
+              const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), enriched);
+              enriched = enriched.map(p => ({
+                  ...p,
+                  live_summary: snapMap.get(String(p.id)) || null,
               }));
           }
 

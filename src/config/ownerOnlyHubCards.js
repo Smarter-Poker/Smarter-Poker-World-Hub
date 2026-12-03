@@ -1,20 +1,19 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   OWNER-ONLY WORLD HUB CARDS (Dan, 2026-10-11; Training unhidden 2026-11-09)
+   OWNER-ONLY WORLD HUB CARDS
 
-   Club Commander, Personal Assistant, and Trivia remain hidden from the
-   World Hub carousel and the Customize My Hub list for every account except
-   Dan's. Training Games are public for all accounts.
-   This hides the CARDS only; it does not lock the pages behind them.
+   NO CARD IS OWNER-ONLY (Dan, 2026-12-02, BINDING): "UNHIDE TRIVIA GAMES, AND
+   MAKE IT PUBLICALLY AVAILABLE TO EVERY ONE, UNHIDE ANY AND ALL WORLD HUB
+   CARDS ... NOTHING SHOULD BE HIDDEN ANYMORE."
 
-   To bring a card back for everyone, delete its id from
-   OWNER_ONLY_HUB_CARD_IDS. To lift the whole restriction, empty the list.
+   History: Club Commander, Personal Assistant, Training and Trivia were
+   hidden from every account except Dan's on 2026-10-11; Training was
+   unhidden 2026-11-09; the rest were unhidden 2026-12-02. This list must
+   stay empty. __tests__/owner-only-hub-cards.test.mjs fails if any card id
+   is added back. A player's own Customize My Hub choices are theirs and are
+   not affected by this file.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-export const OWNER_ONLY_HUB_CARD_IDS = Object.freeze([
-    'club-commander',
-    'personal-assistant',
-    'trivia',
-]);
+export const OWNER_ONLY_HUB_CARD_IDS = Object.freeze([]);
 
 // Dan's accounts. daniel@bekavactrading.com is the platform owner id used
 // elsewhere (OWNER_OPERATIONAL_ID); danbek4545@gmail.com is his other login.
@@ -27,12 +26,12 @@ export function isHubCardOwner(userId) {
     return typeof userId === 'string' && HUB_CARD_OWNER_USER_IDS.includes(userId);
 }
 
-/** Card ids this user must not see. Empty for the owner. */
+/** Card ids this user must not see. Empty for everyone since 2026-12-02. */
 export function getOwnerOnlyHiddenCardIds(userId) {
     return isHubCardOwner(userId) ? [] : [...OWNER_ONLY_HUB_CARD_IDS];
 }
 
-/** December 2: Personal Assistant is an explicit default in everyone's recent row. */
+/** Cards kept out of the recent row. Empty for everyone since 2026-12-02. */
 export function getRecentWorldHiddenCardIds(userId) {
     return getOwnerOnlyHiddenCardIds(userId).filter((id) => id !== 'personal-assistant');
 }

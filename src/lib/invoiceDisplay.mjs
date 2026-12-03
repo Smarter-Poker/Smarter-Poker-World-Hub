@@ -6,6 +6,8 @@
 // Week boundaries are Pacific midnight and period_end is exclusive. Due dates
 // and receipt times are shown in Chicago time with the zone abbreviation.
 
+import { RELIABILITY_PLATFORM_SENDER_ID } from './messenger/reliabilityIncident.mjs';
+
 const PACIFIC = 'America/Los_Angeles';
 const CHICAGO = 'America/Chicago';
 
@@ -109,11 +111,18 @@ export function isAwaitingConfirmation(row) {
         && !['paid', 'cancelled', 'disputed'].includes(row?.status);
 }
 
+const RAW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Who marked a payment received. Never blank and never a raw account id.
+export function receiptActorName(receipt) {
+    const by = named(receipt?.by_name);
+    return by && !RAW_ID.test(by) ? by : 'Unnamed Member';
+}
+
 // "Marked Paid By kingfish · Wed Dec 2, 5:31 PM CST"
 export function invoiceReceiptLine(receipt) {
-    const by = named(receipt?.by_name);
     const when = invoiceTimeLabel(receipt?.received_at);
-    return [`Marked Paid${by ? ` By ${by}` : ''}`, when].filter(Boolean).join(' · ');
+    return [`Marked Paid By ${receiptActorName(receipt)}`, when].filter(Boolean).join(' · ');
 }
 
 export function invoiceSubline(row) {
@@ -208,4 +217,108 @@ export async function submitMarkPaid(rows, { send, pending, newId } = {}) {
 
 export function sumRemaining(rows) {
     return Math.round(rows.reduce((total, row) => total + (remainingAmount(row) || 0), 0) * 100) / 100;
+}
+
+// Balance Board (union workspace). A club's net is what it owes the union
+// minus what the union owes it, so a positive net is money coming to the union.
+export const BALANCE_BOARD_POLL_MS = 30000;
+
+export function balanceDirectionDisplay(club) {
+    if (club?.direction === 'owes_union') return { key: 'owes_union', label: 'Owes The Union', tone: 'paid' };
+    if (club?.direction === 'owed_by_union') return { key: 'owed_by_union', label: 'Union Owes', tone: 'danger' };
+    return { key: 'settled', label: 'Settled', tone: 'muted' };
+}
+
+// The big number on a club row: always the size of the balance, with the
+// direction said in words beside it.
+export function balanceNetAmount(club) {
+    return finite(club?.net) ? Math.abs(Number(club.net)) : null;
+}
+
+export function balanceOpenLabel(count) {
+    const n = Number(count) || 0;
+    return n === 0 ? 'No Open Invoices' : n === 1 ? '1 Open Invoice' : `${n} Open Invoices`;
+}
+
+export function balanceOverdueLabel(club) {
+    const days = Number(club?.days_overdue) || 0;
+    if (days <= 0 || !(Number(club?.overdue_count) > 0)) return null;
+    const week = invoiceWeekLabel(club.oldest_week_start, club.oldest_week_end);
+    return `Oldest ${days === 1 ? '1 Day' : `${days} Days`} Overdue${week ? ` (Week ${week})` : ''}`;
+}
+
+export function balanceLastPaymentLine(club) {
+    const last = club?.last_payment;
+    if (!last || !finite(last.amount)) return null;
+    const when = invoiceTimeLabel(last.received_at);
+    return [`Last Paid ${formatInvoiceAmount(last.amount)} By ${receiptActorName(last)}`, when].filter(Boolean).join(' · ');
+}
+
+// "6:51 PM CST"
+export function invoiceClockLabel(value) {
+    const time = Date.parse(value);
+    if (!Number.isFinite(time)) return null;
+    const p = parts(time, CHICAGO, { hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short' });
+    return `${p.hour}:${p.minute} ${String(p.dayPeriod || '').toUpperCase()} ${p.timeZoneName}`;
+}
+
+export function balanceUpdatedLabel(asOf) {
+    const clock = invoiceClockLabel(asOf);
+    return clock ? `Updated ${clock}` : null;
+}
+
+// The Outstanding list narrowed to one club from the Balance Board.
+export function rowsForClub(rows, clubId) {
+    if (!Array.isArray(rows)) return [];
+    return clubId ? rows.filter(row => row?.club_id === clubId) : rows;
+}
+
+// Paid History rows: "Kings Club Paid Midway Union".
+export function paidHistoryHeadline(row) {
+    const payer = named(row?.payer_name);
+    const payee = named(row?.payee_name);
+    return payer && payee ? `${payer} Paid ${payee}` : named(row?.title) || 'Payment Recorded';
+}
+
+export function paidHistoryDetail(row) {
+    return [named(row?.number), named(row?.reference) && `Reference ${row.reference.trim()}`].filter(Boolean).join(' · ');
+}
+
+// Unpaid invoice reminders (fn_send_invoice_reminders) are Messenger messages
+// from the system sender whose metadata lists the invoices. Each listed
+// invoice opens its delivered invoice thread when the recipient has one,
+// otherwise that workspace's Outstanding Invoices, where Mark as Paid lives.
+// Links are built here from ids only, never taken from the message.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isInvoiceReminderMeta(meta) {
+    return meta?.kind === 'invoice_reminder' && ['nudge', 'flag'].includes(meta?.stage)
+        && Array.isArray(meta?.items) && meta.items.length > 0;
+}
+
+// Any account can put metadata on its own message, so the card is drawn only
+// for the platform sender, whose id a client cannot choose (same rule as the
+// Reliability Controller messages).
+export function invoiceReminderMessageMeta(message) {
+    if (!message || message.is_deleted) return null;
+    const meta = message.media_metadata || message.metadata;
+    if (!isInvoiceReminderMeta(meta)) return null;
+    if (String(message.sender_id || '').toLowerCase() !== RELIABILITY_PLATFORM_SENDER_ID) return null;
+    return meta;
+}
+
+export function invoiceReminderHref(item) {
+    if (UUID_RE.test(String(item?.link_conversation_id || ''))) return `/hub/messenger?conversation=${item.link_conversation_id}`;
+    if (UUID_RE.test(String(item?.link_club_id || ''))) return `/hub/messenger?clubId=${item.link_club_id}&folder=invoices`;
+    return '/hub/messenger';
+}
+
+export function invoiceReminderHeading(meta) {
+    return meta?.stage === 'flag' ? 'Unpaid Invoices Flagged' : 'Invoice Payment Reminder';
+}
+
+export function invoiceReminderSubheading(meta) {
+    const count = Array.isArray(meta?.items) ? meta.items.length : 0;
+    if (meta?.stage === 'flag') return count === 1 ? 'Still Unpaid 5 Days After It Was Issued' : `${count} Invoices Still Unpaid 5 Days After They Were Issued`;
+    return count === 1 ? 'Open For More Than 48 Hours' : `${count} Invoices Open For More Than 48 Hours`;
 }

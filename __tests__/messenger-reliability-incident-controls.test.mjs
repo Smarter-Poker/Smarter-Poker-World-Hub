@@ -11,6 +11,7 @@ import * as messageMedia from '../src/lib/messenger/messageMedia.mjs';
 import * as liveInvite from '../src/lib/messenger/liveInvite.mjs';
 import * as callReceipt from '../src/lib/messenger/callReceipt.mjs';
 import * as unionEco from '../src/lib/unionEco.mjs';
+import * as invoiceDisplay from '../src/lib/invoiceDisplay.mjs';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -58,6 +59,7 @@ const MessageBubble = compiled('../src/components/messenger/MessageBubble.js', n
     './Avatar': { Avatar: Nothing },
     './InvoicePaymentStatus': { __esModule: true, default: Nothing },
     './AccountingInvoiceCard': { __esModule: true, default: Nothing },
+    './AgentStatementCard': { __esModule: true, default: Nothing },
     './CashoutRequestActions': { __esModule: true, default: Nothing, formatChips: String },
     '../../lib/authUtils': { getAccessToken: () => null, authedFetch: async () => ({}) },
     '../../lib/accountingMessage.mjs': accounting,
@@ -65,6 +67,8 @@ const MessageBubble = compiled('../src/components/messenger/MessageBubble.js', n
     '../../lib/messenger/liveInvite.mjs': liveInvite,
     '../../lib/messenger/callReceipt.mjs': callReceipt,
     '../../lib/unionEco.mjs': unionEco,
+    '../../lib/invoiceDisplay.mjs': invoiceDisplay,
+    './InvoiceReminderCard': { __esModule: true, default: Nothing },
 })[name] || require(name)).MessageBubble;
 const IncidentView = compiled('../src/components/reliability/ReliabilityIncidentView.jsx', name => shared(name) || require(name)).default;
 

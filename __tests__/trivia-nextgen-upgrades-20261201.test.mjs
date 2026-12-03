@@ -65,7 +65,7 @@ test('Track 1 Unit: deriveOpponentProgressPulse returns answer-free live progres
     });
 
     assert.ok(pulse, 'Pulse should be returned during active play');
-    assert.equal(pulse.opponentName, 'AceShark (Smarter Horse)');
+    assert.equal(pulse.opponentName, 'AceShark');
     assert.equal(pulse.isHorse, true);
     assert.equal(pulse.answered, 6);
     assert.equal(pulse.questionCount, 10);
@@ -136,7 +136,7 @@ test('Track 1 Unit: buildPostRoundRecap and findMyBracketFocus resolve latest ro
     assert.equal(recap.result, 'won');
     assert.equal(recap.resultLabel, 'Round Won');
     assert.equal(recap.resultInk, 'green');
-    assert.equal(recap.opponentName, 'RiverKing (Smarter Horse)');
+    assert.equal(recap.opponentName, 'RiverKing');
     assert.equal(recap.myCorrect, 9);
     assert.equal(recap.opponentCorrect, 7);
     assert.equal(recap.roundsWon, 2);

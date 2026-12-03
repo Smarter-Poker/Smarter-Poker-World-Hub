@@ -320,6 +320,8 @@ export default function DrillBuilderPage() {
           })?.gameId || 'cash-002',
           street: selectedStreets[0] || 'all',
           position: selectedPositions[0] || 'all',
+          variant,
+          format,
           stackDepth,
           handCount: 12,
         }),
@@ -346,15 +348,19 @@ export default function DrillBuilderPage() {
       const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
       fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
     }
+    let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullUrl);
+        copied = true;
       }
     } catch (_) {
-      /* ignore clipboard restrictions */
+      copied = false;
     }
-    setSharedPackCopied(true);
-    setTimeout(() => setSharedPackCopied(false), 2600);
+    if (copied) {
+      setSharedPackCopied(true);
+      setTimeout(() => setSharedPackCopied(false), 2600);
+    }
   };
 
 

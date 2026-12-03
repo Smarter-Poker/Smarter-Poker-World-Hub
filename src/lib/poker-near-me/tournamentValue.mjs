@@ -168,6 +168,59 @@ export function describeLateRegWindow(tournament, timeZone, now = new Date()) {
 }
 
 /**
+ * Find the next starting or currently late-registering tournament in the venue's
+ * local timezone. Returns null if no upcoming/open-reg tournament exists today.
+ */
+export function findNextStartingTournament(tournaments = [], timeZone = null, now = new Date()) {
+  const list = Array.isArray(tournaments) ? tournaments : [];
+  let bestLateReg = null;
+  let bestUpcoming = null;
+
+  for (const t of list) {
+    if (!t || !t.start_time) continue;
+    const tz = timeZone || t.timezone || 'America/New_York';
+    const win = describeLateRegWindow(t, tz, now);
+    if (win.status === 'late_reg_open') {
+      if (!bestLateReg || (win.minutesRemaining ?? 9999) < (bestLateReg.minutesRemaining ?? 9999)) {
+        bestLateReg = { tournament: t, ...win };
+      }
+      continue;
+    }
+    if (win.status === 'starting_soon' || win.status === 'upcoming') {
+      const startMin = parseTimeToMinutes(t.start_time);
+      const localNow = nowInTimeZone(tz, now);
+      if (startMin == null || !localNow) continue;
+      const minsUntil = startMin - localNow.minutesOfDay;
+      if (minsUntil <= 0) continue;
+      if (!bestUpcoming || minsUntil < bestUpcoming.minutesRemaining) {
+        const hrs = Math.floor(minsUntil / 60);
+        const mins = minsUntil % 60;
+        const label = win.label || (hrs > 0 ? `Starts In ${hrs}h ${mins}m` : `Starts In ${mins}m`);
+        bestUpcoming = {
+          tournament: t,
+          status: win.status,
+          label,
+          minutesRemaining: minsUntil,
+        };
+      }
+    }
+  }
+  return bestLateReg || bestUpcoming || null;
+}
+
+/**
+ * Build a subscribable webcal:// URL for live calendar clients (Apple/Google Calendar).
+ */
+export function buildWebcalFeedUrl(pathOrUrl, host = 'smarter.poker') {
+  const raw = String(pathOrUrl || '').trim();
+  if (!raw) return null;
+  if (/^webcal:\/\//i.test(raw)) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw.replace(/^https?:\/\//i, 'webcal://');
+  const cleanPath = raw.startsWith('/') ? raw : `/${raw}`;
+  return `webcal://${host}${cleanPath}`;
+}
+
+/**
  * Visitor rules & room-type guidance so travelers know what to expect before arriving.
  */
 export function describeVenueVisitorRules(venue) {

@@ -20,6 +20,7 @@
  * be New York's clock for every viewer and venue, so after 9 PM Pacific a
  * West Coast "today" was tomorrow, and on Saturday "Friday" meant next week.
  */
+import crypto from 'node:crypto';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import tournamentVenues from '../../../data/tournament-venues.json';
@@ -132,6 +133,7 @@ async function handler(req, res) {
               starts_after_min: _starts_after_min,
               starts_before_min: _starts_before_min,
               include_groups: _include_groups,
+              compact: _compact,
               limit: _limit = 999
           } = req.query;
 
@@ -140,6 +142,8 @@ async function handler(req, res) {
           const safeStr = (v) => Array.isArray(v) ? v[0] : v;
           const includeGroupsRaw = String(safeStr(_include_groups) || '').toLowerCase();
           const includeGroups = includeGroupsRaw === '1' || includeGroupsRaw === 'true';
+          const compactRaw = String(safeStr(_compact) || '').toLowerCase();
+          const compactMode = compactRaw === '1' || compactRaw === 'true';
           const day = safeStr(_day);
           const exact_date = safeStr(_exact_date);
           const state = safeStr(_state);
@@ -946,7 +950,34 @@ async function handler(req, res) {
 
           // Strip internal scraper columns and attach decision-intelligence fields
           // (fee_pct, entries_to_cover, structure_speed) before serializing.
-          const publicTournaments = tournaments.map(sanitizePublicTournamentRow);
+          const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
+          const publicTournaments = compactMode
+              ? sanitizedTournaments.map((t) => ({
+                  id: t.id,
+                  venue_id: t.venue_id,
+                  venue_name: t.venue_name,
+                  city: t.city,
+                  state: t.state,
+                  day_of_week: t.day_of_week,
+                  event_date: t.event_date,
+                  start_time: t.start_time,
+                  buy_in: t.buy_in,
+                  game_type: t.game_type,
+                  format: t.format,
+                  guaranteed: t.guaranteed,
+                  tournament_name: t.tournament_name,
+                  starting_stack: t.starting_stack ?? null,
+                  level_duration_minutes: t.level_duration_minutes ?? null,
+                  late_registration: t.late_registration ?? null,
+                  rebuy_addon: t.rebuy_addon ?? null,
+                  structure_sheet_url: t.structure_sheet_url ?? null,
+                  structure_speed: t.structure_speed ?? null,
+                  entries_to_cover: t.entries_to_cover ?? null,
+                  fee_pct: t.fee_pct ?? null,
+                  venueType: t.venueType,
+                  timezone: t.timezone ?? null,
+              }))
+              : sanitizedTournaments;
           const stateCounts = countByField(publicTournaments, 'state');
 
           // Routine data-hygiene suppression counts stay in meta.warnings for
@@ -966,6 +997,7 @@ async function handler(req, res) {
               meta: {
                   generatedAt: new Date().toISOString(),
                   degraded: hasDegradedWarning,
+                  compact: compactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -983,7 +1015,7 @@ async function handler(req, res) {
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
               // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
-              byState: includeGroups ? groupByState(publicTournaments) : stateCounts,
+              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
                   venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
@@ -1006,8 +1038,28 @@ async function handler(req, res) {
                   }
               }
           };
-          if (includeGroups) {
+          if (includeGroups && !compactMode) {
               payload.byTimeSlot = groupByTimeSlot(publicTournaments);
+          }
+          if (!hasDegradedWarning && !req.query._rt) {
+              const etagHash = crypto
+                  .createHash('sha256')
+                  .update(JSON.stringify({
+                      day: payload.day,
+                      date: payload.date,
+                      totalVenues: payload.totalVenues,
+                      lastUpdated: payload.lastUpdated,
+                      compact: compactMode,
+                      tournaments: publicTournaments,
+                  }))
+                  .digest('hex')
+                  .slice(0, 24);
+              const etag = `W/"dt-${etagHash}"`;
+              res.setHeader('ETag', etag);
+              res.setHeader('Vary', 'Accept-Encoding');
+              if (req.headers['if-none-match'] === etag) {
+                  return res.status(304).end();
+              }
           }
           return res.status(200).json(payload);
 

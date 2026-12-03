@@ -334,6 +334,7 @@ export default function PokerHandRankingsPage() {
         </header>
 
         <AcademyPublicEntryBanner
+          topic="hand-rankings"
           title="Practice Hand Rankings With Our Endless Showdown Judge Lab"
           subtitle="Test Kicker Tie-Breakers, Board Plays, And Five-Card Hand Evaluation Under Live Showdown Scenarios In Our Free Interactive Academy Lab."
           ctaHref="/hub/training/academy/phase-1/course-1-2?tab=lab"

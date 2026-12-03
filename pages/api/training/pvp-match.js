@@ -43,7 +43,8 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const user = await getServerUserWithFallback(req, supabase).catch(() => null);
+    const authResult = await getServerUserWithFallback(req, supabase).catch(() => ({ user: null, status: 401 }));
+    const user = authResult?.user || null;
 
     if (req.method === 'GET') {
       const [openRes, lbRes, myRatingRes, myMatchesRes] = await Promise.all([
@@ -57,6 +58,7 @@ export default async function handler(req, res) {
           .from('training_pvp_ratings')
           .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb, updated_at')
           .order('elo_rating', { ascending: false })
+          .order('wins', { ascending: false })
           .limit(25),
         user?.id
           ? supabase
@@ -168,18 +170,56 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, match: updated[0] });
     }
 
+    if (action === 'cancel') {
+      const matchCode = sanitizeParam(body.matchCode, 32).toUpperCase();
+      if (!matchCode) {
+        return res.status(400).json({ success: false, error: 'matchCode is required' });
+      }
+      const { data: cancelled, error: cancelErr } = await supabase
+        .from('training_pvp_matches')
+        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+        .eq('match_code', matchCode)
+        .eq('challenger_id', user.id)
+        .eq('status', 'waiting')
+        .select('id, match_code, status')
+        .limit(1);
+      if (cancelErr) {
+        reportApiError(cancelErr, req);
+        return res.status(503).json({ success: false, error: 'Unable to cancel PvP match room' });
+      }
+      if (!cancelled?.[0]) {
+        return res.status(409).json({ success: false, error: 'Only your own waiting match room can be cancelled' });
+      }
+      return res.status(200).json({ success: true, match: cancelled[0] });
+    }
+
     if (action === 'complete') {
       const matchCode = sanitizeParam(body.matchCode, 32).toUpperCase();
-      const challengerScore = Number.parseInt(String(body.challengerScore ?? '0'), 10);
-      const opponentScore = Number.parseInt(String(body.opponentScore ?? '0'), 10);
-      const challengerEvLoss = Math.max(0, Number(body.challengerEvLoss ?? 0) || 0);
-      const opponentEvLoss = Math.max(0, Number(body.opponentEvLoss ?? 0) || 0);
+      if (!matchCode) {
+        return res.status(400).json({ success: false, error: 'matchCode is required' });
+      }
+      const challengerScore = Number.parseInt(String(body.challengerScore ?? ''), 10);
+      const opponentScore = Number.parseInt(String(body.opponentScore ?? ''), 10);
+      const challengerEvLoss = Number(body.challengerEvLoss ?? 0);
+      const opponentEvLoss = Number(body.opponentEvLoss ?? 0);
+      if (
+        !Number.isInteger(challengerScore) || challengerScore < 0 || challengerScore > 100
+        || !Number.isInteger(opponentScore) || opponentScore < 0 || opponentScore > 100
+        || !Number.isFinite(challengerEvLoss) || challengerEvLoss < 0 || challengerEvLoss > 500
+        || !Number.isFinite(opponentEvLoss) || opponentEvLoss < 0 || opponentEvLoss > 500
+      ) {
+        return res.status(400).json({ success: false, error: 'Valid integer scores (0-100) and non-negative EV loss are required' });
+      }
 
-      const { data: rows } = await supabase
+      const { data: rows, error: roomErr } = await supabase
         .from('training_pvp_matches')
-        .select('id, status, challenger_id, opponent_id')
+        .select('id, status, challenger_id, opponent_id, hand_count')
         .eq('match_code', matchCode)
         .limit(1);
+      if (roomErr) {
+        reportApiError(roomErr, req);
+        return res.status(503).json({ success: false, error: 'Unable to read PvP match state' });
+      }
       const room = rows?.[0];
       if (!room || !room.opponent_id) {
         return res.status(404).json({ success: false, error: 'Active two-player match not found' });
@@ -190,23 +230,22 @@ export default async function handler(req, res) {
       if (room.status === 'completed') {
         return res.status(200).json({ success: true, alreadyCompleted: true });
       }
+      if (room.status !== 'active') {
+        return res.status(409).json({ success: false, error: `Match cannot be settled while status is ${room.status}` });
+      }
+      const maxScore = Math.max(1, Number(room.hand_count) || 20);
+      if (challengerScore > maxScore || opponentScore > maxScore) {
+        return res.status(400).json({ success: false, error: `Scores cannot exceed match hand_count (${maxScore})` });
+      }
 
       const scoreA = challengerScore > opponentScore ? 1 : challengerScore < opponentScore ? 0 : 0.5;
       const winnerId = scoreA === 1 ? room.challenger_id : scoreA === 0 ? room.opponent_id : null;
-
-      const { data: ratingRows } = await supabase
-        .from('training_pvp_ratings')
-        .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb')
-        .in('user_id', [room.challenger_id, room.opponent_id]);
-
-      const rMap = new Map((ratingRows || []).map((r) => [r.user_id, r]));
-      const curA = rMap.get(room.challenger_id) || { elo_rating: 1200, matches_played: 0, wins: 0, losses: 0, draws: 0, total_ev_loss_bb: 0 };
-      const curB = rMap.get(room.opponent_id) || { elo_rating: 1200, matches_played: 0, wins: 0, losses: 0, draws: 0, total_ev_loss_bb: 0 };
-      const elo = computeEloUpdate(curA.elo_rating, curB.elo_rating, scoreA);
       const nowIso = new Date().toISOString();
 
-      await Promise.all([
-        supabase.from('training_pvp_matches').update({
+      // Atomic transition guard: only one concurrent settlement can claim active -> completed.
+      const { data: settledRows, error: settleErr } = await supabase
+        .from('training_pvp_matches')
+        .update({
           status: 'completed',
           challenger_score: challengerScore,
           opponent_score: opponentScore,
@@ -214,30 +253,62 @@ export default async function handler(req, res) {
           opponent_ev_loss: opponentEvLoss,
           winner_id: winnerId,
           updated_at: nowIso,
-        }).eq('id', room.id),
-        supabase.from('training_pvp_ratings').upsert([
-          {
-            user_id: room.challenger_id,
-            elo_rating: elo.nextA,
-            matches_played: curA.matches_played + 1,
-            wins: curA.wins + (scoreA === 1 ? 1 : 0),
-            losses: curA.losses + (scoreA === 0 ? 1 : 0),
-            draws: curA.draws + (scoreA === 0.5 ? 1 : 0),
-            total_ev_loss_bb: +(Number(curA.total_ev_loss_bb || 0) + challengerEvLoss).toFixed(4),
-            updated_at: nowIso,
-          },
-          {
-            user_id: room.opponent_id,
-            elo_rating: elo.nextB,
-            matches_played: curB.matches_played + 1,
-            wins: curB.wins + (scoreA === 0 ? 1 : 0),
-            losses: curB.losses + (scoreA === 1 ? 1 : 0),
-            draws: curB.draws + (scoreA === 0.5 ? 1 : 0),
-            total_ev_loss_bb: +(Number(curB.total_ev_loss_bb || 0) + opponentEvLoss).toFixed(4),
-            updated_at: nowIso,
-          },
-        ], { onConflict: 'user_id' }),
-      ]);
+        })
+        .eq('id', room.id)
+        .eq('status', 'active')
+        .select('id')
+        .limit(1);
+
+      if (settleErr) {
+        reportApiError(settleErr, req);
+        return res.status(503).json({ success: false, error: 'Unable to settle PvP match' });
+      }
+      if (!settledRows?.[0]) {
+        return res.status(200).json({ success: true, alreadyCompleted: true });
+      }
+
+      const { data: ratingRows, error: ratingReadErr } = await supabase
+        .from('training_pvp_ratings')
+        .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb')
+        .in('user_id', [room.challenger_id, room.opponent_id]);
+
+      if (ratingReadErr) {
+        reportApiError(ratingReadErr, req);
+        return res.status(503).json({ success: false, error: 'Match settled, but rating read failed' });
+      }
+
+      const rMap = new Map((ratingRows || []).map((r) => [r.user_id, r]));
+      const curA = rMap.get(room.challenger_id) || { elo_rating: 1200, matches_played: 0, wins: 0, losses: 0, draws: 0, total_ev_loss_bb: 0 };
+      const curB = rMap.get(room.opponent_id) || { elo_rating: 1200, matches_played: 0, wins: 0, losses: 0, draws: 0, total_ev_loss_bb: 0 };
+      const elo = computeEloUpdate(curA.elo_rating, curB.elo_rating, scoreA);
+
+      const { error: ratingWriteErr } = await supabase.from('training_pvp_ratings').upsert([
+        {
+          user_id: room.challenger_id,
+          elo_rating: elo.nextA,
+          matches_played: curA.matches_played + 1,
+          wins: curA.wins + (scoreA === 1 ? 1 : 0),
+          losses: curA.losses + (scoreA === 0 ? 1 : 0),
+          draws: curA.draws + (scoreA === 0.5 ? 1 : 0),
+          total_ev_loss_bb: +(Number(curA.total_ev_loss_bb || 0) + challengerEvLoss).toFixed(4),
+          updated_at: nowIso,
+        },
+        {
+          user_id: room.opponent_id,
+          elo_rating: elo.nextB,
+          matches_played: curB.matches_played + 1,
+          wins: curB.wins + (scoreA === 0 ? 1 : 0),
+          losses: curB.losses + (scoreA === 1 ? 1 : 0),
+          draws: curB.draws + (scoreA === 0.5 ? 1 : 0),
+          total_ev_loss_bb: +(Number(curB.total_ev_loss_bb || 0) + opponentEvLoss).toFixed(4),
+          updated_at: nowIso,
+        },
+      ], { onConflict: 'user_id' });
+
+      if (ratingWriteErr) {
+        reportApiError(ratingWriteErr, req);
+        return res.status(503).json({ success: false, error: 'Match settled, but Elo update failed' });
+      }
 
       return res.status(200).json({
         success: true,
@@ -246,7 +317,7 @@ export default async function handler(req, res) {
       });
     }
 
-    return res.status(400).json({ success: false, error: 'Unsupported action (create | join | complete)' });
+    return res.status(400).json({ success: false, error: 'Unsupported action (create | join | cancel | complete)' });
   } catch (err) {
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });

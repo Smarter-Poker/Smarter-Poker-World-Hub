@@ -6,6 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -41,6 +42,12 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
   const source = read('pages/api/poker/calendar-feed.js');
   const mod = new vm.SourceTextModule(source, { identifier: 'calendar-feed.js' });
   await mod.link(async (specifier) => {
+    if (specifier === 'node:crypto' || specifier === 'crypto') {
+      return new vm.SyntheticModule(['default', ...Object.keys(crypto)], function () {
+        this.setExport('default', crypto);
+        for (const [k, v] of Object.entries(crypto)) this.setExport(k, v);
+      });
+    }
     if (specifier.includes('supabaseServerClient')) {
       const m = new vm.SyntheticModule(['createClient'], function () {
         this.setExport('createClient', () => mockSupabaseClient);
@@ -85,6 +92,7 @@ function createMockRes() {
     status(code) { statusCode = code; return this; },
     json(payload) { body = payload; this.headersSent = true; return this; },
     send(payload) { body = payload; this.headersSent = true; return this; },
+    end() { this.headersSent = true; return this; },
     get _status() { return statusCode; },
     get _body() { return body; },
     get _headers() { return headers; },

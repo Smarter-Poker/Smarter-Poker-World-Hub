@@ -276,6 +276,10 @@ function createDeliveryFamilyKey(gameId, level, trainerConfig) {
     format: String(trainerConfig?.format || '').toLowerCase() || null,
     duelToken: String(trainerConfig?.duelToken || '').trim() || null,
     syncedHandId: String(trainerConfig?.syncedHandId || '').trim() || null,
+    studyMode: String(trainerConfig?.studyMode || '').trim().toLowerCase() || null,
+    artifactId: String(trainerConfig?.artifactId || '').trim() || null,
+    holding: String(trainerConfig?.holding || '').trim() || null,
+    drillPackToken: String(trainerConfig?.drillPackToken || '').trim() || null,
     custom: isCustomTrainerConfig(trainerConfig) ? {
       gameType: String(trainerConfig?.gameType || 'cash').toLowerCase(),
       stackDepth: Number(trainerConfig?.stackDepth) || 100,
@@ -640,6 +644,7 @@ export default function useGTOTrainer(
   // ═══ PHASE 14: NEXT-LEVEL PREFETCH STATE ═══
   const nextLevelCacheRef = useRef(null); // { level, questions } — prefetched next level
   const prefetchTriggeredRef = useRef(false);
+  const consumedArtifactIdRef = useRef(null);
 
   // Tracks per-position, per-street, per-spotType accuracy for smart targeting.
   // This must be declared before the preload callback because preload uses the
@@ -672,6 +677,7 @@ export default function useGTOTrainer(
     if (prefetchTriggeredRef.current) return;
     if (selectedLevel >= TOTAL_LEVELS) return; // Max campaign level, nothing to prefetch
     if (isCustomTrainerConfig(trainerConfig)) return; // Custom trainers don't auto-advance
+    if (trainerConfig?.artifactId || trainerConfig?.drillPackToken || trainerConfig?.studyMode === 'adaptive') return;
 
     prefetchTriggeredRef.current = true;
     const nextLevel = selectedLevel + 1;
@@ -841,17 +847,23 @@ export default function useGTOTrainer(
       if (trainerConfig?.format && ['cash', 'mtt', 'spins', 'hu', '9max'].includes(String(trainerConfig.format).toLowerCase())) {
         params.set('format', String(trainerConfig.format).toLowerCase());
       }
-      if (typeof window !== 'undefined' && window.location?.search) {
-        const sp = new URLSearchParams(window.location.search);
-        const qArtifactId = sp.get('artifactId');
-        const qHolding = sp.get('holding');
-        const qMode = sp.get('mode');
-        const qPack = sp.get('pack');
-        if (qArtifactId && Number(handOrdinalOverride || 1) === 1) params.set('artifactId', qArtifactId);
-        if (qHolding && Number(handOrdinalOverride || 1) === 1) params.set('holding', qHolding);
-        if (qMode) params.set('mode', qMode);
-        if (qPack) params.set('pack', qPack);
+      const sp = typeof window !== 'undefined' && window.location?.search
+        ? new URLSearchParams(window.location.search)
+        : null;
+      const requestedArt = trainerConfig?.artifactId || sp?.get('artifactId') || null;
+      const requestedHold = trainerConfig?.holding || sp?.get('holding') || null;
+      const requestedMode = trainerConfig?.studyMode || sp?.get('mode') || null;
+      const rawPackParam = trainerConfig?.drillPackToken || sp?.get('pack') || null;
+      const requestedPack = rawPackParam && !String(rawPackParam).startsWith('sp1.') ? String(rawPackParam) : null;
+      if (requestedArt && Number(handOrdinalOverride || 1) === 1 && consumedArtifactIdRef.current !== requestedArt) {
+        params.set('artifactId', requestedArt);
+        if (requestedHold) params.set('holding', requestedHold);
+        consumedArtifactIdRef.current = requestedArt;
       }
+      if (requestedMode && ['adaptive', 'strict_rng'].includes(String(requestedMode).toLowerCase())) {
+        params.set('mode', String(requestedMode).toLowerCase());
+      }
+      if (requestedPack) params.set('pack', requestedPack);
 
       const response = await trainingFetch(`/api/training/get-question?${params}`);
       if (!isTrainingLeaseActive(requestLease)) return null;
@@ -1082,6 +1094,24 @@ export default function useGTOTrainer(
     setError(null);
 
     try {
+      // Linked solver node (Play Full Hand / Flip Seat), Auto-Adaptive Leak-Weighted
+      // mode, or HMAC-signed Custom Drill Pack route directly through /api/training/get-question
+      // so batch-preload cannot silently override them with a generic campaign pool.
+      const spInit = typeof window !== 'undefined' && window.location?.search
+        ? new URLSearchParams(window.location.search)
+        : null;
+      const activeArtId = trainerConfig?.artifactId || spInit?.get('artifactId') || null;
+      const activeStudyMode = String(trainerConfig?.studyMode || spInit?.get('mode') || '').toLowerCase();
+      const rawInitPack = trainerConfig?.drillPackToken || spInit?.get('pack') || '';
+      const activeSignedPack = rawInitPack && !String(rawInitPack).startsWith('sp1.') ? rawInitPack : null;
+      if (
+        !isCustomTrainerConfig(trainerConfig)
+        && ((activeArtId && consumedArtifactIdRef.current !== activeArtId) || activeStudyMode === 'adaptive' || activeSignedPack)
+      ) {
+        await fetchSingleQuestion(effectiveLevel, 1);
+        return;
+      }
+
       let apiUrl;
       let params;
 
@@ -1217,6 +1247,9 @@ export default function useGTOTrainer(
       const isStandardSession = !isCustomTrainerConfig(trainerConfig)
         && !trainerConfig?.syncedHandId
         && !trainerConfig?.duelToken
+        && !trainerConfig?.artifactId
+        && !trainerConfig?.studyMode
+        && !trainerConfig?.drillPackToken
         && !trainerConfig?.targetStreet
         && !trainerConfig?.targetPositions
         && (!trainerConfig?.bettingStructure || isCatalogPresetDefault)

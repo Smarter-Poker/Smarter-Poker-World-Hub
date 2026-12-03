@@ -120,6 +120,7 @@ export default function GlossaryIndexPage() {
           </div>
 
           <AcademyPublicEntryBanner
+            topic="glossary"
             title="Master 120+ Poker Lingo Terms In Endless Flashcard Blitz"
             subtitle="Lock In Live Room Slang, Betting Vocabulary, And GTO Terminology Through Rapid Interactive Decoding Drills Inside The Beginner Academy."
             ctaHref="/hub/training/academy/phase-2/course-2-1?tab=lab"

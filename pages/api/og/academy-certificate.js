@@ -77,6 +77,276 @@ export function sanitizeCertificateCode(raw) {
 export default async function handler(req) {
   try {
     const url = new URL(req.url, 'https://smarter.poker');
+    const duelParam = String(url.searchParams.get('duel') || '').trim();
+    if (duelParam && duelParam !== '0' && duelParam.toLowerCase() !== 'false') {
+      const rawMode = String(url.searchParams.get('mode') || '').trim().toLowerCase();
+      const duelMode = rawMode === 'floor' ? 'floor' : 'showdown';
+      const rawTotal = Number(url.searchParams.get('total'));
+      const total =
+        Number.isFinite(rawTotal) && rawTotal >= 1 && rawTotal <= 10 ? Math.round(rawTotal) : 5;
+      const rawScore = url.searchParams.get('score');
+      const parsedDuelScore =
+        rawScore !== null && rawScore.trim() !== '' ? Number(rawScore) : NaN;
+      const score = Number.isFinite(parsedDuelScore)
+        ? Math.max(0, Math.min(10, Math.min(total, Math.round(parsedDuelScore))))
+        : total;
+      const challengerName = cleanText(url.searchParams.get('name'), 32, 'Academy Challenger');
+      const duelSeed = cleanText(url.searchParams.get('seed'), 18, '').toUpperCase();
+      const modeHeadline = duelMode === 'floor' ? 'FLOOR RULING' : 'SHOWDOWN';
+      const modeBadge = duelMode === 'floor' ? 'TDA FLOOR DUEL' : 'SHOWDOWN JUDGE DUEL';
+
+      return new ImageResponse(
+        (
+          <div
+            style={{
+              width: '1200px',
+              height: '630px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: '44px 52px',
+              backgroundColor: '#040D18',
+              backgroundImage:
+                'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
+              color: '#F8FAFC',
+              fontFamily: 'Inter, system-ui, sans-serif',
+              border: '2px solid #00D4FF',
+            }}
+          >
+            {/* Top Header Bar */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+                paddingBottom: '18px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '44px',
+                    height: '44px',
+                    backgroundColor: 'rgba(0, 212, 255, 0.14)',
+                    border: '1px solid #00D4FF',
+                    color: '#00D4FF',
+                    fontSize: '20px',
+                    fontWeight: 900,
+                  }}
+                >
+                  SP
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      letterSpacing: '0.16em',
+                      color: '#38BDF8',
+                    }}
+                  >
+                    SMARTER.POKER ZERO-TO-HERO FRIEND DUEL
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      color: '#F8FAFC',
+                      marginTop: '2px',
+                    }}
+                  >
+                    Head-To-Head Poker Challenge
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                }}
+              >
+                {duelSeed && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '8px 14px',
+                      backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      color: '#BAE6FD',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      letterSpacing: '0.08em',
+                    }}
+                  >
+                    SEED: {duelSeed}
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '8px 16px',
+                    backgroundColor: 'rgba(74, 222, 128, 0.14)',
+                    border: '1px solid rgba(74, 222, 128, 0.5)',
+                    color: '#4ADE80',
+                    fontSize: '14px',
+                    fontWeight: 800,
+                    letterSpacing: '0.08em',
+                  }}
+                >
+                  {modeBadge}
+                </div>
+              </div>
+            </div>
+
+            {/* Center Challenge Hero */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                marginTop: '6px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  letterSpacing: '0.14em',
+                  color: '#4ADE80',
+                }}
+              >
+                CHALLENGED BY {challengerName.toUpperCase()}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '58px',
+                  fontWeight: 900,
+                  color: '#F8FAFC',
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.06,
+                }}
+              >
+                {`BEAT MY ${score}/${total} ${modeHeadline} SCORE`}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: '21px',
+                  fontWeight: 500,
+                  color: '#CBD5E1',
+                  maxWidth: '1000px',
+                  lineHeight: 1.38,
+                }}
+              >
+                {duelMode === 'floor'
+                  ? 'Same Exact TDA Live Floor Rulings And Angle-Shoot Scenarios. Step Into The Box And Beat This Score.'
+                  : 'Same Exact Texas Holdem Showdowns, Kickers, And Split-Pot Traps. Test Your Eye Against This Score.'}
+              </div>
+            </div>
+
+            {/* Score Pip Meter Strip */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '10px',
+                width: '100%',
+              }}
+            >
+              {Array.from({ length: total }, (_, idx) => {
+                const hit = idx < score;
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      flex: 1,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: '44px',
+                      backgroundColor: hit
+                        ? 'rgba(74, 222, 128, 0.18)'
+                        : 'rgba(15, 23, 42, 0.88)',
+                      border: hit
+                        ? '1px solid #4ADE80'
+                        : '1px solid rgba(148, 163, 184, 0.35)',
+                      color: hit ? '#4ADE80' : '#94A3B8',
+                      fontSize: '15px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {`Q${idx + 1} ${hit ? 'PASS' : 'MISS'}`}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer CTA Bar */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+                paddingTop: '18px',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                  CHALLENGER
+                </div>
+                <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
+                  {challengerName}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                  TARGET SCORE
+                </div>
+                <div style={{ display: 'flex', fontSize: '20px', color: '#4ADE80', fontWeight: 900 }}>
+                  {`${score} / ${total} Correct`}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '10px 20px',
+                  backgroundColor: 'rgba(0, 212, 255, 0.16)',
+                  border: '1px solid #00D4FF',
+                  color: '#F8FAFC',
+                  fontSize: '17px',
+                  fontWeight: 900,
+                }}
+              >
+                Play Free At Smarter.Poker
+              </div>
+            </div>
+          </div>
+        ),
+        {
+          width: 1200,
+          height: 630,
+          headers: {
+            'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          },
+        }
+      );
+    }
+
     const courseId = String(url.searchParams.get('course') || '').trim().toLowerCase();
     const matchedCourse = courseId ? getCourseById(courseId) : null;
     const matchedPhase = matchedCourse ? getPhaseById(matchedCourse.phaseId) : null;

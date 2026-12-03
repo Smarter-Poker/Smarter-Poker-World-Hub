@@ -119,16 +119,15 @@ const BACKGROUND_FILES = {
 };
 
 /**
- * DEALER BUTTON per Controls design (Arena button_id).
+ * DEALER BUTTON & ACTION CONTROLS per Controls design (Arena button_id).
  *
  * Copied VERBATIM from club-arena/src/components/table/ControlThemeTokens.css,
- * which sets seven CSS custom properties per design. Only these two are
- * carried here, and deliberately so: the other five style Fold / Check /
- * Raise, and no World Hub surface has those controls. Shipping the full sheet
- * would put five variables in the bundle that nothing reads - the exact
- * "defined 37 times, read by var() zero times" defect Arena's own comments
- * record. If a Hub surface ever grows real action controls, port the rest
- * then, next to their consumer.
+ * which sets all seven CSS custom properties per design: two for the dealer
+ * button (--dealer-btn-bg, --dealer-btn-color) and five for Fold / Check /
+ * Call / Raise controls (--action-control-radius, --action-control-border,
+ * --action-control-overlay, --action-control-inset, --action-control-letter-spacing).
+ * All seven tokens are ported here for Poker Academy's 1:1 Felt Lab and table
+ * surfaces alongside the three semantic ARENA_ACTION_PAINTS gradients.
  */
 const DEALER_BUTTON_STYLES = {
   'classic-white': {
@@ -157,6 +156,85 @@ const DEALER_BUTTON_STYLES = {
     color: '#092b3d',
   },
 };
+
+export const ACTION_CONTROL_STYLES = Object.freeze({
+  'classic-white': Object.freeze({
+    radius: '14px',
+    border: '1px solid rgba(255, 255, 255, 0.2)',
+    overlay: 'linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 42%)',
+    inset: 'inset 0 1px rgba(255, 255, 255, 0.34)',
+    letterSpacing: '1.2px',
+  }),
+  'red-d-gear': Object.freeze({
+    radius: '8px',
+    border: '1px solid rgba(255, 218, 218, 0.3)',
+    overlay: 'repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0 2px, transparent 2px 8px)',
+    inset: 'inset 0 0 0 2px rgba(80, 0, 0, 0.16)',
+    letterSpacing: '1.6px',
+  }),
+  'gray-d-gear': Object.freeze({
+    radius: '8px',
+    border: '1px solid rgba(226, 232, 236, 0.32)',
+    overlay: 'repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 5px)',
+    inset: 'inset 0 0 0 2px rgba(17, 23, 28, 0.2)',
+    letterSpacing: '1.4px',
+  }),
+  'blue-crystal': Object.freeze({
+    radius: '6px',
+    border: '1px solid rgba(184, 229, 255, 0.46)',
+    overlay: 'linear-gradient(145deg, rgba(255, 255, 255, 0.26) 0 18%, transparent 19% 68%, rgba(164, 220, 255, 0.12) 69%)',
+    inset: 'inset 0 0 12px rgba(151, 221, 255, 0.13)',
+    letterSpacing: '1.7px',
+  }),
+  'gold-star': Object.freeze({
+    radius: '12px',
+    border: '1px solid rgba(255, 222, 137, 0.52)',
+    overlay: 'linear-gradient(120deg, transparent 18%, rgba(255, 222, 137, 0.2) 36%, transparent 54%)',
+    inset: 'inset 0 1px rgba(255, 238, 184, 0.34)',
+    letterSpacing: '1.3px',
+  }),
+  'sports-themed': Object.freeze({
+    radius: '4px',
+    border: '2px solid rgba(236, 255, 224, 0.3)',
+    overlay: 'repeating-linear-gradient(90deg, transparent 0 12px, rgba(255, 255, 255, 0.1) 12px 15px)',
+    inset: 'inset 0 -3px rgba(0, 0, 0, 0.24)',
+    letterSpacing: '2px',
+  }),
+  'jade-seal': Object.freeze({
+    radius: '18px',
+    border: '1px solid rgba(77, 198, 96, 0.42)',
+    overlay: 'radial-gradient(circle at 26% 12%, rgba(231, 255, 239, 0.3), transparent 34%)',
+    inset: 'inset 0 0 0 2px rgba(8, 60, 38, 0.18)',
+    letterSpacing: '1px',
+  }),
+  'amethyst-chip': Object.freeze({
+    radius: '10px',
+    border: '1px solid rgba(229, 207, 255, 0.46)',
+    overlay: 'conic-gradient(from 28deg at 50% 0%, rgba(255, 255, 255, 0.2), transparent 24% 76%, rgba(229, 207, 255, 0.16))',
+    inset: 'inset 0 0 14px rgba(110, 57, 165, 0.15)',
+    letterSpacing: '1.5px',
+  }),
+  'carbon-ion': Object.freeze({
+    radius: '6px',
+    border: '1px solid rgba(101, 234, 216, 0.34)',
+    overlay: 'repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.2) 0 3px, rgba(255, 255, 255, 0.05) 3px 6px)',
+    inset: 'inset 0 0 0 2px rgba(4, 18, 20, 0.32)',
+    letterSpacing: '1.8px',
+  }),
+  'ocean-pearl': Object.freeze({
+    radius: '999px',
+    border: '1px solid rgba(219, 248, 255, 0.5)',
+    overlay: 'radial-gradient(ellipse at 34% 8%, rgba(255, 255, 255, 0.34), transparent 42%)',
+    inset: 'inset 0 0 12px rgba(133, 219, 242, 0.14)',
+    letterSpacing: '1.1px',
+  }),
+});
+
+export const ARENA_ACTION_PAINTS = Object.freeze({
+  fold: 'linear-gradient(180deg, #f0524d 0%, #dc2626 40%, #7f1212 100%)',
+  call: 'linear-gradient(180deg, #1587f8 0%, #0078ff 40%, #003a9e 100%)',
+  raise: 'linear-gradient(180deg, #4dc660 0%, #3fb950 40%, #2ea043 100%)',
+});
 
 /** Theme-preset ids -> the Controls design they bundle (Arena catalog). */
 const PRESET_BUTTONS = {
@@ -317,6 +395,33 @@ export function resolveArenaDealerButton(buttonId, themeId) {
   return DEALER_BUTTON_STYLES['classic-white'];
 }
 
+/**
+ * The Fold / Check / Call / Raise control design tokens for a saved button_id,
+ * falling back through PRESET_BUTTONS[themeId] and finally to 'classic-white'.
+ * Never returns undefined.
+ */
+export function resolveArenaActionControls(buttonId, themeId) {
+  let themeKey = 'classic-white';
+  if (buttonId && ACTION_CONTROL_STYLES[buttonId]) {
+    themeKey = buttonId;
+  } else {
+    const viaPreset = themeId && PRESET_BUTTONS[themeId];
+    if (viaPreset && ACTION_CONTROL_STYLES[viaPreset]) {
+      themeKey = viaPreset;
+    }
+  }
+  const tokens = ACTION_CONTROL_STYLES[themeKey] || ACTION_CONTROL_STYLES['classic-white'];
+  return {
+    themeKey,
+    radius: tokens.radius,
+    border: tokens.border,
+    overlay: tokens.overlay,
+    inset: tokens.inset,
+    letterSpacing: tokens.letterSpacing,
+    paints: ARENA_ACTION_PAINTS,
+  };
+}
+
 export function resolveArenaCardBackUrl(cardsId) {
   const id = CARD_BACK_IDS.includes(cardsId) ? cardsId : 'classic_blue';
   return `${CARD_BACK_BASE}/${id}.webp`;
@@ -447,6 +552,7 @@ export function getClubArenaTheme(gameType = 'ALL') {
     cardBackUrl: resolveArenaCardBackUrl(row?.cards_id),
     buttonId: row?.button_id || null,
     dealerButton: resolveArenaDealerButton(row?.button_id, row?.theme_id),
+    actionControls: resolveArenaActionControls(row?.button_id, row?.theme_id),
   };
 }
 
@@ -487,6 +593,7 @@ export async function fetchClubArenaThemeFromSupabase(gameType = 'ALL') {
       cardBackUrl: resolveArenaCardBackUrl(picked.cards_id),
       buttonId: picked.button_id || null,
       dealerButton: resolveArenaDealerButton(picked.button_id, picked.theme_id),
+      actionControls: resolveArenaActionControls(picked.button_id, picked.theme_id),
     };
   } catch {
     return null;

@@ -2,9 +2,10 @@
  * DailyTournamentsTabPanel — Extracted from poker-near-me.js renderDailyTournaments()
  * Daily tournament listing with day selector, game type chips, and filters.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import DiscoveryNextSteps from './DiscoveryNextSteps';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
+import NextStartingEventBanner from './NextStartingEventBanner';
 import { computeEntriesToCover, describeLateRegWindow } from '../../lib/poker-near-me/tournamentValue.mjs';
 
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -60,6 +61,11 @@ export default function DailyTournamentsTabPanel({
     const dtMaxBuyin = filters.hubDailyMaxBuyin || '';
     const dtMinGtd = filters.hubDailyMinGtd || '';
     const dtSort = filters.hubDailySort || 'time';
+    const [nowTick, setNowTick] = useState(() => new Date());
+    useEffect(() => {
+        const timer = setInterval(() => setNowTick(new Date()), 60000);
+        return () => clearInterval(timer);
+    }, []);
 
     // UX FIX: the list used to be hard-capped at 50 with no way to reach the rest,
     // while the counter above advertised the full (unsliced) total.
@@ -214,10 +220,14 @@ export default function DailyTournamentsTabPanel({
                 </div>
             ) : (
                 <>
+                <NextStartingEventBanner tournaments={filtered} title="Next Starting Daily Tournament" />
                 <div className="card-grid daily-grid">
                     {shown.map((t, i) => {
                         const valueInfo = computeEntriesToCover(t.guaranteed, t.buy_in);
-                        const regWindow = describeLateRegWindow(t, t.timezone);
+                        const regWindow = describeLateRegWindow(t, t.timezone, nowTick);
+                        const structHref = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
+                            ? String(t.structure_sheet_url).trim()
+                            : null;
                         const logHref = `/hub/bankroll-manager?view=log-session&category=tournament${t.venue_name ? `&venue_name=${encodeURIComponent(t.venue_name)}` : ''}${Number(t.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`;
                         return (
                         <PokerNearMePanelShell key={t.id || i} className="entity-card daily-card">
@@ -238,6 +248,8 @@ export default function DailyTournamentsTabPanel({
                                 {t.guaranteed > 0 && <span className="tag gtd">{formatMoney(t.guaranteed)} GTD</span>}
                                 {valueInfo && <span className="tag format">{valueInfo.label}</span>}
                                 {regWindow?.label && <span className="tag format">{regWindow.label}</span>}
+                                {t.structure_speed && <span className="tag format">{t.structure_speed}</span>}
+                                {t.rebuy_addon && <span className="tag format">{t.rebuy_addon}</span>}
                                 {t.format && <span className="tag format">{t.format}</span>}
                             </div>
                             {t.tournament_name && (
@@ -248,6 +260,11 @@ export default function DailyTournamentsTabPanel({
                                 <a href={logHref} className="action-btn secondary" style={{ textDecoration: 'none' }}>
                                     Log Entry
                                 </a>
+                                {structHref && (
+                                    <a href={structHref} target="_blank" rel="noopener noreferrer" className="action-btn secondary" style={{ textDecoration: 'none' }}>
+                                        Structure PDF
+                                    </a>
+                                )}
                                 {t.pokerAtlasUrl && /^https?:\/\//i.test(String(t.pokerAtlasUrl).trim()) && (
                                     <a href={String(t.pokerAtlasUrl).trim()} target="_blank" rel="noopener noreferrer" className="action-btn primary pnm-console-cta pnm-console-cta--primary">
                                         Info

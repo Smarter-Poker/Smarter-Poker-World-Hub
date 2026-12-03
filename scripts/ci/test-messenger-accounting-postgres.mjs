@@ -20,6 +20,10 @@ try {
     run('psql', [...connection, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'payments', '-f', '__tests__/sql/messenger-payments.sql']);
     run('createdb', [...connection, 'markpaid']);
     run('psql', [...connection, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'markpaid', '-f', '__tests__/sql/messenger-mark-paid.sql']);
+    run('createdb', [...connection, 'balanceboard']);
+    run('psql', [...connection, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'balanceboard', '-f', '__tests__/sql/messenger-balance-board.sql']);
+    run('createdb', [...connection, 'reminders']);
+    run('psql', [...connection, '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'reminders', '-f', '__tests__/sql/invoice-reminders.sql']);
     const invoice = '00000000-0000-4000-8000-000000000060';
     const actor = '00000000-0000-4000-8000-000000000001';
     const sql = query => execFileSync(path.join(bin, 'psql'), [...connection, '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-d', 'payments', '-c', query], { encoding: 'utf8' }).trim();

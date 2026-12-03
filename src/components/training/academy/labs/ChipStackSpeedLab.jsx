@@ -32,6 +32,8 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 const MODE_META = [
   { id: 'all', label: 'All Drills (18)' },
@@ -507,6 +509,8 @@ function generateEndlessChipDrill(roundNum) {
 
 export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, soundEnabled = true }) {
   const { tap, success, error: hapticError } = useHaptics();
+  const arenaTheme = useClubArenaTableTheme();
+  const [prefs] = useAcademyPrefs();
   const [labMode, setLabMode] = useState(initialMode === 'endless' ? 'endless' : 'curated');
   const safeInitMode = VALID_CHIP_MODES.has(initialMode) ? initialMode : 'all';
   const [mode, setMode] = useState(safeInitMode);
@@ -1042,13 +1046,37 @@ export default function ChipStackSpeedLab({ initialMode = 'all', onComplete, sou
         </p>
 
         {/* Rendered Casino Chips */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, padding: '12px 14px', borderRadius: 6, background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(148,163,184,0.16)' }}>
+        <div
+          data-four-color-deck={prefs.fourColorDeck ? 'true' : 'false'}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            padding: '14px 16px',
+            borderRadius: 8,
+            background:
+              arenaTheme?.feltLayers ||
+              'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+            border: '1px solid rgba(148,163,184,0.24)',
+          }}
+        >
           {drill.stacks.map((st, sIdx) => (
-            <div key={sIdx} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              key={sIdx}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: 'rgba(6, 16, 31, 0.72)',
+                border: '1px solid rgba(148, 163, 184, 0.2)',
+              }}
+            >
               <Chip denomination={st.denomination} size="large" animate={false} />
               <div>
                 <strong style={{ display: 'block', fontSize: 13.5, color: '#F8FAFC' }}>{st.label}</strong>
-                <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                <span style={{ fontSize: 12, color: '#CBD5E1' }}>
                   Denom: {st.denomination} · Qty: {st.count}
                 </span>
               </div>

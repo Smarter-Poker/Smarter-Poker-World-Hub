@@ -1266,6 +1266,53 @@ def sb_get_checked(path: str, params: str = "") -> list | None:
 # process exit code so a run that wrote nothing can never look like a success.
 WRITE_FAILURES = 0
 
+_PRESERVABLE_RICH_COLUMNS = (
+    "starting_stack",
+    "level_duration_minutes",
+    "number_of_levels",
+    "rebuy_addon",
+    "late_registration",
+    "max_entries",
+    "min_players_to_run",
+    "bounty_amount",
+    "satellite_to",
+    "payout_levels",
+    "structure_sheet_url",
+)
+
+
+def merge_pa_next_data_rich_fields(recs: list, next_data_recs: list) -> int:
+    """Enrich weekly/calendar PA rows with rich fields parsed from __NEXT_DATA__
+    without dropping or replacing the full weekly schedule."""
+    if not recs or not next_data_recs:
+        return 0
+    by_slot = {}
+    for nd in next_data_recs:
+        if not isinstance(nd, dict):
+            continue
+        norm_time = str(canonical_start_time(nd.get("start_time")) or nd.get("start_time") or "").strip().lower()
+        key = (norm_time, nd.get("buy_in"))
+        if key[0]:
+            by_slot.setdefault(key, nd)
+    enriched = 0
+    for r in recs:
+        if not isinstance(r, dict):
+            continue
+        norm_time = str(canonical_start_time(r.get("start_time")) or r.get("start_time") or "").strip().lower()
+        key = (norm_time, r.get("buy_in"))
+        src = by_slot.get(key)
+        if not src:
+            continue
+        changed = False
+        for col in (*_PRESERVABLE_RICH_COLUMNS, "guaranteed"):
+            if r.get(col) is None and src.get(col) is not None:
+                r[col] = src[col]
+                changed = True
+        if changed:
+            enriched += 1
+    return enriched
+
+
 def sb_upsert(table: str, records: list) -> int:
     """Upsert and return the number of rows PostgREST ACTUALLY persisted.
 
@@ -1274,6 +1321,24 @@ def sb_upsert(table: str, records: list) -> int:
     """
     global WRITE_FAILURES
     if not records: return 0
+    # Prevent NULL-clobbering previously enriched rich tournament columns on
+    # daily schedule re-upserts while preserving PostgREST PGRST102 uniform keys
+    # per request by grouping batches by their non-null rich-column signature.
+    if table == "venue_daily_tournaments":
+        groups: dict[tuple, list] = {}
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            cleaned = {
+                k: v for k, v in rec.items()
+                if not (k in _PRESERVABLE_RICH_COLUMNS and v is None)
+            }
+            sig = tuple(sorted(k for k in _PRESERVABLE_RICH_COLUMNS if k in cleaned))
+            groups.setdefault(sig, []).append(cleaned)
+        if len(groups) > 1:
+            return sum(sb_upsert(table, grp) for grp in groups.values())
+        if len(groups) == 1:
+            records = next(iter(groups.values()))
     # PostgREST requires EVERY object in a bulk upsert to carry an identical key
     # set; a heterogeneous batch is rejected whole with
     #   PGRST102 "All object keys must match".
@@ -3859,7 +3924,16 @@ def scrape_venue(venue:dict, session, batch_id:str, hm_map:dict, cp_map:dict,
                 log(f"      [PA:CALENDAR] {len(cal_recs)} dated records")
                 recs = recs + cal_recs
             fallback_count = 0
-            if not recs:
+            if recs:
+                # Non-destructive rich-field enrichment: copy starting_stack,
+                # level_duration_minutes, late_registration, structure_sheet_url, etc.
+                # from __NEXT_DATA__ into matching weekly/calendar records without
+                # dropping any recurring schedule rows.
+                nd_rich = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
+                enriched_n = merge_pa_next_data_rich_fields(recs, nd_rich)
+                if enriched_n:
+                    log(f"      [PA:RICH_MERGE] enriched {enriched_n} record(s) from __NEXT_DATA__")
+            else:
                 recs = extract_pa_next_data(html, name, vid, batch_id, final_url, state)
                 if recs:
                     fallback_count = len(recs)

@@ -19,6 +19,8 @@ import {
   ArrowRight,
   CheckCircle2,
   Copy,
+  Download,
+  Eye,
   Gavel,
   RefreshCw,
   Scale,
@@ -31,6 +33,7 @@ import {
 import Card from '../Card';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { getSuitPalette, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 
 function makeSeededPrng(seedStr) {
   let h = 2166136261 >>> 0;
@@ -453,6 +456,7 @@ export default function ChallengeFriendDuelCard({
   onClose = null,
 }) {
   const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme();
   const initialDecodedDuel = useMemo(() => decodeDuelPayload(inboundDuelCode), [inboundDuelCode]);
   const normalizedInitialMode =
     initialDecodedDuel?.mode || (initialMode === 'floor' ? 'floor' : 'showdown');
@@ -464,6 +468,7 @@ export default function ChallengeFriendDuelCard({
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [results, setResults] = useState([]);
   const [showSummary, setShowSummary] = useState(false);
+  const [showOgPreview, setShowOgPreview] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
 
@@ -551,6 +556,7 @@ export default function ChallengeFriendDuelCard({
     setSelectedChoice(null);
     setResults([]);
     setShowSummary(false);
+    setShowOgPreview(false);
     setCopied(false);
     setShareNotice('');
   }
@@ -589,6 +595,12 @@ export default function ChallengeFriendDuelCard({
     });
     return `https://smarter.poker/hub/training/academy?duel=${encodeURIComponent(payload)}`;
   }, [challengerName, score, total, seed, mode]);
+
+  const duelOgCardUrl = useMemo(() => {
+    const base = `/api/og/academy-certificate?duel=1&mode=${mode}&score=${score}&total=${total}&seed=${encodeURIComponent(seed)}`;
+    const trimmedName = challengerName.trim();
+    return trimmedName ? `${base}&name=${encodeURIComponent(trimmedName)}` : base;
+  }, [mode, score, total, seed, challengerName]);
 
   async function handleCopyChallengeLink() {
     let didCopy = false;
@@ -688,6 +700,8 @@ export default function ChallengeFriendDuelCard({
               suit={suit}
               size="small"
               animate="none"
+              cardBackUrl={arenaTheme?.cardBackUrl}
+              fourColorDeck={prefs.fourColorDeck}
               style={
                 fourColorRing
                   ? { boxShadow: `0 0 0 2px ${fourColorRing}`, borderRadius: 6 }
@@ -1017,6 +1031,57 @@ export default function ChallengeFriendDuelCard({
               <span>{copied ? 'Duel Challenge Link Copied!' : 'Copy Duel Challenge Link'}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setShowOgPreview((prev) => !prev)}
+              aria-pressed={showOgPreview}
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: showOgPreview
+                  ? '1px solid #00D4FF'
+                  : '1px solid rgba(56, 189, 248, 0.38)',
+                background: showOgPreview
+                  ? 'rgba(0, 212, 255, 0.18)'
+                  : 'rgba(56, 189, 248, 0.1)',
+                color: '#BAE6FD',
+                fontWeight: 800,
+                fontSize: 13,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>{showOgPreview ? 'Hide Duel Challenge Card' : 'Preview Duel Challenge Card'}</span>
+            </button>
+
+            <a
+              href={duelOgCardUrl}
+              download={`smarter-poker-duel-${mode}-${seed.toLowerCase()}.png`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(0, 212, 255, 0.36)',
+                background: '#0B1220',
+                color: '#E0F2FE',
+                fontWeight: 800,
+                fontSize: 13,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Download Duel PNG</span>
+            </a>
+
             <Link
               href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
               style={{
@@ -1060,6 +1125,44 @@ export default function ChallengeFriendDuelCard({
               <span>{inboundChallenge ? 'Deal Rematch Seed' : 'Deal New 5-Hand Seed'}</span>
             </button>
           </div>
+          {showOgPreview && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 6,
+                background: '#040D18',
+                border: '1px solid rgba(0, 212, 255, 0.32)',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
+                  Shareable 1200x630 Duel Challenge Card Preview
+                </span>
+                <a
+                  href={duelOgCardUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD', textDecoration: 'none' }}
+                >
+                  Open Full Image
+                </a>
+              </div>
+              <img
+                src={duelOgCardUrl}
+                alt={`Duel Challenge Card showing ${score} out of ${total} on seed ${seed}`}
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  borderRadius: 6,
+                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                  display: 'block',
+                }}
+              />
+            </div>
+          )}
+
           {shareNotice && (
             <div role="status" style={{ display: 'grid', gap: 6 }}>
               <span style={{ fontSize: 12.5, fontWeight: 700, color: '#FCA5A5' }}>{shareNotice}</span>
@@ -1087,7 +1190,9 @@ export default function ChallengeFriendDuelCard({
           style={{
             padding: 16,
             borderRadius: 6,
-            background: '#06101F',
+            background: arenaTheme?.feltLayers
+              ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.84)), ${arenaTheme.feltLayers}`
+              : '#06101F',
             border: '1px solid rgba(148, 163, 184, 0.2)',
             display: 'grid',
             gap: 14,

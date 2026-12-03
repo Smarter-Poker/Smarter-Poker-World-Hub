@@ -238,7 +238,7 @@ export function selectFeaturedTournament(schedule) {
 
 /** A route headline tied to the selected event, never just the browser date. */
 export function getTournamentHeadline(tournament, nowValue = Date.now()) {
-    if (!tournament) return 'Tonight At 8 PM';
+    if (!tournament) return 'Tonight At 8 PM CT';
     const stateLabels = {
         live: 'Nightly Live Now',
         settling: 'Nightly Settling',
@@ -249,11 +249,11 @@ export function getTournamentHeadline(tournament, nowValue = Date.now()) {
 
     const startsAt = Date.parse(tournament.startsAt);
     const now = typeof nowValue === 'number' ? nowValue : Date.parse(nowValue);
-    if (!Number.isFinite(startsAt) || !Number.isFinite(now)) return 'Next Nightly At 8 PM';
+    if (!Number.isFinite(startsAt) || !Number.isFinite(now)) return 'Next Nightly At 8 PM CT';
     const dateKey = (value) => new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(value);
-    return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM' : 'Next Nightly At 8 PM';
+    return dateKey(startsAt) === dateKey(now) ? 'Tonight At 8 PM CT' : 'Next Nightly At 8 PM CT';
 }
 
 export function getRegistrationLabel(tournament, nowValue = Date.now()) {

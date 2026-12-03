@@ -7,31 +7,61 @@
  *  1. Strict RNG Mixed-Strategy Grading (`gradeStrictRngAction`)
  *  2. Club Arena Hand-History -> Closest Validated PioSOLVER 3.8.0 Node Matcher
  *     (`matchClubHandToSolverNode`)
- *  3. HMAC-Signed Shareable Custom Drill Pack Tokens (`signDrillPackToken`,
- *     `verifyDrillPackToken`)
- *  4. Post-Session Coach Dossier CSV / JSON Export (`formatCoachDossierCsv`,
+ *  3. Post-Session Coach Dossier CSV / JSON Export (`formatCoachDossierCsv`,
  *     `formatCoachDossierJson`)
- *  5. 52-Card Turn/River Runout Class Classifier (`classifyRunoutCard`)
+ *  4. 52-Card Turn/River Runout Class Classifier (`classifyRunoutCard`)
  */
 
 const RANKS = '23456789TJQKA';
 const SUITS = 'cdhs';
+const KNOWN_BOARD_TEXTURES = new Set([
+  'Paired',
+  'Monotone',
+  'HighTwoTone',
+  'HighRainbow',
+  'LowTwoTone',
+  'LowRainbow',
+]);
 
 /**
  * 1. Strict RNG Mixed-Strategy Grading.
  * Given a pre-action roll in [0, 100) and the node's action frequency map
- * (either `[{ id, label, frequency }]` where frequency is 0..1 or 0..100),
- * assigns contiguous bands in descending solver-frequency order and grades
- * whether the player's chosen action matches the exact rolled frequency band.
+ * (either `[{ id, label, frequency }]` where frequency is 0..1 or 0..100, or
+ * `frequencyPct`), assigns contiguous bands in descending solver-frequency
+ * order and grades whether the player's chosen action matches the exact rolled
+ * frequency band. Fails closed on non-finite rngRoll.
  */
 export function gradeStrictRngAction(actions, chosenActionId, rngRoll) {
-  const roll = Math.min(99.999, Math.max(0, Number(rngRoll) || 0));
-  const list = (Array.isArray(actions) ? actions : [])
+  const numericRoll = Number(rngRoll);
+  if (rngRoll === null || rngRoll === undefined || rngRoll === '' || !Number.isFinite(numericRoll)) {
+    return {
+      ok: false,
+      reason: 'invalid_rng_roll',
+      roll: null,
+      bandHit: false,
+      expectedActionId: null,
+      expectedActionLabel: null,
+      bands: [],
+    };
+  }
+  const roll = Math.min(99.999, Math.max(0, numericRoll));
+  const rawList = Array.isArray(actions) ? actions : [];
+  // Detect whether `frequency` values are 0..1 proportions or already 0..100 percentages
+  const maxRawFreq = rawList.reduce((m, a) => {
+    if (a?.frequencyPct !== undefined) return m;
+    const f = Number(a?.frequency || 0);
+    return Number.isFinite(f) ? Math.max(m, f) : m;
+  }, 0);
+  const freqScale = maxRawFreq > 1.001 ? 1 : 100;
+
+  const list = rawList
     .map((a) => {
-      const rawFreq = Number(a.frequencyPct ?? (Number(a.frequency || 0) * 100));
+      const rawFreq = a?.frequencyPct !== undefined
+        ? Number(a.frequencyPct)
+        : Number(a?.frequency || 0) * freqScale;
       return {
-        id: String(a.id || a.code || ''),
-        label: String(a.label || a.text || a.id || ''),
+        id: String(a?.id || a?.code || ''),
+        label: String(a?.label || a?.text || a?.id || ''),
         frequencyPct: Number.isFinite(rawFreq) ? Math.max(0, rawFreq) : 0,
       };
     })
@@ -40,7 +70,8 @@ export function gradeStrictRngAction(actions, chosenActionId, rngRoll) {
   if (list.length === 0) {
     return {
       ok: false,
-      roll: Math.round(roll),
+      reason: 'no_actions',
+      roll: Math.floor(roll),
       bandHit: false,
       expectedActionId: null,
       expectedActionLabel: null,
@@ -81,7 +112,7 @@ export function gradeStrictRngAction(actions, chosenActionId, rngRoll) {
 }
 
 /**
- * 2. Compute board texture classification for a 3-5 card board.
+ * 2. Compute canonical board texture classification for a 3-5 card board.
  */
 export function boardTextureOf(boardCards) {
   const cards = (Array.isArray(boardCards) ? boardCards : [])
@@ -94,7 +125,7 @@ export function boardTextureOf(boardCards) {
   const suits = new Set(flop.map((c) => c[1]));
   if (new Set(ranks).size < 3) return 'Paired';
   if (suits.size === 1) return 'Monotone';
-  if (ranks[0] >= 11) return suits.size === 2 ? 'HighTwoTone' : 'HighRainbow';
+  if (ranks[0] >= 10) return suits.size === 2 ? 'HighTwoTone' : 'HighRainbow'; // Q-high+
   return suits.size === 2 ? 'LowTwoTone' : 'LowRainbow';
 }
 
@@ -127,9 +158,15 @@ export function matchClubHandToSolverNode(hand, candidateSpots) {
 
     const spotPos = String(spot.heroPosition || '').toUpperCase();
     if (spotPos && spotPos === handPos) score += 25;
-    else if (spotPos && ((['BTN', 'CO', 'HJ'].includes(spotPos) && ['BTN', 'CO', 'HJ'].includes(handPos)) || (['SB', 'BB'].includes(spotPos) && ['SB', 'BB'].includes(handPos)))) score += 12;
+    else if (spotPos && ((['BTN', 'CO', 'HJ', 'MP'].includes(spotPos) && ['BTN', 'CO', 'HJ', 'MP'].includes(handPos)) || (['SB', 'BB'].includes(spotPos) && ['SB', 'BB'].includes(handPos)))) score += 12;
 
-    const spotTexture = String(spot.textureClass || boardTextureOf(spot.board || []));
+    // Always prefer boardTextureOf(spot.board) so Pio 4-char codes like "Arud" match our canonical vocabulary
+    const computedSpotTexture = Array.isArray(spot.board) && spot.board.length >= 3
+      ? boardTextureOf(spot.board)
+      : 'Unknown';
+    const spotTexture = computedSpotTexture !== 'Unknown'
+      ? computedSpotTexture
+      : (KNOWN_BOARD_TEXTURES.has(String(spot.textureClass || '')) ? String(spot.textureClass) : 'Unknown');
     if (handTexture !== 'Unknown' && spotTexture === handTexture) score += 25;
     else if (handTexture.startsWith('High') && spotTexture.startsWith('High')) score += 14;
     else if (handTexture.startsWith('Low') && spotTexture.startsWith('Low')) score += 14;
@@ -153,6 +190,9 @@ export function matchClubHandToSolverNode(hand, candidateSpots) {
   }
 
   if (!best) return null;
+  const matchedTexture = Array.isArray(best.board) && best.board.length >= 3
+    ? boardTextureOf(best.board)
+    : (best.textureClass || 'Unknown');
   return {
     artifactId: best.id,
     scenarioHash: best.scenarioHash || null,
@@ -161,7 +201,7 @@ export function matchClubHandToSolverNode(hand, candidateSpots) {
     matchedHeroPosition: best.heroPosition || null,
     matchedVillainPosition: best.villainPosition || null,
     matchedStackDepth: Number(best.stackDepth || 100),
-    matchedTexture: best.textureClass || boardTextureOf(best.board || []),
+    matchedTexture,
     similarityScore: Math.min(100, Math.max(0, Math.round(bestScore))),
     spotLabHref: `/hub/training/spot-lab?artifactId=${encodeURIComponent(best.id)}`,
   };
@@ -169,9 +209,15 @@ export function matchClubHandToSolverNode(hand, candidateSpots) {
 
 /**
  * 3. Post-Session Coach Dossier CSV / JSON Export.
+ * Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) on text cells.
  */
 function csvCell(value) {
-  const s = value === null || value === undefined ? '' : String(value);
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  let s = value === null || value === undefined ? '' : String(value);
+  // Neutralize formula injection on non-numeric strings (keep plain numeric strings like "-1.25" safe)
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -207,7 +253,7 @@ export function formatCoachDossierCsv(session) {
       h.correct ? 'YES' : 'NO',
       Number.isFinite(Number(h.evLossBb)) ? Number(h.evLossBb).toFixed(2) : '0.00',
       h.rngRoll ?? '',
-      h.rngBandHit === undefined ? '' : (h.rngBandHit ? 'YES' : 'NO'),
+      h.rngBandHit === undefined || h.rngBandHit === null ? '' : (h.rngBandHit ? 'YES' : 'NO'),
       h.artifactId || '',
     ].map(csvCell).join(','));
   });
@@ -216,7 +262,8 @@ export function formatCoachDossierCsv(session) {
 
 export function formatCoachDossierJson(session) {
   const hands = Array.isArray(session?.hands) ? session.hands : [];
-  const totalEvLossBb = hands.reduce((sum, h) => sum + (Number(h.evLossBb) || 0), 0);
+  const measuredHands = hands.filter((h) => h.evLossBb !== null && h.evLossBb !== undefined && Number.isFinite(Number(h.evLossBb)));
+  const totalEvLossBb = measuredHands.reduce((sum, h) => sum + Number(h.evLossBb), 0);
   const correctCount = hands.filter((h) => h.correct).length;
   return JSON.stringify({
     schema: 'smarter-poker.coach-dossier.v1',
@@ -225,33 +272,49 @@ export function formatCoachDossierJson(session) {
     gameTitle: session?.gameTitle || null,
     summary: {
       handsReviewed: hands.length,
+      measuredEvHands: measuredHands.length,
       accuracyPct: hands.length > 0 ? +((correctCount / hands.length) * 100).toFixed(1) : 0,
       totalEvLossBb: +totalEvLossBb.toFixed(2),
-      avgEvLossPer100Bb: hands.length > 0 ? +((totalEvLossBb / hands.length) * 100).toFixed(1) : 0,
+      avgEvLossPer100Bb: measuredHands.length > 0 ? +((totalEvLossBb / measuredHands.length) * 100).toFixed(1) : 0,
     },
+    ...(session?.diagnosticSummary ? { diagnosticSummary: session.diagnosticSummary } : {}),
     hands,
   }, null, 2);
 }
 
 /**
- * 5. Classify any turn card relative to a 3-card flop into one of 5 strategic
+ * 4. Classify any turn card relative to a 3-card flop into one of 5 strategic
  * runout classes for the 52-Card Turn/River Runout Shift Matrix.
+ * Uses true poker 3-to-a-straight window detection (including wheel Ace) so dry
+ * Ace/King-high flops accurately classify non-connecting cards as `brick`.
  */
 export function classifyRunoutCard(flopCards, turnCard) {
   const flop = (Array.isArray(flopCards) ? flopCards : []).map((c) => String(c || '').trim());
   const card = String(turnCard || '').trim();
   if (flop.length < 3 || card.length !== 2) return 'brick';
-  const fRanks = flop.slice(0, 3).map((c) => RANKS.indexOf(c[0].toUpperCase()));
-  const fSuits = flop.slice(0, 3).map((c) => c[1].toLowerCase());
+  const fRanks = flop.slice(0, 3).map((c) => RANKS.indexOf(c[0]?.toUpperCase() || ''));
+  const fSuits = flop.slice(0, 3).map((c) => (c[1] || '').toLowerCase());
   const tRank = RANKS.indexOf(card[0].toUpperCase());
   const tSuit = card[1].toLowerCase();
+  if (tRank < 0 || !SUITS.includes(tSuit) || fRanks.some((r) => r < 0)) return 'brick';
 
   if (fRanks.includes(tRank)) return 'board_pairing';
   const suitMatches = fSuits.filter((s) => s === tSuit).length;
   if (suitMatches >= 2) return 'flush_completing';
   const maxFlopRank = Math.max(...fRanks);
   if (tRank > maxFlopRank) return 'overcard';
-  const sorted = [...fRanks].sort((a, b) => a - b);
-  if (tRank >= sorted[0] - 1 && tRank <= sorted[2] + 1) return 'straight_completing';
+
+  // True 3-to-a-straight window check: does tRank combine with >= 2 flop ranks
+  // inside any 5-rank straight span [low, low+4] (allowing Ace as both 12 and -1)?
+  const flopExpanded = [...fRanks, ...(fRanks.includes(12) ? [-1] : [])];
+  const turnExpanded = tRank === 12 ? [12, -1] : [tRank];
+  for (const tr of turnExpanded) {
+    for (let low = Math.max(-1, tr - 4); low <= Math.min(8, tr); low += 1) {
+      const high = low + 4;
+      const inWindow = new Set(flopExpanded.filter((r) => r >= low && r <= high));
+      inWindow.delete(tr);
+      if (inWindow.size >= 2) return 'straight_completing';
+    }
+  }
   return 'brick';
 }

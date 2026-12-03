@@ -445,15 +445,27 @@ export default function VenueMapPanel({ venues = [], userLocation, onVenueSelect
       const params = appendPokerMapBounds(new URLSearchParams({ limit: '1000', offset: '0' }), bounds);
       const normalizedState = String(viewportState || '').toUpperCase();
       if (/^[A-Z]{2}$/.test(normalizedState)) params.set('state', normalizedState);
-      const { response, payload } = await Promise.race([interrupted, (async () => {
-        const response = await fetch(`/api/poker/venues?${params.toString()}`, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
+      const bboxParam = `${bounds.west.toFixed(4)},${bounds.south.toFixed(4)},${bounds.east.toFixed(4)},${bounds.north.toFixed(4)}`;
+      const liveQs = new URLSearchParams({ bbox: bboxParam, compact: '1', limit: '500' });
+      if (/^[A-Z]{2}$/.test(normalizedState)) liveQs.set('state', normalizedState);
+      const { response, payload, livePayload } = await Promise.race([interrupted, (async () => {
+        const [response, liveRes] = await Promise.all([
+          fetch(`/api/poker/venues?${params.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          }),
+          fetch(`/api/poker/live-tables?${liveQs.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          }).catch(() => null),
+        ]);
         if (controller.signal.aborted) throw controller.signal.reason;
-        const payload = await response.json().catch(() => null);
+        const [payload, livePayload] = await Promise.all([
+          response.json().catch(() => null),
+          liveRes && liveRes.ok ? liveRes.json().catch(() => null) : Promise.resolve(null),
+        ]);
         if (controller.signal.aborted) throw controller.signal.reason;
-        return { response, payload };
+        return { response, payload, livePayload };
       })()]);
       // Reset, changed filters or unmount revoke this request's ownership even
       // if a transport completes after aborting.
@@ -462,6 +474,13 @@ export default function VenueMapPanel({ venues = [], userLocation, onVenueSelect
       // established map rather than certify that fallback as a fresh area scan.
       if (!response.ok || payload?.success === false || payload?.degraded === true || !Array.isArray(payload?.data)) {
         throw new Error(payload?.error || `Area search returned ${response.status}`);
+      }
+
+      const liveById = new Map();
+      if (Array.isArray(livePayload?.venues)) {
+        for (const lv of livePayload.venues) {
+          if (lv?.venue_id != null) liveById.set(String(lv.venue_id), lv);
+        }
       }
 
       // API venue results do not always include page-specific tour pins. Preserve
@@ -474,6 +493,9 @@ export default function VenueMapPanel({ venues = [], userLocation, onVenueSelect
         if (!venue || seen.has(key)) return false;
         seen.add(key);
         return true;
+      }).map((venue) => {
+        const lv = venue?.id != null ? liveById.get(String(venue.id)) : null;
+        return lv ? { ...venue, live_data: lv } : venue;
       });
       const mergedIntegrity = summarizeVenueIntegrity(merged);
       setViewportVenues(merged);

@@ -177,11 +177,11 @@ test('countdown and lobby state model cover every truthful Phase 7 briefing stat
     );
     assert.equal(
         getTournamentHeadline({ startsAt: '2026-10-06T01:00:00.000Z', state: 'registration' }, '2026-10-05T23:00:00.000Z'),
-        'Tonight At 8 PM',
+        'Tonight At 8 PM CT',
     );
     assert.equal(
         getTournamentHeadline({ startsAt: '2026-10-07T01:00:00.000Z', state: 'scheduled' }, '2026-10-05T23:00:00.000Z'),
-        'Next Nightly At 8 PM',
+        'Next Nightly At 8 PM CT',
     );
 
     const selectedLive = selectFeaturedTournament({
@@ -237,7 +237,7 @@ test('the briefing remains reachable in lobby Help and keeps its truthful mobile
     assert.match(BRIEFING, /import TriviaConsole from '\.\.\/console\/TriviaConsole'/);
     assert.match(BRIEFING, /title=\{getTournamentHeadline\(featuredTournament, scheduleNow\)\}/);
     assert.match(BRIEFING, /America\/Chicago \/ Official Nightly/);
-    assert.match(BRIEFING, />Smarter Horses</);
+    assert.match(BRIEFING, />House Players</);
     assert.match(BRIEFING, />Entry</);
     assert.match(BRIEFING, />Rake</);
     assert.match(BRIEFING, /Start 1 V 1/);

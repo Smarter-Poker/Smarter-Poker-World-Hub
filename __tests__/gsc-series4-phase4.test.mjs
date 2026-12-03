@@ -31,7 +31,7 @@ test('pages/hub/venues/[id].js returns HTTP 410 Gone for suppressed venues witho
 test('VenueDetailPage gates SWR fetch on !isGone and renders Withdrawn notice', () => {
   const venueCode = read('pages/hub/venues/[id].js');
   assert.match(venueCode, /export default function VenueDetailPage\(\{ venueId = null, initialVenue = null, isGone = false \}\)/);
-  assert.match(venueCode, /const swrKey = \(id && !isGone\) \? `\/api\/poker\/venues\?id=\$\{id\}` : null;/);
+  assert.match(venueCode, /const swrKey = \(routeId && !isGone\) \? `\/api\/poker\/venues\?id=\$\{encodeURIComponent\(String\(routeId\)\)\}` : null;/);
   assert.match(venueCode, /pill=\{isGone \? 'Withdrawn' : 'Not Found'\}/);
 });
 

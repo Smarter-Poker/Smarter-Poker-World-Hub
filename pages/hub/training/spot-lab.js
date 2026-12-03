@@ -6,7 +6,7 @@
  *   2. Audited Board-Texture & Runout Aggregate Explorer (/api/training/texture-aggregate)
  *   3. Interactive "Paint The Range" & "Find The Indifferent Combo" Drill (/api/training/node-range-matrix)
  */
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -50,19 +50,48 @@ export default function SpotLabPage() {
   const [runoutFlop, setRunoutFlop] = useState('');
   const [runoutData, setRunoutData] = useState(null);
   const [flipBusy, setFlipBusy] = useState(false);
+  const [flipNotice, setFlipNotice] = useState('');
+  const [matrixLoading, setMatrixLoading] = useState(false);
+  const [matrixError, setMatrixError] = useState('');
+  const [textureError, setTextureError] = useState('');
+  const matrixAbortRef = useRef(null);
+  const matrixReqIdRef = useRef(0);
 
   const loadMatrixByArtifactId = useCallback((artId) => {
     if (!artId) return;
-    authedFetch(`/api/training/node-range-matrix?artifactId=${encodeURIComponent(artId)}`)
+    if (matrixAbortRef.current) matrixAbortRef.current.abort();
+    const ctrl = new AbortController();
+    matrixAbortRef.current = ctrl;
+    const reqId = ++matrixReqIdRef.current;
+    setMatrixLoading(true);
+    setMatrixError('');
+    setFlipNotice('');
+    authedFetch(`/api/training/node-range-matrix?artifactId=${encodeURIComponent(artId)}`, { signal: ctrl.signal })
       .then((mr) => (mr.ok ? mr.json() : null))
       .then((mJson) => {
+        if (ctrl.signal.aborted || reqId !== matrixReqIdRef.current) return;
         if (mJson?.success && mJson.matrix) {
           setPaintMatrix(mJson);
           setPaintedCells({});
           setPaintGraded(null);
+        } else {
+          setMatrixError('Requested PioSOLVER 3.8.0 Matrix Could Not Be Loaded.');
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!ctrl.signal.aborted && reqId === matrixReqIdRef.current) {
+          setMatrixError('Unable To Reach The Solver Matrix Service Right Now.');
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted && reqId === matrixReqIdRef.current) {
+          setMatrixLoading(false);
+        }
+      });
+  }, []);
+
+  useEffect(() => () => {
+    if (matrixAbortRef.current) matrixAbortRef.current.abort();
   }, []);
 
   useEffect(() => {
@@ -78,14 +107,16 @@ export default function SpotLabPage() {
   }, [router.isReady, router.query.artifactId, router.query.tab, loadMatrixByArtifactId]);
 
   useEffect(() => {
+    if (!router.isReady) return undefined;
     const controller = new AbortController();
+    const hasDeepLink = typeof router.query.artifactId === 'string' && router.query.artifactId.trim().length > 0;
     authedFetch('/api/training/nodelock-diff', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
+        if (controller.signal.aborted) return;
         if (json?.success) {
           setNodelockData(json);
           if (json.profiles?.[0]) setSelectedProfileId(json.profiles[0].profileId);
-          const hasDeepLink = typeof router.query.artifactId === 'string' && router.query.artifactId.trim().length > 0;
           const firstArt = json.profiles?.[0]?.samples?.[0]?.eqArtifactId || json.profiles?.[0]?.samples?.[0]?.artifactId;
           if (!hasDeepLink && firstArt) {
             loadMatrixByArtifactId(firstArt);
@@ -94,14 +125,16 @@ export default function SpotLabPage() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [loadMatrixByArtifactId, router.query.artifactId]);
+  }, [router.isReady, loadMatrixByArtifactId, router.query.artifactId]);
 
   useEffect(() => {
+    if (runoutFlop && runoutData?.flop === runoutFlop) return undefined;
     const controller = new AbortController();
     const q = runoutFlop ? `&flop=${encodeURIComponent(runoutFlop)}` : '';
     authedFetch(`/api/training/node-chain?mode=runouts${q}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
+        if (controller.signal.aborted) return;
         if (json?.success) {
           setRunoutData(json);
           if (!runoutFlop && json.flop) setRunoutFlop(json.flop);
@@ -109,28 +142,47 @@ export default function SpotLabPage() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [runoutFlop]);
+  }, [runoutFlop, runoutData?.flop]);
 
   const handleFlipSeat = async () => {
     const currentId = paintMatrix?.artifactId;
     if (!currentId) return;
     setFlipBusy(true);
+    setFlipNotice('');
     try {
       const res = await authedFetch(`/api/training/node-chain?mode=flip&artifactId=${encodeURIComponent(currentId)}`);
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success && json.target?.artifactId) {
         loadMatrixByArtifactId(json.target.artifactId);
+      } else {
+        setFlipNotice('No Opposing-Seat Mirror Node Exists For This Tree.');
       }
-    } catch { /* ignore */ }
+    } catch {
+      setFlipNotice('Unable To Load Opposing-Seat Mirror Right Now.');
+    }
     setFlipBusy(false);
   };
 
   useEffect(() => {
     const controller = new AbortController();
+    setTextureError('');
     authedFetch(`/api/training/texture-aggregate?gameType=${encodeURIComponent(textureGameType)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json) => { if (json?.success) setTextureData(json); })
-      .catch(() => {});
+      .then((json) => {
+        if (controller.signal.aborted) return;
+        if (json?.success) {
+          setTextureData(json);
+        } else {
+          setTextureData(null);
+          setTextureError('Unable To Load Texture Aggregate For This Family.');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setTextureData(null);
+          setTextureError('Unable To Reach The Texture Aggregate Service.');
+        }
+      });
     return () => controller.abort();
   }, [textureGameType]);
 
@@ -142,12 +194,15 @@ export default function SpotLabPage() {
   const indifferentCombos = useMemo(() => {
     if (!paintMatrix?.matrix?.grid) return [];
     const actions = paintMatrix.matrix.actions || [];
-    const primaryAgg = actions.find((a) => ['bet', 'raise', 'all_in', 'call'].includes(a.family));
-    if (!primaryAgg) return [];
+    const aggActions = actions.filter((a) => ['bet', 'raise', 'all_in'].includes(a.family));
+    const targetIds = aggActions.length > 0
+      ? aggActions.map((a) => a.id)
+      : actions.filter((a) => a.family === 'call').map((a) => a.id);
+    if (targetIds.length === 0) return [];
     return Object.entries(paintMatrix.matrix.grid)
       .map(([cls, cell]) => ({
         handClass: cls,
-        freq: Number(cell.frequencies?.[primaryAgg.id] || 0),
+        freq: +targetIds.reduce((sum, id) => sum + Number(cell.frequencies?.[id] || 0), 0).toFixed(1),
         evBb: cell.evBb,
       }))
       .filter((x) => x.freq >= 35 && x.freq <= 65)
@@ -159,11 +214,15 @@ export default function SpotLabPage() {
     if (!paintMatrix?.matrix?.grid) return;
     const grid = paintMatrix.matrix.grid;
     const actions = paintMatrix.matrix.actions || [];
-    const aggAction = actions.find((a) => ['bet', 'raise', 'all_in'].includes(a.family)) || actions[0];
+    if (actions.length === 0) return;
+    const aggActions = actions.filter((a) => ['bet', 'raise', 'all_in'].includes(a.family));
+    const targetActions = aggActions.length > 0 ? aggActions : [actions[0]];
+    const targetIds = targetActions.map((a) => a.id);
     let matched = 0;
     let total = 0;
     for (const [cls, cell] of Object.entries(grid)) {
-      const solverWantsAgg = Number(cell.frequencies?.[aggAction.id] || 0) >= 50;
+      const totalAggFreq = targetIds.reduce((sum, id) => sum + Number(cell.frequencies?.[id] || 0), 0);
+      const solverWantsAgg = totalAggFreq >= 50;
       const userPainted = Boolean(paintedCells[cls]);
       if (solverWantsAgg === userPainted) matched += 1;
       total += 1;
@@ -172,7 +231,7 @@ export default function SpotLabPage() {
       accuracyPct: total > 0 ? +((matched / total) * 100).toFixed(1) : 0,
       matched,
       total,
-      targetAction: aggAction?.label || 'Bet',
+      targetAction: aggActions.length > 1 ? 'Bet / Raise (All Sizes)' : (targetActions[0]?.label || 'Bet'),
     });
   };
 
@@ -203,7 +262,6 @@ export default function SpotLabPage() {
                 role="tab"
                 className="sd-button"
                 aria-selected={activeTab === tab.id}
-                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
@@ -283,6 +341,7 @@ export default function SpotLabPage() {
                   </button>
                 ))}
               </div>
+              {textureError && <p className={at.small}>{textureError}</p>}
               {textureData && (
                 <div style={{ display: 'grid', gap: 12 }}>
                   <p className={at.small}>
@@ -319,6 +378,9 @@ export default function SpotLabPage() {
           {activeTab === 'paint' && (
             <section className={`sd-panel ${at.panel}`} data-paint-range-drill="true">
               <h2 className={at.sectionTitle}>Paint The Range &amp; Indifferent Combos Drill</h2>
+              {matrixError && <p className={at.small}>{matrixError}</p>}
+              {flipNotice && <p className={at.small}>{flipNotice}</p>}
+              {matrixLoading && !paintMatrix && <p className={at.small}>Loading Validated PioSOLVER 3.8.0 Matrix...</p>}
               <p className={at.small}>
                 {paintMatrix?.matrix
                   ? `Board [${paintMatrix.matrix.board.join(' ')}] (${paintMatrix.matrix.heroPosition} Vs ${paintMatrix.matrix.villainPosition}, Pot ${paintMatrix.matrix.potBb}BB). Click Hand Classes You Believe Belong In The Primary Aggressive Range, Then Grade Against PioSOLVER 3.8.0.`
@@ -441,6 +503,7 @@ export default function SpotLabPage() {
                       <button
                         key={c.card}
                         type="button"
+                        disabled={!c.sampleArtifactId}
                         onClick={() => {
                           if (c.sampleArtifactId) {
                             loadMatrixByArtifactId(c.sampleArtifactId);

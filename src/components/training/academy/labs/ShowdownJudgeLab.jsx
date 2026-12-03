@@ -22,6 +22,8 @@ import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useHaptics } from '../../../../hooks/useHaptics';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
+import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 /**
  * ShowdownJudgeLab - Lab 1: Showdown Judge Arena
@@ -715,6 +717,8 @@ const ROUND_TARGET = 5;
 
 export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
     const haptic = useHaptics();
+    const arenaTheme = useClubArenaTableTheme();
+    const [prefs] = useAcademyPrefs();
     const [labMode, setLabMode] = useState('curated'); // 'curated' | 'endless'
     const [filter, setFilter] = useState('all');
     const [index, setIndex] = useState(0);
@@ -1514,7 +1518,7 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                     <div>
                         <h3 className="sj-title">Showdown Judge Arena</h3>
                         <p className="sj-subtitle">
-                            Read The Best 5-Card Texas Hold&apos;Em Hand And Call The Winner.
+                            Read The Best 5-Card Texas Hold'Em Hand And Call The Winner.
                         </p>
                     </div>
                 </div>
@@ -1647,7 +1651,14 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                 </div>
             )}
 
-            <div className="sj-felt">
+            <div
+                className="sj-felt"
+                style={{
+                    background:
+                        arenaTheme?.feltLayers ||
+                        'radial-gradient(ellipse at center, #132A2E 0%, #0D1928 70%, #0A111D 100%)',
+                }}
+            >
                 <div className="sj-felt-top">
                     <span className="sj-tag">
                         <Layers size={13} />
@@ -1668,6 +1679,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                     suit={suit}
                                     size="small"
                                     animate="none"
+                                    fourColorDeck={prefs.fourColorDeck}
+                                    cardBackUrl={arenaTheme?.cardBackUrl}
                                     highlighted={isCardHighlighted(code, 'board')}
                                     dimmed={isCardDimmed(code, 'board')}
                                 />
@@ -1697,6 +1710,10 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                                 className="sj-dealer-puck"
                                                 title="Dealer Button"
                                                 aria-label="Dealer Button"
+                                                style={{
+                                                    background: arenaTheme?.dealerButton?.bg || '#38BDF8',
+                                                    color: arenaTheme?.dealerButton?.color || '#0B1220',
+                                                }}
                                             >
                                                 D
                                             </span>
@@ -1714,6 +1731,8 @@ export function ShowdownJudgeLab({ onComplete, soundEnabled = true }) {
                                                 suit={suit}
                                                 size="medium"
                                                 animate="none"
+                                                fourColorDeck={prefs.fourColorDeck}
+                                                cardBackUrl={arenaTheme?.cardBackUrl}
                                                 highlighted={isCardHighlighted(code, key)}
                                                 dimmed={isCardDimmed(code, key)}
                                             />

@@ -6,7 +6,19 @@
  * operators can spot missing nicknames, dead corridors, and popular filters.
  * Never logs PII, user IDs, emails, or IP addresses.
  */
+import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { normalizeSearchGap } from '../../../src/lib/poker-near-me/discoverySearch.mjs';
+
+let serviceSb = null;
+function getServiceClient() {
+  if (serviceSb) return serviceSb;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  serviceSb = createClient(url, key, { auth: { persistSession: false } });
+  return serviceSb;
+}
 
 const ALLOWED_EVENTS = new Set([
   'search_executed',
@@ -47,6 +59,9 @@ export default async function handler(req, res) {
     : null;
   const surface = String(body.surface || 'lobby').trim().slice(0, 32);
 
+  const gameFamily = typeof body.game_family === 'string' ? body.game_family.slice(0, 20) : null;
+  const stateCode = typeof body.state_code === 'string' ? body.state_code.toUpperCase().slice(0, 2) : null;
+
   // Structured first-party log (picked up by Vercel runtime logs without external telemetry SDKs)
   console.info(JSON.stringify({
     tag: 'pnm_discovery_telemetry',
@@ -54,10 +69,35 @@ export default async function handler(req, res) {
     surface,
     query_bucket: safeBucket || null,
     result_count: resultCount,
-    game_family: typeof body.game_family === 'string' ? body.game_family.slice(0, 20) : null,
-    state_code: typeof body.state_code === 'string' ? body.state_code.toUpperCase().slice(0, 2) : null,
+    game_family: gameFamily,
+    state_code: stateCode,
     ts: new Date().toISOString(),
   }));
+
+  // Persist zero-result search demand into public.pnm_search_gaps (best-effort, non-blocking)
+  if (eventType === 'zero_results' && safeBucket && safeBucket !== '[redacted]') {
+    const gapRecord = normalizeSearchGap({
+      surface,
+      query: safeBucket,
+      filters: gameFamily ? { game: gameFamily } : {},
+      city: typeof body.city === 'string' ? body.city.slice(0, 64) : '',
+      state: stateCode || '',
+    });
+    const sb = gapRecord ? getServiceClient() : null;
+    if (sb && gapRecord) {
+      try {
+        await sb.rpc('pnm_record_search_gap', {
+          p_surface: gapRecord.surface,
+          p_query: gapRecord.query,
+          p_filters: gapRecord.filters,
+          p_city: gapRecord.city,
+          p_state: gapRecord.state,
+        });
+      } catch (err) {
+        console.warn('[search-telemetry] pnm_record_search_gap non-fatal:', err?.message || err);
+      }
+    }
+  }
 
   return res.status(204).end();
 }

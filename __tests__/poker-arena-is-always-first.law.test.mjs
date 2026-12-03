@@ -79,7 +79,7 @@ test('an arena argument that is not Poker Arena is never inserted, and empty inp
 test('the World Hub enforces its opening arrangement after injection and filtering', () => {
   const hub = read('src/world/WorldHub.tsx');
   assert.match(hub, /import \{ orderWorldHubCards \} from '\.\.\/orbs\/manifest\/hubCardOrder';/);
-  const carousel = hub.slice(hub.indexOf('const carouselOrbs = useMemo'), hub.indexOf('}, [hasCommanderAccount, effectiveHiddenIds]);'));
+  const carousel = hub.slice(hub.indexOf('const carouselOrbs = useMemo'), hub.indexOf('}, [effectiveHiddenIds]);'));
   assert.match(carousel, /return orderWorldHubCards\(visible, \{ arena: POKER_ARENA_ORB \}\);\s*$/);
   // Every entry opens on Arena, regardless of the old remembered index.
   assert.match(hub, /orbs=\{carouselOrbs\}/);
@@ -98,7 +98,7 @@ test('guests, members and Commander owners get the exact five opening positions 
   ]) {
     const injected = [...POKER_IQ_ORBS];
     injected.splice(2, 0, TOKE_TRACKER_ORB);
-    if (commander) injected.splice(1, 0, COMMANDER_ORB);
+    injected.splice(1, 0, COMMANDER_ORB); // every account since 2026-12-02
     const hidden = [...anchors, 'marketplace', ...getOwnerOnlyHiddenCardIds(userId)];
     const visible = injected.filter(orb => !hidden.includes(orb.id) || PINNED_ORB_IDS.includes(orb.id));
     const ordered = orderWorldHubCards(visible, { arena: POKER_ARENA_ORB });

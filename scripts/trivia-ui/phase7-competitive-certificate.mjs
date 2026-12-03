@@ -822,6 +822,8 @@ async function tournamentDesk(page, row, failures) {
     ];
     for (const [name, selector, text] of views) {
         const viewButton = page.getByRole('button', { name, exact: true });
+        // Phones keep Receipt, History and the other secondary views under More.
+        if (!(await viewButton.isVisible())) await page.locator('[data-tabs-more-toggle="true"]').click();
         await viewButton.click();
         record(row, failures, `tournament-${name.toLowerCase()}-selected`,
             await viewButton.getAttribute('aria-pressed') === 'true', 'aria-pressed=true');
@@ -835,14 +837,9 @@ async function tournamentDesk(page, row, failures) {
         record(row, failures, `tournament-${name.toLowerCase()}`,
             viewText.includes(text) && await expected.isVisible(), text);
         if (name === 'Bracket' || name === 'Field') {
-            const disclosedHorse = name === 'Bracket'
-                ? view.locator('.tt-bracket-seat').filter({ hasText: 'Smarter Horse' }).first()
-                : view.locator('.tt-field-list li').filter({ hasText: 'Smarter Horse' }).first();
-            await disclosedHorse.waitFor({ state: 'attached', timeout: 10_000 });
-            await disclosedHorse.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-            await page.waitForTimeout(50);
-            record(row, failures, `tournament-${name.toLowerCase()}-horse-disclosure`,
-                await disclosedHorse.isVisible());
+            // Dan, 2026-12-02: no opponent is ever named or labelled "Horse".
+            record(row, failures, `tournament-${name.toLowerCase()}-no-horse-label`,
+                !/\bHorses?\b/.test(viewText), 'no "Horse" in rendered view');
         }
         await screenshot(page, `${row.scenario}-${row.viewport}-${name}`);
     }

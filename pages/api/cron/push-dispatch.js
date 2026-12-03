@@ -91,6 +91,7 @@ const DIGEST_LABEL = {
     notice_board_reply: 'notice board replies',
     cashout_overdue: 'unfulfilled payouts',
     cashout_prebreach_warning: 'pending payout reminders',
+    invoice_reminder: 'invoice reminders',
     table_invite: 'table invites',
     tournament_starting: 'tournaments starting',
     // Raw event string again: the engine writes `tournament_resumed` after the
