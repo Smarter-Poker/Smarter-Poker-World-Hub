@@ -1562,3 +1562,16 @@
     line-height: 1.3;
     margin-top: calc(0.4cqw * var(--spm-fit, 1));
 }
+
+/* Two-column story copy runs about 32 characters a line, under the 38 to 40
+   a justified column needs to avoid rivers (benchmark rule 2), and browsers
+   without a hyphenation dictionary cannot break words. Ragged right reads
+   evenly there; single-column copy stays justified. */
+.spm-copy--cols {
+    text-align: left;
+}
+
+/* The decorative opening quote is never read aloud. */
+.spm-pullquote::before {
+    content: '\201C' / '';
+}

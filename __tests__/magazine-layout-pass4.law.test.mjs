@@ -200,3 +200,9 @@ test('LAW 5: the contents pages set a 0.72 floor and every part of an entry scal
         assert.match(css, rule);
     }
 });
+
+test('LAW 6: narrow two-column copy is ragged right and the decorative quote mark is silent', () => {
+    const css = fs.readFileSync(path.join(REPO, 'src/components/magazine/magazine-print.css'), 'utf8');
+    assert.match(css, /\.spm-copy--cols \{\n    text-align: left;\n\}/);
+    assert.match(css, /\.spm-pullquote::before \{\n    content: '\\201C' \/ '';\n\}/);
+});
