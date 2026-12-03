@@ -1380,6 +1380,9 @@ function TournamentPageExperience({ user, authLoading }) {
 
     // Post-Elimination "Why You Busted" 1-card leak summary (only unlocks once
     // server settlement opens /api/trivia/session-review for the lost round).
+    // The review stays locked until the round closes for every matchup, so the
+    // read repeats when the bracket moves to its next round.
+    const eliminationReviewRound = Number(summary?.currentRound) || 0;
     useEffect(() => {
         const lostSessionId = postRoundRecap?.result === 'lost' ? postRoundRecap?.sessionId : null;
         if (!signedIn || !lostSessionId) {
@@ -1413,7 +1416,7 @@ function TournamentPageExperience({ user, authLoading }) {
             }
         })();
         return () => controller.abort();
-    }, [postRoundRecap?.decidedReason, postRoundRecap?.result, postRoundRecap?.roundNumber, postRoundRecap?.sessionId, signedIn]);
+    }, [eliminationReviewRound, postRoundRecap?.decidedReason, postRoundRecap?.result, postRoundRecap?.roundNumber, postRoundRecap?.sessionId, signedIn]);
     const myBracketFocus = useMemo(
         () => findMyBracketFocus({ myRun }),
         [myRun],
