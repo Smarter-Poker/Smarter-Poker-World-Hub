@@ -27,7 +27,7 @@ describe('reddit pixel and conversions API', { concurrency: 1 }, () => {
       getElementsByTagName() { return []; },
       head: { appendChild() {} },
     };
-    const m = await import('../src/lib/reddit/pixel.js?case=on');
+    const m = await import('../src/lib/reddit/pixel.js');
     m.resetRedditPixelForTests();
     assert.equal(m.bootRedditPixel(), 'a2_testpixel01');
     assert.deepEqual(scripts, ['https://www.redditstatic.com/ads/pixel.js']);
@@ -46,7 +46,7 @@ describe('reddit pixel and conversions API', { concurrency: 1 }, () => {
   test('Do Not Track / GPC keep the pixel off', async () => {
     process.env.NEXT_PUBLIC_REDDIT_PIXEL_ID = 'a2_testpixel01';
     global.window = { navigator: { globalPrivacyControl: true } };
-    const m = await import('../src/lib/reddit/pixel.js?case=gpc');
+    const m = await import('../src/lib/reddit/pixel.js');
     m.resetRedditPixelForTests();
     assert.equal(m.bootRedditPixel(), '');
     assert.equal(m.trackRedditPageVisit(), false);

@@ -14,10 +14,8 @@
 import { resolveRedditPixelId } from './pixelId.mjs';
 import { metaPrivacyBlocked } from '../meta/pixel.js';
 
-const PIXEL_ID = resolveRedditPixelId(process.env.NEXT_PUBLIC_REDDIT_PIXEL_ID);
-
 export function redditPixelId() {
-  return PIXEL_ID;
+  return resolveRedditPixelId(process.env.NEXT_PUBLIC_REDDIT_PIXEL_ID);
 }
 
 let booted = false;
