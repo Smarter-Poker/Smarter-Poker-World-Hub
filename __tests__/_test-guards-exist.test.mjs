@@ -1196,6 +1196,7 @@ import './trivia-nightly-hardening-20261201.test.mjs';
 // 2026-12-01: Wave 1 forensic sweep - Nightly broadcast/results/timeout/slot/ITM/reminder/spectator,
 // 1v1 PvP decision/rematch/challenge/release-gate/rank/timestamps, serverless seen-history, cron health.
 import './trivia-wave1-nightly-pvp-hardening-20261201.test.mjs';
+import './trivia-follow-player.test.mjs';
 // 2026-12-01: Wave 2 forensic sweep - Arcade cash-out/stakePot recovery, Endless/Time-Attack/Mixed
 // restart & auth-refresh safety, TriviaResult review/voided/authoritative payout, Lobby cache/routing,
 // Achievements/Study/Stats/Leaderboard/Club-Nights/StreakFreeze/Admin-Pool hardening.
@@ -1204,7 +1205,6 @@ import './trivia-nextgen-upgrades-20261201.test.mjs';
 import './trivia-tournament-live-deck.law.test.mjs';
 import './trivia-no-horse-wording-all-surfaces.law.test.mjs';
 import './trivia-nightly-clock-name-late-arrival.law.test.mjs';
-import './trivia-follow-player.test.mjs';
 import './trivia-wave-a-conversion-ux-20261201.test.mjs';
 import './trivia-wave-b-ops-rivalries-seo-20261201.test.mjs';
 import './trivia-nightly-hub-countdown.law.test.mjs';
