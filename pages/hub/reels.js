@@ -821,6 +821,9 @@ export default function ReelsPage({ reelsListing = null, initialReel = null, ree
     import('../../src/lib/meta/pixel')
       .then((m) => m.trackMetaViewContent({ id: activeReelId, kind: 'reel' }))
       .catch(() => {});
+    import('../../src/lib/reddit/pixel')
+      .then((m) => m.trackRedditViewContent({ id: activeReelId, kind: 'reel' }))
+      .catch(() => {});
   }, [activeReelId, loading]);
 
   const handleUnmute = () => {

@@ -1103,12 +1103,22 @@ export default function App({ Component, pageProps }) {
         m.trackMetaPageView();
       })
       .catch(() => {});
+    // Reddit Pixel PageVisit (off until NEXT_PUBLIC_REDDIT_PIXEL_ID is set).
+    import('../src/lib/reddit/pixel')
+      .then((m) => {
+        m.bootRedditPixel();
+        m.trackRedditPageVisit();
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     const onRoute = () => {
       import('../src/lib/meta/pixel')
         .then((m) => m.trackMetaPageView())
+        .catch(() => {});
+      import('../src/lib/reddit/pixel')
+        .then((m) => m.trackRedditPageVisit())
         .catch(() => {});
     };
     router.events.on('routeChangeComplete', onRoute);
