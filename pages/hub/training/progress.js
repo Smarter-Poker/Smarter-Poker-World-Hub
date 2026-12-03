@@ -26,6 +26,7 @@ import { TrainingConsoleSkeleton } from '../../../src/components/training/consol
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import AcademyGraduateBadge from '../../../src/components/training/academy/AcademyGraduateBadge';
 
 
 
@@ -353,7 +354,12 @@ export default function TrainingProgress() {
       academyProgress?.labSummary?.feltLabTiersCleared?.length ??
       0
   );
-  const hasAcademyProgress = Boolean(user && academyCompletedCount > 0);
+  const hasAcademyProgress = Boolean(
+    user &&
+      (academyCompletedCount > 0 ||
+        academyProgress?.enrollment?.graduatedAt ||
+        academyProgress?.summary?.capstonePassed)
+  );
 
   const academyProgressCard = (
     <section
@@ -399,24 +405,32 @@ export default function TrainingProgress() {
               </strong>
             </div>
 
-            <Link
-              href="/hub/training/academy"
-              style={{
-                minHeight: 42,
-                padding: '0 16px',
-                borderRadius: 6,
-                background: '#00D4FF',
-                color: '#06101F',
-                fontSize: 13,
-                fontWeight: 800,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              Continue Academy
-            </Link>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <AcademyGraduateBadge
+                graduatedAt={academyProgress?.enrollment?.graduatedAt}
+                capstonePassed={academyProgress?.summary?.capstonePassed}
+                certificateCode={academyProgress?.enrollment?.certificateCode}
+              />
+
+              <Link
+                href="/hub/training/academy"
+                style={{
+                  minHeight: 42,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                Continue Academy
+              </Link>
+            </div>
           </div>
 
           <div

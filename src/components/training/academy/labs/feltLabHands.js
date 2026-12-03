@@ -871,7 +871,7 @@ function roundEven(n, min = 4) {
   return Math.max(min, Math.round(n / 2) * 2);
 }
 
-export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
+export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0, overrides = null) {
   const safeNum = Math.max(1, Math.floor(Number(handNumber) || 1));
   const safeOffset = Math.floor(Number(seedOffset) || 0);
   const seed = ((safeNum * 2654435761) ^ ((safeOffset + 17) * 2246822519)) >>> 0;
@@ -886,9 +886,22 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
   const villainCodes = villain.map(cardCode);
   const boardCodes = board.map(cardCode);
 
-  const personaId = AI_PLAYER_ORDER[Math.floor(rng() * AI_PLAYER_ORDER.length)];
+  const rolledPersonaId = AI_PLAYER_ORDER[Math.floor(rng() * AI_PLAYER_ORDER.length)];
+  const personaId =
+    overrides?.personaIdOverride && AI_PERSONAS[overrides.personaIdOverride]
+      ? overrides.personaIdOverride
+      : rolledPersonaId;
   const persona = AI_PERSONAS[personaId];
-  const matchup = POSITION_MATCHUPS[Math.floor(rng() * POSITION_MATCHUPS.length)];
+  const rolledMatchup = POSITION_MATCHUPS[Math.floor(rng() * POSITION_MATCHUPS.length)];
+  const matchup = overrides?.matchupOverride || rolledMatchup;
+  const isOrbit = Boolean(overrides?.orbitIndex);
+  const heroBlind = matchup.heroPos === 'SB' ? 1 : matchup.heroPos === 'BB' ? 2 : 0;
+  const blindsPosted = {
+    sb: 1,
+    bb: 2,
+    heroBlind,
+    label: 'SB $1 / BB $2',
+  };
 
   const preStrength = classifyPreflopStrength(hero);
   const flopEvalHero = evaluateBestHand([...heroCodes, ...boardCodes.slice(0, 3)]);
@@ -904,7 +917,8 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
   const heroRiverTop = isTopPairOrOverpair(hero, board, showdown.playerA);
 
   // ---------------- PREFLOP ----------------
-  const openRaiseSize = 6;
+  const openRaiseSize = isOrbit && matchup.heroPos === 'SB' ? 5 : 6;
+  const openFacingBet = isOrbit && matchup.heroPos === 'SB' ? 1 : 2;
   let preflop;
   let estPot = 12;
 
@@ -913,11 +927,16 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
       preStrength.tier === 'premium' || preStrength.tier === 'playable'
         ? ['raise']
         : ['fold', 'raise'];
+    const preflopText = isOrbit
+      ? matchup.heroPos === 'SB'
+        ? `Orbit Hand ${overrides.orbitIndex}/6 (SB). Action folds to you after posting $1 SB against ${persona.name} (${persona.style}) in BB ($2).`
+        : `Orbit Hand ${overrides.orbitIndex}/6 (${matchup.heroPos}). Blinds ($1/$2) posted - action folds to you against ${persona.name} (${persona.style}) in ${matchup.villainPos}.`
+      : `Action folds to you in ${matchup.heroPos}. ${persona.name} (${persona.style}) defends ${matchup.villainPos}.`;
     preflop = {
       pot: 3,
-      facingBet: 2,
+      facingBet: openFacingBet,
       raiseSize: openRaiseSize,
-      villainActionText: `Action folds to you in ${matchup.heroPos}. ${persona.name} (${persona.style}) defends ${matchup.villainPos}.`,
+      villainActionText: preflopText,
       goodActions: goodPre,
       villainResponseOnAggro: 'call',
       feedbackGood:
@@ -931,18 +950,23 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
     };
     estPot = 13;
   } else {
-    const facingPre = 6;
+    const facingPre = isOrbit && matchup.heroPos === 'BB' ? 4 : 6;
+    const threeBetSize = isOrbit && matchup.heroPos === 'BB' ? 16 : 18;
     const goodPre =
       preStrength.tier === 'premium'
         ? ['raise', 'call']
         : preStrength.tier === 'playable'
         ? ['call', 'raise']
         : ['fold'];
+    const preflopText =
+      isOrbit && matchup.heroPos === 'BB'
+        ? `Orbit Hand ${overrides.orbitIndex}/6 (BB). ${persona.name} (${persona.style}) opens $6 from ${matchup.villainPos}. You posted the $2 BB and need $4 more to call.`
+        : `${persona.name} (${persona.style}) opens $6 from ${matchup.villainPos}. Action is on you in ${matchup.heroPos}.`;
     preflop = {
       pot: 9,
       facingBet: facingPre,
-      raiseSize: 18,
-      villainActionText: `${persona.name} (${persona.style}) opens $6 from ${matchup.villainPos}. Action is on you in ${matchup.heroPos}.`,
+      raiseSize: threeBetSize,
+      villainActionText: preflopText,
       goodActions: goodPre,
       villainResponseOnAggro: 'call',
       feedbackGood:
@@ -1155,11 +1179,19 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
   }
 
   return {
-    id: `t6-${safeNum}-${seed.toString(16)}`,
+    id: isOrbit
+      ? `orbit-${overrides.orbitIndex}-${safeOffset}-${seed.toString(16)}`
+      : `t6-${safeNum}-${seed.toString(16)}`,
     tier6HandNumber: safeNum,
     isProcedural: true,
-    title: `Endless Arena #${safeNum}: ${matchup.heroPos} vs ${persona.name} (${matchup.villainPos})`,
+    isOrbitHand: isOrbit,
+    orbitIndex: isOrbit ? overrides.orbitIndex : null,
+    title: isOrbit
+      ? `Orbit Hand ${overrides.orbitIndex}/6: ${matchup.heroPos} vs ${persona.name} (${matchup.villainPos})`
+      : `Endless Arena #${safeNum}: ${matchup.heroPos} vs ${persona.name} (${matchup.villainPos})`,
     heroPos: matchup.heroPos,
+    buttonPos: overrides?.buttonPos || 'BTN',
+    blindsPosted,
     villainId: persona.id,
     villainPos: matchup.villainPos,
     hero,
@@ -1179,4 +1211,74 @@ export function generateProceduralTier6Hand(handNumber = 1, seedOffset = 0) {
       river,
     },
   };
+}
+
+// ============================================================================
+// FULL 6-MAX ROTATING ORBIT GENERATOR (BTN -> CO -> HJ -> UTG -> BB -> SB)
+// ============================================================================
+
+export const ORBIT_SEAT_ORDER = ['BTN', 'CO', 'HJ', 'UTG', 'BB', 'SB'];
+
+const ORBIT_MATCHUPS = [
+  {
+    orbitIndex: 1,
+    heroPos: 'BTN',
+    villainPos: 'BB',
+    buttonPos: 'BTN',
+    heroActsFirstPre: true,
+    heroInPositionPost: true,
+  },
+  {
+    orbitIndex: 2,
+    heroPos: 'CO',
+    villainPos: 'BTN',
+    buttonPos: 'BTN',
+    heroActsFirstPre: true,
+    heroInPositionPost: false,
+  },
+  {
+    orbitIndex: 3,
+    heroPos: 'HJ',
+    villainPos: 'CO',
+    buttonPos: 'BTN',
+    heroActsFirstPre: true,
+    heroInPositionPost: false,
+  },
+  {
+    orbitIndex: 4,
+    heroPos: 'UTG',
+    villainPos: 'BB',
+    buttonPos: 'BTN',
+    heroActsFirstPre: true,
+    heroInPositionPost: true,
+  },
+  {
+    orbitIndex: 5,
+    heroPos: 'BB',
+    villainPos: 'BTN',
+    buttonPos: 'BTN',
+    heroActsFirstPre: false,
+    heroInPositionPost: false,
+  },
+  {
+    orbitIndex: 6,
+    heroPos: 'SB',
+    villainPos: 'BB',
+    buttonPos: 'BTN',
+    heroActsFirstPre: true,
+    heroInPositionPost: false,
+  },
+];
+
+export function buildFullOrbitHands(seedOffset = 0) {
+  const safeOffset = Math.floor(Number(seedOffset) || 0);
+  return ORBIT_MATCHUPS.map((matchup, idx) => {
+    const personaId = AI_PLAYER_ORDER[(idx + Math.abs(safeOffset)) % AI_PLAYER_ORDER.length];
+    return generateProceduralTier6Hand(idx + 1, safeOffset * 31 + 101 + idx * 7, {
+      orbitIndex: matchup.orbitIndex,
+      buttonPos: matchup.buttonPos,
+      matchupOverride: matchup,
+      personaIdOverride: personaId,
+    });
+  });
 }

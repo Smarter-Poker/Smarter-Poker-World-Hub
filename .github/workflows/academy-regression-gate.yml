@@ -61,3 +61,138 @@ jobs:
 
       - name: Verify Playwright E2E Spec Compiles Cleanly
         run: npx tsc --noEmit --skipLibCheck --esModuleInterop --moduleResolution node --target es2020 e2e/training-poker-academy.spec.ts || node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('e2e/training-poker-academy.spec.ts','utf8'),{sourceType:'module',plugins:['typescript']}); console.log('E2E spec parsed cleanly');"
+
+  academy-browser-e2e:
+    name: Poker Academy Live Chromium E2E Gate
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Restore Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-wh-${{ runner.os }}-
+
+      - name: Restore browser system packages
+        id: pw-apt
+        if: ${{ runner.environment != 'self-hosted' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-
+
+      - name: Install Chromium
+        run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium
+          else
+            mkdir -p "$HOME/apt-archives/partial"
+            sudo rm -f /etc/apt/apt.conf.d/docker-clean
+            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
+            npx playwright install --with-deps chromium
+            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+          fi
+
+      - name: Save browser system packages
+        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Build production application
+        id: production_build
+        run: |
+          node scripts/patch-next.js
+          NODE_OPTIONS='--max-old-space-size=7168' node node_modules/next/dist/bin/next build --webpack
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Reserve this runner's port
+        id: port
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          PORT=$(node scripts/ci/e2e-port.mjs 3099)
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+          echo "Academy E2E server port for ${RUNNER_NAME:-local}: $PORT"
+          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
+          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
+
+      - name: Start production server
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          nohup node_modules/.bin/next start -H 127.0.0.1 -p ${{ steps.port.outputs.port }} > /tmp/academy-e2e-next-server.log 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Wait for /api/health
+        id: server_ready
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          for attempt in $(seq 1 30); do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${{ steps.port.outputs.port }}/api/health" || echo 000)
+            if [ "$CODE" = "200" ] || [ "$CODE" = "503" ]; then
+              echo "Academy E2E server ready on http://127.0.0.1:${{ steps.port.outputs.port }} (/api/health HTTP $CODE)"
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -100 /tmp/academy-e2e-next-server.log || true
+          exit 1
+
+      - name: Run Poker Academy Live Chromium E2E Suite
+        if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts --project=chromium --no-deps --workers=2
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Stop server and surface log
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+          fi
+          tail -100 /tmp/academy-e2e-next-server.log 2>/dev/null || true
+
+      - name: Upload Poker Academy E2E results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-browser-e2e-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

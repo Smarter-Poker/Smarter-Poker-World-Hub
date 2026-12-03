@@ -30,6 +30,7 @@ import {
   ExternalLink,
   Eye,
   Gamepad2,
+  Headphones,
   HelpCircle,
   Lightbulb,
   PenLine,
@@ -411,7 +412,16 @@ function buildTableHighlightProps(tableHighlight) {
   };
 }
 
-export default function LessonCanvas({ lesson, course = null }) {
+export default function LessonCanvas({
+  lesson,
+  course = null,
+  playlistMode = false,
+  onTogglePlaylistMode,
+  onRequestNextLesson,
+  onRequestPrevLesson,
+  hasNextLesson = false,
+  hasPrevLesson = false,
+}) {
   const { success, error: hapticError } = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoState, setLingoState] = useState(() =>
@@ -428,6 +438,7 @@ export default function LessonCanvas({ lesson, course = null }) {
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [localPlaylistMode, setLocalPlaylistMode] = useState(Boolean(playlistMode));
   const [bookmarks, setBookmarks] = useState([]);
   const [lessonNotes, setLessonNotes] = useState([]);
   const [noteDraft, setNoteDraft] = useState('');
@@ -437,6 +448,25 @@ export default function LessonCanvas({ lesson, course = null }) {
   const activeLessonIdRef = useRef(String(lesson?.id || ''));
   const hadSavedNoteRef = useRef(false);
   const prevSavedNoteTextRef = useRef('');
+
+  const isPlaylistControlled = typeof onTogglePlaylistMode === 'function';
+  const activePlaylistMode = isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode;
+  const playlistModeRef = useRef(activePlaylistMode);
+  const hasNextLessonRef = useRef(Boolean(hasNextLesson));
+  const hasPrevLessonRef = useRef(Boolean(hasPrevLesson));
+  const onRequestNextLessonRef = useRef(onRequestNextLesson);
+  const onRequestPrevLessonRef = useRef(onRequestPrevLesson);
+  const speechRateRef = useRef(speechRate);
+  const startSpeechRef = useRef(null);
+  const stopSpeechRef = useRef(null);
+  const lastAutoPlayedLessonRef = useRef('');
+
+  playlistModeRef.current = activePlaylistMode;
+  hasNextLessonRef.current = Boolean(hasNextLesson);
+  hasPrevLessonRef.current = Boolean(hasPrevLesson);
+  onRequestNextLessonRef.current = onRequestNextLesson;
+  onRequestPrevLessonRef.current = onRequestPrevLesson;
+  speechRateRef.current = speechRate;
 
   useEffect(() => {
     let active = true;
@@ -572,6 +602,76 @@ export default function LessonCanvas({ lesson, course = null }) {
     });
   }, [lesson?.id, course?.id, course?.phaseId]);
 
+  // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
+  useEffect(() => {
+    const currentLid = String(lesson?.id || '');
+    if (!activePlaylistMode) {
+      lastAutoPlayedLessonRef.current = '';
+      return undefined;
+    }
+    if (!speechSupported || !currentLid || lastAutoPlayedLessonRef.current === currentLid) {
+      return undefined;
+    }
+    lastAutoPlayedLessonRef.current = currentLid;
+    const timerId =
+      typeof window !== 'undefined'
+        ? window.setTimeout(() => {
+            if (playlistModeRef.current && activeLessonIdRef.current === currentLid) {
+              startSpeechRef.current?.(speechRateRef.current);
+            }
+          }, 120)
+        : null;
+    return () => {
+      if (timerId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [lesson?.id, activePlaylistMode, speechSupported]);
+
+  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
+      return undefined;
+    }
+    const ms = navigator.mediaSession;
+    try {
+      if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
+        ms.metadata = new window.MediaMetadata({
+          title: lesson?.headline || 'Poker Academy Lesson',
+          artist: 'Smarter.Poker Zero-To-Hero Academy',
+          album: course?.title || 'Zero-To-Hero Poker Academy',
+        });
+      }
+      ms.playbackState = speaking ? 'playing' : 'paused';
+      ms.setActionHandler('play', () => {
+        startSpeechRef.current?.(speechRateRef.current);
+      });
+      ms.setActionHandler('pause', () => {
+        stopSpeechRef.current?.();
+      });
+      ms.setActionHandler(
+        'previoustrack',
+        hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null
+      );
+      ms.setActionHandler(
+        'nexttrack',
+        hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null
+      );
+    } catch {
+      // Ignore browser MediaSession restrictions gracefully
+    }
+    return () => {
+      try {
+        ms.setActionHandler('play', null);
+        ms.setActionHandler('pause', null);
+        ms.setActionHandler('previoustrack', null);
+        ms.setActionHandler('nexttrack', null);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson]);
+
   if (!lesson) return null;
 
   const lessonId = String(lesson.id || '');
@@ -667,6 +767,16 @@ export default function LessonCanvas({ lesson, course = null }) {
     return parts.filter(Boolean).join('. ');
   }
 
+  function stopSpeech() {
+    speechSeqRef.current += 1;
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis?.cancel();
+      }
+    } catch {}
+    setSpeaking(false);
+  }
+
   function startSpeechWithRate(rateValue) {
     if (!speechSupported || typeof window === 'undefined') return;
     try {
@@ -681,7 +791,12 @@ export default function LessonCanvas({ lesson, course = null }) {
       const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
       utterance.rate = rateValue;
       utterance.onend = () => {
-        if (seq === speechSeqRef.current) setSpeaking(false);
+        if (seq === speechSeqRef.current) {
+          setSpeaking(false);
+          if (playlistModeRef.current && hasNextLessonRef.current) {
+            onRequestNextLessonRef.current?.();
+          }
+        }
       };
       utterance.onerror = () => {
         if (seq === speechSeqRef.current) setSpeaking(false);
@@ -693,17 +808,33 @@ export default function LessonCanvas({ lesson, course = null }) {
     }
   }
 
+  startSpeechRef.current = startSpeechWithRate;
+  stopSpeechRef.current = stopSpeech;
+
   function handleToggleSpeech() {
     if (!speechSupported || typeof window === 'undefined') return;
     if (speaking) {
-      speechSeqRef.current += 1;
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {}
-      setSpeaking(false);
+      stopSpeech();
       return;
     }
     startSpeechWithRate(speechRate);
+  }
+
+  function handleToggleAudioPlaylist() {
+    const nextEnabled = !activePlaylistMode;
+    if (isPlaylistControlled) {
+      onTogglePlaylistMode?.(nextEnabled);
+    } else {
+      setLocalPlaylistMode(nextEnabled);
+    }
+    if (nextEnabled) {
+      lastAutoPlayedLessonRef.current = lessonId;
+      if (!speaking) {
+        startSpeechWithRate(speechRate);
+      }
+    } else {
+      lastAutoPlayedLessonRef.current = '';
+    }
   }
 
   function handleSelectSpeechRate(nextRate) {
@@ -922,6 +1053,33 @@ export default function LessonCanvas({ lesson, course = null }) {
                 >
                   {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
                   <span>{speaking ? 'Stop Audio' : 'Listen To Lesson'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleAudioPlaylist}
+                  aria-pressed={activePlaylistMode}
+                  title="Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud"
+                  style={{
+                    minHeight: 38,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: activePlaylistMode
+                      ? '1px solid #4ADE80'
+                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    background: activePlaylistMode
+                      ? 'rgba(74, 222, 128, 0.18)'
+                      : 'rgba(6, 16, 31, 0.72)',
+                    color: activePlaylistMode ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Headphones size={14} aria-hidden="true" />
+                  <span>{activePlaylistMode ? 'Course Audio Playlist: On' : 'Course Audio Playlist'}</span>
                 </button>
                 <div
                   role="group"

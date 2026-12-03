@@ -1,6 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
+test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
+
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
 });
@@ -202,7 +204,39 @@ async function installMockAuthAndAcademyRoutes(page: Page) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ success: true }),
+      body: JSON.stringify({ success: true, persisted: true }),
+    });
+  });
+
+  await page.route('**/api/training/academy/duel*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        persisted: true,
+        duel: {
+          duelCode: 'SP-D-E2E2026',
+          creatorName: 'E2E Hero',
+          mode: 'showdown',
+          seed: 'E2E2026',
+          score: 4,
+          total: 5,
+          signature: 'e2e-verified-signature',
+          verified: true,
+          rematchCount: 0,
+          bestChallengerScore: null,
+          bestChallengerName: null,
+        },
+      }),
+    });
+  });
+
+  await page.route('**/api/training/tool-records*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, records: [] }),
     });
   });
 
@@ -415,6 +449,24 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     });
     expect(hasOceanTheme).toBe(true);
 
+    // Exercise Felt Lab Table Look Picker (Synced 1:1 With Club Arena)
+    const tableLookBtn = page.getByRole('button', { name: /Table Look/i }).first();
+    if (await tableLookBtn.isVisible().catch(() => false)) {
+      await tableLookBtn.click();
+      await expect(page.getByText(/Synced 1:1 With Club Arena/i)).toBeVisible();
+      const closePickerBtn = page.getByRole('button', { name: /Close Table Look Picker/i }).first();
+      if (await closePickerBtn.isVisible().catch(() => false)) {
+        await closePickerBtn.click();
+      }
+    }
+
+    // Exercise Felt Lab Orbit Mode (6-Hand Rotation)
+    const orbitModeBtn = page.getByRole('button', { name: /Orbit Mode|Full Orbit|6-Hand/i }).first();
+    if (await orbitModeBtn.isVisible().catch(() => false)) {
+      await orbitModeBtn.click();
+      await expect(page.getByText(/Orbit|6-Hand|Hand 1\s*\/\s*6/i).first()).toBeVisible();
+    }
+
     // Exercise Tier 6 Endless Arena if present in the tier selector
     const tier6Btn = page.getByRole('button', { name: /Tier 6|Endless Arena/i }).first();
     if (await tier6Btn.isVisible().catch(() => false)) {
@@ -490,12 +542,25 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.keyboard.press('Escape');
     await expect(placementDialog).toHaveCount(0);
 
-    // Cheat Sheet Exact Equity Calculator
+    // Pre-Session Ritual card on Command Center
+    await expect(page.getByText(/60-Second Pre-Session Ritual/i)).toBeVisible();
+    await expect(page.getByText(/Lock Your Stop-Loss/i)).toBeVisible();
+
+    // Cheat Sheet Tools & Lookup (Preflop Lookup + Exact Equity Calculator)
     await page.getByRole('button', { name: /Pocket Cheat Sheet/i }).click();
-    const equityTab = page.getByRole('tab', { name: /Equity/i }).first();
-    await expect(equityTab).toBeVisible();
-    await equityTab.click();
-    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator/i)).toBeVisible();
+    const toolsTab = page.getByRole('tab', { name: /Tools & Lookup|Equity/i }).first();
+    await expect(toolsTab).toBeVisible();
+    await toolsTab.click();
+    const preflopLookupBtn = page.getByRole('button', { name: /Preflop Lookup|Preflop/i }).first();
+    if (await preflopLookupBtn.isVisible().catch(() => false)) {
+      await preflopLookupBtn.click();
+      await expect(page.getByText(/Preflop Lookup|Opening Range|Position/i).first()).toBeVisible();
+    }
+    const equitySubBtn = page.getByRole('button', { name: /Exact Equity|Equity Calculator/i }).first();
+    if (await equitySubBtn.isVisible().catch(() => false)) {
+      await equitySubBtn.click();
+    }
+    await expect(page.getByText(/Instant Exact 2-Hand Equity Calculator|Preflop Lookup/i).first()).toBeVisible();
     await page.keyboard.press('Escape');
 
     expect(pageErrors).toEqual([]);
@@ -604,6 +669,30 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await expect(page.getByText(/Spot On!/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /Launch Showdown Judge Lab/i })).toBeVisible();
 
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('6. 3-Street Villain Story Lab (?tab=lab&lab=villain-story): loads and grades a 3-street hand read', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await installMockAuthAndAcademyRoutes(page);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const res = await page.goto(
+      `${BASE}/hub/training/academy/phase-4/course-4-3?tab=lab&lab=villain-story`,
+      { waitUntil: 'networkidle' }
+    );
+    expect(res?.status()).toBe(200);
+
+    await expect(
+      page.getByText(/Does Villain Story Make Sense\? 3-Street Range-Narrowing Lab/i)
+    ).toBeVisible();
+
+    const verdictChoices = page.locator('[aria-label="Villain Story Verdict Choices"] button');
+    await expect(verdictChoices.first()).toBeVisible();
+    await verdictChoices.first().click();
+
+    await expect(page.getByText(/Range Breakdown|Next Hand|Verdict|Story/i).first()).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 });
