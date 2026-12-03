@@ -59,6 +59,7 @@ import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
 import './freeroll-schedule-is-canonical.test.mjs';
 import './first-touch-attribution.test.mjs';
+import './growth-reddit-referral.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
