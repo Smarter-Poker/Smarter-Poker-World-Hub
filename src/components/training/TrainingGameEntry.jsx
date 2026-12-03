@@ -21,7 +21,15 @@ const toTitle = (value) => String(value || '')
  * table format, stack depth and difficulty from the game catalog) with the
  * cobalt Play action, and a short how-it-works panel.
  */
-export default function TrainingGameEntry({ title, description, gameId, gameHref, allowAutoRedirect = false }) {
+export default function TrainingGameEntry({
+  title,
+  description,
+  gameId,
+  gameHref,
+  allowAutoRedirect = false,
+  canonical,
+  indexable = false,
+}) {
   const router = useRouter();
   const [navigationFailed, setNavigationFailed] = useState(false);
   useEffect(() => {
@@ -53,7 +61,7 @@ export default function TrainingGameEntry({ title, description, gameId, gameHref
 
   return (
     <>
-      <SEOHead title={title} description={description} noindex />
+      <SEOHead title={title} description={description} canonical={canonical} noindex={!indexable} />
       <div className={s.shell}>
         <main className={s.page}>
           <div className="sp-training-head">

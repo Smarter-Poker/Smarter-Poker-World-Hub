@@ -584,6 +584,7 @@ export default async function handler(req, res) {
               hasPLO: _hasPLO,
               hasMixed: _hasMixed,
               commander_only: _commander_only,
+              active_only: _active_only,
               sort: _sort,
               stakes: _stakes,
           } = req.query;
@@ -607,6 +608,7 @@ export default async function handler(req, res) {
           const hasPLO = safeStr(_hasPLO);
           const hasMixed = safeStr(_hasMixed);
           const commander_only = safeStr(_commander_only);
+          const active_only = safeStr(_active_only);
           const sort = safeStr(_sort);
           const stakes = safeStr(_stakes);
           const { bounds: viewportBounds, error: viewportError } = parsePokerMapBounds(req.query);
@@ -2205,9 +2207,20 @@ export default async function handler(req, res) {
               }
           }
 
-          // --- Enforce commander_only=true across all merged sources ---
+          // --- Enforce commander_only=true across all merged sources (including public Commander home games & charities) ---
           if (commander_only === 'true') {
               venues = venues.filter(v => v.commander_enabled === true);
+              const existingIds = new Set(venues.map(v => String(v.id)));
+              for (const hg of (Array.isArray(homeGroups) ? homeGroups : [])) {
+                  if (!hg || !hg.id || existingIds.has(String(hg.id))) continue;
+                  existingIds.add(String(hg.id));
+                  venues.push(shieldPublicHomeGameAddress({
+                      ...hg,
+                      venue_type: 'home_game',
+                      commander_enabled: true,
+                      _merged_social: true,
+                  }));
+              }
           }
 
           // --- Batch-hydrate Commander venues, clubs, & charities with real-time live_summary + social page slug (zero N+1) ---
@@ -2228,6 +2241,16 @@ export default async function handler(req, res) {
               } catch (liveErr) {
                   console.warn('[venues] Batch Commander live hydration skipped (non-fatal):', liveErr?.message || liveErr);
               }
+          }
+
+          // --- Optional active_only=true filter (live floor tables/waitlists or active Commander home games) ---
+          if (active_only === 'true') {
+              venues = venues.filter(v => {
+                  const ls = v?.live_summary || null;
+                  if (ls && ((ls.tables_running || 0) > 0 || (ls.total_waiting || 0) > 0 || ls.room_open === true)) return true;
+                  if (v?.venue_type === 'home_game' && v?.commander_enabled === true) return true;
+                  return false;
+              });
           }
 
           // --- Exact stakes filter (e.g. stakes=2/5 PLO) ---

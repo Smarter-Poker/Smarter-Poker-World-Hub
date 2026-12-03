@@ -5,8 +5,9 @@
  * inline SVG matrix + barcode so Commander floor staff can scan the screen directly
  * without relying on third-party image hosts.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ShieldCheck, QrCode, Copy, Check } from 'lucide-react';
+import { getAccessToken } from '../../lib/authUtils';
 
 function buildDeterministicMatrix(seedStr, size = 21) {
   const input = String(seedStr || 'SMARTER-POKER-MEMBER');
@@ -58,12 +59,31 @@ export function formatPassportCode(userId) {
 export default function PlayerPassportCard({
   user,
   clubName = null,
+  venueId = null,
   compact = false,
   onClose = null,
 }) {
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
+  const [rewards, setRewards] = useState(null);
 
   const memberId = user?.id || '';
+  useEffect(() => {
+    if (!memberId) return undefined;
+    let active = true;
+    const token = getAccessToken();
+    if (!token) return undefined;
+    const qs = venueId ? `?venue_id=${encodeURIComponent(String(venueId))}` : '';
+    fetch(`/api/social/player-club-rewards${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (active && j?.success && j.rewards) setRewards(j.rewards);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [memberId, venueId]);
   const passportCode = useMemo(() => formatPassportCode(memberId), [memberId]);
   const displayName =
     user?.user_metadata?.display_name ||
@@ -261,6 +281,47 @@ export default function PlayerPassportCard({
           </div>
         </div>
       </div>
+
+      {/* Live Club Comps, Hours & Freeroll Qualification Progress */}
+      {rewards && (
+        <div
+          data-testid="passport-rewards-strip"
+          style={{
+            marginTop: 12,
+            paddingTop: 10,
+            borderTop: '1px solid #334155',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
+            <span style={{ color: '#34D399', fontWeight: 800 }}>
+              Comps: ${Number(rewards.comp_balance || 0).toFixed(2)}
+            </span>
+            <span style={{ color: '#22D3EE', fontWeight: 700 }}>
+              {Number(rewards.total_hours_played || 0)} Hrs Played · {rewards.membership_tier || 'Member'}
+            </span>
+          </div>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#94A3B8', marginBottom: 4 }}>
+              <span>Freeroll Qualification</span>
+              <span style={{ color: '#F8FAFC', fontWeight: 700 }}>
+                {rewards.freeroll_hours} / {rewards.freeroll_target_hours} Hrs ({rewards.freeroll_progress_pct}%)
+              </span>
+            </div>
+            <div style={{ height: 6, borderRadius: 999, background: '#1E293B', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.min(100, Number(rewards.freeroll_progress_pct || 0))}%`,
+                  height: '100%',
+                  background: '#34D399',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

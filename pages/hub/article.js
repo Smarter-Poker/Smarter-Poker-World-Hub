@@ -243,7 +243,10 @@ export async function getServerSideProps({ query = {}, res }) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseKey) {
-        return { props: { initialArticle: null, initialRelated: [] } };
+        res.statusCode = 503;
+        res.setHeader('Retry-After', '300');
+        res.setHeader('Cache-Control', 'no-store');
+        return { props: { initialArticle: null, initialRelated: [], initialError: 'Article service temporarily unavailable' } };
     }
 
     try {
@@ -255,12 +258,15 @@ export async function getServerSideProps({ query = {}, res }) {
         q = id ? q.eq('id', id) : q.eq('slug', slug);
         const { data, error } = await q.order('published_at', { ascending: false }).limit(1).maybeSingle();
         if (error) {
-            return { props: { initialArticle: null, initialRelated: [] } };
+            res.statusCode = 503;
+            res.setHeader('Retry-After', '300');
+            res.setHeader('Cache-Control', 'no-store');
+            return { props: { initialArticle: null, initialRelated: [], initialError: error.message || 'Failed to load article' } };
         }
         if (!data) {
             res.statusCode = 404;
             res.setHeader('Cache-Control', 'public, s-maxage=60');
-            return { props: { initialArticle: null, initialRelated: [] } };
+            return { props: { initialArticle: null, initialRelated: [], initialError: null } };
         }
 
         let initialRelated = [];
@@ -276,14 +282,17 @@ export async function getServerSideProps({ query = {}, res }) {
             if (Array.isArray(rel)) initialRelated = rel;
         }
 
-        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
-        return { props: { initialArticle: data, initialRelated, venueStats: await getVenueStatsProps() } };
+        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=600, stale-while-revalidate=3600');
+        return { props: { initialArticle: data, initialRelated, initialError: null, venueStats: await getVenueStatsProps() } };
     } catch {
-        return { props: { initialArticle: null, initialRelated: [] } };
+        res.statusCode = 503;
+        res.setHeader('Retry-After', '300');
+        res.setHeader('Cache-Control', 'no-store');
+        return { props: { initialArticle: null, initialRelated: [], initialError: 'Failed to load article' } };
     }
 }
 
-function ArticlePage({ initialArticle = null, initialRelated = [] }) {
+function ArticlePage({ initialArticle = null, initialRelated = [], initialError = null }) {
     // This page's room-count read (its venueStats prop, venueStatsContext).
     const roomLabel = useRoomLabel();
     const router = useRouter();
@@ -291,8 +300,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [] }) {
     const slug = firstQueryValue(router.query.slug);
     const [menuOpen, setMenuOpen] = useState(false);
     const [article, setArticle] = useState(initialArticle);
-    const [loading, setLoading] = useState(!initialArticle && Boolean(id || slug));
-    const [error, setError] = useState(null);
+    const [loading, setLoading] = useState(!initialArticle && !initialError && Boolean(id || slug));
+    const [error, setError] = useState(initialError);
     const [related, setRelated] = useState(initialRelated);
     const [isBookmarked, setIsBookmarked] = useState(false);
     const [isReadLater, setIsReadLater] = useState(false);
