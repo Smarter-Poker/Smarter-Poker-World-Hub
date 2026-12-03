@@ -118,14 +118,24 @@ export async function auditPlacement(page, baseURL, seen) {
   return { target: 'placement', questions: 6, score: payload.graded.scorePct, attemptIds: [payload.attemptId] };
 }
 
-export async function auditWarmup(page, baseURL, auditUserId) {
-  const [response] = await Promise.all([
-    page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/progress' && res.request().method() === 'GET'),
+// A progress GET started by the departing page can finish during navigation.
+// Unload it before listening, then read the new document's body as it arrives.
+export async function openWarmupProgress(page, baseURL, auditUserId) {
+  await page.goto('about:blank');
+  const [progress] = await Promise.all([
+    page.waitForResponse(res => res.url() === baseURL + '/api/training/academy/progress' &&
+      res.request().method() === 'GET').then(response => {
+      assert.equal(response.status(), 200);
+      return response.json();
+    }),
     page.goto(baseURL + '/hub/poker-academy', { waitUntil: 'domcontentloaded' }),
   ]);
-  assert.equal(response.status(), 200);
-  const progress = await response.json();
   assert.equal(progress.userId, auditUserId);
+  return progress;
+}
+
+export async function auditWarmup(page, baseURL, auditUserId) {
+  const progress = await openWarmupProgress(page, baseURL, auditUserId);
   assert.ok(Number.isInteger(progress.summary.dueWarmupCount));
   await page.getByText(/^Review & Warm Up$/i).tap();
   const vault = page.locator('#mistake-vault');
@@ -164,12 +174,7 @@ export async function auditWarmup(page, baseURL, auditUserId) {
   assert.equal(result.graded.totalCount, bank.questions.length);
   await vault.getByText(/Warm-Up Complete:/i).waitFor();
   await button(vault, 'Close Warm-Up').tap();
-  const [reopened] = await Promise.all([
-    page.waitForResponse(res => new URL(res.url()).pathname === '/api/training/academy/progress' && res.request().method() === 'GET'),
-    page.reload({waitUntil: 'domcontentloaded'}),
-  ]);
-  const saved = await reopened.json();
-  assert.equal(saved.userId, auditUserId);
+  const saved = await openWarmupProgress(page, baseURL, auditUserId);
   const reviewed = new Set(bank.questions.map(q => q.id));
   assert.ok(saved.dueReviews.every(row => !reviewed.has(row.question_id)), 'Reviewed cards should leave the due queue');
   return { target: 'mistake-vault', due: progress.summary.dueWarmupCount, graded: result.graded.totalCount, attemptIds: [result.attemptId] };
