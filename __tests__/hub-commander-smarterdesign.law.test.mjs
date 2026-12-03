@@ -348,6 +348,20 @@ test('CommanderPageShell serves responsive AVIF/WebP header scenes via optimized
   assert.match(layer, /> \*:not\(\.sd-header-help\):not\(\.sd-header-scene-img\)/);
 });
 
+test('no /hub/commander page or Commander component uses UTC .toISOString().split("T")[0] for UI dates', () => {
+  const offenders = [];
+  for (const dir of [PAGES_DIR, 'src/components/commander']) {
+    for (const file of walk(dir).filter((f) => /\.(js|jsx)$/.test(f))) {
+      const src = maskComments(read(file));
+      for (const m of src.matchAll(/\.toISOString\(\)\.(?:split\(['"]T['"]\)|slice\(\s*0\s*,\s*10\s*\))/g)) {
+        const line = src.slice(0, m.index).split('\n').length;
+        offenders.push(`${file}:${line}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 test('usePersistedState is SSR-safe and hydrates from localStorage in useEffect only', () => {
   const hook = maskComments(read('src/hooks/usePersistedState.js'));
   const useStateCall = hook.match(/useState\s*\(([\s\S]*?)\);/);

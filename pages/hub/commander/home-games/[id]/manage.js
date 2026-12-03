@@ -32,6 +32,14 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
+function getLocalDateKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
   const [eventData, setEventData] = useState({
     scheduled_date: '',
@@ -41,7 +49,14 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
     max_players: group?.max_players || 9,
     notes: ''
   });
+  const [minDate, setMinDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setMinDate(getLocalDateKey());
+    }
+  }, [isOpen]);
   // Phase 41/audit-sweep-B-mgmt: idempotency token kept stable across
   // retries until a 2xx or 4xx settles (then rotate). Network/5xx errors
   // keep the token so a safe retry doesn't double-create the event.
@@ -149,7 +164,7 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
                 type="date"
                 value={eventData.scheduled_date}
                 onChange={(e) => setEventData(prev => ({ ...prev, scheduled_date: e.target.value }))}
-                min={new Date().toISOString().split('T')[0]}
+                min={minDate || undefined}
                 className="w-full h-10 px-3 cmd-input"
               />
             </div>
