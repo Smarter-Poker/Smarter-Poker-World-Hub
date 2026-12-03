@@ -55,6 +55,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { isValidDeviceUuid, verifyPromoSignupToken } from '../../../src/lib/promoCampaigns/promoSignupToken.mjs';
+import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -308,6 +309,7 @@ export default async function handler(req, res) {
           let welcomeDiamonds = 0;
           let promoChipsGranted = 0;
           let promoChipsStatus  = null;
+          let emailVerificationSent = false;
           // What happened to the welcome package, for an honest success screen:
           //   'granted'            paid now
           //   'already_claimed'    this account was paid before (replayed)
@@ -327,7 +329,7 @@ export default async function handler(req, res) {
               // ── SAFETY: never shorten an existing longer/paid VIP ────────
               const { data: profile, error: profileReadErr } = await supabase
                   .from('profiles')
-                  .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
+                  .select('is_vip, vip_tier, vip_expires_at, phone_verified, email_verified, created_at')
                   .eq('id', authedUserId)
                   .maybeSingle();
               // FAIL CLOSED (2026-10-08): with no profile read, the VIP safety
@@ -486,6 +488,22 @@ export default async function handler(req, res) {
                       if (err_diamond_transactions_tcij9) console.warn('[Supabase] Silent mutation failed in diamond_transactions:', err_diamond_transactions_tcij9.message);
                   }
 
+                  // ── Email verification link (Dan 2026-12-02) ──
+                  // "they have to verify there phone number and email to
+                  // qualify." A verified phone is half of it; the signed link
+                  // sent here is the other half. /api/email/verify stamps
+                  // profiles.email_verified and asks the KingFish signup bonus
+                  // door. Never blocks the phone verification.
+                  if (!isDisposable && authedEmail && profile.email_verified !== true) {
+                      try {
+                          const sentEmail = await sendEmailVerification({ userId: authedUserId, email: authedEmail });
+                          emailVerificationSent = sentEmail.ok === true;
+                          if (!sentEmail.ok) console.warn('[verify-otp] email verification not sent:', sentEmail.error);
+                      } catch (emailThrow) {
+                          console.warn('[verify-otp] email verification threw (non-blocking):', emailThrow?.message || emailThrow);
+                      }
+                  }
+
                   // ── Promotional 25 Free Chips in KINGS CLUB (Dan 2026-11-23) ──
                   // Owner direction: "free chips should be granted at sign up
                   // through this promotion only". Only accounts carrying an
@@ -542,6 +560,7 @@ export default async function handler(req, res) {
               welcomeDiamonds,
               promoChipsGranted,
               promoChipsStatus,
+              emailVerificationSent,
               vipDays: vipGranted ? PHONE_VIP_TRIAL_DAYS : 0,
               packageStatus,
           });
