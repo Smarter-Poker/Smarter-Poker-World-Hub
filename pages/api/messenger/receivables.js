@@ -13,7 +13,7 @@ export default async function handler(req, res) {
         client ||= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
         const { user } = await getServerUserWithFallback(req, client);
         if (!user) return res.status(401).json({ success: false, error: 'Sign in required' });
-        const { action = 'list', clubId, periodEnd = null, payments, invoiceId, items } = req.body || {};
+        const { action = 'list', clubId, unionId, periodEnd = null, payments, invoiceId, items, limit = 25, before = null } = req.body || {};
         let rpc, args;
         if (action === 'list') {
             if (!UUID.test(clubId || '') || (periodEnd !== null && (typeof periodEnd !== 'string' || !Number.isFinite(Date.parse(periodEnd)))))
@@ -37,6 +37,19 @@ export default async function handler(req, res) {
                 return res.status(400).json({ success: false, error: 'Invalid invoice selection' });
             rpc = 'fn_accounting_mark_invoices_paid';
             args = { p_user: user.id, p_items: items.map(i => ({ invoice_id: i.invoice_id, operation_id: i.operation_id, expected_remaining: Math.round(i.expected_remaining * 100) / 100 })) };
+        } else if (action === 'balance_board') {
+            // One row per member club: what it owes the union and what the
+            // union owes it. Only the union owner, co-owner or admin may read.
+            if (!UUID.test(unionId || '')) return res.status(400).json({ success: false, error: 'Invalid union' });
+            rpc = 'fn_union_balance_board'; args = { p_user: user.id, p_union: unionId };
+        } else if (action === 'paid_history') {
+            // Every recorded payment for this workspace, newest first, by page.
+            const validBefore = before === null || (before && typeof before === 'object' && typeof before.before_at === 'string'
+                && Number.isFinite(Date.parse(before.before_at)) && typeof before.before_key === 'string' && before.before_key.length > 0 && before.before_key.length <= 200);
+            if (!UUID.test(clubId || '') || !Number.isInteger(limit) || limit < 1 || limit > 100 || !validBefore)
+                return res.status(400).json({ success: false, error: 'Invalid history request' });
+            rpc = 'fn_messenger_paid_history';
+            args = { p_user: user.id, p_club: clubId, p_limit: limit, p_before_at: before?.before_at ?? null, p_before_key: before?.before_key ?? null };
         } else return res.status(400).json({ success: false, error: 'Unknown invoice action' });
         const { data, error } = await client.rpc(rpc, args);
         if (error) {
