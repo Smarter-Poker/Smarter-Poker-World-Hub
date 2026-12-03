@@ -59,11 +59,29 @@ async function loadSnapshot(relativePath) {
 
 
 // A SNAPSHOT NEVER PREDATES THE DIRECTORY DATA IT MIRRORS (2026-11-30,
-// reliability incident 997045a4). PR #3455 shipped a snapshot generated at
-// 04:22 UTC with Poker Near Me migrations applied at 04:37 and 04:39 UTC that
-// unlisted 10 venues; the published fallback kept them and pnm-directory-health
-// paged on 10 ids of drift. A pnm_ migration's version is its apply time (UTC),
-// so the committed snapshot must be generated after the newest one.
+// reliability incident 997045a4; hardened 2026-12-03). PR #3455 shipped a
+// snapshot generated at 04:22 UTC with Poker Near Me migrations applied at
+// 04:37 and 04:39 UTC that unlisted 10 venues; the published fallback kept
+// them and pnm-directory-health paged on 10 ids of drift. A migration's
+// 14-digit version is its apply time (UTC), so the committed snapshot must be
+// generated after the newest _pnm_ migration OR any timestamped migration
+// whose SQL mutates public.poker_venues (not just _pnm_-prefixed filenames).
+const MIGRATION_TS_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_([a-z0-9_]+)\.sql$/;
+const POKER_VENUES_MUTATION_RE = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?poker_venues\b/i;
+
+function parseMigrationTimestamp(name) {
+  const match = MIGRATION_TS_RE.exec(name);
+  if (!match) return null;
+  return Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +match[6]);
+}
+
+export function migrationMutatesPokerVenues(sql) {
+  const withoutComments = String(sql || '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--[^\n]*/g, '');
+  return POKER_VENUES_MUTATION_RE.test(withoutComments);
+}
+
 export function newestPnmMigrationAt(names) {
   let newest = null;
   for (const name of names) {
@@ -75,8 +93,23 @@ export function newestPnmMigrationAt(names) {
   return newest;
 }
 
+export async function newestDirectoryMigrationAt(migrationsDir) {
+  const names = await readdir(migrationsDir).catch(() => []);
+  let newest = newestPnmMigrationAt(names);
+  for (const name of names) {
+    const at = parseMigrationTimestamp(name);
+    if (at === null) continue;
+    if (newest !== null && at <= newest.at) continue;
+    const sql = await readFile(resolve(migrationsDir, name), 'utf8').catch(() => '');
+    if (migrationMutatesPokerVenues(sql)) {
+      newest = { at, name };
+    }
+  }
+  return newest;
+}
+
 const snapshots = await Promise.all(SNAPSHOTS.map(loadSnapshot));
-const newestPnm = newestPnmMigrationAt(await readdir(resolve(process.cwd(), 'supabase/migrations')).catch(() => []));
+const newestPnm = await newestDirectoryMigrationAt(resolve(process.cwd(), 'supabase/migrations'));
 for (const snapshot of snapshots) {
   const generatedAt = Date.parse(String(snapshot.manifest.generated_at || ''));
   if (newestPnm && !(generatedAt >= newestPnm.at)) {
