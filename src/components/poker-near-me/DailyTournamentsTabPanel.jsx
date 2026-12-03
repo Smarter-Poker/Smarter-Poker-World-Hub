@@ -249,6 +249,9 @@ export default function DailyTournamentsTabPanel({
                                 {valueInfo && <span className="tag format">{valueInfo.label}</span>}
                                 {regWindow?.label && <span className="tag format">{regWindow.label}</span>}
                                 {t.structure_speed && <span className="tag format">{t.structure_speed}</span>}
+                                {Number(t.starting_stack) > 0 && <span className="tag format">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                                {Number(t.level_duration_minutes) > 0 && <span className="tag format">{t.level_duration_minutes}m Levels</span>}
+                                {t.late_registration && <span className="tag format">Late Reg: {t.late_registration}</span>}
                                 {t.rebuy_addon && <span className="tag format">{t.rebuy_addon}</span>}
                                 {t.format && <span className="tag format">{t.format}</span>}
                             </div>

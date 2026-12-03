@@ -2868,7 +2868,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const fetchDailyTournaments = async (dayOverride) => {
     try {
-      const params = new URLSearchParams({ limit: '999' });
+      const params = new URLSearchParams({ limit: '999', compact: '1' });
       params.set('day', dayOverride || filters.selectedDay);
 
       if (selectedCity && selectedCity.state) {

@@ -1494,7 +1494,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
     setTournamentScheduleLoading(true);
     try {
-      var res = await fetch('/api/poker/daily-tournaments?venue_id=' + id + '&day=all');
+      var res = await fetch('/api/poker/daily-tournaments?venue_id=' + id + '&day=all&compact=1');
       if (res.ok) {
         var json = await res.json();
         if (json.success && json.tournaments && json.tournaments.length > 0) {
@@ -3286,7 +3286,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             </button>
                           </td>
                           <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: '700' }}>
-                            ${t.buy_in}
+                            {Number(t.buy_in) > 0 ? formatMoney(t.buy_in) : 'TBD'}
                           </td>
                           <td style={{ padding: '10px 14px', color: t.guaranteed ? '#4ade80' : '#94a3b8', fontWeight: t.guaranteed ? '700' : 'normal' }}>
                             {t.guaranteed ? `${formatMoney(t.guaranteed)} GTD` : '--'}
@@ -3294,9 +3294,33 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
                             {[
                               t.game_type,
-                              t.starting_stack ? `Stack: ${t.starting_stack.toLocaleString('en-US')}` : null,
-                              t.blind_levels ? `Levels: ${t.blind_levels}m` : null,
+                              t.structure_speed,
+                              Number(t.starting_stack) > 0 ? `Stack: ${Number(t.starting_stack).toLocaleString('en-US')}` : null,
+                              Number(t.level_duration_minutes) > 0
+                                ? `${t.level_duration_minutes}m Levels`
+                                : (t.blind_levels ? `Levels: ${String(t.blind_levels).replace(/m$/i, '')}` : null),
+                              t.late_registration ? `Late Reg: ${t.late_registration}` : null,
+                              t.rebuy_addon ? t.rebuy_addon : null,
+                              Number(t.entries_to_cover) > 0 ? `~${t.entries_to_cover} Entries To Cover` : null,
                             ].filter(Boolean).join(' • ') || '--'}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                              <a
+                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(venue?.name || '')}${Number(t.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(t.buy_in))}` : ''}${t.tournament_name ? `&description=${encodeURIComponent(t.tournament_name)}` : ''}`}
+                                style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
+                              >
+                                Log Entry
+                              </a>
+                              {t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim()) && (
+                                <a
+                                  href={String(t.structure_sheet_url).trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ fontSize: '12px', fontWeight: '600', color: '#7dd3fc', textDecoration: 'underline' }}
+                                >
+                                  Structure PDF
+                                </a>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -3438,7 +3462,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
                                 {day}{isToday ? ' (Today)' : ''}
-                                {scheduleDate && <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
+                                {scheduleDate && <div style={{ fontSize: '12px', fontWeight: 'normal', color: '#94a3b8' }}><time dateTime={scheduleDate.iso}>{scheduleDate.label}</time></div>}
                               </th>
                               <td style={{ padding: '10px 14px', color: '#ffffff', fontWeight: '600' }}>
                                 {formatTime(s.start_time) || 'TBD'}
@@ -3453,11 +3477,32 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                 {[
                                   s.format,
                                   s.guaranteed ? `${formatMoney(s.guaranteed)} GTD` : null,
+                                  Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : null,
+                                  Number(s.level_duration_minutes) > 0 ? `${s.level_duration_minutes}m Levels` : null,
+                                  s.late_registration ? `Late Reg: ${s.late_registration}` : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
-                                <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
-                                  Report
-                                </button>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+                                  <a
+                                    href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(venue?.name || '')}${Number(s.buy_in) > 0 ? `&buyin=${encodeURIComponent(String(s.buy_in))}` : ''}`}
+                                    style={{ fontSize: '12px', fontWeight: '600', color: '#38bdf8', textDecoration: 'underline' }}
+                                  >
+                                    Log Entry
+                                  </a>
+                                  {s.structure_sheet_url && /^https?:\/\//i.test(String(s.structure_sheet_url).trim()) && (
+                                    <a
+                                      href={String(s.structure_sheet_url).trim()}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{ fontSize: '12px', fontWeight: '600', color: '#7dd3fc', textDecoration: 'underline' }}
+                                    >
+                                      Structure PDF
+                                    </a>
+                                  )}
+                                  <button type="button" className="venue-row-report" onClick={function () { openVenueReport('time', [day, formatTime(s.start_time), s.buy_in ? formatMoney(s.buy_in) : null, s.tournament_name || s.name].filter(Boolean).join(' ')); }}>
+                                    Report
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );

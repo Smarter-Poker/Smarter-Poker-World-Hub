@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { normalizeGameName } from './normalize-game';
 import { haversineMiles } from './pnm-utils';
 import { getAccessToken } from '../../lib/authUtils';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
@@ -431,12 +432,20 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                                     {t.day_of_week && <span> · {t.day_of_week}</span>}
                                 </span>
                                 {t.venue_id && /^\d+$/.test(String(t.venue_id)) && (
-                                    <a
-                                        href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
-                                        className="ta-chip small"
-                                    >
-                                        Calendar (ICS)
-                                    </a>
+                                    <span className="ta-match-links">
+                                        <a
+                                            href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
+                                            className="ta-chip small"
+                                        >
+                                            Calendar (ICS)
+                                        </a>
+                                        <a
+                                            href={buildWebcalFeedUrl(`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`)}
+                                            className="ta-chip small"
+                                        >
+                                            Subscribe Live
+                                        </a>
+                                    </span>
                                 )}
                             </div>
                         </div>
