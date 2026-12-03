@@ -33,7 +33,7 @@ import {
   Zap,
 } from 'lucide-react';
 import AcademyHandDiagram from '../AcademyHandDiagram';
-import { authedFetch, getAccessToken } from '../../../../lib/authUtils';
+import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
@@ -443,33 +443,16 @@ export default function PloVariantTrapLab({
         durationSec,
       });
 
-      try {
-        if (getAccessToken()) {
-          await authedFetch('/api/training/academy/lab-run', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              labId: 'plo-variant-trap',
-              mode: modeName,
-              correctCount,
-              totalCount,
-              accuracyPct,
-              bestStreak: bestStreakVal,
-              durationSec,
-            }),
-          });
-        }
-      } catch {
-        // Preserve completion callback on network failure
-      } finally {
-        onComplete?.({
-          labId: 'plo-variant-trap',
-          mode: modeName,
-          correctCount,
-          totalCount,
-          accuracyPct,
-        });
-      }
+      return reportAcademyLabRun(onComplete, {
+        labId: 'plo-variant-trap',
+        mode: modeName,
+        correctCount,
+        totalCount,
+        accuracyPct,
+        bestStreak: bestStreakVal,
+        durationSec,
+        completed: true,
+      });
     },
     [onComplete]
   );

@@ -444,7 +444,7 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
 
   const coursePlayer = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   assert.match(coursePlayer, /labMode=\{course\.labMode\}/);
-  assert.match(coursePlayer, /\[courseId,\s*queryTab\]/);
+  assert.match(coursePlayer, /\[courseId,\s*queryTab,\s*queryLab,\s*authUser\?\.id\]/);
 
   const calendar = read('src/components/training/academy/ThirtyDayCalendarStrip.jsx');
   assert.match(calendar, /userPickedRef/);
@@ -626,11 +626,20 @@ test('Phase 6 Final Completion & Forensic Hardening: 10/10 lab-run parity, SSR d
     'src/components/training/academy/labs/ChipStackSpeedLab.jsx',
     'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
   ];
-  for (const rel of allLabFiles) {
+  const recorder = read('src/components/training/academy/labs/reportAcademyLabRun.js');
+  assert.match(recorder, /if \(onComplete\) return onComplete\(run\)/);
+  assert.match(recorder, /getAccessToken\(\)[\s\S]*?authedFetch\('\/api\/training\/academy\/lab-run'/);
+  for (const rel of [...allLabFiles, 'src/components/training/academy/labs/PloVariantTrapLab.jsx', 'src/components/training/academy/labs/VillainStoryLab.jsx']) {
     const src = read(rel);
-    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist runs to /api/training/academy/lab-run`);
-    assert.match(src, /getAccessToken/, `${rel} must gate authenticated lab-run POST behind getAccessToken()`);
-    assert.doesNotMatch(src, /\bfetch\s*\(\s*['"]\/api\/training\//, `${rel} must use authedFetch, never raw fetch`);
+    if (rel.endsWith('FeltLabPracticeTable.jsx')) {
+      assert.match(src, /getAccessToken/);
+      assert.match(src, /authedFetch\('\/api\/training\/academy\/lab-run'/);
+    } else {
+      assert.match(src, /reportAcademyLabRun\(onComplete,/, rel);
+      assert.doesNotMatch(src, /\/api\/training\/academy\/lab-run|onComplete\?\.\(/, rel);
+      assert.match(src, /correctCount/);
+      assert.match(src, /totalCount/);
+    }
   }
 
   // 2. Remaining 4 labs have Endless / Blitz procedural modes
@@ -1330,11 +1339,11 @@ test('Forensic Hardening #5: Audio integrity, evaluator guards, Felt Lab poker m
     'src/components/training/academy/labs/PotOddsOutsLab.jsx',
   ]) {
     const src = read(rel);
-    assert.match(src, /\/api\/training\/academy\/lab-run/, `${rel} must persist completions to /api/training/academy/lab-run`);
+    assert.match(src, /reportAcademyLabRun\(onComplete,/, rel);
     assert.match(src, /mode:\s*['"]curated['"]/, `${rel} must persist curated mode runs`);
   }
   const boardLabSrc = read('src/components/training/academy/labs/BoardTextureActionLab.jsx');
-  assert.match(boardLabSrc, /\/api\/training\/academy\/lab-run/, 'BoardTextureActionLab must persist completions to /api/training/academy/lab-run');
+  assert.match(boardLabSrc, /reportAcademyLabRun\(onComplete,/, 'Board texture must report the measured run');
   assert.match(boardLabSrc, /bestStreak/, 'BoardTextureActionLab must track consecutive bestStreak outside state updaters');
   assert.match(read('src/components/training/academy/labs/ShowdownJudgeLab.jsx'), /All 25 Hands/, 'ShowdownJudgeLab must have all 25 curated puzzles matching curriculum.js');
   assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /trainingSounds/, 'PotOddsOutsLab must wire soundEnabled audio cues');

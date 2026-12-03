@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { courseLabRun, addCompletedCourseLabs } from '../src/lib/academy/courseLabResult.mjs';
+import {
+  OFFLINE_QUEUE_KEY, getOfflineCompletionQueue, queueOfflineLessonCompletion, flushOfflineCompletionQueue,
+} from '../src/lib/academy/offlineCache.js';
+import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
+
+const context = { courseId: 'course-1-1', phaseId: 'phase-1', labId: 'chip-stack-speed' };
+
+test('a lab records observed answers, never a made-up perfect score or streak', () => {
+  for (const invalid of [null, {}, { answered: 7 }, { correctCount: 3, totalCount: 2 }]) {
+    assert.equal(courseLabRun(invalid, context), null);
+  }
+  const run = courseLabRun({ correctCount: 1, totalCount: 4, accuracyPct: 100, mode: 'bb', completed: false }, context);
+  assert.equal(run.accuracyPct, 25);
+  assert.equal(run.bestStreak, 0);
+  assert.equal(run.metadata.completed, false);
+  assert.equal(run.mode, 'bb');
+});
+
+test('a shared practice lab credits only its actual course and preserves older course receipts', () => {
+  const result = {};
+  addCompletedCourseLabs(result, [
+    { lab_id: 'chip-stack-speed', metadata: { source: 'course_player', courseId: 'course-1-1' } },
+    { lab_id: 'chip-stack-speed', metadata: { source: 'course_player', courseId: 'course-2-4', completed: false } },
+    { lab_id: 'felt-lab-orbit', metadata: { source: 'course_player', courseId: 'course-5-4', courseLabId: 'felt-lab' } },
+    { lab_id: 'chip-stack-speed', metadata: {} },
+  ]);
+  assert.deepEqual(result, { 'course-1-1': ['chip-stack-speed'], 'course-5-4': ['felt-lab'] });
+});
+
+test('each displayed stack uses a playable chip denomination and each card is unique within a deal', () => {
+  for (const lesson of Object.values(ALL_LESSON_CONTENT)) {
+    for (const section of lesson.sections) {
+      for (const chip of section.chips || []) {
+        assert.ok([1, 5, 25, 100, 500, 1000].includes(chip.denomination), lesson.id);
+        assert.ok(Number.isInteger(chip.count) && chip.count > 0, lesson.id);
+      }
+      if (section.cards && !Array.isArray(section.cards)) {
+        const dealt = ['hero','board','villain'].flatMap(key => section.cards[key] || []);
+        assert.equal(new Set(dealt).size, dealt.length, lesson.id);
+      }
+    }
+  }
+});
+
+function storageFixture(t) {
+  const entries = new Map();
+  const storage = {
+    get length() { return entries.size; },
+    key: index => [...entries.keys()][index],
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key),
+  };
+  t.mock.method(storage, 'setItem');
+  const original = globalThis.window;
+  globalThis.window = { localStorage: storage };
+  t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original; });
+  return storage;
+}
+
+test('unavailable local storage never reports that an offline lesson was queued', t => {
+  const storage = storageFixture(t);
+  storage.setItem.mock.mockImplementation(() => { throw new Error('quota'); });
+  assert.deepEqual(queueOfflineLessonCompletion({ lessonId: 'lesson-1-1-1' }, 'user-a'), []);
+});
+
+test('legacy queue migration and simultaneous replay retain other lessons and other accounts', async t => {
+  const storage = storageFixture(t);
+  storage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify({ userId: 'a', items: [{ lessonId: 'first', labCompleted: false, queuedAt: '2026-01-01' }] }));
+  queueOfflineLessonCompletion({ lessonId: 'private' }, 'b');
+  let calls = 0;
+  const fetch = async () => {
+    calls++;
+    queueOfflineLessonCompletion({ lessonId: 'next' }, 'a');
+    queueOfflineLessonCompletion({ lessonId: 'first', labCompleted: true }, 'a');
+    return { ok: true, json: async () => ({ success: true, userId: 'a' }) };
+  };
+  const flush = () => flushOfflineCompletionQueue(fetch, 'a', () => 'a');
+  const [first, second] = await Promise.all([flush(), flush()]);
+  assert.equal(calls, 1);
+  assert.equal(first.flushedCount, 1);
+  assert.deepEqual(first, second);
+  assert.deepEqual(getOfflineCompletionQueue('b').map(x => x.lessonId), ['private']);
+  assert.equal(getOfflineCompletionQueue('a').length, 2);
+  assert.equal(getOfflineCompletionQueue('a').find(x => x.lessonId === 'first').labCompleted, true);
+  await flushOfflineCompletionQueue(() => assert.fail('wrong account replay'), 'a', () => 'b');
+  assert.equal(getOfflineCompletionQueue('a').length, 2);
+});

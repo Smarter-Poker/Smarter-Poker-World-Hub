@@ -7,7 +7,7 @@
  * - 14 curated beginner-to-intermediate 3-street Texas Hold'em hands selected
  *   deterministically by UTC calendar day so every player worldwide faces the
  *   exact same daily puzzle #N.
- * - Renders Hero and Board cards via getSuitPalette(suit, prefs.fourColorDeck, false).
+ * - Uses the selected Arena deck for the authored hand and board.
  * - Persists today's solved grid in localStorage (`sp_academy_daily_hand_v1`,
  *   keyed by UTC YYYY-MM-DD) and records guest continuity via recordGuestDailyHand.
  * - 1-click Wordle-style shareable result grid copier.
@@ -28,12 +28,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  getSuitPalette,
   recordGuestDailyHand,
   safeGetItem,
   safeSetItem,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
+import AcademyHandDiagram from './AcademyHandDiagram';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
@@ -46,6 +46,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-01',
     title: 'Top Pair Top Kicker Value Plan',
     level: 'Beginner · Value Betting',
+    preflopOpponents: ['SB', 'BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'BTN',
     stackLabel: '100BB Play-Credits',
     heroCards: ['As', 'Kc'],
@@ -143,6 +145,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-02',
     title: 'Nut Flush Draw Semi-Bluff',
     level: 'Beginner · Semi-Bluffing',
+    preflopOpponents: ['BTN', 'SB', 'BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'CO',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ah', 'Jh'],
@@ -209,7 +213,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Turn',
         potLabel: '11BB Pot',
         board: ['9h', '6h', '2c', 'Kh'],
-        prompt: 'Big Blind calls the flop, and the King of Hearts completes your unbeatable Nut Flush. BB checks.',
+        prompt: 'The big blind calls. The king of hearts completes your ace-high flush on the turn. The big blind checks.',
         optimalId: 'bet75',
         choices: [
           {
@@ -240,6 +244,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-03',
     title: 'Pocket Queens On An Ace-High Board',
     level: 'Beginner · Pot Control',
+    preflopOpponents: ['CO', 'BTN', 'SB', 'BB'],
+    postflopOpponents: ['BTN'],
     heroSeat: 'HJ',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Qs', 'Qd'],
@@ -337,6 +343,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-04',
     title: 'Set-Mining Pocket Sevens In Position',
     level: 'Beginner · Implied Odds',
+    preflopOpponents: ['CO', 'SB', 'BB'],
+    postflopOpponents: ['CO'],
     heroSeat: 'BTN',
     stackLabel: '100BB Play-Credits',
     heroCards: ['7c', '7d'],
@@ -434,6 +442,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-05',
     title: 'Big Blind Combo-Draw Check-Raise',
     level: 'Intermediate · BB Defense',
+    preflopOpponents: ['BTN'],
+    postflopOpponents: ['BTN'],
     heroSeat: 'BB',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ad', 'Td'],
@@ -531,6 +541,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-06',
     title: 'Pocket Jacks On A Wet Board',
     level: 'Beginner · Board Texture',
+    preflopOpponents: ['BTN', 'SB', 'BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'CO',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Jh', 'Jc'],
@@ -628,6 +640,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-07',
     title: 'Rule Of 4 & 2 Straight Draw Math',
     level: 'Beginner · Pot Odds & Outs',
+    preflopOpponents: ['UTG', 'SB', 'BB'],
+    postflopOpponents: ['UTG'],
     heroSeat: 'BTN',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ts', '9s'],
@@ -665,18 +679,18 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Flop',
         potLabel: '8.7BB Pot',
         board: ['Jc', '8d', '2h'],
-        prompt: 'UTG c-bets 33% pot (2.2BB into 6.5BB). You need 20% equity to call and hold 8 clean straight outs (~32% by river).',
+        prompt: 'UTG bets 2.2 big blinds into 6.5. Eight cards make your straight on the turn. You expect this opponent to pay one more bet when you hit. What is your plan?',
         optimalId: 'call',
         choices: [
           {
             id: 'fold',
             label: 'Fold',
-            feedback: 'Check the math: 8 outs x 4 is about 32% equity (or 16% on turn alone plus huge implied odds). Folding to a 33% bet is too tight!',
+            feedback: 'Eight outs among 47 unseen cards give about a 17% chance on the turn. The call needs about 20% on price alone. The extra chips you expect to win when you hit can make a call worthwhile.',
           },
           {
             id: 'call',
             label: 'Call 2.2BB',
-            feedback: 'Mathematically sound! Your open-ended straight draw beats the 20% pot odds price with great implied odds in position.',
+            feedback: 'Calling costs 2.2 to play for 10.9. The chance to hit on the next card is slightly below the price, so this call relies on winning more chips later.',
           },
           {
             id: 'minraise',
@@ -725,6 +739,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-08',
     title: '3-Betting Pocket Kings In Position',
     level: 'Beginner · 3-Bet Pots',
+    preflopOpponents: ['HJ', 'SB', 'BB'],
+    postflopOpponents: ['HJ'],
     heroSeat: 'BTN',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Kh', 'Kd'],
@@ -822,6 +838,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-09',
     title: 'The Winning Fold (Baluga Theorem)',
     level: 'Intermediate · Big Laydowns',
+    preflopOpponents: ['BTN', 'SB', 'BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'CO',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ah', 'Qd'],
@@ -919,6 +937,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-10',
     title: 'Thin Value Against A Calling Station',
     level: 'Intermediate · Exploits',
+    preflopOpponents: ['SB', 'BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'BTN',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Kd', 'Jd'],
@@ -1016,6 +1036,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-11',
     title: 'Isolating Live Limpers With Pocket Aces',
     level: 'Beginner · Live Sizing',
+    preflopOpponents: ['UTG', 'UTG+1', 'CO', 'BTN', 'SB', 'BB'],
+    postflopOpponents: ['UTG'],
     heroSeat: 'HJ',
     stackLabel: '100BB Play-Credits',
     heroCards: ['As', 'Ad'],
@@ -1024,7 +1046,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Preflop',
         potLabel: '3.5BB Pot',
         board: [],
-        prompt: 'Two players limp ahead of you in a friendly live-style table. You look down at Pocket Aces in the Hijack.',
+        prompt: 'Two early players, UTG and UTG+1, limp ahead of you. You look down at Pocket Aces in the Hijack.',
         optimalId: 'iso5',
         choices: [
           {
@@ -1053,7 +1075,7 @@ export const DAILY_HANDS = Object.freeze([
         name: 'Flop',
         potLabel: '12.5BB Pot',
         board: ['Td', '6h', '3c'],
-        prompt: 'One limper calls and checks on Td-6h-3c. You hold an overpair of Aces.',
+        prompt: 'Only UTG calls and checks on Td-6h-3c. You hold an overpair of Aces.',
         optimalId: 'bet66',
         choices: [
           {
@@ -1113,6 +1135,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-12',
     title: 'Fast-Playing Top Two Pair On Wet Felt',
     level: 'Beginner · Value & Protection',
+    preflopOpponents: ['BB'],
+    postflopOpponents: ['BB'],
     heroSeat: 'SB',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ac', 'Jc'],
@@ -1127,7 +1151,7 @@ export const DAILY_HANDS = Object.freeze([
           {
             id: 'fold',
             label: 'Fold',
-            feedback: 'AJs is a top-5% hand blind-vs-blind - always raise for value.',
+            feedback: 'Ace-jack suited is a strong hand against one random opponent. Folding gives up a good opportunity to play it.',
           },
           {
             id: 'complete',
@@ -1210,6 +1234,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-13',
     title: 'Multiway Discipline & Delayed Value',
     level: 'Intermediate · Multiway Pots',
+    preflopOpponents: ['BTN', 'SB', 'BB'],
+    postflopOpponents: ['BTN', 'BB'],
     heroSeat: 'CO',
     stackLabel: '100BB Play-Credits',
     heroCards: ['Ks', 'Qh'],
@@ -1307,6 +1333,8 @@ export const DAILY_HANDS = Object.freeze([
     id: 'daily-14',
     title: 'Short-Stack Tournament 3-Bet & Jam',
     level: 'Intermediate · MTT Stack Depth',
+    preflopOpponents: ['CO', 'SB', 'BB'],
+    postflopOpponents: ['CO'],
     heroSeat: 'BTN',
     stackLabel: '25BB Play-Credits (MTT)',
     heroCards: ['Ah', 'Ks'],
@@ -1411,17 +1439,6 @@ function getUtcDayContext(nowMs = Date.now()) {
   return { dayNumber, dateKey, handIndex, puzzleNumber };
 }
 
-function parseCardCode(code) {
-  const raw = String(code || '').trim();
-  if (raw.length === 3 && raw.startsWith('10')) {
-    return { rank: '10', suit: raw[2].toLowerCase() };
-  }
-  return {
-    rank: (raw[0] || 'A').toUpperCase(),
-    suit: (raw[1] || 's').toLowerCase(),
-  };
-}
-
 function loadSavedDailyMap() {
   const raw = safeGetItem(DAILY_HAND_STORAGE_KEY);
   if (!raw) return {};
@@ -1441,34 +1458,6 @@ function saveDailyEntry(dateKey, entry) {
   const trimmed = {};
   for (const k of keys) trimmed[k] = next[k];
   safeSetItem(DAILY_HAND_STORAGE_KEY, JSON.stringify(trimmed));
-}
-
-function MiniFeltCard({ code, fourColor }) {
-  const { rank, suit } = parseCardCode(code);
-  const palette = getSuitPalette(suit, fourColor, false);
-  return (
-    <span
-      aria-label={`${rank}${palette.symbol}`}
-      style={{
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 44,
-        height: 58,
-        borderRadius: 6,
-        background: palette.bg,
-        border: `1px solid ${palette.border}`,
-        color: palette.fg,
-        fontWeight: 900,
-        lineHeight: 1.05,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-      }}
-    >
-      <span style={{ fontSize: 16 }}>{rank === 'T' ? '10' : rank}</span>
-      <span style={{ fontSize: 17 }}>{palette.symbol}</span>
-    </span>
-  );
 }
 
 export default function AcademyDailyHandCard() {
@@ -1660,7 +1649,7 @@ export default function AcademyDailyHandCard() {
                 disabled={!canJump}
                 onClick={() => canJump && setStreetIdx(idx)}
                 style={{
-                  minHeight: 34,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   fontSize: 12,
@@ -1703,123 +1692,18 @@ export default function AcademyDailyHandCard() {
         </span>
       </div>
 
-      {/* Table Felt Card Display */}
-      <div
-        style={{
-          padding: 16,
-          borderRadius: 6,
-          background: arenaTheme?.feltLayers
-            ? `linear-gradient(rgba(4, 13, 24, 0.72), rgba(4, 13, 24, 0.82)), ${arenaTheme.feltLayers}`
-            : '#06101F',
-          border: '1px solid rgba(148, 163, 184, 0.22)',
-          display: 'grid',
-          gap: 14,
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 20,
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
-            <div style={{ display: 'grid', gap: 6 }}>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 800,
-                  color: '#CBD5E1',
-                  textTransform: 'uppercase',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: 5,
-                    background: arenaTheme?.dealerButton?.bg || '#F8FAFC',
-                    color: arenaTheme?.dealerButton?.color || '#040D18',
-                    border: '1px solid rgba(0, 212, 255, 0.7)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 12,
-                    fontWeight: 900,
-                  }}
-                >
-                  D
-                </span>
-                <span>Your Hand ({hand.heroSeat})</span>
-              </span>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {hand.heroCards.map((c) => (
-                  <MiniFeltCard key={c} code={c} fourColor={prefs.fourColorDeck} />
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>
-                Community Board ({activeStreet.name})
-              </span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {activeStreet.board.length > 0 ? (
-                  activeStreet.board.map((c) => (
-                    <MiniFeltCard key={c} code={c} fourColor={prefs.fourColorDeck} />
-                  ))
-                ) : (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      height: 58,
-                      padding: '0 14px',
-                      borderRadius: 6,
-                      background: 'rgba(148, 163, 184, 0.08)',
-                      border: '1px dashed rgba(148, 163, 184, 0.28)',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      color: '#94A3B8',
-                    }}
-                  >
-                    Preflop Action - No Community Cards Yet
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: '8px 12px',
-              borderRadius: 6,
-              background: '#0B1220',
-              border: '1px solid rgba(0, 212, 255, 0.28)',
-              textAlign: 'right',
-            }}
-          >
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
-              Current Pot
-            </div>
-            <strong style={{ fontSize: 15, fontWeight: 900, color: '#4ADE80' }}>
-              {activeStreet.potLabel}
-            </strong>
-          </div>
-        </div>
+      <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+        <AcademyHandDiagram hero={hand.heroCards} heroPosition={hand.heroSeat}
+          board={activeStreet.board} acting theme={arenaTheme} fourColorDeck={prefs.fourColorDeck}
+          opponents={activeStreet.board.length ? hand.postflopOpponents : hand.preflopOpponents} />
+        <strong>{activeStreet.potLabel}</strong>
 
         <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600, color: '#F8FAFC', lineHeight: 1.55 }}>
           {activeStreet.prompt}
         </p>
 
-        {/* 4 Street Action Buttons */}
-        <div
+        {/* Street action buttons */}
+        <div role="group" aria-label="Daily Hand Answers"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
@@ -1910,7 +1794,7 @@ export default function AcademyDailyHandCard() {
                   type="button"
                   onClick={handleNextStreet}
                   style={{
-                    minHeight: 40,
+                    minHeight: 44,
                     padding: '0 16px',
                     borderRadius: 6,
                     border: 'none',
@@ -1983,7 +1867,7 @@ export default function AcademyDailyHandCard() {
               type="button"
               onClick={handleCopyShareGrid}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 16px',
                 borderRadius: 6,
                 border: 'none',
@@ -2011,7 +1895,7 @@ export default function AcademyDailyHandCard() {
               type="button"
               onClick={handlePracticeReplay}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: '1px solid rgba(148, 163, 184, 0.3)',

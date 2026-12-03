@@ -43,7 +43,8 @@ import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import Card from '../../../../../src/components/training/Card';
+import { TableCard } from '../../../../../src/components/sandbox/SandboxPokerTable';
+import { useAcademyPrefs } from '../../../../../src/lib/academy/academyPrefs';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
 import {
   ACADEMY_PHASES,
@@ -129,23 +130,16 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function parseCard(code) {
-  const s = String(code || '').trim();
-  if (s.length === 3 && s.startsWith('10')) return { rank: 'T', suit: s[2].toLowerCase() };
-  return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
-}
-
-function QuestionVisual({ visual }) {
+function QuestionVisual({ visual, fourColorDeck }) {
   if (!visual) return null;
   const renderRow = (codes, label) =>
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {codes.map((c, i) => {
-            const { rank, suit } = parseCard(c);
-            return <Card key={`${c}-${i}`} rank={rank} suit={suit} size="small" animate="none" />;
-          })}
+          {codes.map((card, i) => (
+            <TableCard key={`${card}-${i}`} card={card} deckStyle={fourColorDeck ? '4color' : '2color'} />
+          ))}
         </div>
       </div>
     ) : null;
@@ -181,6 +175,7 @@ function QuestionVisual({ visual }) {
 
 export default function AcademyExamPage() {
   const router = useRouter();
+  const [prefs] = useAcademyPrefs();
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
@@ -375,7 +370,7 @@ export default function AcademyExamPage() {
   }
 
   useEffect(() => {
-    if (!focusMode || gradedPayload || !activeQuestion) return;
+    if (!focusMode || gradedPayload || !activeQuestion || submitting) return;
     function onKey(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (
@@ -459,7 +454,7 @@ export default function AcademyExamPage() {
           haptic('medium');
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (data.graded?.passed && typeof window !== 'undefined') {
+        if (data.graded?.passed && typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           import('canvas-confetti')
             .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
             .catch(() => {});
@@ -473,7 +468,7 @@ export default function AcademyExamPage() {
         setError(data?.error || 'Could not grade assessment.');
       }
     } catch {
-      setError('Network error while grading.');
+      setError('We could not confirm that this attempt was graded.');
     } finally {
       setSubmitting(false);
     }
@@ -529,7 +524,7 @@ export default function AcademyExamPage() {
             </div>
           )}
 
-          {error && !needsSignIn && (
+          {error && !needsSignIn && (!assessment || gradedPayload) && (
             <div
               role="alert"
               style={{
@@ -977,6 +972,7 @@ export default function AcademyExamPage() {
                   return (
                     <div
                       key={r.questionId}
+                      data-review-question={r.questionId}
                       style={{
                         padding: 16,
                         borderRadius: 8,
@@ -999,14 +995,14 @@ export default function AcademyExamPage() {
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
                           <strong>Your Answer:</strong>{' '}
-                          <span style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                          <span data-chosen-answer style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
                             {chosenOpt?.label || 'Unanswered'}
                           </span>
                         </div>
                         {!r.isCorrect && (
                           <div>
                             <strong>Best Answer:</strong>{' '}
-                            <span style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
+                            <span data-best-answer style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
                           </div>
                         )}
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>
@@ -1059,7 +1055,7 @@ export default function AcademyExamPage() {
           )}
 
           {/* Active Unsubmitted Questions */}
-          {!loading && !error && !gradedPayload && assessment && questions.length > 0 && (
+          {!loading && !needsSignIn && !gradedPayload && assessment && questions.length > 0 && (
             <section style={{ display: 'grid', gap: 16 }}>
               <header className="sd-panel" style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -1279,7 +1275,7 @@ export default function AcademyExamPage() {
                     <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
                       {activeQuestion.prompt}
                     </div>
-                    <QuestionVisual visual={activeQuestion.visual} />
+                    <QuestionVisual visual={activeQuestion.visual} fourColorDeck={prefs.fourColorDeck} />
                     <div style={{ display: 'grid', gap: 8 }}>
                       {activeQuestion.options.map((opt, optIdx) => {
                         const selected = answers[activeQuestion.id] === opt.id;
@@ -1287,6 +1283,8 @@ export default function AcademyExamPage() {
                           <button className="sd-button"
                             key={opt.id}
                             type="button"
+                            aria-pressed={selected}
+                            disabled={submitting}
                             onClick={() => {
                               haptic('light');
                               setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
@@ -1305,6 +1303,7 @@ export default function AcademyExamPage() {
                           >
                             <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 700 }}>{optIdx + 1}.</span>
                             {opt.label}
+                            {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
                           </button>
                         );
                       })}
@@ -1408,7 +1407,7 @@ export default function AcademyExamPage() {
                           <span>{isFlagged ? 'Flagged' : 'Flag For Review'}</span>
                         </button>
                       </div>
-                      <QuestionVisual visual={q.visual} />
+                      <QuestionVisual visual={q.visual} fourColorDeck={prefs.fourColorDeck} />
                       <div style={{ display: 'grid', gap: 8 }}>
                         {q.options.map((opt) => {
                           const selected = answers[q.id] === opt.id;
@@ -1416,6 +1415,8 @@ export default function AcademyExamPage() {
                             <button className="sd-button"
                               key={opt.id}
                               type="button"
+                              aria-pressed={selected}
+                              disabled={submitting}
                               onClick={() => {
                                 haptic('light');
                                 setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
@@ -1433,6 +1434,7 @@ export default function AcademyExamPage() {
                               }}
                             >
                               {opt.label}
+                              {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
                             </button>
                           );
                         })}
@@ -1442,6 +1444,11 @@ export default function AcademyExamPage() {
                 })
               )}
 
+              {error && (
+                <p role="alert" style={{ color: '#F1F5F9' }}>
+                  {error} Your Selections Are Still Here.
+                </p>
+              )}
               <button className="sd-button"
                 type="button"
                 disabled={!allAnswered || submitting}

@@ -406,7 +406,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
     },
     {
       id: 'c12-q3',
-      prompt: 'At showdown, Player A holds 6h 6d and Player B holds Ah Ks on a board of Ac Kh 6s Kc 6c. Wait - look closely at BOTH Full Houses! Who wins?',
+      prompt: 'At showdown, Player A holds 6h 6d and Player B holds Ah Ks on a board of Ac Kh 6s Kc 6c. Compare each player’s best five cards. Who wins?',
       category: 'hand_rankings',
       conceptTag: 'full_house_comparison',
       reviewLessonId: 'lesson-1-2-2',
@@ -484,7 +484,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
         heroCards: ['Qh', 'Jd'],
         villainCards: ['Qs', '9c'],
         board: ['Qd', '8s', '8h', 'Ac', 'Kd'],
-        caption: 'Watch the 5th card! Does Jack beat Nine here?',
+        caption: 'Choose the best five cards for each player.',
       },
       options: [
         { id: 'a', label: 'You win because your Jack kicker beats their Nine' },
@@ -715,7 +715,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       visual: {
         type: 'chips',
         pot: 460,
-        caption: '3-Way All-In: A = 60, B = 200, C = 250 (C gets 50 back uncalled)',
+        caption: 'Three players put in 60, 200 and 250 chips.',
       },
       options: [
         { id: 'a', label: 'Player C wins automatically for having the biggest stack' },
@@ -814,11 +814,6 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       category: 'position',
       conceptTag: 'cutoff_location',
       reviewLessonId: 'lesson-1-4-1',
-      visual: {
-        type: 'position',
-        heroPosition: 'CO',
-        caption: 'Identifying the Cutoff seat relative to the Button',
-      },
       options: [
         { id: 'a', label: 'Small Blind (SB)' },
         { id: 'b', label: 'Big Blind (BB)' },
